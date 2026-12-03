@@ -172,7 +172,9 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
     private static void EmitApplication(SourceProductionContext output, Compilation compilation, string? server, string? scheme)
     {
-        var create = compilation.GetTypeByMetadataName("Aioros.Hosting.AiorosHost")?.GetMembers("CreateBuilder").OfType<IMethodSymbol>().FirstOrDefault();
+        var host = compilation.GetTypeByMetadataName("Aioros.Hosting.AiorosHost");
+        var create = host?.GetMembers("CreateBuilder").OfType<IMethodSymbol>().FirstOrDefault();
+        var add = host?.GetMembers("AddAioros").OfType<IMethodSymbol>().FirstOrDefault(method => method.Parameters.Length == 3);
         if (create is not null)
         {
             var app = compilation.GetTypeByMetadataName("Aioros.Hosting.AiorosApp");
@@ -193,7 +195,8 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 generated += "\n                        Scheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(scheme, true) + ",";
             }
 
-            output.AddSource("AiorosApplication.g.cs", RegistryEmitter.EntryPoint(create.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), server, generated));
+            var builder = add?.Parameters[0].Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            output.AddSource("AiorosApplication.g.cs", RegistryEmitter.EntryPoint(create.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), server, generated, builder));
         }
     }
 

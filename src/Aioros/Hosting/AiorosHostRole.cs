@@ -15,6 +15,12 @@ public static class AiorosHostRole
         public AiorosRole Role => AiorosHost.Mode(builder).Role;
 
         /// <summary>
+        /// Whether <c>aioros build</c> started the app to precompile its pages (<c>--precompile=</c>): the plan export needs
+        /// no production secrets, so a guard on a setting only production has can skip it (EF Core's <c>EF.IsDesignTime</c>).
+        /// </summary>
+        public bool Precompiling => AiorosHost.Mode(builder).Precompile is not null;
+
+        /// <summary>
         /// Registers what only the server runs: databases, seeders, background work. The website and the desktop
         /// running in process register it; the installed client skips it, since its loaders and server functions run
         /// on the remote server. Registrations outside this call run on every host.

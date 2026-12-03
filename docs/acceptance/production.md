@@ -2,7 +2,7 @@
 
 Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Rendering/PlanSerializer.cs`, the runtime's slot resolver in `src/Aioros.Runtime/Slots` with the adapter as its fallback, `aioros build`).
 
-25 criteria. Each has an identifier and exactly one test.
+26 criteria. Each has an identifier and exactly one test.
 
 ## Plan serializer
 
@@ -169,6 +169,14 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 - **Given** an app whose page's model creates an Avalonia object in a way the generator cannot see (through a service resolved from the app's services)
 - **When** it is precompiled
 - **Then** before Avalonia starts every page's models are loaded as production's warm-up loads them, in its order and on the threads requests use, and the precompilation fails with `error AIOROS032: <route>: its models created an Avalonia object on a request's thread before Avalonia started (...)`, or names the exception their construction threw there, and the pages after one whose request's thread took Avalonia's UI dispatcher are not checked (`the pages after it were not checked`), their failures being its consequence; a precompilation whose models create Avalonia objects only on Avalonia's thread (`ModelsUseAvalonia`) passes and reports `Production models: <n> of <n> pages load their models as production does`.
+
+### PRODUCTION-36: An app knows it is being precompiled
+
+- **Given** an app whose `Program.cs` guards a setting it needs in production (a connection string, a certificate)
+- **When** `aioros build` starts it with `--precompile=aioros.plans.json`
+- **Then** `builder.Precompiling` is true, so the guard can skip the plan export, which needs no production secrets; it is false for the website, the desktop app and `aioros start`.
+
+*Precedent: EF Core's `EF.IsDesignTime`, which an app reads to skip what a design-time run does not need; ASP.NET Core's `IHostEnvironment` for the environment itself.*
 
 ## Repeated view engine
 

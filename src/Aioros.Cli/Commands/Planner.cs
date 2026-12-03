@@ -41,10 +41,11 @@ public static class Planner
         "dev" or "build" or "start" or "routes" when folder.Problem is { } problem => CommandPlan.Print(problem, 1),
         "dev" when folder.Project is { } project => Dev(args, project, folder.Port ?? DefaultPort, free ?? (static _ => true), token, owner),
         "build" when Server(args) is { Problem: { } problem } => CommandPlan.Print(problem, 1),
+        "build" when Precompiling(args) is null => CommandPlan.Print("--environment needs a name.\n", 1),
         "build" when args.Contains(InstallerFlag) && folder.Project is { } project => Installer(args, project, runtime ?? PortableRuntime),
         "build" when folder.Project is { } project => CommandPlan.Run(
             DotnetStep.Of(["publish", project, "-c", "Release", "-o", Publish, .. Server(args).Property]),
-            new DotnetStep([Assembly(project), "--precompile=" + PlansFile], Production) { WorkingDirectory = Publish }),
+            new DotnetStep([Assembly(project), "--precompile=" + PlansFile], Precompiling(args)!) { WorkingDirectory = Publish }),
         "start" when folder.Project is { } project => CommandPlan.Run(new DotnetStep([Assembly(project)], Production) { WorkingDirectory = Publish }),
         "routes" => Routes(folder.Files),
         _ => CommandPlan.Print(Usage, 1),
@@ -69,11 +70,12 @@ public static class Planner
 
             """,
         "build" => """
-            aioros build [--server=<url>] [--installer --version=<semver>]
+            aioros build [--server=<url>] [--environment=<name>] [--installer --version=<semver>]
 
             Publishes the app to .aioros/publish and precompiles its pages.
 
               --server=<url>       The server the installed app works against
+              --environment=<name> The environment the pages are precompiled in (Production by default)
               --installer          Pack the desktop app with Velopack into .aioros/installer/releases
               --version=<semver>   The release's version, required with --installer
 
@@ -108,6 +110,20 @@ public static class Planner
             var url when Uri.TryCreate(url, UriKind.Absolute, out var server) && (server.Scheme == Uri.UriSchemeHttps || server.Scheme == Uri.UriSchemeHttp) =>
                 (["-p:AiorosServer=" + server.GetLeftPart(UriPartial.Authority)], null),
             var url => ([], $"--server must be an absolute http or https URL, not '{url}'.\n"),
+        };
+
+    private const string EnvironmentOption = "--environment=";
+
+    /// <summary>
+    /// The environment of the precompilation: <c>--environment=</c>'s, so a machine without production settings can build
+    /// (<c>dotnet run --environment</c>), <c>Production</c> without it; none when the option names none.
+    /// </summary>
+    private static ImmutableDictionary<string, string>? Precompiling(IReadOnlyList<string> args) =>
+        args.FirstOrDefault(static arg => arg.StartsWith(EnvironmentOption, StringComparison.Ordinal))?[EnvironmentOption.Length..] switch
+        {
+            null => Production,
+            "" => null,
+            var name => Production.SetItem("ASPNETCORE_ENVIRONMENT", name),
         };
 
     private const string PlansFile = "aioros.plans.json";

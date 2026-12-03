@@ -121,11 +121,14 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
     {
         code.Append("/// <summary>Calls the server implementation of <see cref=\"").Append(type.Name).Append("\"/> in process, failing as its client would.</summary>\n");
         code.Append(access).Append(" sealed class ").Append(_name).Append("InProcess(").Append(interfaceName).Append(" implementation__) : ").Append(interfaceName)
-            .Append(", ").Append(Runtime).Append("IKeyedCalls, ").Append(Runtime).Append("ICachedCalls\n{\n");
+            .Append(", ").Append(Runtime).Append("IKeyedCalls, ").Append(Runtime).Append("ICachedCalls, ").Append(Runtime).Append("IGuardedCalls\n{\n");
         code.Append("    private global::Aioros.Functions.IDataKeys? keys__;\n\n");
         code.Append("    private ").Append(Cache).Append("? cache__;\n\n");
         code.Append("    global::Aioros.Functions.IDataKeys? ").Append(Runtime).Append("IKeyedCalls.Keys { get => keys__; set => keys__ = value; }\n\n");
         code.Append("    ").Append(Cache).Append("? ").Append(Runtime).Append("ICachedCalls.Cache { get => cache__; set => cache__ = value; }\n\n");
+        code.Append("    private ").Append(Runtime).Append("IFunctionAccess? access__;\n\n");
+        code.Append("    ").Append(Runtime).Append("IFunctionAccess? ").Append(Runtime).Append("IGuardedCalls.Access { get => access__; set => access__ = value; }\n\n");
+        var ruled = 0;
         foreach (var method in methods)
         {
             var parameters = string.Join(", ", method.Parameters.Select(parameter => parameter.Type.ToDisplayString(Full) + " " + Escape(parameter.Name)));
@@ -139,7 +142,9 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
             var call = (cached
                 ? "(cache__ is { } cached__ ? Cached" + method.Name + "(cached__" + string.Concat(method.Parameters.Select(parameter => ", " + Escape(parameter.Name))) + ") : " + inner + ")"
                 : inner) + ".ConfigureAwait(false)";
+            var guard = Guard(code, method, ruled++);
             code.Append("    public async ").Append(method.ReturnType.ToDisplayString(Full)).Append(' ').Append(method.Name).Append('(').Append(parameters).Append(")\n    {\n");
+            code.Append(guard);
             code.Append("        try\n        {\n            ").Append(result ? "var result__ = await " : "await ").Append(call).Append(";\n");
             _keys[method].Record(code, "            ");
             code.Append(result ? "            return result__;\n" : string.Empty).Append("        }\n");
@@ -224,11 +229,9 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         code.Append(result is null ? "                await " + call + ";\n                return null;\n" : "                return await " + call + ";\n");
         code.Append("            })");
         var initializers = new List<string>();
-        var rules = Access(method).ToList();
-        if (rules.Count > 0)
+        if (Rules(method) is { } rules)
         {
-            initializers.Add("Access = [" + string.Join(", ", rules.Select(rule =>
-                "new " + Runtime + "ServerFunctionAccess(" + Optional(Named(rule, "Policy", constructor: true)) + ", " + Optional(Named(rule, "Roles", constructor: false)) + ")")) + "]");
+            initializers.Add("Access = " + rules);
         }
 
         if (result is not null)
@@ -247,6 +250,30 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         }
 
         code.Append(",\n");
+    }
+
+    /// <summary>
+    /// Emits a guarded function's rules as a static field of the in-process caller and returns the check that opens its
+    /// method, before the implementation or the cache is reached; nothing for an open function.
+    /// </summary>
+    private string Guard(StringBuilder code, IMethodSymbol method, int index)
+    {
+        if (Rules(method) is not { } rules)
+        {
+            return string.Empty;
+        }
+
+        var name = "Rules" + index.ToString(CultureInfo.InvariantCulture) + "__";
+        code.Append("    private static readonly global::System.Collections.Immutable.ImmutableArray<").Append(Runtime).Append("ServerFunctionAccess> ").Append(name).Append(" = ").Append(rules).Append(";\n\n");
+        return "        if (access__ is { } access)\n        {\n            await access.CheckAsync(" + name + ").ConfigureAwait(false);\n        }\n\n";
+    }
+
+    /// <summary>The function's access rules as a collection expression of <c>ServerFunctionAccess</c>, or none when it is open.</summary>
+    private string? Rules(IMethodSymbol method)
+    {
+        var rules = Access(method).ToList();
+        return rules.Count == 0 ? null : "[" + string.Join(", ", rules.Select(rule =>
+            "new " + Runtime + "ServerFunctionAccess(" + Optional(Named(rule, "Policy", constructor: true)) + ", " + Optional(Named(rule, "Roles", constructor: false)) + ")")) + "]";
     }
 
     private IEnumerable<AttributeData> Access(IMethodSymbol method)

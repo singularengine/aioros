@@ -16,4 +16,13 @@ public static class ServerFunctionFailures
 
     /// <summary>What the caller sees of an exception that does not pass: a failure with the original as its inner exception.</summary>
     public static InvalidOperationException Failed(Exception error) => new(FailedTitle, error);
+
+    /// <summary>
+    /// The refusal a caller sees when a function's access rules do not hold, the same in process as from the client:
+    /// <see cref="SignIn.SignInRequiredException"/> for <c>401</c>, <see cref="UnauthorizedAccessException"/> for <c>403</c>,
+    /// with the server's detail when it gave one.
+    /// </summary>
+    public static UnauthorizedAccessException Refused(int status, string? detail = null) => status == 401
+        ? new SignIn.SignInRequiredException(detail ?? "The server asks for a sign-in before this call.")
+        : new UnauthorizedAccessException(detail ?? $"The server refused the call ({status}).");
 }

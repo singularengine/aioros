@@ -167,6 +167,8 @@ builder.AddServerFunction<IIssueFunctions, IssueFunctions>();
 
 On the web it is called in process. In an installed desktop app, the same interface is implemented by a generated HTTP client, so the view models do not change.
 
+Who may call each function is `[Authorize]` on its implementation, as on a controller action. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions.
+
 ## Live pages
 
 Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sent Events as its data changes. Only the loaders that read the changed data run again, and only what changed is sent.

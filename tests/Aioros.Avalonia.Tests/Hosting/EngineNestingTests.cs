@@ -5,6 +5,8 @@ namespace Aioros.Avalonia.Tests.Hosting;
 
 public sealed class EngineNestingTests(EngineFixture fixture)
 {
+    private static readonly AsyncLocal<string?> Flow = new();
+
     [Fact]
     [Trait("AC", "ENGINE-296")]
     public async Task QueuedEngineJobsNeverRunInsideAJobsPumpAsync()
@@ -75,5 +77,27 @@ public sealed class EngineNestingTests(EngineFixture fixture)
         Assert.Equal(Enumerable.Range(0, 256), ran);
         Assert.Equal(-1, await queued.background);
         Assert.NotNull(refused);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-432")]
+    public async Task AnEngineJobRunsInTheFlowOfWhoeverQueuedItAsync()
+    {
+        var queued = await fixture.Host.InvokeAsync(() =>
+        {
+            Flow.Value = "running";
+            var background = BackgroundWork.RunAsync(() => SeenAsync("background"));
+            var request = SeenAsync("request");
+            Dispatcher.UIThread.RunJobs();
+            return (background, request);
+        }, CancellationToken.None);
+
+        Assert.Equal(("background", "request"), (await queued.background, await queued.request));
+
+        async Task<string?> SeenAsync(string flow)
+        {
+            Flow.Value = flow;
+            return await fixture.Host.InvokeAsync<string?>(() => Flow.Value, CancellationToken.None);
+        }
     }
 }

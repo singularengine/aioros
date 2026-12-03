@@ -1041,6 +1041,28 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: LiveView and Turbo 8 refresh on every broadcast they receive; a model's change and a data key's invalidation are separate signals, as SvelteKit keeps `invalidate(key)` apart from a component's own state.*
 
+## Heartbeat
+
+### SSR-437: A quiet live page's stream sends a heartbeat
+
+- **Given** a live page's stream (`{route}/live`) with `SsrOptions.LiveHeartbeat` at its default of 15 seconds (`Aioros:LiveHeartbeat`, in seconds)
+- **When** the stream has opened and nothing changes for 15 seconds
+- **Then** it sends the comment `: keep-alive` (which EventSource ignores), and again after each further 15 quiet seconds
+- **When** a key the page reads is invalidated 14 seconds after a heartbeat
+- **Then** the refresh is sent and the next heartbeat comes 15 seconds after it, never 1 second later: only a silent stream beats, so a proxy's idle timeout (often 60 to 100 seconds) never cuts it
+- **Given** `LiveHeartbeat` set to zero
+- **Then** the stream never beats.
+
+*Precedent: SignalR's `KeepAliveInterval` (15 seconds by default), the HTML specification's advice to send a comment line every 15 seconds or so through proxies, Mercure's heartbeat.*
+
+### SSR-438: A quiet installed app's stream sends a heartbeat
+
+- **Given** the installed app's stream `GET /_live?keys=sales`
+- **When** it has opened and no key it watches is invalidated for 15 seconds, even if keys it does not watch are
+- **Then** it sends a `ping` event with no data, which the installed app ignores, and again after each further 15 quiet seconds, while a watched key's invalidation still arrives as its `keys` event.
+
+*Precedent: as SSR-437.*
+
 ## Upload
 
 ### SSR-139: Pages with uploads post as multipart

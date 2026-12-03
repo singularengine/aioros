@@ -27,6 +27,9 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     /// <summary>The event that carries invalidated keys.</summary>
     public const string KeysEvent = "keys";
 
+    /// <summary>The event a quiet stream sends at each heartbeat, so a proxy's idle timeout never cuts it; the app ignores it.</summary>
+    public const string PingEvent = "ping";
+
     /// <summary>The event the stream opens with, once the server watches.</summary>
     public const string OpenEvent = "open";
 

@@ -86,6 +86,8 @@ Both are streams of events over Server-Sent Events.
 
 **Live pages** follow two sources: a view model's `PropertyChanged`, and the data keys invalidated in the app. An invalidation runs again only the loaders that read those keys.
 
+A live page's stream and the installed app's `/_live` stream send a heartbeat after 15 quiet seconds (`Aioros:LiveHeartbeat`), so a proxy's idle timeout never cuts them. This follows SignalR's keep-alive.
+
 **Hot reload** watches the project's XAML. A saved file drops the affected plans and the page refreshes in place. C# edits go through .NET Hot Reload. If an edit cannot be applied, `aioros dev` restarts the app and the page refreshes when it is back. Build errors appear in an overlay on the page.
 
 Inside the process, components talk through an event bus built on `System.Threading.Channels`. There are no locks.

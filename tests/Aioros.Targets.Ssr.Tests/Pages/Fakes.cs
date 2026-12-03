@@ -335,3 +335,25 @@ internal sealed class SignalStream : Stream
 
     public override void SetLength(long value) => throw new NotSupportedException();
 }
+
+internal sealed class TimerClock : TimeProvider
+{
+    private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _time = new();
+
+    public Channel<TimeSpan> Timers { get; } = Channel.CreateUnbounded<TimeSpan>();
+
+    public override long TimestampFrequency => _time.TimestampFrequency;
+
+    public void Advance(TimeSpan delta) => _time.Advance(delta);
+
+    public override DateTimeOffset GetUtcNow() => _time.GetUtcNow();
+
+    public override long GetTimestamp() => _time.GetTimestamp();
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = _time.CreateTimer(callback, state, dueTime, period);
+        Timers.Writer.TryWrite(dueTime);
+        return timer;
+    }
+}

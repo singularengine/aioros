@@ -16,7 +16,8 @@ namespace Aioros.Targets.Ssr.Live;
 /// <c>X-Aioros-Revalidate</c>. It sends only the names of the keys it was asked for when they are invalidated, never data,
 /// so the app refetches them through <c>/_data</c>, an ordinary authorized request where sign-out, revocation and access
 /// rules apply (React Router's <c>useRevalidator</c> on a socket message, Turbo 8's refresh signal, htmx
-/// <c>hx-trigger="sse:…"</c>).
+/// <c>hx-trigger="sse:…"</c>). A stream that has sent nothing for <see cref="Hosting.SsrOptions.LiveHeartbeat"/> sends a
+/// <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores.
 /// </summary>
 public static class LiveKeys
 {
@@ -38,7 +39,7 @@ public static class LiveKeys
         }
 
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
-        return TypedResults.ServerSentEvents(EventsAsync(versions, keys, http.RequestAborted, stopping));
+        return TypedResults.ServerSentEvents(EventsAsync(versions, keys, Heartbeat.For(http), http.RequestAborted, stopping));
     }
 
     /// <summary>The keys of the raw query, unescaped one by one, so a key may hold an escaped comma.</summary>
@@ -47,18 +48,35 @@ public static class LiveKeys
             ? RemoteLiveKeys.Parse(named[5..])
             : [];
 
-    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        using var _ = heartbeat;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
-        var invalidations = versions.WatchAsync(stop.Token);
+        await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);
         yield return new SseItem<string>(string.Empty, RemoteLiveKeys.OpenEvent);
-        await foreach (var invalidation in invalidations.ConfigureAwait(false))
+        var next = invalidations.MoveNextAsync().AsTask();
+        while (true)
         {
-            var named = invalidation.All ? keys : keys.Intersect(invalidation.Keys);
+            if (await Task.WhenAny(next, heartbeat.Beat).ConfigureAwait(false) != next && heartbeat.Due)
+            {
+                heartbeat.Sent();
+                yield return new SseItem<string>(string.Empty, RemoteLiveKeys.PingEvent);
+                continue;
+            }
+
+            if (!await next.ConfigureAwait(false))
+            {
+                yield break;
+            }
+
+            var named = invalidations.Current.All ? keys : keys.Intersect(invalidations.Current.Keys);
             if (!named.IsEmpty)
             {
+                heartbeat.Sent();
                 yield return new SseItem<string>(string.Join(',', named.Order(StringComparer.Ordinal).Select(Uri.EscapeDataString)), RemoteLiveKeys.KeysEvent);
             }
+
+            next = invalidations.MoveNextAsync().AsTask();
         }
     }
 }

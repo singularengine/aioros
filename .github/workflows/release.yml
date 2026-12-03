@@ -45,6 +45,7 @@ jobs:
           done
           grep -q "\"defaultValue\": \"$tag\"" templates/content/aioros-app/.template.config/template.json \
             || { echo "::error::the template's AiorosVersion is not $tag"; exit 1; }
+          eng/release-notes.sh "$tag" > /dev/null
       - name: tools
         run: |
           set -eu
@@ -56,9 +57,11 @@ jobs:
       - name: Build
         run: dotnet build Aioros.slnx -c Release
       - name: Pack
+        env:
+          NOTES: https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md
         run: |
-          dotnet pack Aioros.slnx -c Release --no-build
-          dotnet pack templates/Aioros.Templates.csproj -c Release
+          dotnet pack Aioros.slnx -c Release --no-build "-p:PackageReleaseNotes=$NOTES"
+          dotnet pack templates/Aioros.Templates.csproj -c Release "-p:PackageReleaseNotes=$NOTES"
       - name: NuGet login (Trusted Publishing)
         id: nuget
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
@@ -66,3 +69,21 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish
         run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: GitHub release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME#v}"
+          eng/release-notes.sh "$tag" > notes.md
+          prerelease=""
+          case "$tag" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --title "Aioros $tag" --notes-file notes.md --verify-tag $prerelease

@@ -74,4 +74,5 @@ Enforced by `tests/Aioros.ArchitectureTests` and the compiler. Do not work aroun
 
 - Everything in the repository is written in English.
 - Update the principles, the architecture and the roadmap in the same change when a decision changes.
+- A change people notice (a fix, a new API, a breaking change, a security update) adds a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), with its issue and pull request.
 - **Branding.** Product surfaces (READMEs, Galleries, demos, page metadata, package and template descriptions) lead with the ecosystem's brands: Aioros ("The XAML framework for web and native apps"), Aioros.Cosmo, Aioros.Pictor, Aioros.Graphs. Avalonia is named once, as a compatibility statement where it helps a developer; shadcn/ui, Recharts and d3 appear as the reference on fidelity and compare pages and in the credits; comparisons say "native" or "desktop render". Internal technical documents, code and type names keep their names.

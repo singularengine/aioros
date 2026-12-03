@@ -282,6 +282,10 @@ public sealed record CurrentCrumb(string Title, string? Mark);
 public sealed class CurrentTrail(params CurrentCrumb[] crumbs)
 {
     public ImmutableArray<CurrentCrumb> Crumbs { get; } = [.. crumbs];
+
+    public bool HomeCurrent => Crumbs[0].Mark is not null;
+
+    public bool DocsCurrent => Crumbs[1].Mark is not null;
 }
 
 /// <summary>A model whose alignment the page binds, so the plan writes the bound panel once per alignment.</summary>

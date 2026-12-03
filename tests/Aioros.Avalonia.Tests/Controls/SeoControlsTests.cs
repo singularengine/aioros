@@ -272,6 +272,12 @@ public sealed class SeoControlsTests(EngineFixture fixture)
     {
         const string Body = """
             <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="HyperlinkButton.tab.selected">
+                  <Setter Property="FontWeight" Value="Bold" />
+                  <Setter Property="a:Web.Current" Value="page" />
+                </Style>
+              </StackPanel.Styles>
               <Border a:Web.Current="page" Padding="2"><TextBlock Text="Here" /></Border>
               <TextBlock a:Web.Current="step" Text="Step" />
               <Button a:Web.Current="true" Content="Now" />
@@ -283,6 +289,8 @@ public sealed class SeoControlsTests(EngineFixture fixture)
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <HyperlinkButton Classes="tab" Classes.selected="{Binding HomeCurrent}" NavigateUri="/home" Content="To home" />
+              <HyperlinkButton Classes="tab" Classes.selected="{Binding DocsCurrent}" NavigateUri="/docs" Content="To docs" />
             </StackPanel>
             """;
         CurrentTrail[] models = [new(new("Home", null), new("Docs", "page")), new(new("Home", "page"), new("Docs", null))];
@@ -297,5 +305,7 @@ public sealed class SeoControlsTests(EngineFixture fixture)
         Assert.Matches("<div class=\"[^\"]*\">Bogus</div>", first);
         Assert.Matches("<div class=\"[^\"]*\">Home</div>.*<div aria-current=\"page\" class=\"[^\"]*\">Docs</div>", first);
         Assert.Matches("<div aria-current=\"page\" class=\"[^\"]*\">Home</div>.*<div class=\"[^\"]*\">Docs</div>", second);
+        Assert.Matches("<a href=\"/home\" class=\"[^\"]*\">To home</a><a href=\"/docs\" aria-current=\"page\" class=\"[^\"]*\">To docs</a>", first);
+        Assert.Matches("<a href=\"/home\" aria-current=\"page\" class=\"[^\"]*\">To home</a><a href=\"/docs\" class=\"[^\"]*\">To docs</a>", second);
     }
 }

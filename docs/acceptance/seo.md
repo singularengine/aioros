@@ -126,9 +126,9 @@ Search and sharing metadata (`src/Targets/Aioros.Targets.Ssr` and the adapter's 
 
 ### SEO-49: Current marks are written as aria current
 
-- **Given** a `Border` with `a:Web.Current="page"`, a `TextBlock` with `a:Web.Current="step"`, a `Button` with `a:Web.Current="true"`, a `TextBlock` with `a:Web.Current="bogus"`, and an item template whose `TextBlock` binds `a:Web.Current` to its item's mark (`page` for one item, null for the others)
+- **Given** a `Border` with `a:Web.Current="page"`, a `TextBlock` with `a:Web.Current="step"`, a `Button` with `a:Web.Current="true"`, a `TextBlock` with `a:Web.Current="bogus"`, and an item template whose `TextBlock` binds `a:Web.Current` to its item's mark (`page` for one item, null for the others), and two links styled by `HyperlinkButton.tab.selected`, whose setter gives `a:Web.Current` the value `page`, each selected by a bound class (`Classes.selected`)
 - **When** the page is rendered for two models whose current item differs
-- **Then** each element carries `aria-current` with its value (`page`, `step`, `true`), the bogus value writes nothing, and only the bound item whose mark is set carries `aria-current="page"`, the plan and the plans file writing what Avalonia renders for each model.
+- **Then** each element carries `aria-current` with its value (`page`, `step`, `true`), the bogus value writes nothing, only the bound item whose mark is set carries `aria-current="page"`, only the link whose bound class makes the style's selector match carries `aria-current="page"` (as the style's other setters apply only to it), and the plan and the plans file write what Avalonia renders for each model.
 
 *Precedent: WAI-ARIA's `aria-current` (`page`, `step`, `location`, `date`, `time`, `true`), which shadcn/ui's breadcrumb page and pagination link carry.*
 

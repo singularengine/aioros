@@ -15,5 +15,6 @@ public enum ProjectRole
     Feature,
     Tool,
     Bundle,
+    Extension,
     Testing,
 }

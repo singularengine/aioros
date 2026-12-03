@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>
 /// Registers the installed app as a public native client with a loopback redirect, once, and gives a client registered

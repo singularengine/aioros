@@ -26,11 +26,12 @@ public static class ArchitectureRules
             [ProjectRole.Feature] = [ProjectRole.Abstractions, ProjectRole.Runtime],
             [ProjectRole.Tool] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing],
             [ProjectRole.Bundle] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing, ProjectRole.Adapter, ProjectRole.WebTarget, ProjectRole.NativeTarget, ProjectRole.Feature, ProjectRole.Generator, ProjectRole.Platform, ProjectRole.Markup],
+            [ProjectRole.Extension] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing, ProjectRole.WebTarget, ProjectRole.Bundle],
             [ProjectRole.Testing] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Adapter, ProjectRole.WebTarget],
         }.ToImmutableDictionary();
 
     private static readonly ImmutableHashSet<ProjectRole> RequestPath =
-        [ProjectRole.Abstractions, ProjectRole.Routing, ProjectRole.Runtime, ProjectRole.Feature, ProjectRole.WebTarget, ProjectRole.MvvmAdapter];
+        [ProjectRole.Abstractions, ProjectRole.Routing, ProjectRole.Runtime, ProjectRole.Feature, ProjectRole.WebTarget, ProjectRole.MvvmAdapter, ProjectRole.Extension];
 
     public static ImmutableDictionary<string, Func<Workspace, IEnumerable<Violation>>> All { get; } =
         new Dictionary<string, Func<Workspace, IEnumerable<Violation>>>
@@ -66,7 +67,7 @@ public static class ArchitectureRules
 
     private static IEnumerable<Violation> AspNetCoreOnlyInWebTargets(Workspace workspace) =>
         from project in workspace.Projects
-        where project.Role is not (ProjectRole.WebTarget or ProjectRole.Tool or ProjectRole.Bundle or ProjectRole.Testing)
+        where project.Role is not (ProjectRole.WebTarget or ProjectRole.Tool or ProjectRole.Bundle or ProjectRole.Extension or ProjectRole.Testing)
         from violation in project.FrameworkReferences
             .Where(name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal))
             .Select(name => new Violation(project.Name, $"framework {name}"))

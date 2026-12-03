@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>One installed app signed in as the user: the session's id, the device it named and when it was created and last used.</summary>
 public sealed record InstalledAppSession(string Id, string Device, DateTimeOffset Created, DateTimeOffset LastUsed);

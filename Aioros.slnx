@@ -9,6 +9,7 @@
     <Project Path="src/Aioros.Runtime/Aioros.Runtime.csproj" />
     <Project Path="src/Aioros.Testing/Aioros.Testing.csproj" />
     <Project Path="src/Aioros/Aioros.csproj" />
+    <Project Path="src/Aioros.SignIn/Aioros.SignIn.csproj" />
   </Folder>
   <Folder Name="/src/Adapters/">
     <Project Path="src/Adapters/Aioros.Avalonia/Aioros.Avalonia.csproj" />

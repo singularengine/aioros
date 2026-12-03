@@ -10,7 +10,7 @@ using OpenIddict.Server;
 using OpenIddict.Validation;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>
 /// The life of an installed-app session: each sign-in of the app is one OpenIddict authorization named after the device,

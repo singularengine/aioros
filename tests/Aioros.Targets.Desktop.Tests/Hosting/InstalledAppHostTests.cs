@@ -89,9 +89,9 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         Assert.False(Registered<IOpenIddictApplicationManager>(inProcess));
         Assert.False(Registered<SignInClient>(inProcess));
         Assert.False(Registered<InstalledAppSignInOptions>(inProcess));
-        Assert.True(Registered<Aioros.Targets.Ssr.SignIn.InstalledAppSessions>(web));
-        Assert.True(Registered<Aioros.Targets.Ssr.SignIn.InstalledAppSessions>(inProcess));
-        Assert.False(Registered<Aioros.Targets.Ssr.SignIn.InstalledAppSessions>(client));
+        Assert.True(Registered<Aioros.SignIn.InstalledAppSessions>(web));
+        Assert.True(Registered<Aioros.SignIn.InstalledAppSessions>(inProcess));
+        Assert.False(Registered<Aioros.SignIn.InstalledAppSessions>(client));
         Assert.False(Registered<IOpenIddictApplicationManager>(client));
         Assert.Equal("/login", clientServices.GetRequiredService<SignInClient>().Options.SignInPath);
         Assert.Contains(functions.AdditionalHandlers, static added => added is SignedInHandler);

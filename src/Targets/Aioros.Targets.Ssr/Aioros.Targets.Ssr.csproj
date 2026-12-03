@@ -6,12 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="OpenIddict.Core" />
-    <PackageReference Include="OpenIddict.Server.AspNetCore" />
-    <PackageReference Include="OpenIddict.Server.DataProtection" />
-    <PackageReference Include="OpenIddict.Validation.AspNetCore" />
-    <PackageReference Include="OpenIddict.Validation.DataProtection" />
-    <PackageReference Include="OpenIddict.Validation.ServerIntegration" />
+    <InternalsVisibleTo Include="Aioros.SignIn" />
     <ProjectReference Include="..\..\Aioros.Abstractions\Aioros.Abstractions.csproj" />
     <ProjectReference Include="..\..\Aioros.Runtime\Aioros.Runtime.csproj" />
     <ProjectReference Include="..\..\Aioros.Routing\Aioros.Routing.csproj" />

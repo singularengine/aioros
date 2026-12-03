@@ -9,6 +9,7 @@
     <PackageReference Include="OpenIddict.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <ProjectReference Include="..\..\src\Targets\Aioros.Targets.Ssr\Aioros.Targets.Ssr.csproj" />
+    <ProjectReference Include="..\..\src\Aioros.SignIn\Aioros.SignIn.csproj" />
     <ProjectReference Include="..\..\src\Aioros.Generators\Aioros.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

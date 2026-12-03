@@ -18,7 +18,8 @@ public static class AiorosEndpoints
     /// Who may open pages that no loader protects, as Razor Pages conventions:
     /// <c>pages =&gt; pages.AuthorizeFolder("/account").AllowAnonymousToPage("/account/login")</c>.
     /// </param>
-    public static WebApplication MapAioros(this WebApplication app, Action<PageConventions>? pages = null)
+    /// <param name="notFound">Whether paths no endpoint matches get the not-found page; false leaves them to the app's own fallback.</param>
+    public static WebApplication MapAioros(this WebApplication app, Action<PageConventions>? pages = null, bool notFound = true)
     {
         ArgumentNullException.ThrowIfNull(app);
         if (app.Services.GetRequiredService<AiorosMode>().Desktop)
@@ -29,7 +30,7 @@ public static class AiorosEndpoints
         app.UseResponseCompression();
         if (!app.Environment.IsDevelopment())
         {
-            app.UseExceptionHandler(errors => errors.Run(ErrorAsync));
+            app.UseWhen(Framework, branch => branch.UseExceptionHandler(errors => errors.Run(ErrorAsync)));
         }
 
         if (Directory.Exists(app.Environment.WebRootPath))
@@ -38,17 +39,29 @@ public static class AiorosEndpoints
         }
 
         app.UseUpdateFeed(app.Configuration[UpdateFeed.FolderSetting]);
-        var aioros = app.Services.GetRequiredService<AiorosApp>();
-        app.MapServerFunctions(aioros.Functions);
-        AiorosSignIn.MapInstalledAppSignIn(app, aioros);
-
-        var conventions = new PageConventions();
-        pages?.Invoke(conventions);
-        app.MapAiorosPages(aioros.Pages, conventions);
-        app.MapGet(AiorosHost.FontsPath + "/{name}", FontAsync);
-        app.MapGet(AiorosHost.FontsPath + "/r/{assembly}/{**path}", ResourceFontAsync);
+        MapFramework(app, pages, notFound);
         return app;
     }
+
+    /// <summary>Maps the framework's endpoints in a group whose metadata marks them as the framework's (<see cref="Framework"/>).</summary>
+    private static void MapFramework(WebApplication app, Action<PageConventions>? pages, bool notFound)
+    {
+        var aioros = app.Services.GetRequiredService<AiorosApp>();
+        var framework = app.MapGroup(string.Empty).WithMetadata(FrameworkEndpoint.Instance);
+        framework.MapServerFunctions(aioros.Functions);
+        AiorosSignIn.MapInstalledAppSignIn(app, framework, aioros);
+        var conventions = new PageConventions();
+        pages?.Invoke(conventions);
+        framework.MapAiorosPages(aioros.Pages, conventions, notFound);
+        framework.MapGet(AiorosHost.FontsPath + "/{name}", FontAsync);
+        framework.MapGet(AiorosHost.FontsPath + "/r/{assembly}/{**path}", ResourceFontAsync);
+    }
+
+    /// <summary>
+    /// Whether a request is the framework's: its endpoint is one <see cref="MapAioros"/> mapped, or it matched none. The
+    /// error page answers only those, so a host's own endpoints keep the host's error handling.
+    /// </summary>
+    private static bool Framework(HttpContext http) => http.GetEndpoint() is not { } endpoint || endpoint.Metadata.GetMetadata<FrameworkEndpoint>() is not null;
 
     public static int RunAioros(this WebApplication app)
     {
@@ -61,6 +74,12 @@ public static class AiorosEndpoints
         }
 
         return AvaloniaEngine.RunDesktop(app, app.Services.GetRequiredService<AiorosApp>(), mode);
+    }
+
+    /// <summary>The metadata of the endpoints <see cref="MapAioros"/> maps.</summary>
+    private sealed class FrameworkEndpoint
+    {
+        public static readonly FrameworkEndpoint Instance = new();
     }
 
     private static Task ErrorAsync(HttpContext http) => http.RequestServices.GetRequiredService<PageHandler>().ErrorAsync(http);

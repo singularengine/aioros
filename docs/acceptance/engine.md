@@ -1453,6 +1453,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** one more request's job is queued
 - **Then** it is refused at once with `EngineBusyException` and the 256 still run, while background work (the warm-up) is never refused: a flood of requests that need the engine would otherwise grow memory and make every such request wait without bound (the security audit's F3; precedent: ASP.NET Core's `ConcurrencyLimiter` queue limit).
 
+### ENGINE-432: An engine job runs in the flow of whoever queued it
+
+- **Given** a running job with its own value of an `AsyncLocal`, which queues a background job from one flow and a request's job from another, each flow holding its own value (as each request holds its own `HttpContext` for `IHttpContextAccessor`), and then pumps the dispatcher
+- **When** the queued jobs run, started by the dispatcher jobs the running job posts again when it returns (ENGINE-296)
+- **Then** each job sees its own flow's value: a job runs in the execution context captured when it was queued, never in that of whoever posted the dispatcher job that starts it (Avalonia's dispatcher operations carry their poster's context, and the engine's queue starts its jobs in its own order), so a page's command reads its own request's user.
+
+*Precedent: WPF's and Avalonia's `DispatcherOperation` capture the poster's `ExecutionContext` and run in it; `Task.Run` and `ThreadPool.QueueUserWorkItem` flow it likewise.*
+
 ## Failure position
 
 ### ENGINE-306: A plan failure names its place in the XAML

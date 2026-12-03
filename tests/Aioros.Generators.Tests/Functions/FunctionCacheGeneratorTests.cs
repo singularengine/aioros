@@ -56,6 +56,84 @@ public sealed class FunctionCacheGeneratorTests
         }
         """;
 
+    private const string Vault = """
+        using System.Threading.Tasks;
+        using Aioros.Functions;
+        using Microsoft.AspNetCore.Authorization;
+
+        namespace Track;
+
+        public interface IVault
+        {
+            Task<string> SecretAsync();
+
+            Task<string> OpenAsync();
+        }
+
+        public sealed class Vault : IVault
+        {
+            public int Calls { get; private set; }
+
+            [Authorize("admins")]
+            [Cached(30)]
+            [Reads("secret")]
+            public Task<string> SecretAsync()
+            {
+                Calls++;
+                return Task.FromResult("secret");
+            }
+
+            public Task<string> OpenAsync()
+            {
+                Calls++;
+                return Task.FromResult("open");
+            }
+        }
+
+        public static class Setup
+        {
+            public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IVault, Vault>(builder);
+        }
+        """;
+
+    [Fact]
+    [Trait("AC", "FUNCTIONS-26")]
+    public async Task TheInProcessCallerChecksAccessBeforeItRunsAsync()
+    {
+        var result = Build(Vault);
+        var assembly = result.Load();
+        var group = Group(assembly, "Track.VaultFunctions");
+        var vault = assembly.GetType("Track.IVault")!;
+        var implementation = Activator.CreateInstance(assembly.GetType("Track.Vault")!)!;
+        int Calls() => (int)implementation.GetType().GetProperty("Calls")!.GetValue(implementation)!;
+        var cache = new DataCache(new DataVersions(), new FakeTimeProvider());
+        object Caller(IFunctionAccess? access)
+        {
+            var caller = group.InProcess!(implementation);
+            ((IKeyedCalls)caller).Keys = new Load(SignedIn("ada"));
+            ((ICachedCalls)caller).Cache = cache;
+            ((IGuardedCalls)caller).Access = access;
+            return caller;
+        }
+
+        var (allow, refuse) = (new Gate(refuses: false), new Gate(refuses: true));
+        var allowed = await CallAsync(vault, Caller(allow), "SecretAsync");
+        var cachedThenRefused = await Record.ExceptionAsync(() => CallAsync(vault, Caller(refuse), "SecretAsync"));
+        var afterRefusal = Calls();
+        var open = await CallAsync(vault, Caller(refuse), "OpenAsync");
+        var unguarded = await CallAsync(vault, Caller(null), "SecretAsync");
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("secret", allowed);
+        Assert.Equal("Admins only.", Assert.IsType<UnauthorizedAccessException>(cachedThenRefused).Message);
+        Assert.Equal(1, afterRefusal);
+        Assert.Equal("open", open);
+        Assert.Equal("secret", unguarded);
+        Assert.Equal([[new ServerFunctionAccess("admins", null)]], allow.Asked);
+        Assert.Equal([[new ServerFunctionAccess("admins", null)]], refuse.Asked);
+        Assert.Equal(group.Routes.Single(route => route.Name == "secret").Access, refuse.Asked[0]);
+    }
+
     [Fact]
     [Trait("AC", "GENERATOR-53")]
     public async Task CachedFunctionsCallThroughTheDataCacheAsync()
@@ -287,6 +365,17 @@ public sealed class FunctionCacheGeneratorTests
         }
 
         return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    private sealed class Gate(bool refuses) : IFunctionAccess
+    {
+        public List<ImmutableArray<ServerFunctionAccess>> Asked { get; } = [];
+
+        public ValueTask CheckAsync(ImmutableArray<ServerFunctionAccess> rules)
+        {
+            Asked.Add(rules);
+            return refuses ? ValueTask.FromException(new UnauthorizedAccessException("Admins only.")) : ValueTask.CompletedTask;
+        }
     }
 
     private sealed class Load(ClaimsPrincipal user) : IDataKeys, ICallerIdentity

@@ -101,8 +101,7 @@ public static class ServerFunctionCalls
         var problem = await ProblemAsync(response, cancellationToken);
         return response.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => new SignIn.SignInRequiredException(problem.Detail ?? "The server asks for a sign-in before this call."),
-            HttpStatusCode.Forbidden => new UnauthorizedAccessException(problem.Detail ?? $"The server refused the call ({status})."),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ServerFunctionFailures.Refused(status, problem.Detail),
             HttpStatusCode.NotFound => new KeyNotFoundException(problem.Detail ?? "The server found nothing for this call."),
             HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => new ValidationException(
                 new ValidationResult(problem.Detail ?? problem.FirstError ?? problem.Title ?? "The server refused the call's data.", problem.Members), null, null),

@@ -23,11 +23,14 @@ internal sealed class EngineJobs
 
     /// <summary>
     /// Queues a job and the dispatcher job that starts it, below the requests' when it is background work; whether it was
-    /// queued, a request's job being refused while <see cref="RequestCapacity"/> of them wait.
+    /// queued, a request's job being refused while <see cref="RequestCapacity"/> of them wait. The job runs in the execution
+    /// context of whoever queued it, whichever dispatcher job starts it, so it reads its own request's ambient values.
     /// </summary>
     public bool Enqueue(Action job, bool background)
     {
-        if (!(background ? _background : _requests).Writer.TryWrite(job))
+        var flow = ExecutionContext.Capture();
+        var queued = flow is null ? job : () => ExecutionContext.Run(flow, static state => ((Action)state!)(), job);
+        if (!(background ? _background : _requests).Writer.TryWrite(queued))
         {
             return false;
         }

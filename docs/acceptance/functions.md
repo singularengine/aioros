@@ -2,7 +2,7 @@
 
 Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action. Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-25 criteria. Each has an identifier and exactly one test.
+27 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 
@@ -53,6 +53,14 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Then** the interface resolves to the implementation, wrapped in the group's generated in-process caller when it has one (FUNCTIONS-12)
 - **When** it registers them with a remote server address (the installed app)
 - **Then** the interface resolves to the generated client whose calls go to that address.
+
+### FUNCTIONS-27: In process calls check the request's user
+
+- **Given** a website that registers a server function interface without a remote server, whose `admin` function requires the `admins` policy, and a page whose command calls it through the interface
+- **When** the command runs for an anonymous request, for a user outside the policy, for an administrator, and outside any request (the desktop running the server in process)
+- **Then** the anonymous call throws `SignInRequiredException` and the other user's `UnauthorizedAccessException`, with the messages the generated client gives a `401` and a `403` (FUNCTIONS-05), and the implementation does not run; the administrator's call runs it; outside a request nothing is checked, as the desktop has no signed-in user; so the rules are those the dispatcher checks (FUNCTIONS-04), with the same `AccessRules`, on every path that reaches the implementation.
+
+*Precedent: ASP.NET Core checks `[Authorize]` on a controller action whatever reaches it through the pipeline; Leptos and TanStack Start leave the check to the function's body, which Aioros's rule on the implementation replaces.*
 
 ### FUNCTIONS-11: Exceptions become problem details
 
@@ -117,6 +125,12 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Then**
   - The generator also emits an in-process caller implementing the interface over the implementation: each call returns the implementation's result; a `ValidationException`, `KeyNotFoundException`, `UnauthorizedAccessException` or `OperationCanceledException` reaches the caller unchanged; any other exception, thrown synchronously or by the returned task, becomes an `InvalidOperationException` with the message `The server function failed.` and the original as its inner exception.
   - So a view model sees the same exception types and messages on the website as through the client.
+
+### FUNCTIONS-26: The in process caller checks access before it runs
+
+- **Given** a registered interface whose implementation has `[Authorize("admins")]` on a `[Cached]` function and none on another
+- **When** the project is built and the in-process caller is given an access that refuses, one that allows, or none
+- **Then** the caller asks its access for the function's rules (the same as its route's, FUNCTIONS-09) before it calls the implementation or reads the cache, so a refusal reaches the caller as the access threw it and neither the implementation nor the cache is reached; an allowed call runs; the open function never asks; and a caller without an access runs every function, as it did before an access existed.
 
 ### FUNCTIONS-14: Arguments and results use emitted code
 

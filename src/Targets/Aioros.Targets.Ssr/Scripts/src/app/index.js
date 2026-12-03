@@ -1,6 +1,8 @@
 import "../open.js";
 const parser = new DOMParser();
 const pageAddress = () => location.pathname + location.search;
+const scriptRoot = new URL("../", document.currentScript.src);
+const themePath = new URL("../theme/", scriptRoot).pathname;
 let shownAddress = pageAddress();
 let stream = null,
   streamedUrl,
@@ -181,7 +183,7 @@ function fetchTemplate() {
   const p = planFingerprint();
   if (!p || wantedTemplates.has(p)) return;
   wantedTemplates.add(p);
-  fetch("/_aioros/plan/" + p).then(x => x.ok ? x.json() : null).then(t => {
+  fetch(new URL("plan/" + p, scriptRoot)).then(x => x.ok ? x.json() : null).then(t => {
     if (t) {
       templates.set(p, t);
       if (stream && !stream.url.includes("plan=")) openLiveStream();
@@ -405,7 +407,7 @@ const isSamePage = (a, u) => u.pathname === location.pathname && u.search === lo
 const sameOriginUrl = a => {
   if (!a || a.target || a.hasAttribute("download")) return null;
   const u = new URL(a.href, location);
-  return u.origin === location.origin && !u.pathname.startsWith("/theme/") && u.href !== location.href && !isSamePage(a, u) ? u : null;
+  return u.origin === location.origin && !u.pathname.startsWith(themePath) && u.href !== location.href && !isSamePage(a, u) ? u : null;
 };
 document.addEventListener("pointerover", e => {
   const u = sameOriginUrl(e.target.closest && e.target.closest("a[href]"));

@@ -63,6 +63,8 @@ builder.Configuration.AddJsonFile("custom.json", optional: true);
 builder.AddAioros(args);
 ```
 
+To serve the app under a sub-path, such as `https://example.com/shop/`, call `app.UsePathBase("/shop")` before `app.MapAioros()`. Links written as `/about` in XAML, and the framework's own scripts, styles and fonts, are then served under `/shop`.
+
 The home page is ordinary XAML. Its `x:DataType` says which view model it uses, and the bindings are compiled:
 
 ```xml

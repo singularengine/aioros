@@ -127,7 +127,7 @@ public static class LiveUpdates
 
     private static Stream Output(HttpContext http)
     {
-        if (!http.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
+        if (http.Request.PathBase.HasValue || !http.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
         {
             return http.Response.Body;
         }

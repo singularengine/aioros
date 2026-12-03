@@ -28,6 +28,7 @@ public static class AiorosEndpoints
         }
 
         app.UseResponseCompression();
+        app.UseAiorosPathBase();
         if (!app.Environment.IsDevelopment())
         {
             app.UseWhen(Framework, branch => branch.UseExceptionHandler(errors => errors.Run(ErrorAsync)));

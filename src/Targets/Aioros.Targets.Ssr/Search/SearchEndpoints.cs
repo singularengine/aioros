@@ -11,7 +11,8 @@ public static class SearchEndpoints
     public const string SitemapPath = "/sitemap.xml";
     public const string RobotsPath = "/robots.txt";
 
-    public static string Origin(HttpContext http) => http.Request.Scheme + "://" + http.Request.Host.Value;
+    /// <summary>The app's absolute root: the request's scheme, host and <c>PathBase</c>, before which every page's route is written.</summary>
+    public static string Origin(HttpContext http) => http.Request.Scheme + "://" + http.Request.Host.Value + http.Request.PathBase;
 
     public static async Task SitemapAsync(HttpContext http, IEnumerable<PageDefinition> pages)
     {
@@ -55,6 +56,6 @@ public static class SearchEndpoints
     public static Task RobotsAsync(HttpContext http)
     {
         http.Response.ContentType = "text/plain; charset=utf-8";
-        return http.Response.WriteAsync($"User-agent: *\nAllow: /\nDisallow: /_aioros/\nSitemap: {Origin(http)}{SitemapPath}\n", http.RequestAborted);
+        return http.Response.WriteAsync($"User-agent: *\nAllow: /\nDisallow: {http.Request.PathBase}/_aioros/\nSitemap: {Origin(http)}{SitemapPath}\n", http.RequestAborted);
     }
 }

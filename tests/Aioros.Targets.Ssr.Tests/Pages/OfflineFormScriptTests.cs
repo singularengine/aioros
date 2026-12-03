@@ -77,8 +77,9 @@ public sealed class OfflineFormScriptTests
         await clicked;
         var stayed = await page.EvaluateAsync<string>("() => location.search");
         await page.FillAsync("#t", "kept");
+        var away = page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
         await page.ClickAsync("#away");
-        await page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
+        await away;
 
         Assert.Equal(("beforeunload", "confirm", ""), (unload.Type, confirm.Type, stayed));
         Assert.False(dialogs.Reader.TryRead(out _));
@@ -97,8 +98,9 @@ public sealed class OfflineFormScriptTests
 
         await page.CheckAsync("#c");
         await page.CheckAsync("#r1");
+        var away = page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
         await page.ClickAsync("#away");
-        await page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
+        await away;
         var asked = dialogs.Reader.TryRead(out _);
         await page.GoBackAsync();
         await page.WaitForSelectorAsync("#t");
@@ -132,8 +134,9 @@ public sealed class OfflineFormScriptTests
         var pending = page.WaitForRequestAsync(static request => request.Method == "POST");
         await page.ClickAsync("#go");
         await pending.WaitAsync(TestContext.Current.CancellationToken);
+        var away = page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
         await page.ClickAsync("#away");
-        await page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
+        await away;
         gate.SetResult();
 
         Assert.Equal(0, asked);

@@ -72,15 +72,18 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
 
     /// <summary>
     /// Each week number with its center, which its column's alignment fixes (its left edge follows the font's glyph widths, a
-    /// pixel apart between Chromium builds), and its height against the days of its row, which a target's own header spacing
-    /// does not move.
+    /// pixel apart between Chromium builds), and the height of its middle against the middle of the days of its row, which a
+    /// target's own header spacing does not move: a day's line is shorter than its font, and Chromium bounds a text by its font
+    /// where the desktop bounds it by its line, both centered on the same middle.
     /// </summary>
     private static List<(string Text, double Center, long Dy)> Rows(System.Collections.Immutable.ImmutableArray<LaidOutText> texts)
     {
         var days = texts.Where(text => text.X > 40 && int.TryParse(text.Text, CultureInfo.InvariantCulture, out _)).ToList();
         return [.. texts.Where(text => text.X < 40 && int.TryParse(text.Text, CultureInfo.InvariantCulture, out _)).OrderBy(text => text.Y)
-            .Select(week => (week.Text, week.X + (week.Width / 2), (long)Math.Round(week.Y - days.MinBy(day => Math.Abs(day.Y - week.Y)).Y)))];
+            .Select(week => (week.Text, week.X + (week.Width / 2), (long)Math.Round(Middle(week) - Middle(days.MinBy(day => Math.Abs(Middle(day) - Middle(week)))))))];
     }
+
+    private static double Middle(LaidOutText text) => text.Y + (text.Height / 2);
 
     [Fact]
     [Trait("AC", "RANGES-18")]

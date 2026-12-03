@@ -72,7 +72,7 @@ The page registry generator (`src/Aioros.Generators/Pages`): it reads the projec
 
 - **Given** a project that references the Aioros host
 - **When** it is built
-- **Then** it gets `AiorosApplication.CreateBuilder(args)`, which passes the host the registry's pages, application type, assembly and project directory
+- **Then** it gets `AiorosApplication.CreateBuilder(args)`, which passes the host the registry's pages, application type, assembly and project directory, and `builder.AddAioros(args)`, which passes the host the same app and the app's arguments to add Aioros to a builder the app created itself (SSR-441)
 - **When** no host
 - **Then** nothing is added.
 

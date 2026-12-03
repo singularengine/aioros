@@ -120,6 +120,8 @@ public sealed class PageRegistryGeneratorTests
         Assert.Null(missing);
     }
 
+    private static readonly string[] DesktopArgs = ["--desktop"];
+
     [Fact]
     [Trait("AC", "GENERATOR-08")]
     public void TheHostEntryPointIsGeneratedWhenTheHostIsReferenced()
@@ -146,6 +148,9 @@ public sealed class PageRegistryGeneratorTests
                 public static class AiorosHost
                 {
                     public static AiorosApp CreateBuilder(string[] args, AiorosApp app) => app;
+
+                    public static System.Text.StringBuilder AddAioros(System.Text.StringBuilder builder, string[] args, AiorosApp app) =>
+                        builder.Append(app.ProjectDirectory).Append(' ').Append(args.Length);
                 }
             }
             """;
@@ -158,6 +163,8 @@ public sealed class PageRegistryGeneratorTests
         Assert.Same(assembly, app.GetType().GetProperty("Assembly")!.GetValue(app));
         Assert.Equal("/app", app.GetType().GetProperty("ProjectDirectory")!.GetValue(app));
         Assert.Null(plain.GetType("AiorosApplication"));
+        var added = assembly.GetType("AiorosApplication")!.GetMethod("AddAioros")!.Invoke(null, [new System.Text.StringBuilder(), DesktopArgs]);
+        Assert.Equal("/app 1", added!.ToString());
     }
 
     [Fact]

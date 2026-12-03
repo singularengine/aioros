@@ -130,6 +130,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Blazor's and Razor Pages' `MapFallbackToPage` and `MapFallbackToFile`, which the host adds only when it wants them.*
 
+### SSR-441: Aioros is added to a builder the app created
+
+- **Given** an app that creates its own `WebApplicationBuilder` and adds a configuration source of its own, which sets `Aioros:Theme=dark`
+- **When** it adds Aioros with `builder.AddAioros(args)` (`AiorosHost.AddAioros`) and maps it with `MapAioros`
+- **Then** Aioros reads the app's own source (the theme is `dark`), the host is the website (`builder.Role` is `Server`) and the framework's endpoints answer (`/robots.txt` with 200), as with `AiorosApplication.CreateBuilder(args)`, which now creates the builder and adds Aioros to it
+- **When** a builder without Aioros is mapped with `MapAioros`
+- **Then** it fails with `InvalidOperationException` naming both `AiorosApplication.CreateBuilder` and `builder.AddAioros(args)`.
+
+*Precedent: ASP.NET Core's `builder.Services.AddRazorPages()` and `AddRazorComponents()` on the app's own builder, and Orleans' `builder.UseOrleans()`.*
+
 ### SSR-18: Inter is served as avalonias static woff 2
 
 - **Given** the web fonts

@@ -42,11 +42,29 @@ public static partial class AiorosHost
     /// </summary>
     public const string CulturesSetting = "Aioros:Cultures";
 
+    /// <summary>Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>).</summary>
     public static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
         var firstRun = AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme);
-        var builder = WebApplication.CreateBuilder(AiorosMode.Settings(args));
+        return Add(WebApplication.CreateBuilder(AiorosMode.Settings(args)), args, app, firstRun);
+    }
+
+    /// <summary>
+    /// Adds Aioros to a builder the app created itself, with its own configuration sources and services, as
+    /// <see cref="CreateBuilder"/> adds it to the builder it creates: <paramref name="args"/> are the app's arguments, which
+    /// say whether it runs on the desktop or precompiles (<c>--desktop</c>, <c>--precompile=</c>).
+    /// </summary>
+    public static WebApplicationBuilder AddAioros(WebApplicationBuilder builder, string[] args, AiorosApp app)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(app);
+        return Add(builder, args, app, AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme));
+    }
+
+    private static WebApplicationBuilder Add(WebApplicationBuilder builder, string[] args, AiorosApp app, bool firstRun)
+    {
         var development = builder.Environment.IsDevelopment();
         var mode = AiorosMode.From(args, builder.Configuration, app.Server, development, AiorosMode.IsInstalled) with { FirstRun = firstRun };
         var services = builder.Services;
@@ -145,7 +163,11 @@ public static partial class AiorosHost
     private static T Registered<T>(WebApplicationBuilder builder)
         where T : class =>
         builder.Services.LastOrDefault(service => service.ServiceType == typeof(T))?.ImplementationInstance as T
-        ?? throw new InvalidOperationException($"The builder has no {typeof(T).Name}; create it with AiorosApplication.CreateBuilder.");
+        ?? throw Missing<T>();
+
+    /// <summary>The failure of a builder or an app that Aioros was never added to.</summary>
+    internal static InvalidOperationException Missing<T>() =>
+        new($"The builder has no {typeof(T).Name}; create it with AiorosApplication.CreateBuilder or add Aioros to it with builder.AddAioros(args).");
 
     /// <summary>Hands the app's generated code to the runtime: member accessors, types, command shapes, converters, template selectors, slot writers and icons.</summary>
     private static void Register(AiorosApp app)

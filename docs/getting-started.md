@@ -55,6 +55,14 @@ app.MapAioros();
 return app.RunAioros();
 ```
 
+An app that already creates its own builder adds Aioros to it instead:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("custom.json", optional: true);
+builder.AddAioros(args);
+```
+
 The home page is ordinary XAML. Its `x:DataType` says which view model it uses, and the bindings are compiled:
 
 ```xml

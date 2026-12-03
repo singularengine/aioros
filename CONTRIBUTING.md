@@ -30,6 +30,15 @@ Browser tests expect Chromium at `/usr/bin/chromium`, or at the path in `AIOROS_
 
 **Writer changes need the compatibility bench.** A change to what a control writes can shift themes that only `bench/compat/run.sh` covers.
 
+## Releasing
+
+Maintainers publish to nuget.org from a tag, through `.github/workflows/release.yml` with nuget.org's Trusted Publishing, so no API key is stored:
+
+1. On `main`, set the new version in `src/Directory.Build.props` and `templates/Aioros.Templates.csproj` (`VersionPrefix`, `VersionSuffix`), in the template's `AiorosVersion` default (`templates/content/aioros-app/.template.config/template.json`) and in the install line of `docs/getting-started.md`, and merge the change.
+2. Tag that commit `v<version>`, for example `v0.1.0-preview.2`, and push the tag.
+
+The workflow refuses a tag that is not on `main` or that does not name the version the repository declares, then builds, packs every package and the templates, and pushes them; a version already on nuget.org is skipped.
+
 ## Reporting bugs
 
 Please include the smallest XAML that shows the problem, what you expected and what you got. For security issues, follow the [security policy](SECURITY.md) instead of opening an issue.

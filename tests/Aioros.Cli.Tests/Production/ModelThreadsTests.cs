@@ -73,6 +73,27 @@ public sealed partial class ProductionAppTests
         }
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-433")]
+    public async Task SeveralHostsInOneProcessShareTheEngineAsync()
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-model-threads-");
+        try
+        {
+            var app = await ModelThreadsAsync(work.FullName);
+            var hosts = await DotnetAsync(app, [("MODEL_THREADS_HOSTS", "3")], Path.Combine(app, "ModelThreads.dll"));
+
+            Assert.True(hosts.Exit == 0, hosts.Output);
+            Assert.Contains("first: 200", hosts.Output, StringComparison.Ordinal);
+            Assert.Contains("second: 200", hosts.Output, StringComparison.Ordinal);
+            Assert.Contains("third: 200", hosts.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
     private static async Task<string> ModelThreadsAsync(string work)
     {
         var app = Path.Combine(work, "app");

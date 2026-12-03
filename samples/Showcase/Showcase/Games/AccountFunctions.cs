@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Aioros.Targets.Ssr.SignIn;
+using Aioros.SignIn;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 

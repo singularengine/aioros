@@ -7,7 +7,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>
 /// The browser's step of the installed app's sign-in: the visitor signs in with the app's cookie (the challenge sends an

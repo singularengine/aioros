@@ -23,6 +23,7 @@ public static class ProjectMaps
         ["Aioros.Cli"] = ProjectRole.Tool,
         ["Aioros.Testing"] = ProjectRole.Testing,
         ["Aioros"] = ProjectRole.Bundle,
+        ["Aioros.SignIn"] = ProjectRole.Extension,
     }.ToImmutableDictionary();
 
     public static ImmutableDictionary<string, ProjectRole> Compliant { get; } = new Dictionary<string, ProjectRole>

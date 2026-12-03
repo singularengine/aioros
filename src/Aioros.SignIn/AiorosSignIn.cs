@@ -1,7 +1,7 @@
 using Aioros.Hosting;
 using Aioros.Runtime.Pages;
 using Aioros.Runtime.SignIn;
-using Aioros.Targets.Ssr.SignIn;
+using Aioros.SignIn;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -33,6 +33,7 @@ public static class AiorosSignIn
         {
             case AiorosRole.Server:
                 builder.Services.AddInstalledAppAuthorization(stores, settings, requireHttps: !builder.Environment.IsDevelopment());
+                builder.Services.AddSingleton(new FeatureEndpoints(MapInstalledAppSignIn));
                 break;
             case AiorosRole.Client:
                 AddClient(builder.Services, settings, mode.Server!, AiorosHost.App(builder).Assembly.GetName().Name ?? "app");
@@ -49,13 +50,8 @@ public static class AiorosSignIn
     /// On the website with the installed-app sign-in: keeps the page a download link carries for the first install and
     /// maps the authorization endpoint, both checked against the app's pages.
     /// </summary>
-    internal static void MapInstalledAppSignIn(WebApplication app, Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, AiorosApp aioros)
+    private static void MapInstalledAppSignIn(WebApplication app, Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, AiorosApp aioros)
     {
-        if (app.Services.GetService<InstalledAppSignInOptions>() is null)
-        {
-            return;
-        }
-
         var routes = aioros.Pages.Aggregate(Aioros.Routing.Tables.RouteTable.Empty, static (table, page) => table.Add(page.Route));
         bool IsPage(string path) => routes.Match(path).IsMatch;
         app.UseInstalledAppReturnPath(app.Services.GetRequiredService<Aioros.Targets.Ssr.Hosting.SsrOptions>().Download, IsPage);

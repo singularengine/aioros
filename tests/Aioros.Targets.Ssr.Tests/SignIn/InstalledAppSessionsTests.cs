@@ -1,7 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using Aioros.Targets.Ssr.Data;
-using Aioros.Targets.Ssr.SignIn;
+using Aioros.SignIn;
 using Aioros.Tests.SignIn;
 using Microsoft.Extensions.DependencyInjection;
 using static Aioros.Targets.Ssr.Tests.SignIn.InstalledAppAuthorizationTests;

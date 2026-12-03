@@ -50,7 +50,10 @@ public static class AiorosEndpoints
         var aioros = app.Services.GetRequiredService<AiorosApp>();
         var framework = app.MapGroup(string.Empty).WithMetadata(FrameworkEndpoint.Instance);
         framework.MapServerFunctions(aioros.Functions);
-        AiorosSignIn.MapInstalledAppSignIn(app, framework, aioros);
+        foreach (var feature in app.Services.GetServices<FeatureEndpoints>())
+        {
+            feature.Map(app, framework, aioros);
+        }
         var conventions = new PageConventions();
         pages?.Invoke(conventions);
         framework.MapAiorosPages(aioros.Pages, conventions, notFound);

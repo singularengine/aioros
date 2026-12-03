@@ -121,6 +121,7 @@ Aioros is one repository and one solution. Each concern is its own project, and 
 | `src/Aioros.Cli` | The `aioros` command |
 | `src/Aioros.Testing` | Checks an app's or a library's tests can call |
 | `src/Aioros` | The package an app installs |
+| `src/Aioros.SignIn` | An extension an app adds next to `Aioros`: the installed app's sign-in, the only project that references OpenIddict |
 
 A new project is assigned a role in `tests/Aioros.ArchitectureTests/Workspaces/ProjectMaps.cs`, or the architecture tests fail.
 

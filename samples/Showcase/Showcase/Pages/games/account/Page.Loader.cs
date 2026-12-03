@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Aioros.Pages;
-using Aioros.Targets.Ssr.SignIn;
+using Aioros.SignIn;
 using Showcase.Games;
 
 namespace Showcase.Pages.Games;

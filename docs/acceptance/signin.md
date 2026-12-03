@@ -1,8 +1,8 @@
 # Installed app sign-in
 
-The installed app working against a remote server (`Aioros:Server`, `AiorosRole.Client`) signs in through the system browser and calls `/_data` and `/_sf` with a bearer token, while the website keeps its cookies. The server side is an OAuth 2.0 authorization server for the app's own native client, built on OpenIddict (one public client, PKCE S256, a loopback redirect with any port, rotating refresh tokens) over the app's existing cookie sign-in; the client side is a small PKCE client with a loopback listener, a token store per operating system and a message handler on the clients of `/_data` and `/_sf`. Both come from one call, `builder.AddInstalledAppSignIn(...)`. Precedents: RFC 8252 (OAuth for native apps: the system browser, loopback redirects with any port), RFC 7636 (PKCE), RFC 9700 (refresh token rotation and reuse detection), OpenIddict's samples, IdentityModel.OidcClient's loopback sample, VS Code and GitHub Desktop, Uno's `HeaderHandler` and `MauiBlazorWebIdentity` (a handler that attaches and refreshes the token).
+The installed app working against a remote server (`Aioros:Server`, `AiorosRole.Client`) signs in through the system browser and calls `/_data` and `/_sf` with a bearer token, while the website keeps its cookies. The server side is an OAuth 2.0 authorization server for the app's own native client, built on OpenIddict (one public client, PKCE S256, a loopback redirect with any port, rotating refresh tokens) over the app's existing cookie sign-in; the client side is a small PKCE client with a loopback listener, a token store per operating system and a message handler on the clients of `/_data` and `/_sf`. Both come from one call, `builder.AddInstalledAppSignIn(...)`, in the `Aioros.SignIn` package, which an app references next to `Aioros` only when it signs its installed app in. Precedents: RFC 8252 (OAuth for native apps: the system browser, loopback redirects with any port), RFC 7636 (PKCE), RFC 9700 (refresh token rotation and reuse detection), OpenIddict's samples, IdentityModel.OidcClient's loopback sample, VS Code and GitHub Desktop, Uno's `HeaderHandler` and `MauiBlazorWebIdentity` (a handler that attaches and refreshes the token).
 
-19 criteria. Each has an identifier and exactly one test.
+20 criteria. Each has an identifier and exactly one test.
 
 ## Installed app authorization
 
@@ -169,3 +169,14 @@ The installed app working against a remote server (`Aioros:Server`, `AiorosRole.
 - **Then** the access token is accepted on `/_data` (`200`) and the refresh token redeems (`200`, rotated)
 - **When** the second server has another key ring
 - **Then** the same access token is refused (`401`) and the refresh token answers `400` with `invalid_grant`: the tokens live as long as the app's data protection keys, as the sign-in cookie does.
+
+## Package
+
+### SIGNIN-29: An app that does not sign in is not tied to OpenIddict
+
+- **Given** the `Aioros` package, which a web app references, and `Aioros.SignIn`, which only an app that calls `builder.AddInstalledAppSignIn(...)` references
+- **When** both are restored
+- **Then** the packages and projects `Aioros` restores include no OpenIddict package and not `Aioros.SignIn`, so an app that pins another OpenIddict version, or none, restores without a conflict, while `Aioros.SignIn` restores `Aioros` and OpenIddict's server and validation packages; `MapAioros` maps the sign-in's endpoints when the app added it, through the endpoints the app's features contribute, never by naming the sign-in.
+
+*Precedent: ASP.NET Core's `Microsoft.AspNetCore.Authentication.JwtBearer` and OpenIddict's own split into packages an app references only when it uses them; Duende's BFF, a package of its own.*
+

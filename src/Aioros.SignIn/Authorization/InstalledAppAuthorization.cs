@@ -11,7 +11,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using OpenIddict.Validation.AspNetCore;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>
 /// The authorization server of the installed app, on OpenIddict: one public native client, the authorization code flow

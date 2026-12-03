@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Aioros.Targets.Ssr.SignIn;
+namespace Aioros.SignIn;
 
 /// <summary>
 /// The page a visitor came from, kept through a first install. "Open in the app" falls back to the download page with
@@ -55,7 +55,7 @@ public static class InstalledAppReturnPath
     }
 
     private static string? Accepted(string path, Func<string, bool> isPage) =>
-        Pages.PageRedirects.IsLocal(path) && isPage(path.Split('?', 2)[0]) ? path : null;
+        Aioros.Targets.Ssr.Pages.PageRedirects.IsLocal(path) && isPage(path.Split('?', 2)[0]) ? path : null;
 
 #pragma warning disable S2092
     private static CookieOptions CookieOptions(HttpContext http, InstalledAppSignInOptions options, TimeSpan? lifetime) => new()
@@ -63,7 +63,7 @@ public static class InstalledAppReturnPath
         Path = http.Request.PathBase + options.AuthorizePath,
         HttpOnly = true,
         SameSite = SameSiteMode.Lax,
-        Secure = Hosting.ProxiedRequests.SecureCookies(http.Request),
+        Secure = Aioros.Targets.Ssr.Hosting.ProxiedRequests.SecureCookies(http.Request),
         MaxAge = lifetime,
         IsEssential = true,
     };

@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\Aioros\Aioros.csproj" />
     <ProjectReference Include="..\..\src\Targets\Aioros.Targets.Desktop\Aioros.Targets.Desktop.csproj" />
     <ProjectReference Include="..\..\src\Targets\Aioros.Targets.Ssr\Aioros.Targets.Ssr.csproj" />
+    <ProjectReference Include="..\..\src\Aioros.SignIn\Aioros.SignIn.csproj" />
     <ProjectReference Include="..\..\src\Aioros.Generators\Aioros.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>

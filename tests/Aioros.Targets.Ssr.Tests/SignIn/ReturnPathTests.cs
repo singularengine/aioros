@@ -1,7 +1,7 @@
 using System.Net;
 using Aioros.Routing.Tables;
 using Aioros.Runtime.SignIn;
-using Aioros.Targets.Ssr.SignIn;
+using Aioros.SignIn;
 using Aioros.Tests.SignIn;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

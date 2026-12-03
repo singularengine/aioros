@@ -1732,3 +1732,9 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a bound list whose items hold a field, placed as a child of an `ItemsControl` with no `ItemsSource` of its own (Aioros.Cosmo's `c:CommandGroup` in a `c:Command`)
 - **When** the page is compiled
 - **Then** the plan is reusable and the list counts in its region's shape on the engine as on the plan: only a list inside an item of another bound list is a hierarchy, which the plan writes as one tree.
+
+### ENGINE-431: A bound class a container query hides keeps its look in the plan
+
+- **Given** a container with a `ContainerQuery` (`max-width:520`) hiding `TextBlock.older`, holding a list whose items are texts with `Classes.older` bound to their item (some items older, some not), and a `:nth-child` style in scope (as Aioros.Cosmo's theme has), so the plan learns the items from stand-in lists built again for each write
+- **When** the page is compiled and rendered for models whose older items differ
+- **Then** the plan is reusable and writes what Avalonia renders for each model: an older text takes the look that hides it under the query and a newer one its plain look, since the plan writes each text with the class and without it, a variant the query hides counts in the trace as the write it is in the final pass, and a control is found again in the final pass by where it stands in the container rather than by its instance.

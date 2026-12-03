@@ -49,7 +49,7 @@ public static class AiorosSignIn
     /// On the website with the installed-app sign-in: keeps the page a download link carries for the first install and
     /// maps the authorization endpoint, both checked against the app's pages.
     /// </summary>
-    internal static void MapInstalledAppSignIn(WebApplication app, AiorosApp aioros)
+    internal static void MapInstalledAppSignIn(WebApplication app, Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, AiorosApp aioros)
     {
         if (app.Services.GetService<InstalledAppSignInOptions>() is null)
         {
@@ -59,7 +59,7 @@ public static class AiorosSignIn
         var routes = aioros.Pages.Aggregate(Aioros.Routing.Tables.RouteTable.Empty, static (table, page) => table.Add(page.Route));
         bool IsPage(string path) => routes.Match(path).IsMatch;
         app.UseInstalledAppReturnPath(app.Services.GetRequiredService<Aioros.Targets.Ssr.Hosting.SsrOptions>().Download, IsPage);
-        app.MapInstalledAppAuthorization(IsPage);
+        endpoints.MapInstalledAppAuthorization(IsPage);
     }
 
     private static void AddClient(IServiceCollection services, InstalledAppSignInOptions options, Uri server, string app)

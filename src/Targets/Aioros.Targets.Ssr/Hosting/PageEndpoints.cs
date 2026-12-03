@@ -16,7 +16,7 @@ namespace Aioros.Targets.Ssr.Hosting;
 
 public static class PageEndpoints
 {
-    public static IEndpointRouteBuilder MapAiorosPages(this IEndpointRouteBuilder endpoints, IEnumerable<PageDefinition> pages, PageConventions? conventions = null)
+    public static IEndpointRouteBuilder MapAiorosPages(this IEndpointRouteBuilder endpoints, IEnumerable<PageDefinition> pages, PageConventions? conventions = null, bool notFound = true)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
@@ -46,7 +46,11 @@ public static class PageEndpoints
             Documents.Stylesheets.ServeAsync(http, name, http.RequestServices.GetRequiredService<PlanCache>().Styles));
         MapScripts(endpoints);
         MapTemplates(endpoints, applied);
-        endpoints.MapFallback((HttpContext http) => Handler(http).NotFoundAsync(http));
+        if (notFound)
+        {
+            endpoints.MapFallback((HttpContext http) => Handler(http).NotFoundAsync(http));
+        }
+
         endpoints.MapGet("/theme/{name}", (HttpContext http, string name) => ThemeSwitch.Switch(http, name));
         if (endpoints.ServiceProvider.GetRequiredService<SsrOptions>().Development)
         {

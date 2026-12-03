@@ -112,6 +112,24 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** it is rendered for a failed request
 - **Then** it has status 500 and shows the page, never the exception; without one, then the response is an empty 500.
 
+### SSR-439: The error page answers only the app's own requests
+
+- **Given** an app outside development that maps `/api/boom`, an endpoint of its own, and catches exceptions in a middleware of its own before `MapAioros`
+- **When** `/api/boom` throws, and a middleware after `MapAioros` throws on `/sitemap.xml`, an endpoint of Aioros
+- **Then** the app's own middleware answers `/api/boom`, never the Aioros error page, while `/sitemap.xml` is answered by the Aioros error page with 500: the error page wraps only requests whose endpoint is the framework's or that matched none, so a host's API keeps its own conventions (ProblemDetails, its own `UseExceptionHandler`).
+
+*Precedent: ASP.NET Core's `UseWhen` to branch the pipeline for part of an app, and Razor Pages and Blazor, which leave the exception handler to the host.*
+
+### SSR-440: A host may keep its own fallback
+
+- **Given** an app that maps its own `MapFallback` (an SPA's) and calls `MapAioros(notFound: false)`
+- **When** a path that matches no endpoint is requested
+- **Then** the app's fallback answers it, never the not-found page and never an ambiguous match
+- **Given** `MapAioros()` without the option
+- **Then** such a path is still answered by the not-found page with 404 (SSR-16).
+
+*Precedent: Blazor's and Razor Pages' `MapFallbackToPage` and `MapFallbackToFile`, which the host adds only when it wants them.*
+
 ### SSR-18: Inter is served as avalonias static woff 2
 
 - **Given** the web fonts

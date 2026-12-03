@@ -33,6 +33,8 @@ A page is a `Page.axaml` file, and its folder under `Pages` is its route. The ru
 
 `Pages/NotFound.axaml` is shown for a route that does not exist, and `Pages/Error.axaml` for an unhandled error.
 
+The error page answers only the requests that reach Aioros, so endpoints the app maps itself, such as an API, keep their own error handling. An app with a fallback of its own, such as an SPA's, calls `app.MapAioros(notFound: false)`.
+
 A page sets its title and description in XAML with `a:Page.Title` and `a:Page.Description`. A layout can set `a:Page.TitleTemplate`, such as `%s · My App`.
 
 ## Layouts

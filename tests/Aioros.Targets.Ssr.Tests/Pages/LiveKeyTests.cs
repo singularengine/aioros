@@ -192,7 +192,124 @@ public sealed class LiveKeyTests
         Assert.Equal("data: <p>run 2</p>\n\n", pushed);
     }
 
-    private static ServiceProvider Services(IUiThread? ui = null) => (ui is null ? new ServiceCollection() : new ServiceCollection().AddSingleton(ui))
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-437")]
+    public async Task AQuietLivePagesStreamSendsAHeartbeatAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var runs = 0;
+        var page = new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => throw new InvalidOperationException("A model with a loader is created from its data."), [], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    return ValueTask.FromResult(new LoaderOutcome($"run {++runs}"));
+                },
+                static (_, data) => new Model((string)data!))
+            {
+                Receive = static (model, data) => ((Model)model).Title = (string)data!,
+            },
+        };
+
+        async Task<(List<string> Writes, int Timers)> StreamAsync(TimeSpan heartbeat, Func<TimerClock, DataVersions, SignalStream, Task> act)
+        {
+            var clock = new TimerClock();
+            await using var services = Services(clock: clock, heartbeat: heartbeat);
+            var stream = new SignalStream();
+            using var abort = new CancellationTokenSource();
+            var http = Site.Http(body: stream);
+            http.RequestServices = services.CreateScope().ServiceProvider;
+            http.Request.Path = "/inbox/live";
+            http.RequestAborted = abort.Token;
+            var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+            await stream.Writes.ReadAsync(token);
+            await act(clock, services.GetRequiredService<DataVersions>(), stream);
+            await abort.CancelAsync();
+            await live;
+            var writes = new List<string>();
+            while (stream.Writes.TryRead(out var write))
+            {
+                writes.Add(write);
+            }
+
+            var timers = 0;
+            while (clock.Timers.Reader.TryRead(out _))
+            {
+                timers++;
+            }
+
+            return (writes, timers);
+        }
+
+        var beating = await StreamAsync(TimeSpan.FromSeconds(15), async (clock, versions, stream) =>
+        {
+            Assert.Equal(TimeSpan.FromSeconds(15), await clock.Timers.Reader.ReadAsync(token));
+            clock.Advance(TimeSpan.FromSeconds(15));
+            Assert.Equal(": keep-alive\n\n", await stream.Writes.ReadAsync(token));
+            await clock.Timers.Reader.ReadAsync(token);
+            clock.Advance(TimeSpan.FromSeconds(15));
+            Assert.Equal(": keep-alive\n\n", await stream.Writes.ReadAsync(token));
+            await clock.Timers.Reader.ReadAsync(token);
+            clock.Advance(TimeSpan.FromSeconds(14));
+            versions.Invalidate("sales");
+            Assert.Equal("data: <p>run 2</p>\n\n", await stream.Writes.ReadAsync(token));
+            await clock.Timers.Reader.ReadAsync(token);
+            clock.Advance(TimeSpan.FromSeconds(14));
+            versions.Invalidate("other");
+            versions.Invalidate("sales");
+            Assert.Equal("data: <p>run 3</p>\n\n", await stream.Writes.ReadAsync(token));
+        });
+        var silent = await StreamAsync(TimeSpan.Zero, async (_, versions, stream) =>
+        {
+            versions.Invalidate("sales");
+            Assert.Equal("data: <p>run 5</p>\n\n", await stream.Writes.ReadAsync(token));
+        });
+
+        Assert.Empty(beating.Writes);
+        Assert.Empty(silent.Writes);
+        Assert.Equal(0, silent.Timers);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-438")]
+    public async Task AQuietInstalledAppsStreamSendsAHeartbeatAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new TimerClock();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<DataVersions>();
+        builder.Services.AddSingleton<TimeProvider>(clock);
+        await using var app = builder.Build();
+        app.MapLiveKeys();
+        await app.StartAsync(token);
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(new Uri("/_live?keys=sales", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+        var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
+        async Task<(string Type, string Data)> NextAsync() => await events.MoveNextAsync() ? (events.Current.EventType, events.Current.Data) : default;
+        var open = await NextAsync();
+        var due = await clock.Timers.Reader.ReadAsync(token);
+        versions.Invalidate("other");
+        clock.Advance(TimeSpan.FromSeconds(15));
+        var first = await NextAsync();
+        await clock.Timers.Reader.ReadAsync(token);
+        clock.Advance(TimeSpan.FromSeconds(15));
+        var second = await NextAsync();
+        versions.Invalidate("sales");
+        var sales = await NextAsync();
+        await events.DisposeAsync();
+
+        Assert.Equal(("open", TimeSpan.FromSeconds(15)), (open.Type, due));
+        Assert.Equal([("ping", string.Empty), ("ping", string.Empty), ("keys", "sales")], [first, second, sales]);
+    }
+
+    private static ServiceProvider Services(IUiThread? ui = null, TimeProvider? clock = null, TimeSpan? heartbeat = null) => (ui is null ? new ServiceCollection() : new ServiceCollection().AddSingleton(ui))
+        .AddSingleton(clock ?? TimeProvider.System)
+        .AddSingleton(new Aioros.Targets.Ssr.Hosting.SsrOptions { LiveHeartbeat = heartbeat ?? Aioros.Targets.Ssr.Hosting.SsrOptions.DefaultLiveHeartbeat })
         .AddSingleton<DataVersions>()
         .AddScoped<ViewKeyTests.IssueCalls>()
         .AddScoped<PageNavigator>()

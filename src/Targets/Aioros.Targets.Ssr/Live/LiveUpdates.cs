@@ -17,6 +17,9 @@ public static class LiveUpdates
 
     public static ReadOnlyMemory<byte> Connected { get; } = ": connected\n\n"u8.ToArray();
 
+    /// <summary>The comment a quiet stream sends at each heartbeat, which EventSource ignores.</summary>
+    public static ReadOnlyMemory<byte> KeepAlive { get; } = ": keep-alive\n\n"u8.ToArray();
+
     /// <summary>The event that carries the regions of the views a live refresh changed.</summary>
     public const string ViewsEvent = "views";
 
@@ -31,6 +34,7 @@ public static class LiveUpdates
     /// renders per connection); views refreshed alone are sent as their regions (<see cref="ViewsEvent"/>), anything else
     /// as the page's body or, for a script that knows the plan, its dynamics. The connection's models are its own and its
     /// page's posts that name it act on them (<see cref="LiveStates"/>), as a LiveView's events reach its socket's process.
+    /// A stream that has sent nothing for <see cref="Hosting.SsrOptions.LiveHeartbeat"/> sends <see cref="KeepAlive"/>.
     /// </summary>
     public static async Task StreamAsync(HttpContext http, PageDefinition page, PageHandler handler)
     {
@@ -47,6 +51,7 @@ public static class LiveUpdates
         using var ended = Ended(http);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ended.Token);
         using var connection = new LiveConnection(http, page, handler, loaded);
+        using var heartbeat = Heartbeat.For(http);
         var name = handler.Live.Open(http, page, connection);
         var following = connection.FollowAsync(stop.Token);
         http.Response.ContentType = "text/event-stream";
@@ -55,19 +60,11 @@ public static class LiveUpdates
         try
         {
             await SendAsync(output, Opening(name), ended.Token);
-            await foreach (var _ in connection.Signals.Reader.ReadAllAsync(ended.Token))
+            while (await SignaledAsync(connection.Signals.Reader, output, heartbeat, ended.Token))
             {
-                await connection.AnswerPostsAsync();
-                if (!await connection.RefreshAsync())
+                if (!await RefreshAsync(http, connection, output, heartbeat, ended.Token))
                 {
                     return;
-                }
-
-                await SettleAsync(http);
-                using var message = new PooledBuffer();
-                if (await connection.MessageAsync(message))
-                {
-                    await SendAsync(output, message.WrittenMemory, ended.Token);
                 }
             }
         }
@@ -143,6 +140,49 @@ public static class LiveUpdates
     {
         await output.WriteAsync(bytes, cancellationToken);
         await output.FlushAsync(cancellationToken);
+    }
+
+    /// <summary>Answers a signal: the posts that wait, then the refresh, sent when it changed something; false when the page is gone.</summary>
+    private static async Task<bool> RefreshAsync(HttpContext http, LiveConnection connection, Stream output, Heartbeat heartbeat, CancellationToken cancellationToken)
+    {
+        await connection.AnswerPostsAsync();
+        if (!await connection.RefreshAsync())
+        {
+            return false;
+        }
+
+        await SettleAsync(http);
+        using var message = new PooledBuffer();
+        if (await connection.MessageAsync(message))
+        {
+            await SendAsync(output, message.WrittenMemory, cancellationToken);
+            heartbeat.Sent();
+        }
+
+        return true;
+    }
+
+    /// <summary>Takes the connection's next signal, sending <see cref="KeepAlive"/> each time the heartbeat is due while it waits; false once the signals end.</summary>
+    private static async Task<bool> SignaledAsync(System.Threading.Channels.ChannelReader<bool> signals, Stream output, Heartbeat heartbeat, CancellationToken cancellationToken)
+    {
+        while (!signals.TryRead(out _))
+        {
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, heartbeat.Quiet);
+            try
+            {
+                if (!await signals.WaitToReadAsync(waiting.Token))
+                {
+                    return false;
+                }
+            }
+            catch (OperationCanceledException) when (heartbeat.Due && !cancellationToken.IsCancellationRequested)
+            {
+                await SendAsync(output, KeepAlive, cancellationToken);
+                heartbeat.Sent();
+            }
+        }
+
+        return true;
     }
 
     private static async Task SettleAsync(HttpContext http)

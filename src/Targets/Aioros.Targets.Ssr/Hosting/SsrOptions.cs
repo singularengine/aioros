@@ -37,6 +37,15 @@ public sealed class SsrOptions
 
     public string HeadCss { get; set; } = string.Empty;
 
+    /// <summary>The heartbeat of live streams when nothing else is sent, 15 seconds unless set.</summary>
+    public static readonly TimeSpan DefaultLiveHeartbeat = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How long a live page's stream and the installed app's stream stay silent before they send a heartbeat
+    /// (<c>Aioros:LiveHeartbeat</c>, in seconds), so a proxy's idle timeout never cuts them; zero turns it off.
+    /// </summary>
+    public TimeSpan LiveHeartbeat { get; set; } = DefaultLiveHeartbeat;
+
     /// <summary>How many bytes of answers the page cache keeps (<c>Aioros:PageCacheBytes</c>); 0 turns it off.</summary>
     public long PageCacheBytes { get; set; } = Caching.PageCache.DefaultMaxBytes;
 

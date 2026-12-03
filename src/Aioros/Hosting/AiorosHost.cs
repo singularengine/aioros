@@ -29,6 +29,9 @@ public static partial class AiorosHost
 
     public const string UploadLimitSetting = "Aioros:UploadLimit";
 
+    /// <summary>The configuration key of the live streams' heartbeat in seconds, 15 unless set; 0 turns it off.</summary>
+    public const string LiveHeartbeatSetting = "Aioros:LiveHeartbeat";
+
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
 
@@ -64,6 +67,7 @@ public static partial class AiorosHost
         var options = Options(app, development, builder.Configuration[PageCacheSetting], builder.Configuration[DownloadSetting]);
         options.Icon = Icon(builder.Environment);
         options.UploadLimit = Bytes(builder.Configuration[UploadLimitSetting], SsrOptions.DefaultUploadLimit);
+        options.LiveHeartbeat = TimeSpan.FromSeconds(Bytes(builder.Configuration[LiveHeartbeatSetting], (long)SsrOptions.DefaultLiveHeartbeat.TotalSeconds));
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         services.AddAiorosPages(options);

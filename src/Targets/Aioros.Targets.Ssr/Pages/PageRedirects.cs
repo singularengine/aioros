@@ -9,8 +9,10 @@ namespace Aioros.Targets.Ssr.Pages;
 /// </summary>
 internal static class PageRedirects
 {
+    /// <summary>Redirects to <paramref name="location"/>, a path on this site being under the request's <c>PathBase</c> (<c>UsePathBase</c>).</summary>
     public static void Redirect(HttpContext http, int status, string location)
     {
+        location = IsLocal(location) ? http.Request.PathBase + location : location;
         if (status == StatusCodes.Status303SeeOther && http.Request.Headers[DocumentParts.NavigationHeader] == "1" && Elsewhere(http.Request, location))
         {
             http.Response.StatusCode = StatusCodes.Status200OK;

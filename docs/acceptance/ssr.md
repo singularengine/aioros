@@ -140,6 +140,18 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: ASP.NET Core's `builder.Services.AddRazorPages()` and `AddRazorComponents()` on the app's own builder, and Orleans' `builder.UseOrleans()`.*
 
+### SSR-442: An app served under a sub-path writes its URLs under it
+
+- **Given** an app that calls `app.UsePathBase("/sample")` before `MapAioros`
+- **When** a page is requested at `/sample/inbox`
+- **Then** every root-absolute URL in its answer is under `/sample`: the framework's script (`/sample/_aioros/app/…`), its style sheets and fonts, and the app's own links, forms and `url(/…)` (`/about` becomes `/sample/about`), in documents, in the HTML of navigation and live answers and in the plans' templates (`href=\"/about\"` in JSON); a protocol-relative (`//cdn.example`) or absolute (`https://…`) URL is left as it is
+- **And** a loader's redirect to `/login` answers `Location: /sample/login`, and the sitemap's and canonical URLs are under the base (`http://localhost/sample/inbox`)
+- **And** the framework's script loads its modules relative to itself (`../morph/…`) and fetches the plans' templates from beside itself, so it works under any base
+- **When** the same app is requested without the base (`/inbox`)
+- **Then** nothing is rewritten.
+
+*Precedent: ASP.NET Core's `UsePathBase` and `Request.PathBase`, which its own redirects (the cookie handler's login path) and `~/` URLs follow; Next.js's `basePath`, which prefixes the framework's assets and `Link`s.*
+
 ### SSR-18: Inter is served as avalonias static woff 2
 
 - **Given** the web fonts

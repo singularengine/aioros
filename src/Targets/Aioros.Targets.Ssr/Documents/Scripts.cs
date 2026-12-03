@@ -12,24 +12,30 @@ public static class Scripts
     public const string Prefix = "/_aioros/app/";
 
     private static readonly ScriptModule Module = new(Prefix, ScriptSources.Read("app")
-        .Replace("/_aioros/morph.js", MorphScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/pointer.js", PointerScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/overlay.js", OverlayScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/keys.js", KeyboardScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/split.js", SplitScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/carousel.js", CarouselScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/filter.js", FilterScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/flags.js", FlagScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/scroll.js", ScrollScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/copy.js", CopyScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/choice.js", ChoiceScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/modal.js", ModalScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/range.js", RangeScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/scroller.js", ScrollerScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/swipe.js", SwipeScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/answer.js", AnswerScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/draft.js", DraftScript.Path, StringComparison.Ordinal)
-        .Replace("/_aioros/reveal.js", RevealScript.Path, StringComparison.Ordinal));
+        .Replace("/_aioros/morph.js", Beside(MorphScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/pointer.js", Beside(PointerScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/overlay.js", Beside(OverlayScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/keys.js", Beside(KeyboardScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/split.js", Beside(SplitScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/carousel.js", Beside(CarouselScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/filter.js", Beside(FilterScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/flags.js", Beside(FlagScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/scroll.js", Beside(ScrollScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/copy.js", Beside(CopyScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/choice.js", Beside(ChoiceScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/modal.js", Beside(ModalScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/range.js", Beside(RangeScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/scroller.js", Beside(ScrollerScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/swipe.js", Beside(SwipeScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/answer.js", Beside(AnswerScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/draft.js", Beside(DraftScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/reveal.js", Beside(RevealScript.Path), StringComparison.Ordinal));
+
+    /// <summary>
+    /// A module's path relative to the script (<c>../morph/…</c>): the script's <c>import()</c> resolves it against its own
+    /// URL, so it loads its modules under any <c>PathBase</c>.
+    /// </summary>
+    private static string Beside(string path) => ".." + path["/_aioros".Length..];
 
     /// <summary>The script's source, as it is served.</summary>
     public static ReadOnlyMemory<byte> Bytes => Module.Bytes;

@@ -12,6 +12,8 @@ namespace Aioros.Avalonia.Tests.Controls;
 /// <summary>A compiled page in Chromium: its texts with the bounds of their lines, as the compatibility bench reads them, and its tab order.</summary>
 internal static class BrowserLayout
 {
+    private const string FontRoot = "https://fonts.aioros.test";
+
     private const string Texts = """
         () => {
           const out = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -35,8 +37,8 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
-        await tab.SetContentAsync(Document(page, body));
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        await ShowAsync(tab, Document(page, body));
         var texts = await tab.EvaluateAsync<string>(Texts);
         return [.. texts.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')).Select(cells => new LaidOutText(cells[0], Number(cells[1]), Number(cells[2]), Number(cells[3]), Number(cells[4])))];
     }
@@ -46,8 +48,8 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var tab = await browser.NewPageAsync();
-        await tab.SetContentAsync(Document(page));
+        var tab = await WithFontsAsync(await browser.NewPageAsync());
+        await ShowAsync(tab, Document(page));
         await tab.FocusAsync(start);
         var focused = new List<string>();
         for (var press = 0; press < presses; press++)
@@ -64,8 +66,8 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
-        await tab.SetContentAsync(Document(page));
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        await ShowAsync(tab, Document(page));
         return await tab.EvaluateAsync<string>(script);
     }
 
@@ -74,8 +76,8 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
-        await tab.SetContentAsync(Document(page));
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        await ShowAsync(tab, Document(page));
         await tab.ClickAsync(selector);
         await tab.WaitForFunctionAsync(until, null, new() { PollingInterval = 20, Timeout = 10000 });
         return await tab.EvaluateAsync<string>(script);
@@ -89,10 +91,10 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
         await tab.Clock.InstallAsync(new() { TimeDate = DateTime.UnixEpoch });
         await tab.Clock.PauseAtAsync(DateTime.UnixEpoch.AddMilliseconds(1024));
-        await tab.SetContentAsync(Document(page));
+        await ShowAsync(tab, Document(page));
         foreach (var module in modules)
         {
             await tab.AddScriptTagAsync(new() { Content = Encoding.UTF8.GetString(module.Span), Type = "module" });
@@ -106,8 +108,8 @@ internal static class BrowserLayout
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
-        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
-        await tab.SetContentAsync(Document(page));
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        await ShowAsync(tab, Document(page));
         return await tab.ScreenshotAsync();
     }
 
@@ -116,7 +118,7 @@ internal static class BrowserLayout
 
     private static string Document(CompiledPage page, string body)
     {
-        var parts = DocumentParts.For(page, new SsrOptions(), live: false);
+        var parts = DocumentParts.For(page, new SsrOptions { HeadCss = WebFonts.Css(FontRoot) }, live: false);
         return "<!doctype html><html lang=\"en\">" + Encoding.UTF8.GetString(parts.Head) + "Layout" + Encoding.UTF8.GetString(parts.AfterTitle)
             + Encoding.UTF8.GetString(parts.Css) + Encoding.UTF8.GetString(parts.Start) + Encoding.UTF8.GetString(DocumentParts.BodyOpen)
             + body + Encoding.UTF8.GetString(parts.Tail);
@@ -128,9 +130,31 @@ internal static class BrowserLayout
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         await using var context = await browser.NewContextAsync(new() { JavaScriptEnabled = javaScript, ViewportSize = new() { Width = 800, Height = 600 } });
-        var tab = await context.NewPageAsync();
-        await tab.SetContentAsync(Document(page, body));
+        var tab = await WithFontsAsync(await context.NewPageAsync());
+        await ShowAsync(tab, Document(page, body));
         return (await tab.IsVisibleAsync(selector), await tab.Locator(selector).BoundingBoxAsync());
+    }
+
+    /// <summary>
+    /// A tab that is answered the framework's Inter files, as the web target serves them, so the web lays its texts out in the
+    /// font the desktop draws with rather than in whatever font the machine falls back to.
+    /// </summary>
+    private static async Task<IPage> WithFontsAsync(IPage tab)
+    {
+        await tab.RouteAsync(FontRoot + "/**", async route =>
+        {
+            var file = await WebFonts.ReadAsync(route.Request.Url[(FontRoot.Length + 1)..], CancellationToken.None);
+            await (file is null
+                ? route.FulfillAsync(new() { Status = 404 })
+                : route.FulfillAsync(new() { BodyBytes = file, ContentType = "font/woff2", Headers = new Dictionary<string, string>(StringComparer.Ordinal) { ["Access-Control-Allow-Origin"] = "*" } }));
+        });
+        return tab;
+    }
+
+    private static async Task ShowAsync(IPage tab, string document)
+    {
+        await tab.SetContentAsync(document);
+        await tab.EvaluateAsync("() => document.fonts.ready.then(() => true)");
     }
 
     private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);

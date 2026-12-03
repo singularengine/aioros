@@ -33,6 +33,17 @@ public sealed class HostRoleTests
     }
 
     [Fact]
+    [Trait("AC", "PRODUCTION-36")]
+    public void AnAppKnowsItIsBeingPrecompiled()
+    {
+        var precompiling = AiorosHost.CreateBuilder([AiorosMode.PrecompileOption + "aioros.plans.json"], App());
+        var website = AiorosHost.CreateBuilder([], App());
+        var desktop = AiorosHost.CreateBuilder([AiorosMode.DesktopFlag], App());
+
+        Assert.Equal((true, false, false), (precompiling.Precompiling, website.Precompiling, desktop.Precompiling));
+    }
+
+    [Fact]
     [Trait("AC", "DESKTOP-42")]
     public async Task ServerRegistrationsAreSkippedInTheClientAsync()
     {

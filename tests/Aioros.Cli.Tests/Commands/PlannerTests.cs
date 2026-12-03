@@ -55,6 +55,22 @@ public sealed class PlannerTests
     }
 
     [Fact]
+    [Trait("AC", "CLI-47")]
+    public void TheBuildPrecompilesInTheEnvironmentItIsGiven()
+    {
+        var folder = new AppFolder(Path.Combine("Shop", "Shop.csproj"), []);
+
+        var staging = Planner.Plan(["build", "--environment=Staging"], folder, "1.0.0").Steps;
+        var unnamed = Planner.Plan(["build", "--environment="], folder, "1.0.0");
+
+        Assert.Equal(["publish", Path.Combine("Shop", "Shop.csproj"), "-c", "Release", "-o", Path.Combine(".aioros", "publish")], staging[0].Arguments);
+        Assert.Equal(["Shop.dll", "--precompile=aioros.plans.json"], staging[1].Arguments);
+        Assert.Equal("Staging", staging[1].Environment["ASPNETCORE_ENVIRONMENT"]);
+        Assert.Equal((1, "--environment needs a name.\n"), (unnamed.ExitCode, unnamed.Output));
+        Assert.Empty(unnamed.Steps);
+    }
+
+    [Fact]
     [Trait("AC", "CLI-10")]
     public void DevListensOnAFreePortWithoutOpeningABrowser()
     {

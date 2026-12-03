@@ -129,6 +129,15 @@ Run these from the app's folder:
 
 `aioros build` compiles every page to a render plan, so production serves them without starting the XAML engine. If a page cannot become a plan, the build fails and names the XAML element responsible.
 
+To export its plans, the build starts the published app once in `Production`. On a machine without production settings, such as a CI runner, pick another environment with `aioros build --environment=Staging`, or skip a production-only check while the plans are exported:
+
+```csharp
+if (builder.Environment.IsProduction() && !builder.Precompiling)
+{
+    _ = builder.Configuration.GetConnectionString("Main") ?? throw new InvalidOperationException("ConnectionStrings:Main is required.");
+}
+```
+
 ## Next steps
 
 Read [Concepts](concepts.md) to learn how routes, loaders and commands fit together, or run one of the samples in the repository, such as `samples/Lumen/Lumen`, a complete SaaS app.

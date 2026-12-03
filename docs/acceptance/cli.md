@@ -2,7 +2,7 @@
 
 The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aioros.Cli`. Each command is planned as a `dotnet` invocation, so the plan is tested without running it.
 
-18 criteria. Each has an identifier and exactly one test.
+19 criteria. Each has an identifier and exactly one test.
 
 ## Planner
 
@@ -25,6 +25,14 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
 - **Then**
   - They are `dotnet watch --project Shop/Shop.csproj --non-interactive` in development, with the app's address after `--` (CLI-10)
   - `dotnet publish Shop/Shop.csproj -c Release -o .aioros/publish` followed by the published app in production with `--precompile=aioros.plans.json`, run from `.aioros/publish`; and the published app in production, run from `.aioros/publish`, so it reads its published settings.
+
+### CLI-47: The build precompiles in the environment it is given
+
+- **Given** `aioros build --environment=Staging` in an app folder
+- **When** it is planned
+- **Then** the published app precompiles with `ASPNETCORE_ENVIRONMENT=Staging`, so a machine without production settings (a CI runner) can build; without the option it precompiles in `Production`, as CLI-03 says; `--environment=` with no name prints `--environment needs a name` and exits with 1.
+
+*Precedent: `dotnet run --environment` and `dotnet ef --environment`, which pick the environment of the run that is not the app's own.*
 
 ### CLI-04: Routes are listed and conflicts fail
 

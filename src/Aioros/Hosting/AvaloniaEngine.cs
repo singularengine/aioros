@@ -117,8 +117,47 @@ internal static class AvaloniaEngine
     private static Task<IPageEngine> StartAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger) =>
         Pages.PageEngines.AvaloniaIsSupported ? StartedAsync(app, sources, logger) : Task.FromException<IPageEngine>(new NotSupportedException(Unsupported));
 
+    private static SharedEngine? _shared;
+
     private static async Task<IPageEngine> StartedAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger) =>
-        new AvaloniaPageEngine(await AvaloniaHost.StartAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), web: true, logger), sources ?? new XamlSources(app.Assembly, app.ProjectDirectory));
+        new AvaloniaPageEngine(await SharedAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), logger), sources ?? new XamlSources(app.Assembly, app.ProjectDirectory));
+
+    /// <summary>
+    /// The process's one headless engine, started by the first host that needs it and kept for the process: Avalonia's UI
+    /// dispatcher belongs to one thread for the life of the process, so every later host, even after the first has
+    /// stopped, renders on it with its own XAML sources (Avalonia's <c>HeadlessUnitTestSession</c>, one per process).
+    /// </summary>
+    private static Task<AvaloniaHost> SharedAsync(Type application, Microsoft.Extensions.Logging.ILogger logger)
+    {
+        if (Volatile.Read(ref _shared) is not { } shared)
+        {
+            var started = new TaskCompletionSource<AvaloniaHost>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var mine = new SharedEngine(application, started.Task);
+            shared = Interlocked.CompareExchange(ref _shared, mine, null) ?? mine;
+            if (ReferenceEquals(shared, mine))
+            {
+                _ = StartSharedAsync(started, application, logger);
+            }
+        }
+
+        return shared.Application == application
+            ? shared.Host
+            : Task.FromException<AvaloniaHost>(new InvalidOperationException($"The process's engine runs the Avalonia application {shared.Application.FullName}; a host of {application.FullName} cannot share it."));
+    }
+
+    private static async Task StartSharedAsync(TaskCompletionSource<AvaloniaHost> started, Type application, Microsoft.Extensions.Logging.ILogger logger)
+    {
+        try
+        {
+            started.SetResult(await AvaloniaHost.StartAsync(application, web: true, logger));
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            started.SetException(error);
+        }
+    }
+
+    private sealed record SharedEngine(Type Application, Task<AvaloniaHost> Host);
 
     private static Microsoft.Extensions.Logging.ILogger Logger(IServiceProvider services) =>
         services.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger("Aioros.Pages");

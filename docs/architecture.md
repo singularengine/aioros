@@ -54,6 +54,8 @@ A link click fetches the same page. The script swaps in what changed, so layouts
 
 If a plan is missing, the engine compiles the page on the first request and keeps the plan. Development always works this way, which is what makes hot reload simple. Production reads the plans that `aioros build` precompiled.
 
+The engine runs Avalonia headless on a thread of its own. A process has one engine, because Avalonia's UI dispatcher belongs to one thread for the life of the process. Several hosts in one process, such as tests or a tool that starts the app, share it, each with its own XAML.
+
 ## How a post is answered
 
 There is one interaction model, with no render modes to choose from. Every page is server-rendered HTML first, and every interaction is a post of an ordinary form.

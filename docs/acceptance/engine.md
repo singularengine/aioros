@@ -1461,6 +1461,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: WPF's and Avalonia's `DispatcherOperation` capture the poster's `ExecutionContext` and run in it; `Task.Run` and `ThreadPool.QueueUserWorkItem` flow it likewise.*
 
+### ENGINE-433: Several hosts in one process share the engine
+
+- **Given** a process that starts two web hosts with `AiorosApplication.CreateBuilder`, then stops the first and starts a third
+- **When** each host is asked for a page its plans do not cover
+- **Then** each answers with 200: the hosts share the process's one headless engine, started by the first that needs it and kept for the process, since Avalonia's UI dispatcher belongs to one thread for the life of the process and cannot start again once its thread has ended, each host keeping its own XAML sources.
+
+*Precedent: Avalonia's own `HeadlessUnitTestSession`, one per process and shared by every test; WPF's and Avalonia's single `Application` per process.*
+
 ## Failure position
 
 ### ENGINE-306: A plan failure names its place in the XAML

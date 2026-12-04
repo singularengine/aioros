@@ -68,6 +68,29 @@ public sealed class UploadTests
         Assert.Equal(["four"], site.Engine.Uploaded);
     }
 
+    [Fact]
+    [Trait("AC", "SSR-444")]
+    public async Task APostThatIsNotAFormIsRefusedAsync()
+    {
+        var site = new Site();
+        var xml = Site.Http();
+        xml.Request.Method = "POST";
+        xml.Request.ContentType = "text/xml; charset=utf-8";
+        xml.Request.Body = new MemoryStream("<methodCall/>"u8.ToArray());
+        var bare = Site.Http();
+        bare.Request.Method = "POST";
+        var form = Multipart(("f0", null, "Ada"));
+
+        await site.Handler.PostAsync(xml, Site.Page(() => new Model()));
+        await site.Handler.PostAsync(bare, Site.Page(() => new Model()));
+        var refused = site.Engine.Posted;
+        await site.Handler.PostAsync(form, Site.Page(() => new Model()));
+
+        Assert.Equal((StatusCodes.Status415UnsupportedMediaType, StatusCodes.Status415UnsupportedMediaType), (xml.Response.StatusCode, bare.Response.StatusCode));
+        Assert.Null(refused);
+        Assert.Equal(StatusCodes.Status200OK, form.Response.StatusCode);
+    }
+
     private static DefaultHttpContext Multipart(params (string Name, string? File, string Content)[] parts)
     {
         using var content = new MultipartFormDataContent("aioros-boundary");

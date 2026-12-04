@@ -143,6 +143,12 @@ public sealed class PageHandler
             return;
         }
 
+        if (!http.Request.HasFormContentType)
+        {
+            http.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+            return;
+        }
+
         using var posted = await PostedValues.ReadAsync(http, _options.UploadLimit, http.RequestAborted);
         if (posted is null)
         {

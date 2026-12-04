@@ -1123,6 +1123,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a multipart post carries a file larger than the limit
 - **Then** it is answered 413 and the engine is not called, while a file at the limit is passed (Blazor's `OpenReadStream(maxAllowedSize)`, ASP.NET Core's `MultipartBodyLengthLimit` per section); a cross-site multipart post is answered 403 before its body is read.
 
+### SSR-444: A post that is not a form is refused
+
+- **Given** a page
+- **When** a post carries a body that is not a form (`text/xml`, as a scanner's XML-RPC probe, or no content type at all)
+- **Then** it is answered 415 and the engine is not called, instead of throwing `Incorrect Content-Type` out of the page handler and answering 500; a form post (`application/x-www-form-urlencoded` or `multipart/form-data`) is handled as before.
+
+*Precedent: ASP.NET Core's `[Consumes]` and minimal APIs' form binding answer 415 for a body of another media type.*
+
 ## Upload script
 
 ### SSR-142: Chosen files are posted as multipart

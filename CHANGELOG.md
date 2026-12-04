@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A page post whose body is not a form (a scanner's `text/xml` probe, or no content type) is answered 415 instead of throwing `Incorrect Content-Type` out of the page handler and answering 500 ([#52](https://github.com/singularengine/aioros/issues/52)).
+
 ## [0.1.0-preview.3] - 2026-12-05
 
 ### Added

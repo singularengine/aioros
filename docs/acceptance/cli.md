@@ -136,7 +136,7 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
 
 - **Given** the framework's packable projects
 - **When** they are evaluated without a version
-- **Then** their version is `0.1.0-preview.2`; with `-p:VersionSuffix=preview.914.abc` it is `0.1.0-preview.914.abc`, and with `-p:Version=1.2.3` it is `1.2.3`, for the framework and for the template package
+- **Then** their version is `0.1.0-preview.3`; with `-p:VersionSuffix=preview.914.abc` it is `0.1.0-preview.914.abc`, and with `-p:Version=1.2.3` it is `1.2.3`, for the framework and for the template package
 - **When** every project under `samples`, when it is evaluated
 - **Then** `IsPackable` is `false`, so `dotnet pack Aioros.slnx` packs the framework alone.
 

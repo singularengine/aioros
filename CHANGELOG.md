@@ -12,6 +12,9 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - A local input whose field name another took after a hidden input shifted the names (a check box hiding a tab control before a toggle button) no longer binds the value the browser posted for that other input, so the plan renders the toggle as Avalonia does; found by the page generators ([#43](https://github.com/singularengine/aioros/issues/43)).
 - A control whose class is bound under a container query (`Classes.older="{Binding IsOlder}"` with a `ContainerQuery` that hides `.older`) takes each class's look, instead of the other's, and an item of a list that was empty when the plan was compiled takes the query's looks, so such a page verifies on every run ([#42](https://github.com/singularengine/aioros/issues/42)).
+- A flagged panel's sheet (`a:Web.Sheet`, Aioros.Cosmo's mobile sidebar) opened in the browser closes when a link inside it navigates to another page, also when the sheet sits in a layout the navigation keeps ([#48](https://github.com/singularengine/aioros/issues/48)).
+- A path stroked with a library line's foreground (`$parent[c:TraceLine].Foreground`) in a list item compiles to a plan when the line's other bindings (`IsVisible`, `Content`) do not move its foreground, instead of failing with `Path.Stroke is bound` ([#47](https://github.com/singularengine/aioros/issues/47)).
+- A library control's bound `Content` (`c:Badge`, `c:Avatar`) in the template of a list that is empty at compile is a slot, as it is when the list has items, instead of failing with `… is bound, and the plan does not follow it` ([#46](https://github.com/singularengine/aioros/issues/46)).
 - A head attribute written as another markup extension (`{Binding}`) is reported by warning `AIOROS034` and left out, instead of being written as its text ([#35](https://github.com/singularengine/aioros/issues/35)).
 
 ## [0.1.0-preview.2] - 2026-12-04

@@ -27,7 +27,7 @@ internal static class StandIns
             return null;
         }
 
-        var item = concrete == typeof(string) ? string.Empty : concrete == typeof(object) ? new object() : RuntimeHelpers.GetUninitializedObject(concrete);
+        var item = concrete == typeof(string) ? string.Empty : concrete == typeof(object) ? new object() : WithTexts(RuntimeHelpers.GetUninitializedObject(concrete));
         return Fill(items, item);
     }
 
@@ -45,6 +45,20 @@ internal static class StandIns
         Realization.Realize(items);
         TopLevel.GetTopLevel(items)?.UpdateLayout();
         return new Leases([lease, .. Enumerable.Reverse(held)]);
+    }
+
+    /// <summary>
+    /// The stand-in with its texts empty rather than null, so a presenter shows a text where an item shows one
+    /// (a library control's bound <c>Content</c>) and the plan follows it as it does for a list compiled with items.
+    /// </summary>
+    private static object WithTexts(object item)
+    {
+        foreach (var property in item.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public).Where(static property => property.PropertyType == typeof(string) && property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0))
+        {
+            property.SetValue(item, string.Empty);
+        }
+
+        return item;
     }
 
     /// <summary>A concrete class of an interface or an abstract class, from the loaded assemblies that can name it, the first by name so a compile is repeatable.</summary>

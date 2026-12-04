@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Documents;
@@ -189,19 +190,23 @@ public sealed class ModalScriptTests
     {
         var model = new Editing();
         var site = new Site();
+        site.Engine.Reusable = false;
         site.Engine.Command = _ =>
         {
             model.Index++;
             return ValueTask.CompletedTask;
         };
         site.Engine.Plan = new RenderPlan([], [
-            new LiteralNode("<style>dialog.prompt[open]{display:grid}fieldset.mf{display:contents}</style><i id=\"step\" data-n=\""), new ValueNode(static model => ((Editing)model!).Index),
+            new LiteralNode("<style>dialog.prompt[open]{display:grid}fieldset.mf{display:contents}</style>"
+                + "<button type=\"button\" id=\"ts\" commandfor=\"sheet\" command=\"show-modal\">Menu</button>"
+                + "<dialog id=\"sheet\" data-aioros-sheet class=\"sh1024\"><a id=\"link2\" href=\"/other\">B</a></dialog>"
+                + PageRegion.Open + "<i id=\"step\" data-n=\""), new ValueNode(static model => ((Editing)model!).Index),
             new LiteralNode("\"></i><button type=\"button\" id=\"t\" commandfor=\"dlg1\" command=\"show-modal\">Filters</button>"
                 + "<dialog id=\"dlg1\" class=\"prompt\" data-aioros-modal=\"_s0\"><fieldset class=\"mf\" disabled>"
                 + "<button name=\"_btn\" value=\"0|\" id=\"post\">Apply</button><a id=\"link\" href=\"/modal?f=a\">A</a></fieldset></dialog>"
-                + "<input type=\"hidden\" name=\"_s0\" value=\"False\">"),
+                + "<input type=\"hidden\" name=\"_s0\" value=\"False\">" + PageRegion.Close),
         ], []);
-        await using var app = await HostAsync(site, model);
+        await using var app = await HostAsync(site, model, [new LayoutDefinition("Pages/Layout.axaml", _ => model)]);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
@@ -220,21 +225,30 @@ public sealed class ModalScriptTests
         await page.WaitForFunctionAsync("() => location.search === '?f=a'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
         var left = await page.EvaluateAsync<bool>(Open);
         var stayed = await page.EvaluateAsync<bool>("() => window.stayed === true");
+        await page.ClickAsync("#ts");
+        var sheetOpened = await page.EvaluateAsync<bool>("() => document.getElementById('sheet').open");
+        await page.ClickAsync("#link2");
+        await page.WaitForFunctionAsync("() => location.pathname === '/other'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var sheetLeft = await page.EvaluateAsync<bool>("() => document.getElementById('sheet').open");
 
         Assert.True(answered);
         Assert.False(left);
         Assert.True(stayed);
+        Assert.True(sheetOpened);
+        Assert.False(sheetLeft);
     }
 
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-    private static async Task<WebApplication> HostAsync(Site site, Editing model)
+    private static async Task<WebApplication> HostAsync(Site site, Editing model, ImmutableArray<LayoutDefinition> layouts = default)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
         var app = builder.Build();
-        app.MapAiorosPages([new PageDefinition("/modal", "Pages/modal/Page.axaml", _ => model, [])]);
+        app.MapAiorosPages(layouts.IsDefault
+            ? [new PageDefinition("/modal", "Pages/modal/Page.axaml", _ => model, [])]
+            : [new PageDefinition("/modal", "Pages/modal/Page.axaml", _ => model, layouts), new PageDefinition("/other", "Pages/other/Page.axaml", _ => model, layouts)]);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }

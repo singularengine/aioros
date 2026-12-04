@@ -961,6 +961,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled with the list empty, and with it holding items
 - **Then** both compiles return a page that is not reusable, its failure naming `Proportion.Value`, as nothing is learned in a bound list's items: the stand-in item the empty list's template is learned from (ENGINE-19) has its getters run by no one, so the failure is never a bare `Object reference not set to an instance of an object.`
 
+### ENGINE-437: Library content in a list empty at compile is a slot
+
+- **Given** a bound list whose item template holds a library control whose bound `Content` shows the item's initials (`Portrait`, shaped as Aioros.Cosmo's `c:Avatar` and `c:Badge`)
+- **When** the page is compiled with the list empty, then rendered with an item
+- **Then** the plan is reusable and writes the item's initials as Avalonia renders them, as a compile with items does (ENGINE-219), instead of failing with `Portrait.Content is bound, and the plan does not follow it`.
+
 ### ENGINE-221: Bound open flags of flyouts are planned
 
 - **Given** a button with a flyout whose open state is a library's attached `bool` bound to the model (`Pop.IsOpen`, shaped as Aioros.Cosmo's `c:Popover.IsOpen`)
@@ -1008,6 +1014,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** an `Expander` whose header is a library line (the app's content its template presents, so its templated parent is the expander) with a bound text and a bound status styling its foreground, holding an icon stroked with that foreground (as Aioros.Cosmo's reasoning row)
 - **When** the page is compiled with `Thinking`
 - **Then** the page compiles to a plan, the line's text is a slot, and a running turn titled `Thought` is written from the plan as Avalonia renders it, also from the plans file.
+
+### ENGINE-438: Paths stroked with the foreground of a line in a list item are planned
+
+- **Given** a bound list whose item template holds a library line with a constant status (`Running`) shown by the item (`IsVisible="{Binding Open}"`) or whose content is the item's title, holding an icon stroked with the line's foreground (as Aioros.Cosmo's `c:TraceLine` in a `c:Trace`)
+- **When** the page is compiled
+- **Then** the page compiles to a plan instead of failing with `Path.Stroke is bound`, and lists of other items are written as Avalonia renders them, the shown line's icon stroked `#737373`.
 
 ## Shell
 

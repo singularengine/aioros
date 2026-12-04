@@ -335,7 +335,7 @@ async function showAnswer(r, push, keep) {
 }
 function leaveModals() {
   const a = pageAddress();
-  a !== answeredAddress && document.querySelectorAll("dialog[data-aioros-modal][open]:not([data-aioros-known])").forEach(d => d.close());
+  a !== answeredAddress && document.querySelectorAll("dialog[data-aioros-modal][open]:not([data-aioros-known]),dialog[data-aioros-sheet][open]").forEach(d => d.close());
   answeredAddress = a;
 }
 function resetPopovers() {

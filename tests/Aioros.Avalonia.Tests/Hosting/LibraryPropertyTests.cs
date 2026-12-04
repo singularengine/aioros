@@ -41,6 +41,17 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-437")]
+    public async Task LibraryContentInAListEmptyAtCompileIsASlotAsync()
+    {
+        const string Body = """<ItemsControl ItemsSource="{Binding Items}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Bulletin"><StackPanel><m:Portrait Content="{Binding Initials}" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>""";
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Themed(Body), new Bulletins([]), new Bulletins([new Bulletin("First", Initials: "FI")]));
+
+        Assert.Contains(">FI<", EngineFixture.Body(planned, new Bulletins([new Bulletin("First", Initials: "FI")])), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-220")]
     public async Task LibraryDecoratorValuesAreLearnedAsync()
     {
@@ -187,5 +198,18 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
         var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("Thinking"), new Bulletin("Thought", Phase: PhaseStatus.Running));
 
         Assert.Contains(">Thought<", EngineFixture.Body(planned, new Bulletin("Thought", Phase: PhaseStatus.Running)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-438")]
+    public async Task PathsStrokedWithTheForegroundOfALineInAListItemArePlannedAsync()
+    {
+        const string Icon = """<m:Phase.Icon><Path Width="10" Height="10" StrokeThickness="2" Stroke="{Binding $parent[m:Phase].Foreground}" Data="M0,0 L10,10" /></m:Phase.Icon>""";
+        var body = Themed($"""<ItemsControl ItemsSource="{"{Binding Items}"}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Bulletin"><StackPanel><m:Phase IsVisible="{"{Binding Open}"}" Content="Static" Status="Running">{Icon}</m:Phase><m:Phase Content="{"{Binding Title}"}" Status="Running">{Icon}</m:Phase></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>""");
+        var later = new Bulletins([new Bulletin("Second", Open: true), new Bulletin("Third")]);
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletins([new Bulletin("First")]), later);
+
+        Assert.Contains("#737373", EngineFixture.Body(planned, later), StringComparison.OrdinalIgnoreCase);
     }
 }

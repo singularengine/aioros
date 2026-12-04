@@ -87,10 +87,38 @@ internal static class ConstantBindings
         }
 
         return AvaloniaPropertyRegistry.Instance.GetRegistered(source).Concat(AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(source.GetType()))
-            .Where(property => !IsLearnedConstant(source, property) && !EnabledCommand(source, property) && ReadsModel(source, property, depth))
+            .Where(property => !IsLearnedConstant(source, property) && !EnabledCommand(source, property) && ReadsModel(source, property, depth) && Moves(source, property, read))
             .Select(property => $"{source.GetType().Name}.{property.Name}")
             .FirstOrDefault() ?? string.Empty;
     }
+
+    /// <summary>
+    /// Whether another value of a bound property of the element moves the property read from it: a styled value its
+    /// styles give (a line's foreground, from its status) does not follow its shown flag or its content, which another
+    /// value set above their bindings shows, as a tracing JIT's guard checks that a trace holds for another value.
+    /// A property with no other value to try, or the one read, always moves it.
+    /// </summary>
+    private static bool Moves(StyledElement source, AvaloniaProperty property, AvaloniaProperty? read)
+    {
+        if (read is null or { IsDirect: true } || property == read || property.IsReadOnly || Other(source.GetValue(property), property.PropertyType) is not { } other)
+        {
+            return true;
+        }
+
+        var before = source.GetValue(read);
+        using (LocalBindings.Probe(source, property, other))
+        {
+            return !Equals(source.GetValue(read), before);
+        }
+    }
+
+    private static object? Other(object? value, Type type) => value switch
+    {
+        bool flag => !flag,
+        string text when type.IsAssignableFrom(typeof(string)) => text + "\u2060",
+        null when type.IsAssignableFrom(typeof(string)) => "\u2060",
+        _ => null,
+    };
 
     /// <summary>
     /// Whether the property is the command of a control whose enabled state is learned (<see cref="Html.Variants.EnabledStates"/>):

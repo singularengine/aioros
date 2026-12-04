@@ -298,4 +298,33 @@ public sealed class SeoControlsTests(EngineFixture fixture)
         Assert.Matches("<div class=\"[^\"]*\">Home</div>.*<div aria-current=\"page\" class=\"[^\"]*\">Docs</div>", first);
         Assert.Matches("<div aria-current=\"page\" class=\"[^\"]*\">Home</div>.*<div class=\"[^\"]*\">Docs</div>", second);
     }
+
+    [Fact]
+    [Trait("AC", "SEO-51")]
+    public async Task CurrentMarksSetByAStyleFollowItsBoundClassesAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="HyperlinkButton.tab.selected">
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                  <Setter Property="a:Web.Current" Value="page" />
+                </Style>
+              </StackPanel.Styles>
+              <HyperlinkButton Classes="tab" Classes.selected="{Binding IsIncome}" NavigateUri="/income" Content="Income" />
+              <HyperlinkButton Classes="tab" Classes.selected="{Binding IsSpending}" NavigateUri="/spending" Content="Spending" />
+              <HyperlinkButton Classes="tab" Classes.selected="{Binding IsWealth}" NavigateUri="/wealth" Content="Wealth" />
+            </StackPanel>
+            """;
+        CurrentTabs[] models = [new(0), new(1)];
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
+
+        var first = EngineFixture.Body(planned, models[0]);
+        var second = EngineFixture.Body(planned, models[1]);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(first, "aria-current=\"page\""));
+        Assert.Matches("<a[^>]*aria-current=\"page\"[^>]*>(?:(?!</a>).)*Income", first);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(second, "aria-current=\"page\""));
+        Assert.Matches("<a[^>]*aria-current=\"page\"[^>]*>(?:(?!</a>).)*Spending", second);
+    }
 }

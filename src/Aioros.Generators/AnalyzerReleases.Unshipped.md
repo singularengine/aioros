@@ -30,3 +30,4 @@ AIOROS024 | Aioros | Error | Diagnostics
 AIOROS025 | Aioros | Error | Diagnostics
 AIOROS030 | Aioros | Warning | Diagnostics
 AIOROS031 | Aioros | Error | Diagnostics
+AIOROS034 | Aioros | Warning | Diagnostics

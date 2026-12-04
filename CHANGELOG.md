@@ -4,6 +4,16 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- A page's or layout's head takes `{x:Static}` (`a:Page.Title="{x:Static r:Strings.Summary}"`), read on each request under its culture, so a page without a loader has a translated title and description; `PageDefinition.HeadReader` and `LayoutDefinition.HeadReader` carry it ([#35](https://github.com/singularengine/aioros/issues/35)).
+
+### Fixed
+
+- A local input whose field name another took after a hidden input shifted the names (a check box hiding a tab control before a toggle button) no longer binds the value the browser posted for that other input, so the plan renders the toggle as Avalonia does; found by the page generators ([#43](https://github.com/singularengine/aioros/issues/43)).
+- A control whose class is bound under a container query (`Classes.older="{Binding IsOlder}"` with a `ContainerQuery` that hides `.older`) takes each class's look, instead of the other's, and an item of a list that was empty when the plan was compiled takes the query's looks, so such a page verifies on every run ([#42](https://github.com/singularengine/aioros/issues/42)).
+- A head attribute written as another markup extension (`{Binding}`) is reported by warning `AIOROS034` and left out, instead of being written as its text ([#35](https://github.com/singularengine/aioros/issues/35)).
+
 ## [0.1.0-preview.2] - 2026-12-04
 
 ### Breaking

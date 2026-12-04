@@ -132,6 +132,14 @@ Search and sharing metadata (`src/Targets/Aioros.Targets.Ssr` and the adapter's 
 
 *Precedent: WAI-ARIA's `aria-current` (`page`, `step`, `location`, `date`, `time`, `true`), which shadcn/ui's breadcrumb page and pagination link carry.*
 
+### SEO-51: Current marks set by a style follow its bound classes
+
+- **Given** a style `HyperlinkButton.tab.selected` that sets `FontWeight` and `a:Web.Current="page"`, and three links with the class `tab` whose `Classes.selected` binds a flag of the model (one flag set, the others not)
+- **When** the page is rendered for two models whose set flag differs
+- **Then** only the link whose class is set carries `aria-current="page"`, as only it takes the style's weight, and the plan and the plans file write what Avalonia renders for each model.
+
+*Precedent: Avalonia applies every setter of a style only to the controls its selector matches; a bound class toggles the match. WAI-ARIA's `aria-current` marks one item of a set.*
+
 ## Loader result
 
 ### SEO-09: Layout and page metadata merge

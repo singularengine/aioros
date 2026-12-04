@@ -132,6 +132,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor HeadMarkup = new(
+        "AIOROS034",
+        "A page head attribute takes text or {x:Static}",
+        "{0}: {1} is a markup extension the page head cannot evaluate, so it is left out; a head attribute takes text or {{x:Static}}, and a title that depends on data comes from the loader (LoaderResult.With)",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor UnreadableData = new(
         "AIOROS011",
         "Loader data cannot be sent to the installed app",

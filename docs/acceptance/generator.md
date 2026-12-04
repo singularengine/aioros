@@ -396,6 +396,20 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the app is built
 - **Then** each definition carries them as its `Head`, read from the XAML text whether or not the file has a view model (the metadata typed `website` and indexable unless it says otherwise, and none when no metadata attribute is set); and a page or layout that sets none of them has no `Head`.
 
+### GENERATOR-401: Static members in the head are read per request
+
+- **Given** a page whose root sets `a:Page.Title="{x:Static r:Strings.Summary}"` and `a:Page.Description="{x:Static r:Strings.About}"`, with `r` mapped to the namespace of a class whose static members return text by `CultureInfo.CurrentUICulture`
+- **When** the app is built and the definition's `Head` is read under two cultures
+- **Then** no diagnostic is reported and each read carries the members' values under the culture of that read (as `.resx` strings translate), so a page without a loader has a translated title; a literal head stays the same value.
+
+*Precedent: Avalonia's `{x:Static}` compiles to the member access; Next.js `generateMetadata` runs per request, so its title follows the request's locale.*
+
+### GENERATOR-402: Other markup extensions in the head are reported
+
+- **Given** a page whose root sets `a:Page.Title="{Binding Title}"`, or a `{x:Static}` whose prefix maps no `using:` or `clr-namespace:` namespace
+- **When** the app is built
+- **Then** warning `AIOROS034` is reported at the file naming the attribute and saying that a head attribute takes text or `{x:Static}`, and that a title that depends on data comes from the loader (`LoaderResult.With`); the attribute is left out of the head instead of being written as its text.
+
 ## Twice
 
 ### GENERATOR-39: View models with commands that cannot receive their data are warned

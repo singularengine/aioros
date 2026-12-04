@@ -494,6 +494,24 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the page is laid out at 300, 400 and 800 px (the outer query holding with the inner one failing, both holding, the outer failing)
 - **Then** the nested container's margin follows only the outer query and its padding never changes, since a container query selects the nearest ancestor container and never the element itself (Avalonia's `ContainerQueryActivatorBase.GetContainer` walks `GetVisualAncestors`; CSS Containment 3's query container selection excludes the element), the text's margin follows the inner query in each state of the outer one, and Chromium shows the texts at the same places as Avalonia at each width.
 
+### LAYOUT-100: A container query switches between two lists
+
+- **Given** a container named `cards` (`Container.Sizing="Width"`) whose styles hide `ItemsControl.narrow` outside any query and, under `ContainerQuery Name="cards" Query="max-width:560"`, show `ItemsControl.narrow` and hide `ItemsControl.wide`, holding both lists in one `Grid` cell
+- **When** the page is laid out at 400, 550, 570 and 800 px
+- **Then** one list shows at a time, the narrow one only while the container is at most 560 px wide, and Chromium shows the same texts at the same places as Avalonia at each width.
+
+### LAYOUT-101: A bound class under a container query takes each class's look
+
+- **Given** a container named `heat` whose `ContainerQuery Name="heat" Query="max-width:520"` hides `TextBlock.older`, holding a text whose `Classes.older` binds a flag of the model
+- **When** the plan is compiled with the flag set and rendered with it set and unset, and compiled with it unset and rendered both ways
+- **Then** the plan and the plans file write what Avalonia renders for each model: the text with the class carries the rule hiding it under `@container`, and the text without it does not, whichever value the plan was compiled with (found in [#42](https://github.com/singularengine/aioros/issues/42)).
+
+### LAYOUT-102: An empty list's item takes the looks of the container query around it
+
+- **Given** a container named `heat` whose `ContainerQuery Name="heat" Query="max-width:520"` hides `TextBlock.full`, holding a list bound to the model whose item template shows its name in a `TextBlock.full`
+- **When** the plan is compiled from a model whose list is empty and rendered for a model whose list holds two lines
+- **Then** the plan and the plans file write what Avalonia renders: each line's text carries the rule hiding it under `@container`, as the stand-in item the plan learned the template from is traced in each state of the query and written as the same control (found in [#42](https://github.com/singularengine/aioros/issues/42)).
+
 ## Aspect ratio
 
 ### LAYOUT-94: An aligned ratio takes its slot up to its max width

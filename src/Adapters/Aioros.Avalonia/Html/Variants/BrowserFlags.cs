@@ -38,7 +38,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     private const string None = "display:none;";
     private const string Placeholder = "\u0001";
     private readonly List<Frame> _frames = [];
-    private readonly Dictionary<Control, Dictionary<string, List<string>>> _looks = [];
+    private readonly Dictionary<Control, Dictionary<string, List<string?>>> _looks = [];
+    private readonly Dictionary<Control, Dictionary<string, int>> _early = [];
+    private readonly List<IDisposable> _kept = [];
     private readonly Dictionary<Control, HashSet<string>> _skipped = [];
     private readonly Dictionary<Control, HashSet<string>> _hidden = [];
     private readonly Dictionary<Control, int> _calls = [];
@@ -129,12 +131,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
             _frames.RemoveAt(_frames.Count - 1);
             if (_frames.Count == 0)
             {
-                _looks.Clear();
-                _skipped.Clear();
-                _hidden.Clear();
-                _calls.Clear();
-                _tips.Clear();
-                _expanded.Clear();
+                Reset();
             }
         }
 
@@ -210,6 +207,38 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         return true;
     }
 
+    private void Reset()
+    {
+        for (var index = _kept.Count - 1; index >= 0; index--)
+        {
+            _kept[index].Dispose();
+        }
+
+        _kept.Clear();
+        _looks.Clear();
+        _early.Clear();
+        _skipped.Clear();
+        _hidden.Clear();
+        _calls.Clear();
+        _tips.Clear();
+        _expanded.Clear();
+    }
+
+    /// <summary>
+    /// Keeps an empty list's stand-in item until the panels around it are written, so their traces and the final write
+    /// meet the same item, whose looks they compare; outside a panel the caller disposes it.
+    /// </summary>
+    public IDisposable? Keep(IDisposable? lease)
+    {
+        if (lease is null || !Framed)
+        {
+            return lease;
+        }
+
+        _kept.Add(lease);
+        return null;
+    }
+
     /// <summary>Records a control a trace of another value writes.</summary>
     public void Visit(Control control)
     {
@@ -219,7 +248,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         }
 
         var key = Key;
-        Of(_looks, control).TryAdd(key, []);
+        Of(_looks, control).TryAdd(key, [.. Enumerable.Repeat<string?>(null, _early.TryGetValue(control, out var early) ? early.GetValueOrDefault(key) : 0)]);
         if (!key.Contains(Narrowed, StringComparison.Ordinal) && ToolTip.GetTip(control) is { } tip)
         {
             Of(_tips, control)[key] = tip;
@@ -230,12 +259,28 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         }
     }
 
-    /// <summary>Records a control a trace of another value leaves out because it is hidden there.</summary>
+    /// <summary>
+    /// Records a control a trace of another value leaves out because it is hidden there, holding its place among the
+    /// control's writes (a bound class writes it once per class), so each later write is matched with its own look.
+    /// </summary>
     public void Skip(Control control)
     {
         if (Tracing)
         {
-            Of(_skipped, control).Add(Key);
+            var key = Key;
+            Of(_skipped, control).Add(key);
+            if (_looks.TryGetValue(control, out var keyed) && keyed.TryGetValue(key, out var looks))
+            {
+                looks.Add(null);
+            }
+            else
+            {
+                Of(_early, control)[key] = (_early.TryGetValue(control, out var early) ? early.GetValueOrDefault(key) : 0) + 1;
+            }
+        }
+        else if (Final)
+        {
+            _calls[control] = _calls.GetValueOrDefault(control) + 1;
         }
     }
 

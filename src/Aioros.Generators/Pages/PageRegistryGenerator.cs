@@ -224,6 +224,11 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
     private static (INamedTypeSymbol? Type, bool Live, string? Head) Model(SourceProductionContext output, (string Path, string Text) file, Compilation compilation)
     {
         var page = XamlPage.Parse(file.Text);
+        foreach (var attribute in page.RejectedHead)
+        {
+            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.HeadMarkup, At(file.Path), file.Path, attribute));
+        }
+
         if (page.Error is not null)
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownModel, At(file.Path), file.Path, page.Error));

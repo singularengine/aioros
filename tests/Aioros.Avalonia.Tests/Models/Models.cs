@@ -284,6 +284,15 @@ public sealed class CurrentTrail(params CurrentCrumb[] crumbs)
     public ImmutableArray<CurrentCrumb> Crumbs { get; } = [.. crumbs];
 }
 
+public sealed class CurrentTabs(int selected)
+{
+    public bool IsIncome { get; } = selected == 0;
+
+    public bool IsSpending { get; } = selected == 1;
+
+    public bool IsWealth { get; } = selected == 2;
+}
+
 /// <summary>A model whose alignment the page binds, so the plan writes the bound panel once per alignment.</summary>
 public sealed class Aligned(global::Avalonia.Layout.HorizontalAlignment align)
 {
@@ -325,4 +334,13 @@ public abstract class UnmadeCard
 public sealed class UnmadeCards
 {
     public ImmutableArray<UnmadeCard> Items { get; } = [];
+}
+
+public sealed record AgedMonth(string Label, bool IsOlder);
+
+public sealed record HeatLine(string Name);
+
+public sealed class HeatTable(params HeatLine[] lines)
+{
+    public IReadOnlyList<HeatLine> Lines { get; } = lines;
 }

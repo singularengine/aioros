@@ -1,3 +1,4 @@
+using Aioros.Avalonia.Tests.Models;
 using System.Collections.Immutable;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Runtime.Rendering;
@@ -212,5 +213,80 @@ public sealed class ContainerQueryTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, new Aioros.Avalonia.Tests.Models.Posters(new("/a.png", "Alpha"), new("/b.png", "Beta")));
 
         Assert.True(page.Reusable, page.Failure);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-100")]
+    public async Task AContainerQuerySwitchesBetweenTwoListsAsync()
+    {
+        const string Body = """
+            <Border Container.Name="cards" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="ItemsControl.narrow"><Setter Property="IsVisible" Value="False" /></Style>
+                <ContainerQuery Name="cards" Query="max-width:560">
+                  <Style Selector="ItemsControl.narrow"><Setter Property="IsVisible" Value="True" /></Style>
+                  <Style Selector="ItemsControl.wide"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <Grid>
+                <ItemsControl Classes="wide"><TextBlock Text="Wide one" /><TextBlock Text="Wide two" /></ItemsControl>
+                <ItemsControl Classes="narrow"><TextBlock Text="Narrow one" /><TextBlock Text="Narrow two" /></ItemsControl>
+              </Grid>
+            </Border>
+            """;
+
+        var page = await fixture.CompileAsync(Body);
+
+        var wrong = await DifferencesAsync(Body, 400, 550, 570, 800);
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+        Assert.Contains("@container a-cards (max-width:560px)", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-101")]
+    public async Task ABoundClassUnderAContainerQueryTakesEachClasssLookAsync()
+    {
+        const string Body = """
+            <Border Container.Name="heat" Container.Sizing="Width">
+              <Border.Styles>
+                <ContainerQuery Name="heat" Query="max-width:520">
+                  <Style Selector="TextBlock.older"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <TextBlock Classes.older="{Binding IsOlder}" Text="{Binding Label}" />
+            </Border>
+            """;
+        AgedMonth older = new("Nov 25", true);
+        AgedMonth recent = new("Dec 25", false);
+
+        var compiledOlder = await fixture.PlansLikeAvaloniaAsync(Body, older, recent);
+        await fixture.PlansLikeAvaloniaAsync(Body, recent, older);
+
+        Assert.Contains("@container a-heat (max-width:520px)", compiledOlder.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-102")]
+    public async Task AnEmptyListsItemTakesTheLooksOfTheContainerQueryAroundItAsync()
+    {
+        const string Body = """
+            <Border Container.Name="heat" Container.Sizing="Width">
+              <Border.Styles>
+                <ContainerQuery Name="heat" Query="max-width:520">
+                  <Style Selector="TextBlock.full"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <ItemsControl ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:HeatLine"><TextBlock Classes="full" Text="{Binding Name}" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            """;
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new HeatTable(), new HeatTable(new("Groceries"), new("Rent")));
+
+        Assert.Contains("@container a-heat (max-width:520px)", planned.Css, StringComparison.Ordinal);
     }
 }

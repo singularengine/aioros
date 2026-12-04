@@ -23,7 +23,7 @@ internal static class ListPlans
             : !LibraryValues.FromLibrary(items.GetType()) && plan.TemplateShown(items, ItemsControl.ItemsSourceProperty) is { } shown && !ConstantBindings.IsLearnedConstant(shown.Parent, shown.Property)
               && LocalBindings.Of(shown.Parent, shown.Property) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path);
 
-    public static void Write(PlanRecorder plan, ItemsControl items, Panel panel, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed)
+    public static void Write(PlanRecorder plan, ItemsControl items, Panel panel, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, Func<IDisposable?, IDisposable?> keep)
     {
         var path = plan.BoundPath(items, ItemsControl.ItemsSourceProperty) ?? Shown(plan, items);
         if (path is null)
@@ -57,8 +57,9 @@ internal static class ListPlans
             return;
         }
 
-        using var standIn = StandIns.Fill(items) ?? (StandIns.ItemType(plan.PathType(path)) is { } declared ? StandIns.Fill(items, declared) : null);
-        if (standIn is null || panel.Children.FirstOrDefault() is not Control learned)
+        var filled = StandIns.Fill(items) ?? (StandIns.ItemType(plan.PathType(path)) is { } declared ? StandIns.Fill(items, declared) : null);
+        using var standIn = keep(filled);
+        if (filled is null || panel.Children.FirstOrDefault() is not Control learned)
         {
             plan.Fail("an empty list: there is no item to learn the item template from");
             return;

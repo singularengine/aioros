@@ -72,7 +72,7 @@ for setting, (name, seed_setting, count_setting, criterion) in generators.items(
             f"{seed_setting}={seed} {count_setting}=1 dotnet test --project tests/Aioros.Avalonia.Tests -c Release -- --filter-trait \"AC={criterion}\"",
             "```",
         ])
-        issue = request("POST", "/issues", {"title": f"Generated page: Aioros {what} the render ({fingerprint})", "body": body, "labels": ["bug"]})
+        issue = request("POST", f"/repos/{repository}/issues", {"title": f"Generated page: Aioros {what} the render ({fingerprint})", "body": body, "labels": ["bug"]})
         print(f"{fingerprint}: filed #{issue['number']}")
         filed += 1
 

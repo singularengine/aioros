@@ -3,6 +3,8 @@ using Aioros.Avalonia.Plans;
 using Aioros.Markup;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -34,6 +36,28 @@ internal static class ChangedFields
             : control is TextBox { Name: "PART_TextBox", TemplatedParent: CalendarDatePicker } ? " data-change"
             : string.Empty;
     }
+
+    /// <summary>
+    /// <c> data-change</c> for a check box, switch or toggle whose state is bound two way to a member another control of
+    /// the page reads (a field shown while a box is ticked, <c>IsVisible="{Binding KeepAsRule}"</c>), so the browser posts
+    /// it as it changes and the answer shows what Avalonia shows at once; a state nothing else reads waits for the form's post.
+    /// </summary>
+    public static string Checked(Control toggle)
+    {
+        if (LocalBindings.Of(toggle, ToggleButton.IsCheckedProperty) is not { } binding || !BindingModes.WritesToSource(binding)
+            || binding is not IDescription { Description: { } path } || !ElementBindings.IsSimplePath(path) || toggle.DataContext is not { } context)
+        {
+            return string.Empty;
+        }
+
+        return TopLevel.GetTopLevel(toggle) is { } root && root.GetVisualDescendants().OfType<Control>().Any(control => !ReferenceEquals(control, toggle) && Reads(control, context, path))
+            ? " data-change"
+            : string.Empty;
+    }
+
+    private static bool Reads(Control control, object context, string path) =>
+        ReferenceEquals(control.DataContext, context) && AvaloniaPropertyRegistry.Instance.GetRegistered(control).Any(property =>
+            LocalBindings.Of(control, property) is IDescription { Description: { } read } && string.Equals(read.TrimStart('!'), path, StringComparison.Ordinal));
 
     private static bool TwoWay(Control control) =>
         AvaloniaPropertyRegistry.Instance.GetRegistered(control).Any(property => !property.IsReadOnly && LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding));

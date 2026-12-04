@@ -418,6 +418,12 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the app is built
 - **Then** warning `AIOROS017` is reported at the view model's declaration, so `[SuppressMessage]` can silence it there with a justification; it names the view model and the data and explains that after a command the view model is created again from fresh data and loses what the command set, and that a public `void Receive(TData)` keeps it; a view model with `Receive`, without commands, without settable state, or without loader data gets no warning.
 
+### GENERATOR-403: View models whose items have commands that cannot receive their data are warned
+
+- **Given** a page's view model that takes its loader's data, has no `Receive`, no command and no state of its own, and holds in a public property app view models (a list of `RowModel`, or one `PanelModel`) each with a command and state the command can change (`[RelayCommand] Classify` flipping `IsFormOpen`), beside one whose items have only state and one whose items' every command navigates
+- **When** the app is built
+- **Then** warning `AIOROS017` is reported for the first at its declaration, as for a view model with its own commands (GENERATOR-39): after a command the loaders run again and the view model and its items are created again from the fresh data, so the items lose what their commands set; the other two get no warning.
+
 ## Recent loader
 
 ### GENERATOR-40: A view by its class brings its loader and view model

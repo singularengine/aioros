@@ -10,6 +10,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A check box, switch or toggle bound two way to a member another control of the page reads (a field shown with `IsVisible="{Binding KeepAsRule}"`) posts as it changes, so the field appears in the browser as it does on the desktop; a box nothing follows still waits for the form's post ([#39](https://github.com/singularengine/aioros/issues/39)).
+- Warning `AIOROS017` also points at a view model whose held view models (a list's items, a panel) have commands and state but which cannot `Receive` its loader data, since such state is lost when the loaders run again after a command; the guide says so ([#38](https://github.com/singularengine/aioros/issues/38)).
 - A local input whose field name another took after a hidden input shifted the names (a check box hiding a tab control before a toggle button) no longer binds the value the browser posted for that other input, so the plan renders the toggle as Avalonia does; found by the page generators ([#43](https://github.com/singularengine/aioros/issues/43)).
 - A control whose class is bound under a container query (`Classes.older="{Binding IsOlder}"` with a `ContainerQuery` that hides `.older`) takes each class's look, instead of the other's, and an item of a list that was empty when the plan was compiled takes the query's looks, so such a page verifies on every run ([#42](https://github.com/singularengine/aioros/issues/42)).
 - A flagged panel's sheet (`a:Web.Sheet`, Aioros.Cosmo's mobile sidebar) opened in the browser closes when a link inside it navigates to another page, also when the sheet sits in a layout the navigation keeps ([#48](https://github.com/singularengine/aioros/issues/48)).

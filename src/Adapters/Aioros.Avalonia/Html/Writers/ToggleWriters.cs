@@ -80,6 +80,7 @@ internal static class ToggleWriters
         context.Plan.Literal(" name=\"f");
         context.Field(toggle);
         context.Plan.Literal("\" value=\"on\"");
+        context.Plan.Literal(ChangedFields.Checked(toggle));
         Condition(context, toggle, property, "true", " checked");
         context.Plan.Literal(toggle.IsEffectivelyEnabled ? " class=\"vh\">" : " class=\"vh\" disabled>");
     }
@@ -215,6 +216,7 @@ internal static class ToggleWriters
         context.Plan.Literal(" name=\"f");
         context.Field(toggle);
         context.Plan.Literal("\" value=\"on\"");
+        context.Plan.Literal(ChangedFields.Checked(toggle));
         context.Invalid(toggle);
         Condition(context, toggle, ToggleButton.IsCheckedProperty, "true", " checked");
         context.Plan.Literal(toggle.IsEffectivelyEnabled ? ">" : " disabled>");

@@ -514,6 +514,32 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "BUTTONS-129")]
+    public async Task ABoxAnotherControlFollowsPostsAsItChangesAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <CheckBox Content="Keep" IsChecked="{Binding Open}" />
+              <ToggleSwitch IsChecked="{Binding Pinned}" />
+              <ToggleButton Content="Pin" IsChecked="{Binding Shown}" />
+              <CheckBox Content="Alone" IsChecked="{Binding Bold}" />
+              <TextBox Text="{Binding Name}" IsVisible="{Binding Open}" />
+              <TextBlock Text="Unpinned" IsVisible="{Binding !Pinned}" />
+              <TextBlock Text="Shown" IsVisible="{Binding Shown}" />
+            </StackPanel>
+            """;
+        var model = new FollowedBox();
+
+        var html = await fixture.HtmlAsync(Body, model);
+        var posted = await fixture.PostAsync(Body, model, ("f0", "on"));
+
+        Assert.Equal(3, Regex.Count(html, "<input type=\"checkbox\"[^>]* data-change"));
+        Assert.Matches("<input type=\"checkbox\" name=\"f3\" value=\"on\">Alone", html);
+        Assert.True(model.Open);
+        Assert.Contains("value=\"Ada\"", EngineFixture.Body(posted.Page!, model), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-19")]
     public async Task DisabledCheckBoxesLookDisabledAsync()
     {

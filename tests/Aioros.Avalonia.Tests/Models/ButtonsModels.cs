@@ -121,3 +121,21 @@ public sealed partial class ParityModel : ObservableObject
 
     public string Summary => $"{Title} {Agree} {Plan} {Size} {Print} {Columns[1].Shown}";
 }
+
+/// <summary>A form whose box another control follows, as a rule kept while its box is ticked.</summary>
+public sealed partial class FollowedBox : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool Open { get; set; }
+
+    [ObservableProperty]
+    public partial bool Pinned { get; set; }
+
+    [ObservableProperty]
+    public partial bool Shown { get; set; }
+
+    [ObservableProperty]
+    public partial bool Bold { get; set; }
+
+    public string Name { get; set; } = "Ada";
+}

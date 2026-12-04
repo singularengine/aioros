@@ -53,6 +53,26 @@ public static class ItemKeys
     /// <summary>A list's shape with one more item: the item's key, or a constant for an item without an identity, so the shape follows the items' count.</summary>
     public static uint Mix(uint shape, UInt128? key) => (shape ^ (key is { } value ? (uint)value : NoIdentity)) * Prime;
 
+    /// <summary>A list's shape with one more button of an item: the command it is bound to, so an item that writes other buttons at the same tokens is another shape; a button with no bound command leaves it as it was.</summary>
+    public static uint MixCommand(uint shape, uint command) => command == 0 ? shape : (shape ^ command) * Prime;
+
+    /// <summary>The mark of the command a button is bound to: the 32-bit FNV-1a hash of its binding's description, or <c>0</c> for none.</summary>
+    public static uint CommandMark(string? description)
+    {
+        if (string.IsNullOrEmpty(description))
+        {
+            return 0;
+        }
+
+        var hash = Basis;
+        foreach (var character in description)
+        {
+            hash = (hash ^ character) * Prime;
+        }
+
+        return hash == 0 ? Basis : hash;
+    }
+
     /// <summary>The value of a region's shape mark: its digest and the id of the first field written in a list, which nothing before it can shift.</summary>
     public static string ShapeText(uint shape, int firstListed) =>
         shape.ToString("x8", CultureInfo.InvariantCulture) + "." + (firstListed < 0 ? string.Empty : firstListed.ToString(CultureInfo.InvariantCulture));

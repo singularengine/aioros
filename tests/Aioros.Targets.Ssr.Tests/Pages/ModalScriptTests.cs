@@ -183,6 +183,49 @@ public sealed class ModalScriptTests
         Assert.Equal("name", focused);
     }
 
+    [Fact]
+    [Trait("AC", "OVERLAY-20")]
+    public async Task ADialogTheBrowserOpenedClosesWhenItsPageLeavesAsync()
+    {
+        var model = new Editing();
+        var site = new Site();
+        site.Engine.Command = _ =>
+        {
+            model.Index++;
+            return ValueTask.CompletedTask;
+        };
+        site.Engine.Plan = new RenderPlan([], [
+            new LiteralNode("<style>dialog.prompt[open]{display:grid}fieldset.mf{display:contents}</style><i id=\"step\" data-n=\""), new ValueNode(static model => ((Editing)model!).Index),
+            new LiteralNode("\"></i><button type=\"button\" id=\"t\" commandfor=\"dlg1\" command=\"show-modal\">Filters</button>"
+                + "<dialog id=\"dlg1\" class=\"prompt\" data-aioros-modal=\"_s0\"><fieldset class=\"mf\" disabled>"
+                + "<button name=\"_btn\" value=\"0|\" id=\"post\">Apply</button><a id=\"link\" href=\"/modal?f=a\">A</a></fieldset></dialog>"
+                + "<input type=\"hidden\" name=\"_s0\" value=\"False\">"),
+        ], []);
+        await using var app = await HostAsync(site, model);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+        var module = page.WaitForResponseAsync(response => response.Url.Contains(ModalScript.Prefix, StringComparison.Ordinal));
+        await page.GotoAsync(Address(app) + "/modal");
+        await module.WaitAsync(TestContext.Current.CancellationToken);
+        await page.EvaluateAsync("u => import(u).then(() => 0)", ModalScript.Path);
+        const string Open = "() => document.getElementById('dlg1').open";
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#post");
+        await page.WaitForFunctionAsync("() => document.getElementById('step').dataset.n === '1'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var answered = await page.EvaluateAsync<bool>(Open);
+        await page.EvaluateAsync("() => window.stayed = true");
+        await page.ClickAsync("#link");
+        await page.WaitForFunctionAsync("() => location.search === '?f=a'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var left = await page.EvaluateAsync<bool>(Open);
+        var stayed = await page.EvaluateAsync<bool>("() => window.stayed === true");
+
+        Assert.True(answered);
+        Assert.False(left);
+        Assert.True(stayed);
+    }
+
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
     private static async Task<WebApplication> HostAsync(Site site, Editing model)

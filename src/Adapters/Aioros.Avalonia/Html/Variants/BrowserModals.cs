@@ -87,6 +87,11 @@ internal sealed class BrowserModals(HtmlContext context)
     /// <summary>Writes a marked owner's dialog where the owner stands, in its data context; false for any other control.</summary>
     public bool Write(Control owner, Action<Control, ParentKind> write)
     {
+        if (context.Plan.Planning && Property(owner) is not null && LibraryValues.InBoundList(owner))
+        {
+            context.Plan.Fail($"{owner.GetType().Name} is marked a:Web.Modal in an item of a bound list, whose dialog the plan numbers once for the page");
+        }
+
         if (!_ids.ContainsKey(owner) || Property(owner) is not { } property || TopLevel.GetTopLevel(owner) is not Window window)
         {
             return false;

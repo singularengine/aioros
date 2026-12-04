@@ -300,9 +300,12 @@ public sealed record IdNode : IPlanNode
     /// <summary>Whether the id is a button's (a post names it in <c>_btn</c>), numbered apart from the fields.</summary>
     public bool Button { get; init; }
 
+    /// <summary>The mark of the command a button is bound to (<see cref="ItemKeys.CommandMark"/>), which counts in its list's shape; <c>0</c> for none.</summary>
+    public uint Command { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        var id = Button ? output.ReserveButton(Field, scope.Current) : output.ReserveField(Field, scope.Current);
+        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command) : output.ReserveField(Field, scope.Current);
         if (Key is not null)
         {
             output.Remember(Key, id);

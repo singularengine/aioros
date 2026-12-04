@@ -296,6 +296,12 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the bound value changes from `A` to `B` while no file is chosen
 - **Then** the text reads `B`; when the user picks `photo.png`, it reads `photo.png`; when the file is cleared and the value has changed to `C` meanwhile, it reads `C`, the theme's binding being in charge again as it was.
 
+### BUTTONS-128: Links and invoker buttons keep their minimum height
+
+- **Given** a `HyperlinkButton` with `a:Web.Href`, `MinHeight="44"` and `MinWidth="45"`, a `Button` with `a:Web.Closes="True"` and `MinHeight="46"`, and a `HyperlinkButton` given `MinHeight="47"` by a style under a container query
+- **When** the page is written for the web
+- **Then** the link carries `min-height:44px` and `min-width:45px`, the closing button `min-height:46px`, and the container rule `min-height:47px`, as Avalonia lays them out on the desktop and as a posting button already carries its own; so an app can give its links a touch target of 44 px without fixing their `Height`.
+
 ## Button theme
 
 ### BUTTONS-78: Focus visible looks of the theme are written

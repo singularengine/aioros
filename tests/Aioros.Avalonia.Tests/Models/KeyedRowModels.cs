@@ -98,3 +98,36 @@ public sealed class KeyedTree(params KeyedBranch[] roots)
 {
     public IReadOnlyList<KeyedBranch> Roots { get; } = roots;
 }
+
+public sealed partial class AskingRow(string id, List<string> ran) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    [ObservableProperty]
+    public partial bool IsAsking { get; set; }
+
+    [RelayCommand]
+    private void Save() => ran.Add(Id + ":save");
+
+    [RelayCommand]
+    private void Ask() => ran.Add(Id + ":ask");
+
+    [RelayCommand]
+    private void Confirm() => ran.Add(Id + ":delete");
+
+    [RelayCommand]
+    private void Cancel() => ran.Add(Id + ":cancel");
+}
+
+public sealed class AskingRows
+{
+    public AskingRows(bool asking)
+    {
+        var row = new AskingRow("a", Ran) { IsAsking = asking };
+        Rows = [row];
+    }
+
+    public List<string> Ran { get; } = [];
+
+    public IReadOnlyList<AskingRow> Rows { get; }
+}

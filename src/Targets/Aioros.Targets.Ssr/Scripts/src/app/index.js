@@ -3,7 +3,8 @@ const parser = new DOMParser();
 const pageAddress = () => location.pathname + location.search;
 const scriptRoot = new URL("../", document.currentScript.src);
 const themePath = new URL("../theme/", scriptRoot).pathname;
-let shownAddress = pageAddress();
+let shownAddress = pageAddress(),
+  answeredAddress = shownAddress;
 let stream = null,
   streamedUrl,
   connection = null;
@@ -122,7 +123,7 @@ const styleSelector = "style[data-aioros-style]",
     splitModule ? splitModule.i() : importWhenPresent("[data-aioros-split]", "/_aioros/split.js", x => splitModule = x);
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);
-    flagsModule || importWhenPresent("[data-aioros-flips]", "/_aioros/flags.js", x => flagsModule = x);
+    flagsModule ? flagsModule.i() : importWhenPresent("[data-aioros-flips]", "/_aioros/flags.js", x => flagsModule = x);
     scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls]", "/_aioros/scroll.js", x => scrollModule = x);
     copyModule || importWhenPresent("[data-aioros-copies]", "/_aioros/copy.js", x => copyModule = x);
     choiceModule || importWhenPresent("[data-aioros-chooses]", "/_aioros/choice.js", x => choiceModule = x);
@@ -292,6 +293,7 @@ async function showAnswer(r, push, keep) {
       shownAddress = pageAddress();
     }
     if (!keep) scrollToTop();
+    leaveModals();
     resetPopovers();
     openPrompts();
     streamedUrl !== location.href && openLiveStream();
@@ -325,10 +327,16 @@ async function showAnswer(r, push, keep) {
   }
   if (pg) markCurrentLinks();
   if (!keep) scrollToTop();
+  leaveModals();
   resetPopovers();
   openPrompts();
   r.kept || openLiveStream();
   loadModules();
+}
+function leaveModals() {
+  const a = pageAddress();
+  a !== answeredAddress && document.querySelectorAll("dialog[data-aioros-modal][open]:not([data-aioros-known])").forEach(d => d.close());
+  answeredAddress = a;
 }
 function resetPopovers() {
   document.querySelectorAll("[popover]:not([data-aioros-deck])").forEach(p => {

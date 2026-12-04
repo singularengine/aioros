@@ -82,7 +82,7 @@ internal static class ButtonWriters
         var look = ThemeLooks.Of(button, parts is Border { Name: { Length: > 0 } root } ? root : "PART_ContentPresenter", states);
         style.Append(look.Css);
         Bare(style, parts);
-        style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
+        MinHeight(style, button);
         if (opens)
         {
             WriteToggleButton(context, button, look, style, parts);
@@ -116,6 +116,7 @@ internal static class ButtonWriters
     /// <summary>A button with no command and an address, written as a link with its look, as a <c>HyperlinkButton</c> is (BUTTONS-124).</summary>
     private static void WriteAddressed(HtmlContext context, Button button, Look look, StringBuilder style, Control? parts, bool option)
     {
+        StateStyles.Register(context, button);
         style.Append(look.Css.Contains("text-decoration:", StringComparison.Ordinal) ? string.Empty : "text-decoration:none;");
         style.Append(style.ToString().Contains("display:", StringComparison.Ordinal) ? string.Empty : "display:inline-flex;align-items:center;justify-content:center;");
         context.Plan.Literal("<a");
@@ -158,6 +159,7 @@ internal static class ButtonWriters
         var look = ThemeLooks.Of(button, parts is Border { Name: { Length: > 0 } root } ? root : "PART_ContentPresenter", ThemeLooks.PressStates);
         style.Append(look.Css);
         Bare(style, parts);
+        MinHeight(style, button);
         context.Plan.Literal("<button type=\"button\"" + attributes);
         more?.Invoke();
         context.Root(button, context.Sheet.States(look), style);
@@ -203,6 +205,10 @@ internal static class ButtonWriters
     /// Resets the browser's button border and padding for a template whose root is neither a named border nor the content
     /// presenter (a panel of parts, Aioros.Cosmo's sidebar rail), which no look gives a border or a padding.
     /// </summary>
+    /// <summary>A button's minimum height, which its box leaves to each writer (BUTTONS-128).</summary>
+    private static void MinHeight(StringBuilder style, Control button) =>
+        style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
+
     internal static void Bare(StringBuilder style, Control? parts)
     {
         if (parts is not (null or Border { Name.Length: > 0 }))
@@ -266,11 +272,13 @@ internal static class ButtonWriters
     /// </summary>
     public static void WriteLink(HtmlContext context, HyperlinkButton link, ParentKind parent)
     {
+        StateStyles.Register(context, link);
         var style = context.Box(link, parent);
         BoxStyles.Font(style, link.FontSize, link.FontWeight, link.Foreground);
         var parts = Parts(link);
         var look = ThemeLooks.Of(link, parts is Border { Name: { Length: > 0 } root } ? root : "PART_ContentPresenter", ThemeLooks.PressStates);
         style.Append(look.Css);
+        MinHeight(style, link);
         if (parts is not null)
         {
             Bare(style, parts);

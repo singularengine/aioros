@@ -43,6 +43,25 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         </StackPanel>
         """;
 
+    private const string Asking = """
+        <ItemsControl ItemsSource="{Binding Rows}" a:Web.ItemKey="Id">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:AskingRow">
+              <Panel>
+                <StackPanel IsVisible="{Binding !IsAsking}">
+                  <Button Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Content="Delete" Command="{Binding AskCommand}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsAsking}">
+                  <Button Content="Confirm delete" Command="{Binding ConfirmCommand}" />
+                  <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                </StackPanel>
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        """;
+
     private const string InList = """
         <ListBox ItemsSource="{Binding Rows}">
           <ListBox.ItemTemplate>
@@ -440,6 +459,26 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         Assert.All(buttons, static token => Assert.Matches("^[0-9]+~[0-9a-f]{24}$", token));
         Assert.Equal(PostStatus.Stale, gone.Engine);
         Assert.Equal(["b="], same.EngineModel.Saved);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-434")]
+    public async Task APressInAnItemWhoseButtonsChangedIsStaleAsync()
+    {
+        var idle = await fixture.HtmlAsync(Asking, new AskingRows(false));
+        var asking = await fixture.HtmlAsync(Asking, new AskingRows(true));
+        (string, string)[] save = [(PlanForms.ButtonField, Buttons(idle)[0] + "|"), ShapeOf(idle)];
+
+        var changed = await PostBothAsync(Asking, new AskingRows(false), save, static () => new AskingRows(true));
+        var same = await PostBothAsync(Asking, new AskingRows(false), save, static () => new AskingRows(false));
+
+        Assert.Equal(Buttons(idle)[0], Buttons(asking)[0]);
+        Assert.Equal((PostStatus.Stale, PostStatus.Stale), (changed.Engine, changed.Plan!.Value));
+        Assert.Empty(changed.EngineModel.Ran);
+        Assert.Empty(changed.PlanModel.Ran);
+        Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (same.Engine, same.Plan!.Value));
+        Assert.Equal(["a:save"], same.EngineModel.Ran);
+        Assert.Equal(["a:save"], same.PlanModel.Ran);
     }
 
     private async Task<(PostStatus Engine, PostStatus? Plan, T EngineModel, T PlanModel)> PostBothAsync<T>(string body, T compiled, (string, string)[] post, Func<T> fresh)

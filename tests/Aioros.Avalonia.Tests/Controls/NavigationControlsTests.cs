@@ -21,7 +21,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
 
         var html = EngineFixture.Body(page);
         Assert.Matches("<aside popover id=\"side\" class=\"pv[0-9a-f]+\"><div[^>]*>Pane</div></aside><div class=\"c\" style=\"flex:1 1 0;min-width:0\"><div[^>]*>Main</div>", html);
-        Assert.Contains("@media (max-width:700px)", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:699.98px)", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -496,7 +496,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Matches("^<div class=\"k[0-9a-f]+\"><aside popover id=\"drawer\" class=\"pv[0-9a-f]+\"><div[^>]*>Header</div><div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>Links</div></div><div[^>]*>Footer</div></aside>"
             + "<div class=\"c\" style=\"flex:1 1 0;min-width:0\"><div class=\"db[0-9a-f]+\"><button type=\"button\" popovertarget=\"drawer\" class=\"dbm ha700\" aria-label=\"Toggle navigation drawer\"><svg[^>]*>.*?</svg></button><div class=\"dbt\">Detail</div></div>"
             + "<section[^>]*><div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>Main</div></div></section></div></div>$", html);
-        Assert.Contains("@media (max-width:700px){.pv", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:699.98px){.pv", page.Css, StringComparison.Ordinal);
         Assert.Contains("width:260px", page.Css, StringComparison.Ordinal);
     }
 
@@ -518,7 +518,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         foreach (var drawer in drawers)
         {
             var page = await fixture.CompileAsync($"""<DrawerPage {drawer} DrawerLength="300"><DrawerPage.Drawer><TextBlock Text="Links" /></DrawerPage.Drawer><ContentPage><TextBlock Text="Main" /></ContentPage></DrawerPage>""");
-            docked.Add(page.Css.Contains("@media (min-width:0.02px){.pv", StringComparison.Ordinal));
+            docked.Add(page.Css.Contains("@media (min-width:0px){.pv", StringComparison.Ordinal));
         }
 
         Assert.Equal([true, true, true, false, false, false, false], docked);
@@ -564,11 +564,16 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
               <StackPanel.Styles>
                 <Style Selector="Border.nav:current"><Setter Property="Background" Value="#123456" /></Style>
                 <Style Selector="Border.nav:current TextBlock"><Setter Property="Foreground" Value="#ABCDEF" /></Style>
+                <Style Selector="Button.go:current"><Setter Property="Background" Value="#00FF00" /></Style>
+                <Style Selector="HyperlinkButton:current"><Setter Property="FontWeight" Value="Medium" /></Style>
+                <Style Selector="HyperlinkButton:current TextBlock"><Setter Property="Foreground" Value="#FF0000" /></Style>
               </StackPanel.Styles>
               <Border Classes="nav" a:Web.Href="/games"><TextBlock Text="Games" /></Border>
               <Border Classes="nav" a:Web.Href="{Binding Title}"><TextBlock Text="Bound" /></Border>
               <Border Classes="nav" a:Web.Href="/games/all" a:Web.Exact="True"><TextBlock Text="All" /></Border>
               <Border Classes="plain" a:Web.Href="/games"><TextBlock Text="Plain" /></Border>
+              <Button Classes="go" Content="Go" a:Web.Href="/play" />
+              <HyperlinkButton a:Web.Href="/play"><TextBlock Text="Templated" /></HyperlinkButton>
             </StackPanel>
             """, new Article("/crm"));
         var games = EngineFixture.BodyAt(page, "/games/12", new Article("/crm"));
@@ -584,6 +589,9 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Contains("href=\"/crm\" aria-current=\"page\"", crm, StringComparison.Ordinal);
         Assert.Matches("\\[aria-current=\"page\"\\]\\{[^}]*background:#123456", page.Css);
         Assert.Matches("\\[aria-current=\"page\"\\] \\.d[0-9a-f]+\\{[^}]*color:#abcdef", page.Css);
+        Assert.Matches("\\[aria-current=\"page\"\\]\\{[^}]*background:#00ff00", page.Css);
+        Assert.Matches("\\[aria-current=\"page\"\\]\\{[^}]*font-weight:500", page.Css);
+        Assert.Matches("\\[aria-current=\"page\"\\] \\.d[0-9a-f]+\\{[^}]*color:#ff0000", page.Css);
     }
 
     [Fact]

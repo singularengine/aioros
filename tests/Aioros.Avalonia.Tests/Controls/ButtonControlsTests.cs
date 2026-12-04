@@ -773,4 +773,29 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             Assert.InRange(web.Single(found => found.Text == text).X, desktop.Single(found => found.Text == text).X - 3, desktop.Single(found => found.Text == text).X + 3);
         }
     }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-128")]
+    public async Task LinksAndInvokerButtonsKeepTheirMinimumHeightAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Border Container.Name="card" Container.Sizing="Width">
+              <Border.Styles>
+                <ContainerQuery Name="card" Query="max-width:500">
+                  <Style Selector="HyperlinkButton.touch"><Setter Property="MinHeight" Value="47" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel>
+                <HyperlinkButton Content="Link" a:Web.Href="/x" MinHeight="44" MinWidth="45" />
+                <Button Content="Close" a:Web.Closes="True" MinHeight="46" />
+                <HyperlinkButton Classes="touch" Content="Touch" a:Web.Href="/y" />
+              </StackPanel>
+            </Border>
+            """);
+
+        Assert.Contains("min-width:45px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("min-height:44px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("min-height:46px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("min-height:47px", page.Css, StringComparison.Ordinal);
+    }
 }

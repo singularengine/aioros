@@ -33,7 +33,19 @@ internal static class VerifiedPlans
             return literal with { Failure = planned.Failure, FailureAt = planned.FailureAt };
         }
 
-        return Mismatch(literal, planned, models) is { } reason ? literal with { Failure = "the compiled plan does not reproduce the Avalonia render: " + reason } : planned;
+        return Verified(literal, planned, models) is { } reason ? literal with { Failure = "the compiled plan does not reproduce the Avalonia render: " + reason } : planned;
+    }
+
+    private static string? Verified(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
+    {
+        try
+        {
+            return Mismatch(literal, planned, models);
+        }
+        catch (PlanMissException miss)
+        {
+            return miss.Message;
+        }
     }
 
     private static string? Mismatch(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)

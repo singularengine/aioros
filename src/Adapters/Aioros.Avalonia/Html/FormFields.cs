@@ -41,7 +41,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
 
     public Control this[int index] => _controls[index];
 
-    public void Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null)
+    public void Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null, uint command = 0)
     {
         _controls.Add(control);
         _slots.Add(slot);
@@ -51,6 +51,11 @@ internal sealed class FormFields : IReadOnlyList<Control>
         if (!button && _shape.Depth > 0 && _shape.First < 0)
         {
             _shape = _shape with { First = _next };
+        }
+
+        if (button && _shape.Depth > 0)
+        {
+            _shape = _shape with { Digest = ItemKeys.MixCommand(_shape.Digest, command) };
         }
 
         _tokens.Add((_view, _item, button ? _buttons++ : _next++, button, ItemKey, _shape.Depth > 0));

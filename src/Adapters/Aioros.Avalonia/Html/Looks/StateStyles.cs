@@ -19,7 +19,7 @@ internal static class StateStyles
     public static void Register(HtmlContext context, Control container)
     {
         context.ForgetStateClasses(container);
-        if (container.Classes.All(name => name.StartsWith(':')) || !HasStateStyles(container))
+        if (!HasStateStyles(container))
         {
             return;
         }
@@ -187,7 +187,7 @@ internal static class StateStyles
             sources.AddRange(application.Styles);
         }
 
-        var names = control.Classes.Where(name => !name.StartsWith(':')).Select(name => "." + name).ToList();
+        var names = control.Classes.Where(name => !name.StartsWith(':')).Select(name => "." + name).Prepend(control.GetType().Name).ToList();
         return Flatten(sources).OfType<Style>().Select(style => style.Selector?.ToString() ?? string.Empty)
             .Where(selector => names.Any(name => selector.Contains(name + ":", StringComparison.Ordinal)));
     }
@@ -224,6 +224,11 @@ internal static class StateStyles
             values["color"] = CssValues.Brush(Base(control, TextElement.ForegroundProperty)) ?? "inherit";
         }
 
+        if (control is TextBlock or TemplatedControl)
+        {
+            values["font-weight"] = ((int)Base(control, TextElement.FontWeightProperty)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         return values;
     }
 
@@ -233,7 +238,7 @@ internal static class StateStyles
     private static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
     {
         var css = new StringBuilder();
-        foreach (var property in (string[])["background", "border-color", "color", "opacity", "transform", "box-shadow"])
+        foreach (var property in (string[])["background", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow"])
         {
             if (changed.TryGetValue(property, out var value) && normal.GetValueOrDefault(property) != value)
             {

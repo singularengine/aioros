@@ -38,8 +38,8 @@ internal static class CompositeWriters
 
     public static string PaneCss(string pane, double width, double breakpoint, string background) =>
         $".{pane}{{background:{background};color:inherit;margin:0;border:0;padding:0;flex-direction:column;overflow:auto;width:{CssValues.Px(width)}}}\n" +
-        $"@media (min-width:{CssValues.Num(breakpoint + 0.02)}px){{.{pane}{{display:flex;position:sticky;top:0;height:100vh;flex:0 0 {CssValues.Px(width)};inset:auto}}}}\n" +
-        $"@media (max-width:{CssValues.Px(breakpoint)}){{.{pane}{{position:fixed;inset:0 auto 0 0;height:100dvh;width:min({CssValues.Px(width)},85vw);transform:translateX(-100%);" +
+        $"@media (min-width:{CssValues.Px(breakpoint)}){{.{pane}{{display:flex;position:sticky;top:0;height:100vh;flex:0 0 {CssValues.Px(width)};inset:auto}}}}\n" +
+        $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{pane}{{position:fixed;inset:0 auto 0 0;height:100dvh;width:min({CssValues.Px(width)},85vw);transform:translateX(-100%);" +
         "transition:transform .26s cubic-bezier(.33,1,.68,1),display .26s allow-discrete,overlay .26s allow-discrete;box-shadow:0 0 40px rgba(0,0,0,.25)}" +
         $".{pane}:popover-open{{display:flex;transform:none}}.{pane}::backdrop{{background:rgba(0,0,0,.35)}}}}\n" +
         $"@starting-style{{.{pane}:popover-open{{transform:translateX(-100%)}}}}\n";

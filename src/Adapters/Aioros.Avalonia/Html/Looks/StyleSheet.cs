@@ -108,22 +108,22 @@ internal sealed class StyleSheet
         foreach (var width in _stackBelow)
         {
             var name = "sb" + ((int)width).ToString(CultureInfo.InvariantCulture);
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Px(width)}){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}}}\n");
         }
 
         foreach (var (name, (width, gap)) in _stackGaps)
         {
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Px(width)}){{.{name}{{row-gap:{CssValues.Px(gap)}!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{row-gap:{CssValues.Px(gap)}!important}}}}\n");
         }
 
         foreach (var width in _hideAbove)
         {
-            css.Append(CultureInfo.InvariantCulture, $"@media (min-width:{CssValues.Num(width + 0.02)}px){{.ha{(int)width}{{display:none!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (min-width:{CssValues.Px(width)}){{.ha{(int)width}{{display:none!important}}}}\n");
         }
 
         foreach (var width in _hideBelow)
         {
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Px(width)}){{.hb{(int)width}{{display:none!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.hb{(int)width}{{display:none!important}}}}\n");
         }
 
         css.Append(CultureInfo.InvariantCulture, $":root{{color-scheme:{colorScheme}}}\n");

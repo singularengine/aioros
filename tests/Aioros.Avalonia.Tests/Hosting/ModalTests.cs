@@ -68,6 +68,38 @@ public sealed class ModalTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-21")]
+    public async Task AMarkedDialogInAListItemIsAnsweredByTheEngineAsync()
+    {
+        const string Listed = """
+            <StackPanel>
+              <m:PromptHost Height="400" />
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Editing">
+                    <StackPanel>
+                      <m:MarkedModal x:Name="edit" IsOpen="{Binding Open}" />
+                      <Button a:Web.Opens="{Binding #edit}" Content="{Binding Name}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        var two = new EditingList([new Editing { Name = "Ada" }, new Editing { Name = "Grace" }]);
+
+        var empty = await fixture.CompileAsync(Listed, new EditingList([]));
+        var held = await fixture.CompileAsync(Listed, two);
+
+        Assert.False(empty.Reusable);
+        Assert.Contains("MarkedModal", empty.Failure, StringComparison.Ordinal);
+        Assert.Contains("a:Web.Modal", empty.Failure, StringComparison.Ordinal);
+        Assert.False(held.Reusable);
+        Assert.Contains("MarkedModal", held.Failure, StringComparison.Ordinal);
+        Assert.Equal(["dlg1", "dlg2"], Regex.Matches(EngineFixture.Body(held, two), "<dialog id=\"(dlg[0-9]+)\"").Select(static match => match.Groups[1].Value));
+    }
+
+    [Fact]
     [Trait("AC", "OVERLAY-10")]
     public async Task MarkedDialogsAreWrittenClosedForTheBrowserAsync()
     {

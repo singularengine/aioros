@@ -1475,6 +1475,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
   - The sheet opens as a modal dialog (`showModal`: the page behind it inert, the focus inside it) without switching the panel's mark, writing its cookie or posting, and the trigger says `aria-expanded="true"`
   - Escape closes it, and so does a click on the mask; when the viewport is wide, the trigger switches the panel's mark as before and the sheet stays closed; and a sheet open when the viewport widens past the breakpoint is closed.
 
+### SSR-443: A flag's trigger says its sheet is closed below its breakpoint
+
+- **Given** the flagged panel of SSR-229, on (`data-aioros-on`), its trigger written with `aria-expanded="true"` from the panel's flag
+- **When** the page loads in a viewport 390 px wide, and again when a post answers it with the same markup
+- **Then** the trigger says `aria-expanded="false"`, since below the breakpoint it controls the sheet, which is closed; when the viewport widens past the breakpoint it says `"true"` again, following the panel's mark, and when it narrows again `"false"`.
+
 ### SSR-253: Expanders follow their flag
 
 - **Given** a flagged panel, off, holding a `<details>` marked `data-aioros-follows="IsOpen"` and `data-aioros-open-on="true"` and a button flipping the flag

@@ -143,6 +143,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** links (`a:Web.Href`, literal or bound) and a style for their `:current` pseudo-class
 - **When** the page is compiled and rendered for a request path
 - **Then** the link to the current page is marked `aria-current="page"`, the style applies to it through `[aria-current="page"]` (to its descendants too), the other links are not marked (a link with `a:Web.Exact` only on its own path), and a link without a `:current` style is marked by the same rule, since the desktop gives every `a:Web.Href` link the `:current` pseudo-class (DESKTOP-08) and the mark is derived from it (as React Router's `NavLink` and Next.js's active links state `aria-current="page"` whatever their style), and the plan is reusable, so a layout needs no view-model flag for its active link.
+- **And** the same holds for a templated control carrying `a:Web.Href` (a `Button`, a `HyperlinkButton`, a library's menu button), styled by its class or by its type alone (`HyperlinkButton:current`): its own `Background` and `FontWeight` and a descendant's `Foreground` apply under `[aria-current="page"]`.
 
 ### NAVIGATION-22: Command bar icons keep their size
 

@@ -634,7 +634,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("@media (max-width:600px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -658,7 +658,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
         Assert.Contains("class=\"sb900 ", html, StringComparison.Ordinal);
         Assert.Contains("class=\"sb600 ", html, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width:900px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:899.98px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1196,5 +1196,44 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
         Assert.Equal(16, Math.Round(await GapAsync("ColumnSpacing=\"16\"") - none));
         Assert.Equal(8, Math.Round(await GapAsync("ColumnSpacing=\"16\" RowSpacing=\"8\"") - none));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-99")]
+    public async Task AWidthHintPutsItsBoundaryOnTheWideSideAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <TextBlock Text="wide" a:Web.HideBelow="768" />
+              <TextBlock Text="narrow" a:Web.HideAbove="768" />
+              <Grid ColumnDefinitions="*,*" a:Web.StackBelow="768">
+                <TextBlock Text="a" />
+                <TextBlock Grid.Column="1" Text="b" />
+              </Grid>
+            </StackPanel>
+            """);
+        var split = await fixture.CompileAsync("""
+            <SplitView a:Web.CollapseBelow="768" OpenPaneLength="200" IsPaneOpen="True" DisplayMode="Inline">
+              <SplitView.Pane><TextBlock Text="Pane" /></SplitView.Pane>
+              <TextBlock Text="Main" />
+            </SplitView>
+            """);
+
+        async Task<(string[] Shown, bool Stacked)> LaidOutAsync(int width)
+        {
+            var texts = await BrowserLayout.TextsAsync(page, width, 400);
+            return ([.. texts.Select(static text => text.Text).Where(static text => text is "wide" or "narrow")], texts.Single(static text => text.Text == "b").Y > texts.Single(static text => text.Text == "a").Y);
+        }
+
+        var (wide, narrow) = (await LaidOutAsync(768), await LaidOutAsync(767));
+
+        Assert.Equal(["wide"], wide.Shown);
+        Assert.False(wide.Stacked);
+        Assert.Equal(["narrow"], narrow.Shown);
+        Assert.True(narrow.Stacked);
+        Assert.Contains("@media (min-width:768px){.ha768{display:none!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:767.98px){.hb768{display:none!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (min-width:768px){.pv", split.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:767.98px){.pv", split.Css, StringComparison.Ordinal);
     }
 }

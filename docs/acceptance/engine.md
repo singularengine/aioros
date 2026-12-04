@@ -1607,7 +1607,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
   - No page whose inputs are all under the guarantee disagrees with Avalonia.
   - Each page is counted as closed, refused (its plan not reusable, so the engine answers it), without local inputs, unwalked (an input whose domain holds one value), declined (the plan answers none of a value's posts, so the engine answers them).
   - Or outside the guarantee and disagreeing, which the run reports with its seed and its reduced page (ENGINE-328), a reduced page all of whose inputs are under the guarantee counting as a disagreement under it.
-  - The run walks the seeds `FUZZ_SEED` onwards, `FUZZ_COUNT` of them (40 by default), and writes its report where `FUZZ_OUT` names, with its bugs beside it as JSON (`.json`, one entry per smallest failing page with its seeds and failure) for the nightly run to file as issues.
+  - The run walks the seeds `FUZZ_SEED` onwards, `FUZZ_COUNT` of them (40 by default), and writes its report where `FUZZ_OUT` names, with its bugs beside it as JSON (`.json`, one entry per smallest failing page with its seeds and failure) for the scheduled run (`eng/run-generators.sh`, `.github/workflows/generators.yml`) to file as GitHub issues.
 
 ### ENGINE-328: A failing page is reduced to the smallest page that still fails
 

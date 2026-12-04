@@ -15,3 +15,5 @@ samples/Showcase/Showcase/signin.db*
 .dotnet/
 __pycache__/
 *.pyc
+
+/generated-*

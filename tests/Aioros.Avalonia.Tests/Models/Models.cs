@@ -335,3 +335,12 @@ public sealed class UnmadeCards
 {
     public ImmutableArray<UnmadeCard> Items { get; } = [];
 }
+
+public sealed record AgedMonth(string Label, bool IsOlder);
+
+public sealed record HeatLine(string Name);
+
+public sealed class HeatTable(params HeatLine[] lines)
+{
+    public IReadOnlyList<HeatLine> Lines { get; } = lines;
+}

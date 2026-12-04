@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.3] - 2026-12-05
+
 ### Added
 
 - A page's or layout's head takes `{x:Static}` (`a:Page.Title="{x:Static r:Strings.Summary}"`), read on each request under its culture, so a page without a loader has a translated title and description; `PageDefinition.HeadReader` and `LayoutDefinition.HeadReader` carry it ([#35](https://github.com/singularengine/aioros/issues/35)).
@@ -56,6 +58,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.2...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.3...HEAD
+[0.1.0-preview.3]: https://www.nuget.org/packages/Aioros/0.1.0-preview.3
 [0.1.0-preview.2]: https://www.nuget.org/packages/Aioros/0.1.0-preview.2
 [0.1.0-preview.1]: https://www.nuget.org/packages/Aioros/0.1.0-preview.1

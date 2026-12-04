@@ -140,6 +140,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** it is rendered
 - **Then** its checkbox `<input>` is `disabled` and its `<label>` has Fluent's disabled foreground for its state (`CheckBoxForegroundUncheckedDisabled` or `CheckBoxForegroundCheckedDisabled`, `rgba(0,0,0,0.4)` for both in the light theme), as a disabled `RadioButton` does, instead of the enabled black.
 
+### BUTTONS-129: A box another control follows posts as it changes
+
+- **Given** a form whose `CheckBox`, `ToggleSwitch` and `ToggleButton` each bind `IsChecked` two way to a member of the model that another control of the page reads (a text box shown with `IsVisible="{Binding Open}"`, a text hidden by a negated flag), beside a check box bound two way to a member nothing else reads
+- **When** the page is rendered with the boxes unticked, and the first box is posted ticked
+- **Then** each followed box's `<input>` carries `data-change`, so the browser posts it as it changes, as Avalonia shows the field at once; the box nothing follows carries none and waits for the form's post; and the answer to the post writes the text box, as Avalonia renders it.
+
+*Precedent: an `Expander` bound two way posts as it changes (`ExpanderWriters`); Phoenix LiveView's `phx-change` on a form whose state other parts render.*
+
 ### BUTTONS-20: Hyperlink buttons have their state looks
 
 - **Given** a `HyperlinkButton` in the dark theme

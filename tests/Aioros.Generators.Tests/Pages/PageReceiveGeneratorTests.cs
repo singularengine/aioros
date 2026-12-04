@@ -154,6 +154,43 @@ public sealed class PageReceiveGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-403")]
+    public void ViewModelsWhoseItemsHaveCommandsThatCannotReceiveTheirDataAreWarned()
+    {
+        const string Toolkit = """
+            namespace CommunityToolkit.Mvvm.Input;
+            [System.AttributeUsage(System.AttributeTargets.Method)] public sealed class RelayCommandAttribute : System.Attribute { }
+            """;
+        const string Models = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using Aioros.Navigation;
+            using CommunityToolkit.Mvvm.Input;
+            namespace App.Models;
+            public sealed partial class RowModel { public bool IsFormOpen { get; set; } [RelayCommand] private void Classify() => IsFormOpen = true; }
+            public sealed partial class PanelModel { public bool IsOpen { get; set; } [RelayCommand] private void Open() => IsOpen = true; }
+            public sealed class PlainRow { public bool Picked { get; set; } }
+            public sealed partial class LeavingRow(INavigator navigator) { public bool Picked { get; set; } [RelayCommand] private async Task OpenAsync() => await navigator.NavigateAsync(new NavigationRequest("/row"), default); }
+            public sealed class RowsModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<RowModel> Rows { get; } = []; public PanelModel Panel { get; } = new(); }
+            public sealed class PlainModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<PlainRow> Rows { get; } = []; }
+            public sealed class LeavingModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<LeavingRow> Rows { get; } = []; }
+            """;
+        var harness = new GeneratorHarness().Source(Data).Source(Toolkit).Source(Models, "Models/Models.cs");
+        foreach (var name in (string[])["Rows", "Plain", "Leaving"])
+        {
+            var folder = name.ToLowerInvariant();
+            harness.Source(Loader(name + "Loader", "IssueData", "\"7\""), $"Pages/{folder}/Page.Loader.cs").Xaml($"Pages/{folder}/Page.axaml", "<TextBlock />", name + "Model");
+        }
+
+        var diagnostics = harness.Run().Diagnostics;
+
+        var warned = Assert.Single(diagnostics);
+        Assert.Equal("AIOROS017", warned.Id);
+        Assert.Contains("'App.Models.RowsModel'", warned.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal("/app/Models/Models.cs", warned.Location.GetLineSpan().Path);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-65")]
     public void ViewModelsWhoseCommandsNavigateAreNotWarned()
     {

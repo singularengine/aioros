@@ -105,7 +105,7 @@ sequenceDiagram
 
 A few things follow from this model:
 
-- **Each request gets a fresh view model.** After a command succeeds, the loaders run again and the page is rendered from the new data. State that is neither a posted field nor loader data does not survive. To keep it, add a public `void Receive(TData data)` to the view model: it is then kept across the command and receives the new data. State that should be shareable can live in the URL instead.
+- **Each request gets a fresh view model.** After a command succeeds, the loaders run again and the page is rendered from the new data. State that is neither a posted field nor loader data does not survive, including the state of the view models it holds, such as a list item's `IsFormOpen` set by that item's command. To keep it, add a public `void Receive(TData data)` to the view model: it is then kept across the command, with its items, and receives the new data. Warning `AIOROS017` points at a view model that would lose such state. State that should be shareable can live in the URL instead.
 - **Two-way fields travel with the next post.** A `TextBox` bound two way sends its value when a button is pressed. A selection bound two way, such as a `ComboBox`, a `ListBox` or a `TabControl`, posts as soon as it changes. To post a text box as the user types, set `Delay` on its binding, or `a:Web.Delay` to do that only on the web.
 - **Validation is `INotifyDataErrorInfo`.** A command that leaves errors on the model is treated as failed: the loaders do not run again, and the fields show their messages.
 - **A command navigates through `INavigator`.** See [Navigation](#navigation).

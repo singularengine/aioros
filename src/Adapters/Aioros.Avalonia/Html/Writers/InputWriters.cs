@@ -56,6 +56,7 @@ internal static partial class InputWriters
         context.Plan.Literal(" name=\"f");
         context.Field(check);
         context.Plan.Literal("\" value=\"on\"");
+        context.Plan.Literal(ChangedFields.Checked(check));
         context.Invalid(check);
         if (context.Plan.Planning && context.Plan.BoundPath(check, ToggleButton.IsCheckedProperty) is { } path)
         {

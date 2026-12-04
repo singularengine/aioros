@@ -166,9 +166,14 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// Reserves the id of a button (anything a post names in <c>_btn</c>), numbered apart from the fields, so the fields'
     /// names stay the same however many buttons a render writes before them.
     /// </summary>
-    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false)
+    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false, uint command = 0)
     {
         var id = _nextButton++;
+        if (_listDepth > 0)
+        {
+            _shape = ItemKeys.MixCommand(_shape, command);
+        }
+
         fields?.Record(id, field, scope, _view, _item, rendered, button: true, itemKey: ItemKey, listed: _listDepth > 0);
         return id;
     }

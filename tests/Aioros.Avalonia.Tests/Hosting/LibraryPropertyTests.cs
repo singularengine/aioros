@@ -52,6 +52,53 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-435")]
+    public async Task ALibraryValueInAFlyoutOfAListItemIsNotLearnedAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Bulletin">
+                  <Button Content="{Binding Title}">
+                    <Button.Flyout>
+                      <Flyout><m:Proportion Value="{Binding Shape}" Width="200"><Border Background="Red" /></m:Proportion></Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+
+        var page = await fixture.CompileAsync(Body, new Bulletins([new Bulletin("A", Shape: 2), new Bulletin("B", Shape: 3)]));
+
+        Assert.False(page.Reusable);
+        Assert.Contains("Proportion.Value", page.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-436")]
+    public async Task ALibraryValueInAnEmptyListsTemplateIsNotReadFromTheStandInAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Measured">
+                  <m:Proportion Value="{Binding Ratio}" Width="200"><TextBlock Text="{Binding Name}" /></m:Proportion>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+
+        var empty = await fixture.CompileAsync(Body, new Measures([]));
+        var held = await fixture.CompileAsync(Body, new Measures([new Measured("ab")]));
+
+        Assert.False(empty.Reusable);
+        Assert.Contains("Proportion.Value", empty.Failure, StringComparison.Ordinal);
+        Assert.False(held.Reusable);
+        Assert.Contains("Proportion.Value", held.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-221")]
     public async Task BoundOpenFlagsOfFlyoutsArePlannedAsync()
     {

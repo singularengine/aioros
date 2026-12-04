@@ -158,3 +158,5 @@ public sealed partial class Editing : ObservableObject
         Open = false;
     }
 }
+
+public sealed record EditingList(IReadOnlyList<Editing> Items);

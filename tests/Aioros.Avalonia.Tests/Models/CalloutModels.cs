@@ -183,3 +183,10 @@ public sealed class FrameworkChoice
 
     public Framework? Chosen { get; set; }
 }
+
+public sealed record Measured(string Name)
+{
+    public double Ratio => Name.Length;
+}
+
+public sealed record Measures(IReadOnlyList<Measured> Items);

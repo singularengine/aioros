@@ -242,6 +242,11 @@ public static class PlanSerializer
             writer.WriteBoolean("b", true);
         }
 
+        if (id.Command != 0)
+        {
+            writer.WriteNumber("c", id.Command);
+        }
+
         return null;
     }
 

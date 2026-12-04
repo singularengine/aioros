@@ -3,6 +3,10 @@ const doc = document,
   isNarrow = p => innerWidth < +p.dataset.aiorosBreakpoint,
   sheetOf = p => [...p.querySelectorAll("dialog[data-aioros-sheet]")].find(x => x.closest(flagSelector) == p),
   markFlips = (p, o) => p.querySelectorAll(`button[data-aioros-flips="${CSS.escape(p.dataset.aiorosFlag)}"]`).forEach(x => x.closest(flagSelector) == p && x.setAttribute("aria-expanded", o)),
+  syncFlips = () => doc.querySelectorAll(flagSelector).forEach(p => {
+    const s = sheetOf(p);
+    s && markFlips(p, s.open || (!isNarrow(p) && p.hasAttribute("data-aioros-on")));
+  }),
   followDetails = (p, o) => p.querySelectorAll(`details[data-aioros-follows="${CSS.escape(p.dataset.aiorosFlag)}"]`).forEach(x => x.closest(flagSelector) == p && (x.open = x.dataset.aiorosOpenOn == "true" == o)),
   toggleFlag = p => {
     const o = p.toggleAttribute("data-aioros-on");
@@ -41,11 +45,15 @@ doc.addEventListener("close", e => {
     p = s.matches?.("dialog[data-aioros-sheet]") && s.closest(flagSelector);
   p && markFlips(p, !isNarrow(p) && p.hasAttribute("data-aioros-on"));
 }, true);
-addEventListener("resize", () => doc.querySelectorAll("dialog[data-aioros-sheet][open]").forEach(s => {
-  const p = s.closest(flagSelector);
-  p && !isNarrow(p) && s.close();
-}));
+addEventListener("resize", () => {
+  doc.querySelectorAll("dialog[data-aioros-sheet][open]").forEach(s => {
+    const p = s.closest(flagSelector);
+    p && !isNarrow(p) && s.close();
+  });
+  syncFlips();
+});
+syncFlips();
 var module = {
-  i() {}
+  i: syncFlips
 };
 export { module as default };

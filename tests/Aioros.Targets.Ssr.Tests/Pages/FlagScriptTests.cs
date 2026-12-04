@@ -218,13 +218,39 @@ public sealed class FlagScriptTests
         Assert.Equal(("false:false:false", "true:true:true", "false:false:false"), (off, opened, kept));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-443")]
+    public async Task AFlagsTriggerSaysItsSheetIsClosedBelowItsBreakpointAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-aioros-breakpoint="600"><input type="checkbox" hidden name="f0" checked>
+              <dialog data-aioros-sheet><nav>Side</nav></dialog>
+              <button type="button" id="t" data-aioros-flips="IsOpen" aria-expanded="true">T</button>
+            </div>
+            """, 390);
+        var page = stage.Page;
+        const string Expanded = "e => document.getElementById('t').getAttribute('aria-expanded') === e";
+
+        await page.WaitForFunctionAsync(Expanded, "false", new() { PollingInterval = 20 });
+        await stage.NextAsync();
+        await page.WaitForFunctionAsync(Expanded, "false", new() { PollingInterval = 20 });
+        await page.SetViewportSizeAsync(1000, 600);
+        await page.WaitForFunctionAsync(Expanded, "true", new() { PollingInterval = 20 });
+        await page.SetViewportSizeAsync(390, 600);
+        await page.WaitForFunctionAsync(Expanded, "false", new() { PollingInterval = 20 });
+
+        Assert.False(await page.EvaluateAsync<bool>("() => document.querySelector('dialog').open"));
+    }
+
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, Steps steps) : IAsyncDisposable
     {
         public IPage Page => page;
 
-        public static Task<Stage> StartAsync(string markup) => StartAsync(new LiteralNode(markup));
+        public static Task<Stage> StartAsync(string markup, int width = 800) => OpenAsync(width, [new LiteralNode(markup)]);
 
-        public static async Task<Stage> StartAsync(params IPlanNode[] markup)
+        public static Task<Stage> StartAsync(params IPlanNode[] markup) => OpenAsync(800, markup);
+
+        private static async Task<Stage> OpenAsync(int width, IPlanNode[] markup)
         {
             var steps = new Steps();
             var site = new Site();
@@ -240,7 +266,7 @@ public sealed class FlagScriptTests
             var app = await HostAsync(site, [new PageDefinition("/flags", "Pages/flags/Page.axaml", _ => steps, [])]);
             var playwright = await Playwright.CreateAsync();
             var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-            var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+            var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = 600 } });
             var module = page.WaitForResponseAsync(response => response.Url.Contains(FlagScript.Prefix, StringComparison.Ordinal));
             var plan = page.WaitForResponseAsync(response => response.Url.Contains("/_aioros/plan/", StringComparison.Ordinal));
             await page.GotoAsync(Address(app) + "/flags");

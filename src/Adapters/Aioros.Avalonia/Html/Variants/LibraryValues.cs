@@ -6,6 +6,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Variants;
@@ -194,9 +195,20 @@ internal static class LibraryValues
     private static bool Presented(Control control) =>
         control.TemplatedParent is global::Avalonia.LogicalTree.ILogical parent && parent.LogicalChildren.Contains(control);
 
-    private static bool InBoundList(Control control) =>
-        control.GetSelfAndVisualAncestors().OfType<Control>()
-            .Any(container => ItemsControl.ItemsControlFromItemContainer(container) is { } owner && LocalBindings.HasBinding(owner, ItemsControl.ItemsSourceProperty));
+    /// <summary>Whether a control stands in an item of a bound list, an overlay's content in the item it opens from included.</summary>
+    internal static bool InBoundList(Control control) =>
+        Around(control).Any(container => ItemsControl.ItemsControlFromItemContainer(container) is { } owner && (LocalBindings.HasBinding(owner, ItemsControl.ItemsSourceProperty) || LocalBindings.IsBound(owner, ItemsControl.ItemsSourceProperty)));
+
+    /// <summary>
+    /// The control and its ancestors, through the popup an overlay's content stands in, or the host it is realized in
+    /// while it is written (<see cref="Writers.Probes"/>), to the control it opens at.
+    /// </summary>
+    private static IEnumerable<Control> Around(Control control)
+    {
+        var own = control.GetSelfAndVisualAncestors().Concat(control.GetLogicalAncestors()).OfType<Control>().ToList();
+        var anchors = own.Select(static ancestor => ancestor is Popup popup ? popup.PlacementTarget : Writers.Probes.Anchor(ancestor)).OfType<Control>();
+        return own.Concat(anchors.SelectMany(Around));
+    }
 
     private static bool Learnable(Control control, AvaloniaProperty property) =>
         BrowserFlags.Property(control) != property && LocalBindings.Of(control, property) is { } binding && BindingFormats.Converter(binding) is null && (LibraryCommands.Is(control, property) || (Keyed(control.GetValue(property)) && !LibraryCommands.IsParameter(control, property)));

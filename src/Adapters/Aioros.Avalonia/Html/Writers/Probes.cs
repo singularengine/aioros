@@ -18,6 +18,11 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class Probes
 {
+    private static readonly AttachedProperty<Control?> AnchorProperty = AvaloniaProperty.RegisterAttached<Panel, Control?>("ProbeAnchor", typeof(Probes));
+
+    /// <summary>The control a host lent for a surface stands for: the one the surface opens at, or nothing for any other control.</summary>
+    public static Control? Anchor(Control control) => control.GetValue(AnchorProperty);
+
     public static void With(Control anchor, Control surface, Action<Control?> read)
     {
         var layer = anchor.GetSelfAndVisualAncestors().OfType<Panel>().FirstOrDefault(panel => !panel.IsItemsHost) ?? OverlayLayer.GetOverlayLayer(anchor);
@@ -28,6 +33,7 @@ internal static class Probes
         }
 
         var host = new Panel { DataContext = anchor.DataContext };
+        host.SetValue(AnchorProperty, anchor);
         host.Children.Add(surface);
         layer.Children.Add(host);
         try

@@ -181,8 +181,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>Writes the id of something a post names in <c>_btn</c> (a button, a drop target), numbered apart from the fields.</summary>
     public void Button(Control control, string? key = null)
     {
-        Fields.Add(control, button: true);
-        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true);
+        var command = Forms.ButtonCommands.Mark(control);
+        Fields.Add(control, button: true, command: command);
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true, command);
     }
 
     /// <summary>Writes the id of a key binding's button, numbered with the buttons, its post running the binding's command (<see cref="Writers.KeyBindingWriters"/>).</summary>

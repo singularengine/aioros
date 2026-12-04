@@ -97,6 +97,14 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
   - The plan is reusable and writes what Avalonia renders; the dialog is written once, after the page, as `<dialog id="dlg1" class="prompt" data-aioros-modal="_s0" data-aioros-dismiss data-change …>` (the name of the hidden input that carries its state, `_m0`), `open` only while the model's flag is, labelled by its title and described by its description, holding its mask, its surface with the field and buttons, and a hidden check box of the flag; the trigger is `<button type="button" commandfor="dlg1" command="show-modal">` with its hot key (`data-aioros-key`), not a field of the form (the plain button keeps `value="0|"`)
   - `Close` is `commandfor="dlg1" command="close"`; the page writes no prompt for it and no `_prompt` replay; the closed dialog is written from the overlay the library shows while Aioros sets `a:Web.Shows` on its owner, so the model's `Open` is never written while the page is written; and the same page with an unmarked dialog writes, before and after a post opens it, exactly what it wrote before (ENGINE-213, 215).
 
+### OVERLAY-21: A marked dialog in a list item is answered by the engine
+
+- **Given** a bound list whose item template holds OVERLAY-10's marked dialog (`IsOpen` bound to the item's `Open`) and a button marked `a:Web.Opens` it
+- **When** the page is compiled with the list empty, and with two items
+- **Then**
+  - Both compiles return a page that is not reusable, its failure naming the dialog's type and `a:Web.Modal`, rather than a plan that writes no dialog for items it did not hold or repeats the first item's ids for every item; the plan numbers a page's marked dialogs once, so a dialog in a list item is the engine's to write.
+  - The engine writes one dialog for each item, `dlg1` and `dlg2`.
+
 ### OVERLAY-11: A post from an open dialog finds its buttons
 
 - **Given** the page of OVERLAY-10
@@ -148,6 +156,16 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **Then** it closes with no request and the state input reads `False`; a button with the same key would still be clicked as before.
 
 *Precedent: cmdk's toggle on ⌘K; HTML's `showModal` and `close`.*
+
+### OVERLAY-20: A dialog the browser opened closes when its page leaves
+
+- **Given** a marked dialog whose state the server does not know (no `data-aioros-known`, as a `c:Drawer` or `c:Sheet` opened by its `Trigger`), opened in the browser, holding a link to the same page at another address (`?f=a`) and a button that posts
+- **When** the button is clicked
+- **Then** the answer, at the same address, leaves the dialog open
+- **When** the link is clicked
+- **Then** the page for `?f=a` is shown with the dialog closed, as a full load of that address shows it; a dialog the server knows keeps following the answer's markup (OVERLAY-12).
+
+*Precedent: Radix's and vaul's dialogs unmount with the route that rendered them; a full page load, which never restores a dialog's `open`.*
 
 ## Notice deck
 

@@ -949,6 +949,18 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is planned from one value and rendered for it and for another
 - **Then** the plan is reusable, writes the first as Avalonia renders it and throws `PlanMissException` for the other, which the engine then serves, as a templated control's own keyed values are learned (ENGINE-175), instead of failing with `Proportion.Value is bound, and the plan does not follow it`.
 
+### ENGINE-435: A library value in a flyout of a list item is not learned
+
+- **Given** a bound list whose item template holds a button whose `Flyout` holds a library decorator with its own value bound to the item (`Proportion.Value`, as ENGINE-220's), and items whose values differ (2 and 3)
+- **When** the page is compiled
+- **Then** the compile returns a page that is not reusable, its failure naming `Proportion.Value` as the same control outside the flyout fails (nothing is learned in a bound list's items, its flyouts' content included, though a flyout's content sits in a popup outside the list's visual tree), and no `PlanMissException` escapes the compile: a verification render that throws makes the plan fail with its message.
+
+### ENGINE-436: A library value in an empty list's template is not read from the stand-in
+
+- **Given** a bound list whose item template sets a library decorator's own value from a computed member of the item that dereferences one of its fields (`Proportion.Value="{Binding Ratio}"`, `Ratio => Name.Length`)
+- **When** the page is compiled with the list empty, and with it holding items
+- **Then** both compiles return a page that is not reusable, its failure naming `Proportion.Value`, as nothing is learned in a bound list's items: the stand-in item the empty list's template is learned from (ENGINE-19) has its getters run by no one, so the failure is never a bare `Object reference not set to an instance of an object.`
+
 ### ENGINE-221: Bound open flags of flyouts are planned
 
 - **Given** a button with a flyout whose open state is a library's attached `bool` bound to the model (`Pop.IsOpen`, shaped as Aioros.Cosmo's `c:Popover.IsOpen`)
@@ -1734,6 +1746,16 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
   - An item's key is 96 bits of SHA-256 (24 hexadecimal digits), so two ids cannot be made to collide.
 
 *Precedent: Git's move from SHA-1 after a constructed collision; content-addressed names truncating a cryptographic hash.*
+
+### ENGINE-434: A press in an item whose buttons changed is stale
+
+- **Given** a keyed list whose item shows `Save` and `Delete` while it is idle and `Confirm delete` and `Cancel` while it asks, by a state the server holds, so a button of each set is written with the same token
+- **When** a post from the idle page presses `Save` and the item now asks
+- **Then** the plan and the engine answer `PostStatus.Stale` and no command runs: the region's shape mark counts the command each button of an item is bound to, so an item that wrote other buttons is a changed shape (ENGINE-410)
+- **When** the item is still idle
+- **Then** the post runs `Save` on both paths.
+
+*Precedent: React's reconciliation compares an element's type as well as its key; LiveView's `phx-click` names the event it sends, not the button's position.*
 
 ## Container query
 

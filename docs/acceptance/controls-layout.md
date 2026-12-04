@@ -372,6 +372,16 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 *Precedent: a CSS grid's `gap`, which holds both axes and keeps separating items when a media query leaves one column.*
 
+### LAYOUT-99: A width hint puts its boundary on the wide side
+
+- **Given** a text with `a:Web.HideBelow="768"`, a text with `a:Web.HideAbove="768"`, a two-column `Grid` with `a:Web.StackBelow="768"`, and a `SplitView` with `a:Web.CollapseBelow="768"`
+- **When** the page is laid out in a browser 768 px wide, and 767 px wide
+- **Then**
+  - At 768 px the first text is shown and the second hidden, and the grid keeps its columns; at 767 px the reverse, and the grid is stacked.
+  - Each hint reads "narrower than" as its documentation says: `HideAbove` hides at `min-width:768px`, and `HideBelow`, `StackBelow` and `CollapseBelow` act at `max-width:767.98px`, the split view's pane docked at `min-width:768px`; so exactly one side of each applies at every width, and a `DrawerPage`'s menu button (hidden above its breakpoint) shows exactly when its pane is an overlay.
+
+*Precedent: Tailwind's breakpoints (`md:` is `min-width:768px`, `max-md:` is `max-width:767.98px`); Bootstrap's `media-breakpoint-down` subtracting 0.02 px.*
+
 ## Split script
 
 ### LAYOUT-62: Separators resize their tracks with the pointer and the keys

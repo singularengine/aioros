@@ -21,7 +21,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             "open" => SlotRegionNode.Open,
             _ => SlotRegionNode.Close,
         },
-        "id" => new IdNode { Field = Spec(element, "fd"), Key = element.TryGetProperty("k", out var key) ? key.GetString() : null, Button = element.TryGetProperty("b", out var button) && button.GetBoolean() },
+        "id" => Id(element),
         "style" => new PageStyleNode(element.GetProperty("k").GetString()!, element.GetProperty("c").GetString()!),
         "state-value" => new StateValueNode(element.GetProperty("n").GetString()!, Nodes(element.GetProperty("b"))),
         "state" => new StateNode(element.GetProperty("i").GetInt32(), Spec(element, "fd")!),
@@ -54,6 +54,14 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "choice" => Choice(element),
         "pick" => new SelectorNode(resolver.Chooser(Spec(element, "s")!), [.. element.GetProperty("bs").EnumerateArray().Select(body => Nodes(body))]) { Selector = Spec(element, "s") },
         var kind => throw new JsonException($"Unknown plan node '{kind}'."),
+    };
+
+    private static IdNode Id(JsonElement element) => new()
+    {
+        Field = Spec(element, "fd"),
+        Key = element.TryGetProperty("k", out var key) ? key.GetString() : null,
+        Button = element.TryGetProperty("b", out var button) && button.GetBoolean(),
+        Command = element.TryGetProperty("c", out var command) ? command.GetUInt32() : 0,
     };
 
     private WriterNode Written(JsonElement element)

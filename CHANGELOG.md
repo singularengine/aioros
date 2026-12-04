@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-04
+
 ### Breaking
 
 - The installed app's sign-in is a package of its own, `Aioros.SignIn`: an app that calls `builder.AddInstalledAppSignIn(...)` references it next to `Aioros`, and its types move from `Aioros.Targets.Ssr.SignIn` to `Aioros.SignIn`. An app that does not sign an installed app in no longer restores OpenIddict, so it can pin its own version ([#6](https://github.com/singularengine/aioros/issues/6), [#17](https://github.com/singularengine/aioros/pull/17)).
@@ -39,5 +41,6 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/778abd1d...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://www.nuget.org/packages/Aioros/0.1.0-preview.2
 [0.1.0-preview.1]: https://www.nuget.org/packages/Aioros/0.1.0-preview.1

@@ -86,7 +86,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
             if (layout.Model.Head is not null)
             {
-                members.Add("Head = " + layout.Model.Head);
+                members.Add(layout.Model.Head);
             }
 
             return $"new global::Aioros.Pages.LayoutDefinition({Literal(layout.Source)}, {Factory(layout.Model.Type, layout.Model.Loader)})"
@@ -95,7 +95,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         var initializers = new List<string>();
         if (page.Head is not null)
         {
-            initializers.Add("Head = " + page.Head);
+            initializers.Add(page.Head);
         }
 
         if (platforms is not null)

@@ -61,6 +61,7 @@ public sealed class LocalDomainTests(EngineFixture fixture)
             """<StackPanel><CheckBox Name="a" Content="Hide" /><ListBox IsVisible="{Binding !#a.IsChecked}"><x:String>One</x:String><x:String>Two</x:String></ListBox><Slider Minimum="0" Maximum="10" Value="4" Width="200" AutomationProperties.Name="S" /></StackPanel>""",
             """<StackPanel><CheckBox Name="a" Content="Lock" /><CheckBox Content="Locked" IsEnabled="{Binding !#a.IsChecked}" /></StackPanel>""",
             """<StackPanel><ToggleSwitch Name="a" /><ToggleSwitch IsEnabled="{Binding #a.IsChecked}" /><Slider IsVisible="{Binding #a.IsChecked}" /></StackPanel>""",
+            """<StackPanel><CheckBox Name="i0" /><TabControl IsVisible="{Binding !#i0.IsChecked}"><TabItem Header="One" /><TabItem Header="Two" /></TabControl><ToggleButton IsVisible="{Binding #i0.IsChecked}" /></StackPanel>""",
         ];
         var failures = new List<string>();
         foreach (var page in pages)

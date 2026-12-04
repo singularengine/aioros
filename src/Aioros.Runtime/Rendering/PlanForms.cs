@@ -107,6 +107,12 @@ public sealed class FieldLog
     /// </summary>
     public bool Described => _fields.TrueForAll(planned => planned.Field is not null || planned.Button);
 
+    /// <summary>
+    /// The names of local inputs that another input took once the post's values settled the page (an input hidden before
+    /// them shifted the names after it), which bind nothing, since the browser posted them for another input.
+    /// </summary>
+    internal ImmutableHashSet<string> Moved { get; set; } = [];
+
     /// <summary>The travelling states recorded, by their index (<c>_s{n}</c>).</summary>
     public IReadOnlyList<PlannedState> States => _states;
 
@@ -243,7 +249,7 @@ public static class PlanForms
 
         try
         {
-            Bind(SettledFields.Locals(SettledFields.Of(plan, models, form, resolver), resolver), target, form, static _ => true);
+            Bind(SettledFields.Posted(SettledFields.Of(plan, models, form, resolver), resolver), target, form, static _ => true);
             return true;
         }
         catch (PlanMissException)
@@ -654,7 +660,7 @@ public static class PlanForms
         var bindings = new List<(PlannedField, FieldBinding?)>(fields.Fields.Count);
         foreach (var field in fields.Fields)
         {
-            if (field.Field is null || field.Field.Kind == KeptKind)
+            if (field.Field is null || field.Field.Kind == KeptKind || fields.Moved.Contains(field.Token))
             {
                 bindings.Add((field, null));
                 continue;

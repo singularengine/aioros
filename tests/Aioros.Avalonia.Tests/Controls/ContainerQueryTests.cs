@@ -213,4 +213,32 @@ public sealed class ContainerQueryTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
     }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-100")]
+    public async Task AContainerQuerySwitchesBetweenTwoListsAsync()
+    {
+        const string Body = """
+            <Border Container.Name="cards" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="ItemsControl.narrow"><Setter Property="IsVisible" Value="False" /></Style>
+                <ContainerQuery Name="cards" Query="max-width:560">
+                  <Style Selector="ItemsControl.narrow"><Setter Property="IsVisible" Value="True" /></Style>
+                  <Style Selector="ItemsControl.wide"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <Grid>
+                <ItemsControl Classes="wide"><TextBlock Text="Wide one" /><TextBlock Text="Wide two" /></ItemsControl>
+                <ItemsControl Classes="narrow"><TextBlock Text="Narrow one" /><TextBlock Text="Narrow two" /></ItemsControl>
+              </Grid>
+            </Border>
+            """;
+
+        var page = await fixture.CompileAsync(Body);
+
+        var wrong = await DifferencesAsync(Body, 400, 550, 570, 800);
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+        Assert.Contains("@container a-cards (max-width:560px)", page.Css, StringComparison.Ordinal);
+    }
 }

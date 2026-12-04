@@ -20,8 +20,30 @@ public sealed record PageDefinition(
     /// <summary>The page's loader, when it has one; its view model is then created from the loader's data.</summary>
     public LoaderDefinition? Loader { get; init; }
 
-    /// <summary>The page's static title and metadata, declared in its XAML.</summary>
-    public PageHead? Head { get; init; }
+    private readonly PageHead? _head;
+    private readonly Func<PageHead?>? _readHead;
+
+    /// <summary>The page's static title and metadata, declared in its XAML, read under the current culture when <see cref="HeadReader"/> is set.</summary>
+    public PageHead? Head
+    {
+        get => _readHead is { } read ? read() : _head;
+        init
+        {
+            _head = value;
+            _readHead = null;
+        }
+    }
+
+    /// <summary>Reads the page's head on each request, for a head whose XAML names static members (<c>{x:Static}</c>) such as translated strings.</summary>
+    public Func<PageHead?>? HeadReader
+    {
+        get => _readHead;
+        init
+        {
+            _readHead = value;
+            _head = null;
+        }
+    }
 
     /// <summary>Where the page runs, declared in its XAML (<c>a:Page.Platforms</c>); every platform unless set.</summary>
     public PagePlatforms Platforms { get; init; } = PagePlatforms.All;
@@ -73,6 +95,28 @@ public sealed record LayoutDefinition(string Source, Func<IServiceProvider, obje
     /// <summary>The layout's loader, when it has one; its view model is then created from the loader's data.</summary>
     public LoaderDefinition? Loader { get; init; }
 
-    /// <summary>The layout's static title, title template and metadata, declared in its XAML.</summary>
-    public PageHead? Head { get; init; }
+    private readonly PageHead? _head;
+    private readonly Func<PageHead?>? _readHead;
+
+    /// <summary>The layout's static title and metadata, declared in its XAML, read under the current culture when <see cref="HeadReader"/> is set.</summary>
+    public PageHead? Head
+    {
+        get => _readHead is { } read ? read() : _head;
+        init
+        {
+            _head = value;
+            _readHead = null;
+        }
+    }
+
+    /// <summary>Reads the layout's head on each request, for a head whose XAML names static members (<c>{x:Static}</c>) such as translated strings.</summary>
+    public Func<PageHead?>? HeadReader
+    {
+        get => _readHead;
+        init
+        {
+            _readHead = value;
+            _head = null;
+        }
+    }
 }

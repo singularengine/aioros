@@ -13,12 +13,13 @@ internal sealed class XamlPage
     private const string AvaloniaNamespace = "https://github.com/avaloniaui";
     private const string OnPlatformMarkup = "{OnPlatform";
 
-    private XamlPage(string? dataType, bool live, string? error, string? head = null, XElement? root = null)
+    private XamlPage(string? dataType, bool live, string? error, (string? Code, IReadOnlyList<string> Rejected)? head = null, XElement? root = null)
     {
         DataType = dataType;
         Live = live;
         Error = error;
-        Head = head;
+        Head = head?.Code;
+        RejectedHead = head?.Rejected ?? [];
         _root = root;
         Class = root?.Attribute(XName.Get("Class", XamlNamespace))?.Value.Trim();
         Platforms = root?.Attribute(XName.Get("Page.Platforms", AiorosNamespace))?.Value;
@@ -39,6 +40,9 @@ internal sealed class XamlPage
     public string? Class { get; }
 
     public string? Head { get; }
+
+    /// <summary>The head attributes written as a markup extension other than <c>{x:Static}</c>, left out of the head (<c>AIOROS034</c>).</summary>
+    public IReadOnlyList<string> RejectedHead { get; }
 
     public string? DataType { get; }
 
@@ -357,18 +361,84 @@ internal sealed class XamlPage
     private static bool Name(string part) =>
         part.Length > 0 && (char.IsLetter(part[0]) || part[0] == '_') && part.All(character => char.IsLetterOrDigit(character) || character == '_');
 
-    private static string? HeadOf(XElement root)
+    private static (string? Code, IReadOnlyList<string> Rejected) HeadOf(XElement root)
     {
-        string? Value(string name) => root.Attribute(XName.Get("Page." + name, AiorosNamespace))?.Value;
+        var rejected = new List<string>();
+        var read = false;
+        string? Value(string name)
+        {
+            var (code, member) = HeadValue(root, name, rejected);
+            read |= member;
+            return code;
+        }
+
         var (title, template, absolute) = (Value("Title"), Value("TitleTemplate"), Value("AbsoluteTitle"));
-        var (description, canonical, image, type, indexable) = (Value("Description"), Value("Canonical"), Value("Image"), Value("Type"), Value("Indexable"));
-        var metadata = description is null && canonical is null && image is null && type is null && indexable is null
+        var metadata = Metadata(root, Value("Description"), Value("Canonical"), Value("Image"), Value("Type"));
+        if (title is null && template is null && absolute is null && metadata == "null")
+        {
+            return (null, rejected);
+        }
+
+        var head = "new global::Aioros.Pages.PageHead(" + (absolute ?? title ?? "null") + ", " + (template ?? "null") + ", " + (absolute is null ? "false" : "true") + ", " + metadata + ")";
+        return (read ? "HeadReader = static () => " + head : "Head = " + head, rejected);
+    }
+
+    private static string Metadata(XElement root, string? description, string? canonical, string? image, string? type)
+    {
+        var indexable = root.Attribute(XName.Get("Page.Indexable", AiorosNamespace))?.Value;
+        return description is null && canonical is null && image is null && type is null && indexable is null
             ? "null"
-            : "new global::Aioros.Pages.PageMetadata(" + Literal(description) + ", " + Literal(canonical) + ", " + Literal(image) + ", " + Literal(type ?? "website") + ", "
+            : "new global::Aioros.Pages.PageMetadata(" + (description ?? "null") + ", " + (canonical ?? "null") + ", " + (image ?? "null") + ", " + (type ?? Literal("website")) + ", "
                 + (string.Equals(indexable?.Trim(), "false", StringComparison.OrdinalIgnoreCase) ? "false" : "true") + ")";
-        return title is null && template is null && absolute is null && metadata == "null"
-            ? null
-            : "new global::Aioros.Pages.PageHead(" + Literal(absolute ?? title) + ", " + Literal(template) + ", " + (absolute is null ? "false" : "true") + ", " + metadata + ")";
+    }
+
+    /// <summary>A head attribute as code: its text as a literal, an <c>{x:Static}</c> as the member it names, and any other markup extension rejected.</summary>
+    private static (string? Code, bool Member) HeadValue(XElement root, string name, List<string> rejected)
+    {
+        var text = root.Attribute(XName.Get("Page." + name, AiorosNamespace))?.Value;
+        if (text is null)
+        {
+            return (null, false);
+        }
+
+        if (text.StartsWith("{}", StringComparison.Ordinal))
+        {
+            return (Literal(text.Substring(2)), false);
+        }
+
+        if (!text.TrimStart().StartsWith("{", StringComparison.Ordinal))
+        {
+            return (Literal(text), false);
+        }
+
+        if (StaticMember(root, text) is { } member)
+        {
+            return (member, true);
+        }
+
+        rejected.Add("a:Page." + name);
+        return (null, false);
+    }
+
+    /// <summary>The member access an <c>{x:Static prefix:Type.Member}</c> names, or nothing when it is not one or its prefix maps no CLR namespace.</summary>
+    private static string? StaticMember(XElement root, string text)
+    {
+        var inner = text.Trim();
+        if (!inner.StartsWith("{x:Static ", StringComparison.Ordinal) || !inner.EndsWith("}", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var name = inner.Substring(10, inner.Length - 11).Trim();
+        if (name.StartsWith("Member=", StringComparison.Ordinal))
+        {
+            name = name.Substring(7).Trim();
+        }
+
+        var colon = name.IndexOf(':');
+        var path = name.Substring(colon + 1);
+        var space = colon > 0 ? Clr(root.GetNamespaceOfPrefix(name.Substring(0, colon))?.NamespaceName) : null;
+        return space is not null && path.Contains('.') && path.Split('.').All(Name) ? "global::" + space + "." + path : null;
     }
 
     private static string Literal(string? text) => text is null ? "null" : "@\"" + text.Replace("\"", "\"\"") + "\"";

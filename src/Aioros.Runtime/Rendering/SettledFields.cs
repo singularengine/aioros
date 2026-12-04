@@ -35,6 +35,7 @@ internal static class SettledFields
             fields = current.Fields.Select(static field => field.Token).SequenceEqual(fields.Fields.Select(static field => field.Token)) ? current : fields;
         }
 
+        fields.Moved = [.. Locals(fields, resolver).Where(local => browser.TryGetValue(local.Field.Token, out var key) && key != Key(local.Field)).Select(static local => local.Field.Token)];
         return fields;
     }
 
@@ -55,6 +56,10 @@ internal static class SettledFields
         PlanForms.Bind(local, target, form, static _ => true);
         return !Equals(before, LocalValues.TryGet(path.Key, out var now) ? now : Unset);
     }
+
+    /// <summary>The local inputs of the settled page that still hold the name the browser gave them (<see cref="FieldLog.Moved"/>).</summary>
+    public static List<(PlannedField Field, FieldBinding? Binding)> Posted(FieldLog fields, IFieldResolver resolver) =>
+        [.. Locals(fields, resolver).Where(local => !fields.Moved.Contains(local.Field.Token))];
 
     public static List<(PlannedField Field, FieldBinding? Binding)> Locals(FieldLog fields, IFieldResolver resolver) =>
         [.. fields.Fields.Where(static field => !field.Button && field.Field is { Path: { } path } && Slots.LocalPaths.TryRead(path, out _)).Select(field => (field, resolver.Binding(field.Field!)))];

@@ -218,7 +218,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 ### ENGINE-19: Empty lists learn their template from the data type
 
-- **Given** an `ItemsControl` and a `ListBox` whose bound lists are empty when the page is compiled and whose item template declares its `x:DataType`
+- **Given** an `ItemsControl`, a `ListBox` and a `TableView` whose bound lists are empty when the page is compiled and whose item template (the table's columns) declares its `x:DataType`
 - **When** the page is compiled
 - **Then**
   - The plan learns the item template from a stand-in item (the slots come from the bindings' paths, not from values) and is reusable; rendered later with items, it writes the same HTML and the same style rules as a page compiled with those items, and the page stays as Avalonia renders it (empty).

@@ -17,6 +17,7 @@ internal static class CollectionWriters
 {
     public static void WriteTableView(HtmlContext context, TableView table, ParentKind parent)
     {
+        using var standIn = ItemParts.StandIn(context, table);
         using var columns = new TableColumns(context, table);
         Write(context, table, parent, columns);
     }

@@ -344,3 +344,10 @@ public sealed class HeatTable(params HeatLine[] lines)
 {
     public IReadOnlyList<HeatLine> Lines { get; } = lines;
 }
+
+public sealed record MonthHead(string Month, bool IsOlder);
+
+public sealed class MonthHeads(params MonthHead[] heads)
+{
+    public ImmutableArray<MonthHead> Heads { get; } = [.. heads];
+}

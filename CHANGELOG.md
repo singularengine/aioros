@@ -4,7 +4,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
-## [0.1.0-preview.7] - 2026-12-05
+## [0.1.0-preview.7] - 2026-12-06
 
 ### Fixed
 

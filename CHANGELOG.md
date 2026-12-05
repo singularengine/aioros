@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.5] - 2026-12-05
+
 ### Fixed
 
 - A list item whose look a `:nth-child` or `:nth-last-child` style changes (the first item bold, say) keeps its look under a flag, a breakpoint or a container query in the plan, instead of failing the precompile with `the compiled plan does not reproduce the Avalonia render` ([#60](https://github.com/singularengine/aioros/issues/60)).
@@ -70,7 +72,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.4...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.5...HEAD
+[0.1.0-preview.5]: https://www.nuget.org/packages/Aioros/0.1.0-preview.5
 [0.1.0-preview.4]: https://www.nuget.org/packages/Aioros/0.1.0-preview.4
 [0.1.0-preview.3]: https://www.nuget.org/packages/Aioros/0.1.0-preview.3
 [0.1.0-preview.2]: https://www.nuget.org/packages/Aioros/0.1.0-preview.2

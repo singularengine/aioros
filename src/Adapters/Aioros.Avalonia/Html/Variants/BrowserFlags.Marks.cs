@@ -25,7 +25,7 @@ internal sealed partial class BrowserFlags
     /// </summary>
     public string Follows(Expander expander)
     {
-        if (!Final || !_expanded.TryGetValue(expander, out var values))
+        if (!Final || !_expanded.TryGetValue(Id(expander), out var values))
         {
             return string.Empty;
         }
@@ -46,7 +46,7 @@ internal sealed partial class BrowserFlags
 
     /// <summary>The tool tip the library sets on a control of the panel being written only in another value of a flag (the icon sidebar's buttons' tips), or nothing.</summary>
     public object? OtherTip(Control control) =>
-        Final && ToolTip.GetTip(control) is null && _tips.TryGetValue(control, out var tips) && tips.Count > 0 ? tips.Values.First() : null;
+        Final && ToolTip.GetTip(control) is null && _tips.TryGetValue(Id(control), out var tips) && tips.Count > 0 ? tips.Values.First() : null;
 
     /// <summary>
     /// The class of a tool tip set in one value of a panel's flag only: its rule hides the tip while the panel's mark is
@@ -54,13 +54,13 @@ internal sealed partial class BrowserFlags
     /// </summary>
     public string? TipMarker(Control control)
     {
-        if (!Final || !_looks.ContainsKey(control))
+        if (!Final || !_looks.ContainsKey(Id(control)))
         {
             return null;
         }
 
         var here = ToolTip.GetTip(control) is not null;
-        var tips = _tips.GetValueOrDefault(control);
+        var tips = _tips.GetValueOrDefault(Id(control));
         for (var depth = 0; depth < _frames.Count; depth++)
         {
             if (_frames[depth].Flag is null || here == (tips?.ContainsKey(Swap(Key, depth, Other)) == true))

@@ -326,4 +326,39 @@ public sealed class ContainerQueryTests(EngineFixture fixture)
         Assert.Matches($"@container a-heat \\(max-width:[0-9.]+px\\)\\{{[^\n]*\\.{older}\\{{[^}}]*display:none", page.Css);
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-441")]
+    public async Task AListItemANthChildStyleChangesKeepsItsBreakpointLookInThePlanAsync()
+    {
+        const string Body = """
+            <Border Container.Name="heat" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="ContentPresenter:nth-child(1) TextBlock"><Setter Property="FontWeight" Value="Bold" /></Style>
+                <ContainerQuery Name="heat" Query="max-width:520">
+                  <Style Selector="TextBlock.older"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <ItemsControl ItemsSource="{Binding Heads}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:MonthHead">
+                    <TextBlock Width="64" Classes.older="{Binding IsOlder}" Text="{Binding Month}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            """;
+        MonthHeads[] models =
+        [
+            new(new("Nov 25", true), new("Dec 25", true), new("Jan 26", false)),
+            new(new("Nov 25", false), new("Dec 25", true), new("Jan 26", false)),
+        ];
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, models);
+
+        var html = EngineFixture.Body(page, models[1]);
+        var first = System.Text.RegularExpressions.Regex.Match(html, "class=\"([^\"]+)\">Nov 25<").Groups[1].Value;
+        var older = System.Text.RegularExpressions.Regex.Match(html, "class=\"([^\"]+)\">Dec 25<").Groups[1].Value;
+        Assert.Matches($"\\.{first}\\{{[^}}]*font-weight:700", page.Css);
+        Assert.Matches($"@container a-heat \\(max-width:[0-9.]+px\\)\\{{[^\n]*\\.{older}\\{{[^}}]*display:none", page.Css);
+    }
 }

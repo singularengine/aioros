@@ -37,6 +37,11 @@ internal static class CollectionWriters
         columns.Group();
         columns.Headers();
         context.Plan.Literal("<tbody>");
+        for (var index = 0; index < containers.Count; index++)
+        {
+            context.Flags.Name(table, containers[index], "i", index);
+        }
+
         var (items, bodies) = ItemParts.Bodies(context, table, containers, container =>
         {
             open(container);

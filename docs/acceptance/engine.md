@@ -1806,3 +1806,9 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a container with a `ContainerQuery` (`max-width:520`) hiding `TextBlock.older`, holding a list whose items are texts with `Classes.older` bound to their item, and a style `ContentPresenter:nth-child(1) TextBlock` that makes the first item's text bold, so the item's body differs by position
 - **When** the page is compiled and rendered for models whose older items differ
 - **Then** the plan is reusable and writes what Avalonia renders for each model: the first text is bold, and an older text in any position takes the look that hides it under the query, since the traces learn the item at each position from stand-in lists, named by their list and position, as the final write does.
+
+### ENGINE-442: A bound table's cells styled under a narrow flag are planned
+
+- **Given** a library panel with `a:Web.Flag` and `a:Web.Breakpoint="600"`, a `:nth-` style in scope, a style giving `Button.touch` under the panel's narrow state a height of 44 px, and a `TableView` bound to a list whose cell template holds a `Button.touch`
+- **When** the page is compiled and rendered for models with two rows and with one
+- **Then** the plan is reusable and writes what Avalonia renders: the cell's button carries the class whose rule under `@media (max-width:599.98px)` gives it a height of 44 px, though the table realizes its rows again to learn its rows' looks by position, since each row is named by its table and its index for the panel's traces and final write.

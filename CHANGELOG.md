@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.6] - 2026-12-05
+
 ### Added
 
 - A request the engine answers because its page's plan cannot write its models is logged as a warning (`PlanMissed`, category `Aioros.Pages.PlanMisses`) and counted on the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter, tagged with the route and the answer (`PlanMisses`), so a test or a dashboard sees a variant of a route the precompile did not prove ([#62](https://github.com/singularengine/aioros/issues/62)).
@@ -80,7 +82,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.5...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.6...HEAD
+[0.1.0-preview.6]: https://www.nuget.org/packages/Aioros/0.1.0-preview.6
 [0.1.0-preview.5]: https://www.nuget.org/packages/Aioros/0.1.0-preview.5
 [0.1.0-preview.4]: https://www.nuget.org/packages/Aioros/0.1.0-preview.4
 [0.1.0-preview.3]: https://www.nuget.org/packages/Aioros/0.1.0-preview.3

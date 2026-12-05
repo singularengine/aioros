@@ -52,12 +52,13 @@ internal static class LocalBindings
             return lease;
         }
 
+        var outer = _held?.GetValueOrDefault((target, property));
         if (binding is not null)
         {
             (_held ??= [])[(target, property)] = binding;
         }
 
-        return new HeldBinding(target, property, lease, original);
+        return new HeldBinding(target, property, lease, original, outer);
     }
 
     /// <summary>
@@ -93,11 +94,19 @@ internal static class LocalBindings
         }
     }
 
-    private sealed class HeldBinding(AvaloniaObject target, AvaloniaProperty property, IDisposable? lease, Original? original) : IDisposable
+    private sealed class HeldBinding(AvaloniaObject target, AvaloniaProperty property, IDisposable? lease, Original? original, BindingExpressionBase? outer) : IDisposable
     {
         public void Dispose()
         {
-            _held?.Remove((target, property));
+            if (outer is not null)
+            {
+                _held![(target, property)] = outer;
+            }
+            else
+            {
+                _held?.Remove((target, property));
+            }
+
             lease?.Dispose();
             if (original is not null && !Equals(target.GetValue(property), original.Value))
             {

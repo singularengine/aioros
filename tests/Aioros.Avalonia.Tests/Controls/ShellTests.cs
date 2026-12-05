@@ -166,6 +166,29 @@ public sealed class ShellTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-443")]
+    public async Task AnEmptyBoundListUnderAPanelsFlagsIsPlannedWithNoItemAsync()
+    {
+        const string Body = """
+            <Panel>
+              <Panel.Styles>
+                <Style Selector="DockPanel.toolbar > :is(Control):nth-last-child(1)"><Setter Property="DockPanel.Dock" Value="Right" /></Style>
+              </Panel.Styles>
+              <m:Shell a:Web.Flag="IsOpen" a:Web.Breakpoint="600" a:Web.Layout="Dock" Height="200">
+                <m:ShellSide DockPanel.Dock="Left" a:Web.Sheet="IsSheetOpen"><TextBlock Text="Side" /></m:ShellSide>
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Bulletin"><TextBlock Text="{Binding Title}" /></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </m:Shell>
+            </Panel>
+            """;
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new ShellList([]), new ShellList([new Bulletin("Three")]));
+
+        Assert.DoesNotContain("role=\"listitem\"", EngineFixture.Body(page, new ShellList([])), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-442")]
     public async Task ABoundTablesCellsStyledUnderANarrowFlagArePlannedAsync()
     {

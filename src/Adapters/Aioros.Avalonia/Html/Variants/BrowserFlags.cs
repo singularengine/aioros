@@ -51,7 +51,8 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     /// <summary>The combination being written: each flag's value relative to its own, each width query's as whether it holds, since a nested container's frame is made again in each trace around it.</summary>
     private string Key => string.Concat(_frames.Select(frame => frame.Query is null || frame.State == Narrowed ? frame.State : (frame.State == Current) == frame.On ? Current : Other));
 
-    private bool Tracing => _frames.Exists(frame => frame.State != Current);
+    /// <summary>Whether a panel around is being traced in a state other than its current one.</summary>
+    public bool Tracing => _frames.Exists(frame => frame.State != Current);
 
     private bool Final => _frames.Count > 0 && !Tracing;
 

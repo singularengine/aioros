@@ -139,6 +139,33 @@ public sealed class ShellTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-440")]
+    public async Task ListItemsStyledUnderANarrowFlagArePlannedAsync()
+    {
+        const string Body = """
+            <Panel>
+              <Panel.Styles>
+                <Style Selector="DockPanel.toolbar > :is(Control):nth-last-child(1)"><Setter Property="DockPanel.Dock" Value="Right" /></Style>
+                <Style Selector="m|Shell[IsMobile=True] :is(Button).touch"><Setter Property="Height" Value="44" /></Style>
+              </Panel.Styles>
+              <m:Shell a:Web.Flag="IsOpen" a:Web.Breakpoint="600" a:Web.Layout="Dock" Height="200">
+                <m:ShellSide DockPanel.Dock="Left" a:Web.Sheet="IsSheetOpen"><TextBlock Text="Side" /></m:ShellSide>
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Bulletin"><Button Classes="touch" Content="{Binding Title}" /></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </m:Shell>
+            </Panel>
+            """;
+        var other = new ShellList([new Bulletin("Three")]);
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new ShellList([new Bulletin("One"), new Bulletin("Two")]), other);
+        var html = EngineFixture.Body(page, other);
+        var button = Regex.Match(html, "<button[^>]*class=\"[^\"]* (?<look>[a-z0-9]+)\">Three<").Groups["look"].Value;
+
+        Assert.Matches($"@media \\(max-width:599\\.98px\\)\\{{[^@]*\\.{button}\\.{button}[^{{]*\\{{[^}}]*height:44px", page.Css);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-110")]
     public async Task ButtonsWhosePartsHaveNoBorderResetTheBrowsersAsync()
     {

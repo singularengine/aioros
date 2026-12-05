@@ -1074,6 +1074,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is rendered
 - **Then** the panel carries `data-aioros-breakpoint="600"`; the panel is traced a third time in a window narrower than the breakpoint with the sheet open, each look that differs there given under `@media (max-width:599.98px)` and the wide looks under `@media (min-width:600px)`; the side is wrapped in a `<dialog data-aioros-sheet>` that lays it out in its place above the breakpoint (`display:contents`) and covers the viewport when opened below it; the mask is written hidden above the breakpoint and shown below it, carrying `data-aioros-flips="IsOpen"`; the window is given its width back, and a compiled plan writes the page as Avalonia's render does.
 
+### ENGINE-440: List items styled under a narrow flag are planned
+
+- **Given** ENGINE-262's flag with a breakpoint (Aioros.Cosmo's `c:SidebarProvider`, whose `IsMobile` says the window is narrower than it) holding a bound list of buttons marked `touch`, a style that gives those buttons a height of 44 under the narrow flag (`c|SidebarProvider[IsMobile=True] :is(Button).touch`), and a `:nth-last-child` style in scope that matches nothing in the list (one of Aioros.Cosmo's theme's), so the list's items may look different by position
+- **When** the page is compiled with two items and rendered with one
+- **Then** the plan is reusable and writes the item's button with the class whose rule gives it a height of 44 under `@media (max-width:599.98px)`, as Avalonia's render does, instead of failing with `the compiled plan does not reproduce the Avalonia render`: the list is not learned by position while the flag's states are traced, and its items, all alike by position, keep the look the traces gave them.
+
 ### ENGINE-264: Nested library flags flip in the browser
 
 - **Given** ENGINE-238's shell flag (`IsOpen`) whose side holds three library panels flagged `IsExpanded` (Aioros.Cosmo's collapsible `c:SidebarMenuItem`, whose code turns its own `IsExpanded` into `:expanded`), one expanded, one collapsed and one bound two way to the model, each with a button marked `a:Web.Flips="IsExpanded"` over a sub-list its theme hides while it is collapsed and the side's hides while the shell is closed, and the expanded one's sub-list holding a fourth such panel, collapsed, followed by a plain button

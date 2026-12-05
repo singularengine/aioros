@@ -8,6 +8,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - A page post whose body is not a form (a scanner's `text/xml` probe, or no content type) is answered 415 instead of throwing `Incorrect Content-Type` out of the page handler and answering 500 ([#52](https://github.com/singularengine/aioros/issues/52)).
 - A library control's bound `Content` that reads a member of a member of the item (`c:Badge Content="{Binding Outcome.Label}"`) in a list empty at compile is a slot of the plan, as a one-member path is since #46, instead of failing the precompile with `Badge.Content is bound, and the plan does not follow it` ([#54](https://github.com/singularengine/aioros/issues/54)).
+- A list's items styled under a flag with a breakpoint (`c|SidebarProvider[IsMobile=True] :is(Button).touch` in Aioros.Cosmo) keep their narrow look in the plan when a `:nth-child` or `:nth-last-child` style is in scope, as one of Aioros.Cosmo's theme's always is, instead of failing the precompile with `the compiled plan does not reproduce the Avalonia render` ([#56](https://github.com/singularengine/aioros/issues/56)).
 
 ## [0.1.0-preview.3] - 2026-12-05
 

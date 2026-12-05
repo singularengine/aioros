@@ -492,6 +492,11 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
                   <DataTemplate x:DataType="m:Poster"><TextBlock Text="{Binding Title}" /></DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
+              <TableView ItemsSource="{Binding Items}">
+                <TableView.Columns>
+                  <TableViewColumn Header="Title" Binding="{Binding Title}" Width="*" x:DataType="m:Poster" />
+                </TableView.Columns>
+              </TableView>
             </StackPanel>
             """;
         var full = new Posters(new Poster("/a.png", "Alpha"), new Poster("/b.png", "Beta"));

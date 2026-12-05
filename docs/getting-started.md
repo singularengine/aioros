@@ -10,7 +10,7 @@ This guide takes you from nothing to a page running in the browser and in a nati
 Install the template and create an app:
 
 ```bash
-dotnet new install Aioros.Templates@0.1.0-preview.6
+dotnet new install Aioros.Templates@0.1.0-preview.7
 dotnet new aioros -n MyApp
 cd MyApp
 ```

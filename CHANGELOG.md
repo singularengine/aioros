@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.7] - 2026-12-06
+
 ### Fixed
 
 - A library content control's bound `Content` (Aioros.Cosmo's `c:Alert`) is a slot of its binding, as its bound `Title` is, instead of being learned by value, so a request with another text is answered by the plan ([#71](https://github.com/singularengine/aioros/issues/71)).
@@ -89,7 +91,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.6...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.7...HEAD
+[0.1.0-preview.7]: https://www.nuget.org/packages/Aioros/0.1.0-preview.7
 [0.1.0-preview.6]: https://www.nuget.org/packages/Aioros/0.1.0-preview.6
 [0.1.0-preview.5]: https://www.nuget.org/packages/Aioros/0.1.0-preview.5
 [0.1.0-preview.4]: https://www.nuget.org/packages/Aioros/0.1.0-preview.4

@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A page post whose body is not a form (a scanner's `text/xml` probe, or no content type) is answered 415 instead of throwing `Incorrect Content-Type` out of the page handler and answering 500 ([#52](https://github.com/singularengine/aioros/issues/52)).
+- A library control's bound `Content` that reads a member of a member of the item (`c:Badge Content="{Binding Outcome.Label}"`) in a list empty at compile is a slot of the plan, as a one-member path is since #46, instead of failing the precompile with `Badge.Content is bound, and the plan does not follow it` ([#54](https://github.com/singularengine/aioros/issues/54)).
 
 ## [0.1.0-preview.3] - 2026-12-05
 

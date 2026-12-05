@@ -52,6 +52,18 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-439")]
+    public async Task LibraryContentBoundThroughANestedMemberInAListEmptyAtCompileIsASlotAsync()
+    {
+        const string Body = """<ItemsControl ItemsSource="{Binding Items}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Bulletin"><StackPanel><m:Portrait Content="{Binding Author.Initials}" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>""";
+        var filled = new Bulletins([new Bulletin("First", Author: new Byline("Ada Lovelace", "AL"))]);
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Themed(Body), new Bulletins([]), filled);
+
+        Assert.Contains(">AL<", EngineFixture.Body(planned, filled), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-220")]
     public async Task LibraryDecoratorValuesAreLearnedAsync()
     {

@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A bound list empty at compile inside a panel with a breakpoint flag (Aioros.Cosmo's `SidebarProvider`) precompiles again, with no item for the empty list, as on 0.1.0-preview.4 ([#69](https://github.com/singularengine/aioros/issues/69)).
+
 ## [0.1.0-preview.6] - 2026-12-05
 
 ### Added

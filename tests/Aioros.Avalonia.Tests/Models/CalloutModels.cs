@@ -25,6 +25,17 @@ public sealed class Callout : ContentControl
     }
 }
 
+public sealed class Advisory : ContentControl
+{
+    public static readonly StyledProperty<object?> TitleProperty = AvaloniaProperty.Register<Advisory, object?>(nameof(Title));
+
+    public object? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+}
+
 public sealed class Portrait : ContentControl
 {
     public static readonly StyledProperty<IImage?> SourceProperty = AvaloniaProperty.Register<Portrait, IImage?>(nameof(Source));

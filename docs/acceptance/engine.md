@@ -1818,3 +1818,9 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a library panel with `a:Web.Flag` and `a:Web.Breakpoint="600"`, a `:nth-` style in scope, and an `ItemsControl` inside it bound to a list that is empty when the page is compiled, whose item template declares its `x:DataType`
 - **When** the page is compiled and rendered for the empty list and for a list with one item
 - **Then** the plan is reusable and writes what Avalonia renders: no item for the empty list, though the panel's traces realize the stand-in item the list learns its template from (ENGINE-19), and the item's body for the filled one.
+
+### ENGINE-444: A library control's bound content is a slot
+
+- **Given** a library's content control (`Advisory`, shaped as Aioros.Cosmo's `c:Alert`) whose `Content` is bound to the model's text and only shown by its template (`<ContentPresenter Name="PART_Description" Content="{TemplateBinding Content}" />`, visible through `{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}`)
+- **When** the page is planned and rendered, also after the plans file, for other texts
+- **Then** the plan is reusable and each render writes Avalonia's, with no `PlanMissException`: the content, a property it inherits from Avalonia, is a slot of its binding as its own `Title` shown the same way is (ENGINE-218), kept because a second trace with another value set above its binding records the same plan.

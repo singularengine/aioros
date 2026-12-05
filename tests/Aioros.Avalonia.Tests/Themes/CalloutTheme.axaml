@@ -70,4 +70,19 @@
       </ControlTemplate>
     </Setter>
   </ControlTheme>
+  <ControlTheme x:Key="{x:Type m:Advisory}" TargetType="m:Advisory">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}">
+          <StackPanel Spacing="2">
+            <ContentPresenter Name="PART_Title" Content="{TemplateBinding Title}" FontWeight="Medium"
+                              IsVisible="{TemplateBinding Title, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ContentPresenter Name="PART_Description" Content="{TemplateBinding Content}" Foreground="#737373"
+                              IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
 </ResourceDictionary>

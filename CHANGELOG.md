@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A library content control's bound `Content` (Aioros.Cosmo's `c:Alert`) is a slot of its binding, as its bound `Title` is, instead of being learned by value, so a request with another text is answered by the plan ([#71](https://github.com/singularengine/aioros/issues/71)).
+- A dialog the browser opened (Aioros.Cosmo's `c:Drawer`) whose link navigates within a layout is gone at once on the new page, as on a full load, instead of playing its exit transition there ([#72](https://github.com/singularengine/aioros/issues/72)).
 - A bound list empty at compile inside a panel with a breakpoint flag (Aioros.Cosmo's `SidebarProvider`) precompiles again, with no item for the empty list, as on 0.1.0-preview.4 ([#69](https://github.com/singularengine/aioros/issues/69)).
 - A bound `TableView` empty at compile learns its rows from a stand-in of the list's item type and is reusable, as an `ItemsControl` is (ENGINE-19), so a later request whose table has rows is answered by the plan ([#65](https://github.com/singularengine/aioros/issues/65)).
 

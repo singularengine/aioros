@@ -197,7 +197,8 @@ public sealed class ModalScriptTests
             return ValueTask.CompletedTask;
         };
         site.Engine.Plan = new RenderPlan([], [
-            new LiteralNode("<style>dialog.prompt[open]{display:grid}fieldset.mf{display:contents}</style>"
+            new LiteralNode("<style>dialog.prompt{transition:display .5s allow-discrete,overlay .5s allow-discrete}dialog.prompt[open]{display:grid}fieldset.mf{display:contents}"
+                + "dialog.prompt .mf{transition:translate .5s}dialog.prompt:not([open]) .mf{translate:0 300px}</style>"
                 + "<button type=\"button\" id=\"ts\" commandfor=\"sheet\" command=\"show-modal\">Menu</button>"
                 + "<dialog id=\"sheet\" data-aioros-sheet class=\"sh1024\"><a id=\"link2\" href=\"/other\">B</a></dialog>"
                 + PageRegion.Open + "<i id=\"step\" data-n=\""), new ValueNode(static model => ((Editing)model!).Index),
@@ -224,6 +225,7 @@ public sealed class ModalScriptTests
         await page.ClickAsync("#link");
         await page.WaitForFunctionAsync("() => location.search === '?f=a'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
         var left = await page.EvaluateAsync<bool>(Open);
+        var gone = await page.EvaluateAsync<bool>("() => document.getElementById('link').getClientRects().length === 0");
         var stayed = await page.EvaluateAsync<bool>("() => window.stayed === true");
         await page.ClickAsync("#ts");
         var sheetOpened = await page.EvaluateAsync<bool>("() => document.getElementById('sheet').open");
@@ -233,6 +235,7 @@ public sealed class ModalScriptTests
 
         Assert.True(answered);
         Assert.False(left);
+        Assert.True(gone);
         Assert.True(stayed);
         Assert.True(sheetOpened);
         Assert.False(sheetLeft);

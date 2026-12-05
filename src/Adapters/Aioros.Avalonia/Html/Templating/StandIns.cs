@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aioros.Avalonia.Hosting;
@@ -48,18 +49,36 @@ internal static class StandIns
     }
 
     /// <summary>
-    /// The stand-in with its texts empty rather than null, so a presenter shows a text where an item shows one
-    /// (a library control's bound <c>Content</c>) and the plan follows it as it does for a list compiled with items.
+    /// The stand-in with its texts empty rather than null and its members of a class type stand-ins too, so a presenter
+    /// shows a text where an item shows one (a library control's bound <c>Content</c>, through a path of any length) and
+    /// the plan follows it as it does for a list compiled with items.
     /// </summary>
-    private static object WithTexts(object item)
+    private static object WithTexts(object item) => WithTexts(item, [item.GetType()]);
+
+    private static object WithTexts(object item, ImmutableHashSet<Type> made)
     {
-        foreach (var property in item.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public).Where(static property => property.PropertyType == typeof(string) && property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0))
+        foreach (var property in item.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public).Where(static property => property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0))
         {
-            property.SetValue(item, string.Empty);
+            if (property.PropertyType == typeof(string))
+            {
+                property.SetValue(item, string.Empty);
+            }
+            else if (Member(property.PropertyType, made))
+            {
+                property.SetValue(item, WithTexts(RuntimeHelpers.GetUninitializedObject(property.PropertyType), made.Add(property.PropertyType)));
+            }
         }
 
         return item;
     }
+
+    private static bool Member(Type type, ImmutableHashSet<Type> made) =>
+        made.Count < Depth && !made.Contains(type)
+        && type is { IsClass: true, IsAbstract: false, IsArray: false, ContainsGenericParameters: false }
+        && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type) && !typeof(Delegate).IsAssignableFrom(type)
+        && type.Assembly.GetName().Name is { } name && !name.StartsWith("System", StringComparison.Ordinal) && !name.StartsWith("Avalonia", StringComparison.Ordinal);
+
+    private const int Depth = 3;
 
     /// <summary>A concrete class of an interface or an abstract class, from the loaded assemblies that can name it, the first by name so a compile is repeatable.</summary>
     private static Type? Implementation(Type type)

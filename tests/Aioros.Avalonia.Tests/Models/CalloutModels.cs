@@ -162,7 +162,9 @@ public sealed class Phase : ContentControl
     }
 }
 
-public sealed record Bulletin(string Title, string? Description = null, double Shape = 1.5, bool Open = false, IImage? Photo = null, string Initials = "AB", PhaseStatus Phase = PhaseStatus.Done);
+public sealed record Bulletin(string Title, string? Description = null, double Shape = 1.5, bool Open = false, IImage? Photo = null, string Initials = "AB", PhaseStatus Phase = PhaseStatus.Done, Byline? Author = null);
+
+public sealed record Byline(string Name, string Initials);
 
 public sealed record Bulletins(IList<Bulletin> Items);
 

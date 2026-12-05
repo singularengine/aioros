@@ -967,6 +967,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled with the list empty, then rendered with an item
 - **Then** the plan is reusable and writes the item's initials as Avalonia renders them, as a compile with items does (ENGINE-219), instead of failing with `Portrait.Content is bound, and the plan does not follow it`.
 
+### ENGINE-439: Library content bound through a nested member in a list empty at compile is a slot
+
+- **Given** a bound list whose item template holds a library control whose bound `Content` reads a member of a member of the item (`Author.Initials`, as `c:Badge Content="{Binding Outcome.Label}"` in Aioros.Cosmo)
+- **When** the page is compiled with the list empty, then rendered with an item
+- **Then** the plan is reusable and writes the nested member's text as Avalonia renders it, as for a one-member path (ENGINE-437), instead of failing with `Portrait.Content is bound, and the plan does not follow it`: the stand-in item's members of a class type are stand-ins too, so the path reaches its text.
+
 ### ENGINE-221: Bound open flags of flyouts are planned
 
 - **Given** a button with a flyout whose open state is a library's attached `bool` bound to the model (`Pop.IsOpen`, shaped as Aioros.Cosmo's `c:Popover.IsOpen`)

@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- A request the engine answers because its page's plan cannot write its models is logged as a warning (`PlanMissed`, category `Aioros.Pages.PlanMisses`) and counted on the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter, tagged with the route and the answer (`PlanMisses`), so a test or a dashboard sees a variant of a route the precompile did not prove ([#62](https://github.com/singularengine/aioros/issues/62)).
+
 ### Fixed
 
 - A control in a bound `TableView`'s cell under a flag with a breakpoint (Aioros.Cosmo's `c|SidebarProvider[IsMobile=True]`) keeps its narrow look, in the plan and in the engine's render, instead of taking its plain one ([#64](https://github.com/singularengine/aioros/issues/64)).

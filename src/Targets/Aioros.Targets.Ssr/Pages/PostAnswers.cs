@@ -42,7 +42,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var models = loaded.Models;
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows) = await ApplyAsync(page, models, values, posted.Files, theme, http.RequestAborted);
+        var (status, entry, shows) = await ApplyAsync(http, page, models, values, posted.Files, theme);
         DataKeys.End();
         if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
         {
@@ -161,16 +161,17 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// (<see cref="IPageEngine.RunsCommands"/>), every post pressing a button whose command the generator did not find
     /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows)> ApplyAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme)
     {
+        var cancellationToken = http.RequestAborted;
         var engineThread = engine.RunsCommands && form.ContainsKey(PlanForms.ButtonField);
         if (PlanAnswers(page, form, engineThread) && cache.TryGet(page.Route, theme, out var cached)
-            && Proven(page, cached, models) && await PlannedPostAsync(cached, models, form, engineThread ? command => command.Path is { } path && page.AnywhereCommands.Contains(path) : static _ => true) is { } status)
+            && Proven(page, cached, models) && await PlannedPostAsync(http, page, cached, models, form, engineThread ? command => command.Path is { } path && page.AnywhereCommands.Contains(path) : static _ => true) is { } status)
         {
             return (status, cached, false);
         }
 
-        var planned = cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(entry.Page.Plan, models, form) ? entry : null;
+        var planned = cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
         var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, cancellationToken);
         if (planned is not null && outcome.Page is null && fields is not null && !PlanForms.BindLocals(planned.Page.Plan, models, form, fields))
         {
@@ -193,14 +194,15 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         !cached.Page.Plan.HasUnguaranteedLocals || PlanForms.Unguaranteed(cached.Page.Plan, models).All(cache.ProvenFields(page.Route).Contains);
 
     /// <summary>Whether the plan holds every travelling state the post carries for these models; not when it cannot write them.</summary>
-    private static bool Describes(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form)
+    private static bool Describes(HttpContext http, PageDefinition page, RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form)
     {
         try
         {
             return PlanForms.DescribesStates(plan, models, form);
         }
-        catch (PlanMissException)
+        catch (PlanMissException miss)
         {
+            PlanMisses.Record(http, page, "post", miss);
             return false;
         }
     }
@@ -221,14 +223,15 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             : compiled;
 
     /// <summary>A post bound and run through the cached plan's fields, or nothing when the plan does not describe them or cannot write these models.</summary>
-    private async ValueTask<PostStatus?> PlannedPostAsync(CachedPage cached, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, Func<SlotSpec, bool> runs)
+    private async ValueTask<PostStatus?> PlannedPostAsync(HttpContext http, PageDefinition page, CachedPage cached, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, Func<SlotSpec, bool> runs)
     {
         try
         {
             return await PlanForms.ApplyAsync(cached.Page.Plan, models, form, fields!, runs);
         }
-        catch (PlanMissException)
+        catch (PlanMissException miss)
         {
+            PlanMisses.Record(http, page, "post", miss);
             return null;
         }
     }

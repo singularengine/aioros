@@ -12,7 +12,7 @@ public static class PageServices
     /// <summary>
     /// Registers what the website needs to serve its pages, beside an <see cref="IPageEngine"/>: the options, the plan
     /// cache, the page cache for pages whose loaders declare a lifetime, the app's data keys (<see cref="Aioros.Functions.IDataKeys"/>,
-    /// which a background service invalidates to refresh live pages), the page handler, the request's
+    /// which a background service invalidates to refresh live pages), the page handler, the counter of requests the engine answers because their plan missed (<see cref="PlanMisses"/>), the request's
     /// <see cref="Navigation.INavigator"/>, and the forwarded headers of trusted proxies (<see cref="ProxiedRequests"/>). Every registration goes through
     /// <see cref="IServiceCollection"/>, so a container behind <c>UseServiceProviderFactory</c> receives them.
     /// </summary>
@@ -36,6 +36,7 @@ public static class PageServices
             services.GetService<CrossSite.CrossOriginProtection>(),
             services.GetRequiredService<PageCache>()));
         services.AddSingleton<IViewAccess, Access.AuthorizationViewAccess>();
+        PlanMisses.Add(services);
         if (options.Development)
         {
             services.AddSingleton<Microsoft.AspNetCore.Diagnostics.IDeveloperPageExceptionFilter, Development.DevelopmentFaults>();

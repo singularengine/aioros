@@ -111,7 +111,7 @@ internal sealed class ContainerWriter(HtmlContext context)
 
         if (Plan.Planning && control is Panel panel && control.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl items } && ListPlans.Applies(Plan, items))
         {
-            ListPlans.Write(Plan, items, panel, container => ItemBody(panel, container, kind), Listed, context.Flags.Keep);
+            ListPlans.Write(Plan, items, panel, container => ItemBody(panel, container, kind), Listed, context.Flags);
             return;
         }
 

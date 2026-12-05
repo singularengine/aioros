@@ -12,6 +12,10 @@ public sealed class Shell : Panel
 
     public static readonly StyledProperty<bool> IsSheetOpenProperty = AvaloniaProperty.Register<Shell, bool>(nameof(IsSheetOpen));
 
+    public static readonly DirectProperty<Shell, bool> IsMobileProperty = AvaloniaProperty.RegisterDirect<Shell, bool>(nameof(IsMobile), shell => shell.IsMobile);
+
+    private bool _mobile;
+
     public static readonly StyledProperty<double> BreakpointProperty = AvaloniaProperty.Register<Shell, double>(nameof(Breakpoint), 600);
 
     private TopLevel? _top;
@@ -35,6 +39,12 @@ public sealed class Shell : Panel
     {
         get => GetValue(IsSheetOpenProperty);
         set => SetValue(IsSheetOpenProperty, value);
+    }
+
+    public bool IsMobile
+    {
+        get => _mobile;
+        private set => SetAndRaise(IsMobileProperty, ref _mobile, value);
     }
 
     public double Breakpoint
@@ -85,6 +95,7 @@ public sealed class Shell : Panel
         if (narrow != IsNarrow)
         {
             IsNarrow = narrow;
+            IsMobile = narrow;
             InvalidateMeasure();
             Mark();
         }
@@ -202,6 +213,11 @@ public sealed class ShellItem : StackPanel
 public sealed class ShellModel(bool open)
 {
     public bool Open { get; set; } = open;
+}
+
+public sealed class ShellList(IList<Bulletin> items)
+{
+    public IList<Bulletin> Items { get; } = items;
 }
 
 /// <summary>A library's content area, as Aioros.Cosmo's <c>c:SidebarInset</c>: a content control of its own type, looking like Avalonia's.</summary>

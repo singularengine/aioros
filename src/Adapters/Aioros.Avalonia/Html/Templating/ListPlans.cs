@@ -23,7 +23,7 @@ internal static class ListPlans
             : !LibraryValues.FromLibrary(items.GetType()) && plan.TemplateShown(items, ItemsControl.ItemsSourceProperty) is { } shown && !ConstantBindings.IsLearnedConstant(shown.Parent, shown.Property)
               && LocalBindings.Of(shown.Parent, shown.Property) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path);
 
-    public static void Write(PlanRecorder plan, ItemsControl items, Panel panel, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, Func<IDisposable?, IDisposable?> keep)
+    public static void Write(PlanRecorder plan, ItemsControl items, Panel panel, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, BrowserFlags flags)
     {
         var path = plan.BoundPath(items, ItemsControl.ItemsSourceProperty) ?? Shown(plan, items);
         if (path is null)
@@ -53,19 +53,19 @@ internal static class ListPlans
 
         if (panel.Children.FirstOrDefault() is Control first)
         {
-            Learn(plan, items, path, first, body, listed);
+            Learn(plan, items, path, first, body, listed, flags.Tracing);
             return;
         }
 
         var filled = StandIns.Fill(items) ?? (StandIns.ItemType(plan.PathType(path)) is { } declared ? StandIns.Fill(items, declared) : null);
-        using var standIn = keep(filled);
+        using var standIn = flags.Keep(filled);
         if (filled is null || panel.Children.FirstOrDefault() is not Control learned)
         {
             plan.Fail("an empty list: there is no item to learn the item template from");
             return;
         }
 
-        Learn(plan, items, path, learned, body, listed);
+        Learn(plan, items, path, learned, body, listed, flags.Tracing);
     }
 
     /// <summary>The path of a list its template shows from its templated control's bound list (<c>ItemsSource="{TemplateBinding Items}"</c>), followed.</summary>
@@ -80,7 +80,12 @@ internal static class ListPlans
         return plan.BoundPath(shown.Parent, shown.Property);
     }
 
-    private static void Learn(PlanRecorder plan, ItemsControl items, string path, Control first, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed)
+    /// <summary>
+    /// The item's body, from its first item as the traces saw it, or by position when its look may depend on it and the
+    /// positions differ. A list being traced under a panel's flags is not learned by position: the stand-in lists realize
+    /// its containers again, and the item written after the traces would not be the one they traced (ENGINE-440).
+    /// </summary>
+    private static void Learn(PlanRecorder plan, ItemsControl items, string path, Control first, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, bool tracing)
     {
         if (Hierarchies.Applies(first))
         {
@@ -88,12 +93,14 @@ internal static class ListPlans
             return;
         }
 
-        if (ItemPositions.Matter(items) && ItemPositions.Learn(items, first, body) is { IsEmpty: false } positions)
+        var key = ItemIdentity.Path(items, first.DataContext);
+        var traced = body(first);
+        if (!tracing && ItemPositions.Matter(items) && ItemPositions.Learn(items, first, body) is { IsEmpty: false } positions && !ItemPositions.Same(positions))
         {
-            plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), positions[0]) { Source = SlotSpec.Bound(path), Positions = ItemPositions.Same(positions) ? [] : positions }, ItemIdentity.Path(items, first.DataContext)));
+            plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), positions[0]) { Source = SlotSpec.Bound(path), Positions = positions }, key));
             return;
         }
 
-        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), body(first)) { Source = SlotSpec.Bound(path) }, ItemIdentity.Path(items, first.DataContext)));
+        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), traced) { Source = SlotSpec.Bound(path) }, key));
     }
 }

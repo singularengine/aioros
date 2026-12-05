@@ -29,6 +29,17 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-444")]
+    public async Task ALibraryControlsBoundContentIsASlotAsync()
+    {
+        var body = Themed("""<m:Advisory Title="Reason" Content="{Binding Title}" />""");
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("First"), new Bulletin("Second"));
+
+        Assert.Contains(">Third<", EngineFixture.Body(planned, new Bulletin("Third")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-219")]
     public async Task LibraryPropertiesInListItemsAreSlotsAsync()
     {

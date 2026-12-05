@@ -93,8 +93,8 @@ internal static class LibraryValues
     /// </summary>
     private static ImmutableArray<IPlanNode>? Slotted(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
     {
-        var shown = candidates.Where(property => FromLibrary(property.OwnerType) && TemplateBindings.ShownByTemplate(control, property) && Probe(control, property) is not null).ToList();
-        if (shown.Count == 0 || shown.Count < candidates.Count(property => FromLibrary(property.OwnerType)))
+        var shown = candidates.Where(property => (FromLibrary(property.OwnerType) || property == ContentControl.ContentProperty) && TemplateBindings.ShownByTemplate(control, property) && Probe(control, property) is not null).ToList();
+        if (shown.Count == 0 || shown.Count(property => FromLibrary(property.OwnerType)) < candidates.Count(property => FromLibrary(property.OwnerType)))
         {
             return null;
         }

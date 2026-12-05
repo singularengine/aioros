@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.4] - 2026-12-05
+
 ### Fixed
 
 - A page post whose body is not a form (a scanner's `text/xml` probe, or no content type) is answered 415 instead of throwing `Incorrect Content-Type` out of the page handler and answering 500 ([#52](https://github.com/singularengine/aioros/issues/52)).
@@ -64,7 +66,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.3...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.4...HEAD
+[0.1.0-preview.4]: https://www.nuget.org/packages/Aioros/0.1.0-preview.4
 [0.1.0-preview.3]: https://www.nuget.org/packages/Aioros/0.1.0-preview.3
 [0.1.0-preview.2]: https://www.nuget.org/packages/Aioros/0.1.0-preview.2
 [0.1.0-preview.1]: https://www.nuget.org/packages/Aioros/0.1.0-preview.1

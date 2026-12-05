@@ -41,7 +41,7 @@ Aioros is compatible with Avalonia's XAML, so the same app also runs natively on
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet new install Aioros.Templates@0.1.0-preview.3
+dotnet new install Aioros.Templates@0.1.0-preview.4
 dotnet new aioros -n MyApp
 cd MyApp
 dotnet watch --project MyApp

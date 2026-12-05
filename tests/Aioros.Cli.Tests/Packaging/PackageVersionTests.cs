@@ -10,7 +10,7 @@ public sealed class PackageVersionTests
     {
         foreach (var project in Packable.Select(static relative => Path.Combine(PackagedBuild.Repository, relative)))
         {
-            Assert.Equal("0.1.0-preview.5", await PackagedBuild.PropertyAsync(project, "Version"));
+            Assert.Equal("0.1.0-preview.6", await PackagedBuild.PropertyAsync(project, "Version"));
             Assert.Equal("0.1.0-preview.914.abc", await PackagedBuild.PropertyAsync(project, "Version", "-p:VersionSuffix=preview.914.abc"));
             Assert.Equal("1.2.3", await PackagedBuild.PropertyAsync(project, "Version", "-p:Version=1.2.3"));
         }

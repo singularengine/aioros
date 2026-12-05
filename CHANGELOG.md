@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A control in a bound `TableView`'s cell under a flag with a breakpoint (Aioros.Cosmo's `c|SidebarProvider[IsMobile=True]`) keeps its narrow look, in the plan and in the engine's render, instead of taking its plain one ([#64](https://github.com/singularengine/aioros/issues/64)).
+
 ## [0.1.0-preview.5] - 2026-12-05
 
 ### Fixed

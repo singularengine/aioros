@@ -163,7 +163,7 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **When** the button is clicked
 - **Then** the answer, at the same address, leaves the dialog open
 - **When** the link is clicked
-- **Then** the page for `?f=a` is shown with the dialog closed, as a full load of that address shows it; a dialog the server knows keeps following the answer's markup (OVERLAY-12).
+- **Then** the page for `?f=a` is shown with the dialog closed and gone at once, with no exit transition (its links have no box), as a full load of that address shows it, though the answer replaces only the page and keeps the dialog's element; a dialog the server knows keeps following the answer's markup (OVERLAY-12).
 - **Given** a flagged panel's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar) in the page's layout, opened in the browser, holding a link to another page of the same layout (`/other`)
 - **When** the link is clicked, and the answer replaces only the page, keeping the layout
 - **Then** `/other` is shown with the sheet closed, as a full load of that address shows it.

@@ -115,8 +115,9 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         {
             Message(body, message, entry, changed);
         }
-        catch (PlanMissException)
+        catch (PlanMissException miss)
         {
+            PlanMisses.Record(http, page, "live", miss);
             body.ResetWrittenCount();
             message.ResetWrittenCount();
             var styles = new PageStyles();

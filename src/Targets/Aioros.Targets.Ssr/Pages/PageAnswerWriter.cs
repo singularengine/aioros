@@ -34,8 +34,9 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         {
             await WriteEntryAsync(http, entry, loaded, freshness, whole, rendered);
         }
-        catch (PlanMissException) when (!http.Response.HasStarted)
+        catch (PlanMissException miss) when (!http.Response.HasStarted)
         {
+            PlanMisses.Record(http, page, "page", miss);
             await WriteEntryAsync(http, await handler.RenderedAsync(page, loaded.Models, theme, http.RequestAborted), loaded, freshness with { Store = null }, whole, null);
         }
     }

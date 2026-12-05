@@ -1217,6 +1217,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the page is requested as a document, as the navigation script's dynamics (`X-Aioros-Plan` naming the plan's fingerprint) or by a post whose form the plan describes
 - **Then** the answer is `200` with the document the engine renders for those models only to answer them, without compiling a plan (HTML, also for the dynamics request), the post's fields are bound and its command run by the engine, and the cached plan stays and still answers the next request it can write without the engine, as Next.js answers a static page that meets a dynamic API by rendering it dynamically.
 
+### SSR-445: A request the engine answers because its plan missed is observable
+
+- **Given** a page whose cached plan throws a `PlanMissException` for a request's models (SSR-152), and a host with logging and metrics
+- **When** the page is requested with models its plan writes, then with models it cannot write, then with models it writes again
+- **Then** only the request the engine answers is recorded: a warning `PlanMissed` (category `Aioros.Pages.PlanMisses`) names the route and the plan's reason, and the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter (`PlanMisses.MeterName`, `PlanMisses.CounterName`) is incremented once, tagged with the route (`aioros.route`) and the answer (`aioros.answer`: `page`, `post` or `live`), so a test reads it with a `MeterListener` and a dashboard follows it, as Next.js names a page that bails out of static rendering.
+
 ## Static file
 
 ### SSR-165: Static files win over parameterized pages

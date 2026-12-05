@@ -1,7 +1,11 @@
+using System.Diagnostics.Metrics;
 using System.Text;
 using Aioros.Runtime.Rendering;
+using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
 
@@ -43,6 +47,46 @@ public sealed class PlanMissTests
         Assert.Contains("<p>learned</p>", Site.Body(again), StringComparison.Ordinal);
         Assert.Equal(renders, site.Engine.Renders.Count);
         Assert.Equal(2, site.Engine.Answers);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-445")]
+    public async Task ARequestTheEngineAnswersBecauseItsPlanMissedIsObservableAsync()
+    {
+        var site = new Site(fields: new FakeFields());
+        site.Engine.PlanFor = _ => site.Engine.Renders.Count == 1 ? Learned : Engine;
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var factory = services.GetRequiredService<IMeterFactory>();
+        List<(long Value, Dictionary<string, object?> Tags)> counted = [];
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, listening) =>
+            {
+                if (instrument.Meter.Scope == factory && instrument.Meter.Name == PlanMisses.MeterName && instrument.Name == PlanMisses.CounterName)
+                {
+                    listening.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) => counted.Add((value, tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value))));
+        listener.Start();
+
+        foreach (var title in (string[])["Known", "Other", "Known"])
+        {
+            var http = Site.Http();
+            http.RequestServices = services;
+            await site.Handler.GetAsync(http, Site.Page(() => new Model(title)));
+        }
+
+        var (value, tags) = Assert.Single(counted);
+        Assert.Equal(1, value);
+        Assert.Equal("/inbox", tags[PlanMisses.RouteTag]);
+        Assert.Equal("page", tags[PlanMisses.AnswerTag]);
+        var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses");
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains("/inbox", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("an unknown title", warning.Message, StringComparison.Ordinal);
     }
 
     private static DefaultHttpContext Posted(string body)

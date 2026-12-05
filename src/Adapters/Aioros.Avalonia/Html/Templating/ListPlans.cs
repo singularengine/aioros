@@ -53,7 +53,7 @@ internal static class ListPlans
 
         if (panel.Children.FirstOrDefault() is Control first)
         {
-            Learn(plan, items, path, first, body, listed, flags.Tracing);
+            Learn(plan, items, path, first, body, listed, flags);
             return;
         }
 
@@ -65,7 +65,7 @@ internal static class ListPlans
             return;
         }
 
-        Learn(plan, items, path, learned, body, listed, flags.Tracing);
+        Learn(plan, items, path, learned, body, listed, flags);
     }
 
     /// <summary>The path of a list its template shows from its templated control's bound list (<c>ItemsSource="{TemplateBinding Items}"</c>), followed.</summary>
@@ -81,11 +81,11 @@ internal static class ListPlans
     }
 
     /// <summary>
-    /// The item's body, from its first item as the traces saw it, or by position when its look may depend on it and the
-    /// positions differ. A list being traced under a panel's flags is not learned by position: the stand-in lists realize
-    /// its containers again, and the item written after the traces would not be the one they traced (ENGINE-440).
+    /// The item's body, from its first item, or by position when its look may depend on it and the positions differ. The
+    /// stand-in lists realize the containers again, so under a panel's flags each container is named by its list and
+    /// position, and the traces and the final write meet the same item under the same name (ENGINE-440, ENGINE-441).
     /// </summary>
-    private static void Learn(PlanRecorder plan, ItemsControl items, string path, Control first, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, bool tracing)
+    private static void Learn(PlanRecorder plan, ItemsControl items, string path, Control first, Func<Control, ImmutableArray<IPlanNode>> body, Func<Control, ImmutableArray<IPlanNode>> listed, BrowserFlags flags)
     {
         if (Hierarchies.Applies(first))
         {
@@ -94,8 +94,9 @@ internal static class ListPlans
         }
 
         var key = ItemIdentity.Path(items, first.DataContext);
+        flags.Name(items, first, "i", 0);
         var traced = body(first);
-        if (!tracing && ItemPositions.Matter(items) && ItemPositions.Learn(items, first, body) is { IsEmpty: false } positions && !ItemPositions.Same(positions))
+        if (ItemPositions.Matter(items) && ItemPositions.Learn(items, first, body, flags) is { IsEmpty: false } positions && !ItemPositions.Same(positions))
         {
             plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), positions[0]) { Source = SlotSpec.Bound(path), Positions = positions }, key));
             return;

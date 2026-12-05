@@ -38,15 +38,15 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     private const string None = "display:none;";
     private const string Placeholder = "\u0001";
     private readonly List<Frame> _frames = [];
-    private readonly Dictionary<Control, Dictionary<string, List<string?>>> _looks = [];
-    private readonly Dictionary<Control, Dictionary<string, int>> _early = [];
+    private readonly Dictionary<object, Dictionary<string, List<string?>>> _looks = [];
+    private readonly Dictionary<object, Dictionary<string, int>> _early = [];
     private readonly List<IDisposable> _kept = [];
-    private readonly Dictionary<Control, HashSet<string>> _skipped = [];
-    private readonly Dictionary<Control, HashSet<string>> _hidden = [];
-    private readonly Dictionary<Control, int> _calls = [];
-    private readonly Dictionary<Control, Dictionary<string, object>> _tips = [];
+    private readonly Dictionary<object, HashSet<string>> _skipped = [];
+    private readonly Dictionary<object, HashSet<string>> _hidden = [];
+    private readonly Dictionary<object, int> _calls = [];
+    private readonly Dictionary<object, Dictionary<string, object>> _tips = [];
 
-    private readonly Dictionary<Control, Dictionary<string, bool>> _expanded = [];
+    private readonly Dictionary<object, Dictionary<string, bool>> _expanded = [];
 
     /// <summary>The combination being written: each flag's value relative to its own, each width query's as whether it holds, since a nested container's frame is made again in each trace around it.</summary>
     private string Key => string.Concat(_frames.Select(frame => frame.Query is null || frame.State == Narrowed ? frame.State : (frame.State == Current) == frame.On ? Current : Other));
@@ -223,6 +223,8 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         _calls.Clear();
         _tips.Clear();
         _expanded.Clear();
+        _named.Clear();
+        _lists.Clear();
     }
 
     /// <summary>
@@ -249,7 +251,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         }
 
         var key = Key;
-        Of(_looks, control).TryAdd(key, [.. Enumerable.Repeat<string?>(null, _early.TryGetValue(control, out var early) ? early.GetValueOrDefault(key) : 0)]);
+        Of(_looks, control).TryAdd(key, [.. Enumerable.Repeat<string?>(null, _early.TryGetValue(Id(control), out var early) ? early.GetValueOrDefault(key) : 0)]);
         if (!key.Contains(Narrowed, StringComparison.Ordinal) && ToolTip.GetTip(control) is { } tip)
         {
             Of(_tips, control)[key] = tip;
@@ -270,25 +272,25 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         {
             var key = Key;
             Of(_skipped, control).Add(key);
-            if (_looks.TryGetValue(control, out var keyed) && keyed.TryGetValue(key, out var looks))
+            if (_looks.TryGetValue(Id(control), out var keyed) && keyed.TryGetValue(key, out var looks))
             {
                 looks.Add(null);
             }
             else
             {
-                Of(_early, control)[key] = (_early.TryGetValue(control, out var early) ? early.GetValueOrDefault(key) : 0) + 1;
+                Of(_early, control)[key] = (_early.TryGetValue(Id(control), out var early) ? early.GetValueOrDefault(key) : 0) + 1;
             }
         }
         else if (Final)
         {
-            _calls[control] = _calls.GetValueOrDefault(control) + 1;
+            _calls[Id(control)] = _calls.GetValueOrDefault(Id(control)) + 1;
         }
     }
 
     /// <summary>Whether a control hidden in its panels' values is shown in another, so it is written hidden.</summary>
     public bool ShownInOther(Control control)
     {
-        if (!Final || control.IsVisible || !_looks.ContainsKey(control))
+        if (!Final || control.IsVisible || !_looks.ContainsKey(Id(control)))
         {
             return false;
         }
@@ -316,7 +318,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
 
         if (Tracing)
         {
-            if (_looks.TryGetValue(control, out var keyed) && keyed.TryGetValue(Key, out var looks))
+            if (_looks.TryGetValue(Id(control), out var keyed) && keyed.TryGetValue(Key, out var looks))
             {
                 looks.Add(css);
             }
@@ -324,8 +326,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
             return context.Sheet.Class(classes, style);
         }
 
-        var call = _calls.GetValueOrDefault(control);
-        _calls[control] = call + 1;
+        var id = Id(control);
+        var call = _calls.GetValueOrDefault(id);
+        _calls[id] = call + 1;
         var (table, mine) = Table(control, css, call);
         if (table.Values.All(look => look is null || look == mine))
         {
@@ -345,7 +348,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     /// </summary>
     private (Dictionary<string, string?> Table, string Mine) Table(Control control, string css, int call)
     {
-        var hidden = control.GetVisualAncestors().OfType<Control>().Where(_hidden.ContainsKey).SelectMany(ancestor => _hidden[ancestor]).ToList();
+        var hidden = control.GetVisualAncestors().OfType<Control>().Select(Id).Where(_hidden.ContainsKey).SelectMany(ancestor => _hidden[ancestor]).ToList();
         var current = Key;
         var table = new Dictionary<string, string?>();
         var ignored = new HashSet<string>();
@@ -393,7 +396,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
 
     private string? Traced(Control control, string key, int call) => Recorded(control, key, call) ?? (Skipped(control, key) ? Hide(control, key) : null);
 
-    private string Mine(Control control, string key, string css) => _hidden.TryGetValue(control, out var keys) && keys.Contains(key) ? None : css;
+    private string Mine(Control control, string key, string css) => _hidden.TryGetValue(Id(control), out var keys) && keys.Contains(key) ? None : css;
 
     private Frame? Writing(Control control) => Final && _frames[^1].Flag is not null && ReferenceEquals(_frames[^1].Panel, control) ? _frames[^1] : null;
 
@@ -466,9 +469,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     }
 
     private string? Recorded(Control control, string key, int call) =>
-        _looks.TryGetValue(control, out var keyed) && keyed.TryGetValue(key, out var looks) && call < looks.Count ? looks[call] : null;
+        _looks.TryGetValue(Id(control), out var keyed) && keyed.TryGetValue(key, out var looks) && call < looks.Count ? looks[call] : null;
 
-    private bool Skipped(Control control, string key) => _skipped.TryGetValue(control, out var keys) && keys.Contains(key);
+    private bool Skipped(Control control, string key) => _skipped.TryGetValue(Id(control), out var keys) && keys.Contains(key);
 
     private string Hide(Control control, string key)
     {
@@ -476,10 +479,10 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         return None;
     }
 
-    private static TValue Of<TValue>(Dictionary<Control, TValue> map, Control control)
+    private TValue Of<TValue>(Dictionary<object, TValue> map, Control control)
         where TValue : class, new()
     {
-        ref var value = ref CollectionsMarshal.GetValueRefOrAddDefault(map, control, out _);
+        ref var value = ref CollectionsMarshal.GetValueRefOrAddDefault(map, Id(control), out _);
         return value ??= new();
     }
 

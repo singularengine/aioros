@@ -1800,3 +1800,9 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a container with a `ContainerQuery` (`max-width:520`) hiding `TextBlock.older`, holding a list whose items are texts with `Classes.older` bound to their item (some items older, some not), and a `:nth-child` style in scope (as Aioros.Cosmo's theme has), so the plan learns the items from stand-in lists built again for each write
 - **When** the page is compiled and rendered for models whose older items differ
 - **Then** the plan is reusable and writes what Avalonia renders for each model: an older text takes the look that hides it under the query and a newer one its plain look, though the stand-in lists build new texts for each write (ENGINE-440).
+
+### ENGINE-441: A list item a :nth-child style changes keeps its breakpoint look in the plan
+
+- **Given** a container with a `ContainerQuery` (`max-width:520`) hiding `TextBlock.older`, holding a list whose items are texts with `Classes.older` bound to their item, and a style `ContentPresenter:nth-child(1) TextBlock` that makes the first item's text bold, so the item's body differs by position
+- **When** the page is compiled and rendered for models whose older items differ
+- **Then** the plan is reusable and writes what Avalonia renders for each model: the first text is bold, and an older text in any position takes the look that hides it under the query, since the traces learn the item at each position from stand-in lists, named by their list and position, as the final write does.

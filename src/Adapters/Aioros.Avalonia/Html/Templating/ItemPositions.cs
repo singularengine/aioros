@@ -18,7 +18,7 @@ internal static class ItemPositions
     public static bool Matter(ItemsControl items) => LibraryValues.FromLibrary(items.GetType()) || CountsChildren(items);
 
     /// <summary>The bodies by position (first, middle, last, only), or empty when the item cannot be learned so.</summary>
-    public static ImmutableArray<ImmutableArray<IPlanNode>> Learn(ItemsControl items, Control first, Func<Control, ImmutableArray<IPlanNode>> body)
+    public static ImmutableArray<ImmutableArray<IPlanNode>> Learn(ItemsControl items, Control first, Func<Control, ImmutableArray<IPlanNode>> body, BrowserFlags flags)
     {
         var item = items.ItemFromContainer(first) ?? first.DataContext;
         if (item is null)
@@ -26,8 +26,8 @@ internal static class ItemPositions
             return [];
         }
 
-        var three = Bodies(items, [item, item, item], body);
-        var only = Bodies(items, [item], body);
+        var three = Bodies(items, [item, item, item], body, flags, "t");
+        var only = Bodies(items, [item], body, flags, "o");
         Hosting.Realization.Realize(items);
         TopLevel.GetTopLevel(items)?.UpdateLayout();
         if (three.Length != 3 || only.Length != 1)
@@ -86,10 +86,14 @@ internal static class ItemPositions
         return [.. Enumerable.Range(0, items.ItemCount).Select(items.ContainerFromIndex).OfType<Control>().Select(read)];
     }
 
-    private static ImmutableArray<ImmutableArray<IPlanNode>> Bodies(ItemsControl items, object?[] list, Func<Control, ImmutableArray<IPlanNode>> body)
+    private static ImmutableArray<ImmutableArray<IPlanNode>> Bodies(ItemsControl items, object?[] list, Func<Control, ImmutableArray<IPlanNode>> body, BrowserFlags flags, string name)
     {
         using var lease = StandIns.Fill(items, list);
-        return items.ItemsPanelRoot is { } panel ? [.. panel.Children.Select(body)] : [];
+        return items.ItemsPanelRoot is { } panel ? [.. panel.Children.Select((container, index) =>
+        {
+            flags.Name(items, container, name, index);
+            return body(container);
+        })] : [];
     }
 
     public static bool CountsChildren(Control control)

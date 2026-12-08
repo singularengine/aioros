@@ -58,10 +58,10 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Styles, themes and resources | 11 | 0 | 0 | 10 | 1 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
-| Transitions and animations | 62 | 0 | 0 | 22 | 40 | 0 |
+| Transitions and animations | 62 | 0 | 0 | 49 | 13 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 24 | 12 | 0 | 2 | 10 | 0 |
-| **Total** | **485** | **55** | **7** | **259** | **108** | **56** |
+| **Total** | **485** | **55** | **7** | **286** | **81** | **56** |
 
 ## Controls (`control`)
 
@@ -529,39 +529,39 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.CornerRadiusTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.CrossFade` | unmeasured | CSS enter animation | NAVIGATION-12 |
 | `Avalonia.Animation.DoubleTransition` | unmeasured | Opacity, width and height | MOTION-03 |
-| `Avalonia.Animation.Easings.BackEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.BackEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.BackEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.BounceEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.BounceEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.BounceEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.CircularEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.CircularEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.CircularEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
+| `Avalonia.Animation.Easings.BackEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.BackEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.BackEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.BounceEaseIn` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.BounceEaseInOut` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.BounceEaseOut` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.CircularEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.CircularEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.CircularEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
 | `Avalonia.Animation.Easings.CubicEaseIn` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
 | `Avalonia.Animation.Easings.CubicEaseInOut` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
 | `Avalonia.Animation.Easings.CubicEaseOut` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
-| `Avalonia.Animation.Easings.ElasticEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.ElasticEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.ElasticEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.ExponentialEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.ExponentialEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.ExponentialEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
+| `Avalonia.Animation.Easings.ElasticEaseIn` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.ElasticEaseInOut` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.ElasticEaseOut` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
+| `Avalonia.Animation.Easings.ExponentialEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.ExponentialEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.ExponentialEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
 | `Avalonia.Animation.Easings.LinearEasing` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
-| `Avalonia.Animation.Easings.QuadraticEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuadraticEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
+| `Avalonia.Animation.Easings.QuadraticEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuadraticEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
 | `Avalonia.Animation.Easings.QuadraticEaseOut` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
-| `Avalonia.Animation.Easings.QuarticEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuarticEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuarticEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuinticEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuinticEaseInOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.QuinticEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.SineEaseIn` | not supported | Written as CSS `ease`, an approximation |  |
+| `Avalonia.Animation.Easings.QuarticEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuarticEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuarticEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuinticEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuinticEaseInOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.QuinticEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.SineEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
 | `Avalonia.Animation.Easings.SineEaseInOut` | unmeasured | The same cubic Bezier curve in CSS | MOTION-01, MOTION-03 |
-| `Avalonia.Animation.Easings.SineEaseOut` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.SplineEasing` | not supported | Written as CSS `ease`, an approximation |  |
-| `Avalonia.Animation.Easings.SpringEasing` | not supported | Written as CSS `ease`, an approximation |  |
+| `Avalonia.Animation.Easings.SineEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
+| `Avalonia.Animation.Easings.SplineEasing` | unmeasured | The same cubic Bezier curve in CSS, from its control points | MOTION-06 |
+| `Avalonia.Animation.Easings.SpringEasing` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
 | `Avalonia.Animation.EffectTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.FloatTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.IntegerTransition` | not supported | Not written as a CSS transition |  |

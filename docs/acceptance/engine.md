@@ -1441,13 +1441,22 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a library's overlay marked `a:Web.Modal` whose open property is bound two way to a model path
 - **When** its page is planned
-- **Then** the open state's hidden input `_m{n}` (ENGINE-303), written in its dialog, records a state node at its index with that path, so a post carrying it (Aioros.Cosmo's dashboard-01 posts its row viewer's open state with every post) is answered by the plan with the bytes the engine writes; an overlay whose open property is not bound records none.
+- **Then** the open state's hidden input `_m{n}` (ENGINE-303), written in its dialog, records a state node at its index with that path, so a post carrying it (Aioros.Cosmo's dashboard-01 posts its row viewer's open state with every post) is answered by the plan with the bytes the engine writes; an overlay whose open property is not bound records no state node with a path, only the browser's own (ENGINE-445).
 
 ### ENGINE-303: An overlays open state is its own field
 
 - **Given** a library's overlay (`a:Web.Modal`) beside a library control with a travelling state
 - **When** their page is rendered and posted
 - **Then** the overlay's open state is written and restored as `_m{n}` (its dialog's `data-aioros-modal`, its hidden input, the plan's state node) and the control's as `_s{n}`, one numbering for both, so a post opens the overlay from `_m{n}` as it did from `_s{n}`: the browser changes an overlay's open state itself and only a library's travelling state is sealed (decision "Sealed control state").
+
+### ENGINE-445: An unbound overlays open state posted as written leaves the post to the plan
+
+- **Given** a library's overlay marked `a:Web.Modal` whose open property is not bound, so the browser alone opens it (Aioros.Cosmo's `c:Drawer` with a `Trigger`, DRAWER-07), beside a text box bound two way and a button
+- **When** its page is planned and a post carries the overlay's `_m{n}` as the page wrote it (`False`, closed) with the text box's value
+- **Then**
+  - The plan records the overlay's open state as the browser's alone, with the value it wrote (`new StateNode(n, new SlotSpec("browser", null, "False"))`), so it describes the post, binds the text box with nothing to restore and writes the page the engine writes for it, but that it leaves the dialog's state to the browser, as the page's first render does (no `data-aioros-known`, OVERLAY-20): the browser posted it closed and keeps it as it is.
+  - A post carrying the overlay open (`True`), which may hold the overlay's fields, is not described by the plan and the engine answers it, restoring the overlay open (SSR-263).
+  - Found in a list page whose closed filters drawer sent every post to the engine ([#77](https://github.com/singularengine/aioros/issues/77)).
 
 ## Deferred engine
 

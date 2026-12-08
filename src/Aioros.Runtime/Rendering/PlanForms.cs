@@ -216,7 +216,9 @@ public static class PlanForms
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(resolver);
         var fields = Fields(plan, models);
-        var states = form.Keys.Where(IsState).Where(name => PlanStates.StateOf(fields, name) is not { } state || resolver.Binding(state.Field) is null).ToList();
+        var states = form.Where(static posted => IsState(posted.Key))
+            .Where(posted => PlanStates.StateOf(fields, posted.Key) is not { } state || !PlanStates.Restores(state, posted.Value) || (state.Field.Kind != PlanStates.BrowserKind && resolver.Binding(state.Field) is null))
+            .Select(static posted => posted.Key).ToList();
         var undescribed = fields.Fields.Where(static field => field.Field is null && !field.Button).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
@@ -229,14 +231,14 @@ public static class PlanForms
 
     /// <summary>
     /// Whether the plan's render writes what the engine's would after this post: it holds a state node for every travelling
-    /// state the post carries and a description of every field, and the post carries no kept field, whose value only the engine shows.
+    /// state the post carries, a state of the browser's own posted as the page wrote it, and a description of every field, and the post carries no kept field, whose value only the engine shows.
     /// </summary>
     public static bool DescribesStates(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form)
     {
         ArgumentNullException.ThrowIfNull(form);
         var fields = Fields(plan, models);
         return fields.Described && !Shows(fields, form)
-            && form.Keys.Where(IsState).All(name => PlanStates.StateOf(fields, name) is not null);
+            && form.Where(static posted => IsState(posted.Key)).All(posted => PlanStates.StateOf(fields, posted.Key) is { } state && PlanStates.Restores(state, posted.Value));
     }
 
     /// <summary>

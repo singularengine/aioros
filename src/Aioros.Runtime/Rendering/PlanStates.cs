@@ -7,6 +7,23 @@ namespace Aioros.Runtime.Rendering;
 public static class PlanStates
 {
     /// <summary>
+    /// The kind of a state node the browser alone changes (an overlay's open state whose property is not bound, which its
+    /// trigger opens in the browser): its argument is the value the page wrote, and a post carrying that value has nothing
+    /// to restore.
+    /// </summary>
+    public const string BrowserKind = "browser";
+
+    /// <summary>
+    /// Whether the plan restores this posted value of a state: a state of the browser's own posted as the page wrote it
+    /// asks for nothing; another value of it stands for a state the plan cannot write, which the engine restores.
+    /// </summary>
+    public static bool Restores(PlannedState state, string value)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Field.Kind != BrowserKind || string.Equals(state.Field.Argument, value, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Writes each travelling state the post carries into the models through the binding its state node records, before
     /// the post's fields are found and bound, as the engine restores the states into its controls; whether every posted
     /// state had a node the resolver binds, nothing being written otherwise; what puts the states back, or nothing when they cannot be restored.
@@ -21,7 +38,17 @@ public static class PlanStates
                 continue;
             }
 
-            if (StateOf(log, name) is not { } state || resolver.Binding(state.Field) is not { } binding)
+            if (StateOf(log, name) is not { } state || !Restores(state, value))
+            {
+                return null;
+            }
+
+            if (state.Field.Kind == BrowserKind)
+            {
+                continue;
+            }
+
+            if (resolver.Binding(state.Field) is not { } binding)
             {
                 return null;
             }

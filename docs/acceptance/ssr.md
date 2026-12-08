@@ -1707,6 +1707,18 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the post's command leaves no prompt open
 - **Then** the engine returns its status with no page (it does not write the page a second time; the plan answers), and when the command opens a prompt, it writes the page with the prompt as before, since only its render shows the prompt.
 
+### ENGINE-446: A post whose command navigates is not written by the engine
+
+- **Given** a page the engine posts to, with or without `planAnswers`, told how to see that a post leaves the page (its command asked for another page)
+- **When** the engine runs a post whose command asks for another page
+- **Then** the command runs and the engine returns its status with no page, even when its command left a prompt open, since the answer is a redirect; a post whose command does not ask for another page is written as before (ENGINE-309).
+
+### SSR-447: A post the engine answers is not rendered once its command navigated
+
+- **Given** a page whose posts the engine answers (here a state its plan does not record) and a command, run by the engine, that asks the page's navigator for another page
+- **When** the post is answered
+- **Then** the engine is told that the post leaves once its command asked for another page, and the answer is `303 See Other` to that address with no page rendered for it, by the engine or by the plan: a search that only navigates no longer pays for the whole page's render on the engine's thread ([#77](https://github.com/singularengine/aioros/issues/77)).
+
 ## Form busy script
 
 ### SSR-243: A form stays busy until its queued changes are answered
@@ -1866,7 +1878,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-263: A state the plan does not record goes to the engine
 
-- **Given** a page whose cached plan records no state node for a posted index (a travelling property set locally, an overlay's open state not bound), or records one the resolver cannot bind
+- **Given** a page whose cached plan records no state node for a posted index (a travelling property set locally, an overlay's open state not bound and posted otherwise than the page wrote it, ENGINE-445), or records one the resolver cannot bind
 - **When** a post carries that `_s{n}`
 - **Then** the plan binds nothing and the engine answers the post, as before.
 

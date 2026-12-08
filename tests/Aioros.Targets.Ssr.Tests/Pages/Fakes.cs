@@ -48,6 +48,9 @@ internal sealed class FakeEngine : IPageEngine
     /// <summary>Whether the last post left its answer to the page's plan.</summary>
     public bool? PlanAnswered { get; private set; }
 
+    /// <summary>Whether the last post was told, once its command ran, that it leaves the page, so no page is written for it.</summary>
+    public bool? Left { get; private set; }
+
     /// <summary>Whether the engine runs Avalonia in the process, so posts pressing a button go through it.</summary>
     public bool OwnsCommands { get; set; }
 
@@ -103,6 +106,13 @@ internal sealed class FakeEngine : IPageEngine
         PlanAnswered = planAnswers;
         var outcome = await PostAsync(page, models, form, files, theme, cancellationToken);
         return planAnswers && Outcome is null ? outcome with { Page = null } : outcome;
+    }
+
+    public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken)
+    {
+        var outcome = await PostAsync(page, models, form, files, theme, planAnswers, cancellationToken);
+        Left = leaves();
+        return Left.Value && Outcome is null ? outcome with { Page = null } : outcome;
     }
 }
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Aioros.Avalonia.Html;
 using Aioros.Avalonia.Html.Writers;
+using Aioros.Markup;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -11,7 +12,8 @@ namespace Aioros.Avalonia.Forms;
 /// What a window showed before a post's commands ran, to tell what they left for the user: a prompt over the page (a
 /// control added to a panel of the page that is not an items panel, as an overlay dialog host adds its dialog and its
 /// mask), which a command still pending waits on, and the notices of the post's last step (a content control added to a
-/// panel outside the page, as a window notification manager adds its cards to the adorner layer).
+/// panel outside the page, as a window notification manager adds its cards to the adorner layer, and not a part of a
+/// marked dialog, which the page writes in its own <c>&lt;dialog&gt;</c> wherever the library shows it).
 /// </summary>
 internal sealed class Prompts
 {
@@ -100,9 +102,13 @@ internal sealed class Prompts
         }
 
         var shown = _window.GetVisualDescendants().OfType<ContentControl>()
-            .Where(control => !since.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } && !ReferenceEquals(control, page) && !page.IsVisualAncestorOf(control))
+            .Where(control => !since.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } && !ReferenceEquals(control, page) && !page.IsVisualAncestorOf(control) && !Marked(control))
             .ToList();
         var set = shown.ToHashSet();
         return shown.Where(control => !control.GetVisualAncestors().Any(ancestor => ancestor is ContentControl outer && set.Contains(outer)));
     }
+
+    /// <summary>Whether a control is a marked dialog's part or inside one (<c>a:Web.ModalOf</c>), which the page writes in its own <c>&lt;dialog&gt;</c>.</summary>
+    private static bool Marked(Control control) =>
+        control.GetSelfAndVisualAncestors().OfType<Control>().Any(static part => Web.GetModalOf(part) is not null);
 }

@@ -149,6 +149,10 @@ public sealed class ModalTests(EngineFixture fixture)
         var refused = await fixture.PostAsync(Page, stale, ("_m0", "Sideways"), ("_btn", save));
         var changed = new Editing();
         await fixture.PostAsync(Page, changed, ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
+        var layered = Page.Replace("<m:MarkedModal x:Name=\"edit\"", "<m:MarkedModal x:Name=\"edit\" InOverlay=\"True\"", StringComparison.Ordinal);
+        var opening = new Editing();
+        var opened = await fixture.PostAsync(layered, opening, ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
+        var openedHtml = EngineFixture.Body(opened.Page!, opening);
 
         Assert.Equal((PostStatus.Rendered, 1, false, "Grace"), (saved.Status, browser.Saved, browser.Open, browser.Name));
         Assert.DoesNotContain(" open ", Regex.Match(EngineFixture.Body(saved.Page!, browser), "<dialog [^>]*>").Value, StringComparison.Ordinal);
@@ -158,6 +162,10 @@ public sealed class ModalTests(EngineFixture fixture)
         Assert.Equal((PostStatus.Rendered, 1, false), (again.Status, after.Saved, after.Open));
         Assert.Equal((PostStatus.Conflict, 0), (refused.Status, stale.Saved));
         Assert.True(changed.Open);
+        Assert.True(opening.Open);
+        Assert.Matches("<dialog id=\"dlg1\"[^>]* open ", openedHtml);
+        Assert.Single(Regex.Matches(openedHtml, "Edit profile"));
+        Assert.DoesNotContain("class=\"notice", openedHtml, StringComparison.Ordinal);
     }
 
     [Fact]

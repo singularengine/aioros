@@ -209,6 +209,54 @@ public sealed class ChangePostTests
         Assert.All(posted, static body => Assert.Contains("_chg=2", body, StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-302")]
+    public async Task APostOnItsWayIsNotAnUnsavedChangeAsync()
+    {
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [
+            new LiteralNode("<h1>"), new ValueNode(scope => ((Model)scope!).Title), new LiteralNode("</h1><button type=\"submit\" name=\"_btn\" value=\"0|\" id=\"go\">Go</button><a href=\"/away\" id=\"away\">Away</a>"),
+        ], []);
+        var gate = new TaskCompletionSource();
+        var calls = 0;
+        site.Engine.Command = async models =>
+        {
+            var call = Interlocked.Increment(ref calls);
+            if (call == 1)
+            {
+                await gate.Task;
+            }
+
+            ((Model)models[0]!).Title = call switch { 1 => "Late", 2 => "Second", _ => "Third" };
+        };
+        await using var app = await StartAsync(site, [new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => new Model("Inbox"), []), new PageDefinition("/away", "Pages/away/Page.axaml", _ => new Model("Away"), [])]);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await browser.NewPageAsync();
+        var asked = 0;
+        page.Dialog += (_, _) => asked++;
+
+        await page.GotoAsync(AddressOf(app) + "/inbox");
+        await page.WaitForFunctionAsync("() => !!window.aioros");
+        var pending = page.WaitForRequestAsync(static request => request.Method == "POST");
+        await page.ClickAsync("#go");
+        await pending;
+        await page.ClickAsync("#away");
+        await page.WaitForFunctionAsync("() => location.pathname === '/away' && document.querySelector('h1').textContent === 'Away'");
+        await page.EvaluateAsync("() => { window.seen = []; new MutationObserver(() => window.seen.push(document.querySelector('h1')?.textContent ?? '')).observe(document.body, { subtree: true, childList: true, characterData: true }); }");
+        await PostAfterAsync(page, () => page.ClickAsync("#go"));
+        await page.WaitForFunctionAsync("() => document.querySelector('h1').textContent === 'Second'");
+        var late = page.WaitForRequestFinishedAsync(new() { Predicate = static request => request.Method == "POST" });
+        gate.SetResult();
+        await late;
+        await PostAfterAsync(page, () => page.ClickAsync("#go"));
+        await page.WaitForFunctionAsync("() => document.querySelector('h1').textContent === 'Third'");
+
+        Assert.Equal(0, asked);
+        Assert.EndsWith("/away", page.Url, StringComparison.Ordinal);
+        Assert.DoesNotContain("Late", await page.EvaluateAsync<string[]>("() => window.seen"));
+    }
+
     private static async Task<WebApplication> StartAsync(Site site, IReadOnlyList<PageDefinition> pages)
     {
         var builder = WebApplication.CreateBuilder();

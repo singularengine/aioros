@@ -1997,8 +1997,8 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 ### SSR-302: A post on its way is not an unsaved change
 
 - **Given** a page in the browser with no field edited whose post is still waiting for its answer (a button with no command answered by the engine)
-- **When** the visitor follows a link of the page
-- **Then** the page is left without asking: a post on its way is not an unsaved change (it reached the server); a field edited and not yet posted, or a post kept for when the network is back, still asks (SSR-293, SSR-277).
+- **When** the visitor follows a link of the page to another page, and that post's answer lands later
+- **Then** the page is left without asking: a post on its way is not an unsaved change (it reached the server); a field edited and not yet posted, or a post kept for when the network is back, still asks (SSR-293, SSR-277). The post is left behind: its answer, when it lands, is not applied, so the link's page stays shown at its address, and a press on that page is posted at once rather than ignored as if the post left behind were still pending (SSR-298; found in [#80](https://github.com/singularengine/aioros/issues/80)).
 
 ### SSR-303: Links to their own page fragment are the browsers
 

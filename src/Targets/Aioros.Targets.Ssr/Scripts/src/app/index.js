@@ -368,7 +368,7 @@ const dismissPrompt = v => {
   if (!form || posting) return;
   const data = new FormData(form);
   data.set("_dismiss", v);
-  send(form, data).then(r => r && !failed(r) && applyAnswer(r)).then(loadModules);
+  send(form, data).then(r => r && !r.left && !failed(r) && applyAnswer(r)).then(loadModules);
 };
 document.addEventListener("cancel", e => {
   if (isPromptEvent(e)) {
@@ -434,6 +434,7 @@ document.addEventListener("click", e => {
   const th = u.pathname.startsWith("/theme/");
   if (th || u.href !== location.href) {
     if (!th && hasUnsavedChanges() && !confirm("Leave this page? Changes you made may not be saved.")) return;
+    th || leave();
     go(u.href, !th, th, th);
   }
 });
@@ -484,7 +485,14 @@ document.addEventListener("keydown", e => {
   xs[Math.max(0, Math.min(i + d, xs.length - 1))]?.focus();
 });
 let posting = false,
+  heldPress = null,
+  epoch = 0;
+const leave = () => {
+  epoch++;
+  posting = false;
+  queueRunning = 0;
   heldPress = null;
+};
 const slotsMeta = () => document.querySelector("meta[name=aioros-slots]");
 function setSlotsKey(v) {
   const o = slotsMeta();
@@ -504,6 +512,7 @@ function setSlotsKey(v) {
 async function send(form, data) {
   typedInPost.clear();
   posting = true;
+  const e = epoch;
   form.setAttribute("aria-busy", "true");
   let r = null;
   const h = navigationHeaders(),
@@ -532,10 +541,13 @@ async function send(form, data) {
       fault: x.headers.has("X-Aioros-Fault"),
       text: await x.text()
     };
-    reportFault(r);
+    if (e === epoch) reportFault(r);
   } catch (x) {
-    console.error(x);
+    e === epoch && console.error(x);
   }
+  if (e !== epoch) return {
+    left: 1
+  };
   posting = false;
   return r;
 }
@@ -601,6 +613,7 @@ document.addEventListener("submit", async e => {
   if (nr) data.set("_prompt", nr.dataset.replay);
   if (s && s.name[0] === "f" && s.hasAttribute("data-change")) data.set("_chg", s.name.slice(1));
   const r = await send(form, data);
+  if (r && r.left) return;
   if (!r) {
     markSync(form, "unsaved");
     markBusy(form);
@@ -698,6 +711,7 @@ async function postPendingFields() {
       data = new FormData(form);
     data.set("_chg", n.slice(1));
     const r = await send(form, data);
+    if (r && r.left) return;
     if (!r) {
       pendingFields.includes(n) || pendingFields.unshift(n);
       markSync(form, "offline");
@@ -896,6 +910,7 @@ async function dropDragged(drag) {
   bs.forEach(x => x.setAttribute("aria-busy", "true"));
   data.set("_btn", b.getAttribute("data-drop") + "|" + itemRows(h).indexOf(drag.el) + "|" + drag.it.getAttribute("data-drag"));
   const r = await send(form, data);
+  if (r && r.left) return;
   bs.forEach(x => x.removeAttribute("aria-busy"));
   if (failed(r)) {
     putBack(drag);
@@ -1023,6 +1038,7 @@ addEventListener("popstate", () => {
   if (pageAddress() === shownAddress) return;
   shownAddress = pageAddress();
   pendingFields.length = 0;
+  leave();
   go(location.href, false);
 });
 addEventListener("pagehide", () => {

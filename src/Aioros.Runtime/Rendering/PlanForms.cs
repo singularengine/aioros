@@ -108,10 +108,16 @@ public sealed class FieldLog
     public bool Described => _fields.TrueForAll(planned => planned.Field is not null || planned.Button);
 
     /// <summary>
-    /// The names of local inputs that another input took once the post's values settled the page (an input hidden before
-    /// them shifted the names after it), which bind nothing, since the browser posted them for another input.
+    /// The names of the local inputs the browser did not show, written once the post's values settled the page (an input
+    /// another shows takes a name the browser gave another input), which bind nothing, since the browser posted no value for them.
     /// </summary>
     internal ImmutableHashSet<string> Moved { get; set; } = [];
+
+    /// <summary>
+    /// The names the browser gave the local inputs that hold another name once the post's values settled the page, by the
+    /// name each now has: each binds the value posted under the name it was written with, as the engine binds it.
+    /// </summary>
+    internal ImmutableDictionary<string, string> Renamed { get; set; } = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>The travelling states recorded, by their index (<c>_s{n}</c>).</summary>
     public IReadOnlyList<PlannedState> States => _states;
@@ -249,7 +255,8 @@ public static class PlanForms
 
         try
         {
-            Bind(SettledFields.Posted(SettledFields.Of(plan, models, form, resolver), resolver), target, form, static _ => true);
+            var settled = SettledFields.Of(plan, models, form, resolver);
+            Bind(SettledFields.Posted(settled, resolver), target, SettledFields.Form(settled, form), static _ => true);
             return true;
         }
         catch (PlanMissException)
@@ -458,6 +465,7 @@ public static class PlanForms
         }
 
         var fields = SettledFields.Of(plan, models, form, resolver);
+        form = SettledFields.Form(fields, form);
         if (!fields.Described || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;

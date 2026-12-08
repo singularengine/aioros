@@ -48,7 +48,7 @@ Search and sharing metadata (`src/Targets/Aioros.Targets.Ssr` and the adapter's 
 
 - **Given** a container with `a:Web.Tag` set to `nav`, `header`, `footer`, `section`, `article`, `aside` or `main`
 - **When** it is rendered
-- **Then** it is written with that element; and the content of a layout's outlet is written inside `<main>` unless the page already has one.
+- **Then** it is written with that element; and the content of a layout's outlet is written inside `<main>` unless the page already has one, by `a:Web.Tag="main"` or by its landmark (`AutomationProperties.LandmarkType="Main"`, as Aioros.Cosmo's `SidebarInset` around a nested layout's outlet), so a nested layout whose navigation sits beside its main region writes one `<main>`, after the navigation (found in [#82](https://github.com/singularengine/aioros/issues/82)).
 
 ### SEO-06: Items are announced as lists
 

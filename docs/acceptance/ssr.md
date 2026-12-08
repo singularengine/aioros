@@ -360,6 +360,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the navigation script goes from one to the other
 - **Then** it sends its layout signature, receives the page alone, replaces only the page inside the layout (the layout's elements stay untouched), updates the title, the URL and the page's metadata, and marks the link to the new page as current.
 
+### SSR-446: Links exact on their query are marked again after a navigation
+
+- **Given** a layout with RENDERING-32's filter links marked `a:Web.ExactQuery` and the page under it
+- **When** the navigation script goes from `/items?q=abc` to `/items?plan=Trial&q=abc` by the `Trial` link, keeping the layout
+- **Then** `Trial` is marked `aria-current="page"` and `All plans` no longer is, as the server marks them on a full load.
+
 ### SSR-33: Commands navigate without reloading the page
 
 - **Given** a page whose command navigates with `INavigator`

@@ -40,7 +40,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "write" => Written(element),
         "cur" => (element.TryGetProperty("h", out var href)
             ? new CurrentNode(href.GetString())
-            : new CurrentNode(null, resolver.Getter(Spec(element, "s")!)) { Source = Spec(element, "s") }) with { Exact = element.TryGetProperty("x", out _) },
+            : new CurrentNode(null, resolver.Getter(Spec(element, "s")!)) { Source = Spec(element, "s") }) with { Exact = element.TryGetProperty("x", out _), ExactQuery = element.TryGetProperty("xq", out _) },
         "if" => new ConditionNode(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b"))) { Source = Spec(element, "s") },
         "type" => new TypeSwitchNode([.. element.GetProperty("c").EnumerateArray().Select(item =>
             new TypeCase(resolver.TypeOf(item.GetProperty("n").GetString()!), Nodes(item.GetProperty("b"))))]),

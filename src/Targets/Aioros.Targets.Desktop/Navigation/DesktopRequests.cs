@@ -51,7 +51,7 @@ internal static class DesktopRequests
 
         foreach (var link in root.GetLogicalDescendants().OfType<Control>().Prepend(root).Where(control => Web.GetHref(control) is not null))
         {
-            ((IPseudoClasses)link.Classes).Set(":current", Runtime.Rendering.CurrentNode.IsCurrent(route, Web.GetHref(link), Web.GetExact(link)));
+            ((IPseudoClasses)link.Classes).Set(":current", Runtime.Rendering.CurrentNode.IsCurrent(route, Web.GetHref(link), Web.GetExact(link), Web.GetExactQuery(link)));
         }
     }
 

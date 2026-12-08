@@ -106,6 +106,16 @@ Render plans and their UTF-8 writer (`src/Aioros.Runtime/Rendering`). A plan is 
 
 ## View node
 
+### RENDERING-32: A link exact on its query is current only on its own parameters
+
+- **Given** a filter bar of links marked `a:Web.ExactQuery` (`All plans` to `/items?q=abc`, `Trial` to `/items?plan=Trial&q=abc`, and `Everything` to `/items`), and the same links unmarked
+- **When** the plan, and the plan read back from the plans file, are rendered for `/items?plan=Trial&q=abc`, `/items?q=abc` and `/items`
+- **Then**
+  - A marked link is current only when the request carries each of its parameters and no other: on `/items?plan=Trial&q=abc` only `Trial`, on `/items?q=abc` only `All plans`, on `/items` only `Everything`; its path still follows RENDERING-14 (`a:Web.Exact` decides it apart).
+  - Unmarked links keep RENDERING-14's rule (`All plans` and `Everything` stay current beside `Trial`).
+  - A marked link carries `data-exact-query` beside `data-nav`, so the browser marks it by the same rule after a navigation that keeps the layout (SSR-446), and the desktop gives it `:current` by the same rule.
+  - Found in [#78](https://github.com/singularengine/aioros/issues/78); precedent: TanStack Router's `activeOptions: { exact: true, includeSearch: true }`.
+
 ### RENDERING-15: Views render their own model isolated from the host
 
 - **Given** a view slot that names a model of the render and an instance key

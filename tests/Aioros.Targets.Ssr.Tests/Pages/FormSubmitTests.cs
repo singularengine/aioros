@@ -264,6 +264,33 @@ public sealed class FormSubmitTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-446")]
+    public async Task LinksExactOnTheirQueryAreMarkedAgainAfterANavigationAsync()
+    {
+        var site = new Site();
+        site.Engine.PlanFor = _ => new RenderPlan([], [
+            new LiteralNode("<nav><a id=\"all\" href=\"/items?q=abc\""), new CurrentNode("/items?q=abc") { ExactQuery = true }, new LiteralNode(">All plans</a><a id=\"trial\" href=\"/items?plan=Trial&amp;q=abc\""), new CurrentNode("/items?plan=Trial&q=abc") { ExactQuery = true }, new LiteralNode(">Trial</a></nav>"),
+            new LiteralNode(PageRegion.Open), new LiteralNode("<h1>"), new ValueNode(scope => ((Model)scope!).Title), new LiteralNode("</h1>"), new LiteralNode(PageRegion.Close),
+        ], []);
+        await using var app = await StartAsync(site, [new PageDefinition("/items", "Pages/inbox/Page.axaml", services => new Model("Items" + services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.QueryString), [])]);
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        const string Marks = "() => ['all', 'trial'].map(id => document.getElementById(id).getAttribute('aria-current') ?? '-').join('|')";
+
+        await page.GotoAsync(address + "/items?q=abc");
+        var loaded = await page.EvaluateAsync<string>(Marks);
+        await page.EvaluateAsync("() => { window.marker = 1; document.querySelector('#trial').click(); }");
+        await page.WaitForFunctionAsync("() => document.querySelector('h1').textContent === 'Items?plan=Trial&q=abc'");
+        var navigated = await page.EvaluateAsync<string>(Marks);
+
+        Assert.Equal("page|-", loaded);
+        Assert.Equal("-|page", navigated);
+        Assert.Equal(1, await page.EvaluateAsync<int?>("() => window.marker"));
+    }
+
+    [Fact]
     [Trait("AC", "SSR-33")]
     public async Task CommandsNavigateWithoutReloadingThePageAsync()
     {

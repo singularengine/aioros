@@ -20,7 +20,7 @@ internal static class LinkAddresses
         plan.Value(control, Web.HrefProperty, ValueFormat.Href);
         plan.Literal("\"");
         plan.Add(plan.Planning && plan.BoundPath(control, Web.HrefProperty) is { } href
-            ? new CurrentNode(null, PropertyPaths.Getter(href)) { Source = SlotSpec.Bound(href), Exact = Web.GetExact(control) }
-            : new CurrentNode(Web.GetHref(control)) { Exact = Web.GetExact(control) });
+            ? new CurrentNode(null, PropertyPaths.Getter(href)) { Source = SlotSpec.Bound(href), Exact = Web.GetExact(control), ExactQuery = Web.GetExactQuery(control) }
+            : new CurrentNode(Web.GetHref(control)) { Exact = Web.GetExact(control), ExactQuery = Web.GetExactQuery(control) });
     }
 }

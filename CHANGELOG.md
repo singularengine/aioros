@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- An input written after one a local input hides or shows (a switch hiding a slider before a numeric box, or a text box before a second switch it enables) takes the value the browser posted for it in the plan's answer, as in the engine's, instead of losing it when the names after the hidden input shift ([#83](https://github.com/singularengine/aioros/issues/83), [#84](https://github.com/singularengine/aioros/issues/84), found by the page generators).
+
 ## [0.1.0-preview.7] - 2026-12-06
 
 ### Fixed

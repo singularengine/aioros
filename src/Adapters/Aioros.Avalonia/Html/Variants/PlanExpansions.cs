@@ -10,34 +10,15 @@ namespace Aioros.Avalonia.Html.Variants;
 
 /// <summary>
 /// The ways a plan writes a control more than once, or in another scope, because a binding changes how Avalonia renders
-/// it: content an app's template selector picks for, typed content, a bound data context, bound classes, bound values with a few possibilities, a bound tag that selectors read, enabled states and a library control's own values.
+/// it: content an app's template selector picks for, typed content, a library control's text shown or null, a bound data context, bound classes, bound values with a few possibilities, a bound tag that selectors read, enabled states and a library control's own values.
 /// Each writes the control through <c>write</c> with the binding's value set, and the plan picks a case on each render.
 /// </summary>
 internal static class PlanExpansions
 {
     public static bool Write(PlanRecorder plan, Control control, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
     {
-        if (control is ContentPresenter chosen && !expanding.Contains((control, ContentPresenter.ContentProperty)) && ChosenContent.Owner(chosen) is { } selecting)
+        if (control is ContentPresenter presenter && !expanding.Contains((control, ContentPresenter.ContentProperty)) && Presented(plan, presenter, expanding, write))
         {
-            expanding.Add((control, ContentPresenter.ContentProperty));
-            ChosenContent.Write(plan, selecting, chosen, write);
-            expanding.Remove((control, ContentPresenter.ContentProperty));
-            return true;
-        }
-
-        if (control is ContentPresenter presenter && !expanding.Contains((control, ContentPresenter.ContentProperty)) && TypedContent.Owner(presenter) is { } owner)
-        {
-            expanding.Add((control, ContentPresenter.ContentProperty));
-            TypedContent.Write(plan, owner, presenter, write);
-            expanding.Remove((control, ContentPresenter.ContentProperty));
-            return true;
-        }
-
-        if (control is ContentPresenter shown && !expanding.Contains((control, ContentPresenter.ContentProperty)) && TemplatedContents.Path(plan, shown) is { } path)
-        {
-            expanding.Add((control, ContentPresenter.ContentProperty));
-            TemplatedContents.Write(plan, shown, path, write);
-            expanding.Remove((control, ContentPresenter.ContentProperty));
             return true;
         }
 
@@ -89,5 +70,24 @@ internal static class PlanExpansions
         }
 
         return false;
+    }
+
+    /// <summary>A presenter whose content the plan writes in cases: content a template selector picks, typed content, a templated control's value with its data template, or its text.</summary>
+    private static bool Presented(PlanRecorder plan, ContentPresenter presenter, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
+    {
+        Action<Action>? cases = ChosenContent.Owner(presenter) is { } selecting ? inner => ChosenContent.Write(plan, selecting, presenter, inner)
+            : TypedContent.Owner(presenter) is { } owner ? inner => TypedContent.Write(plan, owner, presenter, inner)
+            : TemplatedContents.Path(plan, presenter) is { } path ? inner => TemplatedContents.Write(plan, presenter, path, inner)
+            : PresentedTexts.Shown(plan, presenter) is { } shown ? inner => PresentedTexts.Write(plan, presenter, shown, inner)
+            : null;
+        if (cases is null)
+        {
+            return false;
+        }
+
+        expanding.Add((presenter, ContentPresenter.ContentProperty));
+        cases(write);
+        expanding.Remove((presenter, ContentPresenter.ContentProperty));
+        return true;
     }
 }

@@ -32,11 +32,13 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-444")]
     public async Task ALibraryControlsBoundContentIsASlotAsync()
     {
-        var body = Themed("""<m:Advisory Title="Reason" Content="{Binding Title}" />""");
+        var body = Themed("""<m:Advisory Title="Reason" Content="{Binding Title}" /><m:Advisory Title="Reason" Content="{Binding Description}" /><m:Pill Content="{Binding Description}" />""");
 
-        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("First"), new Bulletin("Second"));
+        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("First", "One"), new Bulletin("Second"), new Bulletin("Third", "Three"));
+        var nullAtCompile = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("First"), new Bulletin("Second", "Two"));
 
-        Assert.Contains(">Third<", EngineFixture.Body(planned, new Bulletin("Third")), StringComparison.Ordinal);
+        Assert.Contains(">Fourth<", EngineFixture.Body(planned, new Bulletin("Fourth")), StringComparison.Ordinal);
+        Assert.Equal(2, EngineFixture.Body(nullAtCompile, new Bulletin("Fifth", "Five")).Split(">Five<").Length - 1);
     }
 
     [Fact]

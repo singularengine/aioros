@@ -56,7 +56,7 @@ public sealed class PageHandler
         var theme = ThemeSwitch.Of(http);
         var lifetime = Caching.PageCache.Lifetime(page);
         var freshness = new AnswerFreshness(lifetime is null ? Caching.PageKind.Private : Caching.PageKind.Public);
-        if (lifetime is { } kept && Pages is { Keeps: true } cachedPages && !_options.Antiforgery)
+        if (lifetime is { } kept && Pages is { Keeps: true } cachedPages && !_options.Antiforgery && !Designs(http))
         {
             var key = Caching.PageCache.KeyOf(http.Request, theme);
             if (await cachedPages.TryAnswerAsync(http, key, _cache.TryGet(page.Route, theme, out var plan) ? plan : null))
@@ -246,7 +246,13 @@ public sealed class PageHandler
     public string? CachedCss(PageDefinition page, string theme) => _cache.TryGet(page.Route, theme, out var cached) ? cached.Page.Css : null;
 
     /// <summary>
-    /// The page as a request is answered: in development after a XAML reload, answered by the engine without a plan, its
+    /// Whether the request is a design request in development (<see cref="Development.DesignRequests"/>): the engine's design
+    /// render answers it (<see cref="IPageEngine.DesignAsync"/>), never a kept plan or the page cache, and nothing is kept.
+    /// </summary>
+    private bool Designs(HttpContext http) => _options.Development && Development.DesignRequests.Of(http) is not null;
+
+    /// <summary>
+    /// The page as a request is answered: for a design request, by the engine's design render; in development after a XAML reload, answered by the engine without a plan, its
     /// plan verified afterwards from the request's snapshot (<see cref="Development.PlanVerifications"/>); otherwise
     /// <see cref="EntryAsync(PageDefinition, ImmutableArray{object}, string, CancellationToken)"/>.
     /// </summary>
@@ -254,6 +260,11 @@ public sealed class PageHandler
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(page);
+        if (Designs(http))
+        {
+            return _cache.Document(await _engine.DesignAsync(page, models, theme, http.RequestAborted), _options, page.Live, page.Sources);
+        }
+
         if (!_options.Development || _cache.Reloads == 0 || _cache.TryGet(page.Route, theme, out _) || _cache.Unplanned(page.Route, theme, out _))
         {
             return await EntryAsync(page, models, theme, http.RequestAborted);

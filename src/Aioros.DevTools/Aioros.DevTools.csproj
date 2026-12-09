@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Aioros.DevTools</PackageId>
+    <Description>A small DevTools protocol client of Aioros, the XAML framework for web and native apps: tools show an app's pages in a headless Chromium, each in its own browser context, stream their frames, take exact captures and send them input.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aioros.DevTools.Tests" />
+  </ItemGroup>
+</Project>

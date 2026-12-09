@@ -63,8 +63,8 @@ internal sealed class DesignedApp : IAsyncDisposable
 
     public HttpMessageHandler Handler => Server.GetTestServer().CreateHandler();
 
-    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, string? user = null) =>
-        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, user);
+    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, IWebFrames? browser = null, string? user = null) =>
+        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, user, browser ?? NoBrowser.Instance);
 
     public string PathOf(string source) => Path.Combine(Folder.FullName, "Shop", source);
 
@@ -190,4 +190,12 @@ internal sealed class FakePreview(Uri address, string? failure = null) : IPrevie
     }
 
     public ValueTask<bool> StopAsync() => ValueTask.FromResult(Interlocked.Exchange(ref _running, 0) == 1);
+}
+
+/// <summary>A machine with no browser: every web frame is the engine's.</summary>
+internal sealed class NoBrowser : IWebFrames
+{
+    public static readonly NoBrowser Instance = new();
+
+    public Task<byte[]?> CaptureAsync(Uri app, string path, Aioros.Mcp.Editing.Frame frame, CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
 }

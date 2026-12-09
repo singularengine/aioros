@@ -43,6 +43,23 @@ internal sealed class PlanRecorder
 
     public string? Failure { get; private set; }
 
+    /// <summary>Whether the render answers a design request, so the controls' elements carry their place in the XAML (<see cref="Html.DesignMarks"/>).</summary>
+    public bool Design { get; init; }
+
+    /// <summary>The mark the next element opened carries, in a design render.</summary>
+    public string? Mark { get; set; }
+
+    private string Marked(string text)
+    {
+        if (Mark is not { } pending || Html.DesignMarks.Place(text, pending) is not { } marked)
+        {
+            return text;
+        }
+
+        Mark = null;
+        return marked;
+    }
+
     /// <summary>What the page's author should know about its plan, though it works.</summary>
     public ImmutableArray<string> Warnings => [.. _warnings];
 
@@ -58,6 +75,11 @@ internal sealed class PlanRecorder
 
     public void Literal(string text)
     {
+        if (Design)
+        {
+            text = Marked(text);
+        }
+
         var mark = text.IndexOf(PopoverMarks.Open);
         if (mark < 0 && !_planning && text.Length >= ApartLength)
         {

@@ -36,6 +36,9 @@ public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEng
     public async ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await (await Engine).AnswerAsync(page, models, theme, cancellationToken);
 
+    public async ValueTask<CompiledPage> DesignAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
+        await (await Engine).DesignAsync(page, models, theme, cancellationToken);
+
     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken) =>
         await (await Engine).PostAsync(page, models, form, files, theme, cancellationToken);
 

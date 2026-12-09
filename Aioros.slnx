@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Aioros.Abstractions/Aioros.Abstractions.csproj" />
     <Project Path="src/Aioros.Cli/Aioros.Cli.csproj" />
+    <Project Path="src/Aioros.DevTools/Aioros.DevTools.csproj" />
     <Project Path="src/Aioros.Mcp/Aioros.Mcp.csproj" />
     <Project Path="src/Aioros.Generators/Aioros.Generators.csproj" />
     <Project Path="src/Aioros.CodeFixes/Aioros.CodeFixes.csproj" />
@@ -46,6 +47,7 @@
     <Project Path="tests/Aioros.ArchitectureTests/Aioros.ArchitectureTests.csproj" />
     <Project Path="tests/Aioros.Avalonia.Tests/Aioros.Avalonia.Tests.csproj" />
     <Project Path="tests/Aioros.Cli.Tests/Aioros.Cli.Tests.csproj" />
+    <Project Path="tests/Aioros.DevTools.Tests/Aioros.DevTools.Tests.csproj" />
     <Project Path="tests/Aioros.Generators.Tests/Aioros.Generators.Tests.csproj" />
     <Project Path="tests/Aioros.Markup.Library/Aioros.Markup.Library.csproj" />
     <Project Path="tests/Aioros.Platform.Tests/Aioros.Platform.Tests.csproj" />

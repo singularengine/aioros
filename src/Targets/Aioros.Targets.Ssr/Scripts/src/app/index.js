@@ -282,6 +282,15 @@ async function go(url, push, keep, z) {
   }
   await showAnswer(r, push, keep);
 }
+function showSources(o) {
+  let m = document.querySelector("meta[name=aioros-sources]");
+  if (!m) {
+    m = document.createElement("meta");
+    m.name = "aioros-sources";
+    document.head.appendChild(m);
+  }
+  m.content = JSON.stringify(o);
+}
 async function showAnswer(r, push, keep) {
   if (r.ct.includes("application/json")) {
     const j = JSON.parse(r.text),
@@ -292,6 +301,7 @@ async function showAnswer(r, push, keep) {
     }
     document.title = j.t;
     setSlotsKey(r.k);
+    j.o && showSources(j.o);
     j.s && parseFragment(j.s);
     morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d)));
     if (push) {
@@ -314,7 +324,7 @@ async function showAnswer(r, push, keep) {
   document.title = d.title;
   await adoptStylesheets(d);
   document.body.style.cssText = d.body.style.cssText;
-  for (const n of ["aioros-live", "aioros-plan", "aioros-layout", "aioros-slots"]) {
+  for (const n of ["aioros-live", "aioros-plan", "aioros-layout", "aioros-slots", "aioros-sources"]) {
     const o = document.querySelector("meta[name=" + n + "]"),
       x = d.querySelector("meta[name=" + n + "]");
     if (o) o.remove();

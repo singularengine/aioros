@@ -69,7 +69,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         }
 
         using var json = new PooledBuffer(dynamics.WrittenSpan.Length + 256);
-        PageValidation.WriteDynamics(json, PageLoader.Title(loaded), dynamics.WrittenSpan, KeyedStyles.Elements(styles));
+        PageValidation.WriteDynamics(json, PageLoader.Title(loaded), dynamics.WrittenSpan, KeyedStyles.Elements(styles), entry.Parts.Sources);
 
         if (Validated(http, freshness, entry, loaded, PageVariant.Dynamics, null, PageHandler.PlanHeader, json.WrittenSpan, default, default))
         {

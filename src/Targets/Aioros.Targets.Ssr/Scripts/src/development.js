@@ -9,7 +9,17 @@
     o.textContent = "";
     o.removeAttribute("data-aioros-build");
     return o;
-  }, rl = () => {
+  }, sc = (e) => {
+    let r = null;
+    try {
+      r = JSON.parse(e.data);
+    } catch {
+      return 1;
+    }
+    const m = document.querySelector("meta[name=aioros-sources]");
+    return !r || !r.scoped || !m || JSON.parse(m.content).includes(r.source);
+  }, rl = (e) => {
+    if (e && e.data !== undefined && !sc(e)) return;
     o && o.remove();
     o = null;
     window.aioros && aioros.go ? aioros.go(location.href, false, true) : location.reload();

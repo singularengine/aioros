@@ -54,15 +54,21 @@ public static class PageEndpoints
         endpoints.MapGet("/theme/{name}", (HttpContext http, string name) => ThemeSwitch.Switch(http, name));
         if (endpoints.ServiceProvider.GetRequiredService<SsrOptions>().Development)
         {
-            endpoints.MapGet(DevelopmentChannel.Path, (HttpContext http) => DevelopmentChannel.StreamAsync(http, http.RequestServices.GetRequiredService<IEventBus>()));
-            endpoints.MapPost(DevelopmentBuild.Path, (HttpContext http) => DevelopmentBuild.ReceiveAsync(
-                http, http.RequestServices.GetRequiredService<IEventBus>(), http.RequestServices.GetRequiredService<SsrOptions>(), http.RequestServices.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
-            var all = pages.ToList();
-            endpoints.MapGet(CaptureEndpoint.Path, (HttpContext http) => CaptureEndpoint.HandleAsync(
-                http, all, http.RequestServices.GetRequiredService<Runtime.Rendering.IPageCapture>(), http.RequestServices.GetRequiredService<SsrOptions>()));
+            MapDevelopment(endpoints, routed);
         }
 
         return endpoints;
+    }
+
+    private static void MapDevelopment(IEndpointRouteBuilder endpoints, IReadOnlyCollection<PageDefinition> pages)
+    {
+        var composed = DevelopmentChannel.Composed(pages);
+        endpoints.MapGet(DevelopmentChannel.Path, (HttpContext http) => DevelopmentChannel.StreamAsync(http, http.RequestServices.GetRequiredService<IEventBus>(), composed));
+        endpoints.MapPost(DevelopmentBuild.Path, (HttpContext http) => DevelopmentBuild.ReceiveAsync(
+            http, http.RequestServices.GetRequiredService<IEventBus>(), http.RequestServices.GetRequiredService<SsrOptions>(), http.RequestServices.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+        var all = pages.ToList();
+        endpoints.MapGet(CaptureEndpoint.Path, (HttpContext http) => CaptureEndpoint.HandleAsync(
+            http, all, http.RequestServices.GetRequiredService<Runtime.Rendering.IPageCapture>(), http.RequestServices.GetRequiredService<SsrOptions>()));
     }
 
     private static void Protect(IEndpointConventionBuilder endpoint, PageDefinition page)

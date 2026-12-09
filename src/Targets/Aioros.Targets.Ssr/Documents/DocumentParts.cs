@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
 
@@ -44,11 +46,16 @@ public sealed class DocumentParts
 
     public byte[] Tail { get; }
 
-    public static DocumentParts For(CompiledPage page, SsrOptions options, bool live, Stylesheets? styles = null)
+    /// <summary>In development, the JSON array of the sources the page is composed from, for its plan answers.</summary>
+    public string? Sources { get; private init; }
+
+    public static DocumentParts For(CompiledPage page, SsrOptions options, bool live, Stylesheets? styles = null, ImmutableArray<string> sources = default)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(options);
-        var plan = page.Reusable ? "<meta name=\"aioros-plan\" content=\"" + page.Plan.Template.Fingerprint + "\">\n" : string.Empty;
+        var composed = SourcesJson(options, sources);
+        var plan = (page.Reusable ? "<meta name=\"aioros-plan\" content=\"" + page.Plan.Template.Fingerprint + "\">\n" : string.Empty)
+            + SourcesMeta(composed);
         var head = "<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
             + (live ? LiveMeta : string.Empty) + plan + AppMeta(options.AppScheme) + Search.AppIcon.Link(options.Icon) + Scripts.Tag + "<title>";
         var css = styles is null
@@ -57,11 +64,26 @@ public sealed class DocumentParts
         var afterTitle = "</head>\n<body style=\"background:" + page.Background
             + ";color:" + page.Foreground + "\">\n<form method=\"post\"" + (page.Uploads ? " enctype=\"multipart/form-data\"" : string.Empty) + " novalidate class=\"c\" style=\"min-height:100vh\">";
         var tail = "</div></form>\n" + (options.Development ? Scripts.Development : string.Empty) + "</body></html>";
-        return new DocumentParts(Encoding.UTF8.GetBytes(head), Encoding.UTF8.GetBytes(css), Encoding.UTF8.GetBytes(afterTitle), Encoding.UTF8.GetBytes(tail), live, plan);
+        return new DocumentParts(Encoding.UTF8.GetBytes(head), Encoding.UTF8.GetBytes(css), Encoding.UTF8.GetBytes(afterTitle), Encoding.UTF8.GetBytes(tail), live, plan) { Sources = composed };
     }
+
+    /// <summary>
+    /// The sources a page is composed from, in development: the development script refetches the page only for a reload
+    /// of one of them or of a source no page is composed from.
+    /// </summary>
+    private static string SourcesMeta(string? sources) => sources is null
+        ? string.Empty
+        : "<meta name=\"aioros-sources\" content=\"" + System.Net.WebUtility.HtmlEncode(sources) + "\">\n";
+
+    private static string? SourcesJson(SsrOptions options, ImmutableArray<string> sources) => options.Development && !sources.IsDefaultOrEmpty
+        ? JsonSerializer.Serialize(sources, SourcesContext.Default.ImmutableArrayString)
+        : null;
 
     internal static string AppMeta(string? scheme) =>
         scheme is { Length: > 0 } ? "<meta name=\"aioros-app\" content=\"" + System.Net.WebUtility.HtmlEncode(scheme) + "\">\n" : string.Empty;
 
     private static string Link(string href) => "<link rel=\"stylesheet\" href=\"" + href + "\" data-css>\n";
 }
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(ImmutableArray<string>))]
+internal sealed partial class SourcesContext : System.Text.Json.Serialization.JsonSerializerContext;

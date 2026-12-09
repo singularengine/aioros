@@ -203,7 +203,7 @@ public sealed class PageHandler
     public async ValueTask<CachedPage> RenderedAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
         var compiled = await _engine.AnswerAsync(page, models, theme, cancellationToken);
-        return _cache.Document(compiled, _options, page.Live);
+        return _cache.Document(compiled, _options, page.Live, page.Sources);
     }
 
     /// <summary>
@@ -250,11 +250,11 @@ public sealed class PageHandler
 
         if (_cache.Unplanned(page.Route, theme, out var failure))
         {
-            return _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live);
+            return _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources);
         }
 
         var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);
-        var entry = _cache.Document(compiled, _options, page.Live);
+        var entry = _cache.Document(compiled, _options, page.Live, page.Sources);
         if (compiled.Reusable)
         {
             _cache.Store(page.Route, theme, entry);

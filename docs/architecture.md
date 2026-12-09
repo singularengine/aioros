@@ -90,7 +90,7 @@ Both are streams of events over Server-Sent Events.
 
 A live page's stream and the installed app's `/_live` stream send a heartbeat after 15 quiet seconds (`Aioros:LiveHeartbeat`), so a proxy's idle timeout never cuts them. This follows SignalR's keep-alive.
 
-**Hot reload** watches the project's XAML. A saved file drops the affected plans and the page refreshes in place. C# edits go through .NET Hot Reload. If an edit cannot be applied, `aioros dev` restarts the app and the page refreshes when it is back. Build errors appear in an overlay on the page.
+**Hot reload** watches the project's XAML. A saved file drops the affected plans, and the open pages composed from it (its page or one of its layouts) refresh in place; a file no page is composed from, such as `App.axaml` or a style, refreshes every open page, as Vite's HMR updates only the modules whose import graph contains the changed file ([SSR-456](acceptance/ssr.md#ssr-456-only-the-open-pages-composed-from-the-changed-source-refetch)). C# edits go through .NET Hot Reload. If an edit cannot be applied, `aioros dev` restarts the app and the page refreshes when it is back. Build errors appear in an overlay on the page.
 
 Inside the process, components talk through an event bus built on `System.Threading.Channels`. There are no locks.
 

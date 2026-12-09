@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- In development, a XAML save refetches only the open pages composed from the saved file, its page or one of its layouts, instead of every open page; a file no page is composed from (`App.axaml`, a style, a resource dictionary, a component), a code edit and a server that names no scoped source still refetch every page. A page names its sources in `<meta name="aioros-sources">` and its plan answers, and the `reload` event carries `{"source":…,"scoped":…}`. With six pages open, the edited page waited behind the five others ([#105](https://github.com/singularengine/aioros/issues/105)).
+
 ## [0.1.0-preview.8] - 2026-12-09
 
 ### Fixed

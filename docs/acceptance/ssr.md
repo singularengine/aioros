@@ -2116,6 +2116,47 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Next.js's dev overlay, which dismisses itself once the error is fixed and Fast Refresh applies the fix.*
 
+### SSR-454: A page in development names the sources it is composed from
+
+- **Given** a page composed from a layout and its own XAML, in an app running in development
+- **When** the page is answered, as a document or to an in-place navigation
+- **Then** its head carries `<meta name="aioros-sources">` whose content is the JSON array of its sources, outermost layout first (`["Pages/Layout.axaml","Pages/inbox/Page.axaml"]`), and a navigation to another page replaces it with that page's own, from the new document or from the plan answer, which carries the sources as `"o"`
+- **When** the same app runs in production
+- **Then** no page carries it.
+
+*Precedent: Vite's module graph, where each module knows the files it imports, so an update reaches only the modules whose graph contains the changed file ([Vite HMR API](https://vite.dev/guide/api-hmr)).*
+
+### SSR-455: A reload says whether its source composes pages
+
+- **Given** an app whose pages are composed from `Pages/Layout.axaml`, `Pages/inbox/Page.axaml` and `Pages/outbox/Page.axaml`
+- **When** `Pages/inbox/Page.axaml` is reloaded
+- **Then** the development channel sends `event: reload` with `{"source":"Pages/inbox/Page.axaml","scoped":true}`
+- **When** a source no page is composed from is reloaded (`App.axaml`, a style, a resource dictionary, a component)
+- **Then** it sends `{"source":"App.axaml","scoped":false}`.
+
+### SSR-456: Only the open pages composed from the changed source refetch
+
+- **Given** a page open in development
+- **When** a `reload` names a scoped source the page is not composed from
+- **Then** the page does not refetch
+- **When** a `reload` names one of its sources, or after an in-place navigation, one of the new page's sources
+- **Then** it refetches in place as after any reload (SSR-09).
+- Measured before the change: with six pages open, every edit refetched all six, and the edited page's frame took 3.6 times as long as with one page open.
+
+*Precedent: Vite's HMR, which updates only the modules whose import graph contains the changed file, and reloads the page only when no module accepts the update ([Vite HMR API](https://vite.dev/guide/api-hmr)).*
+
+### SSR-457: A change to an application source refetches every page
+
+- **Given** a page open in development
+- **When** a `reload` names a source that is not scoped (SSR-455), such as `App.axaml` or a style
+- **Then** the page refetches, since such a source can change any page.
+
+### SSR-458: A reload that names no scoped source refetches as before
+
+- **Given** a page open in development
+- **When** a `reload` carries plain text instead of a scoped source (a code edit's `code`, or a server older than SSR-455 that sends the bare source)
+- **Then** the page refetches, as every page did before SSR-456.
+
 ## Development faults
 
 ### SSR-287: Page errors are answered with their fault

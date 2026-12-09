@@ -1,0 +1,143 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Aioros.Mcp.Tools;
+using ModelContextProtocol.Protocol;
+
+namespace Aioros.Mcp.Editing;
+
+/// <summary>
+/// Shows drafts in the running app: pushes a source's text to <c>/_aioros/design/xaml</c>, keeps it in the
+/// <see cref="DraftBook"/>, and answers its version, error, time and frame, as one target (<c>web</c>) answers.
+/// </summary>
+public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, PreviewPath path)
+{
+    public const string NoFrames = "none";
+
+    public DraftBook Drafts => drafts;
+
+    /// <summary>The source's file and text, or the refusal: <c>outside-project</c>, or <c>unknown-source</c> for a file that is not XAML.</summary>
+    public (string? File, CallToolResult? Refusal) Locate(string source)
+    {
+        if (Sources.PathOf(app, source) is not { } file)
+        {
+            return (null, Answers.Refused("outside-project", $"'{source}' is outside the app's folder {app.Root}."));
+        }
+
+        return source.EndsWith(".axaml", StringComparison.Ordinal)
+            ? (file, null)
+            : (null, Answers.Refused("unknown-source", $"'{source}' is not a XAML source (.axaml)."));
+    }
+
+    public async Task<CallToolResult> PushAsync(string source, string xaml, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
+    {
+        source = Sources.Normalize(source);
+        var (file, refusal) = Locate(source);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var fileText = File.Exists(file) ? await File.ReadAllTextAsync(file, cancellationToken) : string.Empty;
+        var started = Stopwatch.GetTimestamp();
+        var answer = await client.PostAsync(AppClient.Design + "/xaml", new JsonObject { ["source"] = source, ["xaml"] = xaml }, cancellationToken);
+        if (Refusal(answer, source) is { } refused)
+        {
+            return refused;
+        }
+
+        var error = Error(answer.Json!["error"]);
+        var draft = drafts.Pushed(source, fileText, xaml, error);
+        return await ShownAsync(source, draft.Shown, answer.Json, Stopwatch.GetElapsedTime(started), frames, more, cancellationToken);
+    }
+
+    public async Task<CallToolResult> RevertAsync(string source, string frames, CancellationToken cancellationToken)
+    {
+        source = Sources.Normalize(source);
+        var (_, refusal) = Locate(source);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        if (drafts.Remove(source) is null)
+        {
+            return Answers.Refused("no-draft", $"'{source}' has no draft to revert.");
+        }
+
+        var started = Stopwatch.GetTimestamp();
+        var answer = await client.PostAsync(AppClient.Design + "/revert", new JsonObject { ["source"] = source }, cancellationToken);
+        return Refusal(answer, source) ?? await ShownAsync(source, 0, answer.Json!, Stopwatch.GetElapsedTime(started), frames, null, cancellationToken);
+    }
+
+    /// <summary>The refusal an answer of the app makes: not running, or its code.</summary>
+    public static CallToolResult? Refusal(AppAnswer answer, string subject)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (!answer.Running)
+        {
+            return NotRunning(answer);
+        }
+
+        return answer.Code switch
+        {
+            "not-live-yet" => Answers.Refused("not-live-yet", $"'{subject}' is not shown live yet: only pages, layouts, views placed in pages and App.axaml are; commit it and the app rebuilds."),
+            "outside-project" => Answers.Refused("outside-project", $"'{subject}' is outside the app's folder."),
+            "unknown-source" => Answers.Refused("unknown-source", $"'{subject}' does not exist."),
+            "unknown-route" => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
+            _ when answer.Status is >= 200 and < 300 && answer.Json is not null => null,
+            _ when answer.Status == 404 => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
+            _ => Answers.Refused("app-error", $"The app answered {answer.Status} for '{subject}'."),
+        };
+    }
+
+    public static CallToolResult NotRunning(AppAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return Answers.Refused("not-running", "The app is not running: it could not be built or started.", new JsonObject { ["output"] = answer.Output ?? string.Empty });
+    }
+
+    private static DraftError? Error(JsonNode? error) => error is JsonObject value
+        ? new DraftError(value["message"]?.GetValue<string>() ?? string.Empty, value["line"]?.GetValue<int>(), value["column"]?.GetValue<int>())
+        : null;
+
+    public static JsonNode? Json(DraftError? error) => error is null
+        ? null
+        : new JsonObject { ["message"] = error.Message, ["line"] = error.Line, ["column"] = error.Column };
+
+    private async Task<CallToolResult> ShownAsync(string source, int version, JsonObject shown, TimeSpan took, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
+    {
+        var applied = shown["applied"]?.GetValue<bool>() ?? false;
+        var web = new JsonObject { ["shown"] = applied, ["tookMs"] = Math.Round(took.TotalMilliseconds, 1) };
+        var images = new List<ContentBlock>();
+        if (!string.Equals(frames, NoFrames, StringComparison.OrdinalIgnoreCase))
+        {
+            var frame = await client.CaptureAsync(path.Current, new Frame(), texts: false, cancellationToken);
+            if (frame is { Status: 200, Bytes: { Length: > 0 } png })
+            {
+                web["imageIndex"] = 1;
+                images.Add(Answers.Png(png));
+            }
+        }
+
+        var answer = new JsonObject
+        {
+            ["source"] = source,
+            ["version"] = version,
+            ["applied"] = applied,
+            ["error"] = shown["error"]?.DeepClone(),
+            ["restyled"] = shown["restyled"]?.GetValue<bool>() ?? false,
+            ["targets"] = new JsonObject { ["web"] = web },
+        };
+        return Answers.Ok(more?.Invoke(answer) ?? answer, images);
+    }
+}
+
+/// <summary>The path the preview shows, where a push's frame is taken.</summary>
+public sealed class PreviewPath
+{
+    private string _current = "/";
+
+    public string Current => Volatile.Read(ref _current);
+
+    public void Go(string path) => Volatile.Write(ref _current, path);
+}

@@ -41,8 +41,8 @@ public sealed class LookingTests
         Assert.True(source.GetProperty("plan").GetProperty("reusable").GetBoolean());
         Assert.False(text.GetProperty("parses").GetBoolean());
         Assert.Equal(12, text.GetProperty("error").GetProperty("column").GetInt32());
-        var checks = app.Requests.Where(static request => request.Path == "/_aioros/design/check").Select(static request => request.Body!.ToJsonString()).ToList();
-        Assert.Equal(["""{"route":"/about"}""", """{"route":"/"}""", """{"xaml":"<UserControl"}"""], checks);
+        var checks = app.Requests.Where(static request => request.Path == "/_aioros/design/check").Select(static request => request.Body!.Single()).Select(static field => (field.Key, field.Value!.GetValue<string>())).ToList();
+        Assert.Equal([("route", "/about"), ("route", "/"), ("xaml", "<UserControl")], checks);
         Assert.True(refused.IsError);
         Assert.Equal("unknown-route", Code(unrouted));
     }

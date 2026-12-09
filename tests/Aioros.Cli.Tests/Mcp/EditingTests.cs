@@ -27,7 +27,8 @@ public sealed class EditingTests
         Assert.True(web.GetProperty("shown").GetBoolean());
         Assert.True(web.GetProperty("tookMs").GetDouble() >= 0);
         var image = Assert.IsType<ImageContentBlock>(first.Content[web.GetProperty("imageIndex").GetInt32()]);
-        Assert.Equal(("image/png", DesignedApp.Png), (image.MimeType, image.DecodedData.ToArray()));
+        Assert.Equal("image/png", image.MimeType);
+        Assert.Equal(DesignedApp.Png, image.DecodedData.ToArray());
         Assert.Equal(2, next.GetProperty("version").GetInt32());
         Assert.False(next.GetProperty("targets").GetProperty("web").TryGetProperty("imageIndex", out _));
         Assert.DoesNotContain(unframed.Content, static block => block is ImageContentBlock);

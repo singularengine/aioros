@@ -25,12 +25,13 @@ public static class McpServers
     public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token)).AddSingleton<DraftBook>();
+        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token))
+            .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
         services.AddMcpServer(options =>
         {
             options.ServerInfo = new() { Name = Name, Version = app.Version };
             options.ServerInstructions = Instructions;
-        });
+        }).WithTools<Tools.AppTools>().WithTools<Tools.XamlTools>().WithTools<Tools.GuideTools>();
         return services;
     }
 

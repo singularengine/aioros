@@ -128,6 +128,30 @@ public sealed class WatchPreview(McpApp app, PreviewLaunch launch, TextWriter lo
 /// <summary>How the preview is started: the <c>dotnet</c> host, a free port, the environment <c>aioros dev</c> gives the app, and the process starter.</summary>
 public sealed record PreviewLaunch(string Dotnet, Func<int> Port, ImmutableDictionary<string, string> Environment, Func<ProcessStartInfo, IAppProcess> Start)
 {
+    /// <summary>
+    /// The launch <c>aioros dev</c> makes: development, <c>dotnet watch</c> without its browser, a free loopback port, and the
+    /// tool's development token and process id (<c>Aioros:DevelopmentToken</c>, <c>Aioros:DevelopmentTool</c>).
+    /// </summary>
     public static PreviewLaunch Development(string dotnet, string token, Func<ProcessStartInfo, IAppProcess>? start = null) =>
-        new(dotnet, static () => 0, ImmutableDictionary<string, string>.Empty, start ?? AppProcess.Start);
+        new(dotnet, FreePort, ImmutableDictionary<string, string>.Empty
+            .Add("ASPNETCORE_ENVIRONMENT", "Development")
+            .Add("DOTNET_WATCH_SUPPRESS_EMOJIS", "1")
+            .Add("DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER", "1")
+            .Add("DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH", "1")
+            .Add("Aioros__DevelopmentToken", token)
+            .Add("Aioros__DevelopmentTool", System.Environment.ProcessId.ToString(CultureInfo.InvariantCulture)), start ?? AppProcess.Start);
+
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
 }

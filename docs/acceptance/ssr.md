@@ -162,6 +162,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: ASP.NET Core's `UsePathBase` and `Request.PathBase`, which its own redirects (the cookie handler's login path) and `~/` URLs follow; Next.js's `basePath`, which prefixes the framework's assets and `Link`s.*
 
+### SSR-450: A sub-path is written escaped
+
+- **Given** an app served under a base whose text a request can set (`UseForwardedHeaders` with `ForwardedHeaders.XForwardedPrefix`, the base taken from `X-Forwarded-Prefix`)
+- **When** a page is requested with a base holding characters a URL does not carry as they are (`/x"><script>alert(1)</script>`, `/a b`, `/x)`)
+- **Then** each segment of the base is written percent-encoded in front of every root-absolute URL (`/x%22%3E%3Cscript%3Ealert%281%29%3C/script%3E`, `/a%20b`, `/x%29`), so it never closes the attribute, the JSON string or the `url(…)` it is written in, and a base of plain segments (`/sample`) is written as it is (SSR-442) (the security audit of 2026-12-09).
+
+*Precedent: ASP.NET Core's `PathString.ToUriComponent`, which escapes a base when it writes it in a URL; Next.js's `basePath`, a constant of the build.*
+
 ### SSR-18: Inter is served as avalonias static woff 2
 
 - **Given** the web fonts

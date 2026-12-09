@@ -51,5 +51,5 @@ internal sealed class OutletWriter(HtmlContext context)
 
     private static bool HasMain(Outlet outlet, Control content) =>
         outlet.GetLogicalAncestors().OfType<Control>().Concat(content.GetLogicalDescendants().OfType<Control>().Prepend(content))
-            .Any(control => Web.GetTag(control) == "main");
+            .Any(static control => Web.GetTag(control) == "main" || AutomationSemantics.Landmark(control) == "main");
 }

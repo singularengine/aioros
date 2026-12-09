@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A library control's template presenter that shows its bound text (Aioros.Cosmo's `c:Badge`) is written for a text and for a null, so a text that was null when the plan was compiled is written instead of an empty presenter, and a null no longer leaves an empty text where Avalonia writes none ([#81](https://github.com/singularengine/aioros/issues/81)).
 - A link followed while a post of the page is waiting for its answer leaves the page for good: the post's late answer is no longer applied over the link's page, and a press on the new page is posted at once instead of being ignored until that answer lands ([#80](https://github.com/singularengine/aioros/issues/80)).
 - A marked dialog that shows itself in the window's overlay layer (Aioros.Cosmo's `c:Drawer` with a bound `IsOpen`), opened by a post the engine answers, is written once, in the page's `<dialog>`, instead of a second time after the page as a notice above the modal ([#79](https://github.com/singularengine/aioros/issues/79)).
+- A layout's outlet is not wrapped in a second `<main>` when the page's main region comes from its landmark (`AutomationProperties.LandmarkType="Main"`, as Aioros.Cosmo's `SidebarInset` around a nested layout's outlet), so the page writes one `<main>` and the sidebar stays outside it ([#82](https://github.com/singularengine/aioros/issues/82)).
 
 ## [0.1.0-preview.7] - 2026-12-06
 

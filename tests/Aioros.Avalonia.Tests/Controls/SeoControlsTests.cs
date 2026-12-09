@@ -20,12 +20,16 @@ public sealed class SeoControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
         var shell = await fixture.RenderAsync(EngineFixture.Page("Shell", "Pages/Shell/Layout.axaml"), "light", new Brand("Lumen"), new Article("Inbox"));
+        var inset = await fixture.RenderAsync(EngineFixture.Page("Shell", "Pages/Shell/Layout.axaml", "Pages/Inset/Layout.axaml"), "light", new Brand("Lumen"), null, new Article("Inbox"));
+        var insetHtml = EngineFixture.Body(inset, new Brand("Lumen"), null, new Article("Inbox"));
 
         Assert.Matches("<header class=\"[^\"]*\"><div[^>]*>Top</div></header>", tagged);
         Assert.Matches("<nav class=\"[^\"]*\"><div[^>]*>Links</div></nav>", tagged);
         Assert.Matches("<footer class=\"[^\"]*\"><div[^>]*>Bottom</div></footer>", tagged);
         Assert.Matches("<div class=\"[^\"]*\"><div[^>]*>Unsafe</div></div>", tagged);
         Assert.Matches("<main style=\"display:contents\"><div data-aioros-page style=\"display:contents\"><!--p--><div[^>]*>Inbox</div><!--/p--></div></main>", EngineFixture.Body(shell, new Brand("Lumen"), new Article("Inbox")));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(insetHtml, "<main[ >]"));
+        Assert.Matches("<nav class=\"[^\"]*\"><div[^>]*>Side</div></nav><main[^>]*>.*Inbox.*</main>", insetHtml);
     }
 
     [Fact]

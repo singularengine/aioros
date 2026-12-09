@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - An input written after one a local input hides or shows (a switch hiding a slider before a numeric box, or a text box before a second switch it enables) takes the value the browser posted for it in the plan's answer, as in the engine's, instead of losing it when the names after the hidden input shift ([#83](https://github.com/singularengine/aioros/issues/83), [#84](https://github.com/singularengine/aioros/issues/84), found by the page generators).
+- A library control's template presenter that shows its bound text (Aioros.Cosmo's `c:Badge`) is written for a text and for a null, so a text that was null when the plan was compiled is written instead of an empty presenter, and a null no longer leaves an empty text where Avalonia writes none ([#81](https://github.com/singularengine/aioros/issues/81)).
 
 ## [0.1.0-preview.7] - 2026-12-06
 

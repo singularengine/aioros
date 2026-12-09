@@ -70,22 +70,31 @@ internal static class LocalBindings
     {
         var binding = Own(target, property);
         var original = BindingOperations.GetBindingExpressionBase(target, property) is { } any && BindingModes.WritesToSource(any) ? new Original(target.GetValue(property)) : null;
+        var outer = _probed?.GetValueOrDefault((target, property));
         var lease = target.SetValue(property, value, BindingPriority.Animation);
         if (binding is not null)
         {
             (_probed ??= [])[(target, property)] = binding;
         }
 
-        return new Probed(target, property, lease, original);
+        return new Probed(target, property, lease, original, outer);
     }
 
     private sealed record Original(object? Value);
 
-    private sealed class Probed(AvaloniaObject target, AvaloniaProperty property, IDisposable? lease, Original? original) : IDisposable
+    private sealed class Probed(AvaloniaObject target, AvaloniaProperty property, IDisposable? lease, Original? original, BindingExpressionBase? outer) : IDisposable
     {
         public void Dispose()
         {
-            _probed?.Remove((target, property));
+            if (outer is not null)
+            {
+                _probed![(target, property)] = outer;
+            }
+            else
+            {
+                _probed?.Remove((target, property));
+            }
+
             lease?.Dispose();
             if (original is not null && !Equals(target.GetValue(property), original.Value))
             {

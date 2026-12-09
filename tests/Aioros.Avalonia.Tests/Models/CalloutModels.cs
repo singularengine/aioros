@@ -36,6 +36,17 @@ public sealed class Advisory : ContentControl
     }
 }
 
+public sealed class Pill : ContentControl
+{
+    public static readonly StyledProperty<string?> ToneProperty = AvaloniaProperty.Register<Pill, string?>(nameof(Tone));
+
+    public string? Tone
+    {
+        get => GetValue(ToneProperty);
+        set => SetValue(ToneProperty, value);
+    }
+}
+
 public sealed class Portrait : ContentControl
 {
     public static readonly StyledProperty<IImage?> SourceProperty = AvaloniaProperty.Register<Portrait, IImage?>(nameof(Source));

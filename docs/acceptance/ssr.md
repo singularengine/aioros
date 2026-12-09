@@ -1884,7 +1884,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a button is pressed in the first
 - **Then** the first tab shows the change its own stream pushes, its stream left open (no second `/live` request; the page is marked `data-aioros-live` once its stream named it), and the second tab still shows its own state, as each visitor's page keeps its own (React's component state).
 
-### SSR-449: A post's answer older than the pushes shown leaves them
+### SSR-451: A post's answer older than the pushes shown leaves them
 
 - **Given** a live page in Chromium, its stream open, whose button's first press changes the model's title and later presses change a note no push follows
 - **When** the first press's answer (`X-Aioros-Live-Kept: 0`) is held by the server until the stream has pushed the pressed title and then a newer one, set on the connection's model after the post

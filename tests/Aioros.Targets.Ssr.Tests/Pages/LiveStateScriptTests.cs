@@ -60,7 +60,7 @@ public sealed class LiveStateScriptTests
     }
 
     [Fact(Timeout = 60_000)]
-    [Trait("AC", "SSR-449")]
+    [Trait("AC", "SSR-451")]
     public async Task APostsAnswerOlderThanThePushesShownLeavesThemAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

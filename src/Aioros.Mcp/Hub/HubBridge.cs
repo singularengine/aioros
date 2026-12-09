@@ -1,4 +1,6 @@
+using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -7,36 +9,108 @@ namespace Aioros.Mcp.Hub;
 
 /// <summary>
 /// Relays every JSON-RPC message between the agent's stdio and the hub's Streamable HTTP endpoint with the session's token,
-/// with the SDK's transports on both sides and nothing interpreted, as mcp-proxy bridges stdio to HTTP; the session is
+/// with the SDK's transports on both sides and nothing interpreted, as mcp-proxy bridges stdio to HTTP. On a hub that
+/// supports it, the session is kept alive with <c>session_alive</c> every 30 seconds; a session the hub stops admitting is
+/// opened again once, and a hub that refuses that ends the bridge with its refusal written to the log. The session is
 /// closed when the agent's stream ends.
 /// </summary>
 public static class HubBridge
 {
-    public static async Task RunAsync(HubSession session, HttpMessageHandler http, Stream input, Stream output, CancellationToken cancellationToken)
+    public const string KeepAliveTool = "session_alive";
+
+    public static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
+
+    public static async Task RunAsync(HubSession session, string name, HttpMessageHandler http, Stream input, Stream output, TextWriter log, TimeProvider time, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
-        using var client = new HttpClient(http, disposeHandler: false);
+        ArgumentNullException.ThrowIfNull(log);
+        var link = new SessionLink(session, name, http);
+        using var authorization = new SessionAuthorization(link, http);
+        using var client = new HttpClient(authorization, disposeHandler: false);
+        HubRefusal? refused = null;
         await using (var agent = new StreamServerTransport(input, output, McpServers.Name, NullLoggerFactory.Instance))
-        await using (var hubTransport = new HttpClientTransport(HubSession.Transport(session.Hub, session.Token), client, NullLoggerFactory.Instance))
+        await using (var hubTransport = new HttpClientTransport(HubSession.Transport(session.Hub, null), client, NullLoggerFactory.Instance))
         await using (var hub = await hubTransport.ConnectAsync(cancellationToken))
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var keepAlive = KeepAliveAsync(link, authorization, time, stop.Token);
             var back = PumpAsync(hub, agent, stop.Token);
-            await PumpAsync(agent, hub, stop.Token);
-            await stop.CancelAsync();
-            try
+            var forward = RelayAsync(agent, hub, stop.Token);
+            if (await Task.WhenAny(forward, link.Refused) == link.Refused)
             {
-                await back;
+                refused = await link.Refused;
+                await log.WriteLineAsync($"aioros mcp: the hub refused the session '{name}': {refused.Code}: {refused.Message}");
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+
+            await stop.CancelAsync();
+            foreach (var running in (Task[])[forward, back, keepAlive])
             {
+                await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
 
-        await session.CloseAsync(http, CancellationToken.None);
+        if (refused is null)
+        {
+            await link.Session.CloseAsync(http, CancellationToken.None);
+        }
     }
 
-    private static async Task PumpAsync(ITransport from, ITransport to, CancellationToken cancellationToken)
+    /// <summary>
+    /// Calls <c>session_alive</c> now and after every interval on <paramref name="time"/>, when the hub lists it; a hub
+    /// that does not, or does not answer, gets no keep-alive.
+    /// </summary>
+    private static async Task KeepAliveAsync(SessionLink link, HttpMessageHandler authorization, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var ticks = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+        using var timer = time.CreateTimer(static writer => ((ChannelWriter<bool>)writer!).TryWrite(true), ticks.Writer, KeepAlive, KeepAlive);
+        using var client = new HttpClient(authorization, disposeHandler: false);
+        await using var transport = new HttpClientTransport(HubSession.Transport(link.Session.Hub, null), client, NullLoggerFactory.Instance);
+        await using var mcp = await QuietlyAsync(() => McpClient.CreateAsync(transport, cancellationToken: cancellationToken));
+        if (mcp is null || await QuietlyAsync(async () => await mcp.ListToolsAsync(cancellationToken: cancellationToken)) is not { } tools || !tools.Any(static tool => tool.Name == KeepAliveTool))
+        {
+            return;
+        }
+
+        var every = new Dictionary<string, object?> { ["every"] = (int)KeepAlive.TotalSeconds };
+        do
+        {
+            await QuietlyAsync(() => mcp.CallToolAsync(KeepAliveTool, every, cancellationToken: cancellationToken).AsTask());
+        }
+        while (await ticks.Reader.WaitToReadAsync(cancellationToken) && ticks.Reader.TryRead(out _));
+    }
+
+    private static async Task<T?> QuietlyAsync<T>(Func<Task<T>> call)
+        where T : class
+    {
+        try
+        {
+            return await call();
+        }
+        catch (Exception failure) when (failure is HttpRequestException or McpException or IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Relays the agent's messages to the hub; a request the hub does not take is answered to the agent as an error.</summary>
+    private static async Task RelayAsync(StreamServerTransport agent, ITransport hub, CancellationToken cancellationToken)
+    {
+        await foreach (var message in agent.MessageReader.ReadAllAsync(cancellationToken))
+        {
+            try
+            {
+                await hub.SendMessageAsync(message, cancellationToken);
+            }
+            catch (Exception failure) when (failure is HttpRequestException or McpException or IOException or OperationCanceledException && message is JsonRpcRequest)
+            {
+                var request = (JsonRpcRequest)message;
+                await agent.SendMessageAsync(new JsonRpcError { Id = request.Id, Error = new JsonRpcErrorDetail { Code = (int)McpErrorCode.InternalError, Message = "The hub did not take the request: " + failure.Message } }, CancellationToken.None);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+    }
+
+    private static async Task PumpAsync(ITransport from, StreamServerTransport to, CancellationToken cancellationToken)
     {
         await foreach (var message in from.MessageReader.ReadAllAsync(cancellationToken))
         {

@@ -32,7 +32,7 @@ public static class McpServe
 
         if (opening.Session is { } session)
         {
-            await HubBridge.RunAsync(session, host.Hub, input, output, cancellationToken);
+            await HubBridge.RunAsync(session, host.Name, host.Hub, input, output, host.Log ?? TextWriter.Null, host.Time ?? TimeProvider.System, cancellationToken);
             return;
         }
 

@@ -133,7 +133,6 @@ public sealed class HubTests
         using var log = new StringWriter();
         await using var mcp = await StartAsync(app, hub, null, log: log, time: time);
 
-        await hub.State.CalledAsync("session_alive", 1);
         await mcp.CallAsync("hub_echo", new() { ["text"] = "one" });
         time.Advance(TimeSpan.FromSeconds(30));
         await mcp.CallAsync("hub_echo", new() { ["text"] = "two" });
@@ -141,7 +140,7 @@ public sealed class HubTests
         var (_, echo) = await mcp.CallAsync("hub_echo", new() { ["text"] = "three" });
 
         Assert.Equal("hub: three", echo.GetProperty("echo").GetString());
-        Assert.Equal(1, hub.Calls.Count(static call => call.Tool == "session_alive"));
+        Assert.DoesNotContain(hub.Calls, static call => call.Tool == "session_alive");
         Assert.Equal(string.Empty, log.ToString());
     }
 

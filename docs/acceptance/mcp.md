@@ -197,7 +197,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** a hub that answers and has no `session_alive` tool
 - **When** `aioros mcp` bridges and its clock moves on 30 seconds
-- **Then** it calls `session_alive` once, is told the tool does not exist, and calls it no more; it writes nothing to standard error about it, and the agent's messages are relayed as before.
+- **Then** it reads the hub's tools once, finds no `session_alive`, and never calls it; it writes nothing to standard error about it, and the agent's messages are relayed as before.
 
 ### MCP-44: A session the hub no longer admits is opened again, once
 

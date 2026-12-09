@@ -28,6 +28,9 @@ internal sealed class McpHarness : IAsyncDisposable
 
     public McpClient Client { get; private set; } = null!;
 
+    /// <summary>The server's run, which completes when it ends.</summary>
+    public Task Server => _server;
+
     public Stream ServerInput => _toServer.Reader.AsStream();
 
     public Stream ServerOutput => _output;

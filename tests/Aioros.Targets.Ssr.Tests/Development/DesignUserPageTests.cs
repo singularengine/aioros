@@ -71,9 +71,13 @@ public sealed class DesignUserPageTests
         await using var app = await StartAsync(development: true, model);
 
         var remote = await RequestAsync(app, $"token={Token}", "ada; editor", Elsewhere);
+        var refusedRuns = model.Request;
+        var local = await RequestAsync(app, $"token={Token}", "ada; editor", IPAddress.Loopback);
 
+        Assert.Equal(IPAddress.Parse("203.0.113.20"), remote.Connection.RemoteIpAddress);
         Assert.Equal("/login", Location(remote));
-        Assert.Null(model.Request);
+        Assert.Null(refusedRuns);
+        Assert.Equal(StatusCodes.Status200OK, local.Response.StatusCode);
     }
 
     [Fact]

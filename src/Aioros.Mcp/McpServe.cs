@@ -8,9 +8,10 @@ namespace Aioros.Mcp;
 
 /// <summary>
 /// What <c>aioros mcp</c> runs with: the app, the session's name, the command that starts a hub (<c>AIOROS_HUB</c>), the
-/// HTTP handler hubs are reached with, the tools served when no hub answers, and where a started hub's output goes.
+/// HTTP handler hubs are reached with, the tools served when no hub answers, where a started hub's output goes, and the
+/// clock the bridge's keep-alive runs on (the system's by default).
 /// </summary>
-public sealed record McpHost(McpApp App, string Name, string? HubCommand, HttpMessageHandler Hub, Action<IServiceCollection> Tools, TextWriter? Log = null);
+public sealed record McpHost(McpApp App, string Name, string? HubCommand, HttpMessageHandler Hub, Action<IServiceCollection> Tools, TextWriter? Log = null, TimeProvider? Time = null);
 
 /// <summary>
 /// <c>aioros mcp</c>: a bridge to the repository's hub when one answers or can be started, the tools served alone when none

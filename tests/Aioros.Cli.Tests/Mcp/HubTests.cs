@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aioros.Mcp;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aioros.Cli.Tests.Mcp;
 
@@ -12,8 +13,8 @@ public sealed class HubTests
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
-    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null) =>
-        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
+    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null) =>
+        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
 
     private static async Task<List<string>> ToolsAsync(McpHarness mcp) =>
         [.. (await mcp.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(static tool => tool.Name)];
@@ -34,7 +35,7 @@ public sealed class HubTests
         Assert.Contains("hub_echo", tools);
         Assert.DoesNotContain("app_info", tools);
         Assert.Equal("hub: hi", echo.GetProperty("echo").GetString());
-        var calls = hub.Calls.ToList();
+        var calls = hub.Calls.Where(static call => call.Tool != "session_alive").ToList();
         Assert.Equal(["session_open", "hub_echo", "session_close"], calls.Select(static call => call.Tool));
         Assert.Equal([FakeHub.HubToken, FakeHub.SessionToken, FakeHub.HubToken], calls.Select(static call => call.Bearer));
         Assert.Equal("billing", calls[0].Arguments!["name"]!.GetValue<string>());
@@ -95,5 +96,106 @@ public sealed class HubTests
         Assert.True(File.Exists(Path.Combine(app.Folder.FullName, "started")));
         Assert.Contains("session-limit", log.ToString(), StringComparison.Ordinal);
         Assert.Contains("three sessions", log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-42")]
+    public async Task TheBridgeKeepsItsSessionAliveOnAHubThatSupportsItAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync(alive: true);
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var time = new FakeTimeProvider();
+        await using var mcp = await StartAsync(app, hub, null, time: time);
+
+        await hub.State.CalledAsync("session_alive", 1);
+        time.Advance(TimeSpan.FromSeconds(29));
+        var (_, echo) = await mcp.CallAsync("hub_echo", new() { ["text"] = "hi" });
+        var beforeInterval = hub.Calls.Count(static call => call.Tool == "session_alive");
+        time.Advance(TimeSpan.FromSeconds(1));
+        await hub.State.CalledAsync("session_alive", 2);
+
+        Assert.Equal("hub: hi", echo.GetProperty("echo").GetString());
+        Assert.Equal(1, beforeInterval);
+        var alive = hub.Calls.Where(static call => call.Tool == "session_alive").ToList();
+        Assert.All(alive, static call => Assert.Equal((FakeHub.SessionToken, 30), (call.Bearer, call.Arguments!["every"]!.GetValue<int>())));
+        Assert.Equal("session_open", hub.Calls.First().Tool);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-43")]
+    public async Task AHubWithoutSessionAliveGetsNoKeepAliveAndThatIsNotAnErrorAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var time = new FakeTimeProvider();
+        using var log = new StringWriter();
+        await using var mcp = await StartAsync(app, hub, null, log: log, time: time);
+
+        await hub.State.CalledAsync("session_alive", 1);
+        await mcp.CallAsync("hub_echo", new() { ["text"] = "one" });
+        time.Advance(TimeSpan.FromSeconds(30));
+        await mcp.CallAsync("hub_echo", new() { ["text"] = "two" });
+        time.Advance(TimeSpan.FromSeconds(30));
+        var (_, echo) = await mcp.CallAsync("hub_echo", new() { ["text"] = "three" });
+
+        Assert.Equal("hub: three", echo.GetProperty("echo").GetString());
+        Assert.Equal(1, hub.Calls.Count(static call => call.Tool == "session_alive"));
+        Assert.Equal(string.Empty, log.ToString());
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-44")]
+    public async Task ASessionTheHubNoLongerAdmitsIsOpenedAgainOnceAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync(alive: true);
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var time = new FakeTimeProvider();
+        await using var mcp = await StartAsync(app, hub, null, time: time);
+        await hub.State.CalledAsync("session_alive", 1);
+
+        hub.State.Expire(FakeHub.SessionToken);
+        var (_, echo) = await mcp.CallAsync("hub_echo", new() { ["text"] = "again" });
+        time.Advance(TimeSpan.FromSeconds(30));
+        await hub.State.CalledAsync("session_alive", 2);
+        var renewed = hub.Calls.ToList();
+        hub.State.AdmitNone = true;
+        hub.State.Expire(FakeHub.SessionToken + "-2");
+        var refused = await Record.ExceptionAsync(() => mcp.CallAsync("hub_echo", new() { ["text"] = "still" }));
+        await mcp.EndAsync();
+
+        Assert.Equal("hub: again", echo.GetProperty("echo").GetString());
+        Assert.Equal([FakeHub.HubToken, FakeHub.HubToken], renewed.Where(static call => call.Tool == "session_open").Select(static call => call.Bearer));
+        Assert.Equal(FakeHub.SessionToken + "-2", renewed.Single(static call => call.Tool == "hub_echo").Bearer);
+        Assert.Equal(FakeHub.SessionToken + "-2", renewed.Last(static call => call.Tool == "session_alive").Bearer);
+        Assert.NotNull(refused);
+        Assert.Equal(3, hub.Calls.Count(static call => call.Tool == "session_open"));
+        Assert.Equal("session_close", hub.Calls.Last().Tool);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-45")]
+    public async Task ASessionThatCannotBeOpenedAgainEndsTheBridgeLoudlyAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync(alive: true);
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        using var log = new StringWriter();
+        await using var mcp = await StartAsync(app, hub, "touch started", log: log, time: new FakeTimeProvider());
+        await hub.State.CalledAsync("session_alive", 1);
+
+        hub.State.RefuseNew = true;
+        hub.State.Expire(FakeHub.SessionToken);
+        var refused = await Record.ExceptionAsync(() => mcp.CallAsync("hub_echo", new() { ["text"] = "again" }));
+        await mcp.Server;
+
+        Assert.NotNull(refused);
+        Assert.Contains("session-limit", log.ToString(), StringComparison.Ordinal);
+        Assert.Contains("three sessions", log.ToString(), StringComparison.Ordinal);
+        Assert.Equal(2, hub.Calls.Count(static call => call.Tool == "session_open"));
+        Assert.DoesNotContain(hub.Calls, static call => call.Tool == "hub_echo");
+        Assert.False(File.Exists(Path.Combine(app.Folder.FullName, "started")));
     }
 }

@@ -72,19 +72,42 @@ internal sealed class FakeEngine : IPageEngine
         reusable,
         failure);
 
-    public ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+    /// <summary>While set, a render that compiles a plan, never an answer, completes <see cref="Holding"/> and waits for it.</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    public TaskCompletionSource Holding { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The renders that compiled a plan, answers left out.</summary>
+    public int Verifications => Renders.Count - Answers;
+
+    public async ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
+        if (Hold is { } hold)
+        {
+            Holding.TrySetResult();
+            await hold.Task;
+        }
+
+        return Compile(page, models, theme);
+    }
+
+    /// <summary>The page model's title each render read, as an engine reads the models it renders.</summary>
+    public List<string?> Titles { get; } = [];
+
+    private CompiledPage Compile(PageDefinition page, ImmutableArray<object?> models, string theme)
+    {
+        Titles.Add(models.OfType<IPageModel>().FirstOrDefault()?.Title);
         Renders.Add((theme, models));
         Cultures.Add(Culture());
         var plan = PlanFor?.Invoke(page) ?? Plan;
         var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads };
-        return ValueTask.FromResult(Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled);
+        return Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled;
     }
 
-    public async ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+    public ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
         Answers++;
-        return await RenderAsync(page, models, theme, cancellationToken) with { Reusable = false, Failure = null };
+        return ValueTask.FromResult(Compile(page, models, theme) with { Reusable = false, Failure = null });
     }
 
     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken)

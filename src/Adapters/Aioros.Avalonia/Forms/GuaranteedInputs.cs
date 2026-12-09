@@ -50,7 +50,7 @@ internal static class GuaranteedInputs
 
     /// <summary>Whether an assembly's types are outside Avalonia and the ecosystem: an app's own or a library's.</summary>
     public static bool Foreign(Type type) =>
-        type.Assembly.GetName().Name is not { } name || !name.StartsWith("Avalonia", StringComparison.Ordinal) && !Own.Contains(name) && !Families.Any(family => name == family || name.StartsWith(family + ".", StringComparison.Ordinal));
+        Hosting.AssemblyNames.Of(type.Assembly) is not { Length: > 0 } name || !name.StartsWith("Avalonia", StringComparison.Ordinal) && !Own.Contains(name) && !Families.Any(family => name == family || name.StartsWith(family + ".", StringComparison.Ordinal));
 
     private static bool Themed(Control control)
     {
@@ -59,7 +59,7 @@ internal static class GuaranteedInputs
             && application.Styles.OfType<Styles>().Where(Guaranteed).Any(styles => styles.TryGetResource(control.StyleKey, control.ActualThemeVariant, out var own) && ReferenceEquals(own, theme) || Holds(styles.Resources, theme));
     }
 
-    private static bool Guaranteed(IStyle style) => style is FluentTheme || style.GetType().Assembly.GetName().Name == "Aioros.Cosmo";
+    private static bool Guaranteed(IStyle style) => style is FluentTheme || Hosting.AssemblyNames.Of(style.GetType().Assembly) == "Aioros.Cosmo";
 
     private static bool Holds(IResourceProvider? provider, ControlTheme theme) => provider switch
     {

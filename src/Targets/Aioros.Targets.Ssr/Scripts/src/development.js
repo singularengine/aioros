@@ -1,6 +1,11 @@
 (() => {
   let s = null, o = null, l = 0;
-  const bx = () => {
+  const dz = (d) => {
+    if (!window.aiorosDesign) return 0;
+    dispatchEvent(new CustomEvent("aioros:failure", { detail: d }));
+    parent !== window && parent.postMessage({ type: "aioros:failure", detail: d }, "*");
+    return 1;
+  }, bx = () => {
     if (!o) {
       o = document.body.appendChild(document.createElement("pre"));
       o.setAttribute("data-aioros-fault", "");
@@ -22,7 +27,7 @@
     if (e && e.data !== undefined && !sc(e)) return;
     o && o.remove();
     o = null;
-    window.aioros && aioros.go ? aioros.go(location.href, false, true) : location.reload();
+    window.aioros && aioros.go ? aioros.go(location.href, false, true, 0, 1) : location.reload();
   }, op = () => {
     s = new EventSource("/_aioros/dev");
     s.onerror = () => {
@@ -34,7 +39,8 @@
     };
     s.addEventListener("reload", rl);
     s.addEventListener("failure", (e) => {
-      bx().textContent = JSON.parse(e.data).message;
+      const f = JSON.parse(e.data);
+      dz(f) || (bx().textContent = f.message);
     });
     s.addEventListener("build", (e) => bd(e));
   };
@@ -50,6 +56,7 @@
     }
   };
   window.aiorosFault = (f) => {
+    if (dz(f)) return;
     const b = bx();
     t(b, "strong", f.type + ": " + f.message);
     if (f.file) at(b, f.file, f.line, f.column, f.code);
@@ -60,6 +67,7 @@
   };
   const bd = (e) => {
     const r = JSON.parse(e.data);
+    if (r.errors.length && dz({ build: r.errors })) return;
     if (!r.errors.length) {
       if (o && o.hasAttribute("data-aioros-build")) {
         o.remove();

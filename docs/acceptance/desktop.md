@@ -579,6 +579,12 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 *Precedent: HotAvalonia's file watcher and Avalonia's own hot reload driven by `dotnet watch`.*
 
+### DESKTOP-106: A reload error names its line and column
+
+- **Given** the desktop app running in development from its project folder
+- **When** a saved `.axaml` does not load
+- **Then** the error shown over the window names the file with the line and column the loader names (`Pages/Home/Page.axaml:3:6: …`, ENGINE-447), and the save is read as the web's watcher reads it, so a text the file no longer holds shows no error (ENGINE-449).
+
 ## Reveal
 
 ### DESKTOP-100: Revealed controls play again when they first scroll into view

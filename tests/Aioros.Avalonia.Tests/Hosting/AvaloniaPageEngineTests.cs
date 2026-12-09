@@ -141,7 +141,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         var page = await fixture.RenderAsync(definition, "light", new Article("Reload"));
 
         Assert.Null(accepted);
-        Assert.False(string.IsNullOrEmpty(rejected));
+        Assert.False(string.IsNullOrEmpty(rejected?.Message));
         Assert.Contains("Hot Reload", EngineFixture.Body(page, new Article("Reload")), StringComparison.Ordinal);
     }
 
@@ -246,7 +246,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
 
         Assert.Null(first);
         Assert.Null(second);
-        Assert.False(string.IsNullOrEmpty(broken));
+        Assert.False(string.IsNullOrEmpty(broken?.Message));
         Assert.Contains("color:#ff0000", red.Css, StringComparison.Ordinal);
         Assert.Contains("color:#0000ff", blue.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("color:#ff0000", blue.Css, StringComparison.Ordinal);

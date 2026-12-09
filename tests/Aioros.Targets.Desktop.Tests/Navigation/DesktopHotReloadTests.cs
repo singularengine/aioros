@@ -170,6 +170,46 @@ public sealed class DesktopHotReloadTests(DesktopFixture fixture)
         }
     }
 
+    [Fact]
+    [Trait("AC", "DESKTOP-106")]
+    public async Task AReloadErrorNamesItsLineAndColumnAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var project = Directory.CreateTempSubdirectory("aioros-desktop-");
+        try
+        {
+            var file = Path.Combine(project.FullName, "Pages", "reloads", "Page.axaml");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var page = DesktopFixture.Page("/reloads", Source, _ => new Reloaded());
+            var sources = new XamlSources(typeof(DesktopFixture).Assembly, project.FullName);
+            sources.Override(Source, Xaml("Compiled"));
+
+            var fault = await fixture.OnUiAsync(async () =>
+            {
+                var (window, navigator) = DesktopFixture.Open(pages: [page], sources: sources);
+                await navigator.NavigateAsync("/reloads");
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var reload = new DesktopHotReload(window, navigator, sources, project.FullName);
+                var running = reload.RunAsync(stop.Token);
+                await reload.Watching.WaitAsync(cancellationToken);
+                var broken = NextAsync(reload, cancellationToken);
+                await File.WriteAllTextAsync(file, "<UserControl", cancellationToken);
+                await broken;
+                var shown = reload.Fault;
+                await stop.CancelAsync();
+                await running;
+                window.Close();
+                return shown;
+            });
+
+            Assert.StartsWith("Pages/reloads/Page.axaml:1:13: ", fault, StringComparison.Ordinal);
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
     private static Task<string?> NextAsync(DesktopHotReload reload, CancellationToken cancellationToken)
     {
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);

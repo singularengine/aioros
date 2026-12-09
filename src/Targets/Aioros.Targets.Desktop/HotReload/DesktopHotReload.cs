@@ -95,45 +95,51 @@ public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, 
             return;
         }
 
-        var xaml = await File.ReadAllTextAsync(path, cancellationToken);
-        if (xaml.Length == 0)
+        var shown = false;
+        var saved = await SavedXaml.ReloadAsync(path, async xaml => await Dispatcher.UIThread.InvokeAsync(() => Load(source, xaml, ref shown)), cancellationToken);
+        if (saved is { Failure: { } failure })
         {
-            return;
+            await Dispatcher.UIThread.InvokeAsync(() => ShowFault(source, failure));
+            shown = true;
         }
 
-        var shown = await Dispatcher.UIThread.InvokeAsync(() => Show(source, xaml));
         if (shown)
         {
             Reloaded?.Invoke(this, new HotReloaded(source, Stopwatch.GetElapsedTime(started)));
         }
     }
 
-    /// <summary>Shows an edit on the UI thread, once per text: a file watcher reports one save more than once.</summary>
-    private bool Show(string source, string xaml)
+    /// <summary>Loads an edit on the UI thread and shows it, once per text: a file watcher reports one save more than once.</summary>
+    private XamlError? Load(string source, string xaml, ref bool shown)
     {
         if (sources.IsCurrent(source, xaml))
         {
             _tried[source] = xaml;
-            return Cleared();
+            shown |= Cleared();
+            return null;
         }
 
         if (_tried.TryGetValue(source, out var tried) && tried == xaml)
         {
-            return false;
+            return null;
         }
 
         _tried[source] = xaml;
-
         if (sources.Reload(source, xaml) is { } failure)
         {
-            Fault = $"{source}: {failure}";
-            FaultOverlay.Show(window, Fault);
-            return true;
+            return failure;
         }
 
         Cleared();
         navigator.Reload(XamlSources.Restyles(xaml) ? null : source);
-        return true;
+        shown = true;
+        return null;
+    }
+
+    private void ShowFault(string source, XamlError failure)
+    {
+        Fault = failure.Line is { } line ? $"{source}:{line}:{failure.Column}: {failure.Message}" : $"{source}: {failure.Message}";
+        FaultOverlay.Show(window, Fault);
     }
 
     /// <summary>Takes the error away once a save parses, which the text the page already shows does; false when none was shown.</summary>

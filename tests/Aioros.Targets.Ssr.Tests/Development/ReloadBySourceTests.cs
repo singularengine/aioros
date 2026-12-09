@@ -1,17 +1,10 @@
 using Aioros.Development;
-using Aioros.Events;
 using Aioros.Pages;
-using Aioros.Runtime.Events;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Development;
 using Aioros.Targets.Ssr.Documents;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Tests.Pages;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
 namespace Aioros.Targets.Ssr.Tests.Development;
@@ -62,8 +55,6 @@ public sealed class ReloadBySourceTests
             "event: reload\ndata: {\"source\":\"App.axaml\",\"scoped\":false}\n\n",
             DevelopmentChannel.Format(new XamlReloaded("App.axaml"), composed));
     }
-
-    private const string FakeChannel = "window.EventSource = class { constructor() { window.channel = this; this.on = {}; } addEventListener(name, listener) { this.on[name] = listener; } close() {} };";
 
     private const string CountRefetches = "() => { window.refetched = 0; aioros.go = () => { window.refetched++; }; }";
 
@@ -123,40 +114,10 @@ public sealed class ReloadBySourceTests
         return await page.EvaluateAsync<int>("() => window.refetched");
     }
 
-    private static async Task<OpenPage> OpenAsync(string path, CancellationToken cancellationToken)
+    private static async Task<DevelopmentBrowser> OpenAsync(string path, CancellationToken cancellationToken)
     {
         var site = new Site(new SsrOptions { Development = true });
         site.Engine.Plan = new RenderPlan([], [new LiteralNode("<p>Mail</p>")], []);
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddSingleton<IEventBus, EventBus>().AddHttpContextAccessor();
-        var app = builder.Build();
-        LayoutDefinition[] layouts = [new("Pages/Layout.axaml", _ => new Model())];
-        app.MapAiorosPages(
-        [
-            new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => new Model("Inbox"), [.. layouts]),
-            new PageDefinition("/outbox", "Pages/outbox/Page.axaml", static _ => new Model("Outbox"), [.. layouts]),
-        ]);
-        await app.StartAsync(cancellationToken);
-        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
-        var playwright = await Playwright.CreateAsync();
-        var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var page = await browser.NewPageAsync();
-        await page.AddInitScriptAsync(FakeChannel);
-        await page.GotoAsync(address + path);
-        await page.WaitForFunctionAsync("() => window.channel && window.channel.on.reload");
-        return new OpenPage(app, playwright, browser, page);
-    }
-
-    private sealed class OpenPage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page) : IAsyncDisposable
-    {
-        public IPage Page => page;
-
-        public async ValueTask DisposeAsync()
-        {
-            await browser.DisposeAsync();
-            playwright.Dispose();
-            await app.DisposeAsync();
-        }
+        return await DevelopmentBrowser.OpenAsync(site, path, cancellationToken);
     }
 }

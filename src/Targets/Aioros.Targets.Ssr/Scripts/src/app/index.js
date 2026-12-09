@@ -41,13 +41,15 @@ function morph(current, next) {
       current.fo !== void 0 && s !== current.fo && (current.toggleAttribute("data-aioros-on", s), flagChanged = s);
       current.fo = s;
     }
-    const k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && current.hasAttribute("data-aioros-modal")) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized"),
+    if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
+    const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && current.hasAttribute("data-aioros-modal")) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized"),
       o = morphModule && morphModule.o(current, next);
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
     for (const t of [...current.attributes]) if (!k(t) && !next.hasAttribute(t.name)) current.removeAttribute(t.name);
     o && morphModule.v(current, o);
     pointerModule && pointerModule.k(current);
-    morphValue(current, next);
+    morphValue(current, next, was);
   }
   morphChildren(current, next);
   flagChanged !== void 0 && syncFlips(current, flagChanged);
@@ -58,18 +60,20 @@ function syncFlips(panel, on) {
   cookieName && (document.cookie = cookieName + "=" + on + ";path=/;max-age=604800;samesite=lax" + (isSecureContext ? ";secure" : ""));
 }
 let typedInPost = new Set(),
+  reloading = 0,
   changing = null,
   queueRunning = 0,
   leaving = 0;
 const pendingFields = [],
   textTypes = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week|)$/;
-function morphValue(current, next) {
+const chosen = x => (x.querySelector("option[selected]") || x.querySelector("option") || {}).value;
+function morphValue(current, next, was) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
   if (field && pendingFields.includes(field.name) || current.dl) return;
   if (tag === "OPTION") {
     const s = next.hasAttribute("selected");
-    if (current.selected !== s) current.selected = s;
+    if (current.selected !== s && !(field && field.kp)) current.selected = s;
     return;
   }
   if (tag !== "INPUT" && tag !== "TEXTAREA" || current.type === "file") return;
@@ -78,7 +82,7 @@ function morphValue(current, next) {
   }
   if (current.type === "checkbox" || current.type === "radio") {
     const k = next.hasAttribute("checked");
-    if (current.checked !== k) current.checked = k;
+    if (current.checked !== k && was !== k) current.checked = k;
     return;
   }
   const nextValue = tag === "TEXTAREA" ? next.textContent : next.getAttribute("value") ?? "";
@@ -259,7 +263,7 @@ function scrollToTop() {
   const g = document.querySelector("[data-aioros-page]");
   document.querySelectorAll(".vs,.vsx").forEach(x => (!g || x.contains(g)) && (x.scrollTop = 0));
 }
-async function go(url, push, keep, z) {
+async function go(url, push, keep, z, d) {
   const hit = prefetched.get(url);
   prefetched.delete(url);
   let r = hit && Date.now() - hit.t < 3e4 ? await hit.p : null;
@@ -280,7 +284,12 @@ async function go(url, push, keep, z) {
     location.href = url;
     return;
   }
-  await showAnswer(r, push, keep);
+  reloading = d ? 1 : 0;
+  try {
+    await showAnswer(r, push, keep);
+  } finally {
+    reloading = 0;
+  }
 }
 function showSources(o) {
   let m = document.querySelector("meta[name=aioros-sources]");
@@ -310,7 +319,7 @@ async function showAnswer(r, push, keep) {
     }
     if (!keep) scrollToTop();
     leaveModals();
-    resetPopovers();
+    reloading || resetPopovers();
     openPrompts();
     streamedUrl !== location.href && openLiveStream();
     loadModules();
@@ -344,7 +353,7 @@ async function showAnswer(r, push, keep) {
   if (pg) markCurrentLinks();
   if (!keep) scrollToTop();
   leaveModals();
-  resetPopovers();
+  reloading || resetPopovers();
   openPrompts();
   r.kept || openLiveStream();
   loadModules();

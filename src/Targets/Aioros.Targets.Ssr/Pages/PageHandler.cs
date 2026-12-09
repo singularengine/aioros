@@ -33,7 +33,11 @@ public sealed class PageHandler
         Pages = pages;
         _writer = new PageAnswerWriter(this, options);
         _posts = new PostAnswers(this, engine, cache, options, fields, _writer);
+        Verifications = new Development.PlanVerifications(this, engine, cache, options);
     }
+
+    /// <summary>The plans being verified after the page was answered without one, in development after a XAML reload.</summary>
+    public Development.PlanVerifications Verifications { get; }
 
     /// <summary>The pages' plans, and the fields whose posts the engine answers.</summary>
     public PlanCache Plans => _cache;
@@ -69,7 +73,7 @@ public sealed class PageHandler
             return;
         }
 
-        var entry = await EntryAsync(page, loaded.Models, theme, http.RequestAborted);
+        var entry = await EntryAsync(http, page, loaded.Models, theme);
         await _writer.WriteAsync(http, page, theme, entry, loaded, freshness);
     }
 
@@ -240,6 +244,25 @@ public sealed class PageHandler
         _fields is not null && !_engine.OwnsCommands && _cache.TryGet(page.Route, theme, out var cached) && PlanForms.Binds(cached.Page.Plan, models, _fields);
 
     public string? CachedCss(PageDefinition page, string theme) => _cache.TryGet(page.Route, theme, out var cached) ? cached.Page.Css : null;
+
+    /// <summary>
+    /// The page as a request is answered: in development after a XAML reload, answered by the engine without a plan, its
+    /// plan verified afterwards from the request's snapshot (<see cref="Development.PlanVerifications"/>); otherwise
+    /// <see cref="EntryAsync(PageDefinition, ImmutableArray{object}, string, CancellationToken)"/>.
+    /// </summary>
+    public async ValueTask<CachedPage> EntryAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, string theme)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(page);
+        if (!_options.Development || _cache.Reloads == 0 || _cache.TryGet(page.Route, theme, out _) || _cache.Unplanned(page.Route, theme, out _))
+        {
+            return await EntryAsync(page, models, theme, http.RequestAborted);
+        }
+
+        var answered = _cache.Document(await _engine.AnswerAsync(page, models, theme, http.RequestAborted), _options, page.Live, page.Sources);
+        Verifications.Verify(page, PageModels.Request(http), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), theme);
+        return answered;
+    }
 
     public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {

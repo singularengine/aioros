@@ -7,6 +7,20 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Changed
 
 - In development, a XAML save refetches only the open pages composed from the saved file, its page or one of its layouts, instead of every open page; a file no page is composed from (`App.axaml`, a style, a resource dictionary, a component), a code edit and a server that names no scoped source still refetch every page. A page names its sources in `<meta name="aioros-sources">` and its plan answers, and the `reload` event carries `{"source":…,"scoped":…}`. With six pages open, the edited page waited behind the five others ([#105](https://github.com/singularengine/aioros/issues/105)).
+- In development, a page whose XAML was reloaded is answered by the engine without compiling its plan, and the plan is compiled and verified afterwards with models loaded in a scope of its own, one verification at a time per page; the engine's headless windows no longer draw frames nobody reads (their render timer ticks once a second, a capture forcing its frame), a page is checked for objects of another thread once per window instead of at every layout, and assembly names are read once ([#107](https://github.com/singularengine/aioros/issues/107)).
+- A development reload keeps the open popovers, and the check boxes, radio buttons and selects the person changed unless the server's value changed too ([#107](https://github.com/singularengine/aioros/issues/107)).
+
+### Added
+
+- A XAML reload failure names its line and column: `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError`, `XamlReloadFailed` and the development channel's `failure` event carry `line` and `column`, and the desktop's error reads `Page.axaml:3:6: …`. A page opened by a design tool that sets `window.aiorosDesign` sends its failures to the tool as `aioros:failure` events (and to the parent window when framed) instead of drawing the overlay ([#107](https://github.com/singularengine/aioros/issues/107)).
+
+### Fixed
+
+- A reload whose XAML loads but fails once laid out (a control that throws while measured) keeps the last valid text instead of breaking the page's next render, and a save read while an editor is still writing it no longer reports a failure that is gone a moment later ([#107](https://github.com/singularengine/aioros/issues/107)).
+
+### Breaking
+
+- `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError` (message, line, column) instead of the message alone.
 
 ## [0.1.0-preview.8] - 2026-12-09
 

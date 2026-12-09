@@ -54,7 +54,11 @@ public static class DevelopmentChannel
 
     public static void Apply(object message, PlanCache cache)
     {
-        if (message is XamlReloaded or CodeReloaded)
+        if (message is XamlReloaded)
+        {
+            cache.Reload();
+        }
+        else if (message is CodeReloaded)
         {
             cache.Clear();
         }
@@ -81,17 +85,17 @@ public static class DevelopmentChannel
         XamlReloaded reloaded => $"event: reload\ndata: {reloaded.Source}\n\n",
         CodeReloaded => "event: reload\ndata: code\n\n",
         BuildReported build => $"event: build\ndata: {JsonSerializer.Serialize(build, BuildContext.Default.BuildReported)}\n\n",
-        XamlReloadFailed failed => $"event: failure\ndata: {JsonSerializer.Serialize(new Failure(failed.Source, failed.Message), FailureContext.Default.Failure)}\n\n",
+        XamlReloadFailed failed => $"event: failure\ndata: {JsonSerializer.Serialize(new Failure(failed.Source, failed.Message, failed.Line, failed.Column), FailureContext.Default.Failure)}\n\n",
         _ => null,
     };
 }
 
-public sealed record Failure(string Source, string Message);
+public sealed record Failure(string Source, string Message, int? Line = null, int? Column = null);
 
 /// <summary>A reloaded source, and whether a page is composed from it, so only the pages it composes refetch.</summary>
 public sealed record Reload(string Source, bool Scoped);
 
-[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase)]
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 [System.Text.Json.Serialization.JsonSerializable(typeof(Failure))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(Reload))]
 public sealed partial class FailureContext : System.Text.Json.Serialization.JsonSerializerContext;

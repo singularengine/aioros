@@ -115,7 +115,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             return false;
         }
 
-        var entry = await handler.EntryAsync(page, _loaded.Models, ThemeSwitch.Of(http), http.RequestAborted);
+        var entry = await handler.EntryAsync(http, page, _loaded.Models, ThemeSwitch.Of(http));
         using var body = new PooledBuffer();
         try
         {

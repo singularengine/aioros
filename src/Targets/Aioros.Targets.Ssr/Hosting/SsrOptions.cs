@@ -46,6 +46,45 @@ public sealed class SsrOptions
     /// </summary>
     public TimeSpan LiveHeartbeat { get; set; } = DefaultLiveHeartbeat;
 
+    /// <summary>The longest live window, past which a live page would no longer look live.</summary>
+    public static readonly TimeSpan MaxLiveWindow = TimeSpan.FromSeconds(1);
+
+    /// <summary>The largest view answer a live stream carries, as Blazor Server's default 32 KB message limit.</summary>
+    public const int MaxLiveDataBytes = 32 * 1024;
+
+    /// <summary>
+    /// How long the installed app's stream gathers invalidations before it sends them as one event (<c>Aioros:LiveWindow</c>,
+    /// in milliseconds, at most <see cref="MaxLiveWindow"/>), as Ably conflates a channel's messages; zero, the default,
+    /// sends each at once.
+    /// </summary>
+    public TimeSpan LiveWindow
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxLiveWindow);
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// The largest answer of one view the installed app's stream sends with an invalidation, so the app does not refetch it
+    /// (<c>Aioros:LiveDataBytes</c>, 4 KiB by default, at most <see cref="MaxLiveDataBytes"/>); zero sends keys only.
+    /// </summary>
+    public int LiveDataBytes
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxLiveDataBytes);
+            field = value;
+        }
+    } = DefaultLiveDataBytes;
+
+    public const int DefaultLiveDataBytes = 4 * 1024;
+
     /// <summary>How many bytes of answers the page cache keeps (<c>Aioros:PageCacheBytes</c>); 0 turns it off.</summary>
     public long PageCacheBytes { get; set; } = Caching.PageCache.DefaultMaxBytes;
 

@@ -37,7 +37,7 @@ public static class PageEndpoints
         }
 
         endpoints.MapPageData(applied, endpoints.ServiceProvider.GetService<SsrOptions>()?.NotFound);
-        endpoints.MapLiveKeys();
+        endpoints.MapLiveKeys(applied);
         var routed = pages as IReadOnlyCollection<PageDefinition> ?? [.. pages];
         endpoints.MapGet(Search.SearchEndpoints.SitemapPath, (HttpContext http) => Search.SearchEndpoints.SitemapAsync(http, routed));
         endpoints.MapGet(Search.SearchEndpoints.RobotsPath, Search.SearchEndpoints.RobotsAsync);

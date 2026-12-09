@@ -32,6 +32,10 @@ public static partial class AiorosHost
     /// <summary>The configuration key of the live streams' heartbeat in seconds, 15 unless set; 0 turns it off.</summary>
     public const string LiveHeartbeatSetting = "Aioros:LiveHeartbeat";
 
+    public const string LiveWindowSetting = "Aioros:LiveWindow";
+
+    public const string LiveDataBytesSetting = "Aioros:LiveDataBytes";
+
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
 
@@ -86,6 +90,8 @@ public static partial class AiorosHost
         options.Icon = Icon(builder.Environment);
         options.UploadLimit = Bytes(builder.Configuration[UploadLimitSetting], SsrOptions.DefaultUploadLimit);
         options.LiveHeartbeat = TimeSpan.FromSeconds(Bytes(builder.Configuration[LiveHeartbeatSetting], (long)SsrOptions.DefaultLiveHeartbeat.TotalSeconds));
+        options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
+        options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         services.AddAiorosPages(options);

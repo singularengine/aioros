@@ -287,7 +287,7 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 - **Given** the remote navigator (DESKTOP-27) on a live page whose `/_data` answer says A read `sales` and B read `other`
 - **When** the server invalidates `sales`
-- **Then** the navigator, subscribed to `/_live?keys=other,sales` (the mounted views' keys, sorted), asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
+- **Then** the navigator, subscribed to `/_live?keys=other,sales` (the mounted views' keys, sorted, then its page and views as DESKTOP-107 names them) on a server that sends keys only, asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
 
 *Precedent: React Router's `useRevalidator` on a socket message; Turbo 8 refreshes that refetch with the client's own session.*
 
@@ -296,6 +296,28 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** the remote navigator (DESKTOP-27) on a live page
 - **When** its `/_live` request answers `401` after the handler's refresh
 - **Then** the navigator raises `Failed` with `SignInRequiredException` and shows the error page (the sign-in route when the app signs in), as a `401` on `/_data` does (DESKTOP-29).
+
+### DESKTOP-107: Remote live pages take a pushed view's results without refetching
+
+- **Given** the installed app showing the live page `/live` from a server that sends data events
+- **When** `sales`, which one of its views reads, is invalidated
+- **Then** the stream was opened as `/_live?keys=other,sales&page=%2Flive&view={key}:sales&view={other key}:other` with the page's contract, that view shows the pushed results, the others stay as they were, and no `/_data` request is made.
+
+*Precedent: TanStack Query's `setQueryData` from a WebSocket message, before its invalidation refetches.*
+
+### DESKTOP-108: A pushed result serves only the invalidation it came with
+
+- **Given** the installed app's stream that pushed a view's results with an invalidation, and the app did not ask for that view then
+- **When** a later invalidation of that view arrives without data, and the app asks for the view
+- **Then** the view's results are requested from `/_data`.
+
+### DESKTOP-109: One message handler covers the installed app's data, live stream and server functions
+
+- **Given** the installed app with a server address and a message handler added with `ConfigureHttpClientDefaults`
+- **When** it loads a page's data and opens the live stream
+- **Then** both requests pass through the handler, the loader results' client being the named client `Aioros.Data` from `IHttpClientFactory`, as the server functions' clients already are.
+
+*Precedent: `IHttpClientFactory` named clients, with `PooledConnectionLifetime` for a client kept for the app's life, as Microsoft's guidance on `HttpClient` advises.*
 
 ## Desktop container
 

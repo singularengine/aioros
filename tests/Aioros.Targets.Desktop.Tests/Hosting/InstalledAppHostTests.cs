@@ -80,7 +80,12 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         }
 
         var data = (RemoteLoaderResults)clientServices.GetRequiredService<ILoaderResults>();
-        var handler = typeof(HttpMessageInvoker).GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(data.Http);
+        var handlers = new List<HttpMessageHandler>();
+        for (var handler = typeof(HttpMessageInvoker).GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(data.Http) as HttpMessageHandler; handler is not null; handler = (handler as DelegatingHandler)?.InnerHandler)
+        {
+            handlers.Add(handler);
+        }
+
 
         Assert.True(Registered<IOpenIddictApplicationManager>(web));
         Assert.True(Registered<InstalledAppSignInOptions>(web));
@@ -95,7 +100,7 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         Assert.False(Registered<IOpenIddictApplicationManager>(client));
         Assert.Equal("/login", clientServices.GetRequiredService<SignInClient>().Options.SignInPath);
         Assert.Contains(functions.AdditionalHandlers, static added => added is SignedInHandler);
-        Assert.IsType<SignedInHandler>(handler);
+        Assert.Single(handlers.OfType<SignedInHandler>());
         Assert.Equal(new Uri("http://server.test"), data.Http.BaseAddress);
     }
 

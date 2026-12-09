@@ -17,6 +17,13 @@ public interface ILiveKeys
     IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The invalidations of the keys <paramref name="page"/>'s loaders read (<paramref name="keys"/>, by slot), shown for
+    /// <paramref name="request"/>; a source that can carry a view's new answer with its invalidation names the views.
+    /// </summary>
+    IAsyncEnumerable<Invalidation> WatchAsync(Aioros.Pages.PageDefinition page, Aioros.Pages.PageRequest request, ImmutableArray<ImmutableArray<string>> keys, CancellationToken cancellationToken) =>
+        WatchAsync(PageKeys.All(keys), cancellationToken);
+
+    /// <summary>
     /// The source of a host's services: the server's stream when the loaders are remote, reconnecting as
     /// <paramref name="reconnection"/> says, its data versions otherwise.
     /// </summary>
@@ -25,7 +32,7 @@ public interface ILiveKeys
         ArgumentNullException.ThrowIfNull(services);
         return services.GetService(typeof(ILoaderResults)) switch
         {
-            RemoteLoaderResults remote => new RemoteLiveKeys(remote.Http, reconnection),
+            RemoteLoaderResults remote => new RemoteLiveKeys(remote.Http, reconnection, remote),
             null when services.GetService(typeof(DataVersions)) is DataVersions versions => new LocalLiveKeys(versions),
             _ => null,
         };

@@ -1127,6 +1127,44 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: as SSR-437.*
 
+## Live data
+
+### SSR-466: The installed app's stream merges the invalidations of the server's window
+
+- **Given** a server whose live window is 100 ms (`SsrOptions.LiveWindow`) and the installed app's stream `GET /_live?keys=a,b,c`
+- **When** `a` is invalidated, then `b` 40 ms later, then the window elapses, then `c` is invalidated and the window elapses again
+- **Then** the stream sends nothing until 100 ms after `a`, then one `keys` event carrying `a,b`, then one carrying `c`; with no window, the default, each invalidation is sent at once (SSR-117).
+
+*Precedent: Ably's server-side message conflation, Phoenix LiveView's `phx-throttle`.*
+
+### SSR-467: The live window and the live data limit are bounded
+
+- **Given** the server's options
+- **When** the live window is set below zero or above one second, or the live data limit (`SsrOptions.LiveDataBytes`) below zero or above 32 KiB
+- **Then** setting it throws `ArgumentOutOfRangeException` and the value stays as it was; the limit is 4 KiB by default, and `Aioros:LiveWindow` (milliseconds) and `Aioros:LiveDataBytes` in the app's configuration set them.
+
+*Precedent: Blazor Server's 32 KB `MaximumReceiveMessageSize`.*
+
+### SSR-468: A data event carries a small view's results
+
+- **Given** a live page `/live` with a view that reads `sales`, and the installed app's stream `GET /_live?keys=sales&page=%2Flive&view={key}:sales` with the page's data contract in `X-Aioros-Contract`
+- **When** `sales` is invalidated
+- **Then** the stream sends a `data` event whose data is `{"views":{"{key}":…}}`, the view's answer exactly as `/_data` with `X-Aioros-View` gives it (its data and the keys it read), its loader having run once, in a scope of its own, with the stream's user; then the `keys` event carrying `sales`.
+
+*Precedent: Phoenix LiveView renders per connection on a PubSub message; the website's live page stream (SSR-115, SSR-116); TanStack Query's `setQueryData` from a WebSocket message.*
+
+### SSR-469: A result over the limit or refused goes as keys only
+
+- **Given** the stream of SSR-468
+- **When** the view's answer is larger than the live data limit, the limit is zero, or the page's access rules refuse the stream's user
+- **Then** the stream sends only the `keys` event, so the app refetches over `/_data`, which answers as for any request.
+
+### SSR-470: A stream naming what the server does not know gets keys only
+
+- **Given** streams naming a path no page matches, a view the page does not have, or a contract other than the page's, or none
+- **When** `sales` is invalidated
+- **Then** no loader runs and each stream sends only its `keys` event.
+
 ## Upload
 
 ### SSR-139: Pages with uploads post as multipart

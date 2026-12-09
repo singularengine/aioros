@@ -11,6 +11,7 @@ using Aioros.Targets.Ssr.Documents;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
@@ -286,6 +287,32 @@ public sealed partial class PageCacheTests
         Assert.Matches("^\"[0-9a-f]{16}\"$", second.ETag);
     }
 
+    [Fact]
+    [Trait("AC", "DESIGN-20")]
+    public async Task ADesignRequestIsAnsweredByTheEnginesDesignRenderAsync()
+    {
+        const string Token = "0123456789abcdef";
+        var site = new CachedSite(new SsrOptions { Development = true, DevelopmentToken = Token });
+        var page = site.Page();
+        var production = new CachedSite(new SsrOptions { DevelopmentToken = Token });
+
+        var plain = await site.GetAsync(page);
+        var designed = await site.GetAsync(page, design: $"token={Token}");
+        var again = await site.GetAsync(page, design: $"token={Token}");
+        var after = await site.GetAsync(page);
+        var wrong = await site.GetAsync(page, design: "token=fedcba9876543210");
+        var outside = await production.GetAsync(production.Page(), design: $"token={Token}");
+
+        Assert.Contains("<p>Issues</p>", plain.Body, StringComparison.Ordinal);
+        Assert.Contains("<p>designed</p>", designed.Body, StringComparison.Ordinal);
+        Assert.Contains("<p>designed</p>", again.Body, StringComparison.Ordinal);
+        Assert.Equal(2, site.Engine.Designs);
+        Assert.Equal(plain.Body, after.Body);
+        Assert.Equal(plain.Body, wrong.Body);
+        Assert.Contains("<p>Issues</p>", outside.Body, StringComparison.Ordinal);
+        Assert.Equal(0, production.Engine.Designs);
+    }
+
     private static string Layout(string body) => LayoutMeta().Match(body).Groups[1].Value;
 
     [GeneratedRegex("name=\"aioros-layout\" content=\"([0-9a-f]+)\"")]
@@ -298,8 +325,9 @@ public sealed partial class PageCacheTests
         private int _loads;
         private int _renders;
 
-        public CachedSite(long maxBytes = PageCache.DefaultMaxBytes)
+        public CachedSite(SsrOptions? options = null, long maxBytes = PageCache.DefaultMaxBytes)
         {
+            Options = options ?? new SsrOptions();
             Versions = new DataVersions();
             Pages = new PageCache(Versions, Time, maxBytes);
             Engine.Plan = new RenderPlan(
@@ -314,10 +342,12 @@ public sealed partial class PageCacheTests
                     new LiteralNode("</p>" + PageRegion.Close),
                 ],
                 []);
-            Handler = new PageHandler(Engine, Plans, new SsrOptions(), protection: null, pages: Pages);
+            Handler = new PageHandler(Engine, Plans, Options, protection: null, pages: Pages);
         }
 
         public FakeTimeProvider Time { get; } = new();
+
+        public SsrOptions Options { get; }
 
         public DataVersions Versions { get; }
 
@@ -360,9 +390,16 @@ public sealed partial class PageCacheTests
             return ValueTask.FromResult(outcome);
         }
 
-        public async Task<Answer> GetAsync(PageDefinition page, string? query = null, string? theme = null, bool navigation = false, string? layout = null, string? plan = null, string? ifNoneMatch = null, ClaimsPrincipal? user = null, string? encoding = null, string? cookie = null)
+        public async Task<Answer> GetAsync(PageDefinition page, string? query = null, string? theme = null, bool navigation = false, string? layout = null, string? plan = null, string? ifNoneMatch = null, ClaimsPrincipal? user = null, string? encoding = null, string? cookie = null, string? design = null)
         {
             var http = Site.Http(theme);
+            if (design is not null)
+            {
+                http.RequestServices = new ServiceCollection().AddSingleton(Options).BuildServiceProvider();
+                http.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+                http.Request.Headers[Aioros.Targets.Ssr.Development.DesignRequests.Header] = design;
+            }
+
             http.Request.Method = "GET";
             if (query is not null)
             {

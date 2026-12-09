@@ -11,19 +11,20 @@ namespace Aioros.Avalonia.Html;
 
 internal static class HtmlCompiler
 {
-    public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null) =>
-        CompileWithFields(window, root, models, planning, viewError, overlays, entrances).Page;
+    public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false) =>
+        CompileWithFields(window, root, models, planning, viewError, overlays, entrances, design).Page;
 
     /// <summary>
     /// Writes the page, and, when planning a page with views, first the view error template (shown and styled in a window
     /// of its own) as the error body of its views.
     /// </summary>
-    public static (CompiledPage Page, FormFields Fields) CompileWithFields(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null)
+    public static (CompiledPage Page, FormFields Fields) CompileWithFields(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false)
     {
         var locals = planning ? Forms.LocalInputs.Of(root) : [];
         var recorder = new PlanRecorder(planning, root.DataContext)
         {
             Locals = locals,
+            Design = design,
         };
         var sheet = new StyleSheet();
         var writer = new HtmlTreeWriter(recorder, sheet, models);

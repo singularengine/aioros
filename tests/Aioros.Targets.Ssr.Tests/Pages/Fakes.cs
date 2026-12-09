@@ -104,6 +104,15 @@ internal sealed class FakeEngine : IPageEngine
         return Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled;
     }
 
+    /// <summary>The design renders asked for (<see cref="IPageEngine.DesignAsync"/>), each answering <c>&lt;p&gt;designed&lt;/p&gt;</c>.</summary>
+    public int Designs { get; private set; }
+
+    public ValueTask<CompiledPage> DesignAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+    {
+        Designs++;
+        return ValueTask.FromResult(Compile(page, models, theme) with { Reusable = false, Failure = null, Plan = new RenderPlan([], [new LiteralNode("<p>designed</p>")], []) });
+    }
+
     public ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
         Answers++;

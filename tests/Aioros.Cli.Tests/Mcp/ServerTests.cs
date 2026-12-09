@@ -44,7 +44,7 @@ public sealed class ServerTests
         await using var app = await DesignedApp.StartAsync();
         await using var mcp = await McpHarness.ServeAsync(app.Tools());
         var nowhere = app.App with { Project = null };
-        await using var lost = await McpHarness.ServeAsync(services => McpServers.AddAiorosTools(services, nowhere, app.Preview, app.Handler, DesignedApp.Token));
+        await using var lost = await McpHarness.ServeAsync(services => McpServers.AddAiorosTools(services, nowhere, app.Preview, app.Handler, DesignedApp.Token, browser: NoBrowser.Instance));
 
         var (_, stopped) = await mcp.CallAsync("app_info");
         await mcp.CallAsync("preview_start");

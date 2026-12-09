@@ -14,6 +14,14 @@ public interface IPageEngine
     ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         RenderAsync(page, models, theme, cancellationToken);
 
+    /// <summary>
+    /// Renders the page to answer a design request (<c>X-Aioros-Design</c>, development only) as
+    /// <see cref="AnswerAsync"/> does, its elements marked with their place in the app's XAML
+    /// (<c>data-aioros-src</c>) where the engine knows it. By default, <see cref="AnswerAsync"/>.
+    /// </summary>
+    ValueTask<CompiledPage> DesignAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
+        AnswerAsync(page, models, theme, cancellationToken);
+
     ValueTask<PostOutcome> PostAsync(
         PageDefinition page,
         ImmutableArray<object?> models,

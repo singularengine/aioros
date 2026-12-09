@@ -36,6 +36,9 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(page.Route, () => _held.While(() => WithPage(page, models, theme, (window, root) => HtmlCompiler.Compile(window, root, models, planning: false))), cancellationToken);
 
+    public async ValueTask<CompiledPage> DesignAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
+        await _host.InvokeAsync(page.Route, () => _held.While(() => WithPage(page, models, theme, (window, root) => HtmlCompiler.Compile(window, root, models, planning: false, design: true))), cancellationToken);
+
     public async ValueTask<PostOutcome> PostAsync(
         PageDefinition page,
         ImmutableArray<object?> models,

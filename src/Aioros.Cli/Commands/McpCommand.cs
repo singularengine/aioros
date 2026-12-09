@@ -31,7 +31,7 @@ public static class McpCommand
         }
 
         using var http = new SocketsHttpHandler();
-        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser, native), Console.Error);
+        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser, native: native), Console.Error);
         await using var input = Console.OpenStandardInput();
         await using var output = Console.OpenStandardOutput();
         await McpServe.RunAsync(host, input, output, CancellationToken.None);

@@ -8,10 +8,10 @@ namespace Aioros.Mcp.Editing;
 
 /// <summary>
 /// Shows drafts in the running app: pushes a source's text to <c>/_aioros/design/xaml</c>, keeps it in the
-/// <see cref="DraftBook"/>, and answers its version, error, time and frame per target: <c>web</c>, and <c>native</c> while
-/// the app's native renderer runs.
+/// <see cref="DraftBook"/>, and answers its version, error, time and frame per target: <c>web</c>, the browser's capture of
+/// the preview's path when a browser is found, the engine's otherwise; and <c>native</c> while the app's native renderer runs.
 /// </summary>
-public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, PreviewPath path, INativePreview? native = null)
+public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, PreviewPath path, IWebFrames browser, INativePreview? native = null)
 {
     public const string NoFrames = "none";
 
@@ -115,6 +115,17 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
         ? null
         : new JsonObject { ["message"] = error.Message, ["line"] = error.Line, ["column"] = error.Column };
 
+    private async Task<(byte[]? Png, string By)> FrameAsync(CancellationToken cancellationToken)
+    {
+        if (client.Address is { } address && await browser.CaptureAsync(address, path.Current, new Frame(), cancellationToken) is { Length: > 0 } seen)
+        {
+            return (seen, "browser");
+        }
+
+        var frame = await client.CaptureAsync(path.Current, new Frame(), texts: false, cancellationToken);
+        return (frame is { Status: 200, Bytes: { Length: > 0 } png } ? png : null, "engine");
+    }
+
     private async Task<CallToolResult> ShownAsync(string source, string xaml, int version, JsonObject shown, TimeSpan took, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
     {
         var applied = shown["applied"]?.GetValue<bool>() ?? false;
@@ -123,10 +134,11 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
         var framed = !string.Equals(frames, NoFrames, StringComparison.OrdinalIgnoreCase);
         if (framed)
         {
-            var frame = await client.CaptureAsync(path.Current, new Frame(), texts: false, cancellationToken);
-            if (frame is { Status: 200, Bytes: { Length: > 0 } png })
+            var (png, by) = await FrameAsync(cancellationToken);
+            if (png is { Length: > 0 })
             {
                 web["imageIndex"] = 1;
+                web["by"] = by;
                 images.Add(Answers.Png(png));
             }
         }

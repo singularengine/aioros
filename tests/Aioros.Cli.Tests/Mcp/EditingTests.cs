@@ -26,6 +26,7 @@ public sealed class EditingTests
         var web = answer.GetProperty("targets").GetProperty("web");
         Assert.True(web.GetProperty("shown").GetBoolean());
         Assert.True(web.GetProperty("tookMs").GetDouble() >= 0);
+        Assert.Equal("engine", web.GetProperty("by").GetString());
         var image = Assert.IsType<ImageContentBlock>(first.Content[web.GetProperty("imageIndex").GetInt32()]);
         Assert.Equal("image/png", image.MimeType);
         Assert.Equal(DesignedApp.Png, image.DecodedData.ToArray());

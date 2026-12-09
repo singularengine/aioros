@@ -22,6 +22,9 @@ public sealed class AppClient(IPreview preview, HttpMessageHandler handler, stri
 
     public IPreview Preview => preview;
 
+    /// <summary>The running app's address; none while it is stopped.</summary>
+    public Uri? Address => preview.Status.Address;
+
     public Task<AppAnswer> GetAsync(string path, CancellationToken cancellationToken) => SendAsync(HttpMethod.Get, path, null, cancellationToken);
 
     public Task<AppAnswer> PostAsync(string path, JsonObject body, CancellationToken cancellationToken) => SendAsync(HttpMethod.Post, path, body, cancellationToken);

@@ -117,6 +117,12 @@ internal sealed class HtmlTreeWriter
             _context.Plan.Written(control);
         }
 
+        var mark = _context.Plan.Design ? DesignMarks.Of(control) : null;
+        if (mark is not null)
+        {
+            _context.Plan.Mark = mark;
+        }
+
         _context.Flags.Visit(control);
         KeyBindingWriters.Write(_context, control, scoped: !ReferenceEquals(control, _root));
         var sheet = _context.Flags.OpenSheet(control);
@@ -131,6 +137,10 @@ internal sealed class HtmlTreeWriter
         }
 
         _context.Plan.Literal(sheet ? "</dialog>" : string.Empty);
+        if (mark is not null)
+        {
+            _context.Plan.Mark = null;
+        }
     }
 
     private void WriteControl(Control control, ParentKind parent)

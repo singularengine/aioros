@@ -2262,6 +2262,32 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Radix's controlled `Collapsible`, whose `onOpenChange` fires only for its own toggle.*
 
+### SSR-452: A bound dialog posts its own state only
+
+- **Given** a page in Chromium with an open marked dialog bound two way (`<dialog data-aioros-modal data-change>` and its hidden check box) holding a plain text field with no `data-change` of its own, a check box marked `data-change`, a button and a closing button
+- **When** the visitor types in the field and clicks the button
+- **Then** one post is sent, naming the button (`_btn`) and no `_chg`: the field's `change` on blur posts nothing, as in an expander (SSR-316)
+- **When** the visitor ticks the check box
+- **Then** its own change is posted (`_chg` names it)
+- **When** the visitor closes the dialog
+- **Then**
+  - The dialog's own check box, which the modal script unchecks, is posted (`_chg` names it).
+  - Any container marked `data-change` that holds its own hidden check box (`<details>`, a marked dialog, a flagged panel) speaks for that check box only; a container without one, as a table's box (ITEMS-116), speaks for the fields inside it.
+
+*Precedent: Radix's controlled `Dialog`, whose `onOpenChange` fires only for its own open state; found in [#99](https://github.com/singularengine/aioros/issues/99).*
+
+### SSR-453: A bound flag posts its own state only
+
+- **Given** a page in Chromium with a library panel whose flag is bound two way (`data-aioros-flag="IsOpen" data-aioros-on data-change` and its hidden check box) holding a plain text field with no `data-change` of its own, a check box marked `data-change`, a button and the flag's flipping button
+- **When** the visitor types in the field and clicks the button
+- **Then** one post is sent, naming the button (`_btn`) and no `_chg`
+- **When** the visitor ticks the check box
+- **Then** its own change is posted (`_chg` names it)
+- **When** the visitor clicks the flipping button
+- **Then** the panel's own check box is posted (`_chg` names it), as SSR-227 says.
+
+*Precedent: Radix's controlled `Collapsible`, as SSR-316; found in [#99](https://github.com/singularengine/aioros/issues/99).*
+
 ### SSR-317: A press during a change post is sent after it
 
 - **Given** a page in Chromium with a field marked `data-change` and a button

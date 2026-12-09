@@ -712,7 +712,8 @@ document.addEventListener("change", e => {
     form = currentForm(),
     g = t.closest && t.closest("[data-change]");
   if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay) return;
-  if (g.tagName === "DETAILS" && g.querySelector(":scope>input[type=checkbox][hidden]") !== t) return;
+  const own = g.querySelector(":scope>input[type=checkbox][hidden]");
+  if (own && own !== t) return;
   pendingFields.includes(t.name) || pendingFields.push(t.name);
   posting || queueRunning || postPendingFields();
 });

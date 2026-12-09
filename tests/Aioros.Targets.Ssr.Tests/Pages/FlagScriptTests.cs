@@ -103,6 +103,45 @@ public sealed class FlagScriptTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-453")]
+    public async Task ABoundFlagPostsItsOwnStateOnlyAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-change><input type="checkbox" hidden name="f0" checked><input id="plain" name="f1"><input id="own" type="checkbox" name="f2" data-change>
+            <button id="save" name="_btn" value="1|x">Save</button><button type="button" id="b" data-aioros-flips="IsOpen" aria-expanded="true">B</button></div>
+            """);
+        var page = stage.Page;
+        var posted = new List<string>();
+        page.Request += (_, request) =>
+        {
+            if (request.Method == "POST")
+            {
+                posted.Add(request.PostData!);
+            }
+        };
+        async Task<string> PostAfterAsync(Func<Task> act)
+        {
+            var request = page.WaitForRequestAsync(static request => request.Method == "POST");
+            var answer = page.WaitForResponseAsync(static response => response.Request.Method == "POST");
+            await act();
+            var body = (await request).PostData!;
+            await answer;
+            return body;
+        }
+
+        await page.FillAsync("#plain", "typed");
+        var press = await PostAfterAsync(() => page.ClickAsync("#save"));
+        var tick = await PostAfterAsync(() => page.ClickAsync("#own"));
+        var flip = await PostAfterAsync(() => page.ClickAsync("#b"));
+
+        Assert.Equal(3, posted.Count);
+        Assert.Contains("_btn=", press, StringComparison.Ordinal);
+        Assert.DoesNotContain("_chg=", press, StringComparison.Ordinal);
+        Assert.Contains("_chg=2", tick, StringComparison.Ordinal);
+        Assert.Contains("_chg=0", flip, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-228")]
     public async Task FlagsKeepTheirStateInTheirCookieAsync()
     {

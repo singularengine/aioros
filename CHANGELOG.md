@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.8] - 2026-12-09
+
 ### Fixed
 
 - The answer to a post on a live page no longer takes the page back when it lands after newer pushes of the page's stream (Aioros.Cosmo's Replay on a streaming code block ended on an early frame): the answer carries the number of pushes its stream had sent when the post ran (`X-Aioros-Live-Kept`), and the script leaves an answer older than the pushes it has shown ([#95](https://github.com/singularengine/aioros/issues/95)).
@@ -13,6 +15,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A link followed while a post of the page is waiting for its answer leaves the page for good: the post's late answer is no longer applied over the link's page, and a press on the new page is posted at once instead of being ignored until that answer lands ([#80](https://github.com/singularengine/aioros/issues/80)).
 - A marked dialog that shows itself in the window's overlay layer (Aioros.Cosmo's `c:Drawer` with a bound `IsOpen`), opened by a post the engine answers, is written once, in the page's `<dialog>`, instead of a second time after the page as a notice above the modal ([#79](https://github.com/singularengine/aioros/issues/79)).
 - A layout's outlet is not wrapped in a second `<main>` when the page's main region comes from its landmark (`AutomationProperties.LandmarkType="Main"`, as Aioros.Cosmo's `SidebarInset` around a nested layout's outlet), so the page writes one `<main>` and the sidebar stays outside it ([#82](https://github.com/singularengine/aioros/issues/82)).
+
 ### Added
 
 - `a:Web.ExactQuery` marks a link current only when the request's query holds exactly the link's parameters, none more, on the server, in the plans file, on the desktop and after a navigation that keeps the layout, so a filter bar's «All» link is not current beside the chosen value; `a:Web.Exact` and unmarked links keep their rule ([#78](https://github.com/singularengine/aioros/issues/78)).
@@ -21,9 +24,6 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Security
 
 - In development, `/_aioros/capture` answers only the tool that started the app: a request from the loopback address with its development token (`X-Aioros-Development-Token`, as `/_aioros/dev/build` already required), and `403` otherwise. It ran a page's loaders without the page's access rules for any caller that could reach the development server. The compatibility bench gives the app a token and sends it.
-
-### Security
-
 - An app served under a sub-path writes the base percent-encoded in front of the URLs it rewrites. A base a request can set (`X-Forwarded-Prefix` through `UseForwardedHeaders` with `ForwardedHeaders.XForwardedPrefix`) was written as it was, so a quote in it could close the attribute and write markup into the page.
 - A post answered from the plan restores a travelling state only under its own kind of name: a library control's state from `_s{n}`, which the server seals, and an overlay's open state from `_m{n}`, as the engine reads them. A library's state posted as `_m{n}` was restored by the plan without its seal.
 
@@ -114,7 +114,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.7...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.8...HEAD
+[0.1.0-preview.8]: https://www.nuget.org/packages/Aioros/0.1.0-preview.8
 [0.1.0-preview.7]: https://www.nuget.org/packages/Aioros/0.1.0-preview.7
 [0.1.0-preview.6]: https://www.nuget.org/packages/Aioros/0.1.0-preview.6
 [0.1.0-preview.5]: https://www.nuget.org/packages/Aioros/0.1.0-preview.5

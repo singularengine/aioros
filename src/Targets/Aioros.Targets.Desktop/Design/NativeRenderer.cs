@@ -68,7 +68,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
             window.RequestedThemeVariant = DesktopRequests.Variant(theme, window.ActualThemeVariant);
         }
 
-        var navigator = new DesktopNavigator(window, app.Sources, app.Services, pages, app.NotFound, app.Error) { ThemePerWindow = true };
+        var navigator = new DesktopNavigator(window, app.Sources, app.Services, pages, app.NotFound, app.Error) { ThemePerWindow = true, User = DesignUsers.Parse(request.User) ?? new() };
         Directory.CreateDirectory(app.FramesDirectory);
         var ring = FrameRingWriter.Create(Path.Combine(app.FramesDirectory, Name(request.Id) + "-" + Guid.NewGuid().ToString("N") + ".frames"), request.Width * 4 * request.Height);
         var view = new NativeView(request.Id, window, navigator, ring);

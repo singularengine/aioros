@@ -89,6 +89,9 @@ public sealed class DesktopNavigator
     /// <summary>Whether a theme link switches this window's theme alone, as a renderer's views do, instead of the application's.</summary>
     public bool ThemePerWindow { get; init; }
 
+    /// <summary>The user every page request of this navigator carries; a signed-out user by default.</summary>
+    public System.Security.Claims.ClaimsPrincipal User { get; init; } = new();
+
     /// <summary>Updates the app and restarts it on the path after a <c>426</c>; <see langword="false"/> when there is no update.</summary>
     public Func<string, Task<bool>>? Outdated { get; set; }
 
@@ -136,7 +139,7 @@ public sealed class DesktopNavigator
         var route = split < 0 ? path : path[..split];
         var match = _routes.Match(route);
         var page = match.IsMatch ? _pages.First(candidate => candidate.Route == match.Template) : _notFound;
-        var request = new PageRequest(route, match.Values.All, DesktopRequests.Query(split < 0 ? string.Empty : path[(split + 1)..]));
+        var request = new PageRequest(route, match.Values.All, DesktopRequests.Query(split < 0 ? string.Empty : path[(split + 1)..])) { User = User };
         if (_signIn?.Handles(route) == true)
         {
             await SignInAsync(_signIn, request, cancellationToken);
@@ -550,7 +553,7 @@ public sealed class DesktopNavigator
         {
             var scope = CreateScope();
             var services = scope?.ServiceProvider ?? _services;
-            var request = new PageRequest(path, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty);
+            var request = new PageRequest(path, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty) { User = User };
             try
             {
                 var loaded = await PageLoader.LoadAsync(services, _error, request, token);

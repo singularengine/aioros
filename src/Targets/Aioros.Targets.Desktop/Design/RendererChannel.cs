@@ -184,7 +184,7 @@ public sealed class RendererChannel : IAsyncDisposable
         {
             case "open" when view is not null:
                 owned.Views = owned.Views.Add(view);
-                var opened = await _renderer.OpenAsync(new ViewRequest(view, Text(command, "path") ?? "/", Number(command, "width"), Number(command, "height"), Text(command, "theme"), Text(command, "scenario")));
+                var opened = await _renderer.OpenAsync(new ViewRequest(view, Text(command, "path") ?? "/", Number(command, "width"), Number(command, "height"), Text(command, "theme"), Text(command, "scenario"), Text(command, "user")));
                 if (opened.Refused)
                 {
                     owned.Views = owned.Views.Remove(view);

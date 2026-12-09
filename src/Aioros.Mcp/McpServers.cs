@@ -34,7 +34,7 @@ public static class McpServers
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
         if (browser is null)
         {
-            services.AddSingleton<IWebFrames>(_ => new BrowserFrames(token));
+            services.AddSingleton<IWebFrames>(_ => new BrowserFrames(token, designUser: designUser));
         }
         else
         {

@@ -271,7 +271,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
 
         Assert.Equal(3, users.Count);
         Assert.All(users[..2], static user => Assert.Equal(("ada", true, true), (user.Identity?.Name, user.Identity?.IsAuthenticated, user.IsInRole("editor"))));
-        Assert.False(users[2].Identity?.IsAuthenticated);
+        Assert.NotEqual(true, users[2].Identity?.IsAuthenticated);
     }
 
     private sealed class UserReader(List<System.Security.Claims.ClaimsPrincipal> users) : IPageModel

@@ -1,4 +1,6 @@
-using System.Security.Claims;
+using Aioros.Targets.Ssr.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,7 +15,7 @@ public static class DesignUser
 {
     public const string Header = "X-Aioros-Design-User";
 
-    public const string AuthenticationType = "aioros-design";
+    public const string AuthenticationType = Runtime.Design.DesignUsers.AuthenticationType;
 
     /// <summary>
     /// Signs a page request in as the design user it carries, before the app authenticates and authorizes it, when it is a
@@ -22,27 +24,34 @@ public static class DesignUser
     public static IServiceCollection AddPageUsers(IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.AddTransient<IStartupFilter, DesignUserFirst>();
         return services;
+    }
+
+    private sealed class DesignUserFirst : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(static (http, inner) =>
+            {
+                if (http.RequestServices.GetService<SsrOptions>() is { Development: true } && DesignRequests.Of(http) is not null)
+                {
+                    Apply(http);
+                }
+
+                return inner(http);
+            });
+            next(app);
+        };
     }
 
     internal static void Apply(HttpContext http)
     {
         ArgumentNullException.ThrowIfNull(http);
-        if (http.Request.Headers[Header].ToString() is not { Length: > 0 } value)
+        if (Runtime.Design.DesignUsers.Parse(http.Request.Headers[Header].ToString()) is { } user)
         {
-            return;
+            http.User = user;
         }
-
-        var parts = value.Split(';', 2, StringSplitOptions.TrimEntries);
-        if (parts[0].Length == 0)
-        {
-            return;
-        }
-
-        var roles = parts.Length > 1 ? parts[1].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [];
-        http.User = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.Name, parts[0]), new Claim(ClaimTypes.NameIdentifier, parts[0]), .. roles.Select(static role => new Claim(ClaimTypes.Role, role))],
-            AuthenticationType));
     }
 
     /// <summary>The code a design tool is answered when a page's loader refuses its user: <c>sign-in-required</c> or <c>forbidden</c>; none for any other failure.</summary>

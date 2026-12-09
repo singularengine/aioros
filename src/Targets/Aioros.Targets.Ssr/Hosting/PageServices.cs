@@ -22,6 +22,7 @@ public static class PageServices
         services.AddSingleton(options);
         services.AddProxiedRequests();
         services.AddEngineCapacity();
+        Development.DesignUser.AddPageUsers(services);
         services.AddContentSecurity();
         DataProtectionStateSeal.AddStateSeal(services);
         services.AddLocalizedRequests();

@@ -24,7 +24,7 @@ public static class McpCommand
         var name = Option(args, "--name") ?? Path.GetFileName(Path.GetFullPath(folder));
         var designUser = DesignUser(Option(args, "--user"), Option(args, "--roles"));
         await using var preview = new WatchPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error);
-        await using var native = args.Contains("--native") ? new RendererPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error) : null;
+        await using var native = args.Contains("--native") ? new RendererPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error, designUser) : null;
         if (native is not null)
         {
             _ = native.StartAsync(CancellationToken.None).AsTask();

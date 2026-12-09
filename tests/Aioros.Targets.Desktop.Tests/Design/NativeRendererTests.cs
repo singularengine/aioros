@@ -1,0 +1,277 @@
+using System.Text.Json;
+using Aioros.Pages;
+using Aioros.Runtime.Design;
+using Aioros.Targets.Desktop.Design;
+using Aioros.Targets.Desktop.Tests.Navigation;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+
+namespace Aioros.Targets.Desktop.Tests.Design;
+
+public sealed class NativeRendererTests(DesktopFixture fixture)
+{
+    private static (FrameRead Read, FrameInfo Frame) Latest(NativeRenderer renderer, string view)
+    {
+        using var reader = FrameRingReader.Open(renderer.RingOf(view)!);
+        var copy = new byte[16 * 1024 * 1024];
+        var read = reader.Read(copy, out var frame);
+        return (read, frame);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-07")]
+    public async Task EachViewHasItsOwnWindowAndNavigatorAsync()
+    {
+        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null), RendererHarness.Page("/b", "Pages/b/Page.axaml", _ => null)]);
+        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("page a"));
+        harness.Write("Pages/b/Page.axaml", RendererHarness.Text("page b"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var opened = (await renderer.OpenAsync(new ViewRequest("one", "/a", 320, 200)), await renderer.OpenAsync(new ViewRequest("two", "/b", 400, 300)));
+            var one = renderer.WindowOf("one")!;
+            var two = renderer.WindowOf("two")!;
+            var before = (RendererHarness.Texts(one), RendererHarness.Texts(two), one.Width, one.Height, two.Width, two.Height, ReferenceEquals(one, two));
+            var frames = (Latest(renderer, "one"), Latest(renderer, "two"));
+            await renderer.NavigateAsync("one", "/b");
+            return (opened, before, frames, After: (RendererHarness.Texts(one), RendererHarness.Texts(two)));
+        });
+
+        Assert.False(result.opened.Item1.Refused || result.opened.Item2.Refused);
+        Assert.Equal((["page a"], ["page b"], 320d, 200d, 400d, 300d, false), (result.before.Item1, result.before.Item2, result.before.Width, result.before.Height, result.before.Item5, result.before.Item6, result.before.Item7));
+        Assert.Equal((FrameRead.Read, 320, 200), (result.frames.Item1.Read, result.frames.Item1.Frame.Width, result.frames.Item1.Frame.Height));
+        Assert.Equal((FrameRead.Read, 400, 300), (result.frames.Item2.Read, result.frames.Item2.Frame.Width, result.frames.Item2.Frame.Height));
+        Assert.Equal(["page b"], result.After.Item1);
+        Assert.Equal(["page b"], result.After.Item2);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-08")]
+    public async Task AViewWritesFramesOnlyWhileItIsAwakeAsync()
+    {
+        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        harness.Write("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"before\" /></UserControl>");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var written = new List<long>();
+            renderer.FrameWritten += (_, frame) => written.Add(frame.Sequence);
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var opened = written.Count;
+            var idle = await renderer.WakeAsync("one");
+            var afterIdle = written.Count;
+            renderer.WindowOf("one")!.GetVisualDescendants().OfType<TextBlock>().First(static text => text.Name == "Label").Text = "after";
+            var changed = await renderer.WakeAsync("one");
+            return (opened, idle, afterIdle, changed, Total: written.Count, Sequences: written.ToList());
+        });
+
+        Assert.True(result.opened >= 1);
+        Assert.Equal((0, result.opened), (result.idle, result.afterIdle));
+        Assert.Equal(1, result.changed);
+        Assert.Equal(result.opened + 1, result.Total);
+        Assert.Equal(Enumerable.Range(1, result.Total).Select(static value => (long)value), result.Sequences);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-09")]
+    public async Task TheThemeIsTheViewsWindowsOwnAsync()
+    {
+        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("themed"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var application = Application.Current!.RequestedThemeVariant;
+            await renderer.OpenAsync(new ViewRequest("dark", "/a", 200, 100, Theme: "light"));
+            await renderer.OpenAsync(new ViewRequest("light", "/a", 200, 100, Theme: "light"));
+            var switched = renderer.Theme("dark", "dark");
+            return (switched, Dark: renderer.WindowOf("dark")!.ActualThemeVariant, Light: renderer.WindowOf("light")!.ActualThemeVariant, Application: Application.Current!.RequestedThemeVariant, Before: application);
+        });
+
+        Assert.False(result.switched.Refused);
+        Assert.Equal((ThemeVariant.Dark, ThemeVariant.Light), (result.Dark, result.Light));
+        Assert.Equal(result.Before, result.Application);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-10")]
+    public async Task InputReachesTheViewsPageAsync()
+    {
+        var models = new List<Counter>();
+        using var harness = new RendererHarness([RendererHarness.Page("/count", "Pages/count/Page.axaml", _ =>
+        {
+            var model = new Counter();
+            models.Add(model);
+            return model;
+        })]);
+        harness.Write("Pages/count/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Counter\"><StackPanel><Button Name=\"Go\" Content=\"go\" Command=\"{Binding Count}\" /><TextBox Name=\"Field\" Width=\"120\" /></StackPanel></UserControl>");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/count", 300, 200));
+            await renderer.OpenAsync(new ViewRequest("two", "/count", 300, 200));
+            var window = renderer.WindowOf("one")!;
+            DesktopFixture.Settle(window);
+            Point Center(string name)
+            {
+                var control = window.GetVisualDescendants().OfType<Control>().First(control => control.Name == name);
+                return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            }
+
+            var frames = 0;
+            renderer.FrameWritten += (_, frame) => frames += frame.View == "one" ? 1 : 0;
+            var go = Center("Go");
+            await renderer.InputAsync("one", new ViewInput("click", go.X, go.Y));
+            var field = Center("Field");
+            await renderer.InputAsync("one", new ViewInput("click", field.X, field.Y));
+            var typed = await renderer.InputAsync("one", new ViewInput("text", Text: "hi"));
+            var text = (window.GetVisualDescendants().OfType<TextBox>().First().Text, renderer.WindowOf("two")!.GetVisualDescendants().OfType<TextBox>().First().Text);
+            return (typed, Clicks: models.Select(static model => model.Clicks).ToList(), text, frames);
+        });
+
+        Assert.False(result.typed.Refused);
+        Assert.Equal([1, 0], result.Clicks);
+        Assert.Equal(("hi", (string?)null), (result.text.Item1, result.text.Item2));
+        Assert.True(result.frames >= 1);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-11")]
+    public async Task APushedSourceIsShownInEveryViewWithoutAnOverlayAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        using var harness = new RendererHarness([RendererHarness.Page("/a", Source, _ => null)]);
+        harness.Write(Source, RendererHarness.Text("saved"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            await renderer.OpenAsync(new ViewRequest("two", "/a", 200, 100));
+            var shown = await renderer.ShowAsync(Source, RendererHarness.Text("pushed"));
+            var afterShow = (RendererHarness.Texts(renderer.WindowOf("one")!), RendererHarness.Texts(renderer.WindowOf("two")!));
+            var broken = await renderer.ShowAsync(Source, RendererHarness.Head + ">\n  <TextBlock Text=\"broken\"\n</UserControl>");
+            var afterBroken = (RendererHarness.Texts(renderer.WindowOf("one")!), RendererHarness.Texts(renderer.WindowOf("two")!));
+            var overlays = renderer.Views.Sum(view => OverlayLayer.GetOverlayLayer(renderer.WindowOf(view)!)?.Children.Count ?? 0);
+            var reverted = await renderer.RevertAsync(Source);
+            return (shown, afterShow, broken, afterBroken, overlays, reverted, Reverted: RendererHarness.Texts(renderer.WindowOf("one")!));
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.shown);
+        Assert.Equal((["pushed"], ["pushed"]), (result.afterShow.Item1.ToList(), result.afterShow.Item2.ToList()));
+        Assert.Null(result.broken.Refusal);
+        Assert.NotNull(result.broken.Message);
+        Assert.Equal(3, result.broken.Line);
+        Assert.NotNull(result.broken.Column);
+        Assert.Equal((["pushed"], ["pushed"]), (result.afterBroken.Item1.ToList(), result.afterBroken.Item2.ToList()));
+        Assert.Equal(0, result.overlays);
+        Assert.Equal(RendererAnswer.Ok, result.reverted);
+        Assert.Equal(["saved"], result.Reverted);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-12")]
+    public async Task AClosedViewRefusesCommandsAndStopsItsFramesAsync()
+    {
+        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        harness.Write("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"0\" /></UserControl>");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var ring = renderer.RingOf("one")!;
+            var window = renderer.WindowOf("one")!;
+            var label = window.GetVisualDescendants().OfType<TextBlock>().First(static text => text.Name == "Label");
+            var afterClose = 0;
+            var closed = false;
+            renderer.FrameWritten += (_, _) => afterClose += closed ? 1 : 0;
+            label.Text = "1";
+            var waking = renderer.WakeAsync("one");
+            var close = renderer.Close("one");
+            closed = true;
+            await waking;
+            var input = await renderer.InputAsync("one", new ViewInput("click", 1, 1));
+            return (close, afterClose, Open: window.IsVisible, RingLeft: File.Exists(ring), input, renderer.Views.Count);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.close);
+        Assert.Equal((0, false, false), (result.afterClose, result.Open, result.RingLeft));
+        Assert.Equal("unknown-view", result.input.Refusal);
+        Assert.Equal(0, result.Count);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-13")]
+    public async Task TheDefaultScenariosDataComesBeforeThePagesServicesAsync()
+    {
+        var runs = new List<string>();
+        LoaderDefinition Loader(string slot) => new(
+            (_, _, _) =>
+            {
+                runs.Add(slot);
+                return ValueTask.FromResult(new LoaderOutcome(new Titled("loaded " + slot)));
+            },
+            static (_, data) => data)
+        {
+            Read = static json => new Titled(json.GetProperty("title").GetString()!),
+        };
+
+        var page = new PageDefinition("/s", "Pages/s/Page.axaml", static _ => null, [new LayoutDefinition("Pages/s/Layout.axaml", static _ => null) { Loader = Loader("layout") }]) { Loader = Loader("page") };
+        using var harness = new RendererHarness([page]);
+        harness.Write("Pages/s/Layout.axaml", RendererHarness.Head + " xmlns:a=\"https://aioros.dev\" x:DataType=\"m:Titled\"><StackPanel><TextBlock Text=\"{Binding Title}\" /><a:Outlet /></StackPanel></UserControl>");
+        harness.Write("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        harness.WriteFile("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "from the scenario" } } } }""");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var opened = await harness.Renderer.OpenAsync(new ViewRequest("one", "/s", 300, 200, Scenario: "default"));
+            return (opened, Texts: RendererHarness.Texts(harness.Renderer.WindowOf("one")!));
+        });
+
+        Assert.False(result.opened.Refused);
+        Assert.Contains("from the scenario", result.Texts);
+        Assert.Contains("loaded layout", result.Texts);
+        Assert.Equal(["layout"], runs);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-14")]
+    public async Task AnUnknownScenarioIsRefusedAsync()
+    {
+        var runs = 0;
+        var loader = new LoaderDefinition((_, _, _) =>
+        {
+            runs++;
+            return ValueTask.FromResult(new LoaderOutcome(new Titled("loaded")));
+        }, static (_, data) => data) { Read = static json => new Titled(json.GetProperty("title").GetString()!) };
+        PageDefinition Page(string route, string source) => new(route, source, static _ => null, []) { Loader = loader };
+        using var harness = new RendererHarness([Page("/s", "Pages/s/Page.axaml"), Page("/plain", "Pages/plain/Page.axaml")]);
+        harness.Write("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        harness.Write("Pages/plain/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        harness.WriteFile("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "x" } } } }""");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var named = await renderer.OpenAsync(new ViewRequest("one", "/s", 200, 100, Scenario: "empty"));
+            var unfiled = await renderer.OpenAsync(new ViewRequest("two", "/plain", 200, 100, Scenario: "empty"));
+            var views = renderer.Views.Count;
+            var fallback = await renderer.OpenAsync(new ViewRequest("three", "/plain", 200, 100, Scenario: "default"));
+            return (named, unfiled, views, fallback, Texts: RendererHarness.Texts(renderer.WindowOf("three")!));
+        });
+
+        Assert.Equal(("unknown-scenario", "unknown-scenario"), (result.named.Refusal, result.unfiled.Refusal));
+        Assert.Equal(0, result.views);
+        Assert.False(result.fallback.Refused);
+        Assert.Equal(["loaded"], result.Texts);
+        Assert.Equal(1, runs);
+    }
+}

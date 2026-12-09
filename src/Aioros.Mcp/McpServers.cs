@@ -25,7 +25,7 @@ public static class McpServers
     /// Registers the tools working on <paramref name="app"/>, its preview, and the client of its design endpoints with the
     /// development token, and the user guarded pages are checked and rendered as (<c>name; role, role</c>), if any.
     /// </summary>
-    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, string? designUser = null)
+    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, string? designUser = null, INativePreview? native = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token, designUser))

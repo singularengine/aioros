@@ -44,7 +44,7 @@ The same app runs as a native window with `dotnet run -- --desktop`, with naviga
 
 ## What comes next
 
-- **Design time.** See a view with sample data on several devices without running the app, for people and for agents.
+- **Design time.** See a view with sample data on several devices without running the app, for people and for agents. Started: the desktop app runs headless as a native renderer, with views of their own sizes, themes and scenarios, and `aioros mcp --native` answers each push's native frame.
 - **Android and iOS,** after the public launch: touch and gestures, device APIs, testing on real devices and store publishing.
 - **Public APIs upstream,** proposed to the UI toolkit for the internals Aioros reaches into today.
 

@@ -50,8 +50,8 @@ public static class PageValidation
         return true;
     }
 
-    /// <summary>Writes the plan dynamics' answer, <c>{"t":title,"d":dynamics}</c>.</summary>
-    public static void WriteDynamics(PooledBuffer json, string title, ReadOnlySpan<byte> dynamics, string? styles = null)
+    /// <summary>Writes the plan dynamics' answer, <c>{"t":title,"d":dynamics}</c>, with the page's sources in development (<c>"o"</c>).</summary>
+    public static void WriteDynamics(PooledBuffer json, string title, ReadOnlySpan<byte> dynamics, string? styles = null, string? sources = null)
     {
         using var writer = new Utf8JsonWriter(json, DynamicsJson);
         writer.WriteStartObject();
@@ -61,6 +61,12 @@ public static class PageValidation
         if (styles is not null)
         {
             writer.WriteString("s", styles);
+        }
+
+        if (sources is not null)
+        {
+            writer.WritePropertyName("o");
+            writer.WriteRawValue(sources, skipInputValidation: true);
         }
 
         writer.WriteEndObject();

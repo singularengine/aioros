@@ -41,10 +41,10 @@ public sealed class PlanCache
 
     public Stylesheets Styles { get; } = new();
 
-    public CachedPage Document(CompiledPage page, SsrOptions options, bool live)
+    public CachedPage Document(CompiledPage page, SsrOptions options, bool live, ImmutableArray<string> sources = default)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new CachedPage(page, DocumentParts.For(page, options, live, page.Reusable && options.ExternalCss ? Styles : null));
+        return new CachedPage(page, DocumentParts.For(page, options, live, page.Reusable && options.ExternalCss ? Styles : null, sources));
     }
 
     /// <summary>The page's plan for the theme in the culture the current flow renders in (<see cref="PageCultures.Key"/>).</summary>

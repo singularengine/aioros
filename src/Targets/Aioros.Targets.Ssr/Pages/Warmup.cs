@@ -10,6 +10,8 @@ namespace Aioros.Targets.Ssr.Pages;
 
 public static class Warmup
 {
+    internal const string NotReusable = "not reusable: ";
+
     private static readonly Action<ILogger, string, Exception?> PageFailed =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "WarmupPageFailed"), "{Route} could not be compiled at startup");
 
@@ -123,6 +125,25 @@ public static class Warmup
         return outcomes;
     }
 
+    /// <summary>
+    /// Compiles one page at one request and verifies its posts, as <see cref="RunAsync(IEnumerable{PageDefinition}, IServiceProvider, PageHandler, bool, bool, CancellationToken)"/>
+    /// does each page with <c>verify</c>: the verdict a tool asks for one route, with the sources it shows at the time.
+    /// </summary>
+    public static async Task<WarmupOutcome> CheckAsync(PageDefinition page, PageRequest request, IServiceProvider services, PageHandler handler, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(handler);
+        try
+        {
+            var outcome = await WarmAsync(page, request, services, handler, cancellationToken);
+            return outcome.Entries.IsDefaultOrEmpty ? outcome : await VerifyAsync(outcome, page, request, services, handler, cancellationToken);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return new WarmupOutcome(page.Route, [], error.Message, error);
+        }
+    }
+
     private static async Task<WarmupOutcome> VerifyAsync(WarmupOutcome outcome, PageDefinition page, PageRequest request, IServiceProvider services, PageHandler handler, CancellationToken cancellationToken)
     {
         if (services.GetService(typeof(IPageEngine)) is not IPageEngine engine || services.GetService(typeof(IFieldResolver)) is not IFieldResolver resolver)
@@ -213,7 +234,7 @@ public static class Warmup
             var entry = await handler.EntryAsync(page, models, theme, cancellationToken);
             if (!entry.Page.Reusable)
             {
-                return (default, default, new WarmupOutcome(page.Route, [], "not reusable: " + (string.IsNullOrWhiteSpace(entry.Page.Failure) ? "no reason was recorded" : entry.Page.Failure)) { Unplanned = true, At = entry.Page.FailureAt });
+                return (default, default, new WarmupOutcome(page.Route, [], NotReusable + (string.IsNullOrWhiteSpace(entry.Page.Failure) ? "no reason was recorded" : entry.Page.Failure)) { Unplanned = true, At = entry.Page.FailureAt });
             }
 
             entries.Add(new WarmedPage(theme, entry) { Culture = PageCultures.Key });

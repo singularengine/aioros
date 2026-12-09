@@ -1,0 +1,99 @@
+# Design endpoints
+
+What the app answers in development to the tool that started it (`aioros mcp`, or any tool holding the development token): showing a source's text without saving it, showing the file again, the routes, a page's plan checked, the pages the engine answers, and design requests that fix a theme and a culture. Every endpoint answers only a request from the loopback address with the token (`ToolRequests`), as `/_aioros/capture` and `/_aioros/dev/build` do.
+
+12 criteria. Each has an identifier and exactly one test.
+
+## Showing a source
+
+### DESIGN-01: A pushed source is shown without saving it
+
+- **Given** an app in development whose page `Pages/Page.axaml` is a live source, and the tool's token
+- **When** the tool posts `{ "source": "Pages/Page.axaml", "xaml": … }` to `/_aioros/design/xaml`
+- **Then**
+  - it answers `{ "applied": true, "error": null, "restyled": false }`;
+  - the engine shows the posted text (`XamlReloaded` is published for the source, so open pages refetch as after a save);
+  - the file on disk is unchanged;
+  - a text that changes the looks of other XAML (`App.axaml`, a style) answers `restyled: true`.
+
+### DESIGN-02: A pushed source that fails keeps the last text and says where
+
+- **Given** a live source already shown
+- **When** the tool posts a text that does not parse, or one that parses but fails when laid out
+- **Then** it answers `{ "applied": false, "error": { "message": …, "line": …, "column": … } }` with the position of the failure, publishes `XamlReloadFailed` with the same position, and the source keeps showing its last valid text.
+
+### DESIGN-03: Only live sources are pushed, and only inside the project
+
+- **Given** an app whose live sources are its pages, layouts, placed views, special pages and `App.axaml`
+- **When** the tool posts a style file, a resource dictionary or a component that is not one of them, a source that leaves the project (`../x.axaml`, an absolute path), or a body without a source or text
+- **Then** it answers `422` with `{ "code": "not-live-yet" }`, `{ "code": "outside-project" }` or `400` respectively, and nothing is shown.
+
+*Precedent: Aioros's ENGINE-09 and ENGINE-16 make pages and the application live; includes and components never read the overrides, so a push to them would be silently lost.*
+
+### DESIGN-04: Reverting shows the file's text on disk
+
+- **Given** a live source showing a pushed text, and its file on disk
+- **When** the tool posts `{ "source": … }` to `/_aioros/design/revert`
+- **Then**
+  - the engine shows the file's current text as an override, never the compiled resource of the last build, and answers as a push does;
+  - a source whose file does not exist answers `404` with `{ "code": "unknown-source" }`;
+  - a source that leaves the project answers `422` with `{ "code": "outside-project" }`.
+
+*Precedent: `XamlSources.Load` falls back to the compiled `avares://` resource of the last build, which can be older than the file, so removing the override would show an older text than the disk.*
+
+### DESIGN-05: The design endpoints answer only the tool that started the app
+
+- **Given** an app in development with a development token
+- **When** any design endpoint is called without the token, with another token, from an address that is not loopback, or on an app that has no token
+- **Then** it answers `403` and does nothing.
+
+## Describing the app
+
+### DESIGN-06: Routes are listed with what serves each
+
+- **Given** an app with a page under a layout, with a loader, a placed view, a role and native-only pages
+- **When** the tool gets `/_aioros/design/routes`
+- **Then** each route lists its `route`, `source`, `layouts`, `views`, `loader` (whether it has one), `platforms` (`web`, `desktop`), `live` and `access` (`policy`, `roles`).
+
+### DESIGN-07: A route's plan is checked with its posts verified
+
+- **Given** an app with a page whose plan is kept and one the engine answers
+- **When** the tool posts `{ "route": "/…" }` to `/_aioros/design/check`
+- **Then**
+  - it answers the page's verdict as `aioros build` would compute it: `{ "reusable", "failure", "at", "warnings", "posts": { "verified", "diverging", "unverified", "localInputs" } }`;
+  - a path that matches no page answers `404` with `{ "code": "unknown-route" }`;
+  - a body with `{ "xaml": … }` instead answers only whether it parses: `{ "parses": false, "error": { "message", "line", "column" } }` or `{ "parses": true }`.
+
+### DESIGN-08: The engine's pages and misses are listed
+
+- **Given** an app with a page the engine answers and a request the engine answered because its plan missed
+- **When** the tool gets `/_aioros/design/engine-pages`
+- **Then** it lists each page the engine answers with its route, its reason and where in its XAML (`at`), each page whose posts diverge with the field and the difference, and each miss by route and answer with its count and last reason.
+
+## Design requests
+
+### DESIGN-09: A design request fixes the theme
+
+- **Given** an app in development with a development token, and a `theme=light` cookie
+- **When** a request carries `X-Aioros-Design: token=<token>; theme=dark` from loopback
+- **Then** the page is answered in the dark theme, whatever the cookie or the system hint; the header is ignored without the right token, from another address, or on an app that has none, and the cookie's theme applies.
+
+### DESIGN-10: A design request fixes the culture
+
+- **Given** an app in development that localizes into `en` and `fr`, with a development token
+- **When** a request carries `X-Aioros-Design: token=<token>; culture=fr` from loopback
+- **Then** the page is answered in `fr`, whatever its `Accept-Language`; a culture the app does not support falls back as any request's would, and the header is ignored without the right token.
+
+## Sources fed by a tool
+
+### DESIGN-11: The web app's source watcher is off when a tool feeds it
+
+- **Given** an app in development started with `Aioros:WatchSources=false`
+- **When** it starts
+- **Then** no `XamlWatcher` runs, so a save on disk does not replace what the tool showed; without the setting, or with `true`, the watcher runs as before.
+
+### DESIGN-12: The desktop app watches no files when a tool feeds it
+
+- **Given** a desktop app in development whose hot reload is created without file watching
+- **When** a source is saved on disk
+- **Then** nothing is reloaded, while a C# edit still rebuilds the window's views; created with file watching, a save reloads as before.

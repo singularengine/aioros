@@ -33,6 +33,11 @@ public static class ThemeSwitch
     public static string Of(HttpContext http)
     {
         ArgumentNullException.ThrowIfNull(http);
+        if (Development.DesignRequests.Of(http)?.Theme is { } designed && designed is Dark or Light)
+        {
+            return designed;
+        }
+
         var request = http.Request;
         return Preference(http) switch
         {

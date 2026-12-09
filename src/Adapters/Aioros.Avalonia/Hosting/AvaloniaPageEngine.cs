@@ -69,6 +69,23 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<XamlError?> ReloadAsync(string source, string xaml, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => Reload(source, xaml), cancellationToken);
 
+    /// <summary>Whether <paramref name="xaml"/> parses, on the engine's thread, without showing it anywhere; the failure with its position when it does not.</summary>
+    public async ValueTask<XamlError?> ParseAsync(string xaml, CancellationToken cancellationToken) =>
+        await _host.InvokeAsync(() => Parse(xaml), cancellationToken);
+
+    private XamlError? Parse(string xaml)
+    {
+        try
+        {
+            _sources.ParseAny(xaml);
+            return null;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return XamlErrors.Of(error, xaml);
+        }
+    }
+
     public async ValueTask InvokeAsync(Action action, CancellationToken cancellationToken) =>
         await await _host.InvokeAsync(() => _held.ApplyAsync(action), cancellationToken);
 

@@ -121,6 +121,7 @@ Aioros is one repository and one solution. Each concern is its own project, and 
 | `src/Aioros.Markup` | The `a:Web` hints, which reference only Avalonia so libraries can use them |
 | `src/Platform/Aioros.Platform` | Settings that make any Avalonia app work well where it runs |
 | `src/Aioros.Cli` | The `aioros` command |
+| `src/Aioros.Mcp` | The MCP tools agents build the interface with, served by `aioros mcp` and hostable by any tool |
 | `src/Aioros.Testing` | Checks an app's or a library's tests can call |
 | `src/Aioros` | The package an app installs |
 | `src/Aioros.SignIn` | An extension an app adds next to `Aioros`: the installed app's sign-in, the only project that references OpenIddict |
@@ -168,6 +169,8 @@ The choices that shape the system, and the reasons for them.
 
 **A thin layer over Avalonia.** An ordinary MVVM app should port mostly unchanged, and Aioros appears in the XAML and in the composition rather than in view models. Avalonia is today's engine, kept behind one adapter, so the framework is not tied to it.
 
+**Agents edit through the running app.** `aioros mcp` serves agents tools over stdio with the official MCP C# SDK: a push shows a source's text in the running app in memory (`/_aioros/design/xaml`) and answers its errors and a frame, and only a commit writes the file, over the text the draft started from. Next.js's dev server answers its MCP tools from the running app the same way; the bridge to a coordinating hub relays stdio to Streamable HTTP as mcp-proxy does. The design endpoints answer only the tool that started the app, from loopback with its development token, and a tool that feeds the sources itself turns the file watchers off (`Aioros:WatchSources=false`).
+
 **A clear guarantee.** What is guaranteed on the web is the base controls under the Fluent theme, Aioros.Cosmo and Aioros.Pictor, each checked by a test that walks every value an input can take. Third-party themes and libraries work on a best-effort basis, and the build reports what it cannot prove.
 
 ## Security
@@ -179,6 +182,7 @@ Aioros runs on ASP.NET Core and uses its authentication, authorization and Data 
 - **Links are limited to safe schemes.** A bound address can be relative, `http`, `https`, `mailto` or `tel`.
 - **Values are escaped** by every slot of a plan.
 - **Posted state is sealed**, and a posted button must be one the page wrote.
+- **Design endpoints answer only their tool.** `/_aioros/design/*`, the capture and the `X-Aioros-Design` header (theme, culture) are honoured only in development, from the loopback address, with the development token the tool started the app with.
 - **Private answers are not cached.** A page is cached only when every loader declares it public and it has no access rules.
 
 To report a vulnerability, see the [security policy](../SECURITY.md).

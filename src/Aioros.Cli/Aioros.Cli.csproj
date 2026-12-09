@@ -10,5 +10,6 @@
     <ProjectReference Include="..\Aioros.Abstractions\Aioros.Abstractions.csproj" />
     <ProjectReference Include="..\Aioros.Runtime\Aioros.Runtime.csproj" />
     <ProjectReference Include="..\Aioros.Routing\Aioros.Routing.csproj" />
+    <ProjectReference Include="..\Aioros.Mcp\Aioros.Mcp.csproj" />
   </ItemGroup>
 </Project>

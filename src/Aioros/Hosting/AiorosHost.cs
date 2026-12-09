@@ -96,7 +96,7 @@ public static partial class AiorosHost
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
-        AddEngine(services, app, development, mode);
+        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode);
         services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
@@ -120,6 +120,9 @@ public static partial class AiorosHost
 
     /// <summary>The configuration key of the token <c>aioros dev</c> gives the app to post the build's errors, read in development only.</summary>
     public const string DevelopmentTokenSetting = "Aioros:DevelopmentToken";
+
+    /// <summary>The configuration key that turns the source watchers off (<c>false</c>) for a tool that feeds the app's sources itself, read in development only.</summary>
+    public const string WatchSourcesSetting = "Aioros:WatchSources";
 
     /// <summary>The configuration key of the process id of the <c>aioros dev</c> that started the app, read in development only.</summary>
     public const string DevelopmentToolSetting = "Aioros:DevelopmentTool";
@@ -188,7 +191,7 @@ public static partial class AiorosHost
         Aioros.Runtime.Slots.IconSet.Register(app.Icons);
     }
 
-    private static void AddEngine(IServiceCollection services, AiorosApp app, bool development, AiorosMode mode)
+    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode)
     {
         if (mode.Precompile is { } target)
         {
@@ -206,7 +209,7 @@ public static partial class AiorosHost
         }
         else
         {
-            AvaloniaEngine.AddStarted(services, app, development);
+            AvaloniaEngine.AddStarted(services, app, development, watch);
         }
 
         services.AddHostedService<PlanWarmup>();

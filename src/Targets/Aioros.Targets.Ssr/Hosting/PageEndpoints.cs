@@ -69,6 +69,7 @@ public static class PageEndpoints
         var all = pages.ToList();
         endpoints.MapGet(CaptureEndpoint.Path, (HttpContext http) => CaptureEndpoint.HandleAsync(
             http, all, http.RequestServices.GetRequiredService<Runtime.Rendering.IPageCapture>(), http.RequestServices.GetRequiredService<SsrOptions>()));
+        DesignEndpoints.Map(endpoints, all);
     }
 
     private static void Protect(IEndpointConventionBuilder endpoint, PageDefinition page)

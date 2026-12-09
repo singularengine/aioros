@@ -26,6 +26,7 @@ public static class LocalizedRequests
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddTransient<IStartupFilter, CultureFirst>();
+        services.AddTransient<IPostConfigureOptions<RequestLocalizationOptions>, Development.DesignCultures>();
         return services;
     }
 

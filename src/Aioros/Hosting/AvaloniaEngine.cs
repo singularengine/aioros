@@ -68,7 +68,7 @@ internal static class AvaloniaEngine
 
     /// <summary>Registers the engine, started as soon as the host first asks for it (warmup or precompilation at startup), the XAML sources it shares with hot reload, and hot reload itself in development.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development)
+    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development, bool watch = true)
     {
         if (!Pages.PageEngines.AvaloniaIsSupported)
         {
@@ -78,11 +78,28 @@ internal static class AvaloniaEngine
         var sources = new XamlSources(app.Assembly, app.ProjectDirectory);
         services.AddSingleton(sources);
         services.AddSingleton(provider => DeferredPageEngine.Start(() => StartAsync(app, sources, Logger(provider))));
-        if (development)
+        if (!development)
+        {
+            return;
+        }
+
+        services.AddSingleton<Runtime.Design.IDesignFeed>(provider => new DesignFeed(
+            async () => (AvaloniaPageEngine)await provider.GetRequiredService<DeferredPageEngine>().Engine,
+            provider.GetRequiredService<Events.IEventBus>(),
+            LiveSources(app),
+            app.ProjectDirectory));
+        if (watch)
         {
             services.AddHostedService<Development.XamlWatcher>();
         }
     }
+
+    /// <summary>The sources the engine reads a shown text from: every page's, layout's and placed view's, and the special pages'.</summary>
+    private static System.Collections.Frozen.FrozenSet<string> LiveSources(AiorosApp app) =>
+        System.Collections.Frozen.FrozenSet.ToFrozenSet(
+            app.Pages.Concat(new[] { app.NotFound, app.Error }.OfType<Pages.PageDefinition>())
+                .SelectMany(static page => page.Sources.Concat(page.Views.Select(static view => view.View.Source))),
+            StringComparer.Ordinal);
 
     /// <summary>
     /// Registers the engine for a precompilation: started by the first page it compiles, so the precompilation first loads

@@ -1,0 +1,165 @@
+# MCP server
+
+`aioros mcp`, the MCP server agents use to build an Aioros app's interface (`src/Aioros.Cli`), and the single-agent tools in `Aioros.Mcp`, which other tools can host. It speaks MCP over stdio with the official C# SDK. On its own it serves the tools to one agent, keeping that agent's edits in memory until they are committed; when a coordinating server for the repository answers at `.aioros/hub.json`, it relays every message to it instead.
+
+Every tool answers structured content; a refusal is a result with `isError: true` and `{ "error": { "code", "message", … } }`. A **source** is a path relative to the app's project folder, with forward slashes.
+
+21 criteria. Each has an identifier and exactly one test.
+
+## The server
+
+### MCP-01: The tools are served over stdio
+
+- **Given** `aioros mcp` started in an app's folder with no hub
+- **When** an MCP client initializes and lists the tools
+- **Then**
+  - the server is named `aioros` with the tool's version, and its instructions tell the agent to push, look and commit;
+  - the tools are `app_info`, `preview_start`, `preview_stop`, `preview_navigate`, `list_routes`, `list_engine_pages`, `check_xaml`, `render_route`, `catalog_controls`, `search_docs`, `scaffold`, `xaml_push`, `xaml_patch`, `xaml_get`, `xaml_commit` and `xaml_revert`;
+  - the read-only tools carry `readOnlyHint`, and `scaffold` and `xaml_commit` carry `destructiveHint`;
+  - nothing but MCP messages is written to standard output.
+
+### MCP-02: The app is described
+
+- **Given** an app folder whose project is `Shop/Shop.csproj`
+- **When** the agent calls `app_info`
+- **Then** it answers the project, its folder, the Aioros version, and each process (`web`, `desktop`) as `stopped`, or `running` with its address once started; a folder with no app answers `app-not-found`.
+
+### MCP-03: The preview starts as `aioros dev` starts the app
+
+- **Given** an app folder
+- **When** the agent calls `preview_start`, then again, then `preview_stop`
+- **Then**
+  - the first call starts `dotnet watch` on the app's project in development with a free port, the development token and the tool's process id, and answers once the app listens, with its address;
+  - the second call answers the same process without starting another;
+  - the app's output goes to standard error, never to the MCP stream;
+  - `preview_stop` stops it and answers `{ "stopped": ["web"] }`; a tool that needs the app after that starts it again.
+
+### MCP-04: The tools that need the app start it
+
+- **Given** an app folder whose preview is not started
+- **When** the agent calls a tool that needs the running app (`xaml_push`, `render_route`, `list_routes`, …)
+- **Then** the preview starts first, as `preview_start` starts it; when it cannot start (the build fails, the process exits), the tool answers `not-running` with the process's last output.
+
+## Editing XAML
+
+### MCP-05: A push is kept in memory and shown
+
+- **Given** a running preview and a page source on disk
+- **When** the agent calls `xaml_push { source, xaml }`
+- **Then**
+  - the app shows the text (`/_aioros/design/xaml`), and the file on disk is unchanged;
+  - it answers `{ "source", "version": 1, "applied": true, "error": null, "restyled", "targets": { "web": { "shown": true, "tookMs" } } }`, and each next push of the source answers the next version;
+  - with `frames` other than `none`, it captures the preview's path and answers the frame as an `image/png` block that the target's `imageIndex` names; `frames: "none"` answers no image.
+
+### MCP-06: A push that fails keeps the last valid version
+
+- **Given** a source whose version 1 was shown
+- **When** the agent pushes a text that does not parse
+- **Then** it answers `applied: false`, the error with its line and column, and `version: 1`, the version still shown; `xaml_get` then answers the failed text as the draft, `shownVersion: 1` and the error.
+
+### MCP-07: A push is refused what the app cannot show
+
+- **Given** a running preview
+- **When** the agent pushes a style file or a component, a source outside the project, or a source that is not an `.axaml` file
+- **Then** it answers `not-live-yet`, `outside-project` and `unknown-source` respectively, and keeps no draft.
+
+### MCP-08: A patch replaces exact text in the draft
+
+- **Given** a source with a draft, and one with none
+- **When** the agent calls `xaml_patch { source, edits: [{ old, new }] }`
+- **Then**
+  - each edit replaces its `old` in the draft, or in the file's text when there is no draft, and the result is pushed as `xaml_push` pushes it, with `edits: [{ "applied": true }]`;
+  - an `old` that occurs nowhere, or more than once, refuses the whole patch with `patch-mismatch`, naming the edit and how many times it occurs, and pushes nothing.
+
+### MCP-09: A source's texts are read
+
+- **Given** a source with a draft, and one without
+- **When** the agent calls `xaml_get { source }`
+- **Then** it answers `{ "file", "draft", "shownVersion", "error", "kind" }`, `draft` being null when there is none and `kind` one of `page`, `layout`, `view`, `app` or `other`; a source that does not exist answers `unknown-source`.
+
+### MCP-10: A commit writes the draft only over the text it started from
+
+- **Given** a source whose draft started from the file's text
+- **When** the agent calls `xaml_commit { source }`
+- **Then**
+  - the file is written with the draft and it answers `{ "written": source, "version" }`, and the draft is gone;
+  - when the file changed on disk since the draft started, it answers `disk-changed` with `{ "disk", "draftBase" }` and writes nothing;
+  - a source with no draft answers `no-draft`, and a draft that failed to show answers `xaml-invalid`.
+
+### MCP-11: A revert shows the file again
+
+- **Given** a source with a draft
+- **When** the agent calls `xaml_revert { source }`
+- **Then** the draft is dropped, the app shows the file's current text on disk (`/_aioros/design/revert`), and it answers as a push does for that text; a source with no draft answers `no-draft`.
+
+## Looking at the app
+
+### MCP-12: Routes and engine pages come from the running app
+
+- **Given** a running preview
+- **When** the agent calls `list_routes` and `list_engine_pages`
+- **Then** they answer the app's `/_aioros/design/routes` and `/_aioros/design/engine-pages` as `{ "routes": […] }` and `{ "pages", "posts", "misses" }`.
+
+### MCP-13: XAML is checked against the plan
+
+- **Given** a running preview
+- **When** the agent calls `check_xaml` with a `route`, with a `source` (its draft, or the file), or with a `xaml` text alone
+- **Then** a route or a source answers the route's verdict (`/_aioros/design/check`), a source's route being the first route served by it; a text alone answers whether it parses with its error; a source that serves no route answers `unknown-route`.
+
+### MCP-14: A route is rendered as a frame and its texts
+
+- **Given** a running preview
+- **When** the agent calls `render_route { path, width, height, theme, state }`
+- **Then** it answers the engine's capture of the path as an `image/png` block, and the laid-out texts with their boxes; a path that matches no page answers `unknown-route`.
+
+### MCP-15: The preview's path is where frames are taken
+
+- **Given** a running preview
+- **When** the agent calls `preview_navigate { path }` and then pushes
+- **Then** it answers `{ "web": { "path" } }`, and the push's frame is the capture of that path; a path that matches no route answers `unknown-route` and the path is kept.
+
+## Guides
+
+### MCP-16: Controls are found in the catalog
+
+- **Given** the controls Aioros writes for the web, from `docs/controls.md` at the tool's version
+- **When** the agent calls `catalog_controls { query, family }`
+- **Then** it answers each matching control with its `type`, `family`, `web`, `status` and `criteria`, filtered by a case-insensitive query on the type and the web element and by family; no query answers every control.
+
+### MCP-17: The documentation is searched
+
+- **Given** Aioros's documentation at the tool's version
+- **When** the agent calls `search_docs { query, limit }`
+- **Then** it answers at most `limit` hits, the sections with the most of the query's words first, each with its `doc`, `heading`, an `excerpt` and its `aioros://docs/…` address; a query that matches nothing answers no hits.
+
+### MCP-18: Pages are scaffolded by convention
+
+- **Given** an app folder
+- **When** the agent calls `scaffold { kind, route, model, loader }`
+- **Then**
+  - a page is written at the route's folder under `Pages` (`/inbox/{id}` at `Pages/inbox/[id]/Page.axaml`), with `Page.Loader.cs` beside it when asked, and a layout, a not-found or an error page at `Layout.axaml`, `NotFound.axaml` or `Error.axaml`, and it answers what it wrote;
+  - `dryRun` answers the files and writes none;
+  - an existing file refuses with `exists` and writes nothing, and a route that leaves `Pages` refuses with `outside-project`.
+
+## Agents together
+
+### MCP-19: A hub that answers is bridged
+
+- **Given** `.aioros/hub.json` naming a hub that answers, with its token
+- **When** `aioros mcp --name billing` starts and an agent talks to it
+- **Then**
+  - it opens a session with the hub's token (`session_open { name }`);
+  - it relays every message between stdio and the hub's Streamable HTTP endpoint with the session's token as a bearer, so the agent sees the hub's tools and answers;
+  - when the agent's stream ends, it closes the session (`session_close`).
+
+### MCP-20: A hub that does not answer is started, or the tools are served alone
+
+- **Given** a `.aioros/hub.json` whose hub does not answer, or none
+- **When** `aioros mcp` starts
+- **Then** when `AIOROS_HUB` names a command that starts a hub, it runs that command in the folder and bridges once the hub's file names a hub that answers; without one, or when the started hub never answers before the command exits, it serves the tools itself.
+
+### MCP-21: The agents' instructions are written into the app
+
+- **Given** an app folder with or without an `AGENTS.md`
+- **When** `aioros init-agents` runs, then again
+- **Then** `AGENTS.md` holds one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates), appended after what it held, and the second run changes nothing.

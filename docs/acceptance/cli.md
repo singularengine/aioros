@@ -10,7 +10,7 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
 
 - **Given** no command or an unknown one
 - **When** `aioros` runs
-- **Then** it prints the usage listing `new`, `dev`, `build`, `start` and `routes`, and exits with 1 for an unknown command.
+- **Then** it prints the usage listing `new`, `dev`, `build`, `start`, `routes`, `mcp` and `init-agents`, and exits with 1 for an unknown command.
 
 ### CLI-02: New installs the template and creates the app
 
@@ -80,10 +80,10 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
 
 ### CLI-42: A command followed by help prints its usage and runs nothing
 
-- **Given** `aioros new`, `dev`, `build`, `start` or `routes` followed by `--help` or `-h`, with or without an app in the folder
+- **Given** `aioros new`, `dev`, `build`, `start`, `routes`, `mcp` or `init-agents` followed by `--help` or `-h`, with or without an app in the folder
 - **When** it is planned
 - **Then**
-  - It prints that command's usage with its options (`dev`: `--port=<n>` and `--desktop`; `build`: `--server=<url>`, `--installer` and `--version=<semver>`), exits with 0 and runs nothing, as `dotnet watch --help` does
+  - It prints that command's usage with its options (`dev`: `--port=<n>` and `--desktop`; `build`: `--server=<url>`, `--installer` and `--version=<semver>`; `mcp`: `--name <name>`), exits with 0 and runs nothing, as `dotnet watch --help` does
   - `aioros new --help` does not create an app named `--help`.
 
 ## Template app

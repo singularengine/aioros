@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Aioros.Abstractions/Aioros.Abstractions.csproj" />
     <Project Path="src/Aioros.Cli/Aioros.Cli.csproj" />
+    <Project Path="src/Aioros.Mcp/Aioros.Mcp.csproj" />
     <Project Path="src/Aioros.Generators/Aioros.Generators.csproj" />
     <Project Path="src/Aioros.CodeFixes/Aioros.CodeFixes.csproj" />
     <Project Path="src/Aioros.Markup/Aioros.Markup.csproj" />

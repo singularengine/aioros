@@ -20,6 +20,9 @@ public static class Planner
                        into .aioros/installer/releases (Setup.exe, .app or AppImage)
           start        Run the published app
           routes       List the routes of the app's Pages folder
+          mcp          Serve the MCP tools agents build the interface with, over stdio;
+                       --name <name> names the agent's session when a hub coordinates agents
+          init-agents  Write how agents use aioros mcp into the app's AGENTS.md
 
         """;
 
@@ -90,6 +93,22 @@ public static class Planner
             aioros routes
 
             Lists the routes of the app's Pages folder.
+
+            """,
+        "mcp" => """
+            aioros mcp [--name <name>]
+
+            Serves the MCP tools agents build the app's interface with, over stdio: edits are shown in the
+            running app in memory and written only when committed. When .aioros/hub.json names a hub that
+            answers (or AIOROS_HUB names the command that starts one), it relays to that hub instead.
+
+              --name <name>   The name of the agent's session in the hub (the folder's name by default)
+
+            """,
+        "init-agents" => """
+            aioros init-agents
+
+            Writes how agents build the interface with aioros mcp into the app's AGENTS.md, once.
 
             """,
         _ => null,

@@ -15,7 +15,7 @@ public sealed record HotReloaded(string? Source, TimeSpan Took);
 /// and the window reloads it with the same view models (DESKTOP-98), an edit that does not parse is shown over the
 /// window until it does, and a C# edit the runtime applies rebuilds every view (HotAvalonia's watcher, Flutter's reload).
 /// </summary>
-public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, XamlSources sources, string projectDirectory)
+public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, XamlSources sources, string projectDirectory, bool watchFiles = true)
 {
     private readonly TaskCompletionSource _watching = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -23,6 +23,15 @@ public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, 
 
     /// <summary>Completes once the project folder is watched.</summary>
     public Task Watching => _watching.Task;
+
+    /// <summary>Whether saved sources are reloaded; off when a tool feeds the app's sources itself (<c>Aioros:WatchSources</c>), while C# edits still rebuild the views.</summary>
+    public bool WatchesFiles => watchFiles;
+
+    /// <summary>The environment variable of <c>Aioros:WatchSources</c>: <c>false</c> when a tool feeds the app's sources itself, so saved files are not reloaded.</summary>
+    public const string WatchSourcesVariable = "Aioros__WatchSources";
+
+    /// <summary>Whether the app reloads the sources saved in its project folder: unless a tool feeds them (<see cref="WatchSourcesVariable"/>).</summary>
+    public static bool WatchesSavedFiles => !string.Equals(Environment.GetEnvironmentVariable(WatchSourcesVariable), "false", StringComparison.OrdinalIgnoreCase);
 
     public event EventHandler<HotReloaded>? Reloaded;
 
@@ -32,15 +41,7 @@ public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var changes = Channel.CreateUnbounded<string?>(new UnboundedChannelOptions { SingleReader = true });
-        using var watcher = new FileSystemWatcher(projectDirectory, "*.axaml")
-        {
-            IncludeSubdirectories = true,
-            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
-        };
-        watcher.Changed += (_, change) => changes.Writer.TryWrite(change.FullPath);
-        watcher.Created += (_, change) => changes.Writer.TryWrite(change.FullPath);
-        watcher.Renamed += (_, change) => changes.Writer.TryWrite(change.FullPath);
-        watcher.EnableRaisingEvents = true;
+        using var watcher = watchFiles ? Watch(changes.Writer) : null;
         var code = ForwardAsync(changes.Writer, cancellationToken);
         _watching.TrySetResult();
         try
@@ -63,6 +64,20 @@ public sealed class DesktopHotReload(Window window, DesktopNavigator navigator, 
         {
             await code;
         }
+    }
+
+    private FileSystemWatcher Watch(ChannelWriter<string?> changes)
+    {
+        var watcher = new FileSystemWatcher(projectDirectory, "*.axaml")
+        {
+            IncludeSubdirectories = true,
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+        };
+        watcher.Changed += (_, change) => changes.TryWrite(change.FullPath);
+        watcher.Created += (_, change) => changes.TryWrite(change.FullPath);
+        watcher.Renamed += (_, change) => changes.TryWrite(change.FullPath);
+        watcher.EnableRaisingEvents = true;
+        return watcher;
     }
 
     private static async Task ForwardAsync(ChannelWriter<string?> changes, CancellationToken cancellationToken)

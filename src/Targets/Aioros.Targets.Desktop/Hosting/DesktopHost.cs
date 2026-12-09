@@ -84,7 +84,7 @@ public static class DesktopHost
         await navigator.TryNavigateAsync(start);
         if (Development && app.ProjectDirectory is { } project && Directory.Exists(project))
         {
-            var reload = new HotReload.DesktopHotReload(window, navigator, sources, project);
+            var reload = new HotReload.DesktopHotReload(window, navigator, sources, project, watchFiles: HotReload.DesktopHotReload.WatchesSavedFiles);
             reload.Reloaded += (_, reloaded) => Console.Error.WriteLine(reload.Fault ?? $"Hot reload: {reloaded.Source ?? "C# edit"} shown in {reloaded.Took.TotalMilliseconds:0} ms");
             _ = reload.RunAsync(app.Stopping);
         }

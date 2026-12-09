@@ -44,6 +44,6 @@ public static class PlanMisses
             Missed(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, miss.Message, null);
         }
 
-        http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer);
+        http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer, miss.Message);
     }
 }

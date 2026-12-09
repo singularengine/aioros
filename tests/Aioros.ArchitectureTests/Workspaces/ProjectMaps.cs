@@ -21,6 +21,7 @@ public static class ProjectMaps
         ["Aioros.Features.Live"] = ProjectRole.Feature,
         ["Aioros.Features.HotReload"] = ProjectRole.Feature,
         ["Aioros.Cli"] = ProjectRole.Tool,
+        ["Aioros.Mcp"] = ProjectRole.Tool,
         ["Aioros.Testing"] = ProjectRole.Testing,
         ["Aioros"] = ProjectRole.Bundle,
         ["Aioros.SignIn"] = ProjectRole.Extension,

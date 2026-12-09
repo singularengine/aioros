@@ -1,0 +1,143 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Aioros.Routing.Files;
+
+namespace Aioros.Mcp.Scaffolding;
+
+/// <summary>
+/// The files a page, a layout, a not-found or an error page starts from, at the folder the file-based routes give a route
+/// (<c>/inbox/{id}</c> at <c>Pages/inbox/[id]</c>, <c>{*rest}</c> at <c>[...rest]</c>), as the template writes them.
+/// </summary>
+public static class Scaffolder
+{
+    public static readonly ImmutableArray<string> Kinds = ["page", "layout", "not-found", "error"];
+
+    /// <summary>The files to write, relative to the app's folder, or none when the route leaves <c>Pages</c>.</summary>
+    public static ImmutableArray<(string Source, string Text)>? Plan(McpApp app, string kind, string route, string? model, bool loader)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (Folder(route) is not { } folder)
+        {
+            return null;
+        }
+
+        var name = Name(route);
+        var parameters = (route ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(static segment => segment.StartsWith('{'))
+            .Select(static segment => segment.Trim('{', '}', '*'))
+            .ToList();
+        return kind switch
+        {
+            "page" => [
+                (folder + FileRoutes.PageFile, Page(app, name, model)),
+                .. loader ? [(folder + "Page.Loader.cs", Loader(app, name, parameters))] : Array.Empty<(string, string)>(),
+                .. model is not null ? [("Models/" + model + ".cs", Model(app, name, model, loader))] : Array.Empty<(string, string)>(),
+            ],
+            "layout" => [(folder + FileRoutes.LayoutFile, Layout(name))],
+            "not-found" => [(folder + FileRoutes.NotFoundFile, Message("Not found", "This page does not exist."))],
+            "error" => [(folder + FileRoutes.ErrorFile, Message("Something went wrong", "The page could not be shown."))],
+            _ => [],
+        };
+    }
+
+    private static string? Folder(string? route)
+    {
+        var segments = (route ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(static segment => segment is "." or ".." || segment.Contains('\\', StringComparison.Ordinal) || segment.Contains(':', StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var folders = segments.Select(static segment => segment switch
+        {
+            ['{', '*', .. var name, '}'] => "[..." + name + "]",
+            ['{', .. var name, '}'] => "[" + name + "]",
+            _ => segment,
+        });
+        return string.Concat(new[] { FileRoutes.PagesFolder }.Concat(folders).Select(static folder => folder + "/"));
+    }
+
+    private static string Name(string? route)
+    {
+        var segment = (route ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(static segment => !segment.StartsWith('{'));
+        return segment is null ? "Home" : string.Concat(segment.Split('-', '_', '.').Where(static part => part.Length > 0).Select(static part => char.ToUpperInvariant(part[0]) + part[1..]));
+    }
+
+    private static string Page(McpApp app, string name, string? model) => model is null
+        ? $"""
+            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+              <StackPanel Spacing="16">
+                <TextBlock Classes="h1" Text="{name}" />
+              </StackPanel>
+            </UserControl>
+
+            """
+        : $"""
+            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         xmlns:m="using:{app.Namespace}.Models" x:DataType="m:{model}">
+              <StackPanel Spacing="16">
+                <TextBlock Classes="h1" Text="{name}" />
+              </StackPanel>
+            </UserControl>
+
+            """;
+
+    private static string Loader(McpApp app, string name, IReadOnlyList<string> parameters)
+    {
+        var arguments = string.Join(", ", parameters.Select(static parameter => "string " + parameter));
+        var fields = string.Join(", ", parameters.Select(static parameter => "string " + char.ToUpperInvariant(parameter[0]) + parameter[1..]));
+        var values = string.Join(", ", parameters);
+        return $$"""
+            using Aioros.Pages;
+
+            namespace {{app.Namespace}}.Pages;
+
+            public sealed record {{name}}Data({{fields}});
+
+            public sealed class {{name}}Loader
+            {
+                public LoaderResult<{{name}}Data> Load({{arguments}}) => LoaderResult.With(new {{name}}Data({{values}}), "{{name}}");
+            }
+
+            """;
+    }
+
+    private static string Model(McpApp app, string name, string model, bool loader) => loader
+        ? $$"""
+            using {{app.Namespace}}.Pages;
+
+            namespace {{app.Namespace}}.Models;
+
+            public sealed partial class {{model}}({{name}}Data data)
+            {
+                public {{name}}Data Data { get; } = data;
+            }
+
+            """
+        : $$"""
+            namespace {{app.Namespace}}.Models;
+
+            public sealed partial class {{model}};
+
+            """;
+
+    private static string Layout(string name) => $"""
+        <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:a="https://aioros.dev" a:Page.TitleTemplate="%s · {name}">
+          <StackPanel>
+            <a:Outlet />
+          </StackPanel>
+        </UserControl>
+
+        """;
+
+    private static string Message(string title, string text) => string.Create(CultureInfo.InvariantCulture, $"""
+        <UserControl xmlns="https://github.com/avaloniaui" xmlns:a="https://aioros.dev" a:Page.Title="{title}">
+          <StackPanel Spacing="16">
+            <TextBlock Classes="h1" Text="{title}" />
+            <TextBlock Text="{text}" />
+          </StackPanel>
+        </UserControl>
+
+        """);
+}

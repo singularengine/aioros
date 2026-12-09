@@ -21,6 +21,7 @@ Aioros includes or depends on the following third-party work.
 | [Avalonia.Samples](https://github.com/AvaloniaUI/Avalonia.Samples) (`CompleteApps/AdvancedToDoList`) | Ported as `samples/AdvancedToDoList` (view models, views, shared controls; Copyright (c) 2025 AvaloniaUI OÜ, see its `NOTICE.md`) | MIT |
 | [OpenIddict](https://github.com/openiddict/openiddict-core) 7.7.2 (`OpenIddict.Core`, `.Server.AspNetCore`, `.Server.DataProtection`, `.Validation.AspNetCore`, `.Validation.DataProtection`, `.Validation.ServerIntegration`) | The installed app's authorization server (`src/Aioros.SignIn`, only in apps that reference it) | Apache-2.0 |
 | [System.Security.Cryptography.ProtectedData](https://github.com/dotnet/runtime) | DPAPI for the installed app's tokens on Windows (`src/Aioros.Runtime/SignIn/TokenStores.cs`) | MIT |
+| [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) 2.4.1 (`ModelContextProtocol`, `ModelContextProtocol.Core`) | The MCP server `aioros mcp` and its tools (`src/Aioros.Mcp`) | Apache-2.0 |
 | [Velopack](https://github.com/velopack/velopack) 1.2.161 (`Velopack`, and the `vpk` tool `aioros build --installer` runs) | The installed app's installers and updates (`src/Targets/Aioros.Targets.Desktop/Handoff/AppUpdates.cs`) | MIT |
 
 ## Lucide

@@ -24,7 +24,7 @@ public static class ArchitectureRules
             [ProjectRole.Platform] = [],
             [ProjectRole.Markup] = [],
             [ProjectRole.Feature] = [ProjectRole.Abstractions, ProjectRole.Runtime],
-            [ProjectRole.Tool] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing],
+            [ProjectRole.Tool] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing, ProjectRole.Tool],
             [ProjectRole.Bundle] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing, ProjectRole.Adapter, ProjectRole.WebTarget, ProjectRole.NativeTarget, ProjectRole.Feature, ProjectRole.Generator, ProjectRole.Platform, ProjectRole.Markup],
             [ProjectRole.Extension] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Routing, ProjectRole.WebTarget, ProjectRole.Bundle],
             [ProjectRole.Testing] = [ProjectRole.Abstractions, ProjectRole.Runtime, ProjectRole.Adapter, ProjectRole.WebTarget],

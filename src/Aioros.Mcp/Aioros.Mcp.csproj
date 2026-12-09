@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Aioros.Mcp</PackageId>
+    <Description>The MCP tools of Aioros, the XAML framework for web and native apps: agents push XAML to the running app in memory, see each edit's frame, errors and plan, and commit it, as aioros mcp serves them.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aioros.Routing\Aioros.Routing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\*.md" LogicalName="docs/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+</Project>

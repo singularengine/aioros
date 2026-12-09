@@ -14,7 +14,7 @@ public sealed class PlannerTests
         var unknown = Planner.Plan(["deploy-to-mars"], Empty, "1.0.0");
 
         Assert.Equal(0, help.ExitCode);
-        Assert.All(["new", "dev", "build", "start", "routes"], command => Assert.Contains($"  {command}", help.Output, StringComparison.Ordinal));
+        Assert.All(["new", "dev", "build", "start", "routes", "mcp", "init-agents"], command => Assert.Contains($"  {command}", help.Output, StringComparison.Ordinal));
         Assert.Equal(1, unknown.ExitCode);
         Assert.Empty(unknown.Steps);
     }
@@ -235,6 +235,8 @@ public sealed class PlannerTests
     [InlineData("build", "--version=<semver>")]
     [InlineData("start", "aioros start")]
     [InlineData("routes", "aioros routes")]
+    [InlineData("mcp", "--name <name>")]
+    [InlineData("init-agents", "aioros init-agents")]
     public void ACommandFollowedByHelpPrintsItsUsageAndRunsNothing(string command, string shown)
     {
         var app = new AppFolder(Path.Combine("Shop", "Shop.csproj"), []);

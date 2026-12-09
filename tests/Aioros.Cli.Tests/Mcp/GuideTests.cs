@@ -1,0 +1,84 @@
+using System.Text.Json;
+
+namespace Aioros.Cli.Tests.Mcp;
+
+public sealed class GuideTests
+{
+    private static string Code(JsonElement answer) => answer.GetProperty("error").GetProperty("code").GetString()!;
+
+    [Fact]
+    [Trait("AC", "MCP-16")]
+    public async Task ControlsAreFoundInTheCatalogAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var mcp = await McpHarness.ServeAsync(app.Tools());
+
+        var (_, textBox) = await mcp.CallAsync("catalog_controls", new() { ["query"] = "textbox" });
+        var (_, buttons) = await mcp.CallAsync("catalog_controls", new() { ["query"] = "checkbox", ["family"] = "Buttons" });
+        var (_, byElement) = await mcp.CallAsync("catalog_controls", new() { ["query"] = "<progress>" });
+        var (_, all) = await mcp.CallAsync("catalog_controls");
+
+        var control = textBox.GetProperty("controls").EnumerateArray().Single(static control => control.GetProperty("type").GetString() == "Avalonia.Controls.TextBox");
+        Assert.Equal(("Text", "done"), (control.GetProperty("family").GetString(), control.GetProperty("status").GetString()));
+        Assert.Contains("<input>", control.GetProperty("web").GetString(), StringComparison.Ordinal);
+        Assert.Contains("TEXT-02", control.GetProperty("criteria").EnumerateArray().Select(static criterion => criterion.GetString()));
+        Assert.All(buttons.GetProperty("controls").EnumerateArray(), static control => Assert.Equal("Buttons", control.GetProperty("family").GetString()));
+        Assert.Contains("Avalonia.Controls.CheckBox", buttons.GetProperty("controls").EnumerateArray().Select(static control => control.GetProperty("type").GetString()));
+        Assert.Contains("Avalonia.Controls.ProgressBar", byElement.GetProperty("controls").EnumerateArray().Select(static control => control.GetProperty("type").GetString()));
+        Assert.True(all.GetProperty("controls").GetArrayLength() > 100);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-17")]
+    public async Task TheDocumentationIsSearchedAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var mcp = await McpHarness.ServeAsync(app.Tools());
+
+        var (_, found) = await mcp.CallAsync("search_docs", new() { ["query"] = "loader constructor parameters", ["limit"] = 3 });
+        var (_, nothing) = await mcp.CallAsync("search_docs", new() { ["query"] = "zzqxv" });
+
+        var hits = found.GetProperty("hits").EnumerateArray().ToList();
+        Assert.InRange(hits.Count, 1, 3);
+        var loaders = hits.Single(static hit => hit.GetProperty("heading").GetString() == "Loaders");
+        Assert.Equal(("concepts", "aioros://docs/concepts#loaders"), (loaders.GetProperty("doc").GetString(), loaders.GetProperty("address").GetString()));
+        Assert.Contains("loader", loaders.GetProperty("excerpt").GetString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, nothing.GetProperty("hits").GetArrayLength());
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-18")]
+    public async Task PagesAreScaffoldedByConventionAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var mcp = await McpHarness.ServeAsync(app.Tools());
+
+        var (_, dry) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/inbox/{id}", ["model"] = "InboxModel", ["loader"] = true, ["dryRun"] = true });
+        var dryWrote = File.Exists(app.PathOf("Pages/inbox/[id]/Page.axaml"));
+        var (_, page) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/inbox/{id}", ["model"] = "InboxModel", ["loader"] = true });
+        var (_, layout) = await mcp.CallAsync("scaffold", new() { ["kind"] = "layout", ["route"] = "/inbox" });
+        var (_, notFound) = await mcp.CallAsync("scaffold", new() { ["kind"] = "not-found", ["route"] = "/inbox" });
+        var (refused, exists) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/about" });
+        var (_, outside) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/../escape" });
+
+        string[] files = ["Pages/inbox/[id]/Page.axaml", "Pages/inbox/[id]/Page.Loader.cs", "Models/InboxModel.cs"];
+        Assert.Equal(files, dry.GetProperty("files").EnumerateArray().Select(static file => file.GetString()));
+        Assert.False(dryWrote);
+        Assert.Equal(files, page.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        var xaml = await app.ReadAsync("Pages/inbox/[id]/Page.axaml");
+        Assert.Contains("xmlns:m=\"using:Shop.Models\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:DataType=\"m:InboxModel\"", xaml, StringComparison.Ordinal);
+        var loader = await app.ReadAsync("Pages/inbox/[id]/Page.Loader.cs");
+        Assert.Contains("public sealed class InboxLoader", loader, StringComparison.Ordinal);
+        Assert.Contains("Load(string id)", loader, StringComparison.Ordinal);
+        Assert.Contains("partial class InboxModel(InboxData data)", await app.ReadAsync("Models/InboxModel.cs"), StringComparison.Ordinal);
+        Assert.Equal(["Pages/inbox/Layout.axaml"], layout.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.Contains("<a:Outlet />", await app.ReadAsync("Pages/inbox/Layout.axaml"), StringComparison.Ordinal);
+        Assert.Equal(["Pages/inbox/NotFound.axaml"], notFound.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.True(refused.IsError);
+        Assert.Equal("exists", Code(exists));
+        Assert.Equal(DesignedApp.Page("about"), await app.ReadAsync("Pages/about/Page.axaml"));
+        Assert.Equal("outside-project", Code(outside));
+        Assert.False(Directory.Exists(Path.Combine(app.Folder.FullName, "Shop", "escape")));
+    }
+}

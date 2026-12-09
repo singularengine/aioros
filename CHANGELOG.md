@@ -22,8 +22,14 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - A reload whose XAML loads but fails once laid out (a control that throws while measured) keeps the last valid text instead of breaking the page's next render, and a save read while an editor is still writing it no longer reports a failure that is gone a moment later ([#107](https://github.com/singularengine/aioros/issues/107)).
 
+- A not-found page keeps its layouts' access rules: an unknown URL under a guarded layout challenges or forbids before any loader runs, as a known page behind the same layouts does, instead of running the layout's loader for anyone and answering `500` ([#116](https://github.com/singularengine/aioros/issues/116)).
+- A page reloaded at run time (an edit pushed by `xaml_push`, or saved) resolves each `using:` namespace against the assembly that defines the types it uses there, the app's own first and then the assemblies beside it that it references, as the build does, so a page whose view model and view live in class libraries loads ([#118](https://github.com/singularengine/aioros/issues/118)).
+- `check_xaml` and `render_route` check and render a guarded page as a design user, `aioros mcp --user <name> --roles <role,role>`, whose header the design endpoints and the capture count only from the tool that started the app; without one, a loader's refusal is answered as `sign-in-required` or `forbidden`, never as a parse failure or a `500` ([#119](https://github.com/singularengine/aioros/issues/119)).
+- `aioros mcp` no longer falls back to its own tools when the repository's hub refuses the session (its session limit, for example): it serves only `hub_refused`, which answers the hub's code and message, and writes them to standard error ([#120](https://github.com/singularengine/aioros/issues/120)).
+
 ### Breaking
 
+- `HubSession.OpenAsync` answers a `HubOpening` (the session, or the hub's `HubRefusal`) instead of the session or none ([#120](https://github.com/singularengine/aioros/issues/120)).
 - `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError` (message, line, column) instead of the message alone.
 - The installed app's loader results come from the named client `Aioros.Data` of `IHttpClientFactory`, so a handler added with `ConfigureHttpClientDefaults` covers `/_data` and `/_live` as it covers the server functions; `AddInstalledAppSignIn` no longer registers `ILoaderResults` itself. `Aioros.Runtime` now depends on `Microsoft.Extensions.Http`, and `ILiveKeys` has a watch of a page's views, implemented by default from its keys ([#112](https://github.com/singularengine/aioros/issues/112)).
 

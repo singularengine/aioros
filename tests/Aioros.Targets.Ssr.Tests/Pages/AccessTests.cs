@@ -132,6 +132,34 @@ public sealed class AccessTests
         Assert.Equal((HttpStatusCode.OK, "public, max-age=31536000, immutable"), (both.StatusCode, both.Headers.NonValidated["Cache-Control"].ToString()));
     }
 
+    [Fact]
+    [Trait("AC", "ACCESS-07")]
+    public async Task TheNotFoundPageKeepsItsLayoutsAccessRulesAsync()
+    {
+        var runs = 0;
+        var site = new Site(new SsrOptions
+        {
+            NotFound = new PageDefinition("/", "Pages/NotFound.axaml", _ => new Model(), [new LayoutDefinition("Pages/Layout.axaml", _ =>
+            {
+                Interlocked.Increment(ref runs);
+                return new Model();
+            })]) { Access = [new PageAccess(null, null), new PageAccess("owners", null)] },
+        });
+        await using var app = await StartAsync(site, null, new PageDefinition("/open", "Pages/open/Page.axaml", _ => new Model(), []));
+        var client = app.GetTestClient();
+
+        var anonymous = await client.GetAsync(new Uri("/nope", UriKind.Relative), TestContext.Current.CancellationToken);
+        var member = await client.GetAsync(new Uri("/nope?as=member", UriKind.Relative), TestContext.Current.CancellationToken);
+        var refusedRuns = runs;
+        var owner = await client.GetAsync(new Uri("/nope?as=owner", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal("/login", anonymous.Headers.Location?.AbsolutePath);
+        Assert.Equal("/denied", member.Headers.Location?.AbsolutePath);
+        Assert.Equal(0, refusedRuns);
+        Assert.Equal(HttpStatusCode.NotFound, owner.StatusCode);
+        Assert.True(runs > 0);
+    }
+
     private static Task<WebApplication> StartAsync() =>
         StartAsync(
             null,

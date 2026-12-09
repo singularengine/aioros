@@ -12,8 +12,8 @@ public sealed class HubTests
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
-    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing") =>
-        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools()), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
+    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null) =>
+        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
 
     private static async Task<List<string>> ToolsAsync(McpHarness mcp) =>
         [.. (await mcp.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(static tool => tool.Name)];
@@ -72,5 +72,28 @@ public sealed class HubTests
         Assert.Contains("app_info", alone);
         Assert.DoesNotContain("hub_echo", alone);
         Assert.Contains("app_info", unstarted);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-22")]
+    public async Task AHubThatRefusesTheSessionIsReportedNeverBypassedAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, "started"), "", TestContext.Current.CancellationToken);
+        using var log = new StringWriter();
+        await using var mcp = await StartAsync(app, hub, "rm started", FakeHub.Refused, log);
+
+        var tools = await ToolsAsync(mcp);
+        var (result, answer) = await mcp.CallAsync("hub_refused");
+
+        Assert.Equal(["hub_refused"], tools);
+        Assert.True(result.IsError);
+        Assert.Equal("session-limit", answer.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(3, answer.GetProperty("error").GetProperty("limit").GetInt32());
+        Assert.True(File.Exists(Path.Combine(app.Folder.FullName, "started")));
+        Assert.Contains("session-limit", log.ToString(), StringComparison.Ordinal);
+        Assert.Contains("three sessions", log.ToString(), StringComparison.Ordinal);
     }
 }

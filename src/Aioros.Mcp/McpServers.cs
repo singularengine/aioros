@@ -23,12 +23,13 @@ public static class McpServers
 
     /// <summary>
     /// Registers the tools working on <paramref name="app"/>, its preview, the client of its design endpoints with the
-    /// development token, and the browser that takes the web frames: <paramref name="browser"/>, or a headless Chromium.
+    /// development token, the user guarded pages are checked and rendered as (<c>name; role, role</c>), if any, and the
+    /// browser that takes the web frames: <paramref name="browser"/>, or a headless Chromium.
     /// </summary>
-    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, IWebFrames? browser = null)
+    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, string? designUser = null, IWebFrames? browser = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token))
+        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token, designUser))
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
         if (browser is null)
         {

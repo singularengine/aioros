@@ -21,13 +21,20 @@ public static class McpCommand
             return 0;
         }
 
-        var name = args.SkipWhile(static arg => arg != "--name").Skip(1).FirstOrDefault() ?? Path.GetFileName(Path.GetFullPath(folder));
+        var name = Option(args, "--name") ?? Path.GetFileName(Path.GetFullPath(folder));
+        var designUser = DesignUser(Option(args, "--user"), Option(args, "--roles"));
         await using var preview = new WatchPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error);
         using var http = new SocketsHttpHandler();
-        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token), Console.Error);
+        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser), Console.Error);
         await using var input = Console.OpenStandardInput();
         await using var output = Console.OpenStandardOutput();
         await McpServe.RunAsync(host, input, output, CancellationToken.None);
         return 0;
     }
+
+    private static string? Option(IReadOnlyList<string> args, string name) => args.SkipWhile(arg => arg != name).Skip(1).FirstOrDefault();
+
+    /// <summary>The design user guarded pages are checked and rendered as: <c>--user</c> (or <c>designer</c>) with <c>--roles</c>; none without either.</summary>
+    public static string? DesignUser(string? user, string? roles) =>
+        user is null && roles is null ? null : $"{user ?? "designer"}; {string.Join(", ", (roles ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))}";
 }

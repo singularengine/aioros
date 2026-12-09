@@ -49,7 +49,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Then**
   - the app shows the text (`/_aioros/design/xaml`), and the file on disk is unchanged;
   - it answers `{ "source", "version": 1, "applied": true, "error": null, "restyled", "targets": { "web": { "shown": true, "tookMs" } } }`, and each next push of the source answers the next version;
-  - with `frames` other than `none`, it captures the preview's path and answers the frame as an `image/png` block that the target's `imageIndex` names; when no browser is found the frame is the engine's capture and the target answers `"by": "engine"` ([MCP-22](#mcp-22-a-pushs-web-frame-is-the-browsers) for the browser's); `frames: "none"` answers no image.
+  - with `frames` other than `none`, it captures the preview's path and answers the frame as an `image/png` block that the target's `imageIndex` names; when no browser is found the frame is the engine's capture and the target answers `"by": "engine"` ([MCP-40](#mcp-40-a-pushs-web-frame-is-the-browsers) for the browser's); `frames: "none"` answers no image.
 
 ### MCP-06: A push that fails keeps the last valid version
 
@@ -119,7 +119,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Then** it answers `{ "web": { "path" } }`, and the push's frame is the capture of that path; a path that matches no route answers `unknown-route` and the path is kept.
 
 
-### MCP-22: A push's web frame is the browser's
+### MCP-40: A push's web frame is the browser's
 
 - **Given** a running preview and a Chromium ([DEVTOOLS](devtools.md))
 - **When** the agent calls `preview_navigate { path }` and then pushes twice with frames
@@ -167,6 +167,23 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** a `.aioros/hub.json` whose hub does not answer, or none
 - **When** `aioros mcp` starts
 - **Then** when `AIOROS_HUB` names a command that starts a hub, it runs that command in the folder and bridges once the hub's file names a hub that answers; without one, or when the started hub never answers before the command exits, it serves the tools itself.
+
+### MCP-23: Guarded pages are checked and rendered as the design user
+
+- **Given** an app whose `/admin` page refuses a request without a signed-in user
+- **When** `aioros mcp` runs without a design user, and then with `--user ada --roles admin,editor`, and the agent calls `check_xaml { route: "/admin" }` and `render_route { path: "/admin" }`
+- **Then**
+  - without a design user, both refuse with `sign-in-required` (or `forbidden`), the message naming `--user` and `--roles`; neither says the page does not parse;
+  - with one, every request to the app's design endpoints and its capture carries `X-Aioros-Design-User: ada; admin, editor` (DESIGN-13), so the plan is checked and the frame rendered.
+
+### MCP-22: A hub that refuses the session is reported, never bypassed
+
+- **Given** `.aioros/hub.json` naming a hub that answers `session_open` with a refusal (`session-limit`, for example)
+- **When** `aioros mcp --name fourth` starts and an agent lists and calls its tools
+- **Then**
+  - it does not serve the tools alone and does not start another hub;
+  - its only tool is `hub_refused`, which answers the hub's refusal as an error with the hub's code, message and details;
+  - it writes the hub's code and message to standard error.
 
 ### MCP-21: The agents' instructions are written into the app
 

@@ -29,6 +29,8 @@ public static class CaptureEndpoint
             return;
         }
 
+        DesignUser.Apply(http);
+
         var query = http.Request.Query;
         var path = query["path"].ToString() is { Length: > 0 } requested ? requested : "/";
         var table = pages.Aggregate(RouteTable.Empty, (routes, page) => routes.Add(page.Route));
@@ -47,8 +49,18 @@ public static class CaptureEndpoint
         }
 
         var page = pages.First(candidate => candidate.Route == match.Template);
-        var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty);
-        var models = (await PageModels.LoadAsync(http.RequestServices, page, request, capture, http.RequestAborted)).Models;
+        var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty) { User = http.User };
+        ImmutableArray<object?> models;
+        try
+        {
+            models = (await PageModels.LoadAsync(http.RequestServices, page, request, capture, http.RequestAborted)).Models;
+        }
+        catch (Exception error) when (DesignUser.Refusal(error) is not null)
+        {
+            await RefuseAsync(http, error);
+            return;
+        }
+
         var theme = query["theme"] == ThemeSwitch.Dark ? ThemeSwitch.Dark : ThemeSwitch.Light;
         var captured = await capture.CaptureAsync(page, models, new CaptureOptions(theme, Size(query["width"], 1280), Size(query["height"], 900), state), http.RequestAborted);
         if (query["format"] == "json")
@@ -60,6 +72,19 @@ public static class CaptureEndpoint
 
         http.Response.ContentType = "image/png";
         await http.Response.Body.WriteAsync(captured.Png, http.RequestAborted);
+    }
+
+    /// <summary>A loader that refused the request's user: <c>401</c> or <c>403</c> with the code a design tool reads, never a failure.</summary>
+    private static async Task RefuseAsync(HttpContext http, Exception refused)
+    {
+        var code = DesignUser.Refusal(refused)!;
+        http.Response.StatusCode = code == "sign-in-required" ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+        http.Response.ContentType = "application/json";
+        await using var json = new Utf8JsonWriter(http.Response.Body);
+        json.WriteStartObject();
+        json.WriteString("code", code);
+        json.WriteString("message", refused.Message);
+        json.WriteEndObject();
     }
 
     private static async Task WriteJsonAsync(Stream body, PageCapture captured, CancellationToken cancellationToken)

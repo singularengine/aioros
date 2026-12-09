@@ -12,7 +12,10 @@ namespace Aioros.Mcp;
 /// </summary>
 public sealed record McpHost(McpApp App, string Name, string? HubCommand, HttpMessageHandler Hub, Action<IServiceCollection> Tools, TextWriter? Log = null);
 
-/// <summary><c>aioros mcp</c>: a bridge to the repository's hub when one answers or can be started, the tools served alone otherwise.</summary>
+/// <summary>
+/// <c>aioros mcp</c>: a bridge to the repository's hub when one answers or can be started, the tools served alone when none
+/// answers, and only the hub's refusal when it answers with one, never the tools around it.
+/// </summary>
 public static class McpServe
 {
     public const string HubVariable = "AIOROS_HUB";
@@ -20,32 +23,41 @@ public static class McpServe
     public static async Task RunAsync(McpHost host, Stream input, Stream output, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
-        var session = await OpenAsync(host, cancellationToken);
-        if (session is null && host.HubCommand is { Length: > 0 } command)
+        var opening = await OpenAsync(host, cancellationToken);
+        if (opening == HubOpening.None && host.HubCommand is { Length: > 0 } command)
         {
-            session = await StartAsync(host, command, cancellationToken);
+            opening = await StartAsync(host, command, cancellationToken);
         }
 
-        if (session is not null)
+        if (opening.Session is { } session)
         {
             await HubBridge.RunAsync(session, host.Hub, input, output, cancellationToken);
             return;
         }
 
         var services = new ServiceCollection();
-        host.Tools(services);
+        if (opening.Refusal is { } refusal)
+        {
+            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: the hub refused the session '{host.Name}': {refusal.Code}: {refusal.Message}");
+            HubRefused.AddTool(services, refusal);
+        }
+        else
+        {
+            host.Tools(services);
+        }
+
         await using var provider = services.BuildServiceProvider();
         await McpServers.RunAsync(provider, input, output, cancellationToken);
     }
 
-    private static async Task<HubSession?> OpenAsync(McpHost host, CancellationToken cancellationToken) =>
-        await HubFile.ReadAsync(host.App.Folder, cancellationToken) is { } hub ? await HubSession.OpenAsync(hub, host.Name, host.Hub, cancellationToken) : null;
+    private static async Task<HubOpening> OpenAsync(McpHost host, CancellationToken cancellationToken) =>
+        await HubFile.ReadAsync(host.App.Folder, cancellationToken) is { } hub ? await HubSession.OpenAsync(hub, host.Name, host.Hub, cancellationToken) : HubOpening.None;
 
     /// <summary>
     /// Runs the command that starts a hub in the app's folder and opens a session once the hub's file names a hub that
-    /// answers, watching the file rather than polling it; none when the command exits first.
+    /// answers, watching the file rather than polling it; what that hub answered, or none when the command exits first.
     /// </summary>
-    private static async Task<HubSession?> StartAsync(McpHost host, string command, CancellationToken cancellationToken)
+    private static async Task<HubOpening> StartAsync(McpHost host, string command, CancellationToken cancellationToken)
     {
         var folder = Path.Combine(host.App.Folder, Path.GetDirectoryName(HubFile.Path)!);
         Directory.CreateDirectory(folder);
@@ -72,14 +84,14 @@ public static class McpServe
             }
 
             var exited = hub.Exited.IsCompleted;
-            if (await OpenAsync(host, cancellationToken) is { } session)
+            if (await OpenAsync(host, cancellationToken) is var opening && opening != HubOpening.None)
             {
-                return session;
+                return opening;
             }
 
             if (exited)
             {
-                return null;
+                return HubOpening.None;
             }
         }
     }

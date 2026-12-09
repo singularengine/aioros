@@ -1,8 +1,6 @@
 using Aioros.Markup;
-using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
@@ -13,7 +11,7 @@ namespace Aioros.Avalonia.Hosting;
 /// The app's XAML: its compiled pages, the edits hot reload has loaded over them, and XAML loaded at run time, each element
 /// with its position in its file (<c>XamlSourceInfo</c>), which runs from <paramref name="projectDirectory"/> when given.
 /// </summary>
-public sealed partial class XamlSources(Assembly assembly, string? projectDirectory = null)
+public sealed class XamlSources(Assembly assembly, string? projectDirectory = null)
 {
     static XamlSources() => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Web).TypeHandle);
 
@@ -56,20 +54,10 @@ public sealed partial class XamlSources(Assembly assembly, string? projectDirect
     private string? File(string? source) =>
         source is null ? null : Path.GetFullPath(Path.Combine(projectDirectory ?? Path.GetTempPath(), source));
 
-    /// <summary>
-    /// Names the app's assembly in each <c>using:</c> namespace the app defines types in. Avalonia's run-time loader
-    /// resolves the types of compiled-binding casts (<c>((m:Model)DataContext)</c>) only from namespaces that name their
-    /// assembly, which the build's XAML compiler does not need; both forms mean the same namespace.
-    /// </summary>
-    private string ForRuntime(string xaml) =>
-        UsingNamespace().Replace(xaml, match => Namespaces.Contains(match.Groups["ns"].Value)
-            ? $"=\"clr-namespace:{match.Groups["ns"].Value};assembly={AssemblyName}\""
-            : match.Value);
+    /// <summary>Names, in each <c>using:</c> namespace, the assembly that defines the types the XAML uses through it (<see cref="RuntimeNamespaces"/>).</summary>
+    private string ForRuntime(string xaml) => Namespaces.Rewrite(xaml);
 
-    private FrozenSet<string> Namespaces => field ??= Assembly.GetTypes().Select(type => type.Namespace ?? string.Empty).ToFrozenSet(StringComparer.Ordinal);
-
-    [GeneratedRegex("=\"using:(?<ns>[A-Za-z_][\\w.]*)\"")]
-    private static partial Regex UsingNamespace();
+    private RuntimeNamespaces Namespaces => field ??= new RuntimeNamespaces(Assembly);
 
     /// <summary>
     /// Loads an edited source over the compiled one: a page, layout or view is loaded from it from now on, and

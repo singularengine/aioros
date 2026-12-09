@@ -21,7 +21,7 @@ public sealed class BrowserFrameTests
         """;
 
     [Fact]
-    [Trait("AC", "MCP-22")]
+    [Trait("AC", "MCP-40")]
     public async Task APushsWebFrameIsTheBrowsersAsync()
     {
         var requests = new ConcurrentQueue<(string Path, string Design)>();

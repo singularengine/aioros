@@ -97,3 +97,14 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
 - **Given** a desktop app in development whose hot reload is created without file watching
 - **When** a source is saved on disk
 - **Then** nothing is reloaded, while a C# edit still rebuilds the window's views; created with file watching, a save reloads as before.
+
+### DESIGN-13: Guarded pages are checked and captured as a design user, and a refusal is never a parse failure
+
+- **Given** a page whose loader refuses a request without a signed-in user, the way a guarded loader or server function does
+- **When** the tool checks its route at `/_aioros/design/check` and captures it at `/_aioros/capture`, first without a user, then with `X-Aioros-Design-User: ada; admin, editor`
+- **Then**
+  - without a user, the check answers `{ "refused": { "code": "sign-in-required", "message" } }` and never `"parses": false`, and the capture answers `401` with `{ "code": "sign-in-required" }` instead of failing; a signed-in user the rules refuse gives `forbidden` and `403`;
+  - with the header, the loader runs as a signed-in user named `ada` with the roles `admin` and `editor` (the request's user and `HttpContext.User`, which server functions called in process check), so the plan is checked and the page captured;
+  - the header counts only on a request from the tool that started the app (DESIGN-05); anywhere else it is ignored.
+
+*Precedent: Next.js draft mode, a bypass the dev tooling sets for one request; Storybook's mocked providers, which render a guarded screen with a chosen user; ASP.NET Core's test authentication handler in `WebApplicationFactory`.*

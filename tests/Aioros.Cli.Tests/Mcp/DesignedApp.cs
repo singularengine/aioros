@@ -37,6 +37,9 @@ internal sealed class DesignedApp : IAsyncDisposable
 
     public FakePreview Preview { get; }
 
+    /// <summary>The design user each request came with (<c>X-Aioros-Design-User</c>), by path with query; empty when none.</summary>
+    public ConcurrentQueue<(string Path, string User)> Users { get; } = new();
+
     /// <summary>The requests the app answered: method, path with query, and body.</summary>
     public ConcurrentQueue<(string Method, string Path, JsonObject? Body)> Requests { get; } = new();
 
@@ -60,8 +63,8 @@ internal sealed class DesignedApp : IAsyncDisposable
 
     public HttpMessageHandler Handler => Server.GetTestServer().CreateHandler();
 
-    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, IWebFrames? browser = null) =>
-        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, browser ?? NoBrowser.Instance);
+    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, IWebFrames? browser = null, string? user = null) =>
+        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, user, browser ?? NoBrowser.Instance);
 
     public string PathOf(string source) => Path.Combine(Folder.FullName, "Shop", source);
 
@@ -98,6 +101,7 @@ internal sealed class DesignedApp : IAsyncDisposable
             }
 
             Requests.Enqueue((http.Request.Method, http.Request.Path + http.Request.QueryString, body));
+            Users.Enqueue((http.Request.Path + http.Request.QueryString, http.Request.Headers["X-Aioros-Design-User"].ToString()));
             http.Items["body"] = body;
             if (http.Request.Headers["X-Aioros-Development-Token"] != Token)
             {
@@ -116,16 +120,25 @@ internal sealed class DesignedApp : IAsyncDisposable
             ["posts"] = new JsonArray(),
             ["misses"] = new JsonArray(),
         }));
-        Server.MapPost("/_aioros/design/check", static (HttpContext http) => Check((JsonObject)http.Items["body"]!));
-        Server.MapGet("/_aioros/capture", static (HttpContext http) =>
-            http.Request.Query["path"] == "/missing" ? Results.StatusCode(404)
-            : http.Request.Query["format"] == "json" ? Results.Json(new JsonObject
-            {
-                ["png"] = Convert.ToBase64String(Png),
-                ["texts"] = new JsonArray(new JsonObject { ["text"] = "home", ["x"] = 10, ["y"] = 20, ["width"] = 40, ["height"] = 16 }),
-            })
-            : Results.Bytes(Png, "image/png"));
+        Server.MapPost("/_aioros/design/check", static (HttpContext http) => Guarded(http) && ((JsonObject)http.Items["body"]!)["route"]?.GetValue<string>() == "/admin"
+            ? Results.Json(new JsonObject { ["refused"] = new JsonObject { ["code"] = "sign-in-required", ["message"] = SignIn }, ["plan"] = new JsonObject { ["reusable"] = false } })
+            : Check((JsonObject)http.Items["body"]!));
+        Server.MapGet("/_aioros/capture", static (HttpContext http) => Capture(http));
     }
+
+    private const string SignIn = "The server asks for a sign-in before this call.";
+
+    private static IResult Capture(HttpContext http) =>
+        http.Request.Query["path"] == "/missing" ? Results.StatusCode(404)
+        : Guarded(http) && http.Request.Query["path"] == "/admin" ? Results.Json(new JsonObject { ["code"] = "sign-in-required", ["message"] = SignIn }, statusCode: 401)
+        : http.Request.Query["format"] == "json" ? Results.Json(new JsonObject
+        {
+            ["png"] = Convert.ToBase64String(Png),
+            ["texts"] = new JsonArray(new JsonObject { ["text"] = "home", ["x"] = 10, ["y"] = 20, ["width"] = 40, ["height"] = 16 }),
+        })
+        : Results.Bytes(Png, "image/png");
+
+    private static bool Guarded(HttpContext http) => http.Request.Headers["X-Aioros-Design-User"].Count == 0;
 
     private static IResult Push(JsonObject body)
     {

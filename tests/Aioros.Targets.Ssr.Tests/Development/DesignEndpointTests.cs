@@ -240,6 +240,67 @@ public sealed class DesignEndpointTests
         Assert.Equal("en-US/en-US", await CultureAsync($"token={Token}; culture=fr-FR", IPAddress.Parse("203.0.113.20")));
     }
 
+    [Fact]
+    [Trait("AC", "DESIGN-13")]
+    public async Task GuardedPagesAreCheckedAndCapturedAsADesignUserAsync()
+    {
+        var engine = new FakeEngine();
+        var feed = new RecordingFeed();
+        var services = Services(engine, feed);
+        var guarded = new Guarded();
+        var pages = (IReadOnlyList<PageDefinition>)[new PageDefinition("/admin", "Pages/admin/Page.axaml", _ => guarded, [])];
+        DefaultHttpContext Request(string body, string? user, string? query = null, string? token = Token, IPAddress? from = null)
+        {
+            var http = Http(Options(), feed, body, token, from ?? IPAddress.Loopback, services);
+            if (query is not null)
+            {
+                http.Request.QueryString = new QueryString(query);
+            }
+
+            if (user is not null)
+            {
+                http.Request.Headers[DesignUser.Header] = user;
+            }
+
+            return http;
+        }
+
+        var anonymousCheck = Request("""{"route":"/admin"}""", null);
+        await DesignEndpoints.CheckAsync(anonymousCheck, pages);
+        var refusedCheck = Request("""{"route":"/admin"}""", "bob; reader");
+        await DesignEndpoints.CheckAsync(refusedCheck, pages);
+        var designedCheck = Request("""{"route":"/admin"}""", "ada; admin, editor");
+        await DesignEndpoints.CheckAsync(designedCheck, pages);
+        var checkedAs = guarded.User;
+        var capture = new FakeCapture();
+        var anonymousCapture = Request(string.Empty, null, "?path=/admin");
+        await CaptureEndpoint.HandleAsync(anonymousCapture, pages, capture, Options());
+        var refusedCapture = Request(string.Empty, "bob; reader", "?path=/admin");
+        await CaptureEndpoint.HandleAsync(refusedCapture, pages, capture, Options());
+        var designedCapture = Request(string.Empty, "ada; admin, editor", "?path=/admin");
+        await CaptureEndpoint.HandleAsync(designedCapture, pages, capture, Options());
+        var elsewhere = Request("""{"route":"/admin"}""", "ada; admin", from: IPAddress.Parse("10.0.0.2"));
+        await DesignEndpoints.CheckAsync(elsewhere, pages);
+
+        using var anonymous = Answer(anonymousCheck);
+        using var refused = Answer(refusedCheck);
+        using var designed = Answer(designedCheck);
+        Assert.Equal("sign-in-required", anonymous.RootElement.GetProperty("refused").GetProperty("code").GetString());
+        Assert.False(anonymous.RootElement.TryGetProperty("parses", out _));
+        Assert.Equal("forbidden", refused.RootElement.GetProperty("refused").GetProperty("code").GetString());
+        Assert.True(designed.RootElement.GetProperty("parses").GetBoolean());
+        Assert.False(designed.RootElement.TryGetProperty("refused", out _));
+        Assert.Equal("ada", checkedAs?.Identity?.Name);
+        Assert.True(checkedAs!.IsInRole("admin") && checkedAs.IsInRole("editor"));
+        Assert.Equal("ada", designedCheck.User.Identity?.Name);
+        Assert.Equal(401, anonymousCapture.Response.StatusCode);
+        using var anonymousCaptured = Answer(anonymousCapture);
+        Assert.Equal("sign-in-required", anonymousCaptured.RootElement.GetProperty("code").GetString());
+        Assert.Equal(403, refusedCapture.Response.StatusCode);
+        Assert.Equal("image/png", designedCapture.Response.ContentType);
+        Assert.Equal(403, elsewhere.Response.StatusCode);
+    }
+
     private static RenderPlan Learned { get; } = new(
         [],
         [new LiteralNode("<p>"), new ValueNode(static model => (model as Model)?.Title is "Known" ? "learned" : throw new PlanMissException("an unknown title")), new LiteralNode("</p>"), new IdNode { Field = new SlotSpec("text") }],
@@ -295,6 +356,31 @@ public sealed class DesignEndpointTests
         {
             Calls.Add("parse");
             return ValueTask.FromResult(Parsed);
+        }
+    }
+
+    private sealed class Guarded : IPageModel
+    {
+        public string Title => "Admin";
+
+        public string? RedirectTo => null;
+
+        public System.Security.Claims.ClaimsPrincipal? User { get; private set; }
+
+        public ValueTask LoadAsync(PageRequest request, CancellationToken cancellationToken)
+        {
+            if (request.User.Identity?.IsAuthenticated != true)
+            {
+                throw Aioros.Runtime.Functions.ServerFunctionFailures.Refused(401);
+            }
+
+            if (!request.User.IsInRole("admin"))
+            {
+                throw Aioros.Runtime.Functions.ServerFunctionFailures.Refused(403);
+            }
+
+            User = request.User;
+            return ValueTask.CompletedTask;
         }
     }
 }

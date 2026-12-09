@@ -83,4 +83,39 @@ public sealed class LookingTests
         var captures = app.Requests.Where(static request => request.Path.StartsWith("/_aioros/capture", StringComparison.Ordinal)).ToList();
         Assert.StartsWith("/_aioros/capture?path=%2Fabout&", Assert.Single(captures).Path, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "MCP-23")]
+    public async Task GuardedPagesAreCheckedAndRenderedAsTheDesignUserAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        CallToolResult checkRefused, renderRefused;
+        JsonElement checkAnswer, renderAnswer;
+        await using (var anonymous = await McpHarness.ServeAsync(app.Tools()))
+        {
+            (checkRefused, checkAnswer) = await anonymous.CallAsync("check_xaml", new() { ["route"] = "/admin" });
+            (renderRefused, renderAnswer) = await anonymous.CallAsync("render_route", new() { ["path"] = "/admin" });
+        }
+
+        while (app.Users.TryDequeue(out _))
+        {
+        }
+
+        await using var designer = await McpHarness.ServeAsync(app.Tools(user: "ada; admin, editor"));
+        var (checkedPage, check) = await designer.CallAsync("check_xaml", new() { ["route"] = "/admin" });
+        var (rendered, render) = await designer.CallAsync("render_route", new() { ["path"] = "/admin" });
+
+        Assert.True(checkRefused.IsError);
+        Assert.Equal("sign-in-required", Code(checkAnswer));
+        Assert.Contains("--roles", checkAnswer.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.False(checkAnswer.TryGetProperty("parses", out _));
+        Assert.True(renderRefused.IsError);
+        Assert.Equal("sign-in-required", Code(renderAnswer));
+        Assert.NotEqual(true, checkedPage.IsError);
+        Assert.True(check.GetProperty("parses").GetBoolean());
+        Assert.NotEqual(true, rendered.IsError);
+        Assert.Equal("/admin", render.GetProperty("path").GetString());
+        Assert.NotEmpty(app.Users);
+        Assert.All(app.Users, static seen => Assert.Equal("ada; admin, editor", seen.User));
+    }
 }

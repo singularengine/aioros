@@ -38,10 +38,15 @@ internal sealed class RendererHarness : IAsyncDisposable
     {
         _fixture = fixture;
         Sources = new XamlSources(typeof(RendererHarness).Assembly, _project.FullName);
-        Renderer = new NativeRenderer(new RendererApp(Sources, services ?? new NoServices(), [.. pages], null, null, _project.FullName, _frames.FullName), _clock);
+        App = new RendererApp(Sources, services ?? new NoServices(), [.. pages], null, null, _project.FullName, _frames.FullName);
+        Renderer = new NativeRenderer(App, _clock);
     }
 
     public XamlSources Sources { get; }
+
+    public RendererApp App { get; }
+
+    public IFrameClock Clock => _clock;
 
     public NativeRenderer Renderer { get; }
 

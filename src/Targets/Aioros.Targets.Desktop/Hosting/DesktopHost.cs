@@ -1,5 +1,7 @@
 using Aioros.Avalonia.Hosting;
+using System.Globalization;
 using Aioros.Platform;
+using Aioros.Targets.Desktop.Design;
 using Aioros.Targets.Desktop.Handoff;
 using Aioros.Targets.Desktop.Navigation;
 using Avalonia;
@@ -24,6 +26,7 @@ public static class DesktopHost
     {
         ArgumentNullException.ThrowIfNull(app);
         var headless = Environment.GetEnvironmentVariable(HeadlessVariable) == "1";
+        var renderer = headless && Environment.GetEnvironmentVariable(RendererMode.TokenVariable) is { Length: > 0 } token ? token : null;
         var instance = app.Scheme is { } scheme && !headless ? SingleInstance.Claim(SingleInstance.NameFor(scheme), args) : null;
         if (app.Scheme is not null && !headless && instance is null)
         {
@@ -32,7 +35,7 @@ public static class DesktopHost
 
         var builder = AppBuilder.Configure(() => (Application)Activator.CreateInstance(app.ApplicationType ?? typeof(DefaultApplication))!)
             .WithInterFont()
-            .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = OpenAsync(app, args, instance)));
+            .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = renderer is null ? OpenAsync(app, args, instance) : RenderAsync(app, renderer)));
         if (headless)
         {
             builder = AvaloniaHeadlessPlatformExtensions.UseHeadless(builder.UseSkia().UseHarfBuzz(), new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
@@ -45,7 +48,35 @@ public static class DesktopHost
                 Console.Error.WriteLine(PlatformProfile.Current.Describe());
             }
         }
-        return builder.StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
+        return builder.StartWithClassicDesktopLifetime(args, renderer is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown);
+    }
+
+    /// <summary>
+    /// Runs the app as a design tool's renderer: no window of its own, only the views the tool opens through its channel,
+    /// until the tool disconnects.
+    /// </summary>
+    private static async Task RenderAsync(DesktopApp app, string token)
+    {
+        await app.StartAsync(CancellationToken.None);
+        var port = int.TryParse(Environment.GetEnvironmentVariable(RendererMode.PortVariable), NumberStyles.None, CultureInfo.InvariantCulture, out var given) ? given : 0;
+        var time = app.Services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+        var frames = RendererMode.FramesDirectory();
+        var rendered = new RendererApp(new XamlSources(app.Assembly, app.ProjectDirectory), app.Services, [.. app.Pages], app.NotFound, app.Error, app.ProjectDirectory, frames);
+        var channel = await RendererMode.StartAsync(rendered, new DisplayClock(time), token, port, Console.Out, work => Dispatcher.UIThread.InvokeAsync(work), app.Stopping);
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
+        {
+            channel.Released += (_, _) => Dispatcher.UIThread.Post(() => lifetime.Shutdown());
+            lifetime.Exit += (_, _) => _ = channel.DisposeAsync().AsTask();
+            lifetime.Exit += (_, _) =>
+            {
+                if (Directory.Exists(frames))
+                {
+                    Directory.Delete(frames, recursive: true);
+                }
+            };
+            lifetime.Exit += (_, _) => _ = app.StopAsync(CancellationToken.None);
+            ShutDownWhenStopping(() => lifetime.Shutdown(), app.Stopping);
+        }
     }
 
     private static bool Development =>

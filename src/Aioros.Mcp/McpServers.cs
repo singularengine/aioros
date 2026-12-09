@@ -30,6 +30,11 @@ public static class McpServers
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token, designUser))
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
+        if (native is not null)
+        {
+            services.AddSingleton(native);
+        }
+
         services.AddMcpServer(options =>
         {
             options.ServerInfo = new() { Name = Name, Version = app.Version };

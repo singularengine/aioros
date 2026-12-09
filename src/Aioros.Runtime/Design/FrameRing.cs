@@ -76,7 +76,13 @@ public sealed class FrameRingWriter : IDisposable
     {
         Path = path;
         Capacity = capacity;
-        using (var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.ReadWrite };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using (var file = new FileStream(path, options))
         {
             file.SetLength(FrameRingLayout.FileSize(capacity));
         }

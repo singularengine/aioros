@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Aioros.Routing\Aioros.Routing.csproj" />
+    <ProjectReference Include="..\Aioros.Runtime\Aioros.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />

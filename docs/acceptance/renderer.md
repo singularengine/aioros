@@ -109,3 +109,17 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a client that opened two views
 - **When** its connection closes
 - **Then** both views' windows are closed and their ring files deleted.
+
+## Starting the renderer
+
+### RENDERER-17: A desktop app in renderer mode announces its port
+
+- **Given** a desktop app's renderer started with a token and port `0`
+- **When** it listens
+- **Then** it writes one line `Renderer listening on: 127.0.0.1:<port>` naming the port it took, and a client with the token opens a view through it.
+
+### RENDERER-18: The tool's native preview shows pushes on the previewed path
+
+- **Given** the tool's native preview launching the app as a renderer whose process announces its port
+- **When** a source is pushed with a frame on path `/about`, then a text that does not parse is pushed, then the preview is disposed
+- **Then** the renderer process was started headless with the tool's token; it opened one view on `/about`, showed the first text and answered its captured PNG; the second answers the renderer's error with its line and column and no PNG; disposing stops the process and `Running` turns false.

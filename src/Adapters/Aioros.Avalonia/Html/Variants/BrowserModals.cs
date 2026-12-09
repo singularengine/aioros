@@ -186,7 +186,7 @@ internal sealed class BrowserModals(HtmlContext context)
         plan.Literal($"<input type=\"hidden\" name=\"{Forms.ControlStates.ModalPrefix}{state.ToString(CultureInfo.InvariantCulture)}\" value=\"");
         WhileOpen(owner, property, open, "True", "False");
         plan.Literal("\">");
-        Forms.ControlStates.Record(plan, owner, property, state);
+        RecordOpen(owner, property, state, open, bound);
         if (posted)
         {
             plan.Literal("<input type=\"checkbox\" hidden name=\"f");
@@ -266,6 +266,20 @@ internal sealed class BrowserModals(HtmlContext context)
 
         var hold = CssValues.Ms(longest);
         return rules.Append(CultureInfo.InvariantCulture, $"#{id}{{transition:display {hold} allow-discrete,overlay {hold} allow-discrete}}@media (prefers-reduced-motion:reduce){{#{id}{{transition:none}}}}\n").ToString();
+    }
+
+    /// <summary>
+    /// The state node of an overlay's open state: the model path it is bound to two way, or, when it is not bound, the
+    /// value the page wrote, the browser's alone, which a post carrying it unchanged leaves to the plan (ENGINE-445).
+    /// </summary>
+    private void RecordOpen(Control owner, AvaloniaProperty property, int state, bool open, bool bound)
+    {
+        var plan = context.Plan;
+        Forms.ControlStates.Record(plan, owner, property, state);
+        if (!bound && !(plan.Planning && plan.BoundPath(owner, property) is not null))
+        {
+            plan.Add(new StateNode(state, new SlotSpec(PlanStates.BrowserKind, null, open ? "True" : "False")));
+        }
     }
 
     /// <summary>Writes one text while the owner is open and another while it is closed, read from the model when its property is bound.</summary>

@@ -31,6 +31,15 @@ public interface IPageEngine
         PostAsync(page, models, form, files, theme, cancellationToken);
 
     /// <summary>
+    /// Binds and runs a post as <see cref="PostAsync(PageDefinition, ImmutableArray{object?}, ImmutableDictionary{string, string}, ImmutableArray{PostedFile}, string, bool, CancellationToken)"/>
+    /// does, and writes no page at all when <paramref name="leaves"/> holds once its command ran: the command asked for
+    /// another page, so the answer is a redirect and a render of this one would be thrown away. By default
+    /// <paramref name="leaves"/> is not asked.
+    /// </summary>
+    ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken) =>
+        PostAsync(page, models, form, files, theme, planAnswers, cancellationToken);
+
+    /// <summary>
     /// Whether the engine runs Avalonia in this process now, so a post's command runs through the engine, on Avalonia's
     /// thread: what a command creates or touches there (an overlay dialog host, a window, a notification manager) belongs
     /// to that thread, and only the engine shows the prompt a command opens. By default, never: the plan runs commands.

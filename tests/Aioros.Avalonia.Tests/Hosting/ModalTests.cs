@@ -210,9 +210,41 @@ public sealed class ModalTests(EngineFixture fixture)
         var engine = await fixture.PostAsync(Page, new Editing(), ("_m0", "True"), (shown, "on"));
 
         Assert.Equal([new StateNode(0, new SlotSpec("state", "Open", "bool"))], States(page.Plan.Body));
-        Assert.Empty(States(unbound.Plan.Body));
+        Assert.DoesNotContain(States(unbound.Plan.Body), static state => state.Field.Path is not null);
         Assert.Equal((PostStatus.Rendered, true), (status, planned.Open));
         Assert.Equal(EngineFixture.Body(engine.Page!), EngineFixture.Body(page, planned));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-445")]
+    public async Task AnUnboundOverlaysOpenStatePostedAsWrittenLeavesThePostToThePlanAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <m:PromptHost Height="400" />
+              <TextBox Text="{Binding Name, Mode=TwoWay}" />
+              <Button Command="{Binding ShowCommand}" Content="Show" />
+              <m:MarkedModal x:Name="filters" />
+            </StackPanel>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Editing());
+        var html = EngineFixture.Body(page, new Editing());
+        var text = Regex.Match(html, "<input [^>]*name=\"(f[0-9]+)\"[^>]*value=\"Ada\"").Groups[1].Value;
+        var closed = ImmutableDictionary<string, string>.Empty.Add(text, "Grace").Add("_m0", "False").Add("_chg", text[1..]);
+        var planned = new Editing();
+
+        var status = await PlanForms.ApplyAsync(page.Plan, [planned], closed, new AdapterSlotResolver());
+        var engine = await fixture.PostAsync(Body, new Editing(), [.. closed.Select(static pair => (pair.Key, pair.Value))]);
+        var opened = await fixture.PostAsync(Body, new Editing(), [.. closed.SetItem("_m0", "True").Select(static pair => (pair.Key, pair.Value))]);
+
+        Assert.Contains("<input type=\"hidden\" name=\"_m0\" value=\"False\">", html, StringComparison.Ordinal);
+        Assert.Equal([new StateNode(0, new SlotSpec("browser", null, "False"))], States(page.Plan.Body));
+        Assert.True(PlanForms.DescribesStates(page.Plan, [new Editing()], closed));
+        Assert.Equal((PostStatus.Rendered, "Grace"), (status, planned.Name));
+        Assert.Equal(EngineFixture.Body(engine.Page!).Replace(" data-aioros-known", string.Empty, StringComparison.Ordinal), EngineFixture.Body(page, planned));
+        Assert.False(PlanForms.DescribesStates(page.Plan, [new Editing()], closed.SetItem("_m0", "True")));
+        Assert.Null(await PlanForms.ApplyAsync(page.Plan, [new Editing()], closed.SetItem("_m0", "True"), new AdapterSlotResolver()));
+        Assert.Contains("<input type=\"hidden\" name=\"_m0\" value=\"True\">", EngineFixture.Body(opened.Page!), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -10,11 +10,12 @@ namespace Aioros.Avalonia.Hosting;
 /// <summary>
 /// A post the engine binds and runs on its thread: the page is realized, the form bound and its command run, then the
 /// page is written again with the prompts or notices the command left open, or, when the page's plan answers and the
-/// post left none, not written at all: the plan writes the answer from the models the command left.
+/// post left none, not written at all: the plan writes the answer from the models the command left. A post whose command
+/// asked for another page (<c>leaves</c>) is not written either: its answer is a redirect.
 /// </summary>
 internal static class EnginePosts
 {
-    public static async Task<PostOutcome> PostAsync(Func<Control> compose, ImmutableArray<object?> models, PostedForm form, string theme, bool planAnswers = false)
+    public static async Task<PostOutcome> PostAsync(Func<Control> compose, ImmutableArray<object?> models, PostedForm form, string theme, bool planAnswers = false, Func<bool>? leaves = null)
     {
         var (window, root) = PageWindows.Mount(compose, theme);
         try
@@ -23,7 +24,7 @@ internal static class EnginePosts
             Realization.Realize(window);
             var prompts = Prompts.Watch(window);
             var status = await FormBinder.ApplyAsync(window, root, models, form, prompts);
-            if (status != PostStatus.Rendered)
+            if (status != PostStatus.Rendered || leaves?.Invoke() == true)
             {
                 return new PostOutcome(status, null);
             }

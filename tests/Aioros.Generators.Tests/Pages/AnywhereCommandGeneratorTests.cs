@@ -153,6 +153,17 @@ public sealed class AnywhereCommandGeneratorTests
                 [RelayCommand]
                 private void Move() => Title = string.Join(",", _rows.Select(row => row.Name));
 
+                private readonly Aioros.Navigation.INavigator? _navigator = null;
+
+                [RelayCommand]
+                private async System.Threading.Tasks.Task SearchAsync()
+                {
+                    if (_navigator is not null)
+                    {
+                        await _navigator.NavigateAsync(new Aioros.Navigation.NavigationRequest("/board?q=" + System.Uri.EscapeDataString(Title)), default);
+                    }
+                }
+
                 public void View(string name) => Retitle(name);
 
                 private System.Threading.Tasks.TaskCompletionSource<string>? _answer;
@@ -182,7 +193,7 @@ public sealed class AnywhereCommandGeneratorTests
         .Library("CommunityToolkit.Mvvm", Toolkit, Libraries.Framework)
         .Library("Cosmo", Tables, Libraries.FrameworkAndLibraries)
         .Source(Models)
-        .Generated("namespace App.Models { public sealed partial class BoardModel { public System.Windows.Input.ICommand MoveCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Move); } }");
+        .Generated("namespace App.Models { public sealed partial class BoardModel { public System.Windows.Input.ICommand MoveCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Move); public System.Windows.Input.ICommand SearchCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(() => _ = SearchAsync()); } }");
 
     [Fact]
     [Trait("AC", "GENERATOR-120")]
@@ -194,6 +205,7 @@ public sealed class AnywhereCommandGeneratorTests
                   <Button Command="{Binding Rename}" />
                   <Button Command="{Binding Clear}" />
                   <Button Command="{Binding MoveCommand}" />
+                  <Button Command="{Binding SearchCommand}" />
                   <Button Command="{Binding View}" CommandParameter="a" />
                   <Button Command="{Binding Tint}" />
                   <Button Command="{Binding Fetch}" />
@@ -206,7 +218,7 @@ public sealed class AnywhereCommandGeneratorTests
         var page = Assert.Single(result.Pages(out _), page => page.Route == "/board");
 
         Assert.Empty(result.WarningsAsErrors());
-        Assert.Equal(["Clear", "Fetch()", "MoveCommand", "Persist()", "Rename", "Sections.NextPageCommand", "Tint()", "View()"], page.AnywhereCommands);
+        Assert.Equal(["Clear", "Fetch()", "MoveCommand", "Persist()", "Rename", "SearchCommand", "Sections.NextPageCommand", "Tint()", "View()"], page.AnywhereCommands);
     }
 
     [Fact]

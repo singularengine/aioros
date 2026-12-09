@@ -42,6 +42,9 @@ public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEng
     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, CancellationToken cancellationToken) =>
         await (await Engine).PostAsync(page, models, form, files, theme, planAnswers, cancellationToken);
 
+    public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken) =>
+        await (await Engine).PostAsync(page, models, form, files, theme, planAnswers, leaves, cancellationToken);
+
     /// <summary>Once the engine has started, Avalonia runs in the process and its posts' commands run through it; before, the plans run them without Avalonia.</summary>
     public bool OwnsCommands => Volatile.Read(ref _engine) is { IsCompletedSuccessfully: true };
 

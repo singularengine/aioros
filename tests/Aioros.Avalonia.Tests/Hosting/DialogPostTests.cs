@@ -35,6 +35,24 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-446")]
+    public async Task APostWhoseCommandNavigatesIsNotWrittenByTheEngineAsync()
+    {
+        static ImmutableDictionary<string, string> Form(string pressed) => ImmutableDictionary<string, string>.Empty.Add("_btn", pressed);
+        const string Plain = """<StackPanel><TextBox Text="{Binding Name}" /><Button Content="Save" Command="{Binding SaveCommand}" CommandParameter="{Binding Token}" /></StackPanel>""";
+        var ct = TestContext.Current.CancellationToken;
+        var (leaving, staying, opening) = (new Signup(), new Signup(), new Opening());
+
+        var left = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [leaving], Form("0|" + leaving.Token), [], "light", ct, leaves: () => leaving.Saved > 0);
+        var stayed = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [staying], Form("0|" + staying.Token), [], "light", ct, leaves: static () => false);
+        var prompted = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Page(), nameof(Opening)), [opening], Form("0|"), [], "light", ct, planAnswers: true, leaves: () => opening.Open);
+
+        Assert.Equal((PostStatus.Rendered, false, 1), (left.Status, left.Page is not null, leaving.Saved));
+        Assert.Equal((PostStatus.Rendered, true, 1), (stayed.Status, stayed.Page is not null, staying.Saved));
+        Assert.Equal((PostStatus.Rendered, false, true), (prompted.Status, prompted.Page is not null, opening.Open));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-213")]
     public async Task ADialogOpenedByACommandThatEndedIsAPromptAsync()
     {

@@ -42,7 +42,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var models = loaded.Models;
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows) = await ApplyAsync(http, page, models, values, posted.Files, theme);
+        var (status, entry, shows) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
         if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
         {
@@ -159,9 +159,10 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// Applies a post through the page's plan when it can, otherwise through the engine, which also answers every post
     /// from an open prompt (only the engine replays the steps that opened it) and, while Avalonia runs in the process
     /// (<see cref="IPageEngine.RunsCommands"/>), every post pressing a button whose command the generator did not find
-    /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread.
+    /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread. The
+    /// engine writes nothing for a post whose command asked for another page (<paramref name="leaves"/>): it is redirected.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
     {
         var cancellationToken = http.RequestAborted;
         var engineThread = engine.RunsCommands && form.ContainsKey(PlanForms.ButtonField);
@@ -172,8 +173,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         var planned = cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
-        var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, cancellationToken);
-        if (planned is not null && outcome.Page is null && fields is not null && !PlanForms.BindLocals(planned.Page.Plan, models, form, fields))
+        var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, leaves, cancellationToken);
+        if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, models, form, fields))
         {
             var answered = await engine.AnswerAsync(page, models, theme, cancellationToken);
             return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows);

@@ -14,6 +14,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Added
 
 - `a:Web.ExactQuery` marks a link current only when the request's query holds exactly the link's parameters, none more, on the server, in the plans file, on the desktop and after a navigation that keeps the layout, so a filter bar's «All» link is not current beside the chosen value; `a:Web.Exact` and unmarked links keep their rule ([#78](https://github.com/singularengine/aioros/issues/78)).
+- A post carrying the open state of an overlay the browser alone opens (Aioros.Cosmo's `c:Drawer` with a `Trigger`, its `IsOpen` not bound) as the page wrote it, closed, is answered by the plan instead of the engine, and the precompile no longer leaves the page's fields to the engine for it; a post whose command navigates is no longer rendered by the engine only to be redirected ([#77](https://github.com/singularengine/aioros/issues/77)).
 
 ## [0.1.0-preview.7] - 2026-12-06
 

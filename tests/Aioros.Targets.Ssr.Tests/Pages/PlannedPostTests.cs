@@ -33,14 +33,42 @@ public sealed class PlannedPostTests
         var (site, model) = await OpenAsync(Stated, unrecorded, owns: true);
         var unbindable = new OrderedFields { Binds = false };
         var (other, otherModel) = await OpenAsync(Stated, unbindable, owns: true);
+        var browsers = Stated with { Body = [.. Stated.Body, new StateNode(1, new SlotSpec("browser", null, "False"))] };
+        var (opened, openedModel) = await OpenAsync(browsers, new OrderedFields(), owns: true);
+        var (closed, closedModel) = await OpenAsync(browsers, new OrderedFields(), owns: true);
 
         await PostAsync(site, model, "_s1=Second&f0=Ada");
         await PostAsync(other, otherModel, "_s0=Second&f0=Ada");
+        await PostAsync(opened, openedModel, "_m1=True&f0=Ada");
+        await PostAsync(closed, closedModel, "_m1=False&f0=Ada");
 
         Assert.NotNull(site.Engine.Posted);
         Assert.NotNull(other.Engine.Posted);
+        Assert.NotNull(opened.Engine.Posted);
+        Assert.Null(closed.Engine.Posted);
         Assert.Empty(unrecorded.Bound);
-        Assert.Equal(("Kept", "Kept"), (model.Title, otherModel.Title));
+        Assert.Equal(("Kept", "Kept", "Kept", "Ada"), (model.Title, otherModel.Title, openedModel.Title, closedModel.Title));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-447")]
+    public async Task APostTheEngineAnswersIsNotRenderedOnceItsCommandNavigatedAsync()
+    {
+        var (site, model) = await OpenAsync(Stated, new OrderedFields(), owns: true);
+        site.Engine.Command = models =>
+        {
+            ((Model)models[^1]!).RedirectTo = "/done";
+            return ValueTask.CompletedTask;
+        };
+        var (stays, stayed) = await OpenAsync(Stated, new OrderedFields(), owns: true);
+
+        var answer = await StaleAsync(site, model, "_s1=Second&f0=Ada", script: false);
+        var kept = await PostAsync(stays, stayed, "_s1=Second&f0=Ada");
+
+        Assert.Equal((303, "/done"), (answer.Status, answer.Location));
+        Assert.Equal((true, false), (site.Engine.Left, stays.Engine.Left));
+        Assert.Equal(200, kept);
+        Assert.Equal((0, 0), (site.Engine.Answers, stays.Engine.Answers));
     }
 
     [Fact]

@@ -46,7 +46,10 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         await PostAsync(page, models, form, files, theme, planAnswers: false, cancellationToken);
 
     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, CancellationToken cancellationToken) =>
-        await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageComposer.Compose(_sources, page, models), models, new PostedForm(form, files), theme, planAnswers), cancellationToken);
+        await PostAsync(page, models, form, files, theme, planAnswers, static () => false, cancellationToken);
+
+    public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken) =>
+        await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageComposer.Compose(_sources, page, models), models, new PostedForm(form, files), theme, planAnswers, leaves), cancellationToken);
 
     /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
     public bool OwnsCommands => true;
@@ -54,8 +57,8 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<CompiledPage> RenderXamlAsync(string xaml, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => _held.While(() => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), theme, (window, root) => VerifiedPlans.Compile(window, root, models, null))), cancellationToken);
 
-    public async ValueTask<PostOutcome> PostXamlAsync(string xaml, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken, bool planAnswers = false) =>
-        await _host.InvokeAsync(() => EnginePosts.PostAsync(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, new PostedForm(form, files), theme, planAnswers), cancellationToken);
+    public async ValueTask<PostOutcome> PostXamlAsync(string xaml, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken, bool planAnswers = false, Func<bool>? leaves = null) =>
+        await _host.InvokeAsync(() => EnginePosts.PostAsync(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, new PostedForm(form, files), theme, planAnswers, leaves), cancellationToken);
 
     public async ValueTask<PageCapture> CaptureAsync(PageDefinition page, ImmutableArray<object?> models, CaptureOptions options, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(page.Route, () => PageCaptures.With(clock => PageWindows.With(() => PageComposer.Compose(_sources, page, models), options.Theme, (window, _) => PageCaptures.Capture(window, options, clock), clock.Attach)), cancellationToken);

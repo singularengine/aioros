@@ -91,13 +91,17 @@ public static class PlanStates
         }
     }
 
-    /// <summary>The state a posted name stands for: the one written with that index and that key.</summary>
+    /// <summary>
+    /// The state a posted name stands for: the one written with that index and that key, under its own prefix (an overlay's
+    /// open state as <c>_m{n}</c>, which the server does not seal, any other as <c>_s{n}</c>), as the engine reads each.
+    /// </summary>
     public static PlannedState? StateOf(FieldLog log, string name)
     {
         var bare = ItemKeys.Bare(name.AsSpan(2));
         var suffix = name[(2 + bare.Length)..];
+        var modal = name[1] == 'm';
         return int.TryParse(bare, NumberStyles.None, CultureInfo.InvariantCulture, out var index)
-            ? log.States.FirstOrDefault(state => state.Index == index && ItemKeys.Suffix(state.ItemKey) == suffix)
+            ? log.States.FirstOrDefault(state => state.Index == index && state.Modal == modal && ItemKeys.Suffix(state.ItemKey) == suffix)
             : null;
     }
 }

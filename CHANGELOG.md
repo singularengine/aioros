@@ -23,6 +23,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Security
 
 - An app served under a sub-path writes the base percent-encoded in front of the URLs it rewrites. A base a request can set (`X-Forwarded-Prefix` through `UseForwardedHeaders` with `ForwardedHeaders.XForwardedPrefix`) was written as it was, so a quote in it could close the attribute and write markup into the page.
+- A post answered from the plan restores a travelling state only under its own kind of name: a library control's state from `_s{n}`, which the server seals, and an overlay's open state from `_m{n}`, as the engine reads them. A library's state posted as `_m{n}` was restored by the plan without its seal.
 
 ## [0.1.0-preview.7] - 2026-12-06
 

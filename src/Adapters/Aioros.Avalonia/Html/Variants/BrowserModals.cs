@@ -278,7 +278,7 @@ internal sealed class BrowserModals(HtmlContext context)
         Forms.ControlStates.Record(plan, owner, property, state);
         if (!bound && !(plan.Planning && plan.BoundPath(owner, property) is not null))
         {
-            plan.Add(new StateNode(state, new SlotSpec(PlanStates.BrowserKind, null, open ? "True" : "False")));
+            plan.Add(new StateNode(state, new SlotSpec(PlanStates.BrowserKind, null, open ? "True" : "False")) { Modal = true });
         }
     }
 

@@ -1952,6 +1952,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: ASP.NET Web Forms' ViewState MAC, which covers what it protects together with a `ViewStateUserKey`; ASP.NET Core Data Protection's purposes.*
 
+### SSR-449: A posted state is restored only under its own kind of name
+
+- **Given** a planned page whose travelling states are sealed (SSR-275), with a library's state at `_s0` and an overlay's open state bound two way at `_m1`, one numbering for both (ENGINE-299)
+- **When** a post carries a library's state under the overlay's prefix (`_m0`, which the server does not seal), or an overlay's open state under the library's prefix (`_s1`, sealed by this server for that name)
+- **Then** the plan restores neither: it leaves the post to the engine, which reads a library's state only from `_s{n}` and an overlay's only from `_m{n}`, so neither value reaches the model; a post carrying `_s0` sealed as written and `_m1` as the browser set it is restored by the plan as before (the security audit of 2026-12-09, which found `_m0` restoring the library's state unsealed).
+
+*Precedent: ASP.NET Web Forms' ViewState MAC, which covers what it protects together with the key it is stored under; ASP.NET Core Data Protection's purposes.*
+
 ### SSR-432: A field with an empty name is ignored
 
 - **Given** a page answered from its plan

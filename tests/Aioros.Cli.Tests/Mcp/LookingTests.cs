@@ -117,5 +117,8 @@ public sealed class LookingTests
         Assert.Equal("/admin", render.GetProperty("path").GetString());
         Assert.NotEmpty(app.Users);
         Assert.All(app.Users, static seen => Assert.Equal("ada; admin, editor", seen.User));
+        Assert.Equal("ada; admin, editor", Aioros.Cli.Commands.McpCommand.DesignUser("ada", "admin,editor"));
+        Assert.Equal("designer; admin", Aioros.Cli.Commands.McpCommand.DesignUser(null, " admin "));
+        Assert.Null(Aioros.Cli.Commands.McpCommand.DesignUser(null, null));
     }
 }

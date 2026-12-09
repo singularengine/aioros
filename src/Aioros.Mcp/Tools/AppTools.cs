@@ -108,7 +108,12 @@ public sealed class AppTools(McpApp app, IPreview preview, AppClient client, Des
         }
 
         var answer = await client.PostAsync(AppClient.Design + "/check", body, cancellationToken);
-        return Designer.Refusal(answer, route ?? "the text") ?? Answers.Ok(answer.Json!);
+        if (Designer.Refusal(answer, route ?? "the text") is { } refused)
+        {
+            return refused;
+        }
+
+        return answer.Json!["refused"]?["code"]?.GetValue<string>() is { } code ? Designer.SignIn(code, route!) : Answers.Ok(answer.Json);
     }
 
     [McpServerTool(Name = "render_route", ReadOnly = true, OpenWorld = false)]

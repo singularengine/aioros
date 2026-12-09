@@ -28,7 +28,7 @@ public static class McpServers
     public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, string? designUser = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token))
+        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token, designUser))
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
         services.AddMcpServer(options =>
         {

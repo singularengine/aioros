@@ -30,7 +30,7 @@ public sealed partial class PageStyleTests
         await site.Handler.GetAsync(dynamics, page);
         var html = Site.Body(document);
         var head = html[..html.IndexOf("<div class=\"aioros-body\"", StringComparison.Ordinal)];
-        var answered = JsonDocument.Parse(Site.Body(dynamics)).RootElement;
+        var answered = JsonElement.Parse(Site.Body(dynamics));
 
         Assert.Single(Keyed().Matches(html));
         Assert.Matches(Keyed(), head);

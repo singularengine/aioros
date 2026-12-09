@@ -59,12 +59,13 @@ Enforced by `tests/Aioros.ArchitectureTests` and the compiler. Do not work aroun
 - **Avalonia only in the adapter**, the native target, the platform profile and `Aioros.Markup` (the `Web` attached properties libraries may reference); ASP.NET Core only in web targets and tools; no reflection on the request path.
 - **Composition over inheritance.** Every class and record class is `sealed` or `static`.
 - **Streaming, never locks.** Coordinate through `IEventBus` or channels. No `lock`, no coordination primitive, no concurrent collection in `src/`: one owner per state, readers get immutable snapshots published with `ImmutableInterlocked` or `Volatile`.
+- **Both runtimes.** Every shipped project targets `net10.0` and `net11.0` through `src/Directory.Build.props` and declares no framework of its own; generators and analyzers target `netstandard2.0`, which the compilers load. Tests, samples and the bench run on `net11.0`, and CI also builds everything and runs the core suites with `-p:AiorosFramework=net10.0`.
 - **Specialize at build time.** Prefer a source generator to runtime discovery, reflection or a runtime cache.
 - **Screaming architecture.** Folders and namespaces name what the code does, never technical layers.
 
 ## Code
 
-- Modern C# 14 on .NET 10. The smallest code that states the behavior clearly.
+- Modern C# 14 on .NET 11 and .NET 10: the packages target both, built with the .NET 11 SDK. The smallest code that states the behavior clearly.
 - No comments. XML documentation is allowed on the public API only.
 - No type longer than 600 lines.
 - Nothing blocks a thread. Nothing waits on time to coordinate: await the event or signal that states the thing happened. Behavior that is genuinely about time (retries, expirations) waits through an injected `TimeProvider` only (`Task.Delay(delay, timeProvider, cancellationToken)` or `TimeProvider.CreateTimer`), so tests drive it with `FakeTimeProvider`.

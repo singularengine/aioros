@@ -8,7 +8,7 @@
     <Authors>Aioros contributors</Authors>
     <Description>Templates for Aioros apps: dotnet new aioros.</Description>
     <PackageTags>avalonia;xaml;ssr;template</PackageTags>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>

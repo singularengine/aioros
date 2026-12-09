@@ -86,14 +86,14 @@ public sealed class AppUpdates(UpdateManager manager, TextWriter log, IReadOnlyL
             if (await manager.CheckForUpdatesAsync() is { } update)
             {
                 await manager.DownloadUpdatesAsync(update, null, cancellationToken);
-                await log.WriteLineAsync($"Update {update.TargetFullRelease.Version} downloaded; it is applied on the next start.");
+                await log.WriteLineAsync($"Update {update.TargetFullRelease.Version} downloaded; it is applied on the next start.".AsMemory(), cancellationToken);
             }
         }
 #pragma warning disable CA1031
         catch (Exception exception) when (exception is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            await log.WriteLineAsync($"The update check failed: {exception.Message}");
+            await log.WriteLineAsync($"The update check failed: {exception.Message}".AsMemory(), CancellationToken.None);
         }
     }
 

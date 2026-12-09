@@ -54,7 +54,7 @@ SERVER_CORES=$(taskset -c "$SERVER_CPUS" nproc)
 NEXT_WORKERS=${NEXT_WORKERS:-$SERVER_CORES}
 OUT=${OUT:-results/app-$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$OUT"
-LOADGEN="taskset -c $CLIENT_CPUS dotnet LoadGen/bin/Release/net10.0/LoadGen.dll"
+LOADGEN="taskset -c $CLIENT_CPUS dotnet LoadGen/bin/Release/net11.0/LoadGen.dll"
 NEXT_BIN=$ROOT/bench/next-lumen/node_modules/next/dist/bin/next
 
 if [[ $SKIP_BUILD != 1 ]]; then

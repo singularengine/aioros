@@ -2,7 +2,7 @@
 
 The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aioros.Cli`. Each command is planned as a `dotnet` invocation, so the plan is tested without running it.
 
-19 criteria. Each has an identifier and exactly one test.
+20 criteria. Each has an identifier and exactly one test.
 
 ## Planner
 
@@ -99,6 +99,17 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
   - A plain project that references the app and uses its generated `AiorosFunctions` (a test project) builds as well, since the framework's generators leave it alone (GENERATOR-400).
 
 *Precedent: the ASP.NET Core templates are tested by creating, building and running each one from the packed template package (`dotnet/aspnetcore` `src/ProjectTemplates/test`).*
+
+### CLI-48: The template targets .NET 11 by default and .NET 10 on request
+
+- **Given** the template package installed as in CLI-06
+- **When** `dotnet new aioros` creates apps without a framework, with `--framework net10.0`, and with `--framework net9.0`
+- **Then**
+  - Without a framework the app's project targets `net11.0`.
+  - With `--framework net10.0` it targets `net10.0`, builds with 0 warnings and 0 errors, and its run on .NET 10 reports every page precompiled (`Precompiled N of N pages`, N > 0), since the framework's packages carry both `net10.0` and `net11.0`.
+  - `--framework net9.0` is refused: `dotnet new` exits with a non-zero code and creates no project.
+
+*Precedent: the .NET templates' `--framework` choice parameter (`dotnet new console --framework net10.0`), whose default is the SDK's own runtime and whose other choices are the earlier runtimes still supported.*
 
 ## Production app
 

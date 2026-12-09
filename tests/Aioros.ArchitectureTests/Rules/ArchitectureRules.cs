@@ -46,6 +46,7 @@ public static class ArchitectureRules
             ["no-comments"] = NoComments,
             ["no-type-over-600-lines"] = NoTypeOver600Lines,
             ["no-avalonia-namespace-outside-the-adapter"] = NoAvaloniaNamespaceOutsideTheAdapter,
+            ["projects-target-every-supported-runtime"] = ProjectsTargetEverySupportedRuntime,
         }.ToImmutableDictionary();
 
     private static IEnumerable<Violation> EveryProjectIsMapped(Workspace workspace) =>
@@ -118,6 +119,14 @@ public static class ArchitectureRules
         let name = declared.Name.ToString()
         where name.Split('.').Skip(1).Contains("Avalonia", StringComparer.Ordinal)
         select new Violation(project.Name, $"namespace {name} shadows Avalonia in {Path.GetFileName(tree.FilePath)}");
+
+    private static IEnumerable<Violation> ProjectsTargetEverySupportedRuntime(Workspace workspace) =>
+        from project in workspace.Projects
+        let expected = project.Role is ProjectRole.Generator ? ["netstandard2.0"] : ImmutableArray<string>.Empty
+        where !project.TargetFrameworks.SequenceEqual(expected)
+        select new Violation(project.Name, project.Role is ProjectRole.Generator
+            ? $"declares {string.Join(';', project.TargetFrameworks)} instead of netstandard2.0, which the compilers load"
+            : $"declares {string.Join(';', project.TargetFrameworks)} instead of the runtimes in src/Directory.Build.props");
 
     private static IEnumerable<Violation> Packages(SourceProject project, string prefix) =>
         project.PackageReferences

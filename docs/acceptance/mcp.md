@@ -4,7 +4,7 @@
 
 Every tool answers structured content; a refusal is a result with `isError: true` and `{ "error": { "code", "message", … } }`. A **source** is a path relative to the app's project folder, with forward slashes.
 
-21 criteria. Each has an identifier and exactly one test.
+22 criteria. Each has an identifier and exactly one test.
 
 ## The server
 
@@ -49,7 +49,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Then**
   - the app shows the text (`/_aioros/design/xaml`), and the file on disk is unchanged;
   - it answers `{ "source", "version": 1, "applied": true, "error": null, "restyled", "targets": { "web": { "shown": true, "tookMs" } } }`, and each next push of the source answers the next version;
-  - with `frames` other than `none`, it captures the preview's path and answers the frame as an `image/png` block that the target's `imageIndex` names; `frames: "none"` answers no image.
+  - with `frames` other than `none`, it captures the preview's path and answers the frame as an `image/png` block that the target's `imageIndex` names; when no browser is found the frame is the engine's capture and the target answers `"by": "engine"` ([MCP-22](#mcp-22-a-pushs-web-frame-is-the-browsers) for the browser's); `frames: "none"` answers no image.
 
 ### MCP-06: A push that fails keeps the last valid version
 
@@ -117,6 +117,16 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** a running preview
 - **When** the agent calls `preview_navigate { path }` and then pushes
 - **Then** it answers `{ "web": { "path" } }`, and the push's frame is the capture of that path; a path that matches no route answers `unknown-route` and the path is kept.
+
+
+### MCP-22: A push's web frame is the browser's
+
+- **Given** a running preview and a Chromium ([DEVTOOLS](devtools.md))
+- **When** the agent calls `preview_navigate { path }` and then pushes twice with frames
+- **Then**
+  - each web frame is the browser's PNG capture of that path at the frame's size, loaded after the push, and the target answers `"by": "browser"`;
+  - the page was requested with the design header (`X-Aioros-Design` with the development token and the theme), and `window.aiorosDesign` was set before its scripts, so no fault overlay is shown;
+  - the browser is started once, by the first push, and is still the same process at the second.
 
 ## Guides
 

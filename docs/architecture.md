@@ -122,6 +122,7 @@ Aioros is one repository and one solution. Each concern is its own project, and 
 | `src/Platform/Aioros.Platform` | Settings that make any Avalonia app work well where it runs |
 | `src/Aioros.Cli` | The `aioros` command |
 | `src/Aioros.Mcp` | The MCP tools agents build the interface with, served by `aioros mcp` and hostable by any tool |
+| `src/Aioros.DevTools` | A small DevTools protocol client tools show an app's pages in a headless Chromium with: contexts, frames, captures and input |
 | `src/Aioros.Testing` | Checks an app's or a library's tests can call |
 | `src/Aioros` | The package an app installs |
 | `src/Aioros.SignIn` | An extension an app adds next to `Aioros`: the installed app's sign-in, the only project that references OpenIddict |
@@ -171,6 +172,8 @@ The choices that shape the system, and the reasons for them.
 
 **Agents edit through the running app.** `aioros mcp` serves agents tools over stdio with the official MCP C# SDK: a push shows a source's text in the running app in memory (`/_aioros/design/xaml`) and answers its errors and a frame, and only a commit writes the file, over the text the draft started from. Next.js's dev server answers its MCP tools from the running app the same way; the bridge to a coordinating hub relays stdio to Streamable HTTP as mcp-proxy does. The design endpoints answer only the tool that started the app, from loopback with its development token, and a tool that feeds the sources itself turns the file watchers off (`Aioros:WatchSources=false`).
 
+**Tools see the browser through their own DevTools client.** `Aioros.DevTools` drives a headless Chromium over .NET's `ClientWebSocket` with about twenty protocol commands, so no browser driver is a dependency: a browser context per view, so no two share cookies or storage (`Target.createBrowserContext`); a JPEG screencast whose frames are acknowledged after the consumer took them, as Playwright's `CRPage._onScreencastFrame` does, at a rate set by the view's state (every frame, every sixth, or stopped) with one frame in flight; PNG captures; and input. A frame is read from the socket into reused buffers without allocating, and the pending commands of a session fail with `target-gone` when it detaches, as Puppeteer's `CdpCDPSession.onClosed` does. A target's own endpoint (`ws://…/devtools/page/<id>`) lets another process attach to it directly, so frames need not pass through the process that opened it. `aioros mcp` answers a push's web frame from it when a Chromium is found, and from the engine's capture otherwise.
+
 **A clear guarantee.** What is guaranteed on the web is the base controls under the Fluent theme, Aioros.Cosmo and Aioros.Pictor, each checked by a test that walks every value an input can take. Third-party themes and libraries work on a best-effort basis, and the build reports what it cannot prove.
 
 ## Security
@@ -182,6 +185,7 @@ Aioros runs on ASP.NET Core and uses its authentication, authorization and Data 
 - **Links are limited to safe schemes.** A bound address can be relative, `http`, `https`, `mailto` or `tel`.
 - **Values are escaped** by every slot of a plan.
 - **Posted state is sealed**, and a posted button must be one the page wrote.
+- **The headless browser listens on loopback only.** `Aioros.DevTools` starts Chromium with its DevTools socket on `127.0.0.1` and a fresh profile it deletes, and sends the development token only in the design header of the app's own requests.
 - **Design endpoints answer only their tool.** `/_aioros/design/*`, the capture and the `X-Aioros-Design` header (theme, culture) are honoured only in development, from the loopback address, with the development token the tool started the app with.
 - **Private answers are not cached.** A page is cached only when every loader declares it public and it has no access rules.
 

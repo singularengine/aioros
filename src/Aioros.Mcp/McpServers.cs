@@ -21,12 +21,24 @@ public static class McpServers
         When a coordinating hub answers for this repository, claim a file before editing it with other tools.
         """;
 
-    /// <summary>Registers the tools working on <paramref name="app"/>, its preview, and the client of its design endpoints with the development token.</summary>
-    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token)
+    /// <summary>
+    /// Registers the tools working on <paramref name="app"/>, its preview, the client of its design endpoints with the
+    /// development token, and the browser that takes the web frames: <paramref name="browser"/>, or a headless Chromium.
+    /// </summary>
+    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, IWebFrames? browser = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token))
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
+        if (browser is null)
+        {
+            services.AddSingleton<IWebFrames>(_ => new BrowserFrames(token));
+        }
+        else
+        {
+            services.AddSingleton(browser);
+        }
+
         services.AddMcpServer(options =>
         {
             options.ServerInfo = new() { Name = Name, Version = app.Version };

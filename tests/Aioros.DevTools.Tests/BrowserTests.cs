@@ -1,0 +1,225 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using Aioros.DevTools.Browser;
+using Aioros.DevTools.Pages;
+
+namespace Aioros.DevTools.Tests;
+
+public sealed class BrowserTests
+{
+    private const string Blank = "<!doctype html><html><body style=\"margin:0\"><p id=\"text\">page</p></body></html>";
+
+    private static (int Width, int Height) PngSize(byte[] png)
+    {
+        Assert.Equal([0x89, 0x50, 0x4E, 0x47], png[..4]);
+        return (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-01")]
+    public async Task ChromiumIsStartedHeadlessAndEndedWithItsProfileAsync()
+    {
+        var chromium = await Browsers.LaunchAsync();
+        var process = Process.GetProcessById(chromium.ProcessId);
+        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split('\0');
+        var profile = chromium.Profile;
+        var version = await chromium.Browser.VersionAsync(Browsers.Cancel);
+
+        await chromium.DisposeAsync();
+
+        Assert.Contains("--headless=new", arguments);
+        Assert.Contains("--disable-background-timer-throttling", arguments);
+        Assert.Contains("--disable-renderer-backgrounding", arguments);
+        Assert.Contains("--disable-backgrounding-occluded-windows", arguments);
+        Assert.Contains($"--user-data-dir={profile.FullName}", arguments);
+        Assert.Equal("127.0.0.1", chromium.Browser.Endpoint.Host);
+        Assert.StartsWith("ws://", chromium.Browser.Endpoint.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("Chrome", version, StringComparison.Ordinal);
+        Assert.True(process.HasExited);
+        Assert.False(Directory.Exists(profile.FullName));
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-02")]
+    public async Task NoChromiumIsRefusedAsync()
+    {
+        var empty = Directory.CreateTempSubdirectory("aioros-no-chromium-");
+        try
+        {
+            var missing = Path.Combine(empty.FullName, "chromium");
+
+            var failure = await Assert.ThrowsAsync<DevToolsException>(() => Chromium.LaunchAsync(new ChromiumOptions(missing), Browsers.Cancel));
+
+            Assert.Equal(DevToolsException.BrowserUnavailable, failure.Code);
+            Assert.Contains(missing, failure.Message, StringComparison.Ordinal);
+            Assert.Null(Chromium.Find(null, empty.FullName));
+            Assert.Null(Chromium.Find(missing, Environment.GetEnvironmentVariable("PATH")));
+            Assert.Equal(Browsers.Executable, Chromium.Find(Browsers.Executable, empty.FullName));
+        }
+        finally
+        {
+            empty.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-03")]
+    public async Task EachTargetHasItsOwnBrowserContextAsync()
+    {
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var first = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+        var second = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+
+        await first.Page.EvaluateAsync("document.cookie = 'kept=yes'; localStorage.setItem('kept', 'yes'); document.cookie", Browsers.Cancel);
+        var seen = await second.Page.EvaluateAsync("[document.cookie, localStorage.getItem('kept') ?? 'none'].join('|')", Browsers.Cancel);
+        await browser.DisposeContextAsync(first.Context, Browsers.Cancel);
+        var closed = await Assert.ThrowsAsync<DevToolsException>(() => first.Page.EvaluateAsync("1", Browsers.Cancel));
+        var still = await second.Page.EvaluateAsync("document.getElementById('text').textContent", Browsers.Cancel);
+
+        Assert.Equal("|none", seen.GetString());
+        Assert.Equal(DevToolsException.TargetGone, closed.Code);
+        Assert.Equal("page", still.GetString());
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-04")]
+    public async Task ATargetOpensAtItsSizeScaleAndColorSchemeWithItsHeadersAsync()
+    {
+        const string Page = "<!doctype html><html><head><script>window.designBeforePage = !!window.aiorosDesign;</script></head><body>page</body></html>";
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Page });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var headers = new Dictionary<string, string> { ["X-Aioros-Design"] = "token=t; theme=dark" };
+
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 390, 844, 2, "dark", headers), Browsers.Cancel);
+        var seen = await target.Page.EvaluateAsync("[innerWidth, innerHeight, devicePixelRatio, matchMedia('(prefers-color-scheme: dark)').matches, window.designBeforePage].join('|')", Browsers.Cancel);
+        var capture = await target.Page.CaptureAsync(Browsers.Cancel);
+        await using var attached = await DevToolsPage.ConnectAsync(target.Endpoint, Browsers.Cancel);
+        var attachedSees = await attached.EvaluateAsync("[innerWidth, document.body.textContent].join('|')", Browsers.Cancel);
+        var attachedCapture = await attached.CaptureAsync(Browsers.Cancel);
+
+        Assert.Equal("390|844|2|true|true", seen.GetString());
+        Assert.Contains(server.Requests, static request => request.Path == "/" && request.Headers["X-Aioros-Design"] == "token=t; theme=dark");
+        Assert.Equal(new Uri($"ws://127.0.0.1:{browser.Endpoint.Port}/devtools/page/{target.Id}"), target.Endpoint);
+        Assert.Equal((780, 1688), PngSize(capture));
+        Assert.Equal("390|page", attachedSees.GetString());
+        Assert.Equal(390, PngSize(attachedCapture).Width);
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-05")]
+    public async Task AScreencastStreamsJpegFramesAtTheTargetsSizeAsync()
+    {
+        const string Changing = "<!doctype html><html><body style=\"margin:0\"><p id=\"n\">0</p><script>let n = 0; const tick = () => { n++; document.getElementById('n').textContent = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick);</script></body></html>";
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Changing });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+        var two = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var frames = new Frames();
+        var streaming = new Streaming(frames, two);
+
+        await target.Page.StartScreencastAsync(new ScreencastOptions(400, 300), streaming, Browsers.Cancel);
+        await two.Task.WaitAsync(Browsers.Cancel);
+        await target.Page.SetRateAsync(ScreencastRate.Parked, Browsers.Cancel);
+        var parked = frames.Received.Count;
+        await target.Page.EvaluateAsync("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))", Browsers.Cancel);
+
+        Assert.True(parked >= 2);
+        Assert.All(frames.Received, static frame => Assert.Equal([0xFF, 0xD8], frame.Jpeg[..2]));
+        Assert.All(frames.Received, static frame => Assert.Equal((400d, 300d), (frame.Metadata.DeviceWidth, frame.Metadata.DeviceHeight)));
+        Assert.Equal(parked, frames.Received.Count);
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-09")]
+    public async Task AnExactCaptureIsAPngAtTheTargetsSizeAsync()
+    {
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 320, 200, 2), Browsers.Cancel);
+
+        var capture = await target.Page.CaptureAsync(Browsers.Cancel);
+
+        Assert.Equal((640, 400), PngSize(capture));
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-10")]
+    public async Task PointerWheelTouchKeysAndTextReachThePageAsync()
+    {
+        const string Inputs = """
+            <!doctype html><html><body style="margin:0">
+            <input id="box" style="position:absolute;left:10px;top:10px;width:200px;height:30px">
+            <div id="list" style="position:absolute;left:10px;top:60px;width:200px;height:100px;overflow:auto"><div style="height:1000px"></div></div>
+            <div id="touch" style="position:absolute;left:10px;top:200px;width:100px;height:100px"></div>
+            <script>
+              window.log = [];
+              const box = document.getElementById('box');
+              for (const type of ['mousedown', 'mouseup', 'click']) box.addEventListener(type, e => log.push(type + ':' + e.clientX + ',' + e.clientY));
+              box.addEventListener('keydown', e => log.push('keydown:' + e.key));
+              const touch = document.getElementById('touch');
+              touch.addEventListener('touchstart', () => log.push('touchstart'));
+              touch.addEventListener('touchend', () => log.push('touchend'));
+            </script>
+            </body></html>
+            """;
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Inputs });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 400, Touch: true), Browsers.Cancel);
+        var page = target.Page;
+
+        await page.ClickAsync(50, 25, Browsers.Cancel);
+        await page.InsertTextAsync("héllo", Browsers.Cancel);
+        await page.PressAsync("Enter", Browsers.Cancel);
+        await page.PointerAsync(new PointerInput(PointerAction.Wheel, 50, 100, DeltaY: 120), Browsers.Cancel);
+        await page.TouchAsync(TouchAction.Start, 50, 250, Browsers.Cancel);
+        await page.TouchAsync(TouchAction.End, 50, 250, Browsers.Cancel);
+        var scrolled = await page.EvaluateAsync("""
+            new Promise(done => {
+              const list = document.getElementById('list');
+              if (list.scrollTop >= 120) { done(list.scrollTop); return; }
+              list.addEventListener('scroll', function seen() { if (list.scrollTop >= 120) { list.removeEventListener('scroll', seen); done(list.scrollTop); } });
+            })
+            """, Browsers.Cancel);
+        var log = await page.EvaluateAsync("log.join(' ')", Browsers.Cancel);
+        var value = await page.EvaluateAsync("document.getElementById('box').value", Browsers.Cancel);
+
+        Assert.Equal("mousedown:50,25 mouseup:50,25 click:50,25 keydown:Enter touchstart touchend", log.GetString());
+        Assert.Equal("héllo", value.GetString());
+        Assert.Equal(120, scrolled.GetDouble());
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-11")]
+    public async Task ATargetThatIsGoneRefusesItsCommandsAsync()
+    {
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+
+        await browser.CloseTargetAsync(target.Id, Browsers.Cancel);
+        var capture = await Assert.ThrowsAsync<DevToolsException>(() => target.Page.CaptureAsync(Browsers.Cancel));
+        var later = await Assert.ThrowsAsync<DevToolsException>(() => target.Page.EvaluateAsync("1", Browsers.Cancel));
+
+        Assert.Equal(DevToolsException.TargetGone, capture.Code);
+        Assert.Equal(DevToolsException.TargetGone, later.Code);
+    }
+
+    private sealed class Streaming(Frames frames, TaskCompletionSource two) : IScreencastSink
+    {
+        public void Frame(ReadOnlySpan<byte> jpeg, ScreencastMetadata metadata)
+        {
+            frames.Frame(jpeg, metadata);
+            if (frames.Received.Count >= 2)
+            {
+                two.TrySetResult();
+            }
+        }
+    }
+}

@@ -18,6 +18,7 @@ if [[ -n ${BASE:-} ]]; then
   commit=$(git rev-parse --verify -q "$BASE^{commit}" || { git fetch -q --depth 1 origin "$BASE" && git rev-parse FETCH_HEAD; })
   rm -rf "$base"; mkdir -p "$base"
   (cd .. && git archive "$commit") | tar -x -C "$base"
+  (cd "$base" && eng/install-scripts.sh > /dev/null)
   echo "== base $BASE ($(git rev-parse --short "$commit"))"
   dotnet publish "$base/samples/Lumen/Lumen/Lumen.csproj" -c Release -o "$base/publish" -v q -nologo > /dev/null
   (cd "$base/publish" && ASPNETCORE_ENVIRONMENT=Production Logging__LogLevel__Default=Warning dotnet Lumen.dll --precompile="$base/publish/aioros.plans.json" | grep Precompiled)

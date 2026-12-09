@@ -88,11 +88,6 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     /// <summary>Sends <paramref name="method"/> on <paramref name="page"/>'s session and answers its result.</summary>
     public async Task<JsonElement> SendAsync(DevToolsPage? page, string method, Action<Utf8JsonWriter>? parameters, CancellationToken cancellationToken)
     {
-        if (Closed)
-        {
-            throw Gone();
-        }
-
         if (page is { Gone: true })
         {
             throw new DevToolsException(DevToolsException.TargetGone, $"The page is gone: {method} was not sent.");
@@ -217,9 +212,10 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         _stop.Dispose();
     }
 
-    /// <summary>Fails the commands pending on <paramref name="page"/>, whose session ended.</summary>
+    /// <summary>Forgets <paramref name="page"/>, whose session ended, and fails the commands pending on it.</summary>
     internal void Lost(DevToolsPage page)
     {
+        ImmutableInterlocked.Update(ref _pages, static (pages, lost) => pages.Remove(lost), page);
         foreach (var (id, pending) in _pending)
         {
             if (pending.Page == page && ImmutableInterlocked.TryRemove(ref _pending, id, out _))

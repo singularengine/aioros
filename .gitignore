@@ -12,7 +12,7 @@ bench/results/
 samples/Showcase/Showcase/games.db*
 samples/Showcase/Showcase/signin.db*
 .aioros/
-.dotnet/
+.dotnet
 __pycache__/
 *.pyc
 

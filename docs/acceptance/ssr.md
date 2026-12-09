@@ -2178,6 +2178,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a source is reloaded again while the verification runs
 - **Then** the plan it compiled is not kept, since it was compiled from the XAML before the reload, and the next request answers first and verifies again.
 
+### SSR-465: A reloaded page whose model reads a request's service after the request still verifies
+
+- **Given** an app in development, a reloaded page whose model reads a scoped service lazily (as a query on an EF `DbContext` does), answered first (SSR-459)
+- **When** its request has ended and its scope is disposed before the plan is verified
+- **Then** the plan is verified with models loaded for the page in a scope of its own, from the request's address, route values, query, cookies and user, as a request loads them; it is kept, and the request's models are not read after the request.
+
+*Precedent: ASP.NET Core's guidance for background work after a request, which creates its own scope (`IServiceScopeFactory.CreateAsyncScope`) instead of using the request's services ([Use scoped services within a BackgroundService](https://learn.microsoft.com/aspnet/core/fundamentals/host/hosted-services#consuming-a-scoped-service-in-a-background-task)).*
+
 ### SSR-461: A reload failure carries its line and column
 
 - **Given** a page open in development

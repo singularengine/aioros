@@ -4,32 +4,35 @@ using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Targets.Ssr.Development;
 
 /// <summary>
 /// Verifies the plans of pages answered without one, after a XAML reload in development: one verification at a time per
 /// page, theme and culture, the latest request verified once more when others came while it ran, and a plan compiled
-/// before a later reload never kept.
+/// before a later reload never kept. A verification loads the page's models in a scope of its own from the request's
+/// snapshot (<see cref="PageRequest"/>), as the handler loads a request's (<see cref="PageHandler.LoadAsync(IServiceProvider, PageDefinition, PageRequest, string, CancellationToken)"/>),
+/// since the request's models may read services its scope disposed when it ended.
 /// </summary>
-public sealed class PlanVerifications(IPageEngine engine, PlanCache cache, SsrOptions options)
+public sealed class PlanVerifications(PageHandler handler, IPageEngine engine, PlanCache cache, SsrOptions options)
 {
     private ImmutableDictionary<(string Route, string Theme, string Culture), Pending> _pending = ImmutableDictionary<(string Route, string Theme, string Culture), Pending>.Empty;
 
-    /// <summary>Verifies the page's plan for these models after the current request, unless one is being verified, which then verifies once more.</summary>
-    public void Verify(PageDefinition page, ImmutableArray<object?> models, string theme)
+    /// <summary>Verifies the page's plan for this request after it, unless one is being verified, which then verifies once more for the latest request.</summary>
+    public void Verify(PageDefinition page, PageRequest request, IServiceScopeFactory scopes, string theme)
     {
         ArgumentNullException.ThrowIfNull(page);
         var key = (page.Route, theme, PageCultures.Key);
-        var request = new Pending(cache.Reloads, page, models, CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-        if (!ReferenceEquals(ImmutableInterlocked.AddOrUpdate(ref _pending, key, request, (_, running) => request with { Settled = running.Settled }), request))
+        var pending = new Pending(cache.Reloads, page, request, scopes, CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        if (!ReferenceEquals(ImmutableInterlocked.AddOrUpdate(ref _pending, key, pending, (_, running) => pending with { Settled = running.Settled }), pending))
         {
             return;
         }
 
         using (ExecutionContext.SuppressFlow())
         {
-            _ = Task.Run(() => RunAsync(key, request));
+            _ = Task.Run(() => RunAsync(key, pending));
         }
     }
 
@@ -73,7 +76,15 @@ public sealed class PlanVerifications(IPageEngine engine, PlanCache cache, SsrOp
         CachedPage entry;
         try
         {
-            var compiled = await engine.RenderAsync(pending.Page, pending.Models, key.Theme, CancellationToken.None);
+            await using var scope = pending.Scopes.CreateAsyncScope();
+            var loaded = await handler.LoadAsync(scope.ServiceProvider, pending.Page, pending.Request, key.Theme, CancellationToken.None);
+            var answer = Aioros.Runtime.Pages.PageLoader.Answer(scope.ServiceProvider, loaded);
+            if (answer.NotFound || answer.RedirectTo is not null)
+            {
+                return;
+            }
+
+            var compiled = await engine.RenderAsync(pending.Page, loaded.Models, key.Theme, CancellationToken.None);
             entry = cache.Document(compiled, options, pending.Page.Live, pending.Page.Sources);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -85,5 +96,5 @@ public sealed class PlanVerifications(IPageEngine engine, PlanCache cache, SsrOp
         cache.Verified(key.Route, key.Theme, key.Culture, pending.Reloads, entry.Page.Reusable ? entry : null, entry.Page.Failure);
     }
 
-    private sealed record Pending(int Reloads, PageDefinition Page, ImmutableArray<object?> Models, CultureInfo Culture, CultureInfo UiCulture, TaskCompletionSource Settled);
+    private sealed record Pending(int Reloads, PageDefinition Page, PageRequest Request, IServiceScopeFactory Scopes, CultureInfo Culture, CultureInfo UiCulture, TaskCompletionSource Settled);
 }

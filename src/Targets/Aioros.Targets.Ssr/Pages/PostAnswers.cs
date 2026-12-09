@@ -59,7 +59,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         if (status != PostStatus.Rendered || entry is null)
         {
             http.Response.StatusCode = status == PostStatus.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
-            await writer.WriteAsync(http, page, theme, await handler.EntryAsync(page, models, theme, http.RequestAborted), loaded);
+            await writer.WriteAsync(http, page, theme, await handler.EntryAsync(http, page, models, theme), loaded);
             return loaded;
         }
 
@@ -110,7 +110,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return fresh;
         }
 
-        await writer.WriteAsync(http, page, theme, entry.Page.Reusable ? entry : await handler.EntryAsync(page, fresh.Models, theme, http.RequestAborted), fresh);
+        await writer.WriteAsync(http, page, theme, entry.Page.Reusable ? entry : await handler.EntryAsync(http, page, fresh.Models, theme), fresh);
         return fresh;
     }
 
@@ -132,7 +132,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return fresh;
         }
 
-        var current = entry.Page.Reusable || fresh == loaded ? entry : await handler.EntryAsync(page, fresh.Models, theme, http.RequestAborted);
+        var current = entry.Page.Reusable || fresh == loaded ? entry : await handler.EntryAsync(http, page, fresh.Models, theme);
         var regions = fresh == loaded || slots.IsDefaultOrEmpty ? [view] : ViewRegions.Of(page, fresh, others, item is null ? null : view);
         if (current.Page.Reusable && http.Request.Headers[DocumentParts.NavigationHeader] == "1" && !PageKeys.ReachesPage(page, others) && await ViewRegions.WriteAsync(http, current, fresh, page, regions))
         {

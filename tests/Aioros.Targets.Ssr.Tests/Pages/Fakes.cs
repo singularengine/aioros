@@ -91,8 +91,12 @@ internal sealed class FakeEngine : IPageEngine
         return Compile(page, models, theme);
     }
 
+    /// <summary>The page model's title each render read, as an engine reads the models it renders.</summary>
+    public List<string?> Titles { get; } = [];
+
     private CompiledPage Compile(PageDefinition page, ImmutableArray<object?> models, string theme)
     {
+        Titles.Add(models.OfType<IPageModel>().FirstOrDefault()?.Title);
         Renders.Add((theme, models));
         Cultures.Add(Culture());
         var plan = PlanFor?.Invoke(page) ?? Plan;

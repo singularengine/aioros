@@ -3,6 +3,7 @@ using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Development;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Tests.Pages;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
 namespace Aioros.Targets.Ssr.Tests.Development;
@@ -79,6 +80,52 @@ public sealed class DesignReloadTests
         Assert.Equal((3, 3), coalesced);
         Assert.False(kept);
         Assert.Equal(5, site.Engine.Answers);
+    }
+
+    [Fact(Timeout = 30_000)]
+    [Trait("AC", "SSR-465")]
+    public async Task AReloadedPageWhoseModelReadsARequestsServiceAfterTheRequestStillVerifiesAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var site = new Site(new SsrOptions { Development = true });
+        var page = new Aioros.Pages.PageDefinition("/inbox", "Pages/inbox/Page.axaml", services => new Ledgered(services.GetRequiredService<Ledger>()), []);
+        var root = new ServiceCollection().AddScoped<Ledger>().BuildServiceProvider();
+        await RequestAsync(site, page, root);
+
+        DevelopmentChannel.Apply(Edit, site.Cache);
+        var hold = site.Engine.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await RequestAsync(site, page, root);
+        await site.Engine.Holding.Task.WaitAsync(cancellationToken);
+        site.Engine.Hold = null;
+        hold.SetResult();
+        await site.Handler.Verifications.SettledAsync(page.Route, "light").WaitAsync(cancellationToken);
+
+        Assert.False(site.Cache.Unplanned(page.Route, "light", out var failure), failure);
+        Assert.True(site.Cache.TryGet(page.Route, "light", out _));
+    }
+
+    /// <summary>Answers the page in a request scope disposed once the request ends, as ASP.NET Core's.</summary>
+    private static async Task RequestAsync(Site site, Aioros.Pages.PageDefinition page, ServiceProvider root)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var http = Site.Http();
+        http.RequestServices = scope.ServiceProvider;
+        await site.Handler.GetAsync(http, page);
+    }
+
+    /// <summary>A request-scoped service that cannot be read once its scope is disposed, as an EF <c>DbContext</c>.</summary>
+    private sealed class Ledger : IDisposable
+    {
+        private bool _disposed;
+
+        public string Title => _disposed ? throw new ObjectDisposedException(nameof(Ledger)) : "Ledger";
+
+        public void Dispose() => _disposed = true;
+    }
+
+    private sealed class Ledgered(Ledger ledger) : Aioros.Pages.IPageModel
+    {
+        public string Title => ledger.Title;
     }
 
     [Fact]

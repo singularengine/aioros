@@ -189,7 +189,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** `.aioros/hub.json` naming a hub that answers, and whose tools include `session_alive`
 - **When** `aioros mcp` opens its session and bridges, and the bridge's clock moves on 30 seconds
-- **Then** right after the session opens it calls `session_alive { every: 30 }` with the session's token, and once more each time 30 seconds pass on its clock (an injected `TimeProvider`), and not before; the agent's own messages are relayed as before.
+- **Then** right after the session opens, before it relays the agent's first message, it calls `session_alive { every: 30 }` with the session's token, and once more each time 30 seconds pass on its clock (an injected `TimeProvider`), and not before; the agent's own messages are relayed as before.
 
 *Precedent: MQTT 5.0's keep-alive, which the client declares and repeats, the broker closing a client silent for one and a half intervals (§3.1.2.10); MCP 2025-11-25's ping utility, which "implementations SHOULD periodically issue".*
 
@@ -197,7 +197,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** a hub that answers and has no `session_alive` tool
 - **When** `aioros mcp` bridges and its clock moves on 30 seconds
-- **Then** it reads the hub's tools once, finds no `session_alive`, and never calls it; it writes nothing to standard error about it, and the agent's messages are relayed as before.
+- **Then** it reads the hub's tools once, before it relays the agent's first message, finds no `session_alive`, and never calls it; it writes nothing to standard error about it, and the agent's messages are relayed as before.
 
 ### MCP-44: A session the hub no longer admits is opened again, once
 

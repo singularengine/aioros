@@ -33,7 +33,9 @@ public static class HubBridge
         await using (var hub = await hubTransport.ConnectAsync(cancellationToken))
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var keepAlive = KeepAliveAsync(link, authorization, time, stop.Token);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var keepAlive = KeepAliveAsync(link, authorization, time, started, stop.Token);
+            await Task.WhenAny(started.Task, keepAlive);
             var back = PumpAsync(hub, agent, stop.Token);
             var forward = RelayAsync(agent, hub, stop.Token);
             if (await Task.WhenAny(forward, link.Refused) == link.Refused)
@@ -57,26 +59,35 @@ public static class HubBridge
 
     /// <summary>
     /// Calls <c>session_alive</c> now and after every interval on <paramref name="time"/>, when the hub lists it; a hub
-    /// that does not, or does not answer, gets no keep-alive.
+    /// that does not, or does not answer, gets no keep-alive. <paramref name="started"/> completes once that is decided and
+    /// the first call answered, before the agent's messages are relayed.
     /// </summary>
-    private static async Task KeepAliveAsync(SessionLink link, HttpMessageHandler authorization, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task KeepAliveAsync(SessionLink link, HttpMessageHandler authorization, TimeProvider time, TaskCompletionSource started, CancellationToken cancellationToken)
     {
-        var ticks = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        using var timer = time.CreateTimer(static writer => ((ChannelWriter<bool>)writer!).TryWrite(true), ticks.Writer, KeepAlive, KeepAlive);
-        using var client = new HttpClient(authorization, disposeHandler: false);
-        await using var transport = new HttpClientTransport(HubSession.Transport(link.Session.Hub, null), client, NullLoggerFactory.Instance);
-        await using var mcp = await QuietlyAsync(() => McpClient.CreateAsync(transport, cancellationToken: cancellationToken));
-        if (mcp is null || await QuietlyAsync(async () => await mcp.ListToolsAsync(cancellationToken: cancellationToken)) is not { } tools || !tools.Any(static tool => tool.Name == KeepAliveTool))
+        try
         {
-            return;
-        }
+            var ticks = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+            using var timer = time.CreateTimer(static writer => ((ChannelWriter<bool>)writer!).TryWrite(true), ticks.Writer, KeepAlive, KeepAlive);
+            using var client = new HttpClient(authorization, disposeHandler: false);
+            await using var transport = new HttpClientTransport(HubSession.Transport(link.Session.Hub, null), client, NullLoggerFactory.Instance);
+            await using var mcp = await QuietlyAsync(() => McpClient.CreateAsync(transport, cancellationToken: cancellationToken));
+            if (mcp is null || await QuietlyAsync(async () => await mcp.ListToolsAsync(cancellationToken: cancellationToken)) is not { } tools || !tools.Any(static tool => tool.Name == KeepAliveTool))
+            {
+                return;
+            }
 
-        var every = new Dictionary<string, object?> { ["every"] = (int)KeepAlive.TotalSeconds };
-        do
-        {
+            var every = new Dictionary<string, object?> { ["every"] = (int)KeepAlive.TotalSeconds };
             await QuietlyAsync(() => mcp.CallToolAsync(KeepAliveTool, every, cancellationToken: cancellationToken).AsTask());
+            started.TrySetResult();
+            while (await ticks.Reader.WaitToReadAsync(cancellationToken) && ticks.Reader.TryRead(out _))
+            {
+                await QuietlyAsync(() => mcp.CallToolAsync(KeepAliveTool, every, cancellationToken: cancellationToken).AsTask());
+            }
         }
-        while (await ticks.Reader.WaitToReadAsync(cancellationToken) && ticks.Reader.TryRead(out _));
+        finally
+        {
+            started.TrySetResult();
+        }
     }
 
     private static async Task<T?> QuietlyAsync<T>(Func<Task<T>> call)

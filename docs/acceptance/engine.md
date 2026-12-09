@@ -1833,3 +1833,33 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a library's content control (`Advisory`, shaped as Aioros.Cosmo's `c:Alert`) whose `Content` is bound to the model's text and only shown by its template (`<ContentPresenter Name="PART_Description" Content="{TemplateBinding Content}" />`, visible through `{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}`), and one (`Pill`, shaped as Aioros.Cosmo's `c:Badge`) whose template shows it with no visibility of its own
 - **When** the page is planned and rendered, also after the plans file, for other texts and for a null text, with the text null or set when the page is compiled
 - **Then** the plan is reusable and each render writes Avalonia's, with no `PlanMissException`: the content, a property it inherits from Avalonia, is a slot of its binding as its own `Title` shown the same way is (ENGINE-218), kept because a second trace with another value set above its binding records the same plan; the presenter that shows it is written for a text and for a null, the case the compiled model does not hold traced with a value set above the binding, so a text null when the page is compiled is written, and a null writes no text, as Avalonia builds no text block for it.
+
+## Design reload
+
+### ENGINE-447: A reload that does not load names its line and column
+
+- **Given** a page source reloaded with XAML that does not load
+- **When** the XAML is cut off (`<UserControl`), has no root element (an empty text), closes a tag it did not open, names a type or a property that does not exist, holds a value its property cannot take, or gives two elements the same name
+- **Then** the reload returns the loader's message with the line and column it names, counted from 1: the place the parser stopped, the element whose type, property or value failed, the second element with the repeated name, and line 1, column 1 for a text with no root element; the previous XAML stays.
+
+*Precedent: Vite's error overlay and Next.js's, which name the failing file with its line and column; Visual Studio's XAML Hot Reload, which lists each XAML error with its line and column.*
+
+### ENGINE-448: A reload that fails when laid out keeps the last valid XAML
+
+- **Given** a page source reloaded with valid XAML
+- **When** it is reloaded with XAML that loads but fails once its controls are attached and laid out (a control that throws while it is measured)
+- **Then** the reload returns the failure's message and the page keeps rendering the last valid XAML, instead of failing on its next render.
+
+*Precedent: React Fast Refresh, where a module with an error does not run and the app keeps the last working version until the error is fixed.*
+
+### ENGINE-449: A save read while it is written reports no failure
+
+- **Given** a saved `.axaml` file being reloaded (`SavedXaml.ReloadAsync`)
+- **When** it is read while empty, as an editor that truncates the file before writing it leaves it
+- **Then** nothing is reloaded and no failure is reported
+- **When** the text read does not load, and the file holds another text by the time the failure is known (the editor was still writing)
+- **Then** the newer text is reloaded instead and only its outcome is reported
+- **When** the file still holds the text that failed
+- **Then** the failure is reported.
+
+*Precedent: chokidar's `awaitWriteFinish`, which Vite's watcher offers, holds a change until the file stops changing; here no timer is involved: the failure is only reported for the text the file still holds.*

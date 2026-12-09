@@ -22,7 +22,9 @@ public sealed class AvaloniaHost : IAsyncDisposable
     /// Starts Avalonia's headless platform on a thread of its own. With <paramref name="web"/>, every XAML it loads is
     /// loaded for the web, so <c>a:OnPlatform</c> chooses its <c>Web</c> value; a process renders either for the web or
     /// for the desktop. What a page's code throws on Avalonia's thread outside the call that ran it fails only that page's
-    /// job, or is written to <paramref name="logger"/> once the page has answered; it never ends the process.
+    /// job, or is written to <paramref name="logger"/> once the page has answered; it never ends the process. Its windows
+    /// draw a frame only when a capture asks for one: its render timer ticks once a second, not at 60 frames a second, since
+    /// nothing reads the frames of a page that is written.
     /// </summary>
     public static async Task<AvaloniaHost> StartAsync(Type applicationType, bool web = false, ILogger? logger = null)
     {
@@ -152,7 +154,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
                 .UseSkia()
                 .UseHarfBuzz()
                 .WithInterFont()
-                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false, Fps = 1 })
                 .SetupWithoutStarting();
         }
         catch (Exception error) when (error is not OutOfMemoryException)

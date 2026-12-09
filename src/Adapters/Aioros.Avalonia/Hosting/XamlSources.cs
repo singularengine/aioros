@@ -48,7 +48,9 @@ public sealed partial class XamlSources(Assembly assembly, string? projectDirect
 
     private RuntimeXamlLoaderConfiguration Configuration => field ??= new() { LocalAssembly = Assembly, CreateSourceInfo = true };
 
-    private Uri Address(string source) => new($"avares://{Assembly.GetName().Name}/{source}");
+    private Uri Address(string source) => new($"avares://{AssemblyName}/{source}");
+
+    private string AssemblyName => field ??= Assembly.GetName().Name ?? string.Empty;
 
     /// <summary>The file a source is loaded from, by its full path, as the build's XAML compiler names it.</summary>
     private string? File(string? source) =>
@@ -61,7 +63,7 @@ public sealed partial class XamlSources(Assembly assembly, string? projectDirect
     /// </summary>
     private string ForRuntime(string xaml) =>
         UsingNamespace().Replace(xaml, match => Namespaces.Contains(match.Groups["ns"].Value)
-            ? $"=\"clr-namespace:{match.Groups["ns"].Value};assembly={Assembly.GetName().Name}\""
+            ? $"=\"clr-namespace:{match.Groups["ns"].Value};assembly={AssemblyName}\""
             : match.Value);
 
     private FrozenSet<string> Namespaces => field ??= Assembly.GetTypes().Select(type => type.Namespace ?? string.Empty).ToFrozenSet(StringComparer.Ordinal);
@@ -71,18 +73,24 @@ public sealed partial class XamlSources(Assembly assembly, string? projectDirect
 
     /// <summary>
     /// Loads an edited source over the compiled one: a page, layout or view is loaded from it from now on, and
-    /// <c>App.axaml</c> replaces the application's styles and resources; the parser's message when it does not parse.
+    /// <c>App.axaml</c> replaces the application's styles and resources. A page, layout or view is first attached to a
+    /// window and laid out, so XAML that loads but fails there (a missing static resource, a control that throws while
+    /// measured) leaves the last valid text in place; why it failed, with its line and column, when it did.
     /// </summary>
-    public string? Reload(string source, string xaml)
+    public XamlError? Reload(string source, string xaml)
     {
         object parsed;
         try
         {
             parsed = ParseAny(xaml, source);
+            if (parsed is Control control)
+            {
+                LaidOut(control);
+            }
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return error.Message;
+            return XamlErrors.Of(error, xaml);
         }
 
         if (parsed is Application && Application.Current is { } application)
@@ -97,6 +105,22 @@ public sealed partial class XamlSources(Assembly assembly, string? projectDirect
         }
 
         return null;
+    }
+
+    /// <summary>Attaches a control to a window of its own, styles, realizes and measures it, and detaches it again for its page.</summary>
+    private static void LaidOut(Control control)
+    {
+        var (window, _) = PageWindows.Mount(() => control, "light");
+        try
+        {
+            PageWindows.Settle(window);
+            Realization.Measure(window);
+        }
+        finally
+        {
+            window.Content = null;
+            window.Close();
+        }
     }
 
     /// <summary>Whether an edited source changes the looks other XAML takes: the application, or a style or a control theme.</summary>

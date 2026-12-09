@@ -23,11 +23,17 @@ internal static class Realization
 
     /// <summary>
     /// Shows the window and lays it out as Avalonia does before drawing it, so a control a command placed from its host's
-    /// size (an overlay dialog host centers its dialog when it learns its size) lands where the window shows it.
+    /// size (an overlay dialog host centers its dialog when it learns its size) lands where the window shows it. The page is
+    /// checked for objects of another thread once, before the window is first shown, though a page with overlays is laid out
+    /// once per overlay.
     /// </summary>
     public static void LayOut(Window window)
     {
-        ForeignObjects.Refuse(window);
+        if (!window.IsVisible)
+        {
+            ForeignObjects.Refuse(window);
+        }
+
         window.Show();
         for (var pass = 0; pass < 2; pass++)
         {

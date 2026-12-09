@@ -76,7 +76,7 @@ internal static class StandIns
         made.Count < Depth && !made.Contains(type)
         && type is { IsClass: true, IsAbstract: false, IsArray: false, ContainsGenericParameters: false }
         && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type) && !typeof(Delegate).IsAssignableFrom(type)
-        && type.Assembly.GetName().Name is { } name && !name.StartsWith("System", StringComparison.Ordinal) && !name.StartsWith("Avalonia", StringComparison.Ordinal);
+        && Hosting.AssemblyNames.Of(type.Assembly) is { Length: > 0 } name && !name.StartsWith("System", StringComparison.Ordinal) && !name.StartsWith("Avalonia", StringComparison.Ordinal);
 
     private const int Depth = 3;
 

@@ -1,0 +1,98 @@
+using Aioros.Avalonia.Hosting;
+using Aioros.Avalonia.Tests.Models;
+
+namespace Aioros.Avalonia.Tests.Hosting;
+
+public sealed class DesignReloadTests(EngineFixture fixture)
+{
+    private const string Head = "<UserControl xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"\n             xmlns:m=\"using:Aioros.Avalonia.Tests.Models\">\n";
+
+    private static string Page(string body) => Head + "  <StackPanel>\n" + body + "  </StackPanel>\n</UserControl>";
+
+    [Fact]
+    [Trait("AC", "ENGINE-447")]
+    public async Task AReloadThatDoesNotLoadNamesItsLineAndColumnAsync()
+    {
+        const string Source = "Pages/Positioned/Page.axaml";
+        (string Xaml, int Line, int Column)[] cases =
+        [
+            ("<UserControl", 1, 13),
+            (string.Empty, 1, 1),
+            (Page("    <TextBlock Text=\"a\">\n"), 5, 5),
+            (Page("    <Nope />\n"), 4, 6),
+            (Page("    <TextBlock Nope=\"1\" />\n"), 4, 6),
+            (Page("    <TextBlock Width=\"abc\" />\n"), 4, 16),
+            (Page("    <TextBlock x:Name=\"a\" />\n    <Border>\n      <TextBlock Name=\"a\" />\n    </Border>\n"), 6, 8),
+        ];
+
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <TextBlock Text=\"kept\" />\n"), TestContext.Current.CancellationToken));
+        foreach (var (xaml, line, column) in cases)
+        {
+            var failure = await fixture.Engine.ReloadAsync(Source, xaml, TestContext.Current.CancellationToken);
+
+            Assert.NotNull(failure);
+            Assert.False(string.IsNullOrEmpty(failure.Message));
+            Assert.Equal((line, column), (failure.Line, failure.Column));
+        }
+
+        var page = await fixture.RenderAsync(EngineFixture.Page("Positioned"), "light");
+        Assert.Contains("kept", EngineFixture.Body(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-448")]
+    public async Task AReloadThatFailsWhenLaidOutKeepsTheLastValidXamlAsync()
+    {
+        const string Source = "Pages/LaidOut/Page.axaml";
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <TextBlock Text=\"valid\" />\n"), TestContext.Current.CancellationToken));
+
+        var throwing = await fixture.Engine.ReloadAsync(Source, Page("    <TextBlock Text=\"replaced\" />\n    <m:MeasureFails />\n"), TestContext.Current.CancellationToken);
+        var page = await fixture.RenderAsync(EngineFixture.Page("LaidOut"), "light");
+
+        Assert.Contains(nameof(MeasureFails), throwing?.Message, StringComparison.Ordinal);
+        Assert.Contains("valid", EngineFixture.Body(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("replaced", EngineFixture.Body(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-449")]
+    public async Task ASaveReadWhileItIsWrittenReportsNoFailureAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("aioros-saved-");
+        var path = Path.Combine(folder.FullName, "Page.axaml");
+        try
+        {
+            var reloaded = new List<string>();
+            XamlError? Fails(string xaml) => xaml.Contains("<Valid", StringComparison.Ordinal) ? null : new XamlError("does not load", 1, 1);
+
+            await File.WriteAllTextAsync(path, string.Empty, cancellationToken);
+            var empty = await SavedXaml.ReloadAsync(path, xaml => { reloaded.Add(xaml); return ValueTask.FromResult(Fails(xaml)); }, cancellationToken);
+
+            await File.WriteAllTextAsync(path, "<Vali", cancellationToken);
+            var finished = await SavedXaml.ReloadAsync(path, async xaml =>
+            {
+                reloaded.Add(xaml);
+                if (xaml == "<Vali")
+                {
+                    await File.WriteAllTextAsync(path, "<Valid />", cancellationToken);
+                }
+
+                return Fails(xaml);
+            }, cancellationToken);
+
+            await File.WriteAllTextAsync(path, "<Broken", cancellationToken);
+            var broken = await SavedXaml.ReloadAsync(path, xaml => { reloaded.Add(xaml); return ValueTask.FromResult(Fails(xaml)); }, cancellationToken);
+
+            Assert.Null(empty);
+            Assert.Equal(("<Valid />", (XamlError?)null), (finished?.Xaml, finished?.Failure));
+            Assert.Equal("<Broken", broken?.Xaml);
+            Assert.Equal("does not load", broken?.Failure?.Message);
+            Assert.Equal(["<Vali", "<Valid />", "<Broken"], reloaded);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+}

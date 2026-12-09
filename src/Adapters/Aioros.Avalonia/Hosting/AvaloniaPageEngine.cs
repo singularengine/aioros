@@ -66,7 +66,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<PageCapture> CaptureXamlAsync(string xaml, ImmutableArray<object?> models, CaptureOptions options, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => PageCaptures.With(clock => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), options.Theme, (window, _) => PageCaptures.Capture(window, options, clock), clock.Attach)), cancellationToken);
 
-    public async ValueTask<string?> ReloadAsync(string source, string xaml, CancellationToken cancellationToken) =>
+    public async ValueTask<XamlError?> ReloadAsync(string source, string xaml, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => Reload(source, xaml), cancellationToken);
 
     public async ValueTask InvokeAsync(Action action, CancellationToken cancellationToken) =>
@@ -82,7 +82,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<T> DispatchAsync<T>(Func<T> action, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(action, cancellationToken);
 
-    private string? Reload(string source, string xaml)
+    private XamlError? Reload(string source, string xaml)
     {
         if (_sources.IsCurrent(source, xaml))
         {

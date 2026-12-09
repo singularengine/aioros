@@ -247,7 +247,7 @@ internal static class LibraryValues
 
     /// <summary>Whether a type comes from a library or the app, not from Avalonia or Aioros.</summary>
     public static bool FromLibrary(Type type) =>
-        type.Assembly.GetName().Name is { } name && !name.StartsWith("Avalonia", StringComparison.Ordinal) && name != typeof(LibraryValues).Assembly.GetName().Name;
+        Hosting.AssemblyNames.Of(type.Assembly) is { Length: > 0 } name && !name.StartsWith("Avalonia", StringComparison.Ordinal) && name != Hosting.AssemblyNames.Of(typeof(LibraryValues).Assembly);
 
     /// <summary>Whether a value's key names it alone: nothing, a text, a number, a date or time, an enum, or a list of such values.</summary>
     private static bool Keyed(object? value) => value switch

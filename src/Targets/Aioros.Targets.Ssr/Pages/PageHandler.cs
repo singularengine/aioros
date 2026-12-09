@@ -33,7 +33,11 @@ public sealed class PageHandler
         Pages = pages;
         _writer = new PageAnswerWriter(this, options);
         _posts = new PostAnswers(this, engine, cache, options, fields, _writer);
+        Verifications = new Development.PlanVerifications(engine, cache, options);
     }
+
+    /// <summary>The plans being verified after the page was answered without one, in development after a XAML reload.</summary>
+    public Development.PlanVerifications Verifications { get; }
 
     /// <summary>The pages' plans, and the fields whose posts the engine answers.</summary>
     public PlanCache Plans => _cache;
@@ -251,6 +255,13 @@ public sealed class PageHandler
         if (_cache.Unplanned(page.Route, theme, out var failure))
         {
             return _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources);
+        }
+
+        if (_options.Development && _cache.Reloads > 0)
+        {
+            var answered = _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken), _options, page.Live, page.Sources);
+            Verifications.Verify(page, models, theme);
+            return answered;
         }
 
         var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);

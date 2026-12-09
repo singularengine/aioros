@@ -96,6 +96,43 @@ public sealed class PlanCache
     public ImmutableArray<string> Routes(string fingerprint) =>
         [.. _pages.Where(entry => entry.Value.Page.Reusable && entry.Value.Page.Plan.Template.Fingerprint == fingerprint).Select(entry => entry.Key.Route).Distinct(StringComparer.Ordinal)];
 
+    private int _reloads;
+
+    /// <summary>How many times the app's XAML was reloaded; after one, a page is answered first and its plan verified afterwards (<see cref="Development.PlanVerifications"/>).</summary>
+    public int Reloads => Volatile.Read(ref _reloads);
+
+    /// <summary>Drops every plan after a XAML reload, which the plans compiled before it no longer match.</summary>
+    public void Reload()
+    {
+        Interlocked.Increment(ref _reloads);
+        Clear();
+    }
+
+    /// <summary>
+    /// Keeps a page's verified plan, or its failure when it has none, unless the XAML was reloaded since the verification
+    /// started (<paramref name="reloads"/>): then whichever it kept is taken back, as the reload drops what it finds.
+    /// </summary>
+    public void Verified(string route, string theme, string culture, int reloads, CachedPage? page, string? failure)
+    {
+        var key = (route, theme, culture);
+        if (page is not null)
+        {
+            ImmutableInterlocked.AddOrUpdate(ref _pages, key, page, (_, _) => page);
+        }
+        else
+        {
+            ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, failure, (_, _) => failure);
+        }
+
+        if (Reloads == reloads)
+        {
+            return;
+        }
+
+        ImmutableInterlocked.Update(ref _pages, pages => page is not null && pages.TryGetValue(key, out var kept) && ReferenceEquals(kept, page) ? pages.Remove(key) : pages);
+        ImmutableInterlocked.Update(ref _unplanned, unplanned => page is null && unplanned.TryGetValue(key, out var kept) && kept == failure ? unplanned.Remove(key) : unplanned);
+    }
+
     public void Clear()
     {
         ImmutableInterlocked.Update(ref _pages, pages => pages.Clear());

@@ -2157,6 +2157,63 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a `reload` carries plain text instead of a scoped source (a code edit's `code`, or a server older than SSR-455 that sends the bare source)
 - **Then** the page refetches, as every page did before SSR-456.
 
+## Design reload
+
+### SSR-459: A reloaded page is answered before its plan is verified
+
+- **Given** an app in development, a page whose plan was cached, and one of the app's XAML sources reloaded since
+- **When** the page is requested
+- **Then** the engine answers it without compiling a plan (`IPageEngine.AnswerAsync`), so the answer does not wait for the plan's second compile and its verification
+- **When** that answer is written
+- **Then** the page's plan is compiled and verified afterwards (`IPageEngine.RenderAsync`) and kept, so the next request is answered from it; a plan that fails is not kept and the page is answered by the engine with its failure, as before.
+- Without a reload since the app started, a page is rendered and verified before it is answered, as before.
+
+*Precedent: Vite, which only transpiles a module to serve it and leaves type checking to a separate process (`tsc --noEmit --watch`), so the edit shows before it is checked ([Vite features](https://vite.dev/guide/features#transpile-only)).*
+
+### SSR-460: A page's verifications after reloads are coalesced
+
+- **Given** a reloaded page whose plan is being verified
+- **When** it is requested again while the verification runs
+- **Then** no second verification starts alongside it: once it ends, one more runs for the latest request, and none after
+- **When** a source is reloaded again while the verification runs
+- **Then** the plan it compiled is not kept, since it was compiled from the XAML before the reload, and the next request answers first and verifies again.
+
+### SSR-461: A reload failure carries its line and column
+
+- **Given** a page open in development
+- **When** a saved source does not load (ENGINE-447)
+- **Then** the development channel sends `event: failure` with `{"source":"Pages/inbox/Page.axaml","message":…,"line":3,"column":6}`, the line and column omitted when the loader names none.
+
+### SSR-462: A page in a design tool reports failures to the tool
+
+- **Given** a page in development opened by a design tool, which sets `window.aiorosDesign` before the page's scripts run (as a browser's DevTools protocol does with `Page.addScriptToEvaluateOnNewDocument`)
+- **When** the development channel sends a `failure`, a refresh is answered with a fault, or a build fails
+- **Then** the page shows no fault over itself and stays as it is; the failure is dispatched on `window` as an `aioros:failure` event whose `detail` holds it (`{"source","message","line","column"}` for a reload, the fault for a fault, `{"build":[…]}` for a build), and posted to the parent window when the page is framed
+- **When** the same page is opened without the tool
+- **Then** the faults show over it as before (SSR-288).
+
+*Precedent: React DevTools, whose hook (`__REACT_DEVTOOLS_GLOBAL_HOOK__`) is installed before the page's scripts run and is how the page talks to the tool; Storybook's preview, which reports its errors to the manager over `postMessage` instead of showing them in the story.*
+
+### SSR-463: A development reload keeps open popovers
+
+- **Given** a page in development with a popover open (a menu, a flyout)
+- **When** a `reload` refetches it in place
+- **Then** the popover is still open after the morph, where a navigation or a post's answer closes it (`resetPopovers`).
+
+*Precedent: React Fast Refresh, which keeps the components' local state across an edit.*
+
+### SSR-464: A development reload keeps the checks and selections the person changed
+
+- **Given** a page in development whose check box, radio button and select the person changed without posting
+- **When** a `reload` refetches it in place and the server's render has the same values it had in the page's last answer
+- **Then** the check box, the radio button and the selected option keep the person's values
+- **When** the server's value of one of them changed since the page's last answer
+- **Then** that one takes the server's value
+- **When** the page is answered for a navigation or a post
+- **Then** every field takes the server's value, as before.
+
+*Precedent: Firefox, which restores the state of the form controls the person changed when the page is reloaded; React Fast Refresh, which keeps the components' local state across an edit.*
+
 ## Development faults
 
 ### SSR-287: Page errors are answered with their fault

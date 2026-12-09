@@ -26,7 +26,7 @@ internal static class TemplateSelectors
     /// <summary>Whether a template is an app's selector rather than one of Avalonia's own templates or this adapter's repeated views.</summary>
     public static bool IsSelector(IDataTemplate? template) =>
         template is not null && template is not DataTemplate && template.GetType().Assembly != typeof(TemplateSelectors).Assembly
-        && !(template.GetType().Assembly.GetName().Name ?? string.Empty).StartsWith("Avalonia", StringComparison.Ordinal);
+        && !Hosting.AssemblyNames.Of(template.GetType().Assembly).StartsWith("Avalonia", StringComparison.Ordinal);
 
     /// <summary>The templates the selector holds, in the order of its members, or why a plan cannot rebuild it.</summary>
     public static (ImmutableArray<HeldTemplate> Held, string? Failure) Held(IDataTemplate selector)

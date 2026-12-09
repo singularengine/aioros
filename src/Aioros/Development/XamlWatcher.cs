@@ -81,17 +81,17 @@ internal sealed partial class XamlWatcher(AiorosApp app, DeferredPageEngine engi
             return;
         }
 
-        var xaml = await File.ReadAllTextAsync(path, cancellationToken);
-        var failure = await ((AvaloniaPageEngine)await engine.Engine).ReloadAsync(source, xaml, cancellationToken);
-        if (failure is null)
+        var host = (AvaloniaPageEngine)await engine.Engine;
+        switch (await SavedXaml.ReloadAsync(path, xaml => host.ReloadAsync(source, xaml, cancellationToken), cancellationToken))
         {
-            Reloaded(log, source);
-            await bus.PublishAsync(new XamlReloaded(source), cancellationToken);
-        }
-        else
-        {
-            Failed(log, source, failure);
-            await bus.PublishAsync(new XamlReloadFailed(source, failure), cancellationToken);
+            case { Failure: null }:
+                Reloaded(log, source);
+                await bus.PublishAsync(new XamlReloaded(source), cancellationToken);
+                break;
+            case { Failure: { } failure }:
+                Failed(log, source, failure.Line ?? 0, failure.Column ?? 0, failure.Message);
+                await bus.PublishAsync(new XamlReloadFailed(source, failure.Message, failure.Line, failure.Column), cancellationToken);
+                break;
         }
     }
 
@@ -101,6 +101,6 @@ internal sealed partial class XamlWatcher(AiorosApp app, DeferredPageEngine engi
     [LoggerMessage(Level = LogLevel.Information, Message = "Reloaded {Source}")]
     private static partial void Reloaded(ILogger logger, string source);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Source} does not parse: {Failure}")]
-    private static partial void Failed(ILogger logger, string source, string failure);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Source}:{Line}:{Column} does not load: {Failure}")]
+    private static partial void Failed(ILogger logger, string source, int line, int column, string failure);
 }

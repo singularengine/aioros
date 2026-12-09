@@ -35,14 +35,16 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             var opened = (await renderer.OpenAsync(new ViewRequest("one", "/a", 320, 200)), await renderer.OpenAsync(new ViewRequest("two", "/b", 400, 300)));
             var one = renderer.WindowOf("one")!;
             var two = renderer.WindowOf("two")!;
-            var before = (RendererHarness.Texts(one), RendererHarness.Texts(two), one.Width, one.Height, two.Width, two.Height, ReferenceEquals(one, two));
+            var before = (One: RendererHarness.Texts(one), Two: RendererHarness.Texts(two), Sizes: (one.Width, one.Height, two.Width, two.Height), Same: ReferenceEquals(one, two));
             var frames = (Latest(renderer, "one"), Latest(renderer, "two"));
             await renderer.NavigateAsync("one", "/b");
             return (opened, before, frames, After: (RendererHarness.Texts(one), RendererHarness.Texts(two)));
         });
 
         Assert.False(result.opened.Item1.Refused || result.opened.Item2.Refused);
-        Assert.Equal((["page a"], ["page b"], 320d, 200d, 400d, 300d, false), (result.before.Item1, result.before.Item2, result.before.Width, result.before.Height, result.before.Item5, result.before.Item6, result.before.Item7));
+        Assert.Equal(["page a"], result.before.One);
+        Assert.Equal(["page b"], result.before.Two);
+        Assert.Equal(((320d, 200d, 400d, 300d), false), (result.before.Sizes, result.before.Same));
         Assert.Equal((FrameRead.Read, 320, 200), (result.frames.Item1.Read, result.frames.Item1.Frame.Width, result.frames.Item1.Frame.Height));
         Assert.Equal((FrameRead.Read, 400, 300), (result.frames.Item2.Read, result.frames.Item2.Frame.Width, result.frames.Item2.Frame.Height));
         Assert.Equal(["page b"], result.After.Item1);

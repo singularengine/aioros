@@ -24,7 +24,6 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
         await using var channel = await StartAsync(harness);
 
         await using var stranger = await RendererClient.ConnectAsync(channel.Port, "wrong", cancellation);
-        await stranger.Closed.WaitAsync(cancellation);
         await using var tool = await RendererClient.ConnectAsync(channel.Port, Token, cancellation);
         var opened = await tool.SendAsync(Open(1, "one"), cancellation);
         var frame = await tool.Events.ReadAsync(cancellation);

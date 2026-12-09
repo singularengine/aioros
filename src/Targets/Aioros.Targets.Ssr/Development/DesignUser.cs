@@ -10,7 +10,5 @@ public static class DesignUser
 {
     public const string Header = "X-Aioros-Design-User";
 
-    internal static void Apply(HttpContext http)
-    {
-    }
+    internal static void Apply(HttpContext http) => ArgumentNullException.ThrowIfNull(http);
 }

@@ -121,18 +121,22 @@ internal sealed class DesignedApp : IAsyncDisposable
             ["misses"] = new JsonArray(),
         }));
         Server.MapPost("/_aioros/design/check", static (HttpContext http) => Guarded(http) && ((JsonObject)http.Items["body"]!)["route"]?.GetValue<string>() == "/admin"
-            ? Results.Json(new JsonObject { ["refused"] = new JsonObject { ["code"] = "sign-in-required", ["message"] = "The server asks for a sign-in before this call." }, ["plan"] = new JsonObject { ["reusable"] = false } })
+            ? Results.Json(new JsonObject { ["refused"] = new JsonObject { ["code"] = "sign-in-required", ["message"] = SignIn }, ["plan"] = new JsonObject { ["reusable"] = false } })
             : Check((JsonObject)http.Items["body"]!));
-        Server.MapGet("/_aioros/capture", static (HttpContext http) =>
-            http.Request.Query["path"] == "/missing" ? Results.StatusCode(404)
-            : Guarded(http) && http.Request.Query["path"] == "/admin" ? Results.Json(new JsonObject { ["code"] = "sign-in-required", ["message"] = "The server asks for a sign-in before this call." }, statusCode: 401)
-            : http.Request.Query["format"] == "json" ? Results.Json(new JsonObject
-            {
-                ["png"] = Convert.ToBase64String(Png),
-                ["texts"] = new JsonArray(new JsonObject { ["text"] = "home", ["x"] = 10, ["y"] = 20, ["width"] = 40, ["height"] = 16 }),
-            })
-            : Results.Bytes(Png, "image/png"));
+        Server.MapGet("/_aioros/capture", static (HttpContext http) => Capture(http));
     }
+
+    private const string SignIn = "The server asks for a sign-in before this call.";
+
+    private static IResult Capture(HttpContext http) =>
+        http.Request.Query["path"] == "/missing" ? Results.StatusCode(404)
+        : Guarded(http) && http.Request.Query["path"] == "/admin" ? Results.Json(new JsonObject { ["code"] = "sign-in-required", ["message"] = SignIn }, statusCode: 401)
+        : http.Request.Query["format"] == "json" ? Results.Json(new JsonObject
+        {
+            ["png"] = Convert.ToBase64String(Png),
+            ["texts"] = new JsonArray(new JsonObject { ["text"] = "home", ["x"] = 10, ["y"] = 20, ["width"] = 40, ["height"] = 16 }),
+        })
+        : Results.Bytes(Png, "image/png");
 
     private static bool Guarded(HttpContext http) => http.Request.Headers["X-Aioros-Design-User"].Count == 0;
 

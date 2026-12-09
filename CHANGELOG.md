@@ -9,6 +9,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - An input written after one a local input hides or shows (a switch hiding a slider before a numeric box, or a text box before a second switch it enables) takes the value the browser posted for it in the plan's answer, as in the engine's, instead of losing it when the names after the hidden input shift ([#83](https://github.com/singularengine/aioros/issues/83), [#84](https://github.com/singularengine/aioros/issues/84), found by the page generators).
 - A library control's template presenter that shows its bound text (Aioros.Cosmo's `c:Badge`) is written for a text and for a null, so a text that was null when the plan was compiled is written instead of an empty presenter, and a null no longer leaves an empty text where Avalonia writes none ([#81](https://github.com/singularengine/aioros/issues/81)).
 - A link followed while a post of the page is waiting for its answer leaves the page for good: the post's late answer is no longer applied over the link's page, and a press on the new page is posted at once instead of being ignored until that answer lands ([#80](https://github.com/singularengine/aioros/issues/80)).
+- A marked dialog that shows itself in the window's overlay layer (Aioros.Cosmo's `c:Drawer` with a bound `IsOpen`), opened by a post the engine answers, is written once, in the page's `<dialog>`, instead of a second time after the page as a notice above the modal ([#79](https://github.com/singularengine/aioros/issues/79)).
 
 ## [0.1.0-preview.7] - 2026-12-06
 

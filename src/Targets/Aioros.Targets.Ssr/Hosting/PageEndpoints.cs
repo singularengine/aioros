@@ -58,7 +58,8 @@ public static class PageEndpoints
             endpoints.MapPost(DevelopmentBuild.Path, (HttpContext http) => DevelopmentBuild.ReceiveAsync(
                 http, http.RequestServices.GetRequiredService<IEventBus>(), http.RequestServices.GetRequiredService<SsrOptions>(), http.RequestServices.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
             var all = pages.ToList();
-            endpoints.MapGet(CaptureEndpoint.Path, (HttpContext http) => CaptureEndpoint.HandleAsync(http, all, http.RequestServices.GetRequiredService<Runtime.Rendering.IPageCapture>()));
+            endpoints.MapGet(CaptureEndpoint.Path, (HttpContext http) => CaptureEndpoint.HandleAsync(
+                http, all, http.RequestServices.GetRequiredService<Runtime.Rendering.IPageCapture>(), http.RequestServices.GetRequiredService<SsrOptions>()));
         }
 
         return endpoints;

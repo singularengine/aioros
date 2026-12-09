@@ -88,9 +88,19 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-14: Pages are captured by path
 
-- **Given** development mode
-- **When** `/_aioros/capture?path=/issues/7&theme=dark&width=800&height=600` is requested
+- **Given** development mode, with the development token the tool gave the app (SSR-448)
+- **When** `/_aioros/capture?path=/issues/7&theme=dark&width=800&height=600` is requested with that token
 - **Then** the response is the engine's PNG of the page matching that path, with its route values loaded into its models, the theme and the size; a path that matches no page answers 404.
+
+### SSR-448: A capture needs the development token
+
+- **Given** the app in development with a development token (`Aioros:DevelopmentToken`, which `aioros dev` and the compatibility bench give it)
+- **When** `/_aioros/capture` is requested from the loopback address with that token in `X-Aioros-Development-Token`
+- **Then** the page is captured (SSR-14)
+- **When** it is requested without the token, with another one, from another address, or the app has no token
+- **Then** it is refused with `403`, no page is matched, no loader runs and nothing is captured, as the build's errors are refused (SSR-289): a capture runs the page's loaders without the page's access rules, so only the tool that started the app may ask for one (the security audit of 2026-12-09).
+
+*Precedent: Vite's dev server refusing requests whose host it does not know (`server.allowedHosts`, after CVE-2025-24010); Next.js's `allowedDevOrigins`.*
 
 ### SSR-15: Forms carry antiforgery tokens when turned on
 
@@ -226,8 +236,8 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-107: Captures answer JSON in a state
 
-- **Given** development mode
-- **When** `/_aioros/capture?path=/issues/7&state=pointerover&format=json` is requested
+- **Given** development mode, with the development token the tool gave the app (SSR-448)
+- **When** `/_aioros/capture?path=/issues/7&state=pointerover&format=json` is requested with that token
 - **Then** the response is JSON with the engine's PNG in base64 (`png`) and its laid-out texts (`texts`: `text`, `x`, `y`, `width`, `height`), captured in that state; without `state` the state is `normal`, and an unknown state answers 400.
 
 ### SSR-166: Post path is warmed without binding or running anything

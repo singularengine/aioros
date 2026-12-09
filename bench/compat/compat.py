@@ -27,7 +27,8 @@ browser's and the differing pixels marked on the browser's (<slug>.avalonia.png,
 
 Usage: python3 compat.py <base-url> <out-dir> [--routes / /a ...] [--themes light dark] [--states normal ...]
                          [--baseline bench/compat/baselines/gallery.json] [--check | --update] [--report dir]
-The app must run in development (it serves /_aioros/capture). Chromium comes from CHROMIUM (default
+The app must run in development (it serves /_aioros/capture) with the development token in AIOROS_DEVELOPMENT_TOKEN
+(run.sh gives the app one). Chromium comes from CHROMIUM (default
 /usr/bin/chromium), driven by browser.mjs with Node 22 or later; COMPAT_VARIANT_TIMEOUT (seconds, default 60) bounds
 each browser capture, retried once in a new tab. The run prints how long each phase took (browser captures, Avalonia
 captures, comparison).
@@ -52,7 +53,8 @@ HERE = Path(__file__).resolve().parent
 
 def avalonia(base, route, theme, state):
     query = urllib.parse.urlencode({"path": route, "theme": theme, "state": state, "width": WIDTH, "height": HEIGHT, "format": "json"})
-    with urllib.request.urlopen(f"{base}/_aioros/capture?{query}", timeout=120) as response:
+    request = urllib.request.Request(f"{base}/_aioros/capture?{query}", headers={"X-Aioros-Development-Token": os.environ.get("AIOROS_DEVELOPMENT_TOKEN", "")})
+    with urllib.request.urlopen(request, timeout=120) as response:
         captured = json.load(response)
     image = Image.open(io.BytesIO(base64.b64decode(captured["png"]))).convert("RGB")
     return image, captured["texts"]

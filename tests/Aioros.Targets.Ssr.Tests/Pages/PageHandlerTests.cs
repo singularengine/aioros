@@ -426,13 +426,11 @@ public sealed class PageHandlerTests
         var capture = new FakeCapture();
         var model = new Model();
         PageDefinition[] pages = [new("/issues/{id}", "Pages/issues/[id]/Page.axaml", _ => model, [])];
-        var http = Site.Http();
-        http.Request.QueryString = new QueryString("?path=/issues/7&theme=dark&width=800&height=600");
-        var missing = Site.Http();
-        missing.Request.QueryString = new QueryString("?path=/nowhere");
+        var http = Captured("?path=/issues/7&theme=dark&width=800&height=600");
+        var missing = Captured("?path=/nowhere");
 
-        await CaptureEndpoint.HandleAsync(http, pages, capture);
-        await CaptureEndpoint.HandleAsync(missing, pages, capture);
+        await CaptureEndpoint.HandleAsync(http, pages, capture, CaptureOptionsWithToken);
+        await CaptureEndpoint.HandleAsync(missing, pages, capture, CaptureOptionsWithToken);
 
         Assert.Equal("image/png", http.Response.ContentType);
         Assert.Equal([0x89, 0x50, 0x4E, 0x47], ((MemoryStream)http.Response.Body).ToArray());
@@ -447,14 +445,12 @@ public sealed class PageHandlerTests
     {
         var capture = new FakeCapture();
         PageDefinition[] pages = [new("/issues/{id}", "Pages/issues/[id]/Page.axaml", _ => new Model(), [])];
-        var http = Site.Http();
-        http.Request.QueryString = new QueryString("?path=/issues/7&state=pointerover&format=json");
-        var unknown = Site.Http();
-        unknown.Request.QueryString = new QueryString("?path=/issues/7&state=hovering");
+        var http = Captured("?path=/issues/7&state=pointerover&format=json");
+        var unknown = Captured("?path=/issues/7&state=hovering");
 
-        await CaptureEndpoint.HandleAsync(http, pages, capture);
+        await CaptureEndpoint.HandleAsync(http, pages, capture, CaptureOptionsWithToken);
         var options = capture.Last!.Value.Options;
-        await CaptureEndpoint.HandleAsync(unknown, pages, capture);
+        await CaptureEndpoint.HandleAsync(unknown, pages, capture, CaptureOptionsWithToken);
 
         Assert.Equal("application/json", http.Response.ContentType);
         Assert.Equal(
@@ -462,6 +458,53 @@ public sealed class PageHandlerTests
             System.Text.Encoding.UTF8.GetString(((MemoryStream)http.Response.Body).ToArray()));
         Assert.Equal("pointerover", options.State);
         Assert.Equal(StatusCodes.Status400BadRequest, unknown.Response.StatusCode);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-448")]
+    public async Task ACaptureNeedsTheDevelopmentTokenAsync()
+    {
+        var capture = new FakeCapture();
+        var loads = 0;
+        PageDefinition[] pages = [new("/issues/{id}", "Pages/issues/[id]/Page.axaml", _ => { loads++; return new Model(); }, [])];
+        var allowed = Captured("?path=/issues/7");
+        DefaultHttpContext[] refused =
+        [
+            Captured("?path=/issues/7", token: null),
+            Captured("?path=/issues/7", token: "fedcba9876543210"),
+            Captured("?path=/issues/7", from: System.Net.IPAddress.Parse("192.0.2.10")),
+        ];
+        var noToken = Captured("?path=/issues/7");
+
+        foreach (var http in refused)
+        {
+            await CaptureEndpoint.HandleAsync(http, pages, capture, CaptureOptionsWithToken);
+        }
+
+        await CaptureEndpoint.HandleAsync(noToken, pages, capture, new SsrOptions { Development = true });
+        var refusedLoads = loads;
+        await CaptureEndpoint.HandleAsync(allowed, pages, capture, CaptureOptionsWithToken);
+
+        Assert.All([.. refused, noToken], http => Assert.Equal(StatusCodes.Status403Forbidden, http.Response.StatusCode));
+        Assert.Equal(0, refusedLoads);
+        Assert.Equal(("image/png", 1), (allowed.Response.ContentType, loads));
+    }
+
+    private const string CaptureToken = "0123456789abcdef";
+
+    private static readonly SsrOptions CaptureOptionsWithToken = new() { Development = true, DevelopmentToken = CaptureToken };
+
+    private static DefaultHttpContext Captured(string query, string? token = CaptureToken, System.Net.IPAddress? from = null)
+    {
+        var http = Site.Http();
+        http.Connection.RemoteIpAddress = from ?? System.Net.IPAddress.Loopback;
+        http.Request.QueryString = new QueryString(query);
+        if (token is not null)
+        {
+            http.Request.Headers[DevelopmentBuild.TokenHeader] = token;
+        }
+
+        return http;
     }
 
     [Fact]

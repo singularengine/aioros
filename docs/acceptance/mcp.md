@@ -196,3 +196,9 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** an app whose native renderer runs beside its web preview
 - **When** an agent pushes a page's source
 - **Then** the renderer shows the pushed text, and the answer's `targets` carries `native` with `shown`, its time and the index of its frame, a PNG the renderer captured of the previewed path; a renderer that answers the text's error reports it under `native`; without a native renderer, `targets` has no `native`.
+
+### MCP-41: The tool's previews look at the app as the design user
+
+- **Given** `aioros mcp --user ada --roles editor`
+- **When** its browser takes a web frame, and its native preview opens its view
+- **Then** the browser's requests carry `X-Aioros-Design-User: ada; editor` beside the design header, and the renderer's `open` command carries the user `ada; editor`; without `--user`, neither carries a user.

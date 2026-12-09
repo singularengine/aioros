@@ -123,3 +123,9 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** the tool's native preview launching the app as a renderer whose process announces its port
 - **When** a source is pushed with a frame on path `/about`, then a text that does not parse is pushed, then the preview is disposed
 - **Then** the renderer process was started headless with the tool's token; it opened one view on `/about`, showed the first text and answered its captured PNG; the second answers the renderer's error with its line and column and no PNG; disposing stops the process and `Running` turns false.
+
+### RENDERER-19: A view opened with a design user loads its page as that user
+
+- **Given** a renderer, and a page whose loader is guarded by the role `editor`
+- **When** a view is opened on the page with the user `ada; editor`, then another with no user
+- **Then** the first view's loader runs as a signed-in user named `ada` in the role `editor`, and the page is shown; the second view's loader sees a signed-out user, as before.

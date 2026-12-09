@@ -125,3 +125,37 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
   - the header counts only on a request from the tool that started the app (DESIGN-05); anywhere else it is ignored.
 
 *Precedent: Next.js draft mode, a bypass the dev tooling sets for one request; Storybook's mocked providers, which render a guarded screen with a chosen user; ASP.NET Core's test authentication handler in `WebApplicationFactory`.*
+
+## The design user on page requests
+
+### DESIGN-22: A design request signs its page request in as the design user
+
+- **Given** a web app in development with a tool's development token, and a page guarded by `[Authorize(Roles = "editor")]`
+- **When** the page is requested from the loopback address with `X-Aioros-Design: token=<token>` and `X-Aioros-Design-User: ada; editor`
+- **Then** it is answered `200`, and its loader sees a signed-in user named `ada` in the role `editor`. The same design headers on the page's plan request and on its live and data requests count as well, since they go through the same middleware.
+
+*Precedent: ASP.NET Core's test authentication handler, which `WebApplicationFactory` tests use to sign in a chosen user with no credentials; Next.js draft mode, which sets a bypass for the dev tooling's requests only.*
+
+### DESIGN-23: A design request without a user, or with too few roles, is refused as for anyone
+
+- **Given** the app and page of DESIGN-22
+- **When** the page is requested with a valid design header but no `X-Aioros-Design-User`, then with `X-Aioros-Design-User: bob; reader`
+- **Then** the first is challenged as a signed-out visitor (the sign-in redirect), and the second is forbidden (the access-denied redirect); neither loader runs.
+
+### DESIGN-24: The design user counts only with the tool's token
+
+- **Given** the app and page of DESIGN-22
+- **When** the page is requested from the loopback address with `X-Aioros-Design-User: ada; editor` and either no design header or a design header with another token
+- **Then** both are challenged as signed-out visitors.
+
+### DESIGN-25: The design user counts only from the loopback address
+
+- **Given** the app and page of DESIGN-22
+- **When** the page is requested with the valid design header and `X-Aioros-Design-User: ada; editor` from `203.0.113.20`
+- **Then** it is challenged as a signed-out visitor.
+
+### DESIGN-26: The design user counts only in development
+
+- **Given** the app and page of DESIGN-22 outside development, even with a development token configured
+- **When** the page is requested from the loopback address with the valid design header and `X-Aioros-Design-User: ada; editor`
+- **Then** it is challenged as a signed-out visitor.

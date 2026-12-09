@@ -84,7 +84,7 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
             "outside-project" => Answers.Refused("outside-project", $"'{subject}' is outside the app's folder."),
             "unknown-source" => Answers.Refused("unknown-source", $"'{subject}' does not exist."),
             "unknown-route" => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
-            "sign-in-required" or "forbidden" => SignIn(answer.Code!, subject),
+            "sign-in-required" or "forbidden" => SignIn(answer.Code, subject),
             _ when answer.Status is >= 200 and < 300 && answer.Json is not null => null,
             _ when answer.Status == 404 => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
             _ => Answers.Refused("app-error", $"The app answered {answer.Status} for '{subject}'."),

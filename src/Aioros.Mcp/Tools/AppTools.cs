@@ -108,9 +108,9 @@ public sealed class AppTools(McpApp app, IPreview preview, AppClient client, Des
         }
 
         var answer = await client.PostAsync(AppClient.Design + "/check", body, cancellationToken);
-        if (Designer.Refusal(answer, route ?? "the text") is { } refused)
+        if (Designer.Refusal(answer, route ?? "the text") is { } failed)
         {
-            return refused;
+            return failed;
         }
 
         return answer.Json!["refused"]?["code"]?.GetValue<string>() is { } code ? Designer.SignIn(code, route!) : Answers.Ok(answer.Json);

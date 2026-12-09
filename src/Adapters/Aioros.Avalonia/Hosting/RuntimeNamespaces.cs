@@ -43,15 +43,15 @@ internal sealed partial class RuntimeNamespaces(Assembly app)
     private static Dictionary<string, HashSet<string>> Used(string xaml)
     {
         var used = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (Match match in Qualified().Matches(xaml))
+        foreach (var groups in Qualified().Matches(xaml).Select(static match => match.Groups))
         {
-            var prefix = match.Groups["prefix"].Value;
+            var prefix = groups["prefix"].Value;
             if (!used.TryGetValue(prefix, out var types))
             {
                 used[prefix] = types = new HashSet<string>(StringComparer.Ordinal);
             }
 
-            types.Add(match.Groups["type"].Value);
+            types.Add(groups["type"].Value);
         }
 
         return used;

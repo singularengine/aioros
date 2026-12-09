@@ -3,6 +3,9 @@ name: release
 on:
   push:
     tags: ["v*"]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +16,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,6 +75,7 @@ jobs:
         run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   github-release:
+    if: github.event_name == 'push'
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -87,3 +92,71 @@ jobs:
           prerelease=""
           case "$tag" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --title "Aioros $tag" --notes-file notes.md --verify-tag $prerelease
+
+  libraries:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.find.outputs.tags }}
+    steps:
+      - name: Library tags not yet on NuGet
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          found="[]"
+          for pair in aioros-cosmo:Aioros.Cosmo aioros-pictor:Aioros.Pictor aioros-graphs:Aioros.Graphs; do
+            repository="${pair%%:*}"
+            package="$(echo "${pair#*:}" | tr '[:upper:]' '[:lower:]')"
+            published="$(curl -fsS "https://api.nuget.org/v3-flatcontainer/$package/index.json" | jq -r '.versions[]')"
+            for tag in $(gh api "repos/${{ github.repository_owner }}/$repository/tags" --paginate --jq '.[].name | select(startswith("v"))'); do
+              grep -qxF "${tag#v}" <<< "$published" || found="$(jq -c --arg r "$repository" --arg t "$tag" '. + [{repository: $r, tag: $t}]' <<< "$found")"
+            done
+          done
+          echo "tags=$found" >> "$GITHUB_OUTPUT"
+          echo "$found"
+
+  library:
+    needs: libraries
+    if: needs.libraries.outputs.tags != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.libraries.outputs.tags) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repository }}
+          ref: ${{ matrix.tag }}
+          fetch-depth: 0
+      - name: The tag is on main
+        run: git merge-base --is-ancestor HEAD origin/main || { echo "::error::${{ matrix.tag }} is not on ${{ matrix.repository }}'s main"; exit 1; }
+      - name: sdk
+        run: |
+          eng/install-sdk.sh
+          echo "$GITHUB_WORKSPACE/.dotnet" >> "$GITHUB_PATH"
+      - name: tools
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q libfontconfig1 libfreetype6 > /dev/null
+      - name: Pack
+        run: |
+          set -eu
+          eng/pack.sh
+          tag="${{ matrix.tag }}"
+          for package in artifacts/packages/*.nupkg; do
+            case "$package" in *".${tag#v}.nupkg") ;; *) echo "::error::$package is not version ${tag#v}"; exit 1 ;; esac
+          done
+      - name: NuGet login (Trusted Publishing)
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Publish
+        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

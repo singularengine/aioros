@@ -112,9 +112,9 @@ public sealed class DesignReloadTests(EngineFixture fixture)
             """;
 
         var failure = await fixture.Engine.ReloadAsync(Source, Xaml, TestContext.Current.CancellationToken);
+        Assert.Null(failure);
         var page = await fixture.RenderAsync(EngineFixture.Page("Referenced"), "light");
 
-        Assert.Null(failure);
         Assert.Contains("referenced types load", EngineFixture.Body(page), StringComparison.Ordinal);
     }
 }

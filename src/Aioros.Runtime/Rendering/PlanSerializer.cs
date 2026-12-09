@@ -304,6 +304,11 @@ public static class PlanSerializer
             writer.WriteBoolean("x", true);
         }
 
+        if (current.ExactQuery)
+        {
+            writer.WriteBoolean("xq", true);
+        }
+
         return null;
     }
 

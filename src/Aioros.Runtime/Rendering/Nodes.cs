@@ -372,18 +372,28 @@ public sealed record CurrentNode(string? Href, ValueGetter? Get = null) : IPlanN
     /// <summary>Marked only on its own path, like React Router's <c>end</c>.</summary>
     public bool Exact { get; init; }
 
+    /// <summary>Marked only when the request's query holds exactly the link's parameters, like TanStack Router's exact search.</summary>
+    public bool ExactQuery { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        if (scope.Path is { } path && IsCurrent(path, Href ?? PlanValues.Format(Get?.Invoke(scope.Current)), Exact))
+        if (scope.Path is { } path && IsCurrent(path, Href ?? PlanValues.Format(Get?.Invoke(scope.Current)), Exact, ExactQuery))
         {
             output.WriteUtf8(" aria-current=\"page\""u8);
         }
 
         output.WriteUtf8(Exact ? " data-nav data-exact"u8 : " data-nav"u8);
+        if (ExactQuery)
+        {
+            output.WriteUtf8(" data-exact-query"u8);
+        }
     }
 
-    /// <summary>Whether a link is current for a request: path rule as React Router, query rule as TanStack Router.</summary>
-    public static bool IsCurrent(string request, string? href, bool exact = false)
+    /// <summary>
+    /// Whether a link is current for a request: path rule as React Router, query rule as TanStack Router (the request
+    /// carries each of the link's parameters, and only those when <paramref name="exactQuery"/>).
+    /// </summary>
+    public static bool IsCurrent(string request, string? href, bool exact = false, bool exactQuery = false)
     {
         if (string.IsNullOrEmpty(href) || href[0] != '/')
         {
@@ -398,12 +408,13 @@ public sealed record CurrentNode(string? Href, ValueGetter? Get = null) : IPlanN
         var path = link == "/" || exact
             ? current == link
             : current.StartsWith(link, StringComparison.Ordinal) && (current.Length == link.Length || current[link.Length] == '/');
-        if (!path || linkQuery.Length == 0)
+        var requested = Parameters(currentQuery).ToList();
+        if (!path || exactQuery && requested.Count != Parameters(linkQuery).Count())
         {
-            return path;
+            return false;
         }
 
-        var present = Parameters(currentQuery).ToHashSet();
+        var present = requested.ToHashSet();
         return Parameters(linkQuery).All(present.Contains);
     }
 

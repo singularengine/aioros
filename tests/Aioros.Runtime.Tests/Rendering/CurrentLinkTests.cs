@@ -35,6 +35,41 @@ public sealed class CurrentLinkTests
         Assert.Equal(Current(plan, "/games"), Current(saved, "/games"));
     }
 
+    [Fact]
+    [Trait("AC", "RENDERING-32")]
+    public void ALinkExactOnItsQueryIsCurrentOnlyOnItsOwnParameters()
+    {
+        (string Id, string Href)[] links = [("all", "/items?q=abc"), ("trial", "/items?plan=Trial&q=abc"), ("everything", "/items")];
+        ImmutableArray<IPlanNode> body = [.. links.SelectMany(link => new IPlanNode[]
+        {
+            new LiteralNode("<a id=\"" + link.Id + "\" href=\"" + link.Href + "\""), new CurrentNode(link.Href) { ExactQuery = true }, new LiteralNode(">"),
+            new LiteralNode("<a id=\"plain-" + link.Id + "\" href=\"" + link.Href + "\""), new CurrentNode(link.Href), new LiteralNode(">"),
+        }), new LiteralNode("<a id=\"bound\""), new CurrentNode(null, scope => ((Page)scope!).Home) { Source = SlotSpec.Bound("Home"), ExactQuery = true }, new LiteralNode(">")];
+        var plan = new RenderPlan([], body, []);
+        var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", new CompiledPage(plan, string.Empty, "#fff", "#000", true))]).Json, new Resolver()).Single().Page.Plan;
+        var all = new ArrayBufferWriter<byte>();
+        plan.RenderBody(all, [new Page("/items?q=abc")], "/elsewhere");
+
+        foreach (var marked in (RenderPlan[])[plan, saved])
+        {
+            Assert.Equal(["plain-all", "trial", "plain-trial", "plain-everything"], Marked(marked, "/items?plan=Trial&q=abc"));
+            Assert.Equal(["all", "plain-all", "plain-everything", "bound"], Marked(marked, "/items?q=abc"));
+            Assert.Equal(["everything", "plain-everything"], Marked(marked, "/items"));
+        }
+
+        Assert.Contains("<a id=\"all\" href=\"/items?q=abc\" data-nav data-exact-query>", Encoding.UTF8.GetString(all.WrittenSpan), StringComparison.Ordinal);
+        Assert.True(CurrentNode.IsCurrent("/items?q=abc", "/items?q=abc", exactQuery: true));
+        Assert.False(CurrentNode.IsCurrent("/items?plan=Trial&q=abc", "/items?q=abc", exactQuery: true));
+    }
+
+    private static List<string> Marked(RenderPlan plan, string path)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        plan.RenderBody(writer, [new Page("/items?q=abc")], path);
+        return [.. Encoding.UTF8.GetString(writer.WrittenSpan).Split('<', StringSplitOptions.RemoveEmptyEntries)
+            .Where(tag => tag.Contains("aria-current=\"page\"", StringComparison.Ordinal)).Select(tag => tag.Split('"')[1])];
+    }
+
     private static List<string> Current(RenderPlan plan, string? path)
     {
         var writer = new ArrayBufferWriter<byte>();

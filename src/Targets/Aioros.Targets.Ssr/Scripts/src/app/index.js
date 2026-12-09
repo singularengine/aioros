@@ -211,6 +211,7 @@ function markCurrentLinks() {
       l = u.pathname.replace(/(.)\/$/, "$1");
     let on = l === "/" || a.hasAttribute("data-exact") ? path === l : path === l || path.startsWith(l + "/");
     for (const [k, v] of u.searchParams) if (!query.getAll(k).includes(v)) on = false;
+    if (a.hasAttribute("data-exact-query") && [...query].length !== [...u.searchParams].length) on = false;
     on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   });
 }

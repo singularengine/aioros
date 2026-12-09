@@ -191,6 +191,13 @@ public sealed partial class Web : AvaloniaObject
     public static readonly AttachedProperty<bool> ExactProperty =
         AvaloniaProperty.RegisterAttached<Web, AvaloniaObject, bool>("Exact");
 
+    /// <summary>
+    /// The link is current only when the request's query holds exactly the link's parameters, none more (TanStack
+    /// Router's <c>activeOptions.exact</c> on the search), so an «All» filter link is not current beside a chosen value.
+    /// </summary>
+    public static readonly AttachedProperty<bool> ExactQueryProperty =
+        AvaloniaProperty.RegisterAttached<Web, AvaloniaObject, bool>("ExactQuery");
+
     /// <summary>The id of the popover a button opens and closes (<c>popovertarget</c>).</summary>
     public static readonly AttachedProperty<string?> TogglesProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, string?>("Toggles");
@@ -440,6 +447,16 @@ public sealed partial class Web : AvaloniaObject
     /// <param name="target">The link.</param>
     /// <param name="value">Whether the link is current only on its own path.</param>
     public static void SetExact(AvaloniaObject target, bool value) => target.SetValue(ExactProperty, value);
+
+    /// <summary>Gets <see cref="ExactQueryProperty"/>.</summary>
+    /// <param name="target">The link.</param>
+    /// <returns>Whether the link is current only when the request's query holds exactly its parameters.</returns>
+    public static bool GetExactQuery(AvaloniaObject target) => target.GetValue(ExactQueryProperty);
+
+    /// <summary>Sets <see cref="ExactQueryProperty"/>.</summary>
+    /// <param name="target">The link.</param>
+    /// <param name="value">Whether the link is current only when the request's query holds exactly its parameters.</param>
+    public static void SetExactQuery(AvaloniaObject target, bool value) => target.SetValue(ExactQueryProperty, value);
 
     /// <summary>Gets <see cref="TogglesProperty"/>.</summary>
     /// <param name="control">The button.</param>

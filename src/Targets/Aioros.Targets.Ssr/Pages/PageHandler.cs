@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Aioros.Targets.Ssr.Themes;
 using System.Collections.Immutable;
@@ -170,7 +171,7 @@ public sealed class PageHandler
 
         if (Live.Of(http, page) is { } connection && await connection.PostAsync(held =>
             {
-                http.Response.Headers[LiveStates.KeptHeader] = "1";
+                http.Response.Headers[LiveStates.KeptHeader] = connection.Pushes.ToString(CultureInfo.InvariantCulture);
                 return _posts.AnswerAsync(http, page, posted, opened, held, connection.Services);
             }))
         {

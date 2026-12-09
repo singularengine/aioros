@@ -7,7 +7,9 @@ let shownAddress = pageAddress(),
   answeredAddress = shownAddress;
 let stream = null,
   streamedUrl,
-  connection = null;
+  connection = null,
+  pushes = 0,
+  answeredPushes = 0;
 function morph(current, next) {
   let flagChanged;
   if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
@@ -151,9 +153,11 @@ function openLiveStream() {
   stream = new EventSource(location.pathname.replace(/\/$/, "") + "/live" + (qs ? "?" + qs : ""));
   stream.addEventListener("connection", e => {
     connection = e.data;
+    pushes = answeredPushes = 0;
     document.documentElement.dataset.aiorosLive = "";
   });
   stream.onmessage = e => {
+    if (++pushes <= answeredPushes) return;
     let h = e.data;
     if (h[0] === "{") {
       const j = JSON.parse(h);
@@ -167,6 +171,7 @@ function openLiveStream() {
     loadModules();
   };
   stream.addEventListener("views", e => {
+    if (++pushes <= answeredPushes) return;
     setSlotsKey();
     [...adoptStyles(parser.parseFromString(e.data, "text/html")).body.children].forEach(n => {
       const x = document.querySelector('[data-aioros-view="' + CSS.escape(n.getAttribute("data-aioros-view") || "") + '"]');
@@ -521,7 +526,8 @@ async function send(form, data) {
     y = [...document.head.querySelectorAll(styleSelector)].map(e => e.dataset.aiorosStyle).join(" ");
   if (k) h["X-Aioros-Slots"] = k.content;
   if (y) h["X-Aioros-Styles"] = y;
-  if (connection) h["X-Aioros-Live"] = connection;
+  const c = connection;
+  if (c) h["X-Aioros-Live"] = c;
   try {
     const x = await fetch(location.href, {
       method: "POST",
@@ -538,7 +544,9 @@ async function send(form, data) {
       v: x.headers.get("X-Aioros-View"),
       s: x.headers.get("X-Aioros-Slot"),
       k: x.headers.get("X-Aioros-Slots"),
-      kept: x.headers.get("X-Aioros-Live-Kept") === "1",
+      kept: x.headers.has("X-Aioros-Live-Kept"),
+      at: +x.headers.get("X-Aioros-Live-Kept"),
+      c,
       fault: x.headers.has("X-Aioros-Fault"),
       text: await x.text()
     };
@@ -569,6 +577,10 @@ async function applyAnswer(r) {
     leaving = !r.ok;
     location.href = r.to;
     return;
+  }
+  if (r.kept && r.c === connection) {
+    if (pushes > r.at) return;
+    answeredPushes = r.at;
   }
   if (r.s !== null) {
     const o = slotsMeta(),

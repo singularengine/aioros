@@ -1846,7 +1846,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a live page streamed to two connections, each with models of its own
 - **When** a post naming the first connection (`X-Aioros-Live`, as the first stream's opening `event: connection` named it) presses a button whose command changes the page model's title
-- **Then** the command runs on the first connection's model: the first stream pushes the new title, the second pushes nothing, and the answer carries `X-Aioros-Live-Kept`.
+- **Then** the command runs on the first connection's model: the first stream pushes the new title, the second pushes nothing, and the answer carries `X-Aioros-Live-Kept` with the number of pushes the first stream had sent before the post ran (`0`).
 
 *Precedent: Phoenix LiveView's events reaching the socket's own process; Blazor Server's circuit.*
 
@@ -1883,6 +1883,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** a live page open in two Chromium tabs
 - **When** a button is pressed in the first
 - **Then** the first tab shows the change its own stream pushes, its stream left open (no second `/live` request; the page is marked `data-aioros-live` once its stream named it), and the second tab still shows its own state, as each visitor's page keeps its own (React's component state).
+
+### SSR-449: A post's answer older than the pushes shown leaves them
+
+- **Given** a live page in Chromium, its stream open, whose button's first press changes the model's title and later presses change a note no push follows
+- **When** the first press's answer (`X-Aioros-Live-Kept: 0`) is held by the server until the stream has pushed the pressed title and then a newer one, set on the connection's model after the post
+- **Then** the page keeps the newer title once the answer lands, since the answer holds the state before the stream's first push and the script has shown two; a second press, answered when no push followed its post (`X-Aioros-Live-Kept: 2`), shows its note from the answer; and a post on a page without a live stream, its answer held the same way, shows its answer as before.
+
+*Precedent: Blazor Server, whose render batches carry a sequence number and whose client acknowledges a batch older than the one it applied without applying it again (`RenderQueue.processBatch`); Phoenix LiveView, whose replies and diffs travel in order on the socket, an order the answer on its own HTTP response loses and the count of pushes restores.*
 
 ## Planned post
 

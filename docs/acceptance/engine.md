@@ -1863,3 +1863,11 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Then** the failure is reported.
 
 *Precedent: chokidar's `awaitWriteFinish`, which Vite's watcher offers, holds a change until the file stops changing; here no timer is involved: the failure is only reported for the text the file still holds.*
+
+### ENGINE-450: A reloaded page resolves the types of the app's referenced assemblies
+
+- **Given** an app whose page names its view model and its view through `using:` namespaces of the class libraries the app references, one of them a namespace the app's own assembly also defines types in (as its generated sources do)
+- **When** the page's text is reloaded (an edit pushed, or saved)
+- **Then** each `using:` namespace is resolved against the assembly that defines the types the page uses through it, the app's own first, then the assemblies it references, as the build's XAML compiler resolves them, so the page loads and shows; a namespace no referenced assembly defines stays as written.
+
+*Precedent: Avalonia's run-time loader looks a namespace without an assembly up only among the assemblies already loaded when its type system was built (XamlX `SreTypeSystem.FindType(name)`), and one with an assembly through `Type.GetType`, which loads it (`FindType(name, asm)`); the build's XAML compiler resolves `using:` against the project's references.*

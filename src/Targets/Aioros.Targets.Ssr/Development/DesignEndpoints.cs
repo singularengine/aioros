@@ -216,8 +216,23 @@ public static class DesignEndpoints
         }
 
         var page = routed.First(candidate => candidate.Route == match.Template);
-        var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty);
+        var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty) { User = http.User };
         var outcome = await Warmup.CheckAsync(page, request, http.RequestServices, http.RequestServices.GetRequiredService<PageHandler>(), http.RequestAborted);
+        if (DesignUser.Refusal(outcome.Error) is { } refusal)
+        {
+            await WriteAsync(http, StatusCodes.Status200OK, json =>
+            {
+                json.WriteStartObject("refused");
+                json.WriteString("code", refusal);
+                json.WriteString("message", outcome.Error!.Message);
+                json.WriteEndObject();
+                json.WriteStartObject("plan");
+                json.WriteBoolean("reusable", false);
+                json.WriteEndObject();
+            });
+            return;
+        }
+
         var compiled = outcome.Entries.IsDefaultOrEmpty ? null : outcome.Entries[0].Entry.Page;
         await WriteAsync(http, StatusCodes.Status200OK, json =>
         {
@@ -281,6 +296,7 @@ public static class DesignEndpoints
     {
         if (ToolRequests.FromTool(http, http.RequestServices.GetService<SsrOptions>()?.DevelopmentToken))
         {
+            DesignUser.Apply(http);
             return true;
         }
 

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace Aioros.Mcp.Hub;
 
@@ -39,18 +40,27 @@ public sealed record HubFile(Uri Address, string Mcp, string Token)
 /// <summary>A session the hub opened for one agent (<c>session_open</c>): its name, color and token.</summary>
 public sealed record HubSession(HubFile Hub, string Name, string Token)
 {
-    /// <summary>Opens a session under <paramref name="name"/> with the hub's token; none when the hub does not answer.</summary>
-    public static async Task<HubSession?> OpenAsync(HubFile hub, string name, HttpMessageHandler http, CancellationToken cancellationToken)
+    /// <summary>
+    /// Opens a session under <paramref name="name"/> with the hub's token: the session, the hub's refusal when it answers
+    /// with one, or neither when it does not answer.
+    /// </summary>
+    public static async Task<HubOpening> OpenAsync(HubFile hub, string name, HttpMessageHandler http, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hub);
         try
         {
-            var answer = await CallAsync(hub, hub.Token, http, "session_open", name, cancellationToken);
-            return answer?["token"]?.GetValue<string>() is { } token ? new HubSession(hub, answer["name"]?.GetValue<string>() ?? name, token) : null;
+            var result = await CallAsync(hub, hub.Token, http, "session_open", name, cancellationToken);
+            var answer = result.StructuredContent is { } content ? JsonNode.Parse(content.GetRawText()) as JsonObject : null;
+            if (result.IsError == true)
+            {
+                return new HubOpening(null, HubRefusal.Of(answer));
+            }
+
+            return answer?["token"]?.GetValue<string>() is { } token ? new HubOpening(new HubSession(hub, answer["name"]?.GetValue<string>() ?? name, token), null) : HubOpening.None;
         }
         catch (Exception failure) when (failure is HttpRequestException or McpException or IOException or JsonException or InvalidOperationException or TaskCanceledException)
         {
-            return null;
+            return HubOpening.None;
         }
     }
 
@@ -78,12 +88,33 @@ public sealed record HubSession(HubFile Hub, string Name, string Token)
         };
     }
 
-    private static async Task<JsonObject?> CallAsync(HubFile hub, string token, HttpMessageHandler http, string tool, string name, CancellationToken cancellationToken)
+    private static async Task<CallToolResult> CallAsync(HubFile hub, string token, HttpMessageHandler http, string tool, string name, CancellationToken cancellationToken)
     {
         using var client = new HttpClient(http, disposeHandler: false);
         await using var transport = new HttpClientTransport(Transport(hub, token), client, NullLoggerFactory.Instance);
         await using var mcp = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
-        var result = await mcp.CallToolAsync(tool, new Dictionary<string, object?> { ["name"] = name }, cancellationToken: cancellationToken);
-        return result.IsError == true || result.StructuredContent is not { } content ? null : JsonNode.Parse(content.GetRawText()) as JsonObject;
+        return await mcp.CallToolAsync(tool, new Dictionary<string, object?> { ["name"] = name }, cancellationToken: cancellationToken);
+    }
+}
+
+/// <summary>What the hub answered <c>session_open</c>: the session, or its refusal, or neither when no hub answered.</summary>
+public sealed record HubOpening(HubSession? Session, HubRefusal? Refusal)
+{
+    public static HubOpening None { get; } = new(null, null);
+}
+
+/// <summary>The hub's refusal of a session: its code, its message and the rest of what it said (a limit, for example).</summary>
+public sealed record HubRefusal(string Code, string Message, JsonObject Details)
+{
+    public static HubRefusal Of(JsonObject? answer)
+    {
+        var error = answer?["error"] as JsonObject ?? [];
+        var details = new JsonObject();
+        foreach (var (key, value) in error.Where(static field => field.Key is not ("code" or "message")))
+        {
+            details[key] = value?.DeepClone();
+        }
+
+        return new HubRefusal(error["code"]?.GetValue<string>() ?? "refused", error["message"]?.GetValue<string>() ?? "The hub refused the session.", details);
     }
 }

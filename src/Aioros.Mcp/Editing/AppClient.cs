@@ -7,11 +7,14 @@ namespace Aioros.Mcp.Editing;
 
 /// <summary>
 /// Talks to the running app's design endpoints with the development token, starting the preview first when it is not
-/// running, so every tool that needs the app finds it.
+/// running, so every tool that needs the app finds it; with a design user (<c>name; role, role</c>), every request carries
+/// it, so guarded pages are checked and captured as that user.
 /// </summary>
-public sealed class AppClient(IPreview preview, HttpMessageHandler handler, string token)
+public sealed class AppClient(IPreview preview, HttpMessageHandler handler, string token, string? designUser = null)
 {
     public const string TokenHeader = "X-Aioros-Development-Token";
+
+    public const string DesignUserHeader = "X-Aioros-Design-User";
 
     public const string Design = "/_aioros/design";
 
@@ -42,6 +45,10 @@ public sealed class AppClient(IPreview preview, HttpMessageHandler handler, stri
         using var client = new HttpClient(handler, disposeHandler: false) { BaseAddress = address };
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Add(TokenHeader, token);
+        if (designUser is { Length: > 0 })
+        {
+            request.Headers.Add(DesignUserHeader, designUser);
+        }
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);

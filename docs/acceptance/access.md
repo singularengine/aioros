@@ -49,3 +49,11 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 - **Then** an anonymous visitor gets `401` and a signed-in visitor the rules refuse `403` (the codes `/_data` answers, never the scheme's redirect, since the script fetches it), and the owner gets the template with `Cache-Control: private, max-age=31536000, immutable`; the public page's template, and a template a public page shares with a protected one, is answered to anyone with `public, max-age=31536000, immutable`, as before.
 
 *Precedent: `/_data`, which checks the page's access rules itself; Next.js, whose route's RSC payload passes the same middleware as its page.*
+
+### ACCESS-07: The not-found page keeps its layouts' access rules
+
+- **Given** a not-found page whose layouts carry access rules (signed in, role `owner`), with a layout loader that records each run
+- **When** an unknown URL is requested by an anonymous visitor, a signed-in visitor the rules refuse, and the owner
+- **Then** the anonymous visitor gets the challenge and the refused one is forbidden, as on a known page behind the same layouts, and the layout's loader never runs for either; the owner gets the not-found page with `404`.
+
+*Precedent: Next.js, whose `not-found` renders inside its layouts after the middleware and the layout's own checks; known pages here, mapped with `RequireAuthorization`.*

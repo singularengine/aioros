@@ -158,6 +158,23 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **When** `aioros mcp` starts
 - **Then** when `AIOROS_HUB` names a command that starts a hub, it runs that command in the folder and bridges once the hub's file names a hub that answers; without one, or when the started hub never answers before the command exits, it serves the tools itself.
 
+### MCP-23: Guarded pages are checked and rendered as the design user
+
+- **Given** an app whose `/admin` page refuses a request without a signed-in user
+- **When** `aioros mcp` runs without a design user, and then with `--user ada --roles admin,editor`, and the agent calls `check_xaml { route: "/admin" }` and `render_route { path: "/admin" }`
+- **Then**
+  - without a design user, both refuse with `sign-in-required` (or `forbidden`), the message naming `--user` and `--roles`; neither says the page does not parse;
+  - with one, every request to the app's design endpoints and its capture carries `X-Aioros-Design-User: ada; admin, editor` (DESIGN-13), so the plan is checked and the frame rendered.
+
+### MCP-22: A hub that refuses the session is reported, never bypassed
+
+- **Given** `.aioros/hub.json` naming a hub that answers `session_open` with a refusal (`session-limit`, for example)
+- **When** `aioros mcp --name fourth` starts and an agent lists and calls its tools
+- **Then**
+  - it does not serve the tools alone and does not start another hub;
+  - its only tool is `hub_refused`, which answers the hub's refusal as an error with the hub's code, message and details;
+  - it writes the hub's code and message to standard error.
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`

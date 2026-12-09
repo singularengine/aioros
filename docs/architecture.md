@@ -182,7 +182,7 @@ Aioros runs on ASP.NET Core and uses its authentication, authorization and Data 
 - **Links are limited to safe schemes.** A bound address can be relative, `http`, `https`, `mailto` or `tel`.
 - **Values are escaped** by every slot of a plan.
 - **Posted state is sealed**, and a posted button must be one the page wrote.
-- **Design endpoints answer only their tool.** `/_aioros/design/*`, the capture and the `X-Aioros-Design` header (theme, culture) are honoured only in development, from the loopback address, with the development token the tool started the app with.
+- **Design endpoints answer only their tool.** `/_aioros/design/*`, the capture and the `X-Aioros-Design` header (theme, culture) are honoured only in development, from the loopback address, with the development token the tool started the app with. So is `X-Aioros-Design-User` (`aioros mcp --user --roles`), the signed-in user a tool checks and captures a guarded page as: it stands for the developer at their own machine, as Next.js draft mode does, and never reaches a request from anywhere else. When the repository's hub refuses an agent's session, `aioros mcp` serves only that refusal: an agent never edits outside the hub that coordinates the others.
 - **Private answers are not cached.** A page is cached only when every loader declares it public and it has no access rules.
 
 To report a vulnerability, see the [security policy](../SECURITY.md).

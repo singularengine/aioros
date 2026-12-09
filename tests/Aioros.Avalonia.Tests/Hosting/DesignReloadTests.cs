@@ -95,4 +95,27 @@ public sealed class DesignReloadTests(EngineFixture fixture)
             folder.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-450")]
+    public async Task AReloadedPageResolvesTheTypesOfTheAppsReferencedAssembliesAsync()
+    {
+        const string Source = "Pages/Referenced/Page.axaml";
+        const string Xaml = """
+            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         xmlns:h="using:Aioros.Avalonia.Hosting"
+                         x:DataType="h:XamlSources">
+              <StackPanel>
+                <TextBlock Text="referenced types load" />
+              </StackPanel>
+            </UserControl>
+            """;
+
+        var failure = await fixture.Engine.ReloadAsync(Source, Xaml, TestContext.Current.CancellationToken);
+        Assert.Null(failure);
+        var page = await fixture.RenderAsync(EngineFixture.Page("Referenced"), "light");
+
+        Assert.Contains("referenced types load", EngineFixture.Body(page), StringComparison.Ordinal);
+    }
 }
+

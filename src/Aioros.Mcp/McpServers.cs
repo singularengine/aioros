@@ -21,11 +21,14 @@ public static class McpServers
         When a coordinating hub answers for this repository, claim a file before editing it with other tools.
         """;
 
-    /// <summary>Registers the tools working on <paramref name="app"/>, its preview, and the client of its design endpoints with the development token.</summary>
-    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token)
+    /// <summary>
+    /// Registers the tools working on <paramref name="app"/>, its preview, and the client of its design endpoints with the
+    /// development token, and the user guarded pages are checked and rendered as (<c>name; role, role</c>), if any.
+    /// </summary>
+    public static IServiceCollection AddAiorosTools(IServiceCollection services, McpApp app, IPreview preview, HttpMessageHandler http, string token, string? designUser = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token))
+        services.AddSingleton(app).AddSingleton(preview).AddSingleton(new AppClient(preview, http, token, designUser))
             .AddSingleton<DraftBook>().AddSingleton<PreviewPath>().AddSingleton<Designer>();
         services.AddMcpServer(options =>
         {

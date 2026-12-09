@@ -84,11 +84,19 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
             "outside-project" => Answers.Refused("outside-project", $"'{subject}' is outside the app's folder."),
             "unknown-source" => Answers.Refused("unknown-source", $"'{subject}' does not exist."),
             "unknown-route" => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
+            "sign-in-required" or "forbidden" => SignIn(answer.Code, subject),
             _ when answer.Status is >= 200 and < 300 && answer.Json is not null => null,
             _ when answer.Status == 404 => Answers.Refused("unknown-route", $"No page answers '{subject}'."),
             _ => Answers.Refused("app-error", $"The app answered {answer.Status} for '{subject}'."),
         };
     }
+
+    /// <summary>A page whose loader refused the tool's user: why, and how to check and render it as a user its rules accept.</summary>
+    public static CallToolResult SignIn(string code, string subject) => Answers.Refused(
+        code,
+        code == "forbidden"
+            ? $"'{subject}' refuses the design user. Restart aioros mcp with --user and --roles its access rules accept to check and render it."
+            : $"'{subject}' needs a signed-in user. Restart aioros mcp with --user and --roles its access rules accept to check and render it as that user.");
 
     public static CallToolResult NotRunning(AppAnswer answer)
     {

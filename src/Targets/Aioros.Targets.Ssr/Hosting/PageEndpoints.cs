@@ -48,7 +48,11 @@ public static class PageEndpoints
         MapTemplates(endpoints, applied);
         if (notFound)
         {
-            endpoints.MapFallback((HttpContext http) => Handler(http).NotFoundAsync(http));
+            var fallback = endpoints.MapFallback((HttpContext http) => Handler(http).NotFoundAsync(http));
+            if (endpoints.ServiceProvider.GetService<SsrOptions>()?.NotFound is { } page)
+            {
+                Protect(fallback, page);
+            }
         }
 
         endpoints.MapGet("/theme/{name}", (HttpContext http, string name) => ThemeSwitch.Switch(http, name));

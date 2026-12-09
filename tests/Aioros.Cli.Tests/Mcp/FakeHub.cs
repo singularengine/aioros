@@ -17,6 +17,9 @@ internal sealed class FakeHub : IAsyncDisposable
 
     public const string SessionToken = "session-token";
 
+    /// <summary>The name whose <c>session_open</c> the hub refuses, as a hub at its session limit does.</summary>
+    public const string Refused = "fourth";
+
     private FakeHub(WebApplication server) => Server = server;
 
     public WebApplication Server { get; }
@@ -63,7 +66,9 @@ internal sealed class FakeHub : IAsyncDisposable
     {
         [McpServerTool(Name = "session_open")]
         [Description("Opens a session.")]
-        public static CallToolResult SessionOpen(string name) => Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = SessionToken });
+        public static CallToolResult SessionOpen(string name) => name == Refused
+            ? Aioros.Mcp.Tools.Answers.Refused("session-limit", "The free edition allows three sessions.", new JsonObject { ["limit"] = 3 })
+            : Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = SessionToken });
 
         [McpServerTool(Name = "session_close")]
         [Description("Closes a session.")]

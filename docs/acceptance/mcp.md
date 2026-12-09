@@ -4,7 +4,7 @@
 
 Every tool answers structured content; a refusal is a result with `isError: true` and `{ "error": { "code", "message", … } }`. A **source** is a path relative to the app's project folder, with forward slashes.
 
-22 criteria. Each has an identifier and exactly one test.
+24 criteria. Each has an identifier and exactly one test.
 
 ## The server
 

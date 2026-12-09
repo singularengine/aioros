@@ -22,6 +22,9 @@ internal static class SourcePositions
         }
     }
 
+    /// <summary>The element's own place in the app's XAML, never a parent's: none for a part of a library's template.</summary>
+    public static SourcePosition? Own(AvaloniaObject element) => Position(element);
+
     private static SourcePosition? Position(AvaloniaObject element) =>
         XamlSourceInfo.GetXamlSourceInfo(element) is { SourceUri: { } uri } info && Source(uri) is { } source
             ? new SourcePosition(source, info.LineNumber, info.LinePosition)

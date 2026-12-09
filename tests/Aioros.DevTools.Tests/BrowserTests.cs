@@ -211,6 +211,53 @@ public sealed class BrowserTests
         Assert.Equal(DevToolsException.TargetGone, later.Code);
     }
 
+    [Fact]
+    [Trait("AC", "DEVTOOLS-15")]
+    public async Task ATargetsLayoutTreeGivesEveryElementsBoxAndItsPlaceInTheXamlAsync()
+    {
+        const string Placed = """
+            <!doctype html><html><head><style>
+            body { margin: 0 }
+            #card { position: absolute; left: 10px; top: 20px; width: 100px; height: 50px }
+            #card::before { content: "•" }
+            #note { position: absolute; left: 30px; top: 200px; width: 40px; height: 40px; margin: 0; border: 5px solid red }
+            </style></head><body><div id="card" data-aioros-src="Pages/Page.axaml(3,6)"><span>text</span></div><p id="note" data-aioros-src="Pages/Page.axaml(4,6)"></p><i style="display: none"></i></body></html>
+            """;
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Placed });
+        await using var chromium = await Browsers.LaunchAsync();
+        var target = await chromium.Browser.CreateTargetAsync(await chromium.Browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+
+        var tree = await target.Page.LayoutAsync(Browsers.Cancel);
+
+        Assert.Equal(["html", "head", "style", "body", "div", "span", "p", "i"], tree.Select(static node => node.Name));
+        Assert.Equal([-1, 0, 1, 0, 3, 4, 3, 3], tree.Select(static node => node.Parent));
+        Assert.Equal(400, tree[0].Box?.Width);
+        Assert.Equal(new LayoutBox(10, 20, 100, 50), tree[4].Box);
+        Assert.Equal(new LayoutBox(30, 200, 50, 50), tree[6].Box);
+        Assert.NotNull(tree[5].Box);
+        Assert.Null(tree[1].Box);
+        Assert.Null(tree[7].Box);
+        Assert.Equal([null, null, null, null, "Pages/Page.axaml(3,6)", null, "Pages/Page.axaml(4,6)", null], tree.Select(static node => node.Source));
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-16")]
+    public async Task ATargetWhoseContextWasClosedHasNoLayoutTreeAsync()
+    {
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var first = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+        var second = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+
+        await browser.DisposeContextAsync(first.Context, Browsers.Cancel);
+        var refused = await Assert.ThrowsAsync<DevToolsException>(() => first.Page.LayoutAsync(Browsers.Cancel));
+        var still = await second.Page.LayoutAsync(Browsers.Cancel);
+
+        Assert.Equal(DevToolsException.TargetGone, refused.Code);
+        Assert.Contains(still, static node => node.Name == "p");
+    }
+
     private sealed class Streaming(Frames frames, TaskCompletionSource two) : IScreencastSink
     {
         public void Frame(ReadOnlySpan<byte> jpeg, ScreencastMetadata metadata)

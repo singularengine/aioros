@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using Aioros.DevTools.Protocol;
@@ -151,6 +152,17 @@ public sealed class DevToolsPage : IAsyncDisposable
         var answer = await SendAsync("Page.captureScreenshot", json => json.WriteString("format"u8, "png"), cancellationToken);
         return answer.GetProperty("data").GetBytesFromBase64();
     }
+
+    /// <summary>
+    /// The page's layout tree: every element of its main document in document order, with its box and its place in the
+    /// XAML (<see cref="LayoutNode"/>), from <c>DOMSnapshot.captureSnapshot</c>.
+    /// </summary>
+    public async Task<ImmutableArray<LayoutNode>> LayoutAsync(CancellationToken cancellationToken) =>
+        LayoutTrees.Read(await SendAsync("DOMSnapshot.captureSnapshot", static json =>
+        {
+            json.WriteStartArray("computedStyles"u8);
+            json.WriteEndArray();
+        }, cancellationToken));
 
     /// <summary>Starts streaming frames to <paramref name="sink"/> at <paramref name="options"/>'s size, live.</summary>
     public async Task StartScreencastAsync(ScreencastOptions options, IScreencastSink sink, CancellationToken cancellationToken)

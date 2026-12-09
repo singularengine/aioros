@@ -1,10 +1,10 @@
 # DevTools client
 
-`Aioros.DevTools`: a small client of the Chrome DevTools protocol over .NET's `ClientWebSocket`, for tools that show an app's pages in a headless Chromium, stream their frames, take exact captures and send them input. A **target** is one page in its own browser context; a **page connection** is either a session of the browser's connection (`Target.attachToTarget` with `flatten`) or the target's own endpoint (`ws://…/devtools/page/<id>`), so another process can attach to a target directly. Failures are `DevToolsException`s with a code.
+`Aioros.DevTools`: a small client of the Chrome DevTools protocol over .NET's `ClientWebSocket`, for tools that show an app's pages in a headless Chromium, stream their frames, take exact captures, read their layout trees and send them input. A **target** is one page in its own browser context; a **page connection** is either a session of the browser's connection (`Target.attachToTarget` with `flatten`) or the target's own endpoint (`ws://…/devtools/page/<id>`), so another process can attach to a target directly. Failures are `DevToolsException`s with a code.
 
-The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.captureScreenshot`](https://chromedevtools.github.io/devtools-protocol/tot/Page/), [`Target.createBrowserContext`, `Target.createTarget`](https://chromedevtools.github.io/devtools-protocol/tot/Target/), [`Input.dispatch*`](https://chromedevtools.github.io/devtools-protocol/tot/Input/)). Frames are acknowledged after the consumer took them, as Playwright's `CRPage._onScreencastFrame` does, and a session's pending commands fail when the session detaches or the connection closes, as Puppeteer's `CdpCDPSession.onClosed` does.
+The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.captureScreenshot`](https://chromedevtools.github.io/devtools-protocol/tot/Page/), [`Target.createBrowserContext`, `Target.createTarget`](https://chromedevtools.github.io/devtools-protocol/tot/Target/), [`Input.dispatch*`](https://chromedevtools.github.io/devtools-protocol/tot/Input/), [`DOMSnapshot.captureSnapshot`](https://chromedevtools.github.io/devtools-protocol/tot/DOMSnapshot/)). Frames are acknowledged after the consumer took them, as Playwright's `CRPage._onScreencastFrame` does, and a session's pending commands fail when the session detaches or the connection closes, as Puppeteer's `CdpCDPSession.onClosed` does.
 
-14 criteria. Each has an identifier and exactly one test.
+16 criteria. Each has an identifier and exactly one test.
 
 ## The browser
 
@@ -85,6 +85,18 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 - **When** the tool clicks the text box, inserts `héllo`, presses Enter, scrolls the list by 120 pixels and taps the touch area
 - **Then** the page recorded `mousedown`, `mouseup` and `click` on the text box at the given point, the box's value `héllo`, a `keydown` of `Enter`, the list scrolled to 120, and `touchstart` and `touchend` on the touch area.
 
+## Layout trees
+
+### DEVTOOLS-15: A target's layout tree gives every element's box and its place in the XAML
+
+- **Given** a target showing a page whose elements sit at known places, two of them marked `data-aioros-src`, one hidden with `display: none`, and one with a `::before` pseudo-element
+- **When** the tool asks for the page's layout tree (`DOMSnapshot.captureSnapshot` of the main document)
+- **Then**
+  - every element of the document is listed once, in document order, with its tag name in lower case and the index of its parent element (`-1` for `html`), while text and pseudo-elements are not listed;
+  - each laid-out element has its border box in CSS pixels, at its known place;
+  - the element hidden with `display: none` is listed with no box;
+  - the two marked elements carry their `data-aioros-src` value as their source, and every other element none, so a page answered outside a design session gives a tree without sources.
+
 ## Refusals
 
 ### DEVTOOLS-11: A target that is gone refuses its commands
@@ -110,3 +122,9 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 - **Given** a page connection with a screencast running
 - **When** a command answers a protocol error, and the consumer throws on a frame
 - **Then** the command fails with `protocol-error` and Chromium's message; the frame the consumer threw on is still acknowledged, and the next frame is delivered.
+
+### DEVTOOLS-16: A target whose context was closed has no layout tree
+
+- **Given** two targets, each in its own browser context
+- **When** the first target's context is disposed and its layout tree is then asked for
+- **Then** it fails with `target-gone` at once, and the second target still answers its layout tree.

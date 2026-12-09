@@ -1,8 +1,8 @@
 # Design endpoints
 
-What the app answers in development to the tool that started it (`aioros mcp`, or any tool holding the development token): showing a source's text without saving it, showing the file again, the routes, a page's plan checked, the pages the engine answers, and design requests that fix a theme and a culture. Every endpoint answers only a request from the loopback address with the token (`ToolRequests`), as `/_aioros/capture` and `/_aioros/dev/build` do.
+What the app answers in development to the tool that started it (`aioros mcp`, or any tool holding the development token): showing a source's text without saving it, showing the file again, the routes, a page's plan checked, the pages the engine answers, and design requests that fix a theme and a culture and mark each element's place in the XAML. Every endpoint answers only a request from the loopback address with the token (`ToolRequests`), as `/_aioros/capture` and `/_aioros/dev/build` do.
 
-12 criteria. Each has an identifier and exactly one test.
+15 criteria. Each has an identifier and exactly one test.
 
 ## Showing a source
 
@@ -83,6 +83,23 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
 - **Given** an app in development that localizes into `en` and `fr`, with a development token
 - **When** a request carries `X-Aioros-Design: token=<token>; culture=fr` from loopback
 - **Then** the page is answered in `fr`, whatever its `Accept-Language`; a culture the app does not support falls back as any request's would, and the header is ignored without the right token.
+
+### DESIGN-20: A design request is answered by the engine's design render
+
+- **Given** an app in development with a development token, whose page's plan is kept and whose page cache keeps the page
+- **When** a request carries `X-Aioros-Design: token=<token>` from loopback
+- **Then**
+  - the page is answered by the engine's design render (`IPageEngine.DesignAsync`), never from the kept plan or the page cache, and the answer is not kept;
+  - a request without the header, with a wrong token, or to an app outside development is answered from the kept plan, and the design render is never asked for.
+
+### DESIGN-21: The design render marks each element's place in the XAML
+
+- **Given** a page whose XAML holds a border with a text, a button, a text box and two lists of strings
+- **When** the engine renders it for a design request
+- **Then**
+  - for each control that has its own position in the app's XAML, the first element opened while it is written, its outermost, carries `data-aioros-src="<file>(<line>,<column>)"`, that position as `SourcePosition` writes it (the format `CompiledPage.FailureAt` and `xaml_push`'s problems use), even when a part of its template opens it (a list's items presenter);
+  - no other element carries that position, and the elements of controls without a position of their own (the items a list generates) carry none;
+  - the page's plan and its answer outside a design session carry no `data-aioros-src`, and the design render with its `data-aioros-src` attributes removed is byte for byte the answer outside a design session.
 
 ## Sources fed by a tool
 

@@ -8,10 +8,10 @@ namespace Aioros.Mcp.Editing;
 
 /// <summary>
 /// Shows drafts in the running app: pushes a source's text to <c>/_aioros/design/xaml</c>, keeps it in the
-/// <see cref="DraftBook"/>, and answers its version, error, time and frame, as one target (<c>web</c>) answers: the browser's
-/// capture of the preview's path when a browser is found, the engine's otherwise.
+/// <see cref="DraftBook"/>, and answers its version, error, time and frame per target: <c>web</c>, the browser's capture of
+/// the preview's path when a browser is found, the engine's otherwise; and <c>native</c> while the app's native renderer runs.
 /// </summary>
-public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, PreviewPath path, IWebFrames browser)
+public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, PreviewPath path, IWebFrames browser, INativePreview? native = null)
 {
     public const string NoFrames = "none";
 
@@ -49,13 +49,13 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
 
         var error = Error(answer.Json!["error"]);
         var draft = drafts.Pushed(source, fileText, xaml, error);
-        return await ShownAsync(source, draft.Shown, answer.Json, Stopwatch.GetElapsedTime(started), frames, more, cancellationToken);
+        return await ShownAsync(source, xaml, draft.Shown, answer.Json, Stopwatch.GetElapsedTime(started), frames, more, cancellationToken);
     }
 
     public async Task<CallToolResult> RevertAsync(string source, string frames, CancellationToken cancellationToken)
     {
         source = Sources.Normalize(source);
-        var (_, refusal) = Locate(source);
+        var (file, refusal) = Locate(source);
         if (refusal is not null)
         {
             return refusal;
@@ -68,7 +68,8 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
 
         var started = Stopwatch.GetTimestamp();
         var answer = await client.PostAsync(AppClient.Design + "/revert", new JsonObject { ["source"] = source }, cancellationToken);
-        return Refusal(answer, source) ?? await ShownAsync(source, 0, answer.Json!, Stopwatch.GetElapsedTime(started), frames, null, cancellationToken);
+        var saved = File.Exists(file) ? await File.ReadAllTextAsync(file, cancellationToken) : string.Empty;
+        return Refusal(answer, source) ?? await ShownAsync(source, saved, 0, answer.Json!, Stopwatch.GetElapsedTime(started), frames, null, cancellationToken);
     }
 
     /// <summary>The refusal an answer of the app makes: not running, or its code.</summary>
@@ -125,12 +126,13 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
         return (frame is { Status: 200, Bytes: { Length: > 0 } png } ? png : null, "engine");
     }
 
-    private async Task<CallToolResult> ShownAsync(string source, int version, JsonObject shown, TimeSpan took, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
+    private async Task<CallToolResult> ShownAsync(string source, string xaml, int version, JsonObject shown, TimeSpan took, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
     {
         var applied = shown["applied"]?.GetValue<bool>() ?? false;
         var web = new JsonObject { ["shown"] = applied, ["tookMs"] = Math.Round(took.TotalMilliseconds, 1) };
         var images = new List<ContentBlock>();
-        if (!string.Equals(frames, NoFrames, StringComparison.OrdinalIgnoreCase))
+        var framed = !string.Equals(frames, NoFrames, StringComparison.OrdinalIgnoreCase);
+        if (framed)
         {
             var (png, by) = await FrameAsync(cancellationToken);
             if (png is { Length: > 0 })
@@ -141,6 +143,12 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
             }
         }
 
+        var targets = new JsonObject { ["web"] = web };
+        if (native is { Running: true })
+        {
+            targets["native"] = await NativeAsync(source, xaml, framed, images, cancellationToken);
+        }
+
         var answer = new JsonObject
         {
             ["source"] = source,
@@ -148,9 +156,28 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
             ["applied"] = applied,
             ["error"] = shown["error"]?.DeepClone(),
             ["restyled"] = shown["restyled"]?.GetValue<bool>() ?? false,
-            ["targets"] = new JsonObject { ["web"] = web },
+            ["targets"] = targets,
         };
         return Answers.Ok(more?.Invoke(answer) ?? answer, images);
+    }
+
+    private async Task<JsonObject> NativeAsync(string source, string xaml, bool framed, List<ContentBlock> images, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var shown = await native!.ShowAsync(source, xaml, path.Current, framed, cancellationToken);
+        var target = new JsonObject { ["shown"] = shown.Error is null, ["tookMs"] = Math.Round(Stopwatch.GetElapsedTime(started).TotalMilliseconds, 1) };
+        if (shown.Error is not null)
+        {
+            target["error"] = Json(shown.Error);
+        }
+
+        if (shown.Png is { Length: > 0 } png)
+        {
+            images.Add(Answers.Png(png));
+            target["imageIndex"] = images.Count;
+        }
+
+        return target;
     }
 }
 

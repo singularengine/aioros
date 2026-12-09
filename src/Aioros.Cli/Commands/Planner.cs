@@ -96,7 +96,7 @@ public static class Planner
 
             """,
         "mcp" => """
-            aioros mcp [--name <name>] [--user <name>] [--roles <role,role>]
+            aioros mcp [--name <name>] [--user <name>] [--roles <role,role>] [--native]
 
             Serves the MCP tools agents build the app's interface with, over stdio: edits are shown in the
             running app in memory and written only when committed. When .aioros/hub.json names a hub that
@@ -106,6 +106,8 @@ public static class Planner
               --name <name>          The name of the agent's session in the hub (the folder's name by default)
               --user <name>          The user guarded pages are checked and rendered as, in development only
               --roles <role,role>    That user's roles
+              --native               Also runs the app's desktop renderer, headless, and answers each push's
+                                     native frame beside the web one
 
             """,
         "init-agents" => """

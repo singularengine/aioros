@@ -24,8 +24,14 @@ public static class McpCommand
         var name = Option(args, "--name") ?? Path.GetFileName(Path.GetFullPath(folder));
         var designUser = DesignUser(Option(args, "--user"), Option(args, "--roles"));
         await using var preview = new WatchPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error);
+        await using var native = args.Contains("--native") ? new RendererPreview(app, PreviewLaunch.Development(DotnetHost.Path, token), Console.Error) : null;
+        if (native is not null)
+        {
+            _ = native.StartAsync(CancellationToken.None).AsTask();
+        }
+
         using var http = new SocketsHttpHandler();
-        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser), Console.Error);
+        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser, native: native), Console.Error);
         await using var input = Console.OpenStandardInput();
         await using var output = Console.OpenStandardOutput();
         await McpServe.RunAsync(host, input, output, CancellationToken.None);

@@ -63,8 +63,8 @@ internal sealed class DesignedApp : IAsyncDisposable
 
     public HttpMessageHandler Handler => Server.GetTestServer().CreateHandler();
 
-    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, IWebFrames? browser = null, string? user = null) =>
-        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, user, browser ?? NoBrowser.Instance);
+    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> Tools(IPreview? preview = null, IWebFrames? browser = null, string? user = null, INativePreview? native = null) =>
+        services => McpServers.AddAiorosTools(services, App, preview ?? Preview, Handler, Token, user, browser ?? NoBrowser.Instance, native);
 
     public string PathOf(string source) => Path.Combine(Folder.FullName, "Shop", source);
 

@@ -35,6 +35,9 @@ public sealed record PlannedState(int Index, SlotSpec Field, object? Scope)
 
     /// <summary>The key of the list item the state stands in, which its name carries.</summary>
     public UInt128? ItemKey { get; init; }
+
+    /// <summary>Whether it is an overlay's open state, posted as <c>_m{n}</c> (<see cref="StateNode.Modal"/>).</summary>
+    public bool Modal { get; init; }
 }
 
 public sealed record PlannedField(int Id, SlotSpec? Field, object? Scope)
@@ -124,7 +127,7 @@ public sealed class FieldLog
 
     private readonly List<PlannedState> _states = [];
 
-    public void State(int index, SlotSpec field, object? scope, UInt128? itemKey = null) => _states.Add(new PlannedState(index, field, scope) { Outer = OuterScopes.Current, ItemKey = itemKey });
+    public void State(int index, SlotSpec field, object? scope, UInt128? itemKey = null, bool modal = false) => _states.Add(new PlannedState(index, field, scope) { Outer = OuterScopes.Current, ItemKey = itemKey, Modal = modal });
 
     private readonly Dictionary<ViewTarget, string> _shapes = [];
 

@@ -179,7 +179,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     }
 
     /// <summary>Records a travelling state's index, its binding and its scope for a post to restore (<see cref="StateNode"/>).</summary>
-    public readonly void RecordState(int index, SlotSpec field, object? scope) => fields?.State(index, field, scope, ItemKey);
+    public readonly void RecordState(int index, SlotSpec field, object? scope, bool modal = false) => fields?.State(index, field, scope, ItemKey, modal);
 
     /// <summary>Starts a bound list, whose items count in the region's shape when they write a field or a button.</summary>
     public ListMark EnterList()

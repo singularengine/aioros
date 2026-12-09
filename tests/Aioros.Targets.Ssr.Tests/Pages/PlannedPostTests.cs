@@ -33,7 +33,7 @@ public sealed class PlannedPostTests
         var (site, model) = await OpenAsync(Stated, unrecorded, owns: true);
         var unbindable = new OrderedFields { Binds = false };
         var (other, otherModel) = await OpenAsync(Stated, unbindable, owns: true);
-        var browsers = Stated with { Body = [.. Stated.Body, new StateNode(1, new SlotSpec("browser", null, "False"))] };
+        var browsers = Stated with { Body = [.. Stated.Body, new StateNode(1, new SlotSpec("browser", null, "False")) { Modal = true }] };
         var (opened, openedModel) = await OpenAsync(browsers, new OrderedFields(), owns: true);
         var (closed, closedModel) = await OpenAsync(browsers, new OrderedFields(), owns: true);
 
@@ -228,6 +228,31 @@ public sealed class PlannedPostTests
         Assert.Equal(409, otherItem.Status);
         Assert.Equal(409, otherName.Status);
         Assert.NotEqual(409, own.Status);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-449")]
+    public async Task APostedStateIsRestoredOnlyUnderItsOwnKindOfNameAsync()
+    {
+        var plan = new RenderPlan([], [new LiteralNode("<input type=\"hidden\" name=\"_s0\" value=\""), new StateValueNode("_s0", [new ValueNode(static scope => ((Model)scope!).Title)]), new LiteralNode("\"><input type=\"hidden\" name=\"_m1\" value=\"Shut\">"), new StateNode(0, new SlotSpec("state", "Title", "string")), new StateNode(1, new SlotSpec("state", "Title", "string")) { Modal = true }, new IdNode { Field = new SlotSpec("text") }], []);
+        var seal = new Aioros.Targets.Ssr.Hosting.DataProtectionStateSeal(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        using var sealing = StateSeals.Use(seal);
+        var answered = new List<(int Status, bool Engine, string Bound)>();
+        var page = Site.Http();
+        var (written, _) = await OpenAsync(plan, new OrderedFields(), owns: true);
+        await written.Handler.GetAsync(page, Site.Page(() => new Model("Kept")));
+        var token = Uri.EscapeDataString(System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(Site.Body(page), "name=\"_s0\" value=\"([^\"]+)\"").Groups[1].Value));
+        foreach (var form in new[] { "_m0=Forged&f0=Ada", "_s1=" + Uri.EscapeDataString(seal.Seal("_s1 Forged")) + "&f0=Ada", "_s0=" + token + "&_m1=Open&f0=Ada" })
+        {
+            var fields = new OrderedFields();
+            var (site, model) = await OpenAsync(plan, fields, owns: true);
+            var status = await PostAsync(site, model, form);
+            answered.Add((status, site.Engine.Posted is not null, string.Join(", ", fields.Bound)));
+        }
+
+        Assert.Equal((200, true, ""), answered[0]);
+        Assert.Equal((200, true, ""), answered[1]);
+        Assert.Equal((200, false, "state Kept, state Open, text Ada over Open"), answered[2]);
     }
 
     [Fact]

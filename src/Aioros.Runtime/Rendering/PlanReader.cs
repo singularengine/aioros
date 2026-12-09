@@ -24,7 +24,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "id" => Id(element),
         "style" => new PageStyleNode(element.GetProperty("k").GetString()!, element.GetProperty("c").GetString()!),
         "state-value" => new StateValueNode(element.GetProperty("n").GetString()!, Nodes(element.GetProperty("b"))),
-        "state" => new StateNode(element.GetProperty("i").GetInt32(), Spec(element, "fd")!),
+        "state" => new StateNode(element.GetProperty("i").GetInt32(), Spec(element, "fd")!) { Modal = element.TryGetProperty("m", out _) },
         "same-id" => new SameIdNode(element.TryGetProperty("k", out var same) ? same.GetString() : null),
         "pop" => new PopoverNode(element.GetProperty("k").GetString()!, element.GetProperty("r").GetBoolean()),
         "shape" or "item-key" => ListMark(element.GetProperty("t").GetString()),

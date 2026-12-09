@@ -316,13 +316,17 @@ public sealed record IdNode : IPlanNode
 }
 
 /// <summary>
-/// Records a control's travelling state written in its hidden input <c>_s{n}</c> (<c>a:Web.State</c>): its index, the
-/// model path its property is bound to two way, and its scope, so a planned post restores the posted state into the model
-/// before it binds the post's fields, as the engine restores it into the control. It writes nothing.
+/// Records a control's travelling state written in its hidden input <c>_s{n}</c> (<c>a:Web.State</c>), or an overlay's
+/// open state written as <c>_m{n}</c> (<see cref="Modal"/>): its index, the model path its property is bound to two way,
+/// and its scope, so a planned post restores the posted state into the model before it binds the post's fields, as the
+/// engine restores it into the control. It writes nothing.
 /// </summary>
 public sealed record StateNode(int Index, SlotSpec Field) : IPlanNode
 {
-    public void Write(ref HtmlOutput output, RenderScope scope) => output.RecordState(Index, Field, scope.Current);
+    /// <summary>Whether the state is an overlay's open state, posted as <c>_m{n}</c> and not sealed, rather than a library's <c>_s{n}</c>.</summary>
+    public bool Modal { get; init; }
+
+    public void Write(ref HtmlOutput output, RenderScope scope) => output.RecordState(Index, Field, scope.Current, Modal);
 }
 
 /// <summary>

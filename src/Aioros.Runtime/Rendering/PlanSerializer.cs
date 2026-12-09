@@ -225,6 +225,11 @@ public static class PlanSerializer
         writer.WriteString("t", "state");
         writer.WriteNumber("i", state.Index);
         Spec(writer, "fd", state.Field);
+        if (state.Modal)
+        {
+            writer.WriteBoolean("m", true);
+        }
+
         return null;
     }
 

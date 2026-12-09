@@ -138,7 +138,7 @@ internal static class ControlStates
     {
         if (plan.PathOf(control, property) is { } path && Plans.LocalBindings.Of(control, property) is { } binding && Plans.BindingModes.WritesToSource(binding) && TypeName(property.PropertyType) is { } type)
         {
-            plan.Add(new StateNode(index, new SlotSpec("state", path, type)));
+            plan.Add(new StateNode(index, new SlotSpec("state", path, type)) { Modal = control is Control owner && Html.Variants.BrowserModals.Property(owner) == property });
         }
     }
 

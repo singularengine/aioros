@@ -241,6 +241,57 @@ public sealed class ModalScriptTests
         Assert.False(sheetLeft);
     }
 
+    [Fact]
+    [Trait("AC", "SSR-452")]
+    public async Task ABoundDialogPostsItsOwnStateOnlyAsync()
+    {
+        var model = new Editing();
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [
+            new LiteralNode("<dialog id=\"dlg1\" class=\"prompt\" data-aioros-modal=\"_s0\" data-change data-aioros-known open><input type=\"checkbox\" hidden name=\"f0\" checked>"
+                + "<fieldset class=\"mf\"><input id=\"plain\" name=\"f1\"><input id=\"own\" type=\"checkbox\" name=\"f2\" data-change>"
+                + "<button name=\"_btn\" value=\"1|x\" id=\"save\">Save</button><button type=\"button\" id=\"close\" commandfor=\"dlg1\" command=\"close\">Close</button></fieldset></dialog>"
+                + "<input type=\"hidden\" name=\"_s0\" value=\"True\">"),
+        ], []);
+        await using var app = await HostAsync(site, model);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+        var module = page.WaitForResponseAsync(response => response.Url.Contains(ModalScript.Prefix, StringComparison.Ordinal));
+        await page.GotoAsync(Address(app) + "/modal");
+        await module.WaitAsync(TestContext.Current.CancellationToken);
+        await page.EvaluateAsync("u => import(u).then(() => 0)", ModalScript.Path);
+        var posted = new List<string>();
+        page.Request += (_, request) =>
+        {
+            if (request.Method == "POST")
+            {
+                posted.Add(request.PostData!);
+            }
+        };
+        async Task<string> PostAfterAsync(Func<Task> act)
+        {
+            var request = page.WaitForRequestAsync(static request => request.Method == "POST");
+            var answer = page.WaitForResponseAsync(static response => response.Request.Method == "POST");
+            await act();
+            var body = (await request).PostData!;
+            await answer;
+            return body;
+        }
+
+        await page.FillAsync("#plain", "typed");
+        var press = await PostAfterAsync(() => page.ClickAsync("#save"));
+        var tick = await PostAfterAsync(() => page.ClickAsync("#own"));
+        var close = await PostAfterAsync(() => page.ClickAsync("#close"));
+
+        Assert.Equal(3, posted.Count);
+        Assert.Contains("_btn=", press, StringComparison.Ordinal);
+        Assert.DoesNotContain("_chg=", press, StringComparison.Ordinal);
+        Assert.Contains("_chg=2", tick, StringComparison.Ordinal);
+        Assert.Contains("_chg=0", close, StringComparison.Ordinal);
+        Assert.DoesNotContain("f0=on", close, StringComparison.Ordinal);
+    }
+
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
     private static async Task<WebApplication> HostAsync(Site site, Editing model, ImmutableArray<LayoutDefinition> layouts = default)

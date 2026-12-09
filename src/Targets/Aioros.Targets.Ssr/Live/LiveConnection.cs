@@ -37,6 +37,12 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     public LiveSignals Signals { get; } = Watched(loaded, page);
 
+    /// <summary>
+    /// How many events this connection's stream has pushed, which a post's answer carries (<see cref="LiveStates.KeptHeader"/>)
+    /// so the script leaves an answer older than the pushes it has shown, as Blazor Server numbers its render batches.
+    /// </summary>
+    public int Pushes { get; private set; }
+
     /// <summary>Starts following the app's invalidations until <paramref name="cancellationToken"/> is cancelled.</summary>
     public Task FollowAsync(CancellationToken cancellationToken) =>
         http.RequestServices.GetService(typeof(DataVersions)) is DataVersions versions ? Signals.FollowAsync(versions.WatchAsync(cancellationToken)) : Task.CompletedTask;
@@ -125,6 +131,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             Event(message, body, styles);
         }
 
+        Pushes++;
         return true;
     }
 

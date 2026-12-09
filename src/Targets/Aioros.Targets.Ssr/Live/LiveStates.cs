@@ -16,7 +16,10 @@ public sealed class LiveStates
     /// <summary>The header on the script's posts naming the page's live connection.</summary>
     public const string Header = "X-Aioros-Live";
 
-    /// <summary>The header on an answer whose post ran on the connection it named, so the script keeps its stream.</summary>
+    /// <summary>
+    /// The header on an answer whose post ran on the connection it named, so the script keeps its stream: the number of
+    /// events the stream had pushed when the post ran, so the script leaves an answer older than the pushes it has shown.
+    /// </summary>
     public const string KeptHeader = "X-Aioros-Live-Kept";
 
     private ImmutableDictionary<string, Held> _open = ImmutableDictionary.Create<string, Held>(StringComparer.Ordinal);

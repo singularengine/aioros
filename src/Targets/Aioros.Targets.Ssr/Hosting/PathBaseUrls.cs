@@ -9,7 +9,7 @@ namespace Aioros.Targets.Ssr.Hosting;
 /// Writes an app served under a sub-path (<c>app.UsePathBase("/sample")</c>) under it: in the framework's HTML, event
 /// streams and plan templates, every root-absolute URL (<c>href="/about"</c>, <c>action="/save"</c>,
 /// <c>url(/_aioros/fonts/…)</c>, and <c>href=\"/about\"</c> in JSON) gets the request's <c>PathBase</c>, as Next.js's
-/// <c>basePath</c> prefixes its assets and links; a protocol-relative URL (<c>//cdn</c>) is left as it is. Plans stay the
+/// <c>basePath</c> prefixes its assets and links, the base percent-encoded; a protocol-relative URL (<c>//cdn</c>) is left as it is. Plans stay the
 /// same for every base, and an app without one pays nothing.
 /// </summary>
 public static class PathBaseUrls
@@ -23,7 +23,7 @@ public static class PathBaseUrls
         }
 
         var original = http.Response.Body;
-        var urls = new UrlStream(original, Encoding.UTF8.GetBytes(pathBase.Value), http.Response);
+        var urls = new UrlStream(original, Encoding.UTF8.GetBytes(Escaped(pathBase.Value)), http.Response);
         http.Response.Body = urls;
         try
         {
@@ -35,6 +35,12 @@ public static class PathBaseUrls
             http.Response.Body = original;
         }
     });
+
+    /// <summary>
+    /// The base as it is written in a URL: each segment percent-encoded but its unreserved characters, so a base a request
+    /// sets (<c>X-Forwarded-Prefix</c>) never closes the attribute, JSON string or <c>url(…)</c> it is written in.
+    /// </summary>
+    internal static string Escaped(string pathBase) => string.Join('/', pathBase.Split('/').Select(Uri.EscapeDataString));
 
     /// <summary>
     /// Inserts <paramref name="pathBase"/> before the slash of each root-absolute URL in <paramref name="data"/> whose start

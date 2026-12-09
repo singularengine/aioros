@@ -20,6 +20,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - In development, `/_aioros/capture` answers only the tool that started the app: a request from the loopback address with its development token (`X-Aioros-Development-Token`, as `/_aioros/dev/build` already required), and `403` otherwise. It ran a page's loaders without the page's access rules for any caller that could reach the development server. The compatibility bench gives the app a token and sends it.
 
+### Security
+
+- An app served under a sub-path writes the base percent-encoded in front of the URLs it rewrites. A base a request can set (`X-Forwarded-Prefix` through `UseForwardedHeaders` with `ForwardedHeaders.XForwardedPrefix`) was written as it was, so a quote in it could close the attribute and write markup into the page.
+
 ## [0.1.0-preview.7] - 2026-12-06
 
 ### Fixed

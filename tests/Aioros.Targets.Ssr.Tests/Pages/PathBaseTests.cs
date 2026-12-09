@@ -62,4 +62,45 @@ public sealed class PathBaseTests
         Assert.Contains("../morph/", script, StringComparison.Ordinal);
         Assert.DoesNotContain("\"/_aioros/", script, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "SSR-450")]
+    public async Task ASubPathIsWrittenEscapedAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        await using var app = builder.Build();
+        var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedPrefix };
+        forwarded.KnownIPNetworks.Clear();
+        forwarded.KnownProxies.Clear();
+        app.UseForwardedHeaders(forwarded);
+        app.UseAiorosPathBase();
+        app.MapGet("/links", (HttpContext http) =>
+        {
+            http.Response.ContentType = "text/html; charset=utf-8";
+            return http.Response.WriteAsync(Links, token);
+        });
+        await app.StartAsync(token);
+        using var client = app.GetTestClient();
+
+        async Task<string> LinksUnderAsync(string prefix)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/links");
+            request.Headers.TryAddWithoutValidation("X-Forwarded-Prefix", prefix);
+            using var response = await client.SendAsync(request, token);
+            return await response.Content.ReadAsStringAsync(token);
+        }
+
+        var injected = await LinksUnderAsync("/x\"><script>alert(1)</script>");
+        var spaced = await LinksUnderAsync("/a b");
+        var closing = await LinksUnderAsync("/x)");
+        var plain = await LinksUnderAsync("/sample");
+
+        Assert.StartsWith("<a href=\"/x%22%3E%3Cscript%3Ealert%281%29%3C/script%3E/about\">", injected, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", injected, StringComparison.Ordinal);
+        Assert.Contains("action=\"/a%20b/save\"", spaced, StringComparison.Ordinal);
+        Assert.Contains("url(/x%29/_aioros/fonts/i.png)", closing, StringComparison.Ordinal);
+        Assert.StartsWith("<a href=\"/sample/about\">", plain, StringComparison.Ordinal);
+    }
 }

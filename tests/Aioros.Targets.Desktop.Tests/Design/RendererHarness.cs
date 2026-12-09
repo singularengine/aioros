@@ -21,8 +21,8 @@ public sealed class Counter
 
 public sealed record Titled(string Title);
 
-/// <summary>A renderer over pages written in a project folder of their own, its frames in a folder of their own, moving a frame each time it is asked.</summary>
-internal sealed class RendererHarness : IDisposable
+/// <summary>A renderer over pages written in a project folder of their own, its frames in a folder of their own, moving a frame each time it is asked, after yielding the UI thread.</summary>
+internal sealed class RendererHarness : IAsyncDisposable
 {
     public const string Head = "<UserControl xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:m=\"using:Aioros.Targets.Desktop.Tests.Design\"";
 
@@ -30,10 +30,15 @@ internal sealed class RendererHarness : IDisposable
 
     private readonly DirectoryInfo _frames = Directory.CreateTempSubdirectory("aioros-frames-");
 
-    public RendererHarness(PageDefinition[] pages, IServiceProvider? services = null)
+    private readonly DesktopFixture _fixture;
+
+    private readonly NextFrame _clock = new();
+
+    public RendererHarness(DesktopFixture fixture, PageDefinition[] pages, IServiceProvider? services = null)
     {
+        _fixture = fixture;
         Sources = new XamlSources(typeof(RendererHarness).Assembly, _project.FullName);
-        Renderer = new NativeRenderer(new RendererApp(Sources, services ?? new NoServices(), [.. pages], null, null, _project.FullName, _frames.FullName), new NextFrame());
+        Renderer = new NativeRenderer(new RendererApp(Sources, services ?? new NoServices(), [.. pages], null, null, _project.FullName, _frames.FullName), _clock);
     }
 
     public XamlSources Sources { get; }
@@ -42,23 +47,31 @@ internal sealed class RendererHarness : IDisposable
 
     public string Frames => _frames.FullName;
 
+    /// <summary>How many frames the renderer asked for.</summary>
+    public int Ticks => _clock.Ticks;
+
+    /// <summary>Runs on each frame, before the UI thread's pending work.</summary>
+    public Action? OnTick
+    {
+        get => _clock.OnTick;
+        set => _clock.OnTick = value;
+    }
+
     public static string Text(string text) => Head + "><TextBlock Text=\"" + text + "\" /></UserControl>";
 
     public static PageDefinition Page(string route, string source, Func<IServiceProvider, object?> model) => new(route, source, model, []);
 
-    public void Write(string source, string xaml)
+    public async Task WriteAsync(string source, string xaml)
     {
-        var path = Path.Combine(_project.FullName, source);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, xaml);
+        await WriteFileAsync(source, xaml);
         Sources.Override(source, xaml);
     }
 
-    public void WriteFile(string relative, string text)
+    public async Task WriteFileAsync(string relative, string text)
     {
         var path = Path.Combine(_project.FullName, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
+        await File.WriteAllTextAsync(path, text);
     }
 
     public static IReadOnlyList<string> Texts(Window window)
@@ -67,19 +80,29 @@ internal sealed class RendererHarness : IDisposable
         return [.. window.GetVisualDescendants().OfType<TextBlock>().Select(static text => text.Text ?? string.Empty).Where(static text => text.Length > 0)];
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        Renderer.CloseAll();
+        await _fixture.OnUiAsync(() =>
+        {
+            Renderer.CloseAll();
+            return Task.FromResult(true);
+        });
         _project.Delete(recursive: true);
         _frames.Delete(recursive: true);
     }
 
     private sealed class NextFrame : IFrameClock
     {
-        public ValueTask NextAsync(CancellationToken cancellationToken)
+        public int Ticks { get; private set; }
+
+        public Action? OnTick { get; set; }
+
+        public async ValueTask NextAsync(CancellationToken cancellationToken)
         {
+            await Task.Yield();
+            Ticks++;
+            OnTick?.Invoke();
             Dispatcher.UIThread.RunJobs();
-            return ValueTask.CompletedTask;
         }
     }
 

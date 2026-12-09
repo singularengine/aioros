@@ -1,3 +1,9 @@
+using System.Collections.Immutable;
+using Aioros.Avalonia.Hosting;
+using Aioros.Pages;
+using Aioros.Routing.Tables;
+using Aioros.Runtime.Design;
+using Aioros.Targets.Desktop.Navigation;
 using Avalonia.Controls;
 
 namespace Aioros.Targets.Desktop.Design;
@@ -8,39 +14,175 @@ namespace Aioros.Targets.Desktop.Design;
 /// </summary>
 public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
 {
-    public RendererApp App => app;
+    public const string UnknownView = "unknown-view";
 
-    public IFrameClock Clock => clock;
+    public const string UnknownScenario = "unknown-scenario";
+
+    private readonly RouteTable _routes = app.Pages.Aggregate(RouteTable.Empty, static (table, page) => table.Add(page.Route));
+
+    private ImmutableDictionary<string, NativeView> _views = ImmutableDictionary<string, NativeView>.Empty.WithComparers(StringComparer.Ordinal);
+
+    public RendererApp App => app;
 
     public event EventHandler<FrameWritten>? FrameWritten;
 
-    public IReadOnlyCollection<string> Views => [];
+    public IReadOnlyCollection<string> Views => [.. _views.Keys];
 
-    public Window? WindowOf(string view) => null;
+    public Window? WindowOf(string view) => _views.GetValueOrDefault(view)?.Window;
 
-    public string? RingOf(string view) => null;
+    public string? RingOf(string view) => _views.GetValueOrDefault(view)?.Ring.Path;
 
-    public Task<RendererAnswer> OpenAsync(ViewRequest request) => Task.FromResult(RendererAnswer.Ok);
+    /// <summary>Opens a view on its path at its size, in its theme and under its scenario, and writes its first frame; a view of the same name is closed first.</summary>
+    public async Task<RendererAnswer> OpenAsync(ViewRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Width <= 0 || request.Height <= 0)
+        {
+            return RendererAnswer.Refuse("invalid-size", $"A view needs a positive size, not {request.Width} × {request.Height}.");
+        }
 
-    public Task<int> WakeAsync(string view, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        var pages = app.Pages;
+        if (request.Scenario is { } scenario)
+        {
+            var route = request.Path.Split('?', 2)[0];
+            var match = _routes.Match(route);
+            var page = match.IsMatch ? app.Pages.First(candidate => candidate.Route == match.Template) : null;
+            if (page is not null && await Scenarios.ApplyAsync(page, app.ProjectDirectory, scenario) is null)
+            {
+                return RendererAnswer.Refuse(UnknownScenario, $"'{page.Source}' has no scenario '{scenario}'.");
+            }
 
-    public RendererAnswer Close(string view) => RendererAnswer.Ok;
+            var applied = ImmutableArray.CreateBuilder<PageDefinition>(app.Pages.Length);
+            foreach (var candidate in app.Pages)
+            {
+                applied.Add(await Scenarios.ApplyAsync(candidate, app.ProjectDirectory, scenario) ?? candidate);
+            }
+
+            pages = applied.MoveToImmutable();
+        }
+
+        Close(request.Id);
+        var window = new Window { Width = request.Width, Height = request.Height, Title = request.Id };
+        if (request.Theme is { } theme)
+        {
+            window.RequestedThemeVariant = DesktopRequests.Variant(theme, window.ActualThemeVariant);
+        }
+
+        var navigator = new DesktopNavigator(window, app.Sources, app.Services, pages, app.NotFound, app.Error) { ThemePerWindow = true };
+        Directory.CreateDirectory(app.FramesDirectory);
+        var ring = FrameRingWriter.Create(Path.Combine(app.FramesDirectory, Name(request.Id) + "-" + Guid.NewGuid().ToString("N") + ".frames"), request.Width * 4 * request.Height);
+        var view = new NativeView(request.Id, window, navigator, ring);
+        _views = _views.SetItem(request.Id, view);
+        window.Show();
+        await navigator.TryNavigateAsync(request.Path);
+        await WakeAsync(request.Id);
+        return RendererAnswer.Ok;
+    }
+
+    /// <summary>Keeps a view awake until its frames settle; the number of frames it wrote, none for an unknown view.</summary>
+    public Task<int> WakeAsync(string view, CancellationToken cancellationToken = default) =>
+        _views.GetValueOrDefault(view) is { } found ? found.WakeAsync(clock, Raise, cancellationToken) : Task.FromResult(0);
+
+    public RendererAnswer Close(string view)
+    {
+        if (_views.GetValueOrDefault(view) is not { } found)
+        {
+            return Unknown(view);
+        }
+
+        _views = _views.Remove(view);
+        found.Dispose();
+        return RendererAnswer.Ok;
+    }
 
     public void CloseAll()
     {
+        foreach (var view in _views.Keys)
+        {
+            Close(view);
+        }
     }
 
-    public Task<RendererAnswer> NavigateAsync(string view, string path) => Task.FromResult(RendererAnswer.Ok);
+    public async Task<RendererAnswer> NavigateAsync(string view, string path)
+    {
+        if (_views.GetValueOrDefault(view) is not { } found)
+        {
+            return Unknown(view);
+        }
 
-    public RendererAnswer Theme(string view, string theme) => RendererAnswer.Ok;
+        await found.Navigator.TryNavigateAsync(path);
+        await WakeAsync(view);
+        return RendererAnswer.Ok;
+    }
 
-    public Task<RendererAnswer> InputAsync(string view, ViewInput input) => Task.FromResult(RendererAnswer.Ok);
+    public RendererAnswer Theme(string view, string theme)
+    {
+        if (_views.GetValueOrDefault(view) is not { } found)
+        {
+            return Unknown(view);
+        }
 
-    public Task<RendererAnswer> ShowAsync(string source, string xaml) => Task.FromResult(RendererAnswer.Ok);
+        found.Theme(theme);
+        _ = WakeAsync(view);
+        return RendererAnswer.Ok;
+    }
 
-    public Task<RendererAnswer> RevertAsync(string source) => Task.FromResult(RendererAnswer.Ok);
+    public async Task<RendererAnswer> InputAsync(string view, ViewInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (_views.GetValueOrDefault(view) is not { } found)
+        {
+            return Unknown(view);
+        }
 
-    public byte[]? Capture(string view) => null;
+        if (!found.Input(input))
+        {
+            return RendererAnswer.Refuse("invalid-input", $"'{input.Kind}' is not an input a view takes, or misses its key or text.");
+        }
 
-    internal void Raise(FrameWritten frame) => FrameWritten?.Invoke(this, frame);
+        await WakeAsync(view);
+        return RendererAnswer.Ok;
+    }
+
+    /// <summary>
+    /// Shows a source's text in every view, as a saved file is shown, without the fault overlay: an edit that does not parse
+    /// answers its error with its position and leaves the views on the last text that did.
+    /// </summary>
+    public async Task<RendererAnswer> ShowAsync(string source, string xaml)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(source);
+        ArgumentNullException.ThrowIfNull(xaml);
+        if (app.Sources.Reload(source, xaml) is { } failure)
+        {
+            return new RendererAnswer(Message: failure.Message, Line: failure.Line, Column: failure.Column);
+        }
+
+        var restyles = XamlSources.Restyles(xaml);
+        var views = _views.Values.ToList();
+        foreach (var view in views)
+        {
+            view.Navigator.Reload(restyles ? null : source);
+        }
+
+        await Task.WhenAll(views.Select(view => WakeAsync(view.Id)));
+        return RendererAnswer.Ok;
+    }
+
+    /// <summary>Shows the text saved on disk for a source again.</summary>
+    public async Task<RendererAnswer> RevertAsync(string source)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(source);
+        var path = app.ProjectDirectory is { } project ? Path.GetFullPath(Path.Combine(project, source)) : null;
+        return path is not null && File.Exists(path)
+            ? await ShowAsync(source, await File.ReadAllTextAsync(path))
+            : RendererAnswer.Refuse("unknown-source", $"'{source}' is not saved in the app's folder.");
+    }
+
+    public byte[]? Capture(string view) => _views.GetValueOrDefault(view)?.Capture();
+
+    private void Raise(FrameWritten frame) => FrameWritten?.Invoke(this, frame);
+
+    private static RendererAnswer Unknown(string view) => RendererAnswer.Refuse(UnknownView, $"No view is named '{view}'.");
+
+    private static string Name(string view) => string.Concat(view.Select(static letter => char.IsAsciiLetterOrDigit(letter) ? letter : '-'));
 }

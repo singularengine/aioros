@@ -26,21 +26,29 @@ internal static class DesktopRequests
             .Select(static folder => folder.Trim('[', ']').TrimStart('.').Split(':')[0])
             .All(name => before.RouteValues.GetValueOrDefault(name) == after.RouteValues.GetValueOrDefault(name));
 
-    public static void SwitchTheme(string name)
+    /// <summary>Switches the theme of <paramref name="window"/> alone when given (a renderer's view), otherwise the application's.</summary>
+    public static void SwitchTheme(string name, TopLevel? window = null)
     {
-        if (Application.Current is not { } application)
+        if (window is not null)
         {
+            window.RequestedThemeVariant = Variant(name, window.ActualThemeVariant);
             return;
         }
 
-        application.RequestedThemeVariant = name switch
+        if (Application.Current is { } application)
         {
-            "dark" => ThemeVariant.Dark,
-            "light" => ThemeVariant.Light,
-            "system" => ThemeVariant.Default,
-            _ => application.ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark,
-        };
+            application.RequestedThemeVariant = Variant(name, application.ActualThemeVariant);
+        }
     }
+
+    /// <summary>The theme a name asks for: <c>dark</c>, <c>light</c>, <c>system</c>, or otherwise the other one than <paramref name="current"/>.</summary>
+    public static ThemeVariant Variant(string name, ThemeVariant current) => name switch
+    {
+        "dark" => ThemeVariant.Dark,
+        "light" => ThemeVariant.Light,
+        "system" => ThemeVariant.Default,
+        _ => current == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark,
+    };
 
     public static void MarkCurrent(Control? root, string route)
     {

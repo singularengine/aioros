@@ -1,3 +1,5 @@
+using System.IO.MemoryMappedFiles;
+
 namespace Aioros.Runtime.Design;
 
 /// <summary>What writing a frame to a <see cref="FrameRingWriter"/> did.</summary>
@@ -55,48 +57,164 @@ public static class FrameRingLayout
     public static long FileSize(int capacity) => HeaderSize + 2L * (BufferHeaderSize + capacity);
 }
 
-/// <summary>Writes a view's frames to a file-backed map, for one reader in another process.</summary>
+/// <summary>
+/// Writes a view's frames to a file-backed map, for a reader in another process: each frame goes to the buffer the last
+/// one did not use, between an odd and an even sequence, and only then becomes the latest. A frame equal to the last is
+/// not written. Writing allocates nothing.
+/// </summary>
 public sealed class FrameRingWriter : IDisposable
 {
+    private readonly MemoryMappedFile _map;
+
+    private readonly MemoryMappedViewAccessor _view;
+
+    private readonly byte[] _last;
+
+    private FrameInfo _written;
+
     private FrameRingWriter(string path, int capacity)
     {
         Path = path;
         Capacity = capacity;
+        using (var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
+        {
+            file.SetLength(FrameRingLayout.FileSize(capacity));
+        }
+
+        _map = MemoryMappedFile.CreateFromFile(path, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+        _view = _map.CreateViewAccessor();
+        _view.Write(FrameRingLayout.CapacityOffset, capacity);
+        _view.Write(FrameRingLayout.LatestOffset, 0L);
+        Interlocked.MemoryBarrier();
+        _view.Write(FrameRingLayout.MagicOffset, FrameRingLayout.Magic);
+        _last = new byte[capacity];
     }
 
     public string Path { get; }
 
     public int Capacity { get; }
 
-    public long Sequence => 0;
+    /// <summary>The number of the last frame written; 0 before the first.</summary>
+    public long Sequence => _written.Sequence;
 
-    public static FrameRingWriter Create(string path, int capacity) => new(path, capacity);
+    public static FrameRingWriter Create(string path, int capacity)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        return new FrameRingWriter(path, capacity);
+    }
 
-    public FrameWrite Write(ReadOnlySpan<byte> pixels, int width, int height, int stride) => FrameWrite.TooLarge;
+    public FrameWrite Write(ReadOnlySpan<byte> pixels, int width, int height, int stride)
+    {
+        var length = (long)height * stride;
+        if (length > Capacity || pixels.Length < length)
+        {
+            return FrameWrite.TooLarge;
+        }
+
+        var frame = pixels[..(int)length];
+        if (_written.Sequence > 0 && _written.Width == width && _written.Height == height && _written.Stride == stride && frame.SequenceEqual(_last.AsSpan(0, (int)length)))
+        {
+            return FrameWrite.Unchanged;
+        }
+
+        var next = _written.Sequence + 1;
+        var buffer = FrameRingLayout.BufferOffset(Capacity, next);
+        _view.Write(buffer + FrameRingLayout.BufferSequenceOffset, (2 * next) - 1);
+        Interlocked.MemoryBarrier();
+        _view.Write(buffer + FrameRingLayout.BufferWidthOffset, width);
+        _view.Write(buffer + FrameRingLayout.BufferHeightOffset, height);
+        _view.Write(buffer + FrameRingLayout.BufferStrideOffset, stride);
+        _view.SafeMemoryMappedViewHandle.WriteSpan((ulong)(_view.PointerOffset + buffer + FrameRingLayout.BufferHeaderSize), frame);
+        Interlocked.MemoryBarrier();
+        _view.Write(buffer + FrameRingLayout.BufferSequenceOffset, 2 * next);
+        Interlocked.MemoryBarrier();
+        _view.Write(FrameRingLayout.LatestOffset, next);
+        frame.CopyTo(_last);
+        _written = new FrameInfo(next, width, height, stride);
+        return FrameWrite.Written;
+    }
 
     public void Dispose()
     {
+        _view.Dispose();
+        _map.Dispose();
     }
 }
 
-/// <summary>Reads the latest frame of a ring another process writes.</summary>
+/// <summary>
+/// Reads the latest frame of a ring another process writes, and tells a torn copy from a whole one by the buffer's
+/// sequence before and after the copy. Reading allocates nothing.
+/// </summary>
 public sealed class FrameRingReader : IDisposable
 {
-    private FrameRingReader(string path) => Path = path;
+    private readonly MemoryMappedFile _map;
+
+    private readonly MemoryMappedViewAccessor _view;
+
+    private readonly int _capacity;
+
+    private FrameRingReader(string path)
+    {
+        Path = path;
+        _map = MemoryMappedFile.CreateFromFile(new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete), null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
+        _view = _map.CreateViewAccessor();
+        _capacity = _view.ReadInt64(FrameRingLayout.MagicOffset) == FrameRingLayout.Magic ? _view.ReadInt32(FrameRingLayout.CapacityOffset) : 0;
+    }
 
     public string Path { get; }
 
-    public long Sequence => 0;
+    /// <summary>The number of the latest frame written; 0 before the first.</summary>
+    public long Sequence => _view.ReadInt64(FrameRingLayout.LatestOffset);
 
-    public static FrameRingReader Open(string path) => new(path);
+    public static FrameRingReader Open(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        return new FrameRingReader(path);
+    }
 
     public FrameRead Read(Span<byte> destination, out FrameInfo frame)
     {
         frame = default;
-        return FrameRead.NoFrame;
+        var latest = Sequence;
+        if (latest == 0 || _capacity == 0)
+        {
+            return FrameRead.NoFrame;
+        }
+
+        var buffer = FrameRingLayout.BufferOffset(_capacity, latest);
+        var before = _view.ReadInt64(buffer + FrameRingLayout.BufferSequenceOffset);
+        if (before != 2 * latest)
+        {
+            return FrameRead.Torn;
+        }
+
+        Interlocked.MemoryBarrier();
+        var read = new FrameInfo(latest, _view.ReadInt32(buffer + FrameRingLayout.BufferWidthOffset), _view.ReadInt32(buffer + FrameRingLayout.BufferHeightOffset), _view.ReadInt32(buffer + FrameRingLayout.BufferStrideOffset));
+        if (read.Length < 0 || read.Length > _capacity)
+        {
+            return FrameRead.Torn;
+        }
+
+        if (destination.Length < read.Length)
+        {
+            return FrameRead.TooSmall;
+        }
+
+        _view.SafeMemoryMappedViewHandle.ReadSpan((ulong)(_view.PointerOffset + buffer + FrameRingLayout.BufferHeaderSize), destination[..read.Length]);
+        Interlocked.MemoryBarrier();
+        if (_view.ReadInt64(buffer + FrameRingLayout.BufferSequenceOffset) != before)
+        {
+            return FrameRead.Torn;
+        }
+
+        frame = read;
+        return FrameRead.Read;
     }
 
     public void Dispose()
     {
+        _view.Dispose();
+        _map.Dispose();
     }
 }

@@ -19,8 +19,8 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
     public async Task TheChannelAnswersOnlyTheToolsTokenAsync()
     {
         var cancellation = TestContext.Current.CancellationToken;
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("channel"));
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("channel"));
         await using var channel = await StartAsync(harness);
 
         await using var stranger = await RendererClient.ConnectAsync(channel.Port, "wrong", cancellation);
@@ -43,8 +43,8 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
     public async Task AToolThatDisconnectsLeavesNothingOpenAsync()
     {
         var cancellation = TestContext.Current.CancellationToken;
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("channel"));
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("channel"));
         await using var channel = await StartAsync(harness);
         var released = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         channel.Released += (_, closed) => released.TrySetResult(closed);

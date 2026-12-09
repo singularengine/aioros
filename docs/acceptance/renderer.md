@@ -56,7 +56,7 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 
 - **Given** an open view whose page settled, with its last frame written
 - **When** the view is woken with nothing changed, then a control on its page changes and it is woken again
-- **Then** the first wake writes no frame and the sequence stays; the second writes the changed frame, and then nothing more once its frames stop changing.
+- **Then** the first wake writes no frame, the sequence stays and it draws no more than the five frames that tell the page settled; the second writes the changed frame and stops after the five unchanged frames that follow it.
 
 ### RENDERER-09: The theme is the view's window's own
 
@@ -78,7 +78,7 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 
 ### RENDERER-12: A closed view refuses commands and stops its frames
 
-- **Given** an open view that is awake
+- **Given** an open view that is awake, its page changing on every frame
 - **When** the tool closes it, then sends it input
 - **Then** its wake ends without writing after the close, its window is closed, its ring file is deleted, and the input answers `unknown-view`.
 

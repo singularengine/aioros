@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using Aioros.Pages;
 using Aioros.Runtime.Design;
 using Aioros.Targets.Desktop.Design;
+using Aioros.Targets.Desktop.Hosting;
 using Aioros.Targets.Desktop.Tests.Navigation;
 using Avalonia;
 using Avalonia.Controls;
@@ -25,9 +27,9 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     [Trait("AC", "RENDERER-07")]
     public async Task EachViewHasItsOwnWindowAndNavigatorAsync()
     {
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null), RendererHarness.Page("/b", "Pages/b/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("page a"));
-        harness.Write("Pages/b/Page.axaml", RendererHarness.Text("page b"));
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null), RendererHarness.Page("/b", "Pages/b/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("page a"));
+        await harness.WriteAsync("Pages/b/Page.axaml", RendererHarness.Text("page b"));
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -55,8 +57,8 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     [Trait("AC", "RENDERER-08")]
     public async Task AViewWritesFramesOnlyWhileItIsAwakeAsync()
     {
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"before\" /></UserControl>");
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"before\" /></UserControl>");
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -65,16 +67,19 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             renderer.FrameWritten += (_, frame) => written.Add(frame.Sequence);
             await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
             var opened = written.Count;
+            var ticks = harness.Ticks;
             var idle = await renderer.WakeAsync("one");
             var afterIdle = written.Count;
+            var idleTicks = harness.Ticks - ticks;
             renderer.WindowOf("one")!.GetVisualDescendants().OfType<TextBlock>().First(static text => text.Name == "Label").Text = "after";
+            ticks = harness.Ticks;
             var changed = await renderer.WakeAsync("one");
-            return (opened, idle, afterIdle, changed, Total: written.Count, Sequences: written.ToList());
+            return (opened, idle, afterIdle, idleTicks, changed, ChangedTicks: harness.Ticks - ticks, Total: written.Count, Sequences: written.ToList());
         });
 
         Assert.True(result.opened >= 1);
-        Assert.Equal((0, result.opened), (result.idle, result.afterIdle));
-        Assert.Equal(1, result.changed);
+        Assert.Equal((0, result.opened, SettledFrames.Stable), (result.idle, result.afterIdle, result.idleTicks));
+        Assert.Equal((1, SettledFrames.Stable + 1), (result.changed, result.ChangedTicks));
         Assert.Equal(result.opened + 1, result.Total);
         Assert.Equal(Enumerable.Range(1, result.Total).Select(static value => (long)value), result.Sequences);
     }
@@ -83,8 +88,8 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     [Trait("AC", "RENDERER-09")]
     public async Task TheThemeIsTheViewsWindowsOwnAsync()
     {
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Text("themed"));
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("themed"));
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -93,7 +98,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             await renderer.OpenAsync(new ViewRequest("dark", "/a", 200, 100, Theme: "light"));
             await renderer.OpenAsync(new ViewRequest("light", "/a", 200, 100, Theme: "light"));
             var switched = renderer.Theme("dark", "dark");
-            return (switched, Dark: renderer.WindowOf("dark")!.ActualThemeVariant, Light: renderer.WindowOf("light")!.ActualThemeVariant, Application: Application.Current!.RequestedThemeVariant, Before: application);
+            return (switched, Dark: renderer.WindowOf("dark")!.ActualThemeVariant, Light: renderer.WindowOf("light")!.ActualThemeVariant, Application: Application.Current.RequestedThemeVariant, Before: application);
         });
 
         Assert.False(result.switched.Refused);
@@ -106,13 +111,13 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     public async Task InputReachesTheViewsPageAsync()
     {
         var models = new List<Counter>();
-        using var harness = new RendererHarness([RendererHarness.Page("/count", "Pages/count/Page.axaml", _ =>
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/count", "Pages/count/Page.axaml", _ =>
         {
             var model = new Counter();
             models.Add(model);
             return model;
         })]);
-        harness.Write("Pages/count/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Counter\"><StackPanel><Button Name=\"Go\" Content=\"go\" Command=\"{Binding Count}\" /><TextBox Name=\"Field\" Width=\"120\" /></StackPanel></UserControl>");
+        await harness.WriteAsync("Pages/count/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Counter\"><StackPanel><Button Name=\"Go\" Content=\"go\" Command=\"{Binding Count}\" /><TextBox Name=\"Field\" Width=\"120\" /></StackPanel></UserControl>");
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -149,8 +154,8 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     public async Task APushedSourceIsShownInEveryViewWithoutAnOverlayAsync()
     {
         const string Source = "Pages/a/Page.axaml";
-        using var harness = new RendererHarness([RendererHarness.Page("/a", Source, _ => null)]);
-        harness.Write(Source, RendererHarness.Text("saved"));
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -167,12 +172,12 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         });
 
         Assert.Equal(RendererAnswer.Ok, result.shown);
-        Assert.Equal((["pushed"], ["pushed"]), (result.afterShow.Item1.ToList(), result.afterShow.Item2.ToList()));
+        Assert.Equal(["pushed", "pushed"], result.afterShow.Item1.Concat(result.afterShow.Item2));
         Assert.Null(result.broken.Refusal);
         Assert.NotNull(result.broken.Message);
         Assert.Equal(3, result.broken.Line);
         Assert.NotNull(result.broken.Column);
-        Assert.Equal((["pushed"], ["pushed"]), (result.afterBroken.Item1.ToList(), result.afterBroken.Item2.ToList()));
+        Assert.Equal(["pushed", "pushed"], result.afterBroken.Item1.Concat(result.afterBroken.Item2));
         Assert.Equal(0, result.overlays);
         Assert.Equal(RendererAnswer.Ok, result.reverted);
         Assert.Equal(["saved"], result.Reverted);
@@ -182,8 +187,8 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     [Trait("AC", "RENDERER-12")]
     public async Task AClosedViewRefusesCommandsAndStopsItsFramesAsync()
     {
-        using var harness = new RendererHarness([RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
-        harness.Write("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"0\" /></UserControl>");
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Head + "><TextBlock Name=\"Label\" Text=\"0\" /></UserControl>");
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -194,12 +199,14 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             var label = window.GetVisualDescendants().OfType<TextBlock>().First(static text => text.Name == "Label");
             var afterClose = 0;
             var closed = false;
+            var count = 0;
             renderer.FrameWritten += (_, _) => afterClose += closed ? 1 : 0;
-            label.Text = "1";
+            harness.OnTick = () => label.Text = (++count).ToString(CultureInfo.InvariantCulture);
             var waking = renderer.WakeAsync("one");
             var close = renderer.Close("one");
             closed = true;
             await waking;
+            harness.OnTick = null;
             var input = await renderer.InputAsync("one", new ViewInput("click", 1, 1));
             return (close, afterClose, Open: window.IsVisible, RingLeft: File.Exists(ring), input, renderer.Views.Count);
         });
@@ -227,10 +234,10 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         };
 
         var page = new PageDefinition("/s", "Pages/s/Page.axaml", static _ => null, [new LayoutDefinition("Pages/s/Layout.axaml", static _ => null) { Loader = Loader("layout") }]) { Loader = Loader("page") };
-        using var harness = new RendererHarness([page]);
-        harness.Write("Pages/s/Layout.axaml", RendererHarness.Head + " xmlns:a=\"https://aioros.dev\" x:DataType=\"m:Titled\"><StackPanel><TextBlock Text=\"{Binding Title}\" /><a:Outlet /></StackPanel></UserControl>");
-        harness.Write("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
-        harness.WriteFile("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "from the scenario" } } } }""");
+        await using var harness = new RendererHarness(fixture, [page]);
+        await harness.WriteAsync("Pages/s/Layout.axaml", RendererHarness.Head + " xmlns:a=\"https://aioros.dev\" x:DataType=\"m:Titled\"><StackPanel><TextBlock Text=\"{Binding Title}\" /><a:Outlet /></StackPanel></UserControl>");
+        await harness.WriteAsync("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteFileAsync("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "from the scenario" } } } }""");
 
         var result = await fixture.OnUiAsync(async () =>
         {
@@ -255,10 +262,10 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             return ValueTask.FromResult(new LoaderOutcome(new Titled("loaded")));
         }, static (_, data) => data) { Read = static json => new Titled(json.GetProperty("title").GetString()!) };
         PageDefinition Page(string route, string source) => new(route, source, static _ => null, []) { Loader = loader };
-        using var harness = new RendererHarness([Page("/s", "Pages/s/Page.axaml"), Page("/plain", "Pages/plain/Page.axaml")]);
-        harness.Write("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
-        harness.Write("Pages/plain/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
-        harness.WriteFile("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "x" } } } }""");
+        await using var harness = new RendererHarness(fixture, [Page("/s", "Pages/s/Page.axaml"), Page("/plain", "Pages/plain/Page.axaml")]);
+        await harness.WriteAsync("Pages/s/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteAsync("Pages/plain/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteFileAsync("Pages/s/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "x" } } } }""");
 
         var result = await fixture.OnUiAsync(async () =>
         {

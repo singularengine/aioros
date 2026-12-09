@@ -86,6 +86,9 @@ public sealed class DesktopNavigator
 
     public string? Current { get; private set; }
 
+    /// <summary>Whether a theme link switches this window's theme alone, as a renderer's views do, instead of the application's.</summary>
+    public bool ThemePerWindow { get; init; }
+
     /// <summary>Updates the app and restarts it on the path after a <c>426</c>; <see langword="false"/> when there is no update.</summary>
     public Func<string, Task<bool>>? Outdated { get; set; }
 
@@ -96,7 +99,7 @@ public sealed class DesktopNavigator
     {
         if (path.StartsWith(ThemePrefix, StringComparison.Ordinal))
         {
-            DesktopRequests.SwitchTheme(path[ThemePrefix.Length..]);
+            DesktopRequests.SwitchTheme(path[ThemePrefix.Length..], ThemePerWindow ? _window : null);
             Navigated?.Invoke(this, path);
             return;
         }

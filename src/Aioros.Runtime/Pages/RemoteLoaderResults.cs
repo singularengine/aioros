@@ -13,11 +13,17 @@ namespace Aioros.Runtime.Pages;
 /// <summary>
 /// The installed app's loader results: one <c>GET /_data{route}?{query}</c> to the server per navigation or revalidation,
 /// as Remix's single fetch and SvelteKit's <c>__data.json</c>, read back with the code the generator emitted for each
-/// loader's data.
+/// loader's data. A view's answer the live stream pushed (<see cref="RemoteLiveKeys.DataEvent"/>) is taken once in place of
+/// its request, as TanStack Query reads what <c>setQueryData</c> put in its cache.
 /// </summary>
 public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 {
     public const string Prefix = "/_data";
+
+    /// <summary>The name of the client the app's <see cref="IHttpClientFactory"/> creates for the server's data and live stream.</summary>
+    public const string ClientName = "Aioros.Data";
+
+    private ImmutableDictionary<(string Address, string View), JsonElement> _pushed = ImmutableDictionary<(string Address, string View), JsonElement>.Empty;
 
     /// <summary>Asks <c>/_data</c> for one view instance's results alone, by its key.</summary>
     public const string ViewHeader = "X-Aioros-View";
@@ -58,7 +64,8 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
     public ValueTask<ViewResult> LoadViewAsync(PageDefinition page, PageRequest request, int view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return ViewAsync(page, request, view, page.Views[view].Key, cancellationToken);
+        ArgumentNullException.ThrowIfNull(request);
+        return Pushed(page, request, view) is { } pushed ? ValueTask.FromResult(pushed) : ViewAsync(page, request, view, page.Views[view].Key, cancellationToken);
     }
 
     /// <summary>One item of a repeated view instance, asked as <c>{key}[{item}]</c>; its result holds that item alone.</summary>
@@ -68,10 +75,31 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         return ViewAsync(page, request, view, ViewItems.RegionKey(page.Views[view].Key, item), cancellationToken);
     }
 
+    /// <summary>Keeps a view's answer the live stream pushed for the page at <paramref name="address"/>, until it is taken or forgotten.</summary>
+    internal void Push(string address, string view, JsonElement answer) =>
+        ImmutableInterlocked.AddOrUpdate(ref _pushed, (address, view), answer, (_, _) => answer);
+
+    /// <summary>The answer the live stream pushed for the view, taken once; none when it pushed none.</summary>
+    private ViewResult? Pushed(PageDefinition page, PageRequest request, int view)
+    {
+        var instance = page.Views[view];
+        if (!ImmutableInterlocked.TryRemove(ref _pushed, (Address(request), instance.Key), out var answer))
+        {
+            return null;
+        }
+
+        return instance.View.Loader is { } loader ? new ViewResult(View(answer, loader), Keys(answer)) : new ViewResult(new LoaderOutcome(ViewState.Hidden), []);
+    }
+
+    /// <summary>Forgets the answers pushed for the page at <paramref name="address"/> that were not taken.</summary>
+    internal void Forget(string address) =>
+        ImmutableInterlocked.Update(ref _pushed, static (pushed, address) => pushed.RemoveRange(pushed.Keys.Where(key => key.Address == address)), address);
+
     private async ValueTask<ViewResult> ViewAsync(PageDefinition page, PageRequest request, int view, string named, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var instance = page.Views[view];
+
         using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(Address(request), UriKind.Relative));
         message.Headers.Add(ServerFunctionGroup.ContractHeader, page.DataContract);
         message.Headers.Add(ViewHeader, named);
@@ -251,11 +279,22 @@ public static class RemoteLoaderResultsRegistration
 {
     /// <summary>
     /// Registers where the installed app gets its pages' loader results: from the server at <paramref name="server"/>
-    /// (<c>Aioros:Server</c>), or, without one, nowhere, so the loaders run in process as on the website.
+    /// (<c>Aioros:Server</c>), through the named client <see cref="RemoteLoaderResults.ClientName"/>, so a handler added with
+    /// <c>ConfigureHttpClientDefaults</c> covers the data and the live stream as it covers the server functions; or, without
+    /// one, nowhere, so the loaders run in process as on the website. The client lives as long as the app, so its
+    /// connections are renewed every two minutes instead of its handler, as Microsoft's guidance on long-lived clients advises.
     /// </summary>
     public static IServiceCollection AddRemoteLoaderResults(this IServiceCollection services, Uri? server)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return server is null ? services : services.AddSingleton<ILoaderResults>(new RemoteLoaderResults(new HttpClient { BaseAddress = server }));
+        if (server is null)
+        {
+            return services;
+        }
+
+        services.AddHttpClient(RemoteLoaderResults.ClientName, http => http.BaseAddress = server)
+            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        return services.AddSingleton<ILoaderResults>(static provider => new RemoteLoaderResults(provider.GetRequiredService<IHttpClientFactory>().CreateClient(RemoteLoaderResults.ClientName)));
     }
 }

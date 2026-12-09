@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using Aioros.Pages;
 using Aioros.Runtime.Caching;
 using Aioros.Runtime.Pages;
+using Aioros.Targets.Ssr.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -13,70 +15,128 @@ namespace Aioros.Targets.Ssr.Live;
 
 /// <summary>
 /// <c>GET /_live?keys=…</c>: the installed app's one stream of the data keys its live page's views read, as a long-lived
-/// <c>X-Aioros-Revalidate</c>. It sends only the names of the keys it was asked for when they are invalidated, never data,
-/// so the app refetches them through <c>/_data</c>, an ordinary authorized request where sign-out, revocation and access
-/// rules apply (React Router's <c>useRevalidator</c> on a socket message, Turbo 8's refresh signal, htmx
-/// <c>hx-trigger="sse:…"</c>). A stream that has sent nothing for <see cref="Hosting.SsrOptions.LiveHeartbeat"/> sends a
-/// <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores.
+/// <c>X-Aioros-Revalidate</c>. It sends the names of the keys it was asked for when they are invalidated, so the app
+/// refetches them through <c>/_data</c>, an ordinary authorized request where sign-out, revocation and access rules apply
+/// (React Router's <c>useRevalidator</c> on a socket message, Turbo 8's refresh signal, htmx <c>hx-trigger="sse:…"</c>).
+/// Within <see cref="SsrOptions.LiveWindow"/> it gathers invalidations into one event, as Ably conflates a channel's
+/// messages. A stream that names its page and views (<see cref="LiveData"/>) also gets a small view's new answer before
+/// the keys, so the app does not refetch it. A stream that has sent nothing for <see cref="SsrOptions.LiveHeartbeat"/>
+/// sends a <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores.
 /// </summary>
 public static class LiveKeys
 {
     public const string Path = RemoteLiveKeys.Path;
 
-    public static IEndpointRouteBuilder MapLiveKeys(this IEndpointRouteBuilder endpoints)
+    private static readonly Task<bool> Never = new TaskCompletionSource<bool>().Task;
+
+    public static IEndpointRouteBuilder MapLiveKeys(this IEndpointRouteBuilder endpoints, IEnumerable<PageDefinition>? pages = null)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        endpoints.MapGet(Path, Stream);
+        var known = LivePages.Of(pages ?? []);
+        endpoints.MapGet(Path, (HttpContext http) => Stream(http, known));
         return endpoints;
     }
 
-    private static IResult Stream(HttpContext http)
+    private static IResult Stream(HttpContext http, LivePages pages)
     {
-        var keys = Keys(http.Request.QueryString.Value);
+        var query = http.Request.QueryString.Value;
+        var keys = LiveData.Parameters(query, "keys").FirstOrDefault() is { Length: > 0 } named ? RemoteLiveKeys.Parse(named) : [];
         if (keys.IsEmpty || keys.Count > RemoteLiveKeys.MaxKeys || http.RequestServices.GetService<DataVersions>() is not { } versions)
         {
             return TypedResults.BadRequest();
         }
 
+        var options = http.RequestServices.GetService<SsrOptions>();
+        var window = new LiveWindow(options?.LiveWindow ?? TimeSpan.Zero, http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
+        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes);
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
-        return TypedResults.ServerSentEvents(EventsAsync(versions, keys, Heartbeat.For(http), http.RequestAborted, stopping));
+        return TypedResults.ServerSentEvents(EventsAsync(versions, keys, data, window, Heartbeat.For(http), http.RequestAborted, stopping));
     }
 
-    /// <summary>The keys of the raw query, unescaped one by one, so a key may hold an escaped comma.</summary>
-    private static ImmutableHashSet<string> Keys(string? query) =>
-        query?.TrimStart('?').Split('&').FirstOrDefault(static part => part.StartsWith("keys=", StringComparison.Ordinal)) is { Length: > 5 } named
-            ? RemoteLiveKeys.Parse(named[5..])
-            : [];
-
-    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var _ = heartbeat;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
         await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);
         yield return new SseItem<string>(string.Empty, RemoteLiveKeys.OpenEvent);
-        var next = invalidations.MoveNextAsync().AsTask();
-        while (true)
+        await foreach (var invalidation in GatheredAsync(invalidations, window, heartbeat, stop.Token).ConfigureAwait(false))
         {
-            if (await Task.WhenAny(next, heartbeat.Beat).ConfigureAwait(false) != next && heartbeat.Due)
+            if (invalidation is null)
             {
                 heartbeat.Sent();
                 yield return new SseItem<string>(string.Empty, RemoteLiveKeys.PingEvent);
                 continue;
             }
 
-            if (!await next.ConfigureAwait(false))
+            var named = invalidation.All ? keys : keys.Intersect(invalidation.Keys);
+            if (named.IsEmpty)
+            {
+                continue;
+            }
+
+            if (data is not null)
+            {
+                await foreach (var answer in data.AnswersAsync(invalidation, stop.Token).ConfigureAwait(false))
+                {
+                    yield return answer;
+                }
+            }
+
+            heartbeat.Sent();
+            yield return new SseItem<string>(string.Join(',', named.Order(StringComparer.Ordinal).Select(Uri.EscapeDataString)), RemoteLiveKeys.KeysEvent);
+        }
+    }
+
+    /// <summary>
+    /// The invalidations to send, each window's gathered into one, and <see langword="null"/> when the heartbeat is due. In a
+    /// window the stream does not read: the invalidations meanwhile wait in its watch, which hands them over together.
+    /// </summary>
+    private static async IAsyncEnumerable<Invalidation?> GatheredAsync(IAsyncEnumerator<Invalidation> invalidations, LiveWindow window, Heartbeat heartbeat, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var next = invalidations.MoveNextAsync().AsTask();
+        Invalidation? pending = null;
+        Task? closes = null;
+        while (true)
+        {
+            var finished = await Task.WhenAny(next, heartbeat.Beat, closes ?? Never).ConfigureAwait(false);
+            if (finished == closes)
+            {
+                closes = null;
+                (pending, next) = await DrainAsync(invalidations, pending!).ConfigureAwait(false);
+                yield return pending;
+            }
+            else if (finished != next && heartbeat.Due)
+            {
+                yield return null;
+            }
+            else if (!await next.ConfigureAwait(false))
             {
                 yield break;
             }
-
-            var named = invalidations.Current.All ? keys : keys.Intersect(invalidations.Current.Keys);
-            if (!named.IsEmpty)
+            else if (window.Gathers)
             {
-                heartbeat.Sent();
-                yield return new SseItem<string>(string.Join(',', named.Order(StringComparer.Ordinal).Select(Uri.EscapeDataString)), RemoteLiveKeys.KeysEvent);
+                (pending, closes, next) = (invalidations.Current, window.ClosesAsync(cancellationToken), Never);
             }
-
-            next = invalidations.MoveNextAsync().AsTask();
+            else
+            {
+                var current = invalidations.Current;
+                next = invalidations.MoveNextAsync().AsTask();
+                yield return current;
+            }
         }
+    }
+
+    /// <summary>The window's invalidation with those that waited in the watch, and the next read.</summary>
+    private static async Task<(Invalidation Gathered, Task<bool> Next)> DrainAsync(IAsyncEnumerator<Invalidation> invalidations, Invalidation pending)
+    {
+        var waiting = invalidations.MoveNextAsync();
+        if (!waiting.IsCompleted)
+        {
+            return (pending, waiting.AsTask());
+        }
+
+        return await waiting.ConfigureAwait(false)
+            ? (LiveWindow.Merge(pending, invalidations.Current), invalidations.MoveNextAsync().AsTask())
+            : (pending, Task.FromResult(false));
     }
 }

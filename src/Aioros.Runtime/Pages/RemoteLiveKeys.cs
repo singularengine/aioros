@@ -2,6 +2,9 @@ using System.Collections.Immutable;
 using System.Net;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using Aioros.Pages;
 using Aioros.Runtime.Caching;
 using Aioros.Runtime.SignIn;
 
@@ -15,8 +18,11 @@ namespace Aioros.Runtime.Pages;
 /// is open again reports everything invalidated, since what changed meanwhile is unknown (Turbo 8's refresh and
 /// LiveView's remount on reconnect). A <c>401</c> that remains after the sign-in handler's refresh ends the watch with
 /// <see cref="SignInRequiredException"/>; <c>204</c> and any other refusal end it quietly, as the HTML EventSource does.
+/// A watch of a page's views names them, so the server may send a small view's new answer with its invalidation
+/// (<see cref="DataEvent"/>); the answer waits in <paramref name="results"/> for that invalidation's refresh alone, and is
+/// forgotten once it is handled, as TanStack Query takes <c>setQueryData</c> from a socket before it revalidates.
 /// </summary>
-public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnection = null) : ILiveKeys
+public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnection = null, RemoteLoaderResults? results = null) : ILiveKeys
 {
     /// <summary>The path of the stream.</summary>
     public const string Path = "/_live";
@@ -30,6 +36,9 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     /// <summary>The event a quiet stream sends at each heartbeat, so a proxy's idle timeout never cuts it; the app ignores it.</summary>
     public const string PingEvent = "ping";
 
+    /// <summary>The event that carries a view's new answer, in <c>/_data</c>'s shape, before the keys that invalidated it.</summary>
+    public const string DataEvent = "data";
+
     /// <summary>The event the stream opens with, once the server watches.</summary>
     public const string OpenEvent = "open";
 
@@ -37,7 +46,18 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
 
     private readonly LiveReconnection _reconnection = reconnection ?? new LiveReconnection(TimeProvider.System);
 
-    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(keys, cancellationToken);
+    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(Address(keys), null, cancellationToken);
+
+    public IAsyncEnumerable<Invalidation> WatchAsync(PageDefinition page, PageRequest request, ImmutableArray<ImmutableArray<string>> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(request);
+        var address = Address(PageKeys.All(keys));
+        var views = results is null ? string.Empty : Views(page, request, keys);
+        return views.Length == 0
+            ? ReadAsync(address, null, cancellationToken)
+            : ReadAsync(address + views, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
+    }
 
     /// <summary>The query of a stream for <paramref name="keys"/>: each key escaped as a URI component, separated by commas.</summary>
     public static string Address(IEnumerable<string> keys) => Path + "?keys=" + string.Join(',', keys.Select(Uri.EscapeDataString));
@@ -49,13 +69,29 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         return data.Length == 0 ? [] : [.. data.Split(',').Select(Uri.UnescapeDataString)];
     }
 
-    private async IAsyncEnumerable<Invalidation> ReadAsync(ImmutableArray<string> keys, [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <summary>The page and the views with the keys each read, as the stream's query names them for data events.</summary>
+    private static string Views(PageDefinition page, PageRequest request, ImmutableArray<ImmutableArray<string>> keys)
     {
-        var address = new Uri(Address(keys), UriKind.Relative);
+        var views = new StringBuilder();
+        for (var view = 0; view < page.Views.Length; view++)
+        {
+            var slot = page.FirstView + view;
+            if (page.Views[view] is { List: null, View.Loader: not null } && !keys.IsDefault && slot < keys.Length && !keys[slot].IsDefaultOrEmpty)
+            {
+                views.Append("&view=").Append(Uri.EscapeDataString(page.Views[view].Key)).Append(':').AppendJoin(',', keys[slot].Select(Uri.EscapeDataString));
+            }
+        }
+
+        return views.Length == 0 ? string.Empty : "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]) + views;
+    }
+
+    private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var address = new Uri(watched, UriKind.Relative);
         var (attempt, retry, reopening) = (0, (TimeSpan?)null, false);
         while (true)
         {
-            var (response, refused, floor) = await OpenAsync(address, cancellationToken).ConfigureAwait(false);
+            var (response, refused, floor) = await OpenAsync(address, target?.Contract, cancellationToken).ConfigureAwait(false);
             if (refused)
             {
                 yield break;
@@ -65,7 +101,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
             {
                 attempt = 0;
                 var interval = new StrongBox<TimeSpan?>(retry);
-                await foreach (var invalidation in EventsAsync(response, reopening, interval, cancellationToken).ConfigureAwait(false))
+                await foreach (var invalidation in HandledAsync(EventsAsync(response, reopening, interval, target, cancellationToken), target).ConfigureAwait(false))
                 {
                     yield return invalidation;
                 }
@@ -78,7 +114,24 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 
-    private static async IAsyncEnumerable<Invalidation> EventsAsync(HttpResponseMessage response, bool reopening, StrongBox<TimeSpan?> retry, [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <summary>Each invalidation, then the answers pushed with it forgotten once its refresh is done, or the watch ends.</summary>
+    private async IAsyncEnumerable<Invalidation> HandledAsync(IAsyncEnumerable<Invalidation> invalidations, LiveTarget? target)
+    {
+        try
+        {
+            await foreach (var invalidation in invalidations.ConfigureAwait(false))
+            {
+                yield return invalidation;
+                Forget(target);
+            }
+        }
+        finally
+        {
+            Forget(target);
+        }
+    }
+
+    private async IAsyncEnumerable<Invalidation> EventsAsync(HttpResponseMessage response, bool reopening, StrongBox<TimeSpan?> retry, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var _ = response;
         await using var stream = await StreamAsync(response, cancellationToken).ConfigureAwait(false);
@@ -94,6 +147,10 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
             {
                 yield return new Invalidation(Parse(events.Current.Data), false);
             }
+            else if (events.Current.EventType == DataEvent && target is not null)
+            {
+                Push(target, events.Current.Data);
+            }
         }
 
         if (parser.ReconnectionInterval > TimeSpan.Zero)
@@ -102,10 +159,41 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 
-    private async Task<(HttpResponseMessage? Response, bool Refused, TimeSpan Floor)> OpenAsync(Uri address, CancellationToken cancellationToken)
+    private void Push(LiveTarget target, string data)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(data);
+            if (document.RootElement.TryGetProperty("views", out var views) && views.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var view in views.EnumerateObject())
+                {
+                    results!.Push(target.Address, view.Name, view.Value.Clone());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+    }
+
+    private void Forget(LiveTarget? target)
+    {
+        if (target is not null)
+        {
+            results!.Forget(target.Address);
+        }
+    }
+
+    private async Task<(HttpResponseMessage? Response, bool Refused, TimeSpan Floor)> OpenAsync(Uri address, string? contract, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.Accept.ParseAdd("text/event-stream");
+        if (contract is not null)
+        {
+            request.Headers.Add(Functions.ServerFunctionGroup.ContractHeader, contract);
+        }
+
         HttpResponseMessage response;
         try
         {
@@ -156,3 +244,6 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 }
+
+/// <summary>The page a watch shows: its data contract and the data address its pushed answers are kept under.</summary>
+internal sealed record LiveTarget(string Contract, string Address);

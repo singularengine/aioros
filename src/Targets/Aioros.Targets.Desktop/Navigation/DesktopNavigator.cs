@@ -178,7 +178,7 @@ public sealed class DesktopNavigator
         Show(page, loaded);
         await KeepAsync(scope, services, owners);
         (_page, _request) = (page, request);
-        _live.Follow(page, _keys, RefreshLiveAsync);
+        _live.Follow(page, _request, _keys, RefreshLiveAsync);
         DesktopRequests.MarkCurrent(_window.Content as Control, route);
         Current = path;
         Navigated?.Invoke(this, path);
@@ -302,7 +302,7 @@ public sealed class DesktopNavigator
         var owners = Owners(_scope, fresh.Models);
         (_models, _keys) = (fresh.Models, fresh.Keys);
         await KeepAsync(_scope, _pageServices, owners);
-        _live.Follow(_page, _keys, RefreshLiveAsync);
+        _live.Follow(_page, _request, _keys, RefreshLiveAsync);
         _window.Title = PageLoader.Title(fresh) is { Length: > 0 } title ? title : _window.Title;
         return true;
     }
@@ -384,7 +384,7 @@ public sealed class DesktopNavigator
         (_models, _keys) = (current, keys.ToImmutable());
         _mounted.BindViews(page, current);
         await KeepAsync(_scope, _pageServices, owners);
-        _live.Follow(page, _keys, RefreshLiveAsync);
+        _live.Follow(page, _request, _keys, RefreshLiveAsync);
     }
 
     private IServiceScope? CreateScope() => (_services.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory)?.CreateScope();

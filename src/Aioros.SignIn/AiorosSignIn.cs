@@ -1,5 +1,4 @@
 using Aioros.Hosting;
-using Aioros.Runtime.Pages;
 using Aioros.Runtime.SignIn;
 using Aioros.SignIn;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +64,5 @@ public static class AiorosSignIn
         services.AddSingleton<ITokenStore>(provider => TokenStores.ForCurrentOs(app, server, provider.GetRequiredService<ILoggerFactory>().CreateLogger("Aioros.SignIn")));
         services.AddSingleton(provider => new SignInClient(options, new HttpClient { BaseAddress = server }, provider.GetRequiredService<ITokenStore>(), provider.GetRequiredService<TimeProvider>()));
         services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(provider => new SignedInHandler(provider.GetRequiredService<SignInClient>())));
-        services.AddSingleton<ILoaderResults>(provider => new RemoteLoaderResults(new HttpClient(new SignedInHandler(provider.GetRequiredService<SignInClient>()) { InnerHandler = new SocketsHttpHandler() }) { BaseAddress = server }));
     }
 }

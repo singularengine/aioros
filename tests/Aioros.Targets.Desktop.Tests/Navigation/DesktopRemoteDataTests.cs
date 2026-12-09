@@ -159,9 +159,44 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
         Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
         Assert.True(kept);
-        Assert.Equal(["/_data/live c1", "/_live?keys=other,sales", "/_data/live c1 " + Keyed + ":0.2"], sent);
+        Assert.Equal(["/_data/live c1", LiveAddress, "/_data/live c1 " + Keyed + ":0.2"], sent);
         Assert.Equal(0, versions.Watchers);
     }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-107")]
+    public async Task RemoteLivePagesTakeAPushedViewsResultsWithoutRefetchingAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var server = await ServerAsync(ended, pushes: true);
+        var requests = new ConcurrentQueue<string>();
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var services = Client(server, requests, opened);
+        var versions = server.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>();
+        var (labels, kept, sent) = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts()));
+            await navigator.NavigateAsync("/live");
+            var b = DesktopViewCommandTests.Context(window, 2);
+            await opened.Task.WaitAsync(bound);
+            var refreshed = DesktopLiveTests.NextRefreshAsync(navigator, bound);
+            versions.Invalidate("sales");
+            await refreshed;
+            var result = (Enumerable.Range(0, 4).Select(index => DesktopViewCommandTests.Context(window, index).Label).ToList(), ReferenceEquals(b, DesktopViewCommandTests.Context(window, 2)), requests.ToList());
+            await navigator.NavigateAsync("/about");
+            await ended.Task.WaitAsync(bound);
+            window.Close();
+            return result;
+        });
+
+        Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
+        Assert.True(kept);
+        Assert.Equal(["/_data/live c1", LiveAddress], sent);
+    }
+
+    private static readonly string LiveAddress =
+        "/_live?keys=other,sales&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view=" + Uri.EscapeDataString(Keyed + ":0.3") + ":other c1";
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-85")]
@@ -432,7 +467,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
     private static string Origin(IServiceProvider services) => services.GetService<Side>()?.Name ?? "client";
 
-    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null)
+    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null, bool pushes = false)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -447,8 +482,9 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
                 liveEnded?.TrySetResult();
             }
         });
-        app.MapPageData(Pages(new Counts()), NotFound(NotFoundContract));
-        app.MapLiveKeys();
+        var pages = Pages(new Counts());
+        app.MapPageData(pages, NotFound(NotFoundContract));
+        app.MapLiveKeys(pushes ? pages : []);
         app.MapServerFunctions([Keys]);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;

@@ -12,6 +12,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- The installed app's live stream (`/_live`) can gather invalidations over a window the server sets (`Aioros:LiveWindow`, in milliseconds, up to one second, off by default) and send them as one event, and it carries a small view's new answer with its invalidation (`data`, in `/_data`'s shape, up to `Aioros:LiveDataBytes`, 4 KiB by default, at most 32 KiB), so the app shows it without refetching the view. The stream names its page, its data contract and its views with the keys each read; the server runs the view's loader once under the page's access rules and with the stream's user. An answer over the limit, a refused one, or a page, view or contract the server does not know is sent as keys only, as before ([#112](https://github.com/singularengine/aioros/issues/112)).
 - A XAML reload failure names its line and column: `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError`, `XamlReloadFailed` and the development channel's `failure` event carry `line` and `column`, and the desktop's error reads `Page.axaml:3:6: …`. A page opened by a design tool that sets `window.aiorosDesign` sends its failures to the tool as `aioros:failure` events (and to the parent window when framed) instead of drawing the overlay ([#107](https://github.com/singularengine/aioros/issues/107)).
 
 ### Fixed
@@ -21,6 +22,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Breaking
 
 - `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError` (message, line, column) instead of the message alone.
+- The installed app's loader results come from the named client `Aioros.Data` of `IHttpClientFactory`, so a handler added with `ConfigureHttpClientDefaults` covers `/_data` and `/_live` as it covers the server functions; `AddInstalledAppSignIn` no longer registers `ILoaderResults` itself. `Aioros.Runtime` now depends on `Microsoft.Extensions.Http`, and `ILiveKeys` has a watch of a page's views, implemented by default from its keys ([#112](https://github.com/singularengine/aioros/issues/112)).
 
 ## [0.1.0-preview.8] - 2026-12-09
 

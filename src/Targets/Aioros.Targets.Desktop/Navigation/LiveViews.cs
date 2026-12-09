@@ -25,6 +25,8 @@ internal sealed class LiveViews
 
     private ImmutableArray<string> _keys = [];
 
+    private string? _shown;
+
     public LiveViews(IServiceProvider services, Window window, Func<Exception, Task> failed)
     {
         var reconnection = services.GetService(typeof(LiveReconnection)) as LiveReconnection
@@ -34,11 +36,15 @@ internal sealed class LiveViews
         LiveWakeups.Attach(window, reconnection);
     }
 
-    /// <summary>Watches the keys a live page's loaders read, unless it already does; any other page watches nothing.</summary>
-    public void Follow(PageDefinition? page, ImmutableArray<ImmutableArray<string>> keys, Func<Invalidation, Task> refresh)
+    /// <summary>
+    /// Watches the keys a live page's loaders read, naming its views so the server may send their small answers, unless it
+    /// already watches them for the same request; any other page watches nothing.
+    /// </summary>
+    public void Follow(PageDefinition? page, PageRequest? request, ImmutableArray<ImmutableArray<string>> keys, Func<Invalidation, Task> refresh)
     {
-        var wanted = _source is not null && page is { Live: true } ? PageKeys.All(keys) : [];
-        if (_stop is not null && wanted.SequenceEqual(_keys, StringComparer.Ordinal))
+        var wanted = _source is not null && page is { Live: true } && request is not null ? PageKeys.All(keys) : [];
+        var shown = request is null ? null : RemoteLoaderResults.Address(request);
+        if (_stop is not null && wanted.SequenceEqual(_keys, StringComparer.Ordinal) && shown == _shown)
         {
             return;
         }
@@ -50,18 +56,18 @@ internal sealed class LiveViews
         }
 
         var watching = new CancellationTokenSource();
-        (_keys, _stop) = (wanted, () =>
+        (_keys, _shown, _stop) = (wanted, shown, () =>
         {
             watching.Cancel();
             watching.Dispose();
         });
-        _ = RunAsync(_source.WatchAsync(wanted, watching.Token), refresh, _failed, watching.Token);
+        _ = RunAsync(_source.WatchAsync(page!, request!, keys, watching.Token), refresh, _failed, watching.Token);
     }
 
     public void Stop()
     {
         _stop?.Invoke();
-        (_stop, _keys) = (null, []);
+        (_stop, _keys, _shown) = (null, [], null);
     }
 
     private static async Task RunAsync(IAsyncEnumerable<Invalidation> invalidations, Func<Invalidation, Task> refresh, Func<Exception, Task> failed, CancellationToken cancellationToken)

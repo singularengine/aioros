@@ -1,0 +1,111 @@
+# Native renderer
+
+The headless desktop composition run as a renderer for design tools (`src/Targets/Aioros.Targets.Desktop/Design`): it opens one window and one navigator per view a tool asks for, writes their frames to shared memory, takes their input, and shows edited sources and sample data. The frame ring and the tool's client live in `src/Aioros.Runtime/Design`, so a tool reads frames without Avalonia.
+
+Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadless` with Skia); the Linux kernel's seqcount (`include/linux/seqlock.h`): a sequence number made odd before a write and even after it, so a reader that sees it odd or changed knows its copy is torn; Chromium's double-buffered shared-memory frames; the Chrome DevTools Protocol's screencast, which sends frames only while the page changes.
+
+16 criteria. Each has an identifier and exactly one test.
+
+## The frame ring
+
+### RENDERER-01: A written frame is read back whole
+
+- **Given** a frame ring file created with room for 64 × 32 BGRA pixels
+- **When** a 64 × 32 frame is written, then read by a reader that opened the same file
+- **Then** the reader gets sequence 1, width 64, height 32, stride 256 and the same pixels; a second, different frame is read as sequence 2 with its own pixels.
+
+### RENDERER-02: A reader before any frame gets none
+
+- **Given** a frame ring file just created
+- **When** a reader reads it
+- **Then** it answers `NoFrame` and copies nothing.
+
+### RENDERER-03: A frame larger than the ring is refused
+
+- **Given** a frame ring with room for 64 × 32 pixels holding frame 1
+- **When** a 128 × 64 frame is written
+- **Then** the write answers `TooLarge`, and the reader still reads frame 1 with its pixels.
+
+### RENDERER-04: A frame identical to the last is not written
+
+- **Given** a frame ring holding frame 1
+- **When** the same pixels are written again
+- **Then** the write answers `Unchanged` and the sequence stays 1.
+
+### RENDERER-05: A torn read is detected
+
+- **Given** a frame ring holding frame 1
+- **When** a reader's copy of frame 1 overlaps a writer that started rewriting that buffer (its sequence odd), or finished doing so (its sequence changed)
+- **Then** the read answers `Torn`, never a frame mixing the two.
+
+### RENDERER-06: Writing and reading allocate nothing
+
+- **Given** a frame ring and a reader, both warmed up
+- **When** 100 different frames are written and each one read
+- **Then** the writes and reads allocate 0 bytes.
+
+## Views
+
+### RENDERER-07: Each view has its own window and navigator
+
+- **Given** a renderer over an app with pages `/a` and `/b`
+- **When** a tool opens view `one` on `/a` at 320 × 200 and view `two` on `/b` at 400 × 300
+- **Then** each has its own window of its size showing its page, a navigation in `one` leaves `two` on `/b`, and each view's first frame is in its own ring, of its own size.
+
+### RENDERER-08: A view writes frames only while it is awake
+
+- **Given** an open view whose page settled, with its last frame written
+- **When** the view is woken with nothing changed, then a control on its page changes and it is woken again
+- **Then** the first wake writes no frame and the sequence stays; the second writes the changed frame, and then nothing more once its frames stop changing.
+
+### RENDERER-09: The theme is the view's window's own
+
+- **Given** an app whose application theme is Light, and two views of the same page
+- **When** one view is switched to dark
+- **Then** that view's window renders dark, the other stays light, and the application's requested theme is unchanged.
+
+### RENDERER-10: Input reaches the view's page
+
+- **Given** a view showing a page with a button that counts its clicks and a text box
+- **When** the tool clicks the button at its position and types "hi" into the focused text box
+- **Then** the count is 1 and the text box holds "hi", in that view only, and the view writes the changed frame.
+
+### RENDERER-11: A pushed source is shown in every view, without an overlay
+
+- **Given** two views showing pages built on the same source
+- **When** the tool shows a new text for that source, then a text that does not parse
+- **Then** the first answers no error and both views show the new text; the second answers its error with line and column, no fault overlay is added, and both views keep the last text that parsed; reverting reloads the file's text.
+
+### RENDERER-12: A closed view refuses commands and stops its frames
+
+- **Given** an open view that is awake
+- **When** the tool closes it, then sends it input
+- **Then** its wake ends without writing after the close, its window is closed, its ring file is deleted, and the input answers `unknown-view`.
+
+## Design data
+
+### RENDERER-13: The default scenario's data comes before the page's services
+
+- **Given** a page whose loader records each run, and whose `Page.scenarios.json` gives its `page` slot data under `default`
+- **When** a view opens it under scenario `default`
+- **Then** the page shows the scenario's data, read through the loader's generated reader, and the loader never ran; a slot the scenario does not name runs its loader.
+
+### RENDERER-14: An unknown scenario is refused
+
+- **Given** a page whose `Page.scenarios.json` has no scenario `empty`, and a page with no scenarios file
+- **When** a tool opens a view under `empty` on each
+- **Then** both answer `unknown-scenario` and no window opens; the page without a file opens under `default` with its loaders.
+
+## The control channel
+
+### RENDERER-15: The channel answers only the tool's token
+
+- **Given** a renderer listening on a loopback port with a token
+- **When** a client connects with a wrong token, then another with the right one opens a view
+- **Then** the first is refused and disconnected without opening anything; the second gets `opened` and then a `frame` event naming the view and its sequence, which its reader reads from the ring.
+
+### RENDERER-16: A tool that disconnects leaves nothing open
+
+- **Given** a client that opened two views
+- **When** its connection closes
+- **Then** both views' windows are closed and their ring files deleted.

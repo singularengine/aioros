@@ -180,3 +180,9 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** an app folder with or without an `AGENTS.md`
 - **When** `aioros init-agents` runs, then again
 - **Then** `AGENTS.md` holds one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates), appended after what it held, and the second run changes nothing.
+
+### MCP-30: A push answers the native target's frame
+
+- **Given** an app whose native renderer runs beside its web preview
+- **When** an agent pushes a page's source
+- **Then** the renderer shows the pushed text, and the answer's `targets` carries `native` with `shown`, its time and the index of its frame, a PNG the renderer captured of the previewed path; a renderer that answers the text's error reports it under `native`; without a native renderer, `targets` has no `native`.

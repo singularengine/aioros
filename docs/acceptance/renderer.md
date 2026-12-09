@@ -126,6 +126,6 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 
 ### RENDERER-19: A view opened with a design user loads its page as that user
 
-- **Given** a renderer, and a page whose loader is guarded by the role `editor`
+- **Given** a renderer, and a page whose loader reads the request's user
 - **When** a view is opened on the page with the user `ada; editor`, then another with no user
-- **Then** the first view's loader runs as a signed-in user named `ada` in the role `editor`, and the page is shown; the second view's loader sees a signed-out user, as before.
+- **Then** the first view's loader runs as a signed-in user named `ada` in the role `editor`, and the same user is kept when the view navigates; the second view's loader sees a signed-out user, as before.

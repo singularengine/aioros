@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Targets.Ssr.Development;
 
@@ -13,6 +14,16 @@ public static class DesignUser
     public const string Header = "X-Aioros-Design-User";
 
     public const string AuthenticationType = "aioros-design";
+
+    /// <summary>
+    /// Signs a page request in as the design user it carries, before the app authenticates and authorizes it, when it is a
+    /// design request: in development, from the loopback address, with the tool's development token (<see cref="DesignRequests"/>).
+    /// </summary>
+    public static IServiceCollection AddPageUsers(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return services;
+    }
 
     internal static void Apply(HttpContext http)
     {

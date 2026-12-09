@@ -25,12 +25,15 @@ public sealed class BrowserFrames : IWebFrames, IAsyncDisposable
 
     private Task _last = Task.CompletedTask;
 
+    private readonly string? _designUser;
+
     private int _process;
 
-    public BrowserFrames(string token, ChromiumOptions? options = null)
+    public BrowserFrames(string token, ChromiumOptions? options = null, string? designUser = null)
     {
         _token = token;
         _options = options;
+        _designUser = designUser;
     }
 
     /// <summary>The browser's process once the first capture started it; none before, or when no Chromium was found.</summary>

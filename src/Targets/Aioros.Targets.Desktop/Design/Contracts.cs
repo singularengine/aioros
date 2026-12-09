@@ -15,7 +15,7 @@ public sealed record RendererApp(
     string FramesDirectory);
 
 /// <summary>A view a tool asks for: its name, path, size, and optionally its theme and scenario.</summary>
-public sealed record ViewRequest(string Id, string Path, int Width, int Height, string? Theme = null, string? Scenario = null);
+public sealed record ViewRequest(string Id, string Path, int Width, int Height, string? Theme = null, string? Scenario = null, string? User = null);
 
 /// <summary>An input on a view, in the view's pixels: <c>move</c>, <c>down</c>, <c>up</c>, <c>click</c>, <c>wheel</c>, <c>key</c> or <c>text</c>.</summary>
 public sealed record ViewInput(string Kind, double X = 0, double Y = 0, double DeltaX = 0, double DeltaY = 0, string? Key = null, string? Text = null);

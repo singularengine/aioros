@@ -11,7 +11,7 @@ namespace Aioros.Mcp.Preview;
 /// one view on the previewed path, each push shown in it and its frame captured. Its output goes to the log, never to the
 /// MCP stream.
 /// </summary>
-public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter log) : INativePreview, IAsyncDisposable
+public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter log, string? designUser = null) : INativePreview, IAsyncDisposable
 {
     public const string View = "preview";
 

@@ -1,7 +1,4 @@
 using System.Collections.Immutable;
-using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Aioros.Events;
@@ -27,7 +24,7 @@ public static class DevelopmentBuild
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(environment);
-        if (!Allowed(http, options.DevelopmentToken))
+        if (!ToolRequests.FromTool(http, options.DevelopmentToken))
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -44,12 +41,6 @@ public static class DevelopmentBuild
         await bus.PublishAsync(new BuildReported(errors.ToImmutable()), http.RequestAborted);
         http.Response.StatusCode = StatusCodes.Status204NoContent;
     }
-
-    private static bool Allowed(HttpContext http, string? token) =>
-        token is { Length: > 0 }
-        && http.Connection.RemoteIpAddress is { } from && IPAddress.IsLoopback(from)
-        && http.Request.Headers[TokenHeader].ToString() is { Length: > 0 } given
-        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token));
 }
 
 public sealed record PostedError(string File, int Line, int Column, string Code, string Message);

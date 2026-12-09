@@ -4,18 +4,31 @@ using System.Text.Json;
 using Aioros.Pages;
 using Aioros.Routing.Tables;
 using Aioros.Runtime.Rendering;
+using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
 using Aioros.Targets.Ssr.Themes;
 using Microsoft.AspNetCore.Http;
 
 namespace Aioros.Targets.Ssr.Development;
 
+/// <summary>
+/// <c>GET /_aioros/capture</c>: the engine's capture of the page at a path, as a PNG or with its laid-out texts, for the tool
+/// that started the app in development (<see cref="ToolRequests"/>), since it runs the page's loaders without its access rules.
+/// </summary>
 public static class CaptureEndpoint
 {
     public const string Path = "/_aioros/capture";
 
-    public static async Task HandleAsync(HttpContext http, IReadOnlyList<PageDefinition> pages, IPageCapture capture)
+    public static async Task HandleAsync(HttpContext http, IReadOnlyList<PageDefinition> pages, IPageCapture capture, SsrOptions options)
     {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(options);
+        if (!ToolRequests.FromTool(http, options.DevelopmentToken))
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
         var query = http.Request.Query;
         var path = query["path"].ToString() is { Length: > 0 } requested ? requested : "/";
         var table = pages.Aggregate(RouteTable.Empty, (routes, page) => routes.Add(page.Route));

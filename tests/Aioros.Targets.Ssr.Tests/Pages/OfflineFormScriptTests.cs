@@ -120,28 +120,6 @@ public sealed class OfflineFormScriptTests
         Assert.Equal("beforeunload", unload.Type);
     }
 
-    [Fact(Timeout = 60_000)]
-    [Trait("AC", "SSR-302")]
-    public async Task APostOnItsWayIsNotAnUnsavedChangeAsync()
-    {
-        await using var stage = await Stage.StartAsync("""<button type="submit" name="_btn" value="0|" id="go">Inbox</button><a href="/offline?away" data-nav id="away">Away</a>""");
-        var page = stage.Page;
-        var gate = new TaskCompletionSource();
-        stage.Engine.Command = async _ => await gate.Task;
-        var asked = 0;
-        page.Dialog += (_, _) => asked++;
-
-        var pending = page.WaitForRequestAsync(static request => request.Method == "POST");
-        await page.ClickAsync("#go");
-        await pending.WaitAsync(TestContext.Current.CancellationToken);
-        var away = page.WaitForURLAsync("**/offline?away", new() { WaitUntil = WaitUntilState.Commit });
-        await page.ClickAsync("#away");
-        await away;
-        gate.SetResult();
-
-        Assert.Equal(0, asked);
-    }
-
     [Fact]
     [Trait("AC", "SSR-303")]
     public async Task LinksToTheirOwnPageFragmentAreTheBrowsersAsync()

@@ -52,7 +52,7 @@ public static class DesktopHost
     }
 
     /// <summary>The headless platform of an app started headless: drawn with Skia, its render timer at sixty frames a second, or at one for a design tool's renderer, whose views tick it each time they draw.</summary>
-    public static AvaloniaHeadlessPlatformOptions HeadlessOptions(bool renderer) => new() { UseHeadlessDrawing = false };
+    public static AvaloniaHeadlessPlatformOptions HeadlessOptions(bool renderer) => new() { UseHeadlessDrawing = false, Fps = renderer ? 1 : 60 };
 
     /// <summary>
     /// Runs the app as a design tool's renderer: no window of its own, only the views the tool opens through its channel,

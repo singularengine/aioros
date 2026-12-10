@@ -188,4 +188,35 @@ public sealed class EditingTests
         Assert.True(refused.IsError);
         Assert.Equal("no-draft", Code(none));
     }
+
+    [Fact]
+    [Trait("AC", "MCP-48")]
+    public async Task ALibraryControlIsPushedCommittedAndRevertedThroughTheToolAsync()
+    {
+        const string Panel = "../Library/Panel.axaml";
+        const string Control = "<UserControl xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" x:Class=\"Library.Panel\">\n";
+        await using var app = await DesignedApp.StartAsync();
+        await app.WriteAsync("Shop.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><ItemGroup><ProjectReference Include=\"..\\Library\\Library.csproj\" /></ItemGroup></Project>");
+        await app.WriteAsync("../Library/Library.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        await app.WriteAsync(Panel, Control + "</UserControl>");
+        await app.WriteAsync("../Other/Other.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        await app.WriteAsync("../Other/Panel.axaml", Control + "</UserControl>");
+        await using var mcp = await McpHarness.ServeAsync(app.Tools());
+
+        var (pushFailed, pushed) = await mcp.CallAsync("xaml_push", new() { ["source"] = Panel, ["xaml"] = Control + "  <TextBlock Text=\"pushed\" />\n</UserControl>", ["frames"] = "none" });
+        var (_, read) = await mcp.CallAsync("xaml_get", new() { ["source"] = Panel });
+        var (_, written) = await mcp.CallAsync("xaml_commit", new() { ["source"] = Panel });
+        await mcp.CallAsync("xaml_push", new() { ["source"] = Panel, ["xaml"] = Control + "  <TextBlock Text=\"again\" />\n</UserControl>", ["frames"] = "none" });
+        var (revertFailed, _) = await mcp.CallAsync("xaml_revert", new() { ["source"] = Panel, ["frames"] = "none" });
+        var (_, outside) = await mcp.CallAsync("xaml_push", new() { ["source"] = "../Other/Panel.axaml", ["xaml"] = Control + "</UserControl>", ["frames"] = "none" });
+
+        Assert.NotEqual(true, pushFailed.IsError);
+        Assert.Equal(1, pushed.GetProperty("version").GetInt32());
+        Assert.Equal("component", read.GetProperty("kind").GetString());
+        Assert.Equal((Panel, 1), (written.GetProperty("written").GetString(), written.GetProperty("version").GetInt32()));
+        Assert.Equal(Control + "  <TextBlock Text=\"pushed\" />\n</UserControl>", await app.ReadAsync(Panel));
+        Assert.NotEqual(true, revertFailed.IsError);
+        Assert.Contains(app.Requests, request => request.Path == "/_aioros/design/revert" && request.Body?["source"]?.GetValue<string>() == Panel);
+        Assert.Equal("outside-project", Code(outside));
+    }
 }

@@ -18,11 +18,11 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
     public DraftBook Drafts => drafts;
 
     /// <summary>The source's file and text, or the refusal: <c>outside-project</c>, or <c>unknown-source</c> for a file that is not XAML.</summary>
-    public (string? File, CallToolResult? Refusal) Locate(string source)
+    public async Task<(string? File, CallToolResult? Refusal)> LocateAsync(string source, CancellationToken cancellationToken)
     {
-        if (Sources.PathOf(app, source) is not { } file)
+        if (await Sources.FileOfAsync(app, source, cancellationToken) is not { } file)
         {
-            return (null, Answers.Refused("outside-project", $"'{source}' is outside the app's folder {app.Root}."));
+            return (null, Answers.Refused("outside-project", $"'{source}' is outside the app's folder {app.Root} and the projects it references."));
         }
 
         return source.EndsWith(".axaml", StringComparison.Ordinal)
@@ -33,7 +33,7 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
     public async Task<CallToolResult> PushAsync(string source, string xaml, string frames, Func<JsonObject, JsonObject>? more, CancellationToken cancellationToken)
     {
         source = Sources.Normalize(source);
-        var (file, refusal) = Locate(source);
+        var (file, refusal) = await LocateAsync(source, cancellationToken);
         if (refusal is not null)
         {
             return refusal;
@@ -55,7 +55,7 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
     public async Task<CallToolResult> RevertAsync(string source, string frames, CancellationToken cancellationToken)
     {
         source = Sources.Normalize(source);
-        var (file, refusal) = Locate(source);
+        var (file, refusal) = await LocateAsync(source, cancellationToken);
         if (refusal is not null)
         {
             return refusal;

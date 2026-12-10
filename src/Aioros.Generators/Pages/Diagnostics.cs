@@ -147,4 +147,36 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor NoContractImplementation = new(
+        "AIOROS035",
+        "A view contract has no implementation",
+        "{0}: no class implements the view contract '{1}', so the page has no model; write one class that implements it ([DesignData] fakes and generated mocks are not counted)",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor SeveralContractImplementations = new(
+        "AIOROS036",
+        "A view contract has several implementations",
+        "{0}: the view contract '{1}' has several implementations ({2}), so none is chosen as the page's model; keep one, or mark the others [DesignData]",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidScenario = new(
+        "AIOROS037",
+        "A scenario does not match its view contract",
+        "{0}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor NoDesignData = new(
+        "AIOROS038",
+        "A contract page has nothing to render on",
+        "{0}: the page has no implementation of '{1}' and no 'default' scenario in '{2}', so it has neither a real model nor sample data",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

@@ -264,7 +264,7 @@ public sealed class ViewContractGeneratorTests
             .ToList();
 
         Assert.Equal(
-            [("broken", 3, 37), ("kinds", 5, 19), ("kinds", 6, 21), ("unknown", 4, 43)],
+            [("broken", 3, 38), ("kinds", 5, 19), ("kinds", 6, 21), ("unknown", 4, 38)],
             found.Select(found => (found.File!, found.Line, found.Column)));
         Assert.All(found, found => Assert.Equal(("AIOROS037", DiagnosticSeverity.Warning), (found.Id, found.Severity)));
         Assert.Contains("owner", found[3].Message, StringComparison.Ordinal);

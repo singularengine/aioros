@@ -6,7 +6,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
-- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. Each frame of a view is drawn once, by its window's compositor, instead of again into a bitmap of its own, and the renderer's headless windows no longer render on a timer of their own (once a second, as the web engine's windows since [#107](https://github.com/singularengine/aioros/issues/107)); a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
 
 ### Security
 

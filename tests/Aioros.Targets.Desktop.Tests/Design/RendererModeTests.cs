@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Aioros.Runtime.Design;
 using Aioros.Targets.Desktop.Design;
-using Aioros.Targets.Desktop.Hosting;
 using Aioros.Targets.Desktop.Tests.Navigation;
 
 namespace Aioros.Targets.Desktop.Tests.Design;
@@ -24,16 +23,5 @@ public sealed class RendererModeTests(DesktopFixture fixture)
 
         Assert.Equal("Renderer listening on: 127.0.0.1:" + channel.Port, line.TrimEnd());
         Assert.True(opened["ok"]!.GetValue<bool>());
-    }
-
-    [Fact]
-    [Trait("AC", "RENDERER-35")]
-    public void TheRenderersWindowsRenderOnlyWhenAViewDraws()
-    {
-        var renderer = DesktopHost.HeadlessOptions(renderer: true);
-        var app = DesktopHost.HeadlessOptions(renderer: false);
-
-        Assert.Equal((1, false), (renderer.Fps, renderer.UseHeadlessDrawing));
-        Assert.Equal((60, false), (app.Fps, app.UseHeadlessDrawing));
     }
 }

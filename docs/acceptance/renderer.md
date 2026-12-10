@@ -94,12 +94,6 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** the tool asks for its capture
 - **Then** the answer is a PNG of the view's size whose image data is compressed at zlib's fastest level, since the tool reads it once and keeps none, instead of the default level, which took most of a capture's time on a large page ([#154](https://github.com/singularengine/aioros/issues/154)).
 
-### RENDERER-35: The renderer's windows render no frames of their own
-
-- **Given** an app started headless
-- **When** it starts as a design tool's renderer, then as a headless app of its own
-- **Then** the renderer's headless platform ticks its windows' render timer once a second, since each view draws its frames into a bitmap of its own and the window's compositor drew frames nobody reads, on the UI thread, sixty times a second; the headless app keeps sixty frames a second ([#154](https://github.com/singularengine/aioros/issues/154)).
-
 ### RENDERER-20: Opening and pushing answer on a page that never settles
 
 - **Given** a page that changes on every frame, as a running animation does
@@ -108,9 +102,9 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 
 ### RENDERER-22: A pushed page releases the page it replaced
 
-- **Given** an open view showing a page
+- **Given** an open view showing a page in a layout whose style reaches every control below it, the controls a control draws without holding them as its content too (a `Viewbox`'s container)
 - **When** the tool shows three new texts for the page's source, one after another
-- **Then** once the view's window has taken its next compositor frame (its render timer ticks once a second, RENDERER-35), after a full collection none of the controls the earlier texts built is still alive, so a renderer's memory does not grow with the number of pushes; until that frame the window's compositor still lists the replaced controls among those it has to update.
+- **Then** once the view's window has taken its next compositor frame (sixty times a second in a renderer), after a full collection none of the controls the earlier texts built is still alive, so a renderer's memory does not grow with the number of pushes; until that frame the window's compositor still lists the replaced controls among those it has to update.
 
 ### RENDERER-12: A closed view refuses commands and stops its frames
 

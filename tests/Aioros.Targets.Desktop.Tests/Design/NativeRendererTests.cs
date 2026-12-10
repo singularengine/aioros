@@ -352,21 +352,34 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     public async Task APushedPageReleasesThePageItReplacedAsync()
     {
         const string Source = "Pages/a/Page.axaml";
-        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
-        await harness.WriteAsync(Source, RendererHarness.Text("text 0"));
+        var page = new PageDefinition("/a", Source, static _ => null, [new LayoutDefinition("Pages/a/Layout.axaml", static _ => null)]);
+        await using var harness = new RendererHarness(fixture, [page]);
+        await harness.WriteAsync("Pages/a/Layout.axaml", RendererHarness.Head + " xmlns:a=\"https://aioros.dev\"><StackPanel><a:Outlet /></StackPanel></UserControl>");
+        await harness.WriteAsync(Source, Boxed("text 0"));
 
         var replaced = await fixture.OnUiAsync(async () =>
         {
             var renderer = harness.Renderer;
+            var shell = new Style(static selector => Selectors.Or(selector.Class("shell").Descendant().OfType<Control>(), selector.Class("other").Descendant().OfType<Control>()))
+            {
+                Setters = { new Setter(Control.TagProperty, "shell") },
+            };
+            Application.Current!.Styles.Add(shell);
             await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
             var built = new List<WeakReference>();
             for (var push = 1; push <= 3; push++)
             {
+                foreach (var control in renderer.WindowOf("one")!.GetVisualDescendants().OfType<Control>())
+                {
+                    control.ApplyStyling();
+                }
+
                 built.AddRange(Built(renderer.WindowOf("one")!));
-                await renderer.ShowAsync(Source, RendererHarness.Text("text " + push.ToString(CultureInfo.InvariantCulture)));
+                await renderer.ShowAsync(Source, Boxed("text " + push.ToString(CultureInfo.InvariantCulture)));
             }
 
             var shown = RendererHarness.Texts(renderer.WindowOf("one")!);
+            Application.Current.Styles.Remove(shell);
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
             return (built, Shown: shown);
@@ -379,6 +392,8 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         Assert.NotEmpty(replaced.built);
         Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
     }
+
+    private static string Boxed(string text) => RendererHarness.Head + "><Viewbox><TextBlock Text=\"" + text + "\" /></Viewbox></UserControl>";
 
     private static IEnumerable<WeakReference> Built(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static text => text.Text?.StartsWith("text ", StringComparison.Ordinal) == true).Select(static text => new WeakReference(text))];

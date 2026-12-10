@@ -185,6 +185,32 @@ Every tool answers structured content; a refusal is a result with `isError: true
   - its only tool is `hub_refused`, which answers the hub's refusal as an error with the hub's code, message and details;
   - it writes the hub's code and message to standard error.
 
+### MCP-42: The bridge keeps its session alive on a hub that supports it
+
+- **Given** `.aioros/hub.json` naming a hub that answers, and whose tools include `session_alive`
+- **When** `aioros mcp` opens its session and bridges, and the bridge's clock moves on 30 seconds
+- **Then** right after the session opens, before it relays the agent's first message, it calls `session_alive { every: 30 }` with the session's token, and once more each time 30 seconds pass on its clock (an injected `TimeProvider`), and not before; the agent's own messages are relayed as before.
+
+*Precedent: MQTT 5.0's keep-alive, which the client declares and repeats, the broker closing a client silent for one and a half intervals (§3.1.2.10); MCP 2025-11-25's ping utility, which "implementations SHOULD periodically issue".*
+
+### MCP-43: A hub without `session_alive` gets no keep-alive, and that is not an error
+
+- **Given** a hub that answers and has no `session_alive` tool
+- **When** `aioros mcp` bridges and its clock moves on 30 seconds
+- **Then** it reads the hub's tools once, before it relays the agent's first message, finds no `session_alive`, and never calls it; it writes nothing to standard error about it, and the agent's messages are relayed as before.
+
+### MCP-44: A session the hub no longer admits is opened again, once
+
+- **Given** a bridged session, which the hub stops admitting (its `/mcp` answers `401` for the session's token, as it does for a session gone and taken over, `session-expired`)
+- **When** the agent sends its next message, or the next keep-alive goes out
+- **Then** the bridge opens a new session with the hub's token under the same name, sends the refused request again with the new session's token, and relays its answer; the keep-alive and every later message carry the new token, and the session closed at the end is the new one. A request still refused after that new session is answered with the hub's refusal, and no second session is opened for it.
+
+### MCP-45: A session that cannot be opened again ends the bridge loudly
+
+- **Given** a bridged session the hub stops admitting, and a hub that refuses the new session (`session-limit`, at its limit)
+- **When** the bridge tries to open the session again
+- **Then** it writes the hub's code and message to standard error, as MCP-22 does, and ends: the agent's stream is closed, and it never serves the tools alone or starts another hub.
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`
@@ -196,3 +222,9 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** an app whose native renderer runs beside its web preview
 - **When** an agent pushes a page's source
 - **Then** the renderer shows the pushed text, and the answer's `targets` carries `native` with `shown`, its time and the index of its frame, a PNG the renderer captured of the previewed path; a renderer that answers the text's error reports it under `native`; without a native renderer, `targets` has no `native`.
+
+### MCP-41: The tool's previews look at the app as the design user
+
+- **Given** `aioros mcp --user ada --roles editor`
+- **When** its browser takes a web frame, and its native preview opens its view
+- **Then** the browser's requests carry `X-Aioros-Design-User: ada; editor` beside the design header, and the renderer's `open` command carries the user `ada; editor`; without `--user`, neither carries a user.

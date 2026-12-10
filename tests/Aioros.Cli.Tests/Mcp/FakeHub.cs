@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
@@ -10,7 +12,10 @@ using ModelContextProtocol.Server;
 
 namespace Aioros.Cli.Tests.Mcp;
 
-/// <summary>A coordinating server as a hub answers: stateless Streamable HTTP at <c>/mcp</c>, the hub's token for sessions, a session's token for the rest.</summary>
+/// <summary>
+/// A coordinating server as a hub answers: stateless Streamable HTTP at <c>/mcp</c>, the hub's token for sessions, a
+/// session's token for the rest; with <c>session_alive</c> when asked, and sessions it can stop admitting.
+/// </summary>
 internal sealed class FakeHub : IAsyncDisposable
 {
     public const string HubToken = "hub-token";
@@ -20,26 +25,38 @@ internal sealed class FakeHub : IAsyncDisposable
     /// <summary>The name whose <c>session_open</c> the hub refuses, as a hub at its session limit does.</summary>
     public const string Refused = "fourth";
 
-    private FakeHub(WebApplication server) => Server = server;
+    private FakeHub(WebApplication server, HubState state)
+    {
+        Server = server;
+        State = state;
+    }
 
     public WebApplication Server { get; }
 
+    public HubState State { get; }
+
     /// <summary>Each tool called, with the bearer it came with and its arguments.</summary>
-    public ConcurrentQueue<(string Tool, string Bearer, JsonObject? Arguments)> Calls { get; } = new();
+    public ConcurrentQueue<(string Tool, string Bearer, JsonObject? Arguments)> Calls => State.Calls;
 
     public HttpMessageHandler Handler => Server.GetTestServer().CreateHandler();
 
-    public static async Task<FakeHub> StartAsync()
+    public static async Task<FakeHub> StartAsync(bool alive = false)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools)]);
+        var state = new HubState();
+        builder.Services.AddSingleton(state);
+        var mcp = builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools)]);
+        if (alive)
+        {
+            mcp.WithTools([typeof(AliveTools)]);
+        }
+
         var server = builder.Build();
-        var hub = new FakeHub(server);
         server.Use(async (http, next) =>
         {
             var bearer = http.Request.Headers.Authorization.ToString();
-            if (bearer is not ("Bearer " + HubToken or "Bearer " + SessionToken))
+            if (bearer != "Bearer " + HubToken && !state.Admits(bearer.StartsWith("Bearer ", StringComparison.Ordinal) ? bearer["Bearer ".Length..] : string.Empty))
             {
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return;
@@ -48,7 +65,7 @@ internal sealed class FakeHub : IAsyncDisposable
             http.Request.EnableBuffering();
             if (await JsonNode.ParseAsync(http.Request.Body, cancellationToken: http.RequestAborted) is JsonObject message && message["method"]?.GetValue<string>() == "tools/call")
             {
-                hub.Calls.Enqueue((message["params"]!["name"]!.GetValue<string>(), bearer["Bearer ".Length..], message["params"]!["arguments"] as JsonObject));
+                state.Record(message["params"]!["name"]!.GetValue<string>(), bearer["Bearer ".Length..], message["params"]!["arguments"] as JsonObject);
             }
 
             http.Request.Body.Position = 0;
@@ -56,19 +73,69 @@ internal sealed class FakeHub : IAsyncDisposable
         });
         server.MapMcp("/mcp");
         await server.StartAsync(TestContext.Current.CancellationToken);
-        return hub;
+        return new FakeHub(server, state);
     }
 
     public async ValueTask DisposeAsync() => await Server.DisposeAsync();
+
+    /// <summary>The hub's sessions: the tokens it admits, the calls it saw, and whether it refuses a new session.</summary>
+    internal sealed class HubState
+    {
+        private readonly Channel<string> _called = Channel.CreateUnbounded<string>();
+
+        private ImmutableHashSet<string> _admitted = [];
+
+        private int _opened;
+
+        public ConcurrentQueue<(string Tool, string Bearer, JsonObject? Arguments)> Calls { get; } = new();
+
+        /// <summary>When set, every later <c>session_open</c> is refused <c>session-limit</c>.</summary>
+        public bool RefuseNew { get; set; }
+
+        /// <summary>When set, a later <c>session_open</c> answers a token the hub does not admit.</summary>
+        public bool AdmitNone { get; set; }
+
+        public bool Admits(string token) => Volatile.Read(ref _admitted).Contains(token);
+
+        /// <summary>Stops admitting a session's token, as a hub does once the session is gone and taken over.</summary>
+        public void Expire(string token) => ImmutableInterlocked.Update(ref _admitted, static (set, token) => set.Remove(token), token);
+
+        public string Open()
+        {
+            var opened = Interlocked.Increment(ref _opened);
+            var token = opened == 1 ? SessionToken : SessionToken + "-" + opened;
+            if (!AdmitNone)
+            {
+                ImmutableInterlocked.Update(ref _admitted, static (set, token) => set.Add(token), token);
+            }
+
+            return token;
+        }
+
+        public void Record(string tool, string bearer, JsonObject? arguments)
+        {
+            Calls.Enqueue((tool, bearer, arguments));
+            _called.Writer.TryWrite(tool);
+        }
+
+        /// <summary>Waits until <paramref name="tool"/> has been called <paramref name="times"/> times in all.</summary>
+        public async Task CalledAsync(string tool, int times)
+        {
+            while (Calls.Count(call => call.Tool == tool) < times)
+            {
+                await _called.Reader.ReadAsync(TestContext.Current.CancellationToken);
+            }
+        }
+    }
 
     [McpServerToolType]
     public static class HubTools
     {
         [McpServerTool(Name = "session_open")]
         [Description("Opens a session.")]
-        public static CallToolResult SessionOpen(string name) => name == Refused
+        public static CallToolResult SessionOpen(string name, HubState state) => name == Refused || state.RefuseNew
             ? Aioros.Mcp.Tools.Answers.Refused("session-limit", "The free edition allows three sessions.", new JsonObject { ["limit"] = 3 })
-            : Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = SessionToken });
+            : Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = state.Open() });
 
         [McpServerTool(Name = "session_close")]
         [Description("Closes a session.")]
@@ -78,10 +145,18 @@ internal sealed class FakeHub : IAsyncDisposable
         [Description("Answers the text.")]
         public static CallToolResult Echo(string text) => Answer(new JsonObject { ["echo"] = "hub: " + text });
 
-        private static CallToolResult Answer(JsonObject answer) => new()
+        internal static CallToolResult Answer(JsonObject answer) => new()
         {
             StructuredContent = System.Text.Json.JsonDocument.Parse(answer.ToJsonString()).RootElement.Clone(),
             Content = [new TextContentBlock { Text = answer.ToJsonString() }],
         };
+    }
+
+    [McpServerToolType]
+    public static class AliveTools
+    {
+        [McpServerTool(Name = "session_alive")]
+        [Description("Declares the session's keep-alive interval.")]
+        public static CallToolResult SessionAlive(int every) => HubTools.Answer(new JsonObject { ["alive"] = true, ["every"] = every });
     }
 }

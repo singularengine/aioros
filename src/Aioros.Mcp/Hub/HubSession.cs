@@ -77,14 +77,15 @@ public sealed record HubSession(HubFile Hub, string Name, string Token)
         }
     }
 
-    public static HttpClientTransportOptions Transport(HubFile hub, string token)
+    /// <summary>The hub's Streamable HTTP endpoint, with <paramref name="token"/> as a bearer, or none when the client's handler sets it.</summary>
+    public static HttpClientTransportOptions Transport(HubFile hub, string? token)
     {
         ArgumentNullException.ThrowIfNull(hub);
         return new HttpClientTransportOptions
         {
             Endpoint = hub.Endpoint,
             TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = new AuthenticationHeaderValue("Bearer", token).ToString() },
+            AdditionalHeaders = token is null ? null : new Dictionary<string, string> { ["Authorization"] = new AuthenticationHeaderValue("Bearer", token).ToString() },
         };
     }
 

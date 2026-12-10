@@ -4,7 +4,13 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aioros.DevTools.Browser;
+using Aioros.Mcp.Editing;
 using Aioros.Mcp.Preview;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Cli.Tests.Mcp;
 
@@ -46,6 +52,69 @@ public sealed class NativePreviewTests
         Assert.Equal("/about", Assert.Single(opens)["path"]!.GetValue<string>());
         Assert.Equal(["pushed", "broken"], renderer.Commands.Where(static command => command["op"]!.GetValue<string>() == "show").Select(static command => command["xaml"]!.GetValue<string>().Contains("pushed", StringComparison.Ordinal) ? "pushed" : "broken"));
         Assert.Equal((true, false), (process.Stopped, native.Running));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-41")]
+    public async Task TheToolsPreviewsLookAtTheAppAsTheDesignUserAsync()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var users = new ConcurrentQueue<string>();
+        await using var site = await StartSiteAsync(users);
+        var address = new Uri(site.Urls.First());
+        var chromium = new ChromiumOptions(Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium");
+        await using (var designed = new BrowserFrames(DesignedApp.Token, chromium, "ada; editor"))
+        {
+            await designed.CaptureAsync(address, "/about", new Frame(320, 240, "light"), cancellation);
+        }
+
+        await using (var plain = new BrowserFrames(DesignedApp.Token, chromium))
+        {
+            await plain.CaptureAsync(address, "/about", new Frame(320, 240, "light"), cancellation);
+        }
+
+        var opens = new List<JsonObject>();
+        foreach (var user in (string?[])["ada; editor", null])
+        {
+            await using var app = await DesignedApp.StartAsync();
+            await using var renderer = FakeRenderer.Start();
+            var launch = PreviewLaunch.Development("/usr/share/dotnet/dotnet", DesignedApp.Token, _ =>
+            {
+                var process = new FakeProcess();
+                process.Write("Renderer listening on: 127.0.0.1:" + renderer.Port);
+                return process;
+            });
+            await using var native = new RendererPreview(app.App, launch, TextWriter.Null, user);
+            await native.StartAsync(cancellation);
+            await native.ShowAsync("Pages/about/Page.axaml", DesignedApp.Page("pushed"), "/about", frame: true, cancellation);
+            opens.Add(renderer.Commands.Single(static command => command["op"]!.GetValue<string>() == "open"));
+        }
+
+        Assert.Equal(["ada; editor", ""], users);
+        Assert.Equal("ada; editor", opens[0]["user"]?.GetValue<string>());
+        Assert.False(opens[1].ContainsKey("user"));
+    }
+
+    private static async Task<WebApplication> StartSiteAsync(ConcurrentQueue<string> users)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        var site = builder.Build();
+        site.Run(async http =>
+        {
+            if (http.Request.Path == "/about")
+            {
+                users.Enqueue(http.Request.Headers["X-Aioros-Design-User"].ToString());
+                http.Response.ContentType = "text/html; charset=utf-8";
+                await http.Response.WriteAsync("<!doctype html><p>about</p>", http.RequestAborted);
+                return;
+            }
+
+            http.Response.StatusCode = 204;
+        });
+        await site.StartAsync(TestContext.Current.CancellationToken);
+        return site;
     }
 
     /// <summary>A renderer's control channel that admits the test token, keeps every command, and answers as a renderer does.</summary>

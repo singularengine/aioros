@@ -12,7 +12,7 @@ public interface IWebFrames
 
 /// <summary>
 /// The web frames of a headless Chromium (<c>Aioros.DevTools</c>), started by the first capture and kept for the next:
-/// one page in a browser context of its own, loaded with the design header (the development token and the theme) and
+/// one page in a browser context of its own, loaded with the design header (the development token and the theme), the design user, if any, and
 /// <c>window.aiorosDesign</c> set, so the page shows no fault overlay; none when no Chromium is found.
 /// </summary>
 public sealed class BrowserFrames : IWebFrames, IAsyncDisposable
@@ -25,12 +25,15 @@ public sealed class BrowserFrames : IWebFrames, IAsyncDisposable
 
     private Task _last = Task.CompletedTask;
 
+    private readonly string? _designUser;
+
     private int _process;
 
-    public BrowserFrames(string token, ChromiumOptions? options = null)
+    public BrowserFrames(string token, ChromiumOptions? options = null, string? designUser = null)
     {
         _token = token;
         _options = options;
+        _designUser = designUser;
     }
 
     /// <summary>The browser's process once the first capture started it; none before, or when no Chromium was found.</summary>
@@ -64,7 +67,13 @@ public sealed class BrowserFrames : IWebFrames, IAsyncDisposable
         var page = opened.Target.Page;
         await page.SetViewportAsync(frame.Width, frame.Height, 1, cancellationToken);
         await page.SetColorSchemeAsync(frame.Theme, cancellationToken);
-        await page.SetHeadersAsync(new Dictionary<string, string> { ["X-Aioros-Design"] = $"token={_token}; theme={frame.Theme}" }, cancellationToken);
+        var headers = new Dictionary<string, string> { ["X-Aioros-Design"] = $"token={_token}; theme={frame.Theme}" };
+        if (_designUser is { Length: > 0 })
+        {
+            headers[AppClient.DesignUserHeader] = _designUser;
+        }
+
+        await page.SetHeadersAsync(headers, cancellationToken);
         await page.NavigateAsync(new Uri(app, path), cancellationToken);
         return await page.CaptureAsync(cancellationToken);
     }

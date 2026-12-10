@@ -11,7 +11,7 @@ namespace Aioros.Mcp.Preview;
 /// one view on the previewed path, each push shown in it and its frame captured. Its output goes to the log, never to the
 /// MCP stream.
 /// </summary>
-public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter log) : INativePreview, IAsyncDisposable
+public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter log, string? designUser = null) : INativePreview, IAsyncDisposable
 {
     public const string View = "preview";
 
@@ -85,7 +85,13 @@ public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter
         var client = connection.Client;
         if (connection.Path != path)
         {
-            var opened = await client.SendAsync(new JsonObject { ["op"] = "open", ["view"] = View, ["path"] = path, ["width"] = Width, ["height"] = Height }, cancellationToken);
+            var open = new JsonObject { ["op"] = "open", ["view"] = View, ["path"] = path, ["width"] = Width, ["height"] = Height };
+            if (designUser is { Length: > 0 })
+            {
+                open["user"] = designUser;
+            }
+
+            var opened = await client.SendAsync(open, cancellationToken);
             if (opened["ok"]?.GetValue<bool>() != true)
             {
                 return new NativeShown(new DraftError(opened["message"]?.GetValue<string>() ?? $"The native renderer could not open '{path}'.", null, null), null);

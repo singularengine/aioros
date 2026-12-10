@@ -252,6 +252,38 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RENDERER-19")]
+    public async Task AViewOpenedWithADesignUserLoadsItsPageAsThatUserAsync()
+    {
+        var users = new List<System.Security.Claims.ClaimsPrincipal>();
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => new UserReader(users)), RendererHarness.Page("/b", "Pages/b/Page.axaml", _ => new UserReader(users))]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("page a"));
+        await harness.WriteAsync("Pages/b/Page.axaml", RendererHarness.Text("page b"));
+
+        await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("designed", "/a", 320, 200, User: "ada; editor"));
+            await renderer.NavigateAsync("designed", "/b");
+            await renderer.OpenAsync(new ViewRequest("plain", "/a", 320, 200));
+            return true;
+        });
+
+        Assert.Equal(3, users.Count);
+        Assert.All(users[..2], static user => Assert.Equal(("ada", true, true), (user.Identity?.Name, user.Identity?.IsAuthenticated, user.IsInRole("editor"))));
+        Assert.NotEqual(true, users[2].Identity?.IsAuthenticated);
+    }
+
+    private sealed class UserReader(List<System.Security.Claims.ClaimsPrincipal> users) : IPageModel
+    {
+        public ValueTask LoadAsync(PageRequest request, CancellationToken cancellationToken)
+        {
+            users.Add(request.User);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
     [Trait("AC", "RENDERER-14")]
     public async Task AnUnknownScenarioIsRefusedAsync()
     {

@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.9] - 2026-12-10
+
 ### Changed
 
 - The native renderer serves several tools: it stays up while any admitted tool is connected and exits when the last one leaves, or when a tool sends `{"op":"shutdown"}`, instead of exiting when any one tool disconnects. A tool's `open` takes the same design data source as the web target's `X-Aioros-Design` (`source=real|mock:<scenario>|fake:<Type>`), refused with `unknown-fake`, `unknown-scenario` and `unknown-source`; `scenario` keeps working ([#133](https://github.com/singularengine/aioros/issues/133), [#143](https://github.com/singularengine/aioros/issues/143)).
@@ -43,6 +45,12 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - `HubSession.OpenAsync` answers a `HubOpening` (the session, or the hub's `HubRefusal`) instead of the session or none ([#120](https://github.com/singularengine/aioros/issues/120)).
 - `XamlSources.Reload` and `AvaloniaPageEngine.ReloadAsync` return a `XamlError` (message, line, column) instead of the message alone.
 - The installed app's loader results come from the named client `Aioros.Data` of `IHttpClientFactory`, so a handler added with `ConfigureHttpClientDefaults` covers `/_data` and `/_live` as it covers the server functions; `AddInstalledAppSignIn` no longer registers `ILoaderResults` itself. `Aioros.Runtime` now depends on `Microsoft.Extensions.Http`, and `ILiveKeys` has a watch of a page's views, implemented by default from its keys ([#112](https://github.com/singularengine/aioros/issues/112)).
+
+### Security
+
+- A live stream reads each view it names once: a stream naming the same view many times in its query ran the view's loader once per name on every invalidation.
+- The desktop renderer's control channel reads a client's first line, its token, up to 4,096 characters and for at most 10 seconds, then disconnects it. Any local process could make the renderer buffer an endless first line or hold a connection open before presenting a token.
+- `aioros mcp` bridges only to a hub whose endpoint is on the loopback address. A repository's `.aioros/hub.json` naming another address, or an absolute `mcp` path, sent the agent's session, the file's token and every tool call there.
 
 ## [0.1.0-preview.8] - 2026-12-09
 

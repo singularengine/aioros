@@ -45,7 +45,7 @@ internal sealed class SessionLink(HubSession session, string name, HttpMessageHa
                 continue;
             }
 
-            var opening = await HubSession.OpenAsync(failed.Hub, name, http, cancellationToken);
+            var opening = await HubSession.OpenAsync(failed.Hub, name, failed.User, http, cancellationToken);
             if (opening.Session is { } next)
             {
                 Volatile.Write(ref _session, next);

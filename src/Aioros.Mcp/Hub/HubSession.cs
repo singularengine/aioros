@@ -37,26 +37,27 @@ public sealed record HubFile(Uri Address, string Mcp, string Token)
     }
 }
 
-/// <summary>A session the hub opened for one agent (<c>session_open</c>): its name, color and token.</summary>
-public sealed record HubSession(HubFile Hub, string Name, string Token)
+/// <summary>A session the hub opened for one agent (<c>session_open</c>): its name, its token and the design user it was opened as.</summary>
+public sealed record HubSession(HubFile Hub, string Name, string Token, HubUser? User = null)
 {
     /// <summary>
-    /// Opens a session under <paramref name="name"/> with the hub's token: the session, the hub's refusal when it answers
-    /// with one, or neither when it does not answer.
+    /// Opens a session under <paramref name="name"/> with the hub's token, as <paramref name="user"/> when one is given (a
+    /// hub whose <c>session_open</c> does not take a user ignores it): the session, the hub's refusal when it answers with
+    /// one, or neither when it does not answer.
     /// </summary>
-    public static async Task<HubOpening> OpenAsync(HubFile hub, string name, HttpMessageHandler http, CancellationToken cancellationToken)
+    public static async Task<HubOpening> OpenAsync(HubFile hub, string name, HubUser? user, HttpMessageHandler http, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hub);
         try
         {
-            var result = await CallAsync(hub, hub.Token, http, "session_open", name, cancellationToken);
+            var result = await CallAsync(hub, hub.Token, http, "session_open", Opening(name, user), cancellationToken);
             var answer = result.StructuredContent is { } content ? JsonNode.Parse(content.GetRawText()) as JsonObject : null;
             if (result.IsError == true)
             {
                 return new HubOpening(null, HubRefusal.Of(answer));
             }
 
-            return answer?["token"]?.GetValue<string>() is { } token ? new HubOpening(new HubSession(hub, answer["name"]?.GetValue<string>() ?? name, token), null) : HubOpening.None;
+            return answer?["token"]?.GetValue<string>() is { } token ? new HubOpening(new HubSession(hub, answer["name"]?.GetValue<string>() ?? name, token, user), null) : HubOpening.None;
         }
         catch (Exception failure) when (failure is HttpRequestException or McpException or IOException or JsonException or InvalidOperationException or TaskCanceledException)
         {
@@ -69,7 +70,7 @@ public sealed record HubSession(HubFile Hub, string Name, string Token)
     {
         try
         {
-            await CallAsync(Hub, Hub.Token, http, "session_close", Name, cancellationToken);
+            await CallAsync(Hub, Hub.Token, http, "session_close", new Dictionary<string, object?> { ["name"] = Name }, cancellationToken);
         }
         catch (Exception failure) when (failure is HttpRequestException or McpException or IOException or InvalidOperationException or TaskCanceledException)
         {
@@ -89,12 +90,16 @@ public sealed record HubSession(HubFile Hub, string Name, string Token)
         };
     }
 
-    private static async Task<CallToolResult> CallAsync(HubFile hub, string token, HttpMessageHandler http, string tool, string name, CancellationToken cancellationToken)
+    private static Dictionary<string, object?> Opening(string name, HubUser? user) => user is null
+        ? new() { ["name"] = name }
+        : new() { ["name"] = name, ["user"] = user.Name, ["roles"] = user.Roles.ToArray() };
+
+    private static async Task<CallToolResult> CallAsync(HubFile hub, string token, HttpMessageHandler http, string tool, Dictionary<string, object?> arguments, CancellationToken cancellationToken)
     {
         using var client = new HttpClient(http, disposeHandler: false);
         await using var transport = new HttpClientTransport(Transport(hub, token), client, NullLoggerFactory.Instance);
         await using var mcp = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
-        return await mcp.CallToolAsync(tool, new Dictionary<string, object?> { ["name"] = name }, cancellationToken: cancellationToken);
+        return await mcp.CallToolAsync(tool, arguments, cancellationToken: cancellationToken);
     }
 }
 

@@ -128,6 +128,14 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** a client connects with a wrong token, then another with the right one opens a view
 - **Then** the first is refused and disconnected without opening anything; the second gets `opened` and then a `frame` event naming the view and its sequence, which its reader reads from the ring.
 
+### RENDERER-31: A client that does not present its token in time, or in a short line, is disconnected
+
+- **Given** a renderer listening on a loopback port with a token
+- **When** a client sends a first line longer than 4,096 characters, even one carrying the right token, and another client connects and sends nothing for 10 seconds
+- **Then** the first is refused with `token-refused` and disconnected without being admitted; the second is disconnected once its 10 seconds have passed; neither counts as a connected tool, and the renderer keeps serving the tools it admitted.
+
+*Precedent: Kestrel's `RequestHeadersTimeout` (30 seconds) and `MaxRequestHeadersTotalSize` (32 KB) bound what a client may send before it is known; the X server drops a client that does not complete its connection setup.*
+
 ### RENDERER-16: A tool that disconnects leaves nothing open
 
 - **Given** a client that opened two views

@@ -15,6 +15,9 @@ public sealed record HubFile(Uri Address, string Mcp, string Token)
 
     public Uri Endpoint => new(Address, Mcp);
 
+    /// <summary>Whether the hub's endpoint is on the loopback address, the only place a hub is bridged to.</summary>
+    public bool OnLoopback => Address.IsLoopback && Endpoint.IsLoopback;
+
     public static async Task<HubFile?> ReadAsync(string folder, CancellationToken cancellationToken)
     {
         var path = System.IO.Path.Combine(folder, Path);

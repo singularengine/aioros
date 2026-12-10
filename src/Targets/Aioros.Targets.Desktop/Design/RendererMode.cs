@@ -13,11 +13,11 @@ public static class RendererMode
     public const string Listening = "Renderer listening on: ";
 
     /// <summary>Starts the app's renderer behind its channel on a loopback port (<c>0</c> for a free one) and writes the line that names it.</summary>
-    public static async Task<RendererChannel> StartAsync(RendererApp app, IFrameClock clock, string token, int port, TextWriter output, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
+    public static async Task<RendererChannel> StartAsync(RendererApp app, IFrameClock clock, string token, int port, TextWriter output, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(output);
         var renderer = new NativeRenderer(app, clock);
-        var channel = await RendererChannel.StartAsync(renderer, token, port, onUi, cancellationToken);
+        var channel = await RendererChannel.StartAsync(renderer, token, port, onUi, cancellationToken, time);
         _ = RendererCodeEdits.FollowAsync(HotReload.DesktopCodeUpdates.Updates, renderer, onUi, cancellationToken);
         await output.WriteLineAsync(Listening + "127.0.0.1:" + channel.Port.ToString(CultureInfo.InvariantCulture));
         await output.FlushAsync(cancellationToken);

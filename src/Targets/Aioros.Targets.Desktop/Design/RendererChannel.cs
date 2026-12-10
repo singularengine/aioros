@@ -29,10 +29,13 @@ public sealed class RendererChannel : IAsyncDisposable
 
     private readonly CancellationTokenSource _stop;
 
+    private readonly TimeProvider _time;
+
     private readonly Task _accepting;
 
-    private RendererChannel(TcpListener listener, NativeRenderer renderer, string token, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
+    private RendererChannel(TcpListener listener, NativeRenderer renderer, string token, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, TimeProvider time, CancellationToken cancellationToken)
     {
+        _time = time;
         _listener = listener;
         _renderer = renderer;
         _token = Encoding.UTF8.GetBytes(token);
@@ -41,6 +44,12 @@ public sealed class RendererChannel : IAsyncDisposable
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
         _accepting = AcceptAsync(_stop.Token);
     }
+
+    /// <summary>The longest first line a client may send, its token, before it is refused.</summary>
+    public const int HandshakeLimit = 4096;
+
+    /// <summary>How long a client has to send its token before it is disconnected.</summary>
+    public static readonly TimeSpan HandshakeBudget = TimeSpan.FromSeconds(10);
 
     public int Port { get; }
 
@@ -58,13 +67,12 @@ public sealed class RendererChannel : IAsyncDisposable
 
     public static Task<RendererChannel> StartAsync(NativeRenderer renderer, string token, int port, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken, TimeProvider? time = null)
     {
-        _ = time;
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentException.ThrowIfNullOrEmpty(token);
         ArgumentNullException.ThrowIfNull(onUi);
         var listener = new TcpListener(IPAddress.Loopback, port);
         listener.Start();
-        return Task.FromResult(new RendererChannel(listener, renderer, token, onUi, cancellationToken));
+        return Task.FromResult(new RendererChannel(listener, renderer, token, onUi, time ?? TimeProvider.System, cancellationToken));
     }
 
     public async ValueTask DisposeAsync()
@@ -114,7 +122,7 @@ public sealed class RendererChannel : IAsyncDisposable
 
         try
         {
-            if (!Admits(await reader.ReadLineAsync(cancellationToken)))
+            if (!Admits(await HandshakeAsync(reader, cancellationToken)))
             {
                 outbox.Writer.TryWrite(new JsonObject { ["refused"] = "token-refused" }.ToJsonString());
                 return;
@@ -149,9 +157,52 @@ public sealed class RendererChannel : IAsyncDisposable
 
         bool Admits(string? line)
         {
-            var given = line is null ? null : JsonNode.Parse(line)?["token"]?.GetValue<string>();
+            var given = Token(line);
             owned.Admitted = given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), _token);
             return owned.Admitted;
+        }
+    }
+
+    private static string? Token(string? line)
+    {
+        try
+        {
+            return line is null ? null : (JsonNode.Parse(line) as JsonObject)?["token"] is JsonValue value && value.TryGetValue<string>(out var token) ? token : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string?> HandshakeAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        using var budget = new CancellationTokenSource(HandshakeBudget, _time);
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
+        var line = new StringBuilder();
+        var next = new char[1];
+        try
+        {
+            while (await reader.ReadAsync(next.AsMemory(), both.Token) == 1)
+            {
+                if (next[0] == '\n')
+                {
+                    return line.ToString().TrimEnd('\r');
+                }
+
+                if (line.Length == HandshakeLimit)
+                {
+                    return null;
+                }
+
+                line.Append(next[0]);
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException) when (budget.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
         }
     }
 

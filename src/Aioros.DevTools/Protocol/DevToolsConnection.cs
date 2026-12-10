@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Collections.Immutable;
+using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -8,6 +9,23 @@ using System.Threading.Channels;
 using Aioros.DevTools.Pages;
 
 namespace Aioros.DevTools.Protocol;
+
+/// <summary>
+/// What a connection hands the answers and events of another process's session to: <see cref="Answer"/> for a command it
+/// forwarded, <see cref="Event"/> for its session's events, and <see cref="Detached"/> once the session or the connection ended.
+/// </summary>
+internal interface IRelay
+{
+    string Session { get; }
+
+    byte[] SessionUtf8 { get; }
+
+    void Answer(int id, ReadOnlySpan<byte> message);
+
+    void Event(ReadOnlySpan<byte> message);
+
+    void Detached();
+}
 
 /// <summary>A message waiting to be written: a pooled buffer and its length, returned to the pool once written.</summary>
 internal readonly record struct Outgoing(byte[] Buffer, int Length);
@@ -19,9 +37,7 @@ internal readonly record struct Outgoing(byte[] Buffer, int Length);
 /// </summary>
 internal sealed class DevToolsConnection : IAsyncDisposable
 {
-    private const int FirstBuffer = 64 * 1024;
-
-    private readonly WebSocket _socket;
+    private readonly IDevToolsTransport _transport;
 
     private readonly bool _ownsPage;
 
@@ -33,6 +49,10 @@ internal sealed class DevToolsConnection : IAsyncDisposable
 
     private ImmutableArray<DevToolsPage> _pages = [];
 
+    private ImmutableArray<IRelay> _relays = [];
+
+    private ImmutableDictionary<int, (IRelay Relay, int Id)> _forwarded = ImmutableDictionary<int, (IRelay Relay, int Id)>.Empty;
+
     private int _next;
 
     private int _closed;
@@ -42,8 +62,13 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     private Task _loops = Task.CompletedTask;
 
     public DevToolsConnection(WebSocket socket, bool ownsPage)
+        : this(new SocketTransport(socket), ownsPage)
     {
-        _socket = socket;
+    }
+
+    public DevToolsConnection(IDevToolsTransport transport, bool ownsPage)
+    {
+        _transport = transport;
         _ownsPage = ownsPage;
         Root = ownsPage ? Attach(null) : null;
     }
@@ -60,13 +85,20 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     {
         var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.Zero;
+        socket.Options.CollectHttpResponseDetails = true;
         try
         {
             await socket.ConnectAsync(endpoint, cancellationToken);
         }
         catch (WebSocketException failure)
         {
+            var refused = socket.HttpStatusCode == HttpStatusCode.Forbidden;
             socket.Dispose();
+            if (refused)
+            {
+                throw new DevToolsException(DevToolsException.TokenRefused, $"The DevTools endpoint {endpoint.GetLeftPart(UriPartial.Path)} refused the connection: its token is missing or wrong.");
+            }
+
             throw new DevToolsException(ownsPage ? DevToolsException.TargetGone : DevToolsException.BrowserGone, $"Nothing answers the DevTools endpoint {endpoint}: {failure.Message}");
         }
 
@@ -116,7 +148,19 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         var envelope = Envelope.Read(message);
         if (envelope.Id != 0)
         {
+            if (ImmutableInterlocked.TryRemove(ref _forwarded, envelope.Id, out var forwarded))
+            {
+                forwarded.Relay.Answer(forwarded.Id, message);
+                return;
+            }
+
             Answer(envelope);
+            return;
+        }
+
+        if (!_relays.IsEmpty && RelayOf(envelope.Session) is { } relay)
+        {
+            relay.Event(message);
             return;
         }
 
@@ -131,6 +175,46 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         }
 
         Event(envelope);
+    }
+
+    /// <summary>Hands <paramref name="relay"/> the answers to what it forwards and the events of its session, until it is removed or detached.</summary>
+    public void Add(IRelay relay)
+    {
+        ImmutableInterlocked.Update(ref _relays, static (relays, added) => relays.Add(added), relay);
+        if (Closed)
+        {
+            Remove(relay);
+            relay.Detached();
+        }
+    }
+
+    /// <summary>Stops handing <paramref name="relay"/> anything.</summary>
+    public void Remove(IRelay relay)
+    {
+        ImmutableInterlocked.Update(ref _relays, static (relays, removed) => relays.Remove(removed), relay);
+        foreach (var (id, forwarded) in _forwarded)
+        {
+            if (forwarded.Relay == relay)
+            {
+                ImmutableInterlocked.TryRemove(ref _forwarded, id, out _);
+            }
+        }
+    }
+
+    /// <summary>Writes <paramref name="message"/>, a command <paramref name="relay"/> received as <paramref name="id"/>, on the relay's session under an id of this connection.</summary>
+    public bool Forward(IRelay relay, int id, ReadOnlySpan<byte> message)
+    {
+        var own = Interlocked.Increment(ref _next);
+        ImmutableInterlocked.TryAdd(ref _forwarded, own, (relay, id));
+        var rewritten = Messages.Rewrite(message, own, relay.Session);
+        if (!_outgoing.Writer.TryWrite(rewritten))
+        {
+            ArrayPool<byte>.Shared.Return(rewritten.Buffer);
+            ImmutableInterlocked.TryRemove(ref _forwarded, own, out _);
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Queues <c>Page.screencastFrameAck</c> for <paramref name="frame"/> on <paramref name="session"/>, written without allocating.</summary>
@@ -174,6 +258,13 @@ internal sealed class DevToolsConnection : IAsyncDisposable
             page.Lose();
         }
 
+        foreach (var relay in ImmutableInterlocked.InterlockedExchange(ref _relays, []))
+        {
+            relay.Detached();
+        }
+
+        Interlocked.Exchange(ref _forwarded, ImmutableDictionary<int, (IRelay Relay, int Id)>.Empty);
+
         foreach (var pending in Interlocked.Exchange(ref _pending, ImmutableDictionary<int, Pending>.Empty).Values)
         {
             Fail(pending, Gone());
@@ -189,16 +280,7 @@ internal sealed class DevToolsConnection : IAsyncDisposable
 
         Close();
         await _stop.CancelAsync();
-        if (_socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
-        {
-            try
-            {
-                await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
-            }
-            catch (WebSocketException)
-            {
-            }
-        }
+        await _transport.CloseOutputAsync();
 
         try
         {
@@ -208,7 +290,7 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         {
         }
 
-        _socket.Dispose();
+        await _transport.DisposeAsync();
         _stop.Dispose();
     }
 
@@ -251,9 +333,16 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         if (envelope.Method.SequenceEqual("Target.detachedFromTarget"u8))
         {
             using var detached = JsonDocument.Parse(envelope.Params.ToArray());
-            if (detached.RootElement.TryGetProperty("sessionId", out var session) && PageOf(Encoding.UTF8.GetBytes(session.GetString() ?? string.Empty)) is { } page)
+            var session = detached.RootElement.TryGetProperty("sessionId", out var named) ? Encoding.UTF8.GetBytes(named.GetString() ?? string.Empty) : [];
+            if (PageOf(session) is { } page)
             {
                 page.Lose();
+            }
+
+            if (RelayOf(session) is { } relay)
+            {
+                Remove(relay);
+                relay.Detached();
             }
         }
         else if (envelope.Method.SequenceEqual("Inspector.detached"u8) || envelope.Method.SequenceEqual("Inspector.targetCrashed"u8))
@@ -273,6 +362,19 @@ internal sealed class DevToolsConnection : IAsyncDisposable
             if (page.SessionUtf8.AsSpan().SequenceEqual(session))
             {
                 return page;
+            }
+        }
+
+        return null;
+    }
+
+    private IRelay? RelayOf(ReadOnlySpan<byte> session)
+    {
+        foreach (var relay in _relays)
+        {
+            if (relay.SessionUtf8.AsSpan().SequenceEqual(session))
+            {
+                return relay;
             }
         }
 
@@ -324,40 +426,12 @@ internal sealed class DevToolsConnection : IAsyncDisposable
 
     private async Task ReadAsync()
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(FirstBuffer);
         try
         {
-            var length = 0;
-            while (!_stop.IsCancellationRequested)
-            {
-                if (length == buffer.Length)
-                {
-                    var larger = ArrayPool<byte>.Shared.Rent(buffer.Length * 2);
-                    buffer.AsSpan(0, length).CopyTo(larger);
-                    ArrayPool<byte>.Shared.Return(buffer);
-                    buffer = larger;
-                }
-
-                var received = await _socket.ReceiveAsync(buffer.AsMemory(length), _stop.Token);
-                if (received.MessageType == WebSocketMessageType.Close)
-                {
-                    break;
-                }
-
-                length += received.Count;
-                if (received.EndOfMessage)
-                {
-                    Receive(buffer.AsSpan(0, length));
-                    length = 0;
-                }
-            }
-        }
-        catch (Exception failure) when (failure is WebSocketException or OperationCanceledException or ObjectDisposedException)
-        {
+            await _transport.ReadAsync(Receive, _stop.Token);
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
             Close();
         }
     }
@@ -374,7 +448,7 @@ internal sealed class DevToolsConnection : IAsyncDisposable
                 }
             }
         }
-        catch (Exception failure) when (failure is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception failure) when (failure is IOException or OperationCanceledException or ObjectDisposedException)
         {
             Close();
         }
@@ -384,7 +458,7 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     {
         try
         {
-            await _socket.SendAsync(message.Buffer.AsMemory(0, message.Length), WebSocketMessageType.Text, endOfMessage: true, _stop.Token);
+            await _transport.WriteAsync(message.Buffer.AsMemory(0, message.Length), _stop.Token);
         }
         finally
         {

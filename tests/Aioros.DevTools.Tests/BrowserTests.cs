@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Net;
+using System.Net.WebSockets;
 using Aioros.DevTools.Browser;
 using Aioros.DevTools.Pages;
 
@@ -32,11 +34,85 @@ public sealed class BrowserTests
         Assert.Contains("--disable-renderer-backgrounding", arguments);
         Assert.Contains("--disable-backgrounding-occluded-windows", arguments);
         Assert.Contains($"--user-data-dir={profile.FullName}", arguments);
-        Assert.Equal("127.0.0.1", chromium.Browser.Endpoint.Host);
-        Assert.StartsWith("ws://", chromium.Browser.Endpoint.AbsoluteUri, StringComparison.Ordinal);
         Assert.Contains("Chrome", version, StringComparison.Ordinal);
         Assert.True(process.HasExited);
         Assert.False(Directory.Exists(profile.FullName));
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-17")]
+    public async Task NoOtherProcessReachesTheBrowserWithoutTheToolsTokenAsync()
+    {
+        var secret = Path.Combine(Directory.CreateTempSubdirectory("aioros-secret-").FullName, "secret.txt");
+        await File.WriteAllTextAsync(secret, "developer-private-key", Browsers.Cancel);
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(new Uri("about:blank"), 200, 100), Browsers.Cancel);
+        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split('\0');
+        var activePort = Path.Combine(chromium.Profile.FullName, "DevToolsActivePort");
+
+        string? read = null;
+        if (File.Exists(activePort))
+        {
+            var lines = await File.ReadAllLinesAsync(activePort, Browsers.Cancel);
+            await using var other = await DevToolsBrowser.ConnectAsync(new Uri($"ws://127.0.0.1:{lines[0]}{lines[1]}"), Browsers.Cancel);
+            var opened = await other.CreateTargetAsync(await other.CreateContextAsync(Browsers.Cancel), new TargetOptions(new Uri(secret), 200, 100, Design: false), Browsers.Cancel);
+            read = (await opened.Page.EvaluateAsync("document.body.innerText", Browsers.Cancel)).GetString();
+        }
+
+        var tokenless = new UriBuilder(target.Endpoint) { Query = string.Empty }.Uri;
+        var wrong = new UriBuilder(target.Endpoint) { Query = "token=wrong" }.Uri;
+        var withoutToken = await Assert.ThrowsAsync<DevToolsException>(() => DevToolsPage.ConnectAsync(tokenless, Browsers.Cancel));
+        var withWrongToken = await Assert.ThrowsAsync<DevToolsException>(() => DevToolsPage.ConnectAsync(wrong, Browsers.Cancel));
+        using var fromAPage = new ClientWebSocket();
+        fromAPage.Options.CollectHttpResponseDetails = true;
+        fromAPage.Options.SetRequestHeader("Origin", "https://example.com");
+        await Assert.ThrowsAsync<WebSocketException>(() => fromAPage.ConnectAsync(target.Endpoint, Browsers.Cancel));
+
+        Assert.Null(read);
+        Assert.False(File.Exists(activePort));
+        Assert.Contains("--remote-debugging-pipe", arguments);
+        Assert.DoesNotContain(arguments, static argument => argument.StartsWith("--remote-debugging-port", StringComparison.Ordinal));
+        Assert.Equal(DevToolsException.TokenRefused, withoutToken.Code);
+        Assert.Equal(DevToolsException.TokenRefused, withWrongToken.Code);
+        Assert.Equal(HttpStatusCode.Forbidden, fromAPage.HttpStatusCode);
+    }
+
+    [Fact]
+    [Trait("AC", "DEVTOOLS-18")]
+    public async Task AnotherProcessAttachesToATargetThroughTheToolsEndpointWithItsTokenAsync()
+    {
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank, ["/next"] = "<!doctype html><html><body><p id=\"text\">next</p></body></html>" });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var context = await browser.CreateContextAsync(Browsers.Cancel);
+        var target = await browser.CreateTargetAsync(context, new TargetOptions(server["/"], 400, 300), Browsers.Cancel);
+        var other = await browser.CreateTargetAsync(context, new TargetOptions(server["/next"], 400, 300), Browsers.Cancel);
+
+        var attached = await DevToolsPage.ConnectAsync(target.Endpoint, Browsers.Cancel);
+        await attached.NavigateAsync(server["/next"], Browsers.Cancel);
+        var text = (await attached.EvaluateAsync("document.getElementById('text').textContent", Browsers.Cancel)).GetString();
+        var capture = await attached.CaptureAsync(Browsers.Cancel);
+        await attached.ClickAsync(10, 10, Browsers.Cancel);
+        var otherStill = (await other.Page.EvaluateAsync("location.pathname", Browsers.Cancel)).GetString();
+        var file = await Assert.ThrowsAsync<DevToolsException>(() => attached.NavigateAsync(new Uri("file:///etc/hostname"), Browsers.Cancel));
+        var settings = await Assert.ThrowsAsync<DevToolsException>(() => attached.NavigateAsync(new Uri("chrome://settings"), Browsers.Cancel));
+        var create = await Assert.ThrowsAsync<DevToolsException>(() => attached.SendAsync("Target.createTarget", static json => json.WriteString("url"u8, "about:blank"), Browsers.Cancel));
+        var close = await Assert.ThrowsAsync<DevToolsException>(() => attached.SendAsync("Browser.close", null, Browsers.Cancel));
+        var stillThere = (await attached.EvaluateAsync("location.pathname", Browsers.Cancel)).GetString();
+        await browser.CloseTargetAsync(target.Id, Browsers.Cancel);
+        var afterClose = await Assert.ThrowsAsync<DevToolsException>(() => attached.EvaluateAsync("1", Browsers.Cancel));
+        await attached.DisposeAsync();
+
+        Assert.Equal("next", text);
+        Assert.Equal(400, PngSize(capture).Width);
+        Assert.Equal("/next", otherStill);
+        Assert.Equal((DevToolsException.ProtocolError, DevToolsException.ProtocolError, DevToolsException.ProtocolError, DevToolsException.ProtocolError), (file.Code, settings.Code, create.Code, close.Code));
+        Assert.Equal("/next", stillThere);
+        Assert.Equal(DevToolsException.TargetGone, afterClose.Code);
+        Assert.Equal("127.0.0.1", target.Endpoint.Host);
+        Assert.Equal($"/devtools/page/{target.Id}", target.Endpoint.AbsolutePath);
+        Assert.StartsWith("?token=", target.Endpoint.Query, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -102,7 +178,6 @@ public sealed class BrowserTests
 
         Assert.Equal("390|844|2|true|true", seen.GetString());
         Assert.Contains(server.Requests, static request => request.Path == "/" && request.Headers["X-Aioros-Design"] == "token=t; theme=dark");
-        Assert.Equal(new Uri($"ws://127.0.0.1:{browser.Endpoint.Port}/devtools/page/{target.Id}"), target.Endpoint);
         Assert.Equal((780, 1688), PngSize(capture));
         Assert.Equal("390|page", attachedSees.GetString());
         Assert.Equal(390, PngSize(attachedCapture).Width);

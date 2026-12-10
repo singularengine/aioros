@@ -1,6 +1,5 @@
 using System.Diagnostics;
-using System.Text;
-using System.Text.RegularExpressions;
+using Aioros.DevTools.Protocol;
 
 namespace Aioros.DevTools.Browser;
 
@@ -8,13 +7,16 @@ namespace Aioros.DevTools.Browser;
 public sealed record ChromiumOptions(string? Executable = null, string? SearchPath = null);
 
 /// <summary>
-/// A headless Chromium this process started: <c>--headless=new</c> with a fresh profile, its DevTools socket on the
-/// loopback address, and background throttling off so a page no one looks at keeps its timers and animations, as the
+/// A headless Chromium this process started: <c>--headless=new</c> with a fresh profile, driven over a pipe
+/// (<c>--remote-debugging-pipe</c>, as Playwright and Puppeteer launch it) so it opens no DevTools port another process could
+/// reach, and background throttling off so a page no one looks at keeps its timers and animations, as the
 /// compatibility bench starts it (<c>bench/compat/browser.mjs</c>). Disposing it closes the browser and deletes the profile.
 /// </summary>
-public sealed partial class Chromium : IAsyncDisposable
+public sealed class Chromium : IAsyncDisposable
 {
     public const string Variable = "CHROMIUM";
+
+    private const string Piped = "exec \"$0\" \"$@\" 3<&0 4>&1 0</dev/null 1>&2";
 
     private static readonly string[] Names = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
 
@@ -42,7 +44,7 @@ public sealed partial class Chromium : IAsyncDisposable
     /// <summary>The arguments the browser is started with, before its profile folder.</summary>
     public static IReadOnlyList<string> Arguments { get; } =
     [
-        "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=0",
+        "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-pipe",
         "--disable-dev-shm-usage", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows", "--no-first-run", "--no-default-browser-check",
     ];
@@ -83,40 +85,31 @@ public sealed partial class Chromium : IAsyncDisposable
         }
 
         var profile = Directory.CreateTempSubdirectory("aioros-chromium-");
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
-        foreach (var argument in Arguments)
+        var start = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in (string[])["-c", Piped, executable, .. Arguments, $"--user-data-dir={profile.FullName}", "about:blank"])
         {
             start.ArgumentList.Add(argument);
         }
 
-        start.ArgumentList.Add($"--user-data-dir={profile.FullName}");
-        start.ArgumentList.Add("about:blank");
         var process = Process.Start(start)!;
-        var log = new StringBuilder();
-        Uri? endpoint = null;
-        while (await process.StandardError.ReadLineAsync(cancellationToken) is { } line)
-        {
-            log.AppendLine(line);
-            if (Listening().Match(line) is { Success: true } found)
-            {
-                endpoint = new Uri(found.Groups[1].Value);
-                break;
-            }
-        }
-
-        if (endpoint is null)
-        {
-            await EndAsync(process, profile, closing: false);
-            throw new DevToolsException(DevToolsException.BrowserUnavailable, $"Chromium at '{executable}' did not start: {log}");
-        }
-
-        var drained = Task.WhenAll(process.StandardError.ReadToEndAsync(CancellationToken.None), process.StandardOutput.ReadToEndAsync(CancellationToken.None));
+        var log = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var connection = new DevToolsConnection(new PipeTransport(process.StandardOutput.BaseStream, process.StandardInput.BaseStream), ownsPage: false);
+        connection.Start();
+        var browser = new DevToolsBrowser(connection, TimeProvider.System);
         try
         {
-            return new Chromium(process, profile, await DevToolsBrowser.ConnectAsync(endpoint, cancellationToken), drained);
+            await browser.VersionAsync(cancellationToken);
+            return new Chromium(process, profile, browser, log);
+        }
+        catch (DevToolsException failure)
+        {
+            await browser.DisposeAsync();
+            await EndAsync(process, profile, closing: false);
+            throw new DevToolsException(DevToolsException.BrowserUnavailable, $"Chromium at '{executable}' did not start: {failure.Message} {await log}");
         }
         catch
         {
+            await browser.DisposeAsync();
             await EndAsync(process, profile, closing: false);
             throw;
         }
@@ -151,6 +144,4 @@ public sealed partial class Chromium : IAsyncDisposable
         profile.Delete(recursive: true);
     }
 
-    [GeneratedRegex(@"DevTools listening on (ws://\S+)")]
-    private static partial Regex Listening();
 }

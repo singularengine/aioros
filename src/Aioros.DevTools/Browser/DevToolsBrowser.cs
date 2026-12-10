@@ -1,3 +1,4 @@
+using Aioros.DevTools.Attaching;
 using Aioros.DevTools.Pages;
 using Aioros.DevTools.Protocol;
 
@@ -10,12 +11,17 @@ namespace Aioros.DevTools.Browser;
 /// </summary>
 public sealed record TargetOptions(Uri? Url, int Width, int Height, double Scale = 1, string ColorScheme = "light", IReadOnlyDictionary<string, string>? Headers = null, bool Touch = false, bool Design = true);
 
-/// <summary>A target: its id, its browser context, its own DevTools endpoint for another process, and the page this connection drives.</summary>
+/// <summary>
+/// A target: its id, its browser context, its endpoint for another process (the tool's own loopback endpoint,
+/// <c>ws://127.0.0.1:&lt;port&gt;/devtools/page/&lt;id&gt;?token=&lt;token&gt;</c>, which relays that process to this target
+/// alone), and the page this connection drives.
+/// </summary>
 public sealed record DevToolsTarget(string Id, string Context, Uri Endpoint, DevToolsPage Page);
 
 /// <summary>
 /// A browser's DevTools connection: browser contexts (one per view, so no two share cookies or storage), targets opened in
-/// them, and their pages as flattened sessions of this one socket.
+/// them, and their pages as flattened sessions of this one connection. Another process reaches a target only through
+/// <see cref="DevToolsTarget.Endpoint"/>, with the tool's token.
 /// </summary>
 public sealed class DevToolsBrowser : IAsyncDisposable
 {
@@ -23,19 +29,19 @@ public sealed class DevToolsBrowser : IAsyncDisposable
 
     private readonly DevToolsConnection _connection;
 
-    private DevToolsBrowser(DevToolsConnection connection, Uri endpoint)
+    private readonly TargetEndpoints _endpoints;
+
+    internal DevToolsBrowser(DevToolsConnection connection, TimeProvider time)
     {
         _connection = connection;
-        Endpoint = endpoint;
+        _endpoints = new TargetEndpoints(connection, time);
     }
 
-    /// <summary>The browser's endpoint, <c>ws://127.0.0.1:&lt;port&gt;/devtools/browser/&lt;id&gt;</c>.</summary>
-    public Uri Endpoint { get; }
-
+    /// <summary>Connects to the DevTools endpoint of a browser another process started (<c>ws://…/devtools/browser/&lt;id&gt;</c>).</summary>
     public static async Task<DevToolsBrowser> ConnectAsync(Uri endpoint, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
-        return new DevToolsBrowser(await DevToolsConnection.ConnectAsync(endpoint, ownsPage: false, cancellationToken), endpoint);
+        return new DevToolsBrowser(await DevToolsConnection.ConnectAsync(endpoint, ownsPage: false, cancellationToken), TimeProvider.System);
     }
 
     /// <summary>The browser's product and protocol versions (<c>Browser.getVersion</c>).</summary>
@@ -92,16 +98,23 @@ public sealed class DevToolsBrowser : IAsyncDisposable
             await page.NavigateAsync(url, cancellationToken);
         }
 
-        return new DevToolsTarget(id, context, new Uri($"ws://{Endpoint.Authority}/devtools/page/{id}"), page);
+        return new DevToolsTarget(id, context, _endpoints.Open(id), page);
     }
 
     /// <summary>Closes a target; its page's pending commands fail with <c>target-gone</c>.</summary>
-    public Task CloseTargetAsync(string target, CancellationToken cancellationToken) =>
-        _connection.SendAsync(null, "Target.closeTarget", json => json.WriteString("targetId"u8, target), cancellationToken);
+    public Task CloseTargetAsync(string target, CancellationToken cancellationToken)
+    {
+        _endpoints.Close(target);
+        return _connection.SendAsync(null, "Target.closeTarget", json => json.WriteString("targetId"u8, target), cancellationToken);
+    }
 
     /// <summary>Asks the browser to close, answering once it agreed.</summary>
     public Task CloseAsync(CancellationToken cancellationToken) =>
         _connection.SendAsync(null, "Browser.close", null, cancellationToken);
 
-    public ValueTask DisposeAsync() => _connection.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _endpoints.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
 }

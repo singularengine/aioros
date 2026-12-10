@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -428,5 +429,73 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         Assert.False(result.fallback.Refused);
         Assert.Equal(["loaded"], result.Texts);
         Assert.Equal(1, runs);
+    }
+
+    private static PageDefinition SourcedPage(Func<int> run) => new("/c", "Pages/c/Page.axaml", static _ => null, [])
+    {
+        Loader = new LoaderDefinition((_, _, _) => ValueTask.FromResult(new LoaderOutcome(new Titled("real " + run()))), static (_, data) => data),
+        Design = new PageDesign("App.ITitled", static json => new Titled("mock " + json.GetProperty("title").GetString()))
+        {
+            Fakes = ImmutableDictionary<string, Func<IServiceProvider, object?>>.Empty.Add("EmptyFake", static _ => new Titled("fake")),
+        },
+    };
+
+    private static async Task<RendererHarness> SourcedAsync(DesktopFixture fixture, Func<int> run)
+    {
+        var harness = new RendererHarness(fixture, [SourcedPage(run)]);
+        await harness.WriteAsync("Pages/c/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteFileAsync("Pages/c/Page.scenarios.json", """{ "scenarios": { "empty": { "page": { "title": "empty" } } } }""");
+        return harness;
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-23")]
+    public async Task AViewOpensOnTheDesignDataSourceTheWebTargetTakesAsync()
+    {
+        var runs = 0;
+        await using var harness = await SourcedAsync(fixture, () => ++runs);
+
+        var shown = await fixture.OnUiAsync(async () =>
+        {
+            var texts = new List<IReadOnlyList<string>>();
+            foreach (var request in new[]
+            {
+                new ViewRequest("mock", "/c", 300, 200, Source: "mock:empty"),
+                new ViewRequest("fake", "/c", 300, 200, Source: "fake:EmptyFake"),
+                new ViewRequest("real", "/c", 300, 200, Source: "real"),
+                new ViewRequest("scenario", "/c", 300, 200, Scenario: "empty"),
+            })
+            {
+                var opened = await harness.Renderer.OpenAsync(request);
+                Assert.False(opened.Refused, opened.Message);
+                texts.Add(RendererHarness.Texts(harness.Renderer.WindowOf(request.Id)!));
+            }
+
+            return texts;
+        });
+
+        Assert.Equal([["mock empty"], ["fake"], ["real 1"], ["mock empty"]], shown);
+        Assert.Equal(1, runs);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-24")]
+    public async Task AnUnknownDesignDataSourceIsRefusedWithTheWebTargetsCodesAsync()
+    {
+        await using var harness = await SourcedAsync(fixture, static () => 0);
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var fake = await renderer.OpenAsync(new ViewRequest("one", "/c", 200, 100, Source: "fake:Missing"));
+            var mock = await renderer.OpenAsync(new ViewRequest("two", "/c", 200, 100, Source: "mock:crowded"));
+            var live = await renderer.OpenAsync(new ViewRequest("three", "/c", 200, 100, Source: "live"));
+            return (fake, mock, live, Views: renderer.Views.Count);
+        });
+
+        Assert.Equal(("unknown-fake", "unknown-scenario", "unknown-source"), (result.fake.Refusal, result.mock.Refusal, result.live.Refusal));
+        Assert.Contains("EmptyFake", result.fake.Message, StringComparison.Ordinal);
+        Assert.Contains("crowded", result.mock.Message, StringComparison.Ordinal);
+        Assert.Equal(0, result.Views);
     }
 }

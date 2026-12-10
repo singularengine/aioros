@@ -45,6 +45,20 @@ public sealed class RendererChannel : IAsyncDisposable
     /// <summary>Raised once a disconnected tool's views are closed, with how many were.</summary>
     public event EventHandler<int>? Released;
 
+    public int Connections => 0;
+
+    public event EventHandler? Idle
+    {
+        add { }
+        remove { }
+    }
+
+    public event EventHandler? ShutdownRequested
+    {
+        add { }
+        remove { }
+    }
+
     public static Task<RendererChannel> StartAsync(NativeRenderer renderer, string token, int port, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(renderer);

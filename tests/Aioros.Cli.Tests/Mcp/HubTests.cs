@@ -7,10 +7,10 @@ namespace Aioros.Cli.Tests.Mcp;
 
 public sealed class HubTests
 {
-    private static async Task WriteHubAsync(DesignedApp app, string file, string token)
+    private static async Task WriteHubAsync(DesignedApp app, string file, string token, string address = "http://localhost:4200", string mcp = "/mcp")
     {
         Directory.CreateDirectory(Path.Combine(app.Folder.FullName, ".aioros"));
-        var hub = new JsonObject { ["address"] = "http://localhost:4200", ["mcp"] = "/mcp", ["token"] = token };
+        var hub = new JsonObject { ["address"] = address, ["mcp"] = mcp, ["token"] = token };
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
@@ -41,6 +41,48 @@ public sealed class HubTests
         Assert.Equal([FakeHub.HubToken, FakeHub.SessionToken, FakeHub.HubToken], calls.Select(static call => call.Bearer));
         Assert.Equal("billing", calls[0].Arguments!["name"]!.GetValue<string>());
         Assert.Equal("billing-1", calls[2].Arguments!["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-47")]
+    public async Task AHubFileNamingAnAddressOffTheLoopbackIsNotBridgedAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        var log = new StringWriter();
+
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken, address: "http://hub.example:4200");
+        List<string> remote;
+        await using (var mcp = await StartAsync(app, hub, null, log: log))
+        {
+            remote = await ToolsAsync(mcp);
+        }
+
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken, mcp: "http://hub.example/mcp");
+        List<string> elsewhere;
+        await using (var mcp = await StartAsync(app, hub, null, log: log))
+        {
+            elsewhere = await ToolsAsync(mcp);
+        }
+
+        var unbridged = hub.Calls.Count;
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken, address: "http://127.0.0.1:4200");
+        List<string> loopback;
+        await using (var mcp = await StartAsync(app, hub, null))
+        {
+            loopback = await ToolsAsync(mcp);
+        }
+
+        Assert.Equal(0, unbridged);
+        Assert.Contains("app_info", remote);
+        Assert.Contains("app_info", elsewhere);
+        Assert.DoesNotContain("hub_echo", remote);
+        Assert.DoesNotContain("hub_echo", elsewhere);
+        Assert.Contains("hub_echo", loopback);
+        var lines = log.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Count(static line => line.Contains("not a loopback address", StringComparison.Ordinal)));
+        Assert.Contains(lines, static line => line.Contains("http://hub.example:4200/", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("http://hub.example/mcp", StringComparison.Ordinal));
     }
 
     [Fact]

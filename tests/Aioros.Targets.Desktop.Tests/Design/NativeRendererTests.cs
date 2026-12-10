@@ -186,6 +186,57 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RENDERER-32")]
+    public async Task APushBuildsThePushedPageOnceInTheViewThatShowsItAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
+        var tag = "renderer-32-" + Guid.NewGuid().ToString("N");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var shown = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"pushed\" /><m:Joins Tag=\"" + tag + "\" /></StackPanel></UserControl>");
+            var joins = Joins.Tagged(tag);
+            var window = renderer.WindowOf("one")!;
+            return (shown, Texts: RendererHarness.Texts(window), Joined: joins?.Joined, InView: joins?.GetVisualRoot() == window);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.shown);
+        Assert.Equal(["pushed"], result.Texts);
+        Assert.Equal((1, true), (result.Joined, result.InView));
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-33")]
+    public async Task APushedTextThatFailsInTheViewLeavesItOnTheLastTextThatLoadedAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            await renderer.ShowAsync(Source, RendererHarness.Text("pushed"));
+            var failed = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"failing\" /><m:Throws /></StackPanel></UserControl>");
+            var window = renderer.WindowOf("one")!;
+            var overlays = OverlayLayer.GetOverlayLayer(window)?.Children.Count ?? 0;
+            var again = await renderer.ShowAsync(Source, RendererHarness.Text("again"));
+            return (failed, Texts: RendererHarness.Texts(window), overlays, again, Again: RendererHarness.Texts(window));
+        });
+
+        Assert.Null(result.failed.Refusal);
+        Assert.Equal("Throws was measured.", result.failed.Message);
+        Assert.Equal(["pushed"], result.Texts);
+        Assert.Equal(0, result.overlays);
+        Assert.Equal((RendererAnswer.Ok, ["again"]), (result.again, result.Again));
+    }
+
+    [Fact]
     [Trait("AC", "RENDERER-12")]
     public async Task AClosedViewRefusesCommandsAndStopsItsFramesAsync()
     {

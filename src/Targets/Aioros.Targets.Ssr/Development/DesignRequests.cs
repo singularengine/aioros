@@ -10,8 +10,8 @@ using Microsoft.Extensions.Options;
 
 namespace Aioros.Targets.Ssr.Development;
 
-/// <summary>What a design request fixes: the theme and the culture, and the scenario a design tool names for later.</summary>
-public sealed record DesignRequest(string? Theme, string? Culture, string? Scenario);
+/// <summary>What a design request fixes: the theme and the culture, the scenario a design tool names, and where the page's data comes from (<c>source</c>).</summary>
+public sealed record DesignRequest(string? Theme, string? Culture, string? Scenario, string? Source = null);
 
 /// <summary>
 /// Design requests: a tool shows the same page in several themes and languages side by side by sending

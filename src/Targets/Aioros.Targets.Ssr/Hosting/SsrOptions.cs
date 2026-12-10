@@ -9,6 +9,9 @@ public sealed class SsrOptions
     /// <summary>The token <c>aioros dev</c> gave the app (<c>Aioros:DevelopmentToken</c>), with which it posts the build's errors; none refuses them.</summary>
     public string? DevelopmentToken { get; set; }
 
+    /// <summary>The app's project folder in development, where design requests read a page's scenarios; none in production.</summary>
+    public string? ProjectDirectory { get; set; }
+
     /// <summary>The process id of the tool that started the app (<c>Aioros:DevelopmentTool</c>), so the app stops when it is gone; none in production.</summary>
     public int? DevelopmentTool { get; set; }
 

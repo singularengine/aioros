@@ -20,6 +20,9 @@ public sealed record PageDefinition(
     /// <summary>The page's loader, when it has one; its view model is then created from the loader's data.</summary>
     public LoaderDefinition? Loader { get; init; }
 
+    /// <summary>The page's design data when it binds a view contract, in design builds only.</summary>
+    public PageDesign? Design { get; init; }
+
     private readonly PageHead? _head;
     private readonly Func<PageHead?>? _readHead;
 
@@ -94,6 +97,9 @@ public sealed record LayoutDefinition(string Source, Func<IServiceProvider, obje
 {
     /// <summary>The layout's loader, when it has one; its view model is then created from the loader's data.</summary>
     public LoaderDefinition? Loader { get; init; }
+
+    /// <summary>The layout's design data when it binds a view contract, in design builds only.</summary>
+    public PageDesign? Design { get; init; }
 
     private readonly PageHead? _head;
     private readonly Func<PageHead?>? _readHead;

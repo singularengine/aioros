@@ -38,6 +38,13 @@ internal sealed class GeneratorHarness
         return this;
     }
 
+    /// <summary>A file the app passes to the generators as is, such as a page's <c>Page.scenarios.json</c>.</summary>
+    public GeneratorHarness File(string path, string text)
+    {
+        _files.Add(new InMemoryText($"{Directory}/{path}", text));
+        return this;
+    }
+
     public GeneratorHarness Source(string code, string path = "")
     {
         _sources.Add((code, path.Length == 0 ? string.Empty : $"{Directory}/{path}"));

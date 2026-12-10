@@ -9,7 +9,8 @@ namespace Aioros.Mcp.Preview;
 /// <summary>
 /// The app's native renderer for <c>aioros mcp --native</c>: the app run headless as a renderer with the tool's token,
 /// one view on the previewed path, each push shown in it and its frame captured. Its output goes to the log, never to the
-/// MCP stream.
+/// MCP stream. It runs with the workstation collector: a window for one person needs one heap, not one per processor as
+/// the server collector of a web project keeps.
 /// </summary>
 public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter log, string? designUser = null) : INativePreview, IAsyncDisposable
 {
@@ -52,6 +53,7 @@ public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter
         start.Environment["AIOROS_DESKTOP_HEADLESS"] = "1";
         start.Environment["AIOROS_RENDERER_TOKEN"] = token;
         start.Environment["AIOROS_RENDERER_PORT"] = "0";
+        start.Environment["DOTNET_gcServer"] = "0";
         var process = launch.Start(start);
         await foreach (var line in process.Lines.ReadAllAsync(cancellationToken))
         {

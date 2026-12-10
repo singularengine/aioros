@@ -55,6 +55,30 @@ public sealed class NativePreviewTests
     }
 
     [Fact]
+    [Trait("AC", "RENDERER-21")]
+    public async Task TheToolsRendererUsesTheWorkstationCollectorAsync()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var app = await DesignedApp.StartAsync();
+        await using var renderer = FakeRenderer.Start();
+        var started = new ConcurrentQueue<ProcessStartInfo>();
+        var launch = PreviewLaunch.Development("/usr/share/dotnet/dotnet", DesignedApp.Token, start =>
+        {
+            started.Enqueue(start);
+            var process = new FakeProcess();
+            process.Write("Renderer listening on: 127.0.0.1:" + renderer.Port);
+            return process;
+        });
+        await using var native = new RendererPreview(app.App, launch, TextWriter.Null);
+
+        Assert.True(await native.StartAsync(cancellation));
+
+        var start = Assert.Single(started);
+        Assert.Equal("0", start.Environment["DOTNET_gcServer"]);
+        Assert.False(launch.Environment.ContainsKey("DOTNET_gcServer"));
+    }
+
+    [Fact]
     [Trait("AC", "MCP-41")]
     public async Task TheToolsPreviewsLookAtTheAppAsTheDesignUserAsync()
     {

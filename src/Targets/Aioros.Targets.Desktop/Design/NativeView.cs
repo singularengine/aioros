@@ -29,6 +29,10 @@ internal sealed class NativeView : IDisposable
 
     private bool _again;
 
+    private TaskCompletionSource? _shown;
+
+    private int _drawn;
+
     public NativeView(string id, Window window, DesktopNavigator navigator, FrameRingWriter ring)
     {
         Id = id;
@@ -64,12 +68,33 @@ internal sealed class NativeView : IDisposable
         return _awake;
     }
 
+    /// <summary>
+    /// Wakes the view and completes once its page settled, or once it drew the frames a page changed once needs to settle
+    /// while it keeps changing, as an endless animation does; the wake goes on until its own end.
+    /// </summary>
+    public async Task ShownAsync(IFrameClock clock, Action<FrameWritten> written, CancellationToken cancellationToken)
+    {
+        if (_shown is not { Task.IsCompleted: false })
+        {
+            _shown = new TaskCompletionSource();
+        }
+
+        _drawn = 0;
+        var shown = _shown.Task;
+        await await Task.WhenAny(WakeAsync(clock, written, cancellationToken), shown);
+    }
+
     private async Task<int> RunAsync(IFrameClock clock, Action<FrameWritten> written, CancellationToken cancellationToken)
     {
         var count = 0;
         var unchanged = 0;
         for (var frame = 0; frame < SettledFrames.Limit && unchanged < SettledFrames.Stable; frame++)
         {
+            if (_drawn > SettledFrames.Stable)
+            {
+                _shown?.TrySetResult();
+            }
+
             await clock.NextAsync(cancellationToken);
             if (Closed)
             {
@@ -88,6 +113,7 @@ internal sealed class NativeView : IDisposable
             }
 
             _again = false;
+            _drawn++;
         }
 
         return count;

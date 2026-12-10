@@ -4,7 +4,7 @@ The headless desktop composition run as a renderer for design tools (`src/Target
 
 Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadless` with Skia); the Linux kernel's seqcount (`include/linux/seqlock.h`): a sequence number made odd before a write and even after it, so a reader that sees it odd or changed knows its copy is torn; Chromium's double-buffered shared-memory frames; the Chrome DevTools Protocol's screencast, which sends frames only while the page changes.
 
-16 criteria. Each has an identifier and exactly one test.
+22 criteria. Each has an identifier and exactly one test.
 
 ## The frame ring
 
@@ -76,6 +76,18 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** the tool shows a new text for that source, then a text that does not parse
 - **Then** the first answers no error and both views show the new text; the second answers its error with line and column, no fault overlay is added, and both views keep the last text that parsed; reverting reloads the file's text.
 
+### RENDERER-20: Opening and pushing answer on a page that never settles
+
+- **Given** a page that changes on every frame, as a running animation does
+- **When** the tool opens a view on it, then shows a new text for its source
+- **Then** each answers after six frames, the most a page that changes once needs to settle, the push with the new text shown, instead of waiting for the wake's limit; the view stays awake and writes a frame on each tick after the answer, until the page settles or the wake reaches its limit. A navigation and an input answer the same way.
+
+### RENDERER-22: A pushed page releases the page it replaced
+
+- **Given** an open view showing a page
+- **When** the tool shows three new texts for the page's source, one after another
+- **Then** after a full collection none of the controls the earlier texts built is still alive, so a renderer's memory does not grow with the number of pushes.
+
 ### RENDERER-12: A closed view refuses commands and stops its frames
 
 - **Given** an open view that is awake, its page changing on every frame
@@ -123,6 +135,12 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** the tool's native preview launching the app as a renderer whose process announces its port
 - **When** a source is pushed with a frame on path `/about`, then a text that does not parse is pushed, then the preview is disposed
 - **Then** the renderer process was started headless with the tool's token; it opened one view on `/about`, showed the first text and answered its captured PNG; the second answers the renderer's error with its line and column and no PNG; disposing stops the process and `Running` turns false.
+
+### RENDERER-21: The tool's renderer uses the workstation collector
+
+- **Given** the tool's native preview launching an app whose project selects the server collector, as every web project does
+- **When** it starts the renderer process
+- **Then** the process's environment sets `DOTNET_gcServer` to `0`, so the renderer, a window for one person, keeps one heap instead of one per processor; the same app run as a server keeps its own setting.
 
 ### RENDERER-19: A view opened with a design user loads its page as that user
 

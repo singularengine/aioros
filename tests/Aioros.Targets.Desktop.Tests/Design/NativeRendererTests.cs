@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using Aioros.Pages;
@@ -216,6 +217,89 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         Assert.Equal("unknown-view", result.input.Refusal);
         Assert.Equal(0, result.Count);
     }
+
+    [Fact]
+    [Trait("AC", "RENDERER-20")]
+    public async Task OpeningAndPushingAnswerOnAPageThatNeverSettlesAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Name=\"Label\" Text=\"0\" /><TextBlock Text=\"saved\" /></StackPanel></UserControl>");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            var count = 0;
+            var changing = true;
+            harness.OnTick = () =>
+            {
+                if (changing && renderer.WindowOf("one")?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(static text => text.Name == "Label") is { } label)
+                {
+                    label.Text = (++count).ToString(CultureInfo.InvariantCulture);
+                }
+            };
+            var written = 0;
+            var answeredAt = -1;
+            renderer.FrameWritten += (_, _) =>
+            {
+                written++;
+                if (answeredAt >= 0 && written - answeredAt >= 20)
+                {
+                    changing = false;
+                }
+            };
+            var ticks = harness.Ticks;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var opened = harness.Ticks - ticks;
+            ticks = harness.Ticks;
+            var shown = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Name=\"Label\" Text=\"0\" /><TextBlock Text=\"pushed\" /></StackPanel></UserControl>");
+            var answered = (Ticks: harness.Ticks - ticks, Texts: RendererHarness.Texts(renderer.WindowOf("one")!));
+            answeredAt = written;
+            var wake = await renderer.WakeAsync("one");
+            harness.OnTick = null;
+            return (opened, shown, answered, After: written - answeredAt, wake, changing);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.shown);
+        Assert.Equal((SettledFrames.Stable + 1, SettledFrames.Stable + 1), (result.opened, result.answered.Ticks));
+        Assert.Contains("pushed", result.answered.Texts);
+        Assert.Equal((20, false), (result.After, result.changing));
+        Assert.True(result.wake > 20, $"{result.wake} frames in the wake");
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-22")]
+    [SuppressMessage("Performance", "S1215", Justification = "Whether the replaced controls can be collected is what the criterion checks, so the test collects.")]
+    public async Task APushedPageReleasesThePageItReplacedAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("text 0"));
+
+        var replaced = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var built = new List<WeakReference>();
+            for (var push = 1; push <= 3; push++)
+            {
+                built.AddRange(Built(renderer.WindowOf("one")!));
+                await renderer.ShowAsync(Source, RendererHarness.Text("text " + push.ToString(CultureInfo.InvariantCulture)));
+            }
+
+            return (built, Shown: RendererHarness.Texts(renderer.WindowOf("one")!));
+        });
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.Equal(["text 3"], replaced.Shown);
+        Assert.NotEmpty(replaced.built);
+        Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
+    }
+
+    private static IEnumerable<WeakReference> Built(Window window) =>
+        [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static text => text.Text?.StartsWith("text ", StringComparison.Ordinal) == true).Select(static text => new WeakReference(text))];
 
     [Fact]
     [Trait("AC", "RENDERER-13")]

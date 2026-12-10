@@ -32,11 +32,12 @@ public sealed partial class ProductionAppTests
             using var dark = new HttpRequestMessage(HttpMethod.Get, "/inbox") { Headers = { { "Cookie", "theme=dark" } } };
             using var inbox = await client.SendAsync(dark, cancellation);
             var settings = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), cancellation);
+            var names = Field().Matches(settings).Select(static match => match.Groups["name"].Value).Distinct().ToList();
             using var form = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["f0"] = "Ada Lovelace",
-                ["f1"] = "ada@lumen.dev",
-                ["f2"] = "on",
+                [names[0]] = "Ada Lovelace",
+                [names[1]] = "ada@lumen.dev",
+                [names[2]] = "on",
                 ["_btn"] = WebUtility.HtmlDecode(Button().Match(settings).Groups["value"].Value),
             });
             using var post = await client.PostAsync(new Uri("/settings", UriKind.Relative), form, cancellation);
@@ -108,6 +109,9 @@ public sealed partial class ProductionAppTests
         var response = await client.SendAsync(request, cancellationToken);
         return (response, await response.Content.ReadAsStringAsync(cancellationToken));
     }
+
+    [GeneratedRegex("name=\"(?<name>f[^\"]+)\"")]
+    private static partial Regex Field();
 
     [GeneratedRegex("name=\"_btn\" value=\"(?<value>[^\"]*)\"")]
     private static partial Regex Button();

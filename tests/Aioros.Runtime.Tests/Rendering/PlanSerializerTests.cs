@@ -76,6 +76,19 @@ public sealed class PlanSerializerTests
     }
 
     [Fact]
+    [Trait("AC", "PRODUCTION-37")]
+    public void APlansFileWrittenBeforeStructuralFieldNamesIsNotLoaded()
+    {
+        var plan = new RenderPlan([], [new LiteralNode("<b>")], []);
+        var json = PlansFile.Write([new PlannedPage("/", "light", new CompiledPage(plan, string.Empty, "#fff", "#111", true))]).Json;
+        var older = json.Replace("\"ids\":" + PlansFile.Ids.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",", string.Empty, StringComparison.Ordinal);
+
+        Assert.NotEqual(json, older);
+        Assert.Equal("/", Assert.Single(PlansFile.Read(json, new Resolver())).Route);
+        Assert.Empty(PlansFile.Read(older, new Resolver()));
+    }
+
+    [Fact]
     [Trait("AC", "PRODUCTION-07")]
     public async Task FormsAreAppliedThroughDescribedFieldsAsync()
     {

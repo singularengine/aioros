@@ -24,6 +24,12 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 - **When** they are written to a plans file and read back through a resolver
 - **Then** each comes back with its route, theme, CSS and colors, and its plan renders the same bytes; a page whose plan cannot be serialized is left out and reported with the reason.
 
+### PRODUCTION-37: A plans file written before structural field names is not loaded
+
+- **Given** a plans file whose pages were written by a version that numbered fields in write order (no `ids` mark on the page)
+- **When** it is read
+- **Then** those pages are left out, so the engine compiles them again at their first request and the plan never names a field otherwise than the engine; a page written now carries the mark and is read back.
+
 ### PRODUCTION-07: Forms are applied through described fields
 
 - **Given** a plan's fields

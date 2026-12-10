@@ -1,5 +1,6 @@
 using Aioros.Runtime.Design;
 using Aioros.Targets.Desktop.Design;
+using Aioros.Targets.Desktop.Tests.Navigation;
 
 namespace Aioros.Targets.Desktop.Tests.Design;
 

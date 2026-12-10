@@ -215,6 +215,18 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         return RendererAnswer.Ok;
     }
 
+    /// <summary>Builds every open view's page again, in the window it has, as an applied C# edit needs.</summary>
+    public async Task ReloadAsync()
+    {
+        var views = _views.Values.ToList();
+        foreach (var view in views)
+        {
+            view.Navigator.Reload(null);
+        }
+
+        await Task.WhenAll(views.Select(ShownAsync));
+    }
+
     /// <summary>Shows the text saved on disk for a source again.</summary>
     public async Task<RendererAnswer> RevertAsync(string source)
     {

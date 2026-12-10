@@ -57,6 +57,8 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
     public bool OwnsCommands => true;
 
+    internal Incremental.DesignRender? LastDesign { get; }
+
     public async ValueTask<CompiledPage> RenderXamlAsync(string xaml, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => _held.While(() => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), theme, (window, root) => VerifiedPlans.Compile(window, root, models, null))), cancellationToken);
 

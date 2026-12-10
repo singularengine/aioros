@@ -17,6 +17,20 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
   - background throttling is off (`--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, `--disable-backgrounding-occluded-windows`);
   - disposing it ends the process and deletes the profile folder.
 
+### DEVTOOLS-17: No other process reaches the browser without the tool's token
+
+- **Given** a Chromium a tool launched, with a page open on a local file the tool did not open
+- **When** another process of the same user looks for the browser's DevTools socket (its `DevToolsActivePort`, the loopback ports) and connects to every endpoint it finds without the tool's token
+- **Then** the browser has no DevTools port: the tool drives it over a pipe (`--remote-debugging-pipe`), the profile folder holds no `DevToolsActivePort`, and no loopback port answers the DevTools protocol; the only endpoint is the tool's own, which refuses a connection without the token (`token-refused`), so the other process reads nothing from the page.
+
+*Precedent: Playwright and Puppeteer launch Chromium with `--remote-debugging-pipe`; the renderer's channel admits a tool by its token (RENDERER-15).*
+
+### DEVTOOLS-18: Another process attaches to a target through the tool's endpoint, with its token
+
+- **Given** a target the tool opened, and its endpoint as the tool gives it to another process (the tool's loopback address, the target's id and a token)
+- **When** that process connects to the endpoint with the token, drives the page (navigates to an `http` address, captures a frame, sends input), then asks it to navigate to `file:///` or to open another target
+- **Then** its commands reach that target alone, as a page's own socket would, and its events come back; `file:` and `chrome:` addresses and any `Target.*` or `Browser.*` command are refused with a protocol error, so an attached process cannot leave its target; a wrong token is refused before any command, and closing the target closes the attached connection.
+
 ### DEVTOOLS-02: No Chromium is refused
 
 - **Given** an executable path that does not exist, or neither `CHROMIUM` nor `chromium`, `chromium-browser`, `google-chrome` or `google-chrome-stable` on the path

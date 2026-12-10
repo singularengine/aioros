@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. Each frame of a view is drawn once, by its window's compositor, instead of again into a bitmap of its own, and the renderer's headless windows no longer render on a timer of their own (once a second, as the web engine's windows since [#107](https://github.com/singularengine/aioros/issues/107)); a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+
 ### Security
 
 - `Aioros.DevTools` drives the Chromium it launches over its pipe (`--remote-debugging-pipe`, as Playwright and Puppeteer launch it) instead of a DevTools port on the loopback address. Any other process of the same user could find that port in the profile's `DevToolsActivePort` and drive the browser without a credential, including opening a `file://` address to read a local file. Another process now reaches a target only through the tool's own loopback endpoint, with a random token, and is relayed to that target alone: `Target.*` and `Browser.*` commands, local files handed to the page, downloads and navigations other than `http`, `https` or `about:blank` are refused with a protocol error, a connection without the token, with a wrong one or from a web page (an `Origin` header) is refused with `token-refused`, and a handshake longer than 8 KiB or slower than 10 seconds is dropped.

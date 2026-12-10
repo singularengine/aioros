@@ -30,6 +30,9 @@ internal static class FreshValues
         control.SetValue(SnapshotProperty, new FreshModel(model, values.ToImmutable()));
     }
 
+    /// <summary>Forgets the values read for the control, so the next <see cref="Snapshot"/> reads its bindings again.</summary>
+    public static void Forget(Control control) => control.ClearValue(SnapshotProperty);
+
     /// <summary>The value the path held in the scope before the page was bound, when a control between the target and the page's root read it then.</summary>
     public static bool TryRead(Control target, object? scope, string path, out object? value)
     {

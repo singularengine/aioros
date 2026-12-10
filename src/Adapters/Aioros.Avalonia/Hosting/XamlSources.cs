@@ -51,6 +51,14 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     private string AssemblyName => field ??= Assembly.GetName().Name ?? string.Empty;
 
     /// <summary>The file a source is loaded from, by its full path, as the build's XAML compiler names it.</summary>
+    public string? FileOf(string source) => File(source);
+
+    /// <summary>The text of a source as an edit loaded it, or null for a source still as the app was compiled.</summary>
+    public string? TextOf(string source) => _overrides.GetValueOrDefault(source);
+
+    /// <summary>The text the loader reads for <paramref name="xaml"/>, whose element positions its controls record.</summary>
+    public string Positioned(string xaml) => ForRuntime(xaml);
+
     private string? File(string? source) =>
         source is null ? null : Path.GetFullPath(Path.Combine(projectDirectory ?? Path.GetTempPath(), source));
 

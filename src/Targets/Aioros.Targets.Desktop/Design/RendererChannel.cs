@@ -131,6 +131,7 @@ public sealed class RendererChannel : IAsyncDisposable
                 outbox.Writer.TryWrite((await AnswerAsync(line, owned)).ToJsonString());
                 if (owned.ShutdownAsked)
                 {
+                    owned.ShutdownAsked = false;
                     ShutdownRequested?.Invoke(this, EventArgs.Empty);
                 }
             }
@@ -142,26 +143,7 @@ public sealed class RendererChannel : IAsyncDisposable
         {
             outbox.Writer.TryComplete();
             await writing;
-            var closed = await _onUi(() =>
-            {
-                _renderer.FrameWritten -= Frame;
-                var count = owned.Views.Count(view => !_renderer.Close(view).Refused);
-                if (owned.Admitted)
-                {
-                    Connections--;
-                }
-
-                return Task.FromResult(new JsonObject { ["closed"] = count, ["remaining"] = Connections });
-            });
-            if (owned.Admitted)
-            {
-                if (closed["remaining"]!.GetValue<int>() == 0)
-                {
-                    Idle?.Invoke(this, EventArgs.Empty);
-                }
-
-                Released?.Invoke(this, closed["closed"]!.GetValue<int>());
-            }
+            await ReleaseAsync(owned, Frame);
         }
 
         bool Admits(string? line)
@@ -170,6 +152,32 @@ public sealed class RendererChannel : IAsyncDisposable
             owned.Admitted = given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), _token);
             return owned.Admitted;
         }
+    }
+
+    private async Task ReleaseAsync(Owned owned, EventHandler<FrameWritten> frame)
+    {
+        var closed = await _onUi(() =>
+        {
+            _renderer.FrameWritten -= frame;
+            var count = owned.Views.Count(view => !_renderer.Close(view).Refused);
+            if (owned.Admitted)
+            {
+                Connections--;
+            }
+
+            return Task.FromResult(new JsonObject { ["closed"] = count, ["remaining"] = Connections });
+        });
+        if (!owned.Admitted)
+        {
+            return;
+        }
+
+        if (closed["remaining"]!.GetValue<int>() == 0)
+        {
+            Idle?.Invoke(this, EventArgs.Empty);
+        }
+
+        Released?.Invoke(this, closed["closed"]!.GetValue<int>());
     }
 
     private static async Task WriteAsync(NetworkStream stream, ChannelReader<string> outbox, CancellationToken cancellationToken)

@@ -201,7 +201,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             var shown = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"pushed\" /><m:Joins Tag=\"" + tag + "\" /></StackPanel></UserControl>");
             var joins = Joins.Tagged(tag);
             var window = renderer.WindowOf("one")!;
-            return (shown, Texts: RendererHarness.Texts(window), Joined: joins?.Joined, InView: joins?.GetVisualRoot() == window);
+            return (shown, Texts: RendererHarness.Texts(window), Joined: joins?.Joined, InView: joins is not null && TopLevel.GetTopLevel(joins) == window);
         });
 
         Assert.Equal(RendererAnswer.Ok, result.shown);
@@ -225,15 +225,17 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             var failed = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"failing\" /><m:Throws /></StackPanel></UserControl>");
             var window = renderer.WindowOf("one")!;
             var overlays = OverlayLayer.GetOverlayLayer(window)?.Children.Count ?? 0;
+            var texts = RendererHarness.Texts(window);
             var again = await renderer.ShowAsync(Source, RendererHarness.Text("again"));
-            return (failed, Texts: RendererHarness.Texts(window), overlays, again, Again: RendererHarness.Texts(window));
+            return (failed, Texts: texts, overlays, again, Again: RendererHarness.Texts(window));
         });
 
         Assert.Null(result.failed.Refusal);
         Assert.Equal("Throws was measured.", result.failed.Message);
         Assert.Equal(["pushed"], result.Texts);
         Assert.Equal(0, result.overlays);
-        Assert.Equal((RendererAnswer.Ok, ["again"]), (result.again, result.Again));
+        Assert.Equal(RendererAnswer.Ok, result.again);
+        Assert.Equal(["again"], result.Again);
     }
 
     [Fact]

@@ -2,12 +2,15 @@
 
 A page can bind to a **contract**: an interface marked `[ViewContract]`, named in its `x:DataType`. In production the page's model is the app's one hand-written class that implements it. In design builds (`AiorosDesign`, true in Debug and false in Release), the generator also writes a mock of the contract, filled from the `default` scenario in the page's `Page.scenarios.json`, and lists the app's `[DesignData]` fakes for it. A design request picks the data per request with `source=mock:<scenario>`, `real` or `fake:<Type>` in `X-Aioros-Design`.
 
+Design files: a fake lives in a file named `*.Design.cs`, which a build leaves out of `Compile` unless `AiorosDesign` is true, as .NET MAUI's single project leaves `*.Android.cs` or `Platforms/iOS/**` out of the targets they do not belong to; the generator refuses a `[DesignData]` class anywhere else, so none can reach a Release build.
+
 Precedents:
-- Avalonia's `d:DataContext` and `Design.DataContext`, and WPF's `d:DesignInstance`: design-time data that never ships, beside the type the XAML binds to.
+- Avalonia's `d:DataContext` and `Design.DataContext`, and WPF's `d:DesignInstance`: design-time data that never ships, beside the type the XAML binds to. Both keep it out of the running app by markup (`mc:Ignorable="d"`, and Avalonia's XAML compiler dropping `Design.*` properties outside the previewer), not by leaving the design classes out of the assembly; the classes a `d:DesignInstance` names still compile into Release, which is why fakes here also need a file convention.
+- .NET MAUI's multi-targeting by file name and folder (`*.Android.cs`, `Platforms/Android/**`): an MSBuild item rule keeps code out of builds it does not belong to.
 - Storybook's args and mocked modules: named data for a component, chosen per story.
 - MSW's request handlers: one app answered by real or mocked data per request, with no change to its code.
 
-16 criteria. Each has an identifier and exactly one test.
+19 criteria. Each has an identifier and exactly one test.
 
 ## The page's model
 
@@ -95,6 +98,32 @@ Precedents:
 - **Given** a contract page in a design build with no hand-written implementation
 - **When** its `Page.scenarios.json` is missing, or has no `default` scenario
 - **Then** `AIOROS038` is reported as a warning naming the page: it has neither a real model nor sample data.
+
+### CONTRACT-17: In a design build, a contract page with no implementation runs on its default scenario
+
+- **Given** a contract page in a design build with no hand-written implementation, a loader, and a `default` scenario whose `page` data is `{ "workspace": "Acme" }`
+- **When** the page's model is created for an ordinary request, with no design header
+- **Then**
+  - the model is the contract's mock built from the `default` scenario's `page` data;
+  - the page has no loader, so the loader never runs;
+  - in a Release build the same page's model is `null` and it keeps its loader, as before.
+
+### CONTRACT-18: A Release build leaves out the app's design files
+
+- **Given** an app importing Aioros's build targets, with a fake in `Models/InboxFake.Design.cs` and a class in `Models/Inbox.cs`
+- **When** it is built in Debug and in Release
+- **Then**
+  - the Debug assembly contains both types;
+  - the Release assembly contains `Inbox` and not `InboxFake`;
+  - a Release build with `AiorosDesign` set to `true` contains both, so the switch is the property and not the configuration.
+
+### CONTRACT-19: A fake outside a design file is refused
+
+- **Given** a class marked `[DesignData]` declared in `Models/InboxFake.cs`
+- **When** the app is generated, in a design build or not
+- **Then**
+  - `AIOROS039` is reported as an error at the class, naming it and saying it belongs in a file named `*.Design.cs`;
+  - the same class in `Models/InboxFake.Design.cs` reports nothing.
 
 ## Choosing the data per design request
 

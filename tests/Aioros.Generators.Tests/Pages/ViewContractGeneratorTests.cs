@@ -55,6 +55,8 @@ public sealed class ViewContractGeneratorTests
         }
         """;
 
+    private const string FakePath = "/app/Models/InboxFake.Design.cs";
+
     private const string Bound = """<StackPanel><TextBlock Text="{Binding Workspace}" /><TextBlock Text="{Binding Unread}" /></StackPanel>""";
 
     [Fact]
@@ -62,7 +64,7 @@ public sealed class ViewContractGeneratorTests
     public void AContractPagesModelIsItsOneHandWrittenImplementation()
     {
         var result = new GeneratorHarness()
-            .Source(Contract).Source(Implementation).Source(Fake)
+            .Source(Contract).Source(Implementation).Source(Fake, FakePath)
             .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
             .Run();
         var page = Assert.Single(result.Pages(out _));
@@ -120,7 +122,7 @@ public sealed class ViewContractGeneratorTests
     public void AContractWithNoHandWrittenImplementationIsAWarning()
     {
         var result = new GeneratorHarness()
-            .Source(Contract).Source(Fake)
+            .Source(Contract).Source(Fake, FakePath)
             .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
             .Run();
         var page = Assert.Single(result.Pages(out _));
@@ -209,7 +211,7 @@ public sealed class ViewContractGeneratorTests
     {
         var result = new GeneratorHarness()
             .Property("AiorosDesign", "true")
-            .Source(Contract).Source(Implementation).Source(Fake)
+            .Source(Contract).Source(Implementation).Source(Fake, FakePath)
             .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
             .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": {} } } }""")
             .Run();
@@ -230,7 +232,7 @@ public sealed class ViewContractGeneratorTests
         foreach (var harness in new[] { new GeneratorHarness(), new GeneratorHarness().Property("AiorosDesign", "false") })
         {
             var result = harness
-                .Source(Contract).Source(Implementation).Source(Fake)
+                .Source(Contract).Source(Implementation).Source(Fake, FakePath)
                 .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
                 .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": {} } } }""")
                 .Run();
@@ -292,6 +294,70 @@ public sealed class ViewContractGeneratorTests
         Assert.Contains("Pages/missing/Page.axaml", reported[0], StringComparison.Ordinal);
         Assert.Contains("Pages/other/Page.axaml", reported[1], StringComparison.Ordinal);
         Assert.All(result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS038"), diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+    }
+
+    [Fact]
+    [Trait("AC", "CONTRACT-17")]
+    public void InADesignBuildAContractPageWithNoImplementationRunsOnItsDefaultScenario()
+    {
+        GeneratorHarness App() => new GeneratorHarness()
+            .Source(Contract)
+            .Source("""
+                using System.Threading;
+                using System.Threading.Tasks;
+                using Aioros.Pages;
+                namespace App.Loaders;
+                public sealed class InboxLoader : ILoader<string>
+                {
+                    public static int Runs;
+                    public ValueTask<LoaderResult<string>> LoadAsync(PageRequest request, CancellationToken cancellationToken)
+                    {
+                        Runs++;
+                        return ValueTask.FromResult<LoaderResult<string>>("loaded");
+                    }
+                }
+                """, "Pages/Page.Loader.cs")
+            .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
+            .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "workspace": "Acme", "unread": 3 } } } }""");
+        var designed = Assert.Single(App().Property("AiorosDesign", "true").Run().Pages(out var assembly));
+        var release = Assert.Single(App().Run().Pages(out _));
+
+        var model = designed.CreateModel(new Services());
+
+        Assert.NotNull(model);
+        var contract = assembly.GetType("App.Models.IInboxModel")!;
+        Assert.True(contract.IsInstanceOfType(model));
+        Assert.Equal(("Acme", 3), (contract.GetProperty("Workspace")!.GetValue(model), contract.GetProperty("Unread")!.GetValue(model)));
+        Assert.Null(designed.Loader);
+        Assert.Equal(0, (int)assembly.GetType("App.Loaders.InboxLoader")!.GetField("Runs")!.GetValue(null)!);
+        Assert.Null(release.CreateModel(new Services()));
+        Assert.NotNull(release.Loader);
+    }
+
+    [Fact]
+    [Trait("AC", "CONTRACT-19")]
+    public void AFakeOutsideADesignFileIsRefused()
+    {
+        foreach (var design in new[] { "true", "false" })
+        {
+            var outside = new GeneratorHarness().Property("AiorosDesign", design)
+                .Source(Contract).Source(Implementation).Source(Fake, "/app/Models/InboxFake.cs")
+                .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
+                .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": {} } } }""")
+                .Run();
+            var inside = new GeneratorHarness().Property("AiorosDesign", design)
+                .Source(Contract).Source(Implementation).Source(Fake, FakePath)
+                .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
+                .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": {} } } }""")
+                .Run();
+
+            var refused = Assert.Single(outside.Diagnostics);
+            Assert.Equal(("AIOROS039", DiagnosticSeverity.Error), (refused.Id, refused.Severity));
+            Assert.Equal("/app/Models/InboxFake.cs", refused.Location.GetLineSpan().Path);
+            Assert.Contains("App.Models.InboxFake", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            Assert.Contains(".Design.cs", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            Assert.Empty(inside.Diagnostics);
+        }
     }
 
     private const string Host = """

@@ -24,6 +24,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- The .NET 10 packages (`Microsoft.*`, `System.IO.Hashing`, `System.Security.Cryptography.ProtectedData`) move together to 10.0.16, and `Microsoft.Bcl.Cryptography`, which reaches `Aioros.SignIn` and the apps through other packages, is pinned to 10.0.16 with central transitive pinning: 10.0.12 had a denial of service in `Microsoft.Bcl.Cryptography` ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), CVE-2026-128145) and in ASP.NET Core Identity ([GHSA-47j5-f64q-w7xc](https://github.com/advisories/GHSA-47j5-f64q-w7xc), CVE-2026-136581). The SDK already carries the 10.0.16 runtime.
 - A reload whose XAML loads but fails once laid out (a control that throws while measured) keeps the last valid text instead of breaking the page's next render, and a save read while an editor is still writing it no longer reports a failure that is gone a moment later ([#107](https://github.com/singularengine/aioros/issues/107)).
 
 - A not-found page keeps its layouts' access rules: an unknown URL under a guarded layout challenges or forbids before any loader runs, as a known page behind the same layouts does, instead of running the layout's loader for anyone and answering `500` ([#116](https://github.com/singularengine/aioros/issues/116)).

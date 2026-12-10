@@ -191,7 +191,7 @@ public sealed class ViewContractGeneratorTests
 
         Assert.Empty(result.Diagnostics);
         Assert.True(contract.IsInstanceOfType(mock));
-        Assert.Equal("Aioros.Generated.Design", mock.GetType().Namespace);
+        Assert.Equal("Aioros.Generated.Design.InboxModelMock", mock.GetType().FullName);
         Assert.True(mock.GetType().IsDefined(typeof(GeneratedMockAttribute), inherit: false));
         Assert.Equal(("Acme", 2), (contract.GetProperty("Workspace")!.GetValue(mock), contract.GetProperty("Unread")!.GetValue(mock)));
         var message = Assert.Single((System.Collections.IEnumerable)contract.GetProperty("Messages")!.GetValue(mock)!);

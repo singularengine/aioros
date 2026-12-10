@@ -210,7 +210,7 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
     private string NameOf(INamedTypeSymbol contract)
     {
         var taken = new HashSet<string>(_mocks.Values.Where(known => known is not null).Select(known => known!.Value.Name), StringComparer.Ordinal);
-        var stem = contract.Name.TrimStart('I') + "Mock";
+        var stem = (contract.Name.Length > 1 && contract.Name[0] == 'I' && char.IsUpper(contract.Name[1]) ? contract.Name.Substring(1) : contract.Name) + "Mock";
         var name = stem;
         var index = 2;
         while (taken.Contains(name))

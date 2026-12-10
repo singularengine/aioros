@@ -258,7 +258,7 @@ internal sealed class DevToolsConnection : IAsyncDisposable
             page.Lose();
         }
 
-        foreach (var relay in Interlocked.Exchange(ref _relays, []))
+        foreach (var relay in ImmutableInterlocked.InterlockedExchange(ref _relays, []))
         {
             relay.Detached();
         }

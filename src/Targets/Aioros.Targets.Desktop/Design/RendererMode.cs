@@ -16,7 +16,9 @@ public static class RendererMode
     public static async Task<RendererChannel> StartAsync(RendererApp app, IFrameClock clock, string token, int port, TextWriter output, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(output);
-        var channel = await RendererChannel.StartAsync(new NativeRenderer(app, clock), token, port, onUi, cancellationToken);
+        var renderer = new NativeRenderer(app, clock);
+        var channel = await RendererChannel.StartAsync(renderer, token, port, onUi, cancellationToken);
+        _ = RendererCodeEdits.FollowAsync(HotReload.DesktopCodeUpdates.Updates, renderer, onUi, cancellationToken);
         await output.WriteLineAsync(Listening + "127.0.0.1:" + channel.Port.ToString(CultureInfo.InvariantCulture));
         await output.FlushAsync(cancellationToken);
         return channel;

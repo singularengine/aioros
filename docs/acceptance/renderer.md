@@ -183,3 +183,11 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a renderer, and a page whose loader reads the request's user
 - **When** a view is opened on the page with the user `ada; editor`, then another with no user
 - **Then** the first view's loader runs as a signed-in user named `ada` in the role `editor`, and the same user is kept when the view navigates; the second view's loader sees a signed-out user, as before.
+
+## Code edits
+
+### RENDERER-29: A C# edit the runtime applies redraws every open view
+
+- **Given** a renderer with two views open on a page whose model shows a property computed by code that an edit changes, and a view that was closed
+- **When** the runtime reports an applied edit, then a second one
+- **Then** both open views show what the edited code now returns, in the windows they had and from the models they had, which keep their state, and each writes a new frame; the closed view stays closed, and the reports stop being read once the renderer stops.

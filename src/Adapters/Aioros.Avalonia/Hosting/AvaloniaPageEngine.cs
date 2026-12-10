@@ -23,21 +23,27 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     private readonly AvaloniaHost _host;
     private readonly XamlSources _sources;
     private readonly HeldChanges _held = new();
+    private readonly Incremental.KeptPages _kept;
 
-    public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources)
+    /// <summary>
+    /// The engine, keeping at most <paramref name="keptPages"/> realized pages between development answers once XAML was
+    /// reloaded (per route, theme and design render, the one answered longest ago leaving first; none with 0).
+    /// </summary>
+    public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages = Incremental.KeptPages.DefaultLimit)
     {
         _host = host;
         _sources = sources;
+        _kept = new Incremental.KeptPages(sources, keptPages);
     }
 
     public async ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(page.Route, () => _held.While(() => WithPage(page, models, theme, (window, root) => WithViewError(page, theme, error => VerifiedPlans.Compile(window, root, models, error)))), cancellationToken);
 
     public async ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
-        await _host.InvokeAsync(page.Route, () => _held.While(() => WithPage(page, models, theme, (window, root) => HtmlCompiler.Compile(window, root, models, planning: false))), cancellationToken);
+        await _host.InvokeAsync(page.Route, () => _held.While(() => _kept.Answer(page, models, theme, design: false)), cancellationToken);
 
     public async ValueTask<CompiledPage> DesignAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
-        await _host.InvokeAsync(page.Route, () => _held.While(() => WithPage(page, models, theme, (window, root) => HtmlCompiler.Compile(window, root, models, planning: false, design: true))), cancellationToken);
+        await _host.InvokeAsync(page.Route, () => _held.While(() => _kept.Answer(page, models, theme, design: true)), cancellationToken);
 
     public async ValueTask<PostOutcome> PostAsync(
         PageDefinition page,
@@ -56,6 +62,12 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
 
     /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
     public bool OwnsCommands => true;
+
+    /// <summary>How the engine rendered the last development answer of a page it keeps (<see cref="Incremental.KeptPages"/>).</summary>
+    internal Incremental.DesignRender? LastDesign => _kept.Last;
+
+    /// <summary>The windows of the pages the engine keeps now (<see cref="Incremental.KeptPages"/>).</summary>
+    internal ImmutableArray<Window> KeptWindows => _kept.Windows;
 
     public async ValueTask<CompiledPage> RenderXamlAsync(string xaml, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(() => _held.While(() => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), theme, (window, root) => VerifiedPlans.Compile(window, root, models, null))), cancellationToken);
@@ -114,6 +126,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
             return failure;
         }
 
+        _kept.Reloaded(source, xaml);
         if (XamlSources.Restyles(xaml))
         {
             ThemeLooks.Clear();

@@ -36,6 +36,9 @@ public static partial class AiorosHost
 
     public const string LiveDataBytesSetting = "Aioros:LiveDataBytes";
 
+    /// <summary>How many realized pages the engine keeps between development answers once XAML was reloaded (4 by default; 0 keeps none).</summary>
+    public const string KeptPagesSetting = "Aioros:KeptPages";
+
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
 
@@ -97,7 +100,7 @@ public static partial class AiorosHost
         options.ProjectDirectory = development ? app.ProjectDirectory : null;
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
-        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode);
+        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, (int)Math.Min(Bytes(builder.Configuration[KeptPagesSetting], AvaloniaEngine.KeptPagesDefault), int.MaxValue));
         services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
@@ -192,7 +195,7 @@ public static partial class AiorosHost
         Aioros.Runtime.Slots.IconSet.Register(app.Icons);
     }
 
-    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode)
+    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, int keptPages)
     {
         if (mode.Precompile is { } target)
         {
@@ -210,7 +213,7 @@ public static partial class AiorosHost
         }
         else
         {
-            AvaloniaEngine.AddStarted(services, app, development, watch);
+            AvaloniaEngine.AddStarted(services, app, development, watch, keptPages);
         }
 
         services.AddHostedService<PlanWarmup>();

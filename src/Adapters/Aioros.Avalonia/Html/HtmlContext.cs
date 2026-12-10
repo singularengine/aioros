@@ -40,6 +40,21 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>How many popovers the page has numbered so far.</summary>
     public int Popovers { get; set; }
 
+    /// <summary>Where the write logs each control's place in the body, for a page the engine keeps (<see cref="WriteLog"/>).</summary>
+    public WriteLog? Log { get; set; }
+
+    /// <summary>Whether nothing around the control being written changes how it is written: no item, stand-in, opener or flag frame.</summary>
+    public bool Plain => _item is null && _standIn is null && Opener is null && !Flags.Framed;
+
+    /// <summary>
+    /// Whether the write left nothing for the rest of the page: no field, id, group, popover, modal, flag, focus or class
+    /// for another control, so that what is written after it does not depend on it.
+    /// </summary>
+    public bool Untouched =>
+        Fields.Count == 0 && Answers.Count == 0 && Popovers == 0 && Wrapped.Count == 0 && Substitutes.Count == 0 && Ids.Count == 0
+        && PartClasses.Count == 0 && FileNames.Count == 0 && Announced.Count == 0 && Groups.Count == 0 && AutoFocus is null
+        && _described.Count == 0 && _slotInputs.Count == 0 && _stateClasses.Count == 0 && Modals.Untouched && Flags.Untouched && Plan.Untouched;
+
     /// <summary>The control whose flyout is being written, which its content belongs to though Avalonia shows it in a popup of its own.</summary>
     public Control? Opener { get; set; }
 

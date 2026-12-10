@@ -11,14 +11,29 @@ namespace Aioros.Avalonia.Html;
 
 internal static class HtmlCompiler
 {
-    public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false) =>
-        CompileWithFields(window, root, models, planning, viewError, overlays, entrances, design).Page;
+    public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false, WriteLog? log = null) =>
+        CompileWithFields(window, root, models, planning, viewError, overlays, entrances, design, log).Page;
+
+    /// <summary>
+    /// Writes one part of a page on its own, as the page's writer writes it where it sits, with the record of its write and
+    /// whether it left nothing for the rest of the page (<see cref="HtmlContext.Untouched"/>, no control state either).
+    /// </summary>
+    public static (ImmutableArray<IPlanNode> Body, WriteLog Log, bool Untouched) WritePart(Control part, Control root, ParentKind parent, ImmutableArray<object?> models, ImmutableDictionary<Control, string> entrances, bool design)
+    {
+        var log = new WriteLog();
+        var recorder = new PlanRecorder(false, root.DataContext) { Design = design };
+        var writer = new HtmlTreeWriter(recorder, new StyleSheet { Log = log }, models);
+        writer.Context.Log = log;
+        writer.Context.Entrances = entrances;
+        writer.WritePart(part, root, parent);
+        return (recorder.Build(), log, writer.Context.Untouched && Forms.ControlStates.Of(part).Count == 0);
+    }
 
     /// <summary>
     /// Writes the page, and, when planning a page with views, first the view error template (shown and styled in a window
     /// of its own) as the error body of its views.
     /// </summary>
-    public static (CompiledPage Page, FormFields Fields) CompileWithFields(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false)
+    public static (CompiledPage Page, FormFields Fields) CompileWithFields(Window window, Control root, ImmutableArray<object?> models, bool planning, Control? viewError = null, Overlays? overlays = null, ImmutableDictionary<Control, string>? entrances = null, bool design = false, WriteLog? log = null)
     {
         var locals = planning ? Forms.LocalInputs.Of(root) : [];
         var recorder = new PlanRecorder(planning, root.DataContext)
@@ -26,8 +41,9 @@ internal static class HtmlCompiler
             Locals = locals,
             Design = design,
         };
-        var sheet = new StyleSheet();
+        var sheet = new StyleSheet { Log = log };
         var writer = new HtmlTreeWriter(recorder, sheet, models);
+        writer.Context.Log = log;
         if (planning && viewError is not null)
         {
             writer.RecordViewError(viewError);

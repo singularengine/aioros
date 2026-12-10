@@ -59,6 +59,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     /// <summary>Whether a container query or a bound class is being expanded, writing each control once per case.</summary>
     public bool Framed => _frames.Count > 0;
 
+    /// <summary>Whether the write met no panel with flags.</summary>
+    public bool Untouched => _frames.Count == 0 && _looks.Count == 0 && _early.Count == 0 && _kept.Count == 0 && _skipped.Count == 0 && _hidden.Count == 0 && _calls.Count == 0 && _tips.Count == 0 && _expanded.Count == 0;
+
     /// <summary>The panel's flag the browser switches, when it names a <c>bool</c> property of the library's own.</summary>
     public static AvaloniaProperty? Property(Control control) =>
         control is Panel panel && Web.GetFlag(panel) is { } name && AvaloniaPropertyRegistry.Instance.FindRegistered(panel, name) is { } property

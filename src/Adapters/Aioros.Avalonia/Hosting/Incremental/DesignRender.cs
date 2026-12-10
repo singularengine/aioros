@@ -15,5 +15,8 @@ internal enum DesignRendering
     Swapped,
 }
 
-/// <summary>The last development render of a kept page: how it was rendered, the new element swapped (<c>line,column</c>) and the page's root.</summary>
-internal sealed record DesignRender(DesignRendering Rendering, string? Swapped, Control Root);
+/// <summary>
+/// The last development render of a kept page: how it was rendered, the new element swapped (<c>line,column</c>), the
+/// page's root, and how many controls were written for it (none when the last answer was reused as it was).
+/// </summary>
+internal sealed record DesignRender(DesignRendering Rendering, string? Swapped, Control Root, int Written);

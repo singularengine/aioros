@@ -168,17 +168,7 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
     public async Task TheShellIsNotLaidOutAgainWhenOnlyThePageChangedAsync()
     {
         const string Layout = "Pages/IncrementalModal/Layout.axaml";
-        const string Shell = """
-            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                         xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Avalonia.Tests.Models" xmlns:t="using:Aioros.Avalonia.Tests.Hosting">
-              <StackPanel>
-                <m:PromptHost Height="200" />
-                <t:CountsMeasures />
-                <m:MarkedModal />
-                <a:Outlet />
-              </StackPanel>
-            </UserControl>
-            """;
+        const string Shell = ModalShell;
         var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
         var page = Laid("IncModaled", Layout);
         await ReloadAsync(engine, Layout, Shell);
@@ -189,7 +179,7 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
         await ReloadAsync(engine, page.Source, Page(Shown.Replace("\"before\"", "\"after\"", StringComparison.Ordinal)));
         var answer = await AnswerAsync(engine, page, null, new Titled("Ada"));
 
-        Assert.Equal(DesignRendering.Swapped, engine.LastDesign?.Rendering);
+        Assert.Equal((DesignRendering.Swapped, 1), (engine.LastDesign?.Rendering, engine.LastDesign?.Written));
         Assert.Equal(before, await MeasuresAsync(engine));
         await SameAsFullAsync(page, answer, null, new Titled("Ada"));
     }
@@ -212,6 +202,121 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
         var next = await AnswerAsync(engine, page, new Titled("Ada"));
         Assert.Equal(DesignRendering.Swapped, engine.LastDesign?.Rendering);
         await SameAsFullAsync(sources, page, next, new Titled("Ada"));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-460")]
+    public async Task AKeptPageWritesTheEntrancesOfItsFirstRenderAsync()
+    {
+        var entering = Shown.Replace("    <TextBlock Text=\"tail\" />", "    <m:Entering Width=\"40\" Height=\"20\" Background=\"Red\" />\n    <TextBlock Text=\"tail\" />", StringComparison.Ordinal);
+        string Entering(string body) => Page(body).Replace("x:DataType=", "xmlns:m=\"using:Aioros.Avalonia.Tests.Models\" x:DataType=", StringComparison.Ordinal);
+        var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
+        var page = EngineFixture.Page("IncEntering");
+        await ReloadAsync(engine, page.Source, Entering(entering));
+        await AnswerAsync(new AvaloniaPageEngine(fixture.Host, fixture.Sources), page, new Titled("Ada"));
+        var first = await AnswerAsync(engine, page, new Titled("Ada"));
+        Assert.Contains("@starting-style", first.Css, StringComparison.Ordinal);
+
+        var kept = await AnswerAsync(engine, page, new Titled("Ada"));
+        Assert.Equal(DesignRendering.Kept, engine.LastDesign?.Rendering);
+        await SameAsFullAsync(page, kept, new Titled("Ada"));
+
+        await ReloadAsync(engine, page.Source, Entering(entering.Replace("\"before\"", "\"after\"", StringComparison.Ordinal)));
+        var swapped = await AnswerAsync(engine, page, new Titled("Ada"));
+        Assert.Equal(DesignRendering.Swapped, engine.LastDesign?.Rendering);
+        await SameAsFullAsync(page, swapped, new Titled("Ada"));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-461")]
+    public async Task AnEditInsideAPageWritesOnlyTheElementItSwappedAsync()
+    {
+        var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
+        var page = EngineFixture.Page("IncWritten");
+        await ReloadAsync(engine, page.Source, Page(Shown));
+        await AnswerAsync(engine, page, new Titled("Ada"));
+        var whole = engine.LastDesign!.Written;
+
+        await ReloadAsync(engine, page.Source, Page(Shown.Replace("<TextBlock Text=\"before\" />", "<TextBlock Text=\"after\" FontWeight=\"Bold\" />", StringComparison.Ordinal)));
+        var swapped = await AnswerAsync(engine, page, new Titled("Ada"));
+        Assert.Equal((DesignRendering.Swapped, 1), (engine.LastDesign?.Rendering, engine.LastDesign?.Written));
+        Assert.True(whole > 5, $"{whole} controls in the whole page");
+        await SameAsFullAsync(page, swapped, new Titled("Ada"));
+
+        var kept = await AnswerAsync(engine, page, new Titled("Ada"));
+        Assert.Equal((DesignRendering.Kept, 0), (engine.LastDesign?.Rendering, engine.LastDesign?.Written));
+        await SameAsFullAsync(page, kept, new Titled("Ada"));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-462")]
+    public async Task ASwapThatChangesTheRestOfThePageWritesTheWholePageAsync()
+    {
+        const string Sized = "<TextBlock Width=\"60\" TextWrapping=\"Wrap\" Text=\"short\" />";
+        const string Layout = "Pages/IncrementalShown/Layout.axaml";
+        (string Name, string Before, string After, string Model, bool Shown)[] cases =
+        [
+            ("IncRemodel", Shown, Shown.Replace("\"before\"", "\"after\"", StringComparison.Ordinal), "Grace", false),
+            ("IncResized", Shown.Replace("<TextBlock Text=\"before\" />", Sized, StringComparison.Ordinal), Shown.Replace("<TextBlock Text=\"before\" />", Sized.Replace("short", "a much longer text that wraps", StringComparison.Ordinal), StringComparison.Ordinal), "Ada", true),
+            ("IncField", Shown.Replace("<TextBlock Text=\"before\" />", "<TextBox Text=\"a\" />", StringComparison.Ordinal), Shown.Replace("<TextBlock Text=\"before\" />", "<TextBox Text=\"b\" />", StringComparison.Ordinal), "Ada", false),
+        ];
+
+        foreach (var (name, before, after, model, shown) in cases)
+        {
+            var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
+            var page = shown ? Laid(name, Layout) : EngineFixture.Page(name);
+            object?[] models = shown ? [null, new Titled(model)] : [new Titled(model)];
+            await ReloadAsync(engine, Layout, ModalShell);
+            await ReloadAsync(engine, page.Source, Page(before));
+            await AnswerAsync(engine, page, shown ? [null, new Titled("Ada")] : [new Titled("Ada")]);
+            var whole = engine.LastDesign!.Written;
+
+            await ReloadAsync(engine, page.Source, Page(after));
+            var answer = await AnswerAsync(engine, page, models);
+
+            Assert.Equal((name, DesignRendering.Swapped, whole), (name, engine.LastDesign?.Rendering, engine.LastDesign?.Written));
+            await SameAsFullAsync(page, answer, models);
+        }
+    }
+
+    private const string ModalShell = """
+        <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Avalonia.Tests.Models" xmlns:t="using:Aioros.Avalonia.Tests.Hosting">
+          <StackPanel>
+            <m:PromptHost Height="200" />
+            <t:CountsMeasures />
+            <m:MarkedModal />
+            <a:Outlet />
+          </StackPanel>
+        </UserControl>
+        """;
+
+    [Fact]
+    [Trait("AC", "ENGINE-463")]
+    public async Task KeptPagesAreBoundedTheOneAnsweredLongestAgoLeavingFirstAsync()
+    {
+        var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources, keptPages: 2);
+        List<PageDefinition> pages = [EngineFixture.Page("IncFirst"), EngineFixture.Page("IncSecond"), EngineFixture.Page("IncThird")];
+        foreach (var page in pages)
+        {
+            await ReloadAsync(engine, page.Source, Page(Shown));
+        }
+
+        await AnswerAsync(engine, pages[0], new Titled("Ada"));
+        var first = await fixture.Host.InvokeAsync(() => (Window)TopLevel.GetTopLevel(engine.LastDesign!.Root)!, TestContext.Current.CancellationToken);
+        var closed = false;
+        await fixture.Host.InvokeAsync(() => { first.Closed += (_, _) => closed = true; return true; }, TestContext.Current.CancellationToken);
+        await AnswerAsync(engine, pages[1], new Titled("Ada"));
+        await AnswerAsync(engine, pages[2], new Titled("Ada"));
+
+        var kept = await fixture.Host.InvokeAsync(() => engine.KeptWindows, TestContext.Current.CancellationToken);
+        Assert.True(closed);
+        Assert.Equal(2, kept.Length);
+        Assert.DoesNotContain(first, kept);
+
+        var again = await AnswerAsync(engine, pages[0], new Titled("Ada"));
+        Assert.Equal(DesignRendering.Whole, engine.LastDesign?.Rendering);
+        await SameAsFullAsync(pages[0], again, new Titled("Ada"));
     }
 
     private static PageDefinition Laid(string name, string layout) =>

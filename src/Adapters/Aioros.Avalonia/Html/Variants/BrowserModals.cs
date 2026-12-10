@@ -25,6 +25,9 @@ internal sealed class BrowserModals(HtmlContext context)
 {
     private const string FieldsetCss = "fieldset.mf{display:contents;border:0;margin:0;padding:0;min-width:0}\n";
     private readonly Dictionary<Control, string> _ids = [];
+
+    /// <summary>Whether the write met no modal.</summary>
+    public bool Untouched => _ids.Count == 0 && _anchors.Count == 0;
     private readonly Dictionary<Control, string> _anchors = [];
     private List<(Control Control, AvaloniaProperty Property)> _states = [];
 

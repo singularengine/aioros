@@ -68,7 +68,7 @@ internal static class AvaloniaEngine
 
     /// <summary>Registers the engine, started as soon as the host first asks for it (warmup or precompilation at startup), the XAML sources it shares with hot reload, and hot reload itself in development.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development, bool watch = true)
+    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development, bool watch = true, int keptPages = KeptPagesDefault)
     {
         if (!Pages.PageEngines.AvaloniaIsSupported)
         {
@@ -77,7 +77,7 @@ internal static class AvaloniaEngine
 
         var sources = new XamlSources(app.Assembly, app.ProjectDirectory);
         services.AddSingleton(sources);
-        services.AddSingleton(provider => DeferredPageEngine.Start(() => StartAsync(app, sources, Logger(provider))));
+        services.AddSingleton(provider => DeferredPageEngine.Start(() => StartAsync(app, sources, Logger(provider), keptPages)));
         if (!development)
         {
             return;
@@ -131,13 +131,16 @@ internal static class AvaloniaEngine
     public static ISlotFallback Fallback() => Pages.PageEngines.AvaloniaIsSupported ? AdapterSlotResolver.Fallback : throw new NotSupportedException(Unsupported);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Task<IPageEngine> StartAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger) =>
-        Pages.PageEngines.AvaloniaIsSupported ? StartedAsync(app, sources, logger) : Task.FromException<IPageEngine>(new NotSupportedException(Unsupported));
+    private static Task<IPageEngine> StartAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages = KeptPagesDefault) =>
+        Pages.PageEngines.AvaloniaIsSupported ? StartedAsync(app, sources, logger, keptPages) : Task.FromException<IPageEngine>(new NotSupportedException(Unsupported));
+
+    /// <summary>How many realized pages the engine keeps between development answers when the app sets no number (<c>Aioros:KeptPages</c>).</summary>
+    public const int KeptPagesDefault = 4;
 
     private static SharedEngine? _shared;
 
-    private static async Task<IPageEngine> StartedAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger) =>
-        new AvaloniaPageEngine(await SharedAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), logger), sources ?? new XamlSources(app.Assembly, app.ProjectDirectory));
+    private static async Task<IPageEngine> StartedAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages) =>
+        new AvaloniaPageEngine(await SharedAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), logger), sources ?? new XamlSources(app.Assembly, app.ProjectDirectory), keptPages);
 
     /// <summary>
     /// The process's one headless engine, started by the first host that needs it and kept for the process: Avalonia's UI

@@ -57,6 +57,33 @@ internal sealed class HtmlTreeWriter
             return;
         }
 
+        if (_context.Log is { } log)
+        {
+            log.Start(control, _context.Plan.Cut(), parent, _context.Plain);
+            try
+            {
+                WriteRecorded(control, parent);
+            }
+            finally
+            {
+                log.End(control, _context.Plan.Cut());
+            }
+
+            return;
+        }
+
+        WriteRecorded(control, parent);
+    }
+
+    /// <summary>Writes a part of a page as the page's own writer would, the page's root being <paramref name="root"/>.</summary>
+    public void WritePart(Control part, Control root, ParentKind parent)
+    {
+        _root = root;
+        Write(part, parent);
+    }
+
+    private void WriteRecorded(Control control, ParentKind parent)
+    {
         if (!_context.Plan.Recording)
         {
             WriteControlled(control, parent);

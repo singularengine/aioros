@@ -1937,3 +1937,31 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page compiled with the app, answered in development
 - **When** its XAML is reloaded for the first time and the page is answered
 - **Then** the answer renders the whole page, since the text it was built from was never read; the next edit is swapped.
+
+### ENGINE-460: A kept page writes the entrances of its first render
+
+- **Given** a page with a control entering through a transition, answered in development
+- **When** it is answered again with no edit, and after an edit beside the control
+- **Then** each answer writes the control's entrance (`@starting-style`) as a full render does, though its transition ended in the kept window, and is the same as a full render.
+
+### ENGINE-461: An edit inside a page writes only the element it swapped
+
+- **Given** a page answered in development
+- **When** it is reloaded with an edit inside one element (a text changed, a weight that adds a rule to the sheet) and answered again with models of the same values
+- **Then** only the swapped element's controls are written: its body takes the old element's place in the last answer, the rest of the page's HTML is not written again, and the body and the sheet are the same, byte for byte, as a full render's
+- **When** it is answered again with no edit
+- **Then** nothing is written, and the answer is the same as a full render.
+
+*Precedent: Phoenix LiveView's diff tracking sends only the dynamic parts whose assigns changed; React reconciles only the subtree under a changed element.*
+
+### ENGINE-462: A swap that changes the rest of the page writes the whole page
+
+- **Given** a page answered in development
+- **When** it is reloaded with an edit inside one element and answered with models whose values differ, or the edit changes the element's size, or the element is a field (a form input numbered with the page's other fields)
+- **Then** the element is swapped but the whole page is written again, and the answer is the same as a full render.
+
+### ENGINE-463: Kept pages are bounded, the one answered longest ago leaving first
+
+- **Given** an engine keeping at most two pages (`Aioros:KeptPages`, 4 by default), after a reload
+- **When** three pages are answered in turn
+- **Then** the first page's window is closed and no longer kept, and its next answer renders the whole page in a new window, the same as a full render.

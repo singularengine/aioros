@@ -332,4 +332,10 @@ internal sealed class PlanRecorder
     }
 
     public ImmutableArray<IPlanNode> Build() => _builder.Build();
+
+    /// <inheritdoc cref="PlanBuilder.Cut"/>
+    public int Cut() => _builder.Cut();
+
+    /// <summary>Whether the write reserved no popover and noted no warning or failure.</summary>
+    public bool Untouched => _popovers.Count == 0 && _warnings.Count == 0 && Failure is null;
 }

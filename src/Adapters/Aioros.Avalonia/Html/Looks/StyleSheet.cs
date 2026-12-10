@@ -12,8 +12,12 @@ internal sealed class StyleSheet
     private readonly SortedSet<double> _hideAbove = [];
     private readonly SortedSet<double> _hideBelow = [];
 
+    /// <summary>Where the rules the sheet is given are logged, in order, for a page the engine keeps (<see cref="WriteLog"/>).</summary>
+    public WriteLog? Log { get; init; }
+
     public bool AddRule(string name, string css)
     {
+        Log?.Add(new WriteEntry(WriteEvent.Rule, Name: name, Css: css));
         if (!_rules.Add(name))
         {
             return false;
@@ -78,6 +82,7 @@ internal sealed class StyleSheet
 
     public string StackBelow(double width)
     {
+        Log?.Add(new WriteEntry(WriteEvent.StackBelow, Width: width));
         _stackBelow.Add(width);
         return $"sb{(int)width}";
     }
@@ -85,6 +90,7 @@ internal sealed class StyleSheet
     /// <summary>The class that separates a grid's cells stacked below <paramref name="width"/> by its column spacing.</summary>
     public string StackGap(double width, double gap)
     {
+        Log?.Add(new WriteEntry(WriteEvent.StackGap, Width: width, Gap: gap));
         var name = string.Create(CultureInfo.InvariantCulture, $"sg{(int)width}-{(int)Math.Round(gap * 100)}");
         _stackGaps[name] = (width, gap);
         return name;
@@ -92,12 +98,14 @@ internal sealed class StyleSheet
 
     public string HideAbove(double width)
     {
+        Log?.Add(new WriteEntry(WriteEvent.HideAbove, Width: width));
         _hideAbove.Add(width);
         return $"ha{(int)width}";
     }
 
     public string HideBelow(double width)
     {
+        Log?.Add(new WriteEntry(WriteEvent.HideBelow, Width: width));
         _hideBelow.Add(width);
         return $"hb{(int)width}";
     }

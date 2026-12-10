@@ -81,6 +81,13 @@ public sealed class PlanBuilder
         return _scopes.Pop().ToImmutable();
     }
 
+    /// <summary>Ends the literal text written so far as a node of its own and gives how many top-level nodes there are, or -1 inside a scope.</summary>
+    public int Cut()
+    {
+        Flush();
+        return _scopes.Count == 1 ? _scopes.Peek().Count : -1;
+    }
+
     public ImmutableArray<IPlanNode> Build()
     {
         Flush();

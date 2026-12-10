@@ -75,7 +75,7 @@ public sealed class LibraryDesignTests(EngineFixture fixture)
         var (status, broken) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel broken").Replace(" />\n</UserControl>", ">\n", StringComparison.Ordinal))));
         Assert.Equal(200, status);
         await failures.MoveNextAsync();
-        var (_, unresolved) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel unresolved").Replace("Text=\"panel unresolved\"", "Text=\"{StaticResource Missing}\"", StringComparison.Ordinal))));
+        var (_, unresolved) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel unresolved").Replace("Text=", "Unknown=\"1\" Text=", StringComparison.Ordinal))));
         var rendered = EngineFixture.Body(await fixture.RenderAsync(EngineFixture.Page("LibraryFailed"), "light"));
 
         Assert.False(broken.GetProperty("applied").GetBoolean());

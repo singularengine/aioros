@@ -179,7 +179,7 @@ A `UserControl` with an `x:Class` that lives in a class library the app referenc
 ### DESIGN-28: A pushed library control that fails says where and keeps its last text
 
 - **Given** a library control already showing a pushed text
-- **When** the tool posts a text that does not parse, or one that parses but fails when laid out
+- **When** the tool posts a text that does not parse, or a well-formed one that fails when the control is populated with it (a property its element does not have)
 - **Then** it answers `{ "applied": false, "error": { "message", "line", "column" } }` with the position in the control's text, publishes `XamlReloadFailed` with it, and the pages keep showing the last text that worked.
 
 ### DESIGN-29: Only controls of referenced projects are pushed

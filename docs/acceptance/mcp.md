@@ -92,6 +92,16 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **When** the agent calls `xaml_revert { source }`
 - **Then** the draft is dropped, the app shows the file's current text on disk (`/_aioros/design/revert`), and it answers as a push does for that text; a source with no draft answers `no-draft`.
 
+### MCP-48: A library control is pushed, committed and reverted through the tool
+
+- **Given** a running preview of an app that references a class library with a `UserControl`
+- **When** the agent calls `xaml_push`, then `xaml_commit`, with `{ "source": "../Library/Panel.axaml" }`, and later pushes and calls `xaml_revert`
+- **Then**
+  - the push is shown as DESIGN-27 shows it, and `xaml_get` names its kind `component`;
+  - the commit writes the library's file and answers `{ "written", "version" }`;
+  - the revert shows the file's text again;
+  - a source in the folder of a project the app does not reference answers `outside-project`, as before.
+
 ## Looking at the app
 
 ### MCP-12: Routes and engine pages come from the running app

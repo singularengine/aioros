@@ -1,5 +1,6 @@
 using Aioros.Mcp;
 using Aioros.Mcp.Agents;
+using Aioros.Mcp.Hub;
 using Aioros.Mcp.Preview;
 
 namespace Aioros.Cli.Commands;
@@ -31,7 +32,7 @@ public static class McpCommand
         }
 
         using var http = new SocketsHttpHandler();
-        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser, native: native), Console.Error);
+        var host = new McpHost(app, name, Environment.GetEnvironmentVariable(McpServe.HubVariable), http, services => McpServers.AddAiorosTools(services, app, preview, http, token, designUser, native: native), Console.Error, User: HubUser.Of(Option(args, "--user"), Option(args, "--roles")));
         await using var input = Console.OpenStandardInput();
         await using var output = Console.OpenStandardOutput();
         await McpServe.RunAsync(host, input, output, CancellationToken.None);
@@ -42,5 +43,5 @@ public static class McpCommand
 
     /// <summary>The design user guarded pages are checked and rendered as: <c>--user</c> (or <c>designer</c>) with <c>--roles</c>; none without either.</summary>
     public static string? DesignUser(string? user, string? roles) =>
-        user is null && roles is null ? null : $"{user ?? "designer"}; {string.Join(", ", (roles ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))}";
+        HubUser.Of(user, roles) is { } designer ? $"{designer.Name}; {string.Join(", ", designer.Roles)}" : null;
 }

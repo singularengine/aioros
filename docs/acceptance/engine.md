@@ -1965,3 +1965,15 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** an engine keeping at most two pages (`Aioros:KeptPages`, 4 by default), after a reload
 - **When** three pages are answered in turn
 - **Then** the first page's window is closed and no longer kept, and its next answer renders the whole page in a new window, the same as a full render.
+
+### ENGINE-464: A new list equal to the last one is not a change
+
+- **Given** a page answered in development whose lists (`ItemsSource`) are bound to the model, one of strings and one of records
+- **When** it is reloaded with an edit inside one element and answered with a new model whose lists are new instances holding equal items (each item's own equality, a record's by value)
+- **Then** only the swapped element is written, and the answer is the same as a full render
+- **When** it is reloaded with an edit inside one element and answered with a model whose list of records really changed, outside that element
+- **Then** the element is swapped but the whole page is written again, and the answer is the same as a full render
+- **When** it is reloaded with an edit of the element holding the list of strings and answered with a model whose list of strings really changed
+- **Then** that element is swapped with its new list, the rest of the page is not written again, and the answer is the same as a full render.
+
+*Precedent: React's `memo` compares props with `Object.is` and Elm's `Html.Lazy` compares arguments by reference, so a new array of the same items renders again there; a design reload rebuilds the model on every request, so Aioros compares lists by their items, as `SequenceEqual` does.*

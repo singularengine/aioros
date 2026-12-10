@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aioros.Mcp;
+using Aioros.Mcp.Hub;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aioros.Cli.Tests.Mcp;
@@ -13,8 +14,8 @@ public sealed class HubTests
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
-    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null) =>
-        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
+    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null, HubUser? user = null) =>
+        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time, user), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
 
     private static async Task<List<string>> ToolsAsync(McpHarness mcp) =>
         [.. (await mcp.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(static tool => tool.Name)];
@@ -197,4 +198,40 @@ public sealed class HubTests
         Assert.DoesNotContain(hub.Calls, static call => call.Tool == "hub_echo");
         Assert.False(File.Exists(Path.Combine(app.Folder.FullName, "started")));
     }
+
+    [Fact]
+    [Trait("AC", "MCP-46")]
+    public async Task TheBridgeOpensItsSessionAsTheDesignUserAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        await using var hub = await FakeHub.StartAsync(user: true);
+        await using (var mcp = await StartAsync(app, hub, null, user: HubUser.Of("ada", "editor,billing")))
+        {
+            await mcp.CallAsync("hub_echo", new() { ["text"] = "hi" });
+            hub.State.Expire(FakeHub.SessionToken);
+            await mcp.CallAsync("hub_echo", new() { ["text"] = "again" });
+            await mcp.EndAsync();
+        }
+
+        foreach (var user in (HubUser?[])[HubUser.Of(null, "editor"), HubUser.Of(null, null)])
+        {
+            await using var mcp = await StartAsync(app, hub, null, user: user);
+            await mcp.CallAsync("hub_echo", new() { ["text"] = "hi" });
+            await mcp.EndAsync();
+        }
+
+        await using var plain = await FakeHub.StartAsync();
+        await using var other = await StartAsync(app, plain, null, user: HubUser.Of("ada", "editor,billing"));
+        var (_, echo) = await other.CallAsync("hub_echo", new() { ["text"] = "hi" });
+
+        Assert.Equal(
+            [("ada", "editor,billing"), ("ada", "editor,billing"), ("designer", "editor"), (null, null)],
+            hub.Calls.Where(static call => call.Tool == "session_open").Select(static call => Opened(call.Arguments)));
+        Assert.Equal("hub: hi", echo.GetProperty("echo").GetString());
+        Assert.Equal(("ada", "editor,billing"), Opened(plain.Calls.Single(static call => call.Tool == "session_open").Arguments));
+    }
+
+    private static (string? User, string? Roles) Opened(JsonObject? arguments) =>
+        (arguments?["user"]?.GetValue<string>(), arguments?["roles"] is JsonArray roles ? string.Join(",", roles.Select(static role => role!.GetValue<string>())) : null);
 }

@@ -40,13 +40,13 @@ internal sealed class FakeHub : IAsyncDisposable
 
     public HttpMessageHandler Handler => Server.GetTestServer().CreateHandler();
 
-    public static async Task<FakeHub> StartAsync(bool alive = false)
+    public static async Task<FakeHub> StartAsync(bool alive = false, bool user = false)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         var state = new HubState();
         builder.Services.AddSingleton(state);
-        var mcp = builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools)]);
+        var mcp = builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools), user ? typeof(UserOpenTools) : typeof(OpenTools)]);
         if (alive)
         {
             mcp.WithTools([typeof(AliveTools)]);
@@ -131,12 +131,6 @@ internal sealed class FakeHub : IAsyncDisposable
     [McpServerToolType]
     public static class HubTools
     {
-        [McpServerTool(Name = "session_open")]
-        [Description("Opens a session.")]
-        public static CallToolResult SessionOpen(string name, HubState state) => name == Refused || state.RefuseNew
-            ? Aioros.Mcp.Tools.Answers.Refused("session-limit", "The free edition allows three sessions.", new JsonObject { ["limit"] = 3 })
-            : Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = state.Open() });
-
         [McpServerTool(Name = "session_close")]
         [Description("Closes a session.")]
         public static CallToolResult SessionClose(string name) => Answer(new JsonObject { ["closed"] = name });
@@ -150,6 +144,34 @@ internal sealed class FakeHub : IAsyncDisposable
             StructuredContent = System.Text.Json.JsonDocument.Parse(answer.ToJsonString()).RootElement.Clone(),
             Content = [new TextContentBlock { Text = answer.ToJsonString() }],
         };
+    }
+
+    [McpServerToolType]
+    public static class OpenTools
+    {
+        [McpServerTool(Name = "session_open")]
+        [Description("Opens a session.")]
+        public static CallToolResult SessionOpen(string name, HubState state) => name == Refused || state.RefuseNew
+            ? Aioros.Mcp.Tools.Answers.Refused("session-limit", "The free edition allows three sessions.", new JsonObject { ["limit"] = 3 })
+            : HubTools.Answer(new JsonObject { ["name"] = name + "-1", ["color"] = "#e5484d", ["token"] = state.Open() });
+    }
+
+    /// <summary>A hub whose <c>session_open</c> accepts a design user: the user and their roles.</summary>
+    [McpServerToolType]
+    public static class UserOpenTools
+    {
+        [McpServerTool(Name = "session_open")]
+        [Description("Opens a session, as a design user when one is given.")]
+        public static CallToolResult SessionOpen(string name, HubState state, string? user = null, string[]? roles = null) => name == Refused || state.RefuseNew
+            ? OpenTools.SessionOpen(name, state)
+            : HubTools.Answer(new JsonObject
+            {
+                ["name"] = name + "-1",
+                ["color"] = "#e5484d",
+                ["token"] = state.Open(),
+                ["user"] = user,
+                ["roles"] = roles is null ? null : new JsonArray([.. roles.Select(static role => JsonValue.Create(role))]),
+            });
     }
 
     [McpServerToolType]

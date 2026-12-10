@@ -205,3 +205,9 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a renderer with two open views, while a third is still loading its page
 - **When** an edit is applied during that load, and one of the open views is closed while the edit redraws it
 - **Then** nothing throws; the view that was loading finishes its open once, on the edited code, without being reloaded mid-load; the other open view shows the edited code; the closed view stays closed, with its ring deleted, and no view is reopened.
+
+### RENDERER-32: A pushed library control is shown in every open view
+
+- **Given** a renderer with two open views whose pages place a library `UserControl`, and a third view opened after the push
+- **When** the tool sends `{ "op": "show", "source": "../Library/Panel.axaml", "xaml": … }`, then a text that does not parse
+- **Then** every view shows the pushed text, the third view opens with it, and the broken text answers its message, line and column and leaves the views on the last text that worked.

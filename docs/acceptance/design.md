@@ -159,3 +159,37 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
 - **Given** the app and page of DESIGN-22 outside development, even with a development token configured
 - **When** the page is requested from the loopback address with the valid design header and `X-Aioros-Design-User: ada; editor`
 - **Then** it is challenged as a signed-out visitor.
+
+## Controls from referenced projects
+
+A `UserControl` with an `x:Class` that lives in a class library the app references is a source a tool pushes too. It is named as every source is, by its path relative to the app's project folder (`../Library/Panel.axaml`), and it is live when that path lies inside the folder of a project the app references, directly or through another reference.
+
+*Precedent: React Fast Refresh and Vite's HMR update a component imported from a workspace package as one in the app, and `dotnet watch` maps a changed file to the project that compiles it through the project graph. HotAvalonia re-populates the live instances of a control whose XAML changed, through Avalonia's runtime loader, with the control itself as the root.*
+
+### DESIGN-27: A pushed library control is shown wherever it is placed
+
+- **Given** an app whose page places a library `UserControl` twice, whose other page places it once, and the control's file on disk
+- **When** the tool posts `{ "source": "../Library/Panel.axaml", "xaml": … }` with a changed text
+- **Then**
+  - it answers `{ "applied": true }` and publishes `XamlReloaded` for that source;
+  - both instances on the first page and the one on the other page render the pushed text, and a control created after the push takes it too;
+  - the control keeps its code-behind: its named elements are the pushed ones;
+  - the file on disk is unchanged.
+
+### DESIGN-28: A pushed library control that fails says where and keeps its last text
+
+- **Given** a library control already showing a pushed text
+- **When** the tool posts a text that does not parse, or a well-formed one that fails when the control is populated with it (a property its element does not have)
+- **Then** it answers `{ "applied": false, "error": { "message", "line", "column" } }` with the position in the control's text, publishes `XamlReloadFailed` with it, and the pages keep showing the last text that worked.
+
+### DESIGN-29: Only controls of referenced projects are pushed
+
+- **Given** the app of DESIGN-27
+- **When** the tool posts a source in the folder of a project the app does not reference, or a file of a referenced project that declares no control class (a resource dictionary, a style)
+- **Then** it answers `422` with `{ "code": "outside-project" }` or `{ "code": "not-live-yet" }`, and nothing is shown.
+
+### DESIGN-30: Reverting a library control shows its file on disk
+
+- **Given** a library control showing a pushed text, and its file on disk
+- **When** the tool posts `{ "source": "../Library/Panel.axaml" }` to `/_aioros/design/revert`
+- **Then** the pages show the file's current text and it answers as a push does.

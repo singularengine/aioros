@@ -1,10 +1,10 @@
 # DevTools client
 
-`Aioros.DevTools`: a small client of the Chrome DevTools protocol over .NET's `ClientWebSocket`, for tools that show an app's pages in a headless Chromium, stream their frames, take exact captures, read their layout trees and send them input. A **target** is one page in its own browser context; a **page connection** is either a session of the browser's connection (`Target.attachToTarget` with `flatten`) or the target's own endpoint (`ws://…/devtools/page/<id>`), so another process can attach to a target directly. Failures are `DevToolsException`s with a code.
+`Aioros.DevTools`: a small client of the Chrome DevTools protocol, over the pipe of the Chromium it launches or a browser's WebSocket, for tools that show an app's pages in a headless Chromium, stream their frames, take exact captures, read their layout trees and send them input. A **target** is one page in its own browser context; a **page connection** is either a session of the browser's connection (`Target.attachToTarget` with `flatten`) or the target's endpoint, which the tool serves itself on the loopback address (`ws://127.0.0.1:<port>/devtools/page/<id>?token=<token>`) and relays to that target alone, so another process the tool hands it to can attach to a target. Failures are `DevToolsException`s with a code.
 
 The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.captureScreenshot`](https://chromedevtools.github.io/devtools-protocol/tot/Page/), [`Target.createBrowserContext`, `Target.createTarget`](https://chromedevtools.github.io/devtools-protocol/tot/Target/), [`Input.dispatch*`](https://chromedevtools.github.io/devtools-protocol/tot/Input/), [`DOMSnapshot.captureSnapshot`](https://chromedevtools.github.io/devtools-protocol/tot/DOMSnapshot/)). Frames are acknowledged after the consumer took them, as Playwright's `CRPage._onScreencastFrame` does, and a session's pending commands fail when the session detaches or the connection closes, as Puppeteer's `CdpCDPSession.onClosed` does.
 
-16 criteria. Each has an identifier and exactly one test.
+19 criteria. Each has an identifier and exactly one test.
 
 ## The browser
 
@@ -13,15 +13,15 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 - **Given** a Chromium at the path `CHROMIUM` names
 - **When** a tool launches it and then disposes it
 - **Then**
-  - it runs `--headless=new` with a fresh profile folder and its DevTools socket on the loopback address, and the browser's endpoint answers `Browser.getVersion`;
+  - it runs `--headless=new` with a fresh profile folder, driven over its pipe, and answers `Browser.getVersion`;
   - background throttling is off (`--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, `--disable-backgrounding-occluded-windows`);
   - disposing it ends the process and deletes the profile folder.
 
 ### DEVTOOLS-17: No other process reaches the browser without the tool's token
 
-- **Given** a Chromium a tool launched, with a page open on a local file the tool did not open
-- **When** another process of the same user looks for the browser's DevTools socket (its `DevToolsActivePort`, the loopback ports) and connects to every endpoint it finds without the tool's token
-- **Then** the browser has no DevTools port: the tool drives it over a pipe (`--remote-debugging-pipe`), the profile folder holds no `DevToolsActivePort`, and no loopback port answers the DevTools protocol; the only endpoint is the tool's own, which refuses a connection without the token (`token-refused`), so the other process reads nothing from the page.
+- **Given** a Chromium a tool launched with a target open, and a local file of the user's
+- **When** another process of the same user looks for the browser's DevTools socket (its `DevToolsActivePort`) to open that file in a page and read it, and connects to the target's endpoint without the token, with a wrong one, or with the right one from a web page (an `Origin` header)
+- **Then** the browser has no DevTools port: the tool drives it over a pipe (`--remote-debugging-pipe`, never `--remote-debugging-port`) and the profile folder holds no `DevToolsActivePort`, so the other process reads nothing; the target's endpoint refuses each of those connections with `token-refused`.
 
 *Precedent: Playwright and Puppeteer launch Chromium with `--remote-debugging-pipe`; the renderer's channel admits a tool by its token (RENDERER-15).*
 
@@ -29,7 +29,15 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 
 - **Given** a target the tool opened, and its endpoint as the tool gives it to another process (the tool's loopback address, the target's id and a token)
 - **When** that process connects to the endpoint with the token, drives the page (navigates to an `http` address, captures a frame, sends input), then asks it to navigate to `file:///` or to open another target
-- **Then** its commands reach that target alone, as a page's own socket would, and its events come back; `file:` and `chrome:` addresses and any `Target.*` or `Browser.*` command are refused with a protocol error, so an attached process cannot leave its target; a wrong token is refused before any command, and closing the target closes the attached connection.
+- **Then** its commands reach that target alone, as a page's own socket would, and its events come back; `file:` and `chrome:` addresses and any `Target.*` or `Browser.*` command are refused with a protocol error, so an attached process cannot leave its target, and the target stays where it was; closing the target closes the attached connection, whose commands fail with `target-gone`.
+
+### DEVTOOLS-19: A handshake too long or too slow is dropped
+
+- **Given** the tool's endpoint for its targets
+- **When** one connection sends nothing for the handshake budget (10 seconds) and another sends more than 8 KiB of headers without ending them
+- **Then** the first is answered `408 Request Timeout` and the second `431 Request Header Fields Too Large`, each closed before anything reaches the browser.
+
+*Precedent: RENDERER-31, the renderer's channel, which bounds its first line the same way.*
 
 ### DEVTOOLS-02: No Chromium is refused
 
@@ -54,7 +62,7 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
   - the server received the header with the page's request;
   - `window.aiorosDesign` was defined before the page's own scripts ran;
   - a capture is 780 × 1688 pixels;
-  - the answer names the target's id and its page endpoint, `ws://127.0.0.1:<port>/devtools/page/<id>`, and a page connection opened on that endpoint reads the same document at 390 CSS pixels wide and captures it; its captures are at its own device scale, since Chromium keeps emulation per session.
+  - the answer names the target's id and its endpoint, and a page connection opened on that endpoint reads the same document at 390 CSS pixels wide and captures it; its captures are at its own device scale, since Chromium keeps emulation per session.
 
 ## Frames
 

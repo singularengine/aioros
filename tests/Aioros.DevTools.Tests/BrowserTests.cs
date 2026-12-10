@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Net;
+using System.Net.WebSockets;
 using Aioros.DevTools.Browser;
 using Aioros.DevTools.Pages;
 
@@ -32,8 +34,6 @@ public sealed class BrowserTests
         Assert.Contains("--disable-renderer-backgrounding", arguments);
         Assert.Contains("--disable-backgrounding-occluded-windows", arguments);
         Assert.Contains($"--user-data-dir={profile.FullName}", arguments);
-        Assert.Equal("127.0.0.1", chromium.Browser.Endpoint.Host);
-        Assert.StartsWith("ws://", chromium.Browser.Endpoint.AbsoluteUri, StringComparison.Ordinal);
         Assert.Contains("Chrome", version, StringComparison.Ordinal);
         Assert.True(process.HasExited);
         Assert.False(Directory.Exists(profile.FullName));
@@ -64,6 +64,10 @@ public sealed class BrowserTests
         var wrong = new UriBuilder(target.Endpoint) { Query = "token=wrong" }.Uri;
         var withoutToken = await Assert.ThrowsAsync<DevToolsException>(() => DevToolsPage.ConnectAsync(tokenless, Browsers.Cancel));
         var withWrongToken = await Assert.ThrowsAsync<DevToolsException>(() => DevToolsPage.ConnectAsync(wrong, Browsers.Cancel));
+        using var fromAPage = new ClientWebSocket();
+        fromAPage.Options.CollectHttpResponseDetails = true;
+        fromAPage.Options.SetRequestHeader("Origin", "https://example.com");
+        await Assert.ThrowsAsync<WebSocketException>(() => fromAPage.ConnectAsync(target.Endpoint, Browsers.Cancel));
 
         Assert.Null(read);
         Assert.False(File.Exists(activePort));
@@ -71,6 +75,7 @@ public sealed class BrowserTests
         Assert.DoesNotContain(arguments, static argument => argument.StartsWith("--remote-debugging-port", StringComparison.Ordinal));
         Assert.Equal(DevToolsException.TokenRefused, withoutToken.Code);
         Assert.Equal(DevToolsException.TokenRefused, withWrongToken.Code);
+        Assert.Equal(HttpStatusCode.Forbidden, fromAPage.HttpStatusCode);
     }
 
     [Fact]
@@ -173,7 +178,6 @@ public sealed class BrowserTests
 
         Assert.Equal("390|844|2|true|true", seen.GetString());
         Assert.Contains(server.Requests, static request => request.Path == "/" && request.Headers["X-Aioros-Design"] == "token=t; theme=dark");
-        Assert.Equal(new Uri($"ws://127.0.0.1:{browser.Endpoint.Port}/devtools/page/{target.Id}"), target.Endpoint);
         Assert.Equal((780, 1688), PngSize(capture));
         Assert.Equal("390|page", attachedSees.GetString());
         Assert.Equal(390, PngSize(attachedCapture).Width);

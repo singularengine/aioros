@@ -1,3 +1,4 @@
+using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -51,7 +52,7 @@ internal static class FieldIdentity
             current = parent;
         }
 
-        return (int)((hash & 0x3FFFFFFF) | 0x40000000);
+        return (int)((hash & (ListItemPosts.Structural - 1)) | ListItemPosts.Structural);
     }
 
     /// <summary>The element's parent, its logical one when it holds it among its children and its visual one otherwise, and its index there.</summary>

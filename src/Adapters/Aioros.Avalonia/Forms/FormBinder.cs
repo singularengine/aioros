@@ -198,7 +198,8 @@ internal static class FormBinder
 
         var changed = posted.Values.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
         var limit = ListItemPosts.Limit(posted.Values, target, fields.ShapeOf(target));
-        var early = Enumerable.Range(0, fields.Count).Where(index => !fields.IsButton(index) && !fields.IsInert(index) && !fields.Listed(index) && fields.Target(index) == target && fields.Id(index) < limit).ToList();
+        var lists = Enumerable.Range(0, fields.Count).FirstOrDefault(index => fields.Listed(index) && fields.Target(index) == target, fields.Count);
+        var early = Enumerable.Range(0, fields.Count).Where(index => !fields.IsButton(index) && !fields.IsInert(index) && !fields.Listed(index) && fields.Target(index) == target && ListItemPosts.BeforeLists(fields.Id(index), limit, index < lists)).ToList();
         var before = early.Where(index => !fields.Named(index, changed)).ToList();
         var undo = before.Count == 0 ? null : Kept(fields, before);
         if (undo is not null)
@@ -421,9 +422,11 @@ internal static class FormBinder
     {
         var changed = posted.Values.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
         var order = Enumerable.Range(0, fields.Count).OrderBy(index => !fields.IsButton(index) && fields.Named(index, changed)).ToList();
+        var bound = new HashSet<(Control, string)>();
         foreach (var index in order)
         {
-            if (fields.IsButton(index) || fields.IsInert(index) || fields.Target(index) != target || !binds(fields[index]) || (changed is not null && fields.Slot(index) is { Composite: true } && changed != fields.Token(index)))
+            if (fields.IsButton(index) || fields.IsInert(index) || fields.Target(index) != target || !binds(fields[index]) || (changed is not null && fields.Slot(index) is { Composite: true } && changed != fields.Token(index))
+                || !bound.Add((fields[index], fields.Token(index))))
             {
                 continue;
             }

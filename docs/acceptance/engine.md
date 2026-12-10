@@ -1871,3 +1871,69 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Then** each `using:` namespace is resolved against the assembly that defines the types the page uses through it, the app's own first, then the assemblies it references, as the build's XAML compiler resolves them, so the page loads and shows; a namespace no referenced assembly defines stays as written.
 
 *Precedent: Avalonia's run-time loader looks a namespace without an assembly up only among the assemblies already loaded when its type system was built (XamlX `SreTypeSystem.FindType(name)`), and one with an assembly through `Type.GetType`, which loads it (`FindType(name, asm)`); the build's XAML compiler resolves `using:` against the project's references.*
+
+## Incremental design render
+
+A development answer after an edit of a page's own XAML swaps only the changed part of the kept page instead of rendering the whole page again. The answer is always the same as a full render of the new text: the full render is every test's oracle.
+
+### ENGINE-451: An edit inside a page swaps only the element it changed
+
+- **Given** a page answered in development, then reloaded with an edit inside one element (a text changed, an attribute added)
+- **When** the page is answered again
+- **Then** the answer swaps that element's controls in the page's kept window, keeps every other control of the page and its layout, and is the same, byte for byte, as a full render of the new text.
+
+*Precedent: React's reconciliation keeps a component whose type and position did not change and replaces the subtree under one that did; Blazor's render tree diff (`RenderTreeDiffBuilder`) applies only the frames that changed.*
+
+### ENGINE-452: Edits in two places swap the closest element holding both
+
+- **Given** a page answered in development
+- **When** it is reloaded with edits in two sibling elements and answered again
+- **Then** the answer swaps their closest common element only, and is the same as a full render of the new text.
+
+### ENGINE-453: An element whose type, or whose children, changed is swapped whole
+
+- **Given** a page answered in development
+- **When** it is reloaded with an element of another type in an element's place, or with a child added to or removed from a panel, and answered again
+- **Then** the answer swaps the element whose type changed, or the panel whose children changed, and is the same as a full render of the new text.
+
+*Precedent: React replaces the subtree when an element's type changes at a position, and a list's parent when its children change without keys.*
+
+### ENGINE-454: An edit inside a template swaps the control that owns the template
+
+- **Given** a page with a list whose items come from an item template, answered in development
+- **When** it is reloaded with an edit inside the template and answered again
+- **Then** the answer swaps the list, the control the template belongs to, and is the same as a full render of the new text.
+
+### ENGINE-455: An edit that cannot be isolated renders the whole page
+
+- **Given** a page answered in development
+- **When** it is reloaded with an edit of its root element, of its resources, of a named element (`x:Name`), or of a binding that reads a named element (`ElementName`, `#name`), and answered again
+- **Then** the answer renders the whole page in a new window, and is the same as a full render of the new text.
+
+*Precedent: React Fast Refresh remounts a component it cannot update in place, rather than risk a wrong state.*
+
+### ENGINE-456: An edit of a layout or of the application's looks renders the whole page
+
+- **Given** a page with a layout, answered in development
+- **When** the layout is reloaded with an edit, or the application's styles are reloaded, and the page is answered again
+- **Then** the answer renders the whole page in a new window and is the same as a full render.
+
+### ENGINE-457: A kept page shows the new request's models
+
+- **Given** a page answered in development with one model
+- **When** it is answered again with another model, with or without an edit of the page in between
+- **Then** the answer shows the new model and is the same as a full render with it.
+
+### ENGINE-458: The shell is not laid out again when only the page changed
+
+- **Given** a page in a layout whose shell holds a library's modal (`a:Web.Modal`) and a control that counts its measures, answered in development
+- **When** the page is reloaded with an edit inside it and answered again
+- **Then** the shell's control is not measured again, neither for the page nor for each of the modal's variants, and the answer is the same as a full render.
+
+*Precedent: Phoenix LiveView's change tracking renders again only the parts of a template whose assigns changed; the rest of the page stays as sent.*
+
+### ENGINE-459: A page whose earlier text is unknown is rendered whole on its first edit
+
+- **Given** a page compiled with the app, answered in development
+- **When** its XAML is reloaded for the first time and the page is answered
+- **Then** the answer renders the whole page, since the text it was built from was never read; the next edit is swapped.

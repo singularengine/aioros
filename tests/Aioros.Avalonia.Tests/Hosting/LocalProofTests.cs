@@ -21,7 +21,7 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
         using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
 
         var written = await client.GetStringAsync(new Uri("/unproven", UriKind.Relative), TestContext.Current.CancellationToken);
-        var form = PostedForms.Of(written).SetItem("f0", "x").SetItem(PlanForms.ChangeField, "0");
+        var form = PostedForms.Of(written).SetItems(Names.Form(written, ("f0", "x"), (PlanForms.ChangeField, "0")));
         var before = engine.Posts;
         var answer = await SendAsync(client, form, "/unproven");
         var avalonia = EngineFixture.Body((await fixture.Engine.PostAsync(page, [new ParityModel()], form, [], "light", TestContext.Current.CancellationToken)).Page!, new ParityModel());
@@ -46,16 +46,18 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
         var saved = PlansFile.Read(System.Text.Encoding.UTF8.GetBytes(PlansFile.Write([new PlannedPage("/proven", "light", outcomes[1].Entries[0].Entry.Page) { ProvenFields = [.. handler.Plans.ProvenFields("/proven")] }]).Json), new Plans.AdapterSlotResolver()).Single();
         using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
         var written = await client.GetStringAsync(new Uri("/proven", UriKind.Relative), TestContext.Current.CancellationToken);
+        var shownMixed = await client.GetStringAsync(new Uri("/mixed", UriKind.Relative), TestContext.Current.CancellationToken);
         var before = engine.Posts;
-        var on = PostedForms.Fields(written).Single(static field => field.Name == "f0").Values[0];
-        var answer = await SendAsync(client, PostedForms.Of(written).SetItem("f0", on).SetItem(PlanForms.ChangeField, "0"), "/proven");
+        var first = Names.Fields(written)[0];
+        var on = PostedForms.Fields(written).Single(field => field.Name == first).Values[0];
+        var answer = await SendAsync(client, PostedForms.Of(written).SetItems(Names.Form(written, ("f0", on), (PlanForms.ChangeField, "0"))), "/proven");
 
-        Assert.Equal(["f0"], outcomes[0].Proof.Proven);
-        Assert.Equal(["f1"], outcomes[0].Proof.Failures.Select(static failure => failure.Field).Distinct());
+        Assert.Equal(["f0"], outcomes[0].Proof.Proven.Select(field => Names.Rename(shownMixed, field)));
+        Assert.Equal(["f1"], outcomes[0].Proof.Failures.Select(failure => Names.Rename(shownMixed, failure.Field)).Distinct());
         Assert.Contains(outcomes[0].Proof.Failures, static failure => failure is { Value: "x", Theme: "light" } && failure.Reason.StartsWith("plan: ", StringComparison.Ordinal));
-        Assert.Contains("(the engine answers the page's posts: inputs outside the guarantee the plan renders otherwise: f1 (text) x in light: plan: ", report, StringComparison.Ordinal);
-        Assert.Equal(["f0"], outcomes[1].Proof.Proven);
-        Assert.Equal(["f0"], saved.ProvenFields);
+        Assert.Contains("(the engine answers the page's posts: inputs outside the guarantee the plan renders otherwise: f1 (text) x in light: plan: ", Names.Rename(shownMixed, report), StringComparison.Ordinal);
+        Assert.Equal(["f0"], outcomes[1].Proof.Proven.Select(field => Names.Rename(written, field)));
+        Assert.Equal(["f0"], saved.ProvenFields.Select(field => Names.Rename(written, field)));
         Assert.Equal(0, engine.Posts - before);
         Assert.Contains("Bold", answer, StringComparison.Ordinal);
     }
@@ -71,10 +73,12 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
 
         var outcomes = await Warmup.RunAsync([page], scope.ServiceProvider, handler, posts: false, verify: true, TestContext.Current.CancellationToken);
         var report = PrecompileReport.Of(outcomes, []);
+        using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
+        var first = Names.Fields(await client.GetStringAsync(new Uri("/learned", UriKind.Relative), TestContext.Current.CancellationToken))[0];
 
         Assert.False(report.Failed, report.Text);
-        Assert.Contains(outcomes[0].Diverging, static verdict => verdict.Field.Name == "f0" && verdict.Difference?.StartsWith("the plan does not hold the value", StringComparison.Ordinal) == true);
-        Assert.Contains("f0", handler.Plans.EngineFields("/learned"));
+        Assert.Contains(outcomes[0].Diverging, verdict => verdict.Field.Name == first && verdict.Difference?.StartsWith("the plan does not hold the value", StringComparison.Ordinal) == true);
+        Assert.Contains(first, handler.Plans.EngineFields("/learned"));
     }
 
     [Fact]
@@ -83,7 +87,8 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
     {
         const string Body = """<StackPanel><CheckBox Content="Remember" /><PathIcon Width="16" Height="16" Data="{Binding Name, Converter={x:Static m:NameIcons.Instance}}" /></StackPanel>""";
         var page = await fixture.CompileAsync(Body, new Profile());
-        var form = PostedForms.Of(EngineFixture.Body(page, new Profile())).SetItem("f0", "on");
+        var shown = EngineFixture.Body(page, new Profile());
+        var form = PostedForms.Of(shown).SetItems(Names.Form(shown, ("f0", "on")));
 
         using (LocalValues.Use())
         {
@@ -99,7 +104,7 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
         await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, renamer);
         using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
         var written = await client.GetStringAsync(new Uri("/renamed", UriKind.Relative), TestContext.Current.CancellationToken);
-        var answer = await SendAsync(client, PostedForms.Of(written).SetItem("f0", "on").SetItem("_btn", Button().Match(written).Groups[1].Value), "/renamed");
+        var answer = await SendAsync(client, PostedForms.Of(written).SetItems(Names.Form(written, ("f0", "on"))).SetItem("_btn", Button().Match(written).Groups[1].Value), "/renamed");
 
         var planCss = Stylesheet().Matches(written).Select(static match => match.Value).ToList();
 

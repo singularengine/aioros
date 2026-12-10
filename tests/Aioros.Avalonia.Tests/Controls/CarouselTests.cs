@@ -82,10 +82,10 @@ public sealed class CarouselTests(EngineFixture fixture)
         static Leaves Of(int count, int index) => new([.. Enumerable.Range(1, count).Select(at => new Item("s" + at))], index);
 
         var page = await fixture.PlansLikeAvaloniaAsync(Body, Of(3, 1), Of(2, 0), Of(3, 2));
-        var html = EngineFixture.Body(page, Of(3, 1));
+        var html = ControlHarness.OrdinalBody(page, Of(3, 1));
         var (planned, engine) = (Of(3, 0), Of(3, 0));
-        await PlanForms.ApplyAsync(page.Plan, [planned], ImmutableDictionary<string, string>.Empty.Add("f0", "2"), new AdapterSlotResolver());
-        await fixture.PostAsync(Body, engine, ("f0", "2"));
+        await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, ("f0", "2")), new AdapterSlotResolver());
+        await fixture.PostInOrderAsync(Body, engine, ("f0", "2"));
 
         Assert.Matches("<div data-aioros-carousel role=\"region\" aria-roledescription=\"carousel\" data-change class=", html);
         Assert.Matches("<div role=\"group\" aria-roledescription=\"slide\" class=\"c cs sel\"><input type=\"hidden\" name=\"f0\" value=\"1\"><div[^>]*>s2</div></div>", html);

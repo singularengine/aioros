@@ -168,7 +168,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     {
         var page = await fixture.CompileAsync("""<Button Content="Save" ToolTip.Tip="Saves the file" ToolTip.ShowDelay="250" />""");
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         Assert.Matches("^<span class=\"tip\" data-aioros-overlay data-between=\"100\"><button type=\"submit\" name=\"_btn\" value=\"0\\|\" aria-describedby=\"m1\"[^>]*>Save</button><span role=\"tooltip\" id=\"m1\" class=\"tt k[0-9a-f]+ k[0-9a-f]+\" style=\"[^\"]+\">Saves the file</span></span>$", html);
         Assert.Contains(".tip{display:contents;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".tip:hover>.tt,.tip:has(:focus-visible)>.tt{opacity:1;visibility:visible;", page.Css, StringComparison.Ordinal);
@@ -272,18 +272,18 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var order = new ValidatedOrder();
         var registration = new Registration();
 
-        var rejected = await fixture.PostAsync("""<TextBox Text="{Binding Quantity}" />""", order, ("f0", "0"));
+        var rejected = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Quantity}" />""", order, ("f0", "0"));
         var planned = await fixture.CompileAsync("""<TextBox Text="{Binding Name}" />""", registration);
         var withButton = await fixture.CompileAsync("""<StackPanel><TextBox Text="{Binding Name}" /><Button Content="Save" Command="{Binding SubmitCommand}" /><Button Content="Hover me" ToolTip.Tip="A tip" /></StackPanel>""", new Registration());
-        var invalid = await fixture.PostAsync("""<TextBox Text="{Binding Name}" />""", registration, ("f0", string.Empty));
+        var invalid = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Name}" />""", registration, ("f0", string.Empty));
         var applied = new Registration();
-        var status = await Runtime.Rendering.PlanForms.ApplyAsync(planned.Plan, [applied], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", string.Empty), new Plans.AdapterSlotResolver());
+        var status = await Runtime.Rendering.PlanForms.ApplyAsync(planned.Plan, [applied], Names.On(planned, applied, ("f0", string.Empty)), new Plans.AdapterSlotResolver());
 
-        Assert.Matches("^<div class=\"wb[^\"]*\"><input [^>]*name=\"f0\" aria-invalid=\"true\" aria-describedby=\"e0\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\" class=\"ve[0-9a-f]+\">Order at least one. \\(Parameter 'value'\\)</div></div></div>$", EngineFixture.Body(rejected.Page!, order));
+        Assert.Matches("^<div class=\"wb[^\"]*\"><input [^>]*name=\"f0\" aria-invalid=\"true\" aria-describedby=\"e0\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\" class=\"ve[0-9a-f]+\">Order at least one. \\(Parameter 'value'\\)</div></div></div>$", ControlHarness.OrdinalBody(rejected.Page!, order));
         Assert.Equal(1, order.Quantity);
         Assert.True(planned.Reusable, planned.Failure);
-        Assert.DoesNotContain("role=\"alert\"", EngineFixture.Body(planned, new Registration()), StringComparison.Ordinal);
-        Assert.Matches("<div role=\"alert\" class=\"ve[0-9a-f]+\">A name is required.</div></div></div>$", EngineFixture.Body(invalid.Page!, registration));
+        Assert.DoesNotContain("role=\"alert\"", ControlHarness.OrdinalBody(planned, new Registration()), StringComparison.Ordinal);
+        Assert.Matches("<div role=\"alert\" class=\"ve[0-9a-f]+\">A name is required.</div></div></div>$", ControlHarness.OrdinalBody(invalid.Page!, registration));
         Assert.Equal(Runtime.Rendering.PostStatus.Rendered, status);
         Assert.Equal(Alerts(EngineFixture.Body(invalid.Page!, registration)), Alerts(EngineFixture.Body(planned, applied)));
         Assert.Matches("\\[aria-invalid=\"true\"\\]\\{[^}]*border-color:[^}]+\\}", planned.Css);
@@ -358,8 +358,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </CommandBar>
             """;
 
-        var html = await fixture.HtmlAsync(Body, editor);
-        await fixture.PostAsync(Body, editor, ("_btn", "2|recent"));
+        var html = await fixture.OrdinalHtmlAsync(Body, editor);
+        await fixture.PostInOrderAsync(Body, editor, ("_btn", "2|recent"));
 
         Assert.Matches("^<menu class=\"cb k[0-9a-f]+\"><li class=\"cbc\"><div[^>]*>Document</div></li>"
             + "<li><button type=\"submit\" name=\"_btn\" value=\"0\\|\" class=\"cbb [^\"]+\"><svg [^>]*width=\"16\"[^>]*>.*?</svg><span class=\"cbl\">Save</span></button></li>"
@@ -377,8 +377,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var editor = new Editor();
         const string Body = """<CommandBarToggleButton Label="Bold" IsChecked="{Binding Bold}"><CommandBarToggleButton.Icon><a:Icon Kind="zap" /></CommandBarToggleButton.Icon></CommandBarToggleButton>""";
 
-        var html = await fixture.HtmlAsync(Body, editor);
-        await fixture.PostAsync(Body, editor);
+        var html = await fixture.OrdinalHtmlAsync(Body, editor);
+        await fixture.PostInOrderAsync(Body, editor);
 
         Assert.Matches("^<label class=\"cbb [^\"]*cbt[0-9a-f]+\"><input type=\"checkbox\" class=\"cbx\" name=\"f0\" value=\"on\" checked><svg [^>]*>.*?</svg><span class=\"cbl\">Bold</span></label>$", html);
         Assert.False(editor.Bold);
@@ -463,19 +463,19 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             """;
 
         var page = await fixture.CompileAsync(Body, editor);
-        var outcome = await fixture.PostAsync(Body, editor, ("f0", "0"));
+        var outcome = await fixture.PostInOrderAsync(Body, editor, ("f0", "0"));
 
-        var html = EngineFixture.Body(page, editor);
+        var html = ControlHarness.OrdinalBody(page, editor);
         Assert.Matches("^<div class=\"tp tl[0-9a-f]+[^\"]*\"><div role=\"tablist\" class=\"tps\"><label class=\"tpt\"><input type=\"radio\" class=\"cbx\" name=\"f0\" value=\"0\" checked><span>One</span></label>"
             + "<label class=\"tpt\"><input type=\"radio\" class=\"cbx\" name=\"f0\" value=\"1\"><span>Two</span></label></div>"
             + "<div role=\"tabpanel\" class=\"tpp\"><section[^>]*><div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>First</div></div></section></div>"
             + "<div role=\"tabpanel\" class=\"tpp\"><section[^>]*><div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>Second</div></div></section></div></div>$", html);
         Assert.Contains(".tp:has(>.tps>:nth-child(2) :checked)>.tpp:nth-child(3){display:flex}", page.Css, StringComparison.Ordinal);
         Assert.Equal(0, editor.Tab);
-        Assert.Contains("value=\"0\" checked", EngineFixture.Body(outcome.Page!, editor), StringComparison.Ordinal);
+        Assert.Contains("value=\"0\" checked", ControlHarness.OrdinalBody(outcome.Page!, editor), StringComparison.Ordinal);
         Assert.True(page.Reusable, page.Failure);
         var applied = new Editor();
-        var status = await Runtime.Rendering.PlanForms.ApplyAsync(page.Plan, [applied], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", "0"), new Plans.AdapterSlotResolver());
+        var status = await Runtime.Rendering.PlanForms.ApplyAsync(page.Plan, [applied], Names.On(page, applied, ("f0", "0")), new Plans.AdapterSlotResolver());
         Assert.Equal((Runtime.Rendering.PostStatus.Rendered, 0), (status, applied.Tab));
     }
 
@@ -734,12 +734,12 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
               <Button Content="Outside" Command="{Binding ApplyCommand}" />
             </StackPanel>
             """;
-        var html = await fixture.HtmlAsync(Body, new SortChoice());
+        var html = await fixture.OrdinalHtmlAsync(Body, new SortChoice());
         string Id(string text) => System.Text.RegularExpressions.Regex.Match(html, "value=\"([0-9]+)\\|\"[^>]*>(<[^>]+>)*" + text).Groups[1].Value + "|";
         async Task<bool> OpenAsync(params (string, string)[] form)
         {
             var choice = new SortChoice();
-            var outcome = await fixture.PostAsync(Body, choice, form);
+            var outcome = await fixture.PostInOrderAsync(Body, choice, form);
             return EngineFixture.Body(outcome.Page!, choice).Contains("data-aioros-open", StringComparison.Ordinal);
         }
 
@@ -762,10 +762,10 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
               </Button.Flyout>
             </Button>
             """;
-        var html = await fixture.HtmlAsync(Body, new SortChoice());
+        var html = await fixture.OrdinalHtmlAsync(Body, new SortChoice());
         var choice = new SortChoice();
 
-        var outcome = await fixture.PostAsync(Body, choice, ("f0", "1"), ("_btn", "0|"));
+        var outcome = await fixture.PostInOrderAsync(Body, choice, ("f0", "1"), ("_btn", "0|"));
 
         Assert.Contains("<select name=\"f0\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"_btn\" value=\"0|\"", html, StringComparison.Ordinal);

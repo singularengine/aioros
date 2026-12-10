@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Plans;
 using Aioros.Avalonia.Tests.Controls;
@@ -388,13 +389,14 @@ public sealed partial class SlotWriterTests(EngineFixture fixture)
         (string, string)[] forged = [("f0", "2"), ("f1", "forged"), (PlanForms.ButtonField, "1|2")];
 
         var names = (TextName(EngineFixture.Body(page, new Plotted(dots))), TextName(EngineFixture.Body(page, new Plotted(dots, from: 2))));
-        var refused = ((await fixture.PostAsync(Listed, new Plotted(dots), forged)).Status, await PlanForms.ApplyAsync(page.Plan, [new Plotted(dots)], Form(forged), new AdapterSlotResolver()));
-        var posted = await fixture.PostAsync(Listed, avalonia, form);
-        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], Form(form), new AdapterSlotResolver());
+        var refused = ((await fixture.PostInOrderAsync(Listed, new Plotted(dots), forged)).Status, await PlanForms.ApplyAsync(page.Plan, [new Plotted(dots)], Names.On(page, new Plotted(dots), forged), new AdapterSlotResolver()));
+        var posted = await fixture.PostInOrderAsync(Listed, avalonia, form);
+        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, new Plotted(dots), form), new AdapterSlotResolver());
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Contains("<button type=\"submit\" name=\"_btn\" value=\"2|2\">9</button>", EngineFixture.Body(page, new Plotted(dots)), StringComparison.Ordinal);
-        Assert.Equal(("f1", "f1"), names);
+        Assert.Contains("<button type=\"submit\" name=\"_btn\" value=\"2|2\">9</button>", ControlHarness.OrdinalBody(page, new Plotted(dots)), StringComparison.Ordinal);
+        Assert.Equal(names.Item1, names.Item2);
+        Assert.InRange(long.Parse(names.Item1[1..], CultureInfo.InvariantCulture), 1L << 30, (1L << 31) - 1);
         Assert.Equal((PostStatus.Conflict, PostStatus.Conflict), refused);
         Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (posted.Status, applied));
         Assert.Equal(("2", "renamed"), (string.Join(",", avalonia.Picked), avalonia.Title));

@@ -75,7 +75,7 @@ public sealed class SeoControlsTests(EngineFixture fixture)
     [Trait("AC", "SEO-07")]
     public async Task AutomationNamesBecomeAriaLabelsAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync("""
             <StackPanel>
               <Button AutomationProperties.Name="Open menu"><a:Icon Kind="menu" /></Button>
               <Border a:Web.Href="/inbox" AutomationProperties.Name="Inbox"><a:Icon Kind="bell" /></Border>

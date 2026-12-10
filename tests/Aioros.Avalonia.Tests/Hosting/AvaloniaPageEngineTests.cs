@@ -105,7 +105,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     {
         var signup = new Signup();
 
-        var outcome = await fixture.PostAsync(EngineFixture.Page("Form"), signup, ("f0", "Ada"), ("_btn", "0|current"));
+        var outcome = await fixture.PostInOrderAsync(EngineFixture.Page("Form"), signup, ("f0", "Ada"), ("_btn", "0|current"));
 
         Assert.Equal(PostStatus.Rendered, outcome.Status);
         Assert.Equal("Ada", signup.Name);
@@ -118,7 +118,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     {
         var signup = new Signup();
 
-        var outcome = await fixture.PostAsync(EngineFixture.Page("Form"), signup, ("f0", "Ada"), ("_btn", "0|stale"));
+        var outcome = await fixture.PostInOrderAsync(EngineFixture.Page("Form"), signup, ("f0", "Ada"), ("_btn", "0|stale"));
 
         Assert.Equal(PostStatus.Conflict, outcome.Status);
         Assert.Equal(0, signup.Saved);
@@ -191,7 +191,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
             </StackPanel>
             """;
 
-        var outcome = await Controls.ControlHarness.PostAsync(fixture, Form, signup, ("f0", "Grace"), ("_btn", "0|current"));
+        var outcome = await Controls.ControlHarness.PostInOrderAsync(fixture, Form, signup, ("f0", "Grace"), ("_btn", "0|current"));
 
         Assert.Equal(PostStatus.Rendered, outcome.Status);
         Assert.Equal("Grace", signup.Name);
@@ -259,7 +259,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     {
         var paging = new Paging();
 
-        await Controls.ControlHarness.PostAsync(fixture, """<PipsPager NumberOfPages="{Binding Count}" SelectedPageIndex="{Binding Page}" />""", paging, ("f0", "2"));
+        await Controls.ControlHarness.PostInOrderAsync(fixture, """<PipsPager NumberOfPages="{Binding Count}" SelectedPageIndex="{Binding Page}" />""", paging, ("f0", "2"));
 
         Assert.Equal(2, paging.Page);
     }
@@ -535,8 +535,8 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         Assert.True(planned.Reusable, planned.Failure);
         Assert.Equal(expected, EngineFixture.Body(planned, other));
         Assert.Equal(expected, EngineFixture.Body(saved, other));
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(expected, "type=\"radio\" name=\"f0\""));
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(expected, "type=\"radio\" name=\"f1\""));
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(Controls.Names.Ordinal(expected), "type=\"radio\" name=\"f0\""));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(Controls.Names.Ordinal(expected), "type=\"radio\" name=\"f1\""));
     }
 
     [Fact]

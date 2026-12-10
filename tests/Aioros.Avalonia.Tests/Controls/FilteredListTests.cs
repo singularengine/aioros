@@ -77,7 +77,7 @@ public sealed partial class FilteredListTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, choice);
         var popover = html[html.IndexOf("<div popover", StringComparison.Ordinal)..];
         var checks = Regex.Matches(popover, "role=\"option\" data-aioros-chooses=\"[0-9]+\" aria-checked=\"(?<checked>true|false)\" class=\"[^\"]+\"><div class=\"[^\"]+\"><svg viewBox=\"[^\"]+\" preserveAspectRatio=\"[^\"]+\" class=\"(?<check>[^\"]+)\"").Select(match => match.Groups["checked"].Value).ToList();
-        await fixture.PostAsync(body, choice, ("f0", "sv"), ("_btn", "1|"));
+        await fixture.PostInOrderAsync(body, choice, ("f0", "sv"), ("_btn", "1|"));
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Contains("data-aioros-filter role=\"combobox\"", popover, StringComparison.Ordinal);

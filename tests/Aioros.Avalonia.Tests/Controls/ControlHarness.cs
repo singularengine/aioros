@@ -35,6 +35,13 @@ public static class ControlHarness
     public static async Task<string> HtmlAsync(this EngineFixture fixture, string body, object? model = null, string theme = "light") =>
         EngineFixture.Body(await fixture.CompileAsync(body, model, theme), model);
 
+    /// <summary>The page's body with its fields and buttons named by their order on the page (<see cref="Names.Ordinal"/>).</summary>
+    public static async Task<string> OrdinalHtmlAsync(this EngineFixture fixture, string body, object? model = null, string theme = "light") =>
+        Names.Ordinal(await fixture.HtmlAsync(body, model, theme));
+
+    /// <summary>The body a page writes for these models with its fields and buttons named by their order on the page.</summary>
+    public static string OrdinalBody(CompiledPage page, params object?[] models) => Names.Ordinal(EngineFixture.Body(page, models));
+
     public static async Task<byte[]> CaptureAsync(this EngineFixture fixture, string body, object? model = null, int width = 800, int height = 600, string theme = "light") =>
         (await fixture.CaptureInAsync(body, new CaptureOptions(theme, width, height), model)).Png;
 
@@ -45,19 +52,46 @@ public static class ControlHarness
         await fixture.Engine.PostXamlAsync(
             Xaml(body, model.GetType().Name),
             [model],
-            Environment.GetEnvironmentVariable("AIOROS_POC_TRANSLATE") == "1" ? FieldOrder.Translate(await fixture.HtmlAsync(body, model), fields) : fields.ToImmutableDictionary(field => field.Key, field => field.Value),
+            fields.ToImmutableDictionary(field => field.Key, field => field.Value),
             [],
             "light",
             TestContext.Current.CancellationToken);
 
-    public static async Task<PostOutcome> PostFilesAsync(this EngineFixture fixture, string body, object model, ImmutableArray<PostedFile> files, params (string Key, string Value)[] fields) =>
+    /// <summary>Posts the page as the browser does, its fields and buttons named by their order on the page the model shows (<see cref="Names.Form"/>).</summary>
+    public static async Task<PostOutcome> PostInOrderAsync(this EngineFixture fixture, string body, object model, params (string Key, string Value)[] fields) =>
         await fixture.Engine.PostXamlAsync(
             Xaml(body, model.GetType().Name),
             [model],
-            fields.ToImmutableDictionary(field => field.Key, field => field.Value),
-            files,
+            Names.Form(await fixture.HtmlAsync(body, model), fields),
+            [],
             "light",
             TestContext.Current.CancellationToken);
+
+    /// <summary>Posts a page definition as the browser does, its fields and buttons named by their order on the page the model shows.</summary>
+    public static async Task<PostOutcome> PostInOrderAsync(this EngineFixture fixture, Aioros.Pages.PageDefinition page, object model, params (string Key, string Value)[] fields) =>
+        await fixture.Engine.PostAsync(
+            page,
+            [model],
+            Names.Form(EngineFixture.Body(await fixture.RenderAsync(page, "light", model), model), fields),
+            [],
+            "light",
+            TestContext.Current.CancellationToken);
+
+    /// <summary>Posts the page as the browser that shows <paramref name="shown"/> does, its fields and buttons named by their order there.</summary>
+    public static async Task<PostOutcome> PostShownAsync(this EngineFixture fixture, string body, object model, string shown, params (string Key, string Value)[] fields) =>
+        await fixture.Engine.PostXamlAsync(Xaml(body, model.GetType().Name), [model], Names.Form(shown, fields), [], "light", TestContext.Current.CancellationToken);
+
+    public static async Task<PostOutcome> PostFilesAsync(this EngineFixture fixture, string body, object model, ImmutableArray<PostedFile> files, params (string Key, string Value)[] fields)
+    {
+        var shown = await fixture.HtmlAsync(body, model);
+        return await fixture.Engine.PostXamlAsync(
+            Xaml(body, model.GetType().Name),
+            [model],
+            Names.Form(shown, fields),
+            [.. files.Select(file => file with { Field = Names.Form(shown, (file.Field, string.Empty)).Keys.Single() })],
+            "light",
+            TestContext.Current.CancellationToken);
+    }
 
     public static async Task<PostedFile> FileAsync(string field, string name, string content)
     {

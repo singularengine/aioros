@@ -21,31 +21,33 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-309")]
     public async Task APostThePlanAnswersIsNotWrittenUnlessItLeftAPromptAsync()
     {
-        static ImmutableDictionary<string, string> Form(string pressed) => ImmutableDictionary<string, string>.Empty.Add("_btn", pressed);
         const string Plain = """<StackPanel><TextBox Text="{Binding Name}" /><Button Content="Save" Command="{Binding SaveCommand}" CommandParameter="{Binding Token}" /></StackPanel>""";
+        var (plain, prompting) = (await fixture.HtmlAsync(Plain, new Signup()), await fixture.HtmlAsync(Page(), new Opening()));
+        static ImmutableDictionary<string, string> Form(string shown, string pressed) => Names.Form(shown, ("_btn", pressed));
         var signup = new Signup();
         var token = signup.Token;
 
-        var saved = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [signup], Form("0|" + token), [], "light", TestContext.Current.CancellationToken, planAnswers: true);
-        var opened = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Page(), nameof(Opening)), [new Opening()], Form("0|"), [], "light", TestContext.Current.CancellationToken, planAnswers: true);
+        var saved = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [signup], Form(plain, "0|" + token), [], "light", TestContext.Current.CancellationToken, planAnswers: true);
+        var opened = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Page(), nameof(Opening)), [new Opening()], Form(prompting, "0|"), [], "light", TestContext.Current.CancellationToken, planAnswers: true);
 
         Assert.Equal((PostStatus.Rendered, false, 1), (saved.Status, saved.Page is not null, signup.Saved));
         Assert.True(opened.Shows);
-        Assert.Contains("<dialog open class=\"prompt\"", EngineFixture.Body(opened.Page!, new Opening()), StringComparison.Ordinal);
+        Assert.Contains("<dialog open class=\"prompt\"", ControlHarness.OrdinalBody(opened.Page!, new Opening()), StringComparison.Ordinal);
     }
 
     [Fact]
     [Trait("AC", "ENGINE-446")]
     public async Task APostWhoseCommandNavigatesIsNotWrittenByTheEngineAsync()
     {
-        static ImmutableDictionary<string, string> Form(string pressed) => ImmutableDictionary<string, string>.Empty.Add("_btn", pressed);
         const string Plain = """<StackPanel><TextBox Text="{Binding Name}" /><Button Content="Save" Command="{Binding SaveCommand}" CommandParameter="{Binding Token}" /></StackPanel>""";
+        var (plain, prompting) = (await fixture.HtmlAsync(Plain, new Signup()), await fixture.HtmlAsync(Page(), new Opening()));
+        static ImmutableDictionary<string, string> Form(string shown, string pressed) => Names.Form(shown, ("_btn", pressed));
         var ct = TestContext.Current.CancellationToken;
         var (leaving, staying, opening) = (new Signup(), new Signup(), new Opening());
 
-        var left = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [leaving], Form("0|" + leaving.Token), [], "light", ct, leaves: () => leaving.Saved > 0);
-        var stayed = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [staying], Form("0|" + staying.Token), [], "light", ct, leaves: static () => false);
-        var prompted = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Page(), nameof(Opening)), [opening], Form("0|"), [], "light", ct, planAnswers: true, leaves: () => opening.Open);
+        var left = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [leaving], Form(plain, "0|" + leaving.Token), [], "light", ct, leaves: () => leaving.Saved > 0);
+        var stayed = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Plain, nameof(Signup)), [staying], Form(plain, "0|" + staying.Token), [], "light", ct, leaves: static () => false);
+        var prompted = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Page(), nameof(Opening)), [opening], Form(prompting, "0|"), [], "light", ct, planAnswers: true, leaves: () => opening.Open);
 
         Assert.Equal((PostStatus.Rendered, false, 1), (left.Status, left.Page is not null, leaving.Saved));
         Assert.Equal((PostStatus.Rendered, true, 1), (stayed.Status, stayed.Page is not null, staying.Saved));
@@ -57,9 +59,9 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     public async Task ADialogOpenedByACommandThatEndedIsAPromptAsync()
     {
         var opened = await PostAsync(Page(), new Opening(), ("_btn", "0|"));
-        var html = EngineFixture.Body(opened.Page!, new Opening());
+        var html = ControlHarness.OrdinalBody(opened.Page!, new Opening());
         var model = new Opening();
-        var closed = await PostAsync(Page(), model, ("_prompt", Prompt(html)), ("_btn", Button(html, "Close")));
+        var closed = await PostAsync(opened.Page!, Page(), model, ("_prompt", Prompt(html)), ("_btn", Button(html, "Close")));
 
         Assert.True(opened.Shows);
         Assert.Contains("<dialog open class=\"prompt\"", html, StringComparison.Ordinal);
@@ -67,29 +69,31 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
         Assert.Equal(PostStatus.Rendered, closed.Status);
         Assert.Equal(1, model.Hidden);
         Assert.False(model.Open);
-        Assert.DoesNotContain("<dialog", EngineFixture.Body(closed.Page!, model), StringComparison.Ordinal);
+        Assert.DoesNotContain("<dialog", ControlHarness.OrdinalBody(closed.Page!, model), StringComparison.Ordinal);
     }
 
     [Fact]
     [Trait("AC", "ENGINE-214")]
     public async Task EscapeAndAClickOutsideAreHandedToTheDialogAsync()
     {
-        var html = EngineFixture.Body((await PostAsync(Page(), new Opening(), ("_btn", "0|"))).Page!, new Opening());
+        var opened = (await PostAsync(Page(), new Opening(), ("_btn", "0|"))).Page!;
+        var html = ControlHarness.OrdinalBody(opened, new Opening());
         var escaped = new Opening();
-        var escape = await PostAsync(Page(), escaped, ("_prompt", Prompt(html)), ("_dismiss", "escape"));
+        var escape = await PostAsync(opened, Page(), escaped, ("_prompt", Prompt(html)), ("_dismiss", "escape"));
         var outside = new Opening();
-        var clicked = await PostAsync(Page(), outside, ("_prompt", Prompt(html)), ("_dismiss", "outside"));
-        var kept = EngineFixture.Body((await PostAsync(Page(lightDismiss: false), new Opening(), ("_btn", "0|"))).Page!, new Opening());
-        var stays = await PostAsync(Page(lightDismiss: false), new Opening(), ("_prompt", Prompt(kept)), ("_dismiss", "outside"));
+        var clicked = await PostAsync(opened, Page(), outside, ("_prompt", Prompt(html)), ("_dismiss", "outside"));
+        var held = (await PostAsync(Page(lightDismiss: false), new Opening(), ("_btn", "0|"))).Page!;
+        var kept = ControlHarness.OrdinalBody(held, new Opening());
+        var stays = await PostAsync(held, Page(lightDismiss: false), new Opening(), ("_prompt", Prompt(kept)), ("_dismiss", "outside"));
 
         Assert.Equal(PostStatus.Rendered, escape.Status);
         Assert.False(escaped.Open);
-        Assert.DoesNotContain("<dialog", EngineFixture.Body(escape.Page!, escaped), StringComparison.Ordinal);
+        Assert.DoesNotContain("<dialog", ControlHarness.OrdinalBody(escape.Page!, escaped), StringComparison.Ordinal);
         Assert.False(outside.Open);
-        Assert.DoesNotContain("<dialog", EngineFixture.Body(clicked.Page!, outside), StringComparison.Ordinal);
+        Assert.DoesNotContain("<dialog", ControlHarness.OrdinalBody(clicked.Page!, outside), StringComparison.Ordinal);
         Assert.Equal(PostStatus.Rendered, stays.Status);
         Assert.True(stays.Shows);
-        Assert.StartsWith("_btn=0%7C", Prompt(EngineFixture.Body(stays.Page!, new Opening())), StringComparison.Ordinal);
+        Assert.StartsWith("_btn=0%7C", Prompt(ControlHarness.OrdinalBody(stays.Page!, new Opening())), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -97,7 +101,7 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     public async Task APromptIsLabelledAndLaidOutByItsSurfaceAsync()
     {
         var opened = await PostAsync(Page(), new Opening(), ("_btn", "0|"));
-        var html = EngineFixture.Body(opened.Page!, new Opening());
+        var html = ControlHarness.OrdinalBody(opened.Page!, new Opening());
         var alert = EngineFixture.Body((await PostAsync(Page(alert: true), new Opening(), ("_btn", "0|"))).Page!, new Opening());
         var dialog = html[html.IndexOf("<dialog", StringComparison.Ordinal)..];
         var surface = Regex.Match(dialog, "</div><div class=\"c (k[0-9a-f]+)\">").Groups[1].Value;
@@ -118,8 +122,8 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     {
         var opened = await PostAsync(Page(fading: true), new Opening(), ("_btn", "0|"));
         var plain = await PostAsync(Page(), new Opening(), ("_btn", "0|"));
-        var mask = Regex.Match(EngineFixture.Body(opened.Page!, new Opening()), "<div class=\"pm (k[0-9a-f]+) (en[0-9a-f]+)\"></div>");
-        var still = Regex.Match(EngineFixture.Body(plain.Page!, new Opening()), "<div class=\"(pm k[0-9a-f]+)\"></div>");
+        var mask = Regex.Match(ControlHarness.OrdinalBody(opened.Page!, new Opening()), "<div class=\"pm (k[0-9a-f]+) (en[0-9a-f]+)\"></div>");
+        var still = Regex.Match(ControlHarness.OrdinalBody(plain.Page!, new Opening()), "<div class=\"(pm k[0-9a-f]+)\"></div>");
 
         Assert.True(mask.Success, EngineFixture.Body(opened.Page!, new Opening()));
         Assert.Contains("transition:opacity 150ms linear 0ms;", Regex.Match(opened.Page!.Css, $"\\.{mask.Groups[1].Value}\\{{([^}}]*)\\}}").Groups[1].Value, StringComparison.Ordinal);
@@ -139,15 +143,15 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
             """;
 
         var acted = await PostAsync(Body, new Toasting(), ("_btn", "0|"));
-        var html = EngineFixture.Body(acted.Page!, new Toasting());
+        var html = ControlHarness.OrdinalBody(acted.Page!, new Toasting());
         var replay = WebUtility.HtmlDecode(Regex.Match(html, "class=\"notice\" data-replay=\"([^\"]*)\"").Groups[1].Value);
         var model = new Toasting();
-        var undone = await PostAsync(Body, model, ("_prompt", replay), ("_btn", Button(html, "Undo")));
+        var undone = await PostAsync(acted.Page!, Body, model, ("_prompt", replay), ("_btn", Button(html, "Undo")));
 
         Assert.Equal("_btn=0%7C", replay);
         Assert.Equal(PostStatus.Rendered, undone.Status);
         Assert.Equal(1, model.Undone);
-        Assert.DoesNotContain("class=\"notice", EngineFixture.Body(undone.Page!, model), StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"notice", ControlHarness.OrdinalBody(undone.Page!, model), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -162,22 +166,23 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
             """;
 
         var acted = await PostAsync(Body, new Toasting(), ("_btn", "0|"));
-        var html = EngineFixture.Body(acted.Page!, new Toasting());
+        var html = ControlHarness.OrdinalBody(acted.Page!, new Toasting());
         var notice = WebUtility.HtmlDecode(Regex.Match(html, "<input type=\"hidden\" name=\"_notice\" value=\"([^\"]*)\">").Groups[1].Value);
         var undoing = new Toasting();
-        var undone = await NativeAsync(Body, undoing, notice, Button(html, "Undo"));
+        var undone = await NativeAsync(acted.Page!, Body, undoing, notice, Button(html, "Undo"));
         var again = new Toasting();
-        var reacted = await NativeAsync(Body, again, notice, Button(html, "Act"));
+        var reacted = await NativeAsync(acted.Page!, Body, again, notice, Button(html, "Act"));
 
         Assert.Equal(Button(html, "Undo").Split('|')[0] + "\n_btn=0%7C", notice);
         Assert.Equal((PostStatus.Rendered, 1, 1), (undone.Status, undoing.Shown, undoing.Undone));
         Assert.Equal((PostStatus.Rendered, 1, 0), (reacted.Status, again.Shown, again.Undone));
     }
 
-    private Task<PostOutcome> NativeAsync(string body, object model, string notice, string button)
+    private Task<PostOutcome> NativeAsync(CompiledPage shown, string body, object model, string notice, string button)
     {
-        var form = PlanForms.Overlays(System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("_notice", notice).Add("_btn", button));
-        return PostAsync(body, model, [.. form.Select(pair => (pair.Key, pair.Value))]);
+        var form = PlanForms.Overlays(Names.Form(EngineFixture.Body(shown, model), ("_notice", notice), ("_btn", button)));
+        return fixture.Engine.PostXamlAsync(ControlHarness.Xaml(body, model.GetType().Name), [model], form, [], "light", TestContext.Current.CancellationToken)
+            .AsTask().WaitAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -269,7 +274,7 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
             """;
 
         var page = (await PostAsync(Body, new Toasting(), ("_btn", "0|"))).Page!;
-        var html = EngineFixture.Body(page, new Toasting());
+        var html = ControlHarness.OrdinalBody(page, new Toasting());
         var leaving = Regex.Match(html, "<div class=\"nt (n[0-9a-f]+)\" role=\"status\"").Groups[1].Value;
         var entering = Regex.Match(html, "class=\"c (en[0-9a-f]+) ").Groups[1].Value;
 
@@ -280,7 +285,14 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     }
 
     private async Task<PostOutcome> PostAsync(string body, object model, params (string Key, string Value)[] fields) =>
-        await fixture.PostAsync(body, model, fields).WaitAsync(TestContext.Current.CancellationToken);
+        await PostAsync(await fixture.HtmlAsync(body, model), body, model, fields);
+
+    private async Task<PostOutcome> PostAsync(CompiledPage shown, string body, object model, params (string Key, string Value)[] fields) =>
+        await PostAsync(EngineFixture.Body(shown, model), body, model, fields);
+
+    private async Task<PostOutcome> PostAsync(string shown, string body, object model, params (string Key, string Value)[] fields) =>
+        await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(body, model.GetType().Name), [model], Names.Form(shown, fields), [], "light", TestContext.Current.CancellationToken)
+            .AsTask().WaitAsync(TestContext.Current.CancellationToken);
 
     private static string Prompt(string html) => WebUtility.HtmlDecode(PromptPattern().Match(html).Groups[1].Value);
 

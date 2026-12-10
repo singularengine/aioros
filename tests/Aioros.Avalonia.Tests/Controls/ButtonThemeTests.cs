@@ -227,7 +227,7 @@ public sealed class ButtonThemeTests(EngineFixture fixture)
 
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new Models.Item("Back"), new Models.Item("Previous"));
 
-        var html = EngineFixture.Body(page, new Models.Item("Previous"));
+        var html = ControlHarness.OrdinalBody(page, new Models.Item("Previous"));
         var buttons = Regex.Matches(html, "<button ([^>]*)>(.*?)</button>");
         Assert.StartsWith("type=\"submit\" name=\"_btn\" value=\"0|\"", buttons[0].Groups[1].Value, StringComparison.Ordinal);
         Assert.Matches("^<div[^>]*>.*<svg.*</svg>.*Previous.*</div>$", buttons[0].Groups[2].Value);
@@ -288,7 +288,7 @@ public sealed class ButtonThemeTests(EngineFixture fixture)
             </StackPanel>
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new OtpModel("pnpm dlx"), new OtpModel("bun x"));
-        var html = EngineFixture.Body(page, new OtpModel("pnpm dlx"));
+        var html = ControlHarness.OrdinalBody(page, new OtpModel("pnpm dlx"));
         var other = EngineFixture.Body(page, new OtpModel("bun x"));
         string Copied(string text, string opacity)
         {

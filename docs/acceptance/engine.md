@@ -346,7 +346,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 - **Given** a page with a check box, a text box and a button around two instances of the same view (each with its own check box, text box and button)
 - **When** it is compiled with a model per instance
-- **Then** Avalonia's render and the plan agree (the result is reusable), the page's fields are named `f0`, `f1`, … in document order and each instance's `f{slot}.0`, `f{slot}.1`, …, and each instance's button posts `_btn` as `{slot}.{n}|parameter`, its buttons numbered from `0` apart from its fields (ENGINE-210).
+- **Then** Avalonia's render and the plan agree (the result is reusable); the page's fields are named `f` and their structural id (ENGINE-465), a number in [2^30, 2^31), and each instance's `f{slot}.{id}`, with the same ids in both instances, since an id is its control's place inside its view; each instance's button posts `_btn` as `{slot}.{id}|parameter`, its buttons numbered apart from its fields (ENGINE-210).
 
 ### ENGINE-52: A post binds only its views fields
 
@@ -878,7 +878,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 ### ENGINE-210: Buttons are numbered apart from fields
 
 - **Given** a slot renderer that writes one command button per item from its window's start (three buttons from `0`, one from `2`) followed by a text box bound to the model
-- **When** the page is rendered from either start, then, through the plan and through the engine alike, the buttons are numbered apart from the fields (`_btn` values `0|…`, `1|…` in the buttons' own sequence) and the text box keeps the same name (`f1`, after the start's `f0`) whatever the number of buttons; and when a post moves the start to `2`, renames the text box and presses the button that only the bound render writes (`0|2`)
+- **When** the page is rendered from either start, then, through the plan and through the engine alike, the buttons are numbered apart from the fields (`_btn` values `0|…`, `1|…` in the buttons' own sequence) and the text box keeps the same name (its structural id, ENGINE-465) whatever the number of buttons; and when a post moves the start to `2`, renames the text box and presses the button that only the bound render writes (`0|2`)
 - **Then** the button's command runs with `2` and the text box's value is bound, while a button not on the page with that parameter is still a conflict checked before anything stays bound (ENGINE-205 to 207).
 
 *Precedent: ASP.NET Web Forms, whose postback event target is named apart from the posted data (`__EVENTTARGET` beside the inputs' names); LiveView, whose events (`phx-click` with `phx-value-*`) are named apart from a form's inputs.*
@@ -1660,7 +1660,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a bound `ItemsControl` of items with an `Id`, each holding a two-way `TextBox` and a button with a command
 - **When** the page is rendered by the engine and by its plan (also read back from a plans file)
-- **Then** both write the same page: each field's name and each button's value carry the item's key after the field's token (`f1~` and `0~` followed by 24 hexadecimal digits of a hash of the key's text, ENGINE-430), the same item giving the same key whatever its position, and a field outside the list carries none.
+- **Then** both write the same page: each field's name and each button's value carry the item's key after the field's token (`f0~` and `0~` followed by 24 hexadecimal digits of a hash of the key's text, ENGINE-430), the same item giving the same key whatever its position, and a field outside the list carries none and is named by its structural id (ENGINE-465).
 
 *Precedent: React's `key`; LiveView's stream DOM ids; Aioros's own repeated-view tokens (`{slot}-{item}.{id}`, GENERATOR-46).*
 

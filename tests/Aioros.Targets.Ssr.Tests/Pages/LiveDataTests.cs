@@ -119,6 +119,25 @@ public sealed class LiveDataTests
         Assert.Empty(runs);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-471")]
+    public async Task AStreamNamingAViewSeveralTimesReadsItOnceAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var runs = new ConcurrentQueue<string>();
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Live(runs));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var events = await OpenAsync(app, "/_live?as=Ada&keys=sales&page=%2Flive" + string.Concat(Enumerable.Repeat(SalesView, 5)), token, Contract);
+
+        versions.Invalidate("sales");
+        var data = await events.NextAsync();
+        var keys = await events.NextAsync();
+
+        Assert.Equal("data", data.Type);
+        Assert.Equal(("keys", "sales"), keys);
+        Assert.Equal(["sales for Ada, in its own scope"], runs);
+    }
+
     private static PageDefinition Live(ConcurrentQueue<string> runs)
     {
         var count = 0;

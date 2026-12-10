@@ -62,7 +62,7 @@ public static class DesktopHost
         var time = app.Services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
         var frames = RendererMode.FramesDirectory();
         var rendered = new RendererApp(new XamlSources(app.Assembly, app.ProjectDirectory), app.Services, [.. app.Pages], app.NotFound, app.Error, app.ProjectDirectory, frames);
-        var channel = await RendererMode.StartAsync(rendered, new DisplayClock(time), token, port, Console.Out, work => Dispatcher.UIThread.InvokeAsync(work), app.Stopping);
+        var channel = await RendererMode.StartAsync(rendered, new DisplayClock(time), token, port, Console.Out, work => Dispatcher.UIThread.InvokeAsync(work), app.Stopping, time);
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
             RendererLifetime.ShutDownWhenIdle(channel, work => Dispatcher.UIThread.Post(work), () => lifetime.Shutdown());

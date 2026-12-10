@@ -51,8 +51,21 @@ public static class McpServe
         await McpServers.RunAsync(provider, input, output, cancellationToken);
     }
 
-    private static async Task<HubOpening> OpenAsync(McpHost host, CancellationToken cancellationToken) =>
-        await HubFile.ReadAsync(host.App.Folder, cancellationToken) is { } hub ? await HubSession.OpenAsync(hub, host.Name, host.User, host.Hub, cancellationToken) : HubOpening.None;
+    private static async Task<HubOpening> OpenAsync(McpHost host, CancellationToken cancellationToken)
+    {
+        if (await HubFile.ReadAsync(host.App.Folder, cancellationToken) is not { } hub)
+        {
+            return HubOpening.None;
+        }
+
+        if (!hub.OnLoopback)
+        {
+            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: {HubFile.Path} names {hub.Endpoint}, which is not a loopback address; it is not bridged.");
+            return HubOpening.None;
+        }
+
+        return await HubSession.OpenAsync(hub, host.Name, host.User, host.Hub, cancellationToken);
+    }
 
     /// <summary>
     /// Runs the command that starts a hub in the app's folder and opens a session once the hub's file names a hub that

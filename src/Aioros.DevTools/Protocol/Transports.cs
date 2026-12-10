@@ -142,17 +142,15 @@ internal sealed class PipeTransport(Stream input, Stream output) : IDevToolsTran
         await output.FlushAsync(cancellationToken);
     }
 
-    public Task CloseOutputAsync()
+    public async Task CloseOutputAsync()
     {
         try
         {
-            output.Dispose();
+            await output.DisposeAsync();
         }
         catch (IOException)
         {
         }
-
-        return Task.CompletedTask;
     }
 
     public async ValueTask DisposeAsync()

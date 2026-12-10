@@ -103,16 +103,20 @@ internal sealed class TargetEndpoints : IAsyncDisposable
                     return;
                 }
 
-                var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
-                await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"), _stop.Token);
+                await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {Accept(key)}\r\n\r\n"), _stop.Token);
                 var socket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = TimeSpan.Zero });
-                await new AttachedTarget(_browser, socket, session, _stop.Token).RunAsync();
+                await using var attached = new AttachedTarget(_browser, socket, session, _stop.Token);
+                await attached.RunAsync();
             }
             catch (Exception failure) when (failure is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
             {
             }
         }
     }
+
+#pragma warning disable CA5350, S4790
+    private static string Accept(string key) => Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+#pragma warning restore CA5350, S4790
 
     private async Task<(string Status, string Key, string? Session)> HandshakeAsync(NetworkStream stream)
     {

@@ -12,11 +12,9 @@ namespace Aioros.DevTools.Attaching;
 /// <see cref="AttachRules"/> allows them, go to the target's own session, and the answers and events of that session come
 /// back without it, as the target's own socket would send them. It ends when either side closes.
 /// </summary>
-internal sealed class AttachedTarget : IRelay
+internal sealed class AttachedTarget : IRelay, IAsyncDisposable
 {
     private readonly DevToolsConnection _browser;
-
-    private readonly WebSocket _socket;
 
     private readonly SocketTransport _client;
 
@@ -27,7 +25,6 @@ internal sealed class AttachedTarget : IRelay
     public AttachedTarget(DevToolsConnection browser, WebSocket socket, string session, CancellationToken stop)
     {
         _browser = browser;
-        _socket = socket;
         _client = new SocketTransport(socket);
         _reading = CancellationTokenSource.CreateLinkedTokenSource(stop);
         Session = session;
@@ -54,9 +51,12 @@ internal sealed class AttachedTarget : IRelay
         catch (DevToolsException)
         {
         }
+    }
 
+    public async ValueTask DisposeAsync()
+    {
         _reading.Dispose();
-        _socket.Dispose();
+        await _client.DisposeAsync();
     }
 
     public void Answer(int id, ReadOnlySpan<byte> message) => Queue(Messages.Rewrite(message, id, null));

@@ -203,7 +203,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         var failure = app.Sources.Reload(source, xaml, laidOut: false);
         if (failure is null)
         {
-            var shows = XamlSources.Restyles(xaml) ? null : source;
+            var shows = XamlSources.Restyles(xaml) || app.Sources.IsLibrary(source) ? null : source;
             var views = _views.Values.ToList();
             failure = Remount(views, shows, xaml);
             if (failure is not null)

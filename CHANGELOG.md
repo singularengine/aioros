@@ -16,6 +16,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - `DevToolsTarget.Endpoint` is the tool's endpoint for the target, `ws://127.0.0.1:<port>/devtools/page/<id>?token=<token>`, instead of Chromium's own page endpoint; `DevToolsPage.ConnectAsync` opens it as before, and an endpoint without its token fails with the new code `token-refused`. `DevToolsBrowser.Endpoint` is removed, since the browser has no DevTools port.
 
+### Added
+
+- A design tool pushes a `UserControl` that lives in a class library the app references (`xaml_push`, `xaml_patch`, `xaml_commit`, `xaml_revert` and `POST /_aioros/design/xaml`), named by its path from the app's folder (`../Library/Panel.axaml`), instead of being refused with `outside-project`. The referenced projects are read from the app's project file and theirs, transitively; every instance of the control on every page, web and native, shows the pushed text, its code-behind keeps working with the new named elements, an error answers its line and column in the control's text, and `xaml_commit` writes the library's file. A path outside the app that no referenced project holds is still refused with `outside-project`, and a library file that is not a control (a dictionary, a style) with `not-live-yet` ([#153](https://github.com/singularengine/aioros/issues/153)).
+
 ## [0.1.0-preview.9] - 2026-12-10
 
 ### Changed

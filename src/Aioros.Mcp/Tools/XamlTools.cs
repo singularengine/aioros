@@ -32,7 +32,7 @@ public sealed class XamlTools(McpApp app, Designer designer)
     {
         ArgumentNullException.ThrowIfNull(edits);
         source = Sources.Normalize(source);
-        var (file, refusal) = designer.Locate(source);
+        var (file, refusal) = await designer.LocateAsync(source, cancellationToken);
         if (refusal is not null)
         {
             return refusal;
@@ -63,13 +63,13 @@ public sealed class XamlTools(McpApp app, Designer designer)
     }
 
     [McpServerTool(Name = "xaml_get", ReadOnly = true, OpenWorld = false)]
-    [Description("Reads a source: its file on disk, its draft, the version shown, the draft's error, and its kind (page, layout, view, app or other).")]
+    [Description("Reads a source: its file on disk, its draft, the version shown, the draft's error, and its kind (page, layout, view, app, component or other).")]
     public async Task<CallToolResult> GetAsync([Description("The source, relative to the app's folder")] string source, CancellationToken cancellationToken = default)
     {
         source = Sources.Normalize(source);
-        if (Sources.PathOf(app, source) is not { } file)
+        if (await Sources.FileOfAsync(app, source, cancellationToken) is not { } file)
         {
-            return Answers.Refused("outside-project", $"'{source}' is outside the app's folder.");
+            return Answers.Refused("outside-project", $"'{source}' is outside the app's folder and the projects it references.");
         }
 
         var draft = designer.Drafts.Of(source);
@@ -93,7 +93,7 @@ public sealed class XamlTools(McpApp app, Designer designer)
     public async Task<CallToolResult> CommitAsync([Description("The source, relative to the app's folder")] string source, CancellationToken cancellationToken = default)
     {
         source = Sources.Normalize(source);
-        var (file, refusal) = designer.Locate(source);
+        var (file, refusal) = await designer.LocateAsync(source, cancellationToken);
         if (refusal is not null)
         {
             return refusal;

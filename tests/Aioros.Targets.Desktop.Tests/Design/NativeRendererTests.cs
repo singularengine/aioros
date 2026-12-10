@@ -189,7 +189,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "RENDERER-32")]
+    [Trait("AC", "RENDERER-35")]
     public async Task APushBuildsThePushedPageOnceInTheViewThatShowsItAsync()
     {
         const string Source = "Pages/a/Page.axaml";

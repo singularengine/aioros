@@ -198,19 +198,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
         AvaloniaRuntimeXamlLoader.Load(
             new RuntimeXamlLoaderDocument(new Uri($"avares://{type.Assembly.GetName().Name}/{Resource(source)}"), control, ForRuntime(xaml)) { Document = File(source) },
             new RuntimeXamlLoaderConfiguration { LocalAssembly = type.Assembly, CreateSourceInfo = true });
-        if (NameScope.GetNameScope(control) is not { } names)
-        {
-            return;
-        }
-
-        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                     .Where(static field => field.IsDefined(typeof(System.CodeDom.Compiler.GeneratedCodeAttribute), inherit: false)))
-        {
-            if (names.Find(field.Name) is { } element && field.FieldType.IsInstanceOfType(element))
-            {
-                field.SetValue(control, element);
-            }
-        }
+        NamedElements.Refresh(control);
     }
 
     /// <summary>The control's file inside its project, as the project's build names its XAML resource: from the folder holding the nearest project file.</summary>

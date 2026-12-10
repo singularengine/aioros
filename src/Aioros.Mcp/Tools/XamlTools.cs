@@ -67,7 +67,7 @@ public sealed class XamlTools(McpApp app, Designer designer)
     public async Task<CallToolResult> GetAsync([Description("The source, relative to the app's folder")] string source, CancellationToken cancellationToken = default)
     {
         source = Sources.Normalize(source);
-        if (await Sources.PathOfAsync(app, source, cancellationToken) is not { } file)
+        if (await Sources.FileOfAsync(app, source, cancellationToken) is not { } file)
         {
             return Answers.Refused("outside-project", $"'{source}' is outside the app's folder and the projects it references.");
         }

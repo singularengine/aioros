@@ -20,7 +20,7 @@ public sealed class Designer(McpApp app, AppClient client, DraftBook drafts, Pre
     /// <summary>The source's file and text, or the refusal: <c>outside-project</c>, or <c>unknown-source</c> for a file that is not XAML.</summary>
     public async Task<(string? File, CallToolResult? Refusal)> LocateAsync(string source, CancellationToken cancellationToken)
     {
-        if (await Sources.PathOfAsync(app, source, cancellationToken) is not { } file)
+        if (await Sources.FileOfAsync(app, source, cancellationToken) is not { } file)
         {
             return (null, Answers.Refused("outside-project", $"'{source}' is outside the app's folder {app.Root} and the projects it references."));
         }

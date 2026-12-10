@@ -23,13 +23,13 @@ public sealed class DesignFeed(Func<ValueTask<AvaloniaPageEngine>> engine, IEven
     {
         ArgumentNullException.ThrowIfNull(xaml);
         source = ProjectSources.Normalize(source);
-        return await RefusalAsync(source, xaml, cancellationToken) is { } refused ? refused : await ReloadAsync(source, xaml, cancellationToken);
+        return await RefusalAsync(source, xaml) is { } refused ? refused : await ReloadAsync(source, xaml, cancellationToken);
     }
 
     public async ValueTask<DesignShown> RevertAsync(string source, CancellationToken cancellationToken)
     {
         source = ProjectSources.Normalize(source);
-        if ((ProjectSources.PathOf(projectDirectory, source) ?? await LibraryPathAsync(source, cancellationToken)) is not { } path)
+        if ((ProjectSources.PathOf(projectDirectory, source) ?? await LibraryPathAsync(source)) is not { } path)
         {
             return new DesignShown(DesignRefusal.OutsideProject);
         }
@@ -40,21 +40,21 @@ public sealed class DesignFeed(Func<ValueTask<AvaloniaPageEngine>> engine, IEven
         }
 
         var xaml = await File.ReadAllTextAsync(path, cancellationToken);
-        return await RefusalAsync(source, xaml, cancellationToken) is { } refused ? refused : await ReloadAsync(source, xaml, cancellationToken);
+        return await RefusalAsync(source, xaml) is { } refused ? refused : await ReloadAsync(source, xaml, cancellationToken);
     }
 
     public async ValueTask<DesignError?> ParseAsync(string xaml, CancellationToken cancellationToken) =>
         await (await engine()).ParseAsync(xaml, cancellationToken) is { } failure ? new DesignError(failure.Message, failure.Line, failure.Column) : null;
 
-    private async ValueTask<DesignShown?> RefusalAsync(string source, string xaml, CancellationToken cancellationToken) =>
+    private async ValueTask<DesignShown?> RefusalAsync(string source, string xaml) =>
         ProjectSources.PathOf(projectDirectory, source) is not null
             ? source != Application && !live.Contains(source) ? new DesignShown(DesignRefusal.NotLive) : null
-            : await LibraryPathAsync(source, cancellationToken) is null ? new DesignShown(DesignRefusal.OutsideProject)
+            : await LibraryPathAsync(source) is null ? new DesignShown(DesignRefusal.OutsideProject)
             : !DeclaresControl(xaml) ? new DesignShown(DesignRefusal.NotLive)
             : null;
 
     /// <summary>The file of a source in the folder of a project the app references, directly or not; none for any other source.</summary>
-    private async ValueTask<string?> LibraryPathAsync(string source, CancellationToken cancellationToken)
+    private async ValueTask<string?> LibraryPathAsync(string source)
     {
         var projects = await (_references ??= ReferencedProjects.ReadAsync(projectDirectory, CancellationToken.None));
         return ReferencedProjects.Find(projects, projectDirectory, source) is { } library ? Path.Combine(library.Project.Directory, library.Resource) : null;

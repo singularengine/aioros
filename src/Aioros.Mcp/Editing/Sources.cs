@@ -22,7 +22,7 @@ public static class Sources
     }
 
     /// <summary>The source's file, in the app's folder or in the folder of a project the app references (a library control); none for any other source.</summary>
-    public static async Task<string?> PathOfAsync(McpApp app, string source, CancellationToken cancellationToken)
+    public static async Task<string?> FileOfAsync(McpApp app, string source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
         if (PathOf(app, source) is { } file)

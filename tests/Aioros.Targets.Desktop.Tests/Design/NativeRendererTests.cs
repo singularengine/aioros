@@ -379,18 +379,27 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             }
 
             var shown = RendererHarness.Texts(renderer.WindowOf("one")!);
-            Application.Current.Styles.Remove(shell);
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
-            return (built, Shown: shown);
+            return (built, Shown: shown, Shell: shell);
         });
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
+        try
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
 
-        Assert.Equal(["text 3"], replaced.Shown);
-        Assert.NotEmpty(replaced.built);
-        Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
+            Assert.Equal(["text 3"], replaced.Shown);
+            Assert.NotEmpty(replaced.built);
+            Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
+        }
+        finally
+        {
+            await fixture.OnUiAsync(() =>
+            {
+                return Task.FromResult(Application.Current!.Styles.Remove(replaced.Shell));
+            });
+        }
     }
 
     private static string Boxed(string text) => RendererHarness.Head + "><Viewbox><TextBlock Text=\"" + text + "\" /></Viewbox></UserControl>";

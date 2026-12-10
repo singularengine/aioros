@@ -270,7 +270,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         });
 
         Assert.Equal(RendererAnswer.Ok, result.shown);
-        Assert.Equal(FrameRead.Whole, result.read);
+        Assert.Equal(FrameRead.Read, result.read);
         Assert.NotNull(result.window);
         Assert.Contains(result.ring, static channel => channel != 255);
         Assert.Equal(result.window, result.ring);

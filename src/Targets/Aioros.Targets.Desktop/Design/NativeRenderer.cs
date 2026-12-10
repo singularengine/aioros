@@ -75,7 +75,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         _views = _views.SetItem(request.Id, view);
         window.Show();
         await navigator.TryNavigateAsync(request.Path);
-        await WakeAsync(request.Id);
+        await ShownAsync(view);
         return RendererAnswer.Ok;
     }
 
@@ -111,7 +111,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         }
 
         await found.Navigator.TryNavigateAsync(path);
-        await WakeAsync(view);
+        await ShownAsync(found);
         return RendererAnswer.Ok;
     }
 
@@ -140,7 +140,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
             return RendererAnswer.Refuse("invalid-input", $"'{input.Kind}' is not an input a view takes, or misses its key or text.");
         }
 
-        await WakeAsync(view);
+        await ShownAsync(found);
         return RendererAnswer.Ok;
     }
 
@@ -164,7 +164,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
             view.Navigator.Reload(restyles ? null : source);
         }
 
-        await Task.WhenAll(views.Select(view => WakeAsync(view.Id)));
+        await Task.WhenAll(views.Select(ShownAsync));
         return RendererAnswer.Ok;
     }
 
@@ -179,6 +179,8 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
     }
 
     public byte[]? Capture(string view) => _views.GetValueOrDefault(view)?.Capture();
+
+    private Task ShownAsync(NativeView view) => view.ShownAsync(clock, Raise, CancellationToken.None);
 
     private void Raise(FrameWritten frame) => FrameWritten?.Invoke(this, frame);
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Aioros.Pages;
 using Aioros.Runtime.Design;
@@ -10,6 +11,7 @@ using Aioros.Targets.Desktop.Tests.Navigation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 
@@ -236,6 +238,42 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         Assert.Equal(0, result.overlays);
         Assert.Equal(RendererAnswer.Ok, result.again);
         Assert.Equal(["again"], result.Again);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-34")]
+    public async Task AViewsFrameIsTheFrameItsWindowsCompositorRenderedAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var shown = await renderer.ShowAsync(Source, RendererHarness.Head + " Background=\"White\"><TextBlock Text=\"pushed\" Foreground=\"Black\" /></UserControl>");
+            var (read, frame) = Latest(renderer, "one");
+            using var reader = FrameRingReader.Open(renderer.RingOf("one")!);
+            var ring = new byte[frame.Length];
+            reader.Read(ring, out _);
+            using var rendered = renderer.WindowOf("one")!.GetLastRenderedFrame();
+            byte[]? window = null;
+            if (rendered is not null)
+            {
+                using var locked = rendered.Lock();
+                window = new byte[locked.RowBytes * locked.Size.Height];
+                Marshal.Copy(locked.Address, window, 0, window.Length);
+            }
+
+            return (shown, read, ring, window);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.shown);
+        Assert.Equal(FrameRead.Whole, result.read);
+        Assert.NotNull(result.window);
+        Assert.Contains(result.ring, static channel => channel != 255);
+        Assert.Equal(result.window, result.ring);
     }
 
     [Fact]

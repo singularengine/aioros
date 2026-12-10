@@ -38,7 +38,7 @@ public static class DesktopHost
             .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = renderer is null ? OpenAsync(app, args, instance) : RenderAsync(app, renderer)));
         if (headless)
         {
-            builder = AvaloniaHeadlessPlatformExtensions.UseHeadless(builder.UseSkia().UseHarfBuzz(), new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+            builder = AvaloniaHeadlessPlatformExtensions.UseHeadless(builder.UseSkia().UseHarfBuzz(), HeadlessOptions(renderer is not null));
         }
         else
         {
@@ -50,6 +50,9 @@ public static class DesktopHost
         }
         return builder.StartWithClassicDesktopLifetime(args, renderer is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown);
     }
+
+    /// <summary>The headless platform of an app started headless: drawn with Skia, its render timer at sixty frames a second, or at one for a design tool's renderer, whose views tick it each time they draw.</summary>
+    public static AvaloniaHeadlessPlatformOptions HeadlessOptions(bool renderer) => new() { UseHeadlessDrawing = false };
 
     /// <summary>
     /// Runs the app as a design tool's renderer: no window of its own, only the views the tool opens through its channel,

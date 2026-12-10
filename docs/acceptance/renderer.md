@@ -88,6 +88,18 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** the tool shows a text that parses but holds a control that throws while it is measured
 - **Then** the answer is that control's error, no fault overlay is added, and the view shows the last text that loaded again, as a text that does not parse leaves it ([#154](https://github.com/singularengine/aioros/issues/154)).
 
+### RENDERER-34: A view's frame is the frame its window's compositor rendered
+
+- **Given** a view open on a page
+- **When** the tool shows a new text for its source and the push answers
+- **Then** the latest frame in the view's ring holds the same pixels as the frame the view's window last rendered, because the view draws each frame by ticking the window's compositor once, instead of rendering the window again into a bitmap of its own ([#154](https://github.com/singularengine/aioros/issues/154)).
+
+### RENDERER-35: The renderer's windows render only when a view draws
+
+- **Given** an app started headless
+- **When** it starts as a design tool's renderer, then as a headless app of its own
+- **Then** the renderer's headless platform ticks its own render timer once a second, so a window is rendered when its view draws a frame and not again on a timer of its own; the headless app keeps sixty frames a second ([#154](https://github.com/singularengine/aioros/issues/154)).
+
 ### RENDERER-20: Opening and pushing answer on a page that never settles
 
 - **Given** a page that changes on every frame, as a running animation does

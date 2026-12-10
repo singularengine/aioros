@@ -65,7 +65,9 @@ internal sealed class LiveData
 
         var (page, values) = matched;
 
-        var views = Parameters(query, "view").Select(view => Named(page, view)).Where(static view => view.View >= 0).ToImmutableArray();
+        var views = Parameters(query, "view").Select(view => Named(page, view)).Where(static view => view.View >= 0)
+            .GroupBy(static view => view.View, static (view, named) => (view, named.SelectMany(static each => each.Keys).Distinct(StringComparer.Ordinal).ToImmutableArray()))
+            .ToImmutableArray();
         return views.IsEmpty ? null : new LiveData(http, page, Request(http, path, values.All, split < 0 ? string.Empty : target[split..]), views, limit);
     }
 

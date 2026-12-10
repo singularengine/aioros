@@ -1165,6 +1165,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** `sales` is invalidated
 - **Then** no loader runs and each stream sends only its `keys` event.
 
+### SSR-471: A stream naming a view several times reads it once
+
+- **Given** the stream of SSR-468 naming the same view five times (`view={key}:sales` repeated in its query)
+- **When** `sales` is invalidated
+- **Then** the view's loader runs once and the stream sends one `data` event for it, then the `keys` event, so a stream cannot make the server read a view more often than the page has it.
+
+*Precedent: Phoenix LiveView keys a connection's subscriptions by topic, so subscribing twice delivers once; ASP.NET Core's query limits bound the stream's request, not the work each name asks for.*
+
 ## Upload
 
 ### SSR-139: Pages with uploads post as multipart

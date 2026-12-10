@@ -3,7 +3,7 @@ namespace Aioros.DevTools;
 /// <summary>
 /// A DevTools failure, with its <see cref="Code"/>: <c>browser-unavailable</c> (no Chromium was found or it did not start),
 /// <c>browser-gone</c> (the browser's connection closed), <c>target-gone</c> (the page closed or its session detached) or
-/// <c>protocol-error</c> (Chromium refused the command).
+/// <c>protocol-error</c> (Chromium refused the command) or <c>token-refused</c> (a target's endpoint was opened without the tool's token).
 /// </summary>
 public sealed class DevToolsException : Exception
 {
@@ -14,6 +14,8 @@ public sealed class DevToolsException : Exception
     public const string TargetGone = "target-gone";
 
     public const string ProtocolError = "protocol-error";
+
+    public const string TokenRefused = "token-refused";
 
     public DevToolsException()
         : this(ProtocolError, "The DevTools protocol failed.")

@@ -1,6 +1,7 @@
 using Aioros.Runtime.Design;
 using Aioros.Targets.Desktop.Design;
 using Aioros.Targets.Desktop.Tests.Navigation;
+using Avalonia.VisualTree;
 
 namespace Aioros.Targets.Desktop.Tests.Design;
 
@@ -32,7 +33,8 @@ public sealed class RendererLibraryTests(DesktopFixture fixture)
             var afterShow = renderer.Views.Order(StringComparer.Ordinal).Select(view => RendererHarness.Texts(renderer.WindowOf(view)!)).ToList();
             var broken = await renderer.ShowAsync(Source, Control("panel broken").Replace(" />\n</UserControl>", ">\n", StringComparison.Ordinal));
             var afterBroken = RendererHarness.Texts(renderer.WindowOf("one")!);
-            return (shown, afterShow, broken, afterBroken);
+            var panels = renderer.WindowOf("one")!.GetVisualDescendants().OfType<Aioros.Markup.Library.Panel>().Select(static panel => panel.Named?.Text).ToList();
+            return (shown, afterShow, broken, afterBroken, panels);
         });
 
         Assert.Equal(RendererAnswer.Ok, result.shown);
@@ -42,5 +44,6 @@ public sealed class RendererLibraryTests(DesktopFixture fixture)
         Assert.NotNull(result.broken.Message);
         Assert.Equal((4, 1), (result.broken.Line, result.broken.Column));
         Assert.Equal(["panel pushed", "panel pushed"], result.afterBroken);
+        Assert.Equal(["panel pushed", "panel pushed"], result.panels);
     }
 }

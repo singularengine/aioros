@@ -3,6 +3,8 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 
 namespace Aioros.Avalonia.Hosting;
@@ -17,6 +19,10 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
 
     private ImmutableDictionary<string, string> _overrides = ImmutableDictionary<string, string>.Empty.WithComparers(StringComparer.Ordinal);
     private ImmutableDictionary<string, Control> _prepared = ImmutableDictionary<string, Control>.Empty.WithComparers(StringComparer.Ordinal);
+    private ImmutableDictionary<Type, PushedControl> _controls = ImmutableDictionary<Type, PushedControl>.Empty;
+    private int _watching;
+
+    private static readonly AttachedProperty<PushedControl?> ShownProperty = AvaloniaProperty.RegisterAttached<XamlSources, Control, PushedControl?>("Shown");
 
     public Assembly Assembly { get; } = assembly;
 
@@ -24,12 +30,12 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     {
         if (ImmutableInterlocked.TryRemove(ref _prepared, source, out var prepared))
         {
-            return prepared;
+            return Pushed(prepared);
         }
 
-        return _overrides.TryGetValue(source, out var xaml)
+        return Pushed(_overrides.TryGetValue(source, out var xaml)
             ? Parse(xaml, source)
-            : (Control)AvaloniaXamlLoader.Load(Address(source));
+            : (Control)AvaloniaXamlLoader.Load(Address(source)));
     }
 
     /// <summary>
@@ -75,6 +81,11 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     /// </summary>
     public XamlError? Reload(string source, string xaml)
     {
+        if (IsLibrary(source))
+        {
+            return ReloadControl(source, xaml);
+        }
+
         object parsed;
         try
         {
@@ -133,4 +144,119 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
             ImmutableInterlocked.AddOrUpdate(ref _prepared, source, prepared, (_, _) => prepared);
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="source"/> lies outside the app's folder, in a project the app references: its text is a
+    /// control's (<c>x:Class</c>), shown in every instance of that control rather than loaded as a page.
+    /// </summary>
+    public bool IsLibrary(string source) => projectDirectory is not null && Runtime.Design.ProjectSources.PathOf(projectDirectory, source) is null;
+
+    /// <summary>
+    /// Loads a library control's edited text: a fresh instance of its class is populated with it and laid out, so a failure
+    /// leaves the last valid text in place; then each instance a page shows from now on is populated with it, as HotAvalonia
+    /// populates a changed control's live instances, and those already shown take it when they are loaded again.
+    /// </summary>
+    private XamlError? ReloadControl(string source, string xaml)
+    {
+        Type type;
+        try
+        {
+            type = ClassOf(xaml);
+            var control = (Control)Activator.CreateInstance(type)!;
+            PopulateControl(source, xaml, control);
+            LaidOut(control);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return XamlErrors.Of(error, xaml);
+        }
+
+        ImmutableInterlocked.AddOrUpdate(ref _overrides, source, xaml, (_, _) => xaml);
+        var pushed = new PushedControl(source, xaml);
+        ImmutableInterlocked.AddOrUpdate(ref _controls, type, pushed, (_, _) => pushed);
+        if (Interlocked.Exchange(ref _watching, 1) == 0)
+        {
+            Control.LoadedEvent.AddClassHandler<Control>((control, _) => Show(control), RoutingStrategies.Direct);
+        }
+
+        return null;
+    }
+
+    private Type ClassOf(string xaml)
+    {
+        var name = System.Xml.Linq.XDocument.Parse(xaml).Root?.Attribute(System.Xml.Linq.XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value
+            ?? throw new XamlLoadException("The control's root declares no x:Class.");
+        return Namespaces.TypeOf(name) is { } type && typeof(Control).IsAssignableFrom(type)
+            ? type
+            : throw new XamlLoadException($"Unable to resolve the control class {name}.");
+    }
+
+    /// <summary>Populates <paramref name="control"/> with its class's edited text, in its library's assembly, and points the fields its build named (<c>x:Name</c>) at the new elements.</summary>
+    private void PopulateControl(string source, string xaml, Control control)
+    {
+        var type = control.GetType();
+        AvaloniaRuntimeXamlLoader.Load(
+            new RuntimeXamlLoaderDocument(new Uri($"avares://{type.Assembly.GetName().Name}/{Resource(source)}"), control, ForRuntime(xaml)) { Document = File(source) },
+            new RuntimeXamlLoaderConfiguration { LocalAssembly = type.Assembly, CreateSourceInfo = true });
+        if (NameScope.GetNameScope(control) is not { } names)
+        {
+            return;
+        }
+
+        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                     .Where(static field => field.IsDefined(typeof(System.CodeDom.Compiler.GeneratedCodeAttribute), inherit: false)))
+        {
+            if (names.Find(field.Name) is { } element && field.FieldType.IsInstanceOfType(element))
+            {
+                field.SetValue(control, element);
+            }
+        }
+    }
+
+    /// <summary>The control's file inside its project, as the project's build names its XAML resource: from the folder holding the nearest project file.</summary>
+    private string Resource(string source)
+    {
+        var file = File(source)!;
+        for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.csproj").Any())
+            {
+                return Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/');
+            }
+        }
+
+        return Path.GetFileName(file);
+    }
+
+    /// <summary>Populates every instance of a pushed library control in <paramref name="root"/> with its edited text.</summary>
+    private Control Pushed(Control root)
+    {
+        if (!_controls.IsEmpty)
+        {
+            foreach (var control in root.GetSelfAndLogicalDescendants().OfType<Control>().ToList())
+            {
+                Show(control);
+            }
+        }
+
+        return root;
+    }
+
+    private void Show(Control control)
+    {
+        if (!_controls.TryGetValue(control.GetType(), out var pushed) || ReferenceEquals(control.GetValue(ShownProperty), pushed))
+        {
+            return;
+        }
+
+        control.SetValue(ShownProperty, pushed);
+        PopulateControl(pushed.Source, pushed.Xaml, control);
+        foreach (var inner in control.GetLogicalDescendants().OfType<Control>().ToList())
+        {
+            Show(inner);
+        }
+    }
 }
+
+/// <summary>A library control's edited text, and the source it was pushed as.</summary>
+internal sealed record PushedControl(string Source, string Xaml);

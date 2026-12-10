@@ -204,11 +204,11 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
             return new RendererAnswer(Message: failure.Message, Line: failure.Line, Column: failure.Column);
         }
 
-        var restyles = XamlSources.Restyles(xaml);
+        var whole = XamlSources.Restyles(xaml) || app.Sources.IsLibrary(source);
         var views = _views.Values.ToList();
         foreach (var view in views)
         {
-            view.Navigator.Reload(restyles ? null : source);
+            view.Navigator.Reload(whole ? null : source);
         }
 
         await Task.WhenAll(views.Select(ShownAsync));

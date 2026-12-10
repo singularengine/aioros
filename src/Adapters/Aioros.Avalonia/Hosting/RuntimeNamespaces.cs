@@ -28,6 +28,15 @@ internal sealed partial class RuntimeNamespaces(Assembly app)
         });
     }
 
+    /// <summary>The type named <paramref name="fullName"/> in the app's assembly or one it references, as an <c>x:Class</c> names it.</summary>
+    public Type? TypeOf(string fullName)
+    {
+        var dot = fullName.LastIndexOf('.');
+        return dot > 0 && Owners.TryGetValue(fullName[..dot], out var candidates)
+            ? candidates.Select(assembly => assembly.GetType(fullName)).FirstOrDefault(static type => type is not null)
+            : null;
+    }
+
     private Assembly? Owner(string ns, IReadOnlySet<string> types)
     {
         if (!Owners.TryGetValue(ns, out var candidates))

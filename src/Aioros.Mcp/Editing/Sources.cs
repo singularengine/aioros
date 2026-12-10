@@ -21,13 +21,27 @@ public static class Sources
         return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path : null;
     }
 
-    /// <summary>What the source is to the app: <c>page</c>, <c>layout</c>, <c>view</c>, <c>app</c> or <c>other</c>.</summary>
+    /// <summary>The source's file, in the app's folder or in the folder of a project the app references (a library control); none for any other source.</summary>
+    public static async Task<string?> PathOfAsync(McpApp app, string source, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (PathOf(app, source) is { } file)
+        {
+            return file;
+        }
+
+        var projects = await Aioros.Runtime.Design.ReferencedProjects.ReadAsync(app.Root, cancellationToken);
+        return Aioros.Runtime.Design.ReferencedProjects.Find(projects, app.Root, source) is { } library ? Path.Combine(library.Project.Directory, library.Resource) : null;
+    }
+
+    /// <summary>What the source is to the app: <c>page</c>, <c>layout</c>, <c>view</c>, <c>app</c>, <c>component</c> (a library control, outside the app's folder) or <c>other</c>.</summary>
     public static string KindOf(string source)
     {
         var name = Path.GetFileName(source);
         var paged = source.StartsWith(FileRoutes.PagesFolder + "/", StringComparison.Ordinal);
         return name switch
         {
+            _ when source.StartsWith("../", StringComparison.Ordinal) && source.EndsWith(".axaml", StringComparison.Ordinal) => "component",
             "App.axaml" when !source.Contains('/', StringComparison.Ordinal) => "app",
             FileRoutes.PageFile or FileRoutes.NotFoundFile or FileRoutes.ErrorFile or FileRoutes.NativeOnlyFile when paged => "page",
             FileRoutes.LayoutFile when paged => "layout",

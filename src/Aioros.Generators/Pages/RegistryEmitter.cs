@@ -100,7 +100,8 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             initializers.Add("Access = [" + string.Join(", ", access) + "]");
         }
 
-        if (page.Loader is not null)
+        var fallback = Contracts?.Fallback(route.Source);
+        if (page.Loader is not null && fallback is null)
         {
             initializers.Add("Loader = " + Loader(route.Source, page.Type, page.Loader));
         }
@@ -115,7 +116,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         initializers.Add("DataContract = \"" + Contract(layouts.Select(layout => layout.Model.Loader).Append(page.Loader), views) + "\"");
         initializers.AddRange(ViewMembers(views));
 
-        return "new global::Aioros.Pages.PageDefinition(" + Literal(route.Route) + ", " + Literal(route.Source) + ", " + Factory(page.Type, page.Loader)
+        return "new global::Aioros.Pages.PageDefinition(" + Literal(route.Route) + ", " + Literal(route.Source) + ", " + (fallback ?? Factory(page.Type, page.Loader))
             + ", [" + layoutList + "], " + (page.Live ? "true" : "false") + ")"
             + (initializers.Count == 0 ? string.Empty : " { " + string.Join(", ", initializers) + " }");
     }

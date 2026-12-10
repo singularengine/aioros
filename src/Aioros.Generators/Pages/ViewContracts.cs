@@ -29,13 +29,29 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
     private readonly Dictionary<string, INamedTypeSymbol> _contracts = new(StringComparer.Ordinal);
     private readonly Dictionary<INamedTypeSymbol, (string Name, string Code)?> _mocks = new(SymbolEqualityComparer.Default);
     private readonly List<DataShape> _shapes = [];
+    private readonly HashSet<string> _unimplemented = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (JsonNode? Root, JsonNode? Error)> _parsed = new(StringComparer.Ordinal);
     private List<INamedTypeSymbol>? _types;
 
     /// <summary>The data shapes the mocks read, for <see cref="DataCodecs"/> to write their readers.</summary>
     public IEnumerable<DataShape> Shapes => _shapes;
 
-    public static ViewContracts Create(SourceProductionContext output, Compilation compilation, DataShapes shapes, bool design, IEnumerable<(string Path, string Text)> scenarios, string directory) =>
-        new(output, compilation, shapes, design, scenarios.GroupBy(file => PageRegistryGenerator.Relative(file.Path, directory), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal));
+    public const string DesignFile = ".Design.cs";
+
+    /// <summary>The app's view contracts, once every <c>[DesignData]</c> class declared outside a <c>*.Design.cs</c> file is refused (<c>AIOROS039</c>).</summary>
+    public static ViewContracts Create(SourceProductionContext output, Compilation compilation, DataShapes shapes, bool design, IEnumerable<(string Path, string Text)> scenarios, string directory)
+    {
+        var contracts = new ViewContracts(output, compilation, shapes, design, scenarios.GroupBy(file => PageRegistryGenerator.Relative(file.Path, directory), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal));
+        foreach (var fake in contracts.Types().Where(type => type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == FakeAttribute)))
+        {
+            foreach (var location in fake.Locations.Where(location => location.IsInSource && !location.SourceTree.FilePath.EndsWith(DesignFile, StringComparison.OrdinalIgnoreCase)))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.FakeOutsideDesignFile, location, fake.ToDisplayString(), location.SourceTree!.FilePath));
+            }
+        }
+
+        return contracts;
+    }
 
     public static bool Is(INamedTypeSymbol? type) =>
         type is { TypeKind: TypeKind.Interface } && type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == ContractAttribute);
@@ -54,6 +70,11 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
             return implementations[0];
         }
 
+        if (implementations.Count == 0)
+        {
+            _unimplemented.Add(source);
+        }
+
         output.ReportDiagnostic(implementations.Count == 0
             ? Diagnostic.Create(Diagnostics.NoContractImplementation, at, source, contract.ToDisplayString())
             : Diagnostic.Create(Diagnostics.SeveralContractImplementations, at, source, contract.ToDisplayString(), string.Join(", ", implementations.Select(type => type.ToDisplayString()).OrderBy(name => name, StringComparer.Ordinal))));
@@ -68,12 +89,30 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
             return;
         }
 
-        var file = System.IO.Path.ChangeExtension(source, null) + Suffix;
+        var file = ScenarioFile(source);
         var scenario = scenarios.TryGetValue(file, out var found) ? Scenario(found, contract) : null;
         if (scenario is null && !implemented)
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.NoDesignData, at, source, contract.ToDisplayString(), file));
         }
+    }
+
+    /// <summary>
+    /// The model of a contract page with no implementation in a design build: the mock of its <c>default</c> scenario's
+    /// <c>page</c> data, so the page runs before its view model exists; none outside design builds or without that data.
+    /// </summary>
+    public string? Fallback(string source)
+    {
+        if (!design || !_unimplemented.Contains(source) || !_contracts.TryGetValue(source, out var contract)
+            || !scenarios.TryGetValue(ScenarioFile(source), out var file)
+            || Parsed(file).Root?.Member("scenarios")?.Member(Default)?.Member("page") is not { Kind: JsonKind.Object } page
+            || Mock(contract) is not { } mock)
+        {
+            return null;
+        }
+
+        var json = file.Text.Substring(page.Offset, page.Length);
+        return "static _ => global::" + Namespace + ".DesignData.Read(@\"" + json.Replace("\"", "\"\"") + "\", global::" + Namespace + "." + mock + ".Read)";
     }
 
     /// <summary>The <c>Design</c> initializer of a page or layout bound to a contract, in design builds only.</summary>
@@ -108,6 +147,11 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
         code.Append("    public event global::System.EventHandler? CanExecuteChanged { add { } remove { } }\n\n");
         code.Append("    public bool CanExecute(object? parameter) => true;\n\n");
         code.Append("    public void Execute(object? parameter) { }\n}\n");
+        code.Append("\n/// <summary>Builds a mock from scenario data written into the build.</summary>\n");
+        code.Append("internal static class DesignData\n{\n");
+        code.Append("    public static object? Read(string json, global::System.Func<").Append(Element).Append(", object?> mock)\n    {\n");
+        code.Append("        using var document = global::System.Text.Json.JsonDocument.Parse(json);\n");
+        code.Append("        return mock(document.RootElement);\n    }\n}\n");
         foreach (var mock in mocks)
         {
             code.Append(mock.Code);
@@ -229,7 +273,7 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
 
     private JsonNode? Scenario((string Path, string Text) file, INamedTypeSymbol contract)
     {
-        var (root, error) = ScenarioJson.Parse(file.Text);
+        var (root, error) = Parsed(file);
         if (error is not null)
         {
             Report(file, error, "'" + System.IO.Path.GetFileName(file.Path) + "' is not valid JSON: " + error.Text);
@@ -343,11 +387,24 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
         output.ReportDiagnostic(Diagnostic.Create(Diagnostics.InvalidScenario, Location.Create(file.Path, new TextSpan(node.Offset, node.Length), new LinePositionSpan(start, start)), message));
     }
 
-    private IEnumerable<INamedTypeSymbol> Implementing(INamedTypeSymbol contract)
-    {
+    private IEnumerable<INamedTypeSymbol> Implementing(INamedTypeSymbol contract) =>
+        Types().Where(type => type.AllInterfaces.Contains(contract, SymbolEqualityComparer.Default));
+
+    private List<INamedTypeSymbol> Types() =>
         _types ??= [.. PageLoaders.Types(compilation.Assembly.GlobalNamespace).Where(type => type.TypeKind == TypeKind.Class && !type.IsAbstract && !type.IsStatic)];
-        return _types.Where(type => type.AllInterfaces.Contains(contract, SymbolEqualityComparer.Default));
+
+    private (JsonNode? Root, JsonNode? Error) Parsed((string Path, string Text) file)
+    {
+        if (!_parsed.TryGetValue(file.Path, out var parsed))
+        {
+            parsed = ScenarioJson.Parse(file.Text);
+            _parsed[file.Path] = parsed;
+        }
+
+        return parsed;
     }
+
+    private static string ScenarioFile(string source) => System.IO.Path.ChangeExtension(source, null) + Suffix;
 
     private static IEnumerable<ISymbol> Members(INamedTypeSymbol contract) =>
         new[] { contract }.Concat(contract.AllInterfaces).SelectMany(face => face.GetMembers()).Where(member => member.IsAbstract);

@@ -8,6 +8,9 @@
     <Content Remove="**/*.scenarios.json" />
     <None Remove="**/*.scenarios.json" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AiorosDesign)' != 'true'">
+    <Compile Remove="**/*.Design.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AiorosDesign)' == 'true'">
     <AdditionalFiles Include="**/*.scenarios.json" Exclude="$(BaseOutputPath)**;$(BaseIntermediateOutputPath)**" />
   </ItemGroup>

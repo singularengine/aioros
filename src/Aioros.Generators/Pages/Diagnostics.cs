@@ -179,4 +179,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor FakeOutsideDesignFile = new(
+        "AIOROS039",
+        "Design data lives in a design file",
+        "'{0}' is marked [DesignData] in '{1}'; move it to a file named *.Design.cs, which builds without AiorosDesign leave out, so no fake reaches a Release build",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
 }

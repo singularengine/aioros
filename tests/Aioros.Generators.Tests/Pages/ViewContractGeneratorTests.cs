@@ -55,7 +55,7 @@ public sealed class ViewContractGeneratorTests
         }
         """;
 
-    private const string FakePath = "/app/Models/InboxFake.Design.cs";
+    private const string FakePath = "Models/InboxFake.Design.cs";
 
     private const string Bound = """<StackPanel><TextBlock Text="{Binding Workspace}" /><TextBlock Text="{Binding Unread}" /></StackPanel>""";
 
@@ -341,7 +341,7 @@ public sealed class ViewContractGeneratorTests
         foreach (var design in new[] { "true", "false" })
         {
             var outside = new GeneratorHarness().Property("AiorosDesign", design)
-                .Source(Contract).Source(Implementation).Source(Fake, "/app/Models/InboxFake.cs")
+                .Source(Contract).Source(Implementation).Source(Fake, "Models/InboxFake.cs")
                 .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
                 .File("Pages/Page.scenarios.json", """{ "scenarios": { "default": { "page": {} } } }""")
                 .Run();

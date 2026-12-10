@@ -168,6 +168,14 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **When** `aioros mcp` starts
 - **Then** when `AIOROS_HUB` names a command that starts a hub, it runs that command in the folder and bridges once the hub's file names a hub that answers; without one, or when the started hub never answers before the command exits, it serves the tools itself.
 
+### MCP-47: A hub file naming an address off the loopback is not bridged
+
+- **Given** a `.aioros/hub.json` whose address is not a loopback address (`http://hub.example:4200`), and another whose address is `http://localhost:4200` but whose `mcp` path is an absolute address elsewhere (`http://hub.example/mcp`), each naming a hub that would answer
+- **When** `aioros mcp` starts in the folder
+- **Then** it sends nothing to either address, not even `session_open` with the file's token; it serves the tools itself, as when no hub answers (MCP-20); and it writes to standard error that the file names an address off the loopback, which it does not bridge. A file at `http://127.0.0.1:4200` is bridged as at `localhost`.
+
+*Precedent: MCP 2025-11-25, Streamable HTTP's security warning, which has local servers bind to localhost only; VS Code's workspace trust, under which a cloned folder's settings cannot send its tools elsewhere.*
+
 ### MCP-23: Guarded pages are checked and rendered as the design user
 
 - **Given** an app whose `/admin` page refuses a request without a signed-in user

@@ -12,8 +12,10 @@ namespace Aioros.Targets.Desktop.Design;
 
 /// <summary>
 /// The renderer's control channel: a loopback port a tool connects to with its token, sending one JSON command per line
-/// and receiving the answers and its views' frame announcements, never the frames themselves. When the tool disconnects,
-/// the views it opened are closed.
+/// and receiving the answers and its views' frame announcements, never the frames themselves. When a tool disconnects,
+/// the views it opened are closed; the channel is idle once the last admitted tool has, as an X server with
+/// <c>-terminate</c> exits when its last client leaves, and a tool can ask it to shut down, as the Language Server
+/// Protocol's <c>shutdown</c> request does.
 /// </summary>
 public sealed class RendererChannel : IAsyncDisposable
 {
@@ -45,19 +47,14 @@ public sealed class RendererChannel : IAsyncDisposable
     /// <summary>Raised once a disconnected tool's views are closed, with how many were.</summary>
     public event EventHandler<int>? Released;
 
-    public int Connections => 0;
+    /// <summary>The admitted tools still connected, read and written on the UI thread only.</summary>
+    public int Connections { get; private set; }
 
-    public event EventHandler? Idle
-    {
-        add { }
-        remove { }
-    }
+    /// <summary>Raised when the last admitted tool disconnects, before its <see cref="Released"/>.</summary>
+    public event EventHandler? Idle;
 
-    public event EventHandler? ShutdownRequested
-    {
-        add { }
-        remove { }
-    }
+    /// <summary>Raised once a tool's <c>shutdown</c> command is answered.</summary>
+    public event EventHandler? ShutdownRequested;
 
     public static Task<RendererChannel> StartAsync(NativeRenderer renderer, string token, int port, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
     {
@@ -125,12 +122,17 @@ public sealed class RendererChannel : IAsyncDisposable
             await _onUi(() =>
             {
                 _renderer.FrameWritten += Frame;
+                Connections++;
                 return Task.FromResult(new JsonObject());
             });
             outbox.Writer.TryWrite(new JsonObject { ["ready"] = true }.ToJsonString());
             while (await reader.ReadLineAsync(cancellationToken) is { } line)
             {
                 outbox.Writer.TryWrite((await AnswerAsync(line, owned)).ToJsonString());
+                if (owned.ShutdownAsked)
+                {
+                    ShutdownRequested?.Invoke(this, EventArgs.Empty);
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException or SocketException)
@@ -144,10 +146,20 @@ public sealed class RendererChannel : IAsyncDisposable
             {
                 _renderer.FrameWritten -= Frame;
                 var count = owned.Views.Count(view => !_renderer.Close(view).Refused);
-                return Task.FromResult(new JsonObject { ["closed"] = count });
+                if (owned.Admitted)
+                {
+                    Connections--;
+                }
+
+                return Task.FromResult(new JsonObject { ["closed"] = count, ["remaining"] = Connections });
             });
             if (owned.Admitted)
             {
+                if (closed["remaining"]!.GetValue<int>() == 0)
+                {
+                    Idle?.Invoke(this, EventArgs.Empty);
+                }
+
                 Released?.Invoke(this, closed["closed"]!.GetValue<int>());
             }
         }
@@ -198,7 +210,7 @@ public sealed class RendererChannel : IAsyncDisposable
         {
             case "open" when view is not null:
                 owned.Views = owned.Views.Add(view);
-                var opened = await _renderer.OpenAsync(new ViewRequest(view, Text(command, "path") ?? "/", Number(command, "width"), Number(command, "height"), Text(command, "theme"), Text(command, "scenario"), Text(command, "user")));
+                var opened = await _renderer.OpenAsync(new ViewRequest(view, Text(command, "path") ?? "/", Number(command, "width"), Number(command, "height"), Text(command, "theme"), Text(command, "scenario"), Text(command, "user"), Text(command, "source")));
                 if (opened.Refused)
                 {
                     owned.Views = owned.Views.Remove(view);
@@ -223,6 +235,9 @@ public sealed class RendererChannel : IAsyncDisposable
                 return await _renderer.ShowAsync(source, Text(command, "xaml") ?? string.Empty);
             case "revert" when Text(command, "source") is { } reverted:
                 return await _renderer.RevertAsync(reverted);
+            case "shutdown":
+                owned.ShutdownAsked = true;
+                return RendererAnswer.Ok;
             default:
                 return RendererAnswer.Refuse("invalid-command", "The command has no known 'op', or misses its 'view' or 'source'.");
         }
@@ -260,6 +275,8 @@ public sealed class RendererChannel : IAsyncDisposable
     private sealed class Owned
     {
         public bool Admitted { get; set; }
+
+        public bool ShutdownAsked { get; set; }
 
         public ImmutableHashSet<string> Views { get; set; } = ImmutableHashSet<string>.Empty;
     }

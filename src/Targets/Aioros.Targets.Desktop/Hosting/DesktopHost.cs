@@ -53,7 +53,7 @@ public static class DesktopHost
 
     /// <summary>
     /// Runs the app as a design tool's renderer: no window of its own, only the views the tool opens through its channel,
-    /// until the tool disconnects.
+    /// until its last tool disconnects or one asks it to shut down.
     /// </summary>
     private static async Task RenderAsync(DesktopApp app, string token)
     {
@@ -65,7 +65,7 @@ public static class DesktopHost
         var channel = await RendererMode.StartAsync(rendered, new DisplayClock(time), token, port, Console.Out, work => Dispatcher.UIThread.InvokeAsync(work), app.Stopping);
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
-            channel.Released += (_, _) => Dispatcher.UIThread.Post(() => lifetime.Shutdown());
+            RendererLifetime.ShutDownWhenIdle(channel, work => Dispatcher.UIThread.Post(work), () => lifetime.Shutdown());
             lifetime.Exit += (_, _) => _ = channel.DisposeAsync().AsTask();
             lifetime.Exit += (_, _) =>
             {

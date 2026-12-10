@@ -32,7 +32,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
 
     public string? RingOf(string view) => _views.GetValueOrDefault(view)?.Ring.Path;
 
-    /// <summary>Opens a view on its path at its size, in its theme and under its scenario, and writes its first frame; a view of the same name is closed first.</summary>
+    /// <summary>Opens a view on its path at its size, in its theme and on its design data source or scenario, and writes its first frame; a view of the same name is closed first.</summary>
     public async Task<RendererAnswer> OpenAsync(ViewRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -42,11 +42,19 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         }
 
         var pages = app.Pages;
-        if (request.Scenario is { } scenario)
+        if (request.Source is { } source)
         {
-            var route = request.Path.Split('?', 2)[0];
-            var match = _routes.Match(route);
-            var page = match.IsMatch ? app.Pages.First(candidate => candidate.Route == match.Template) : null;
+            var (sourced, refusal) = await SourcedAsync(source, request.Path);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            pages = sourced;
+        }
+        else if (request.Scenario is { } scenario)
+        {
+            var page = Routed(request.Path);
             if (page is not null && await Scenarios.ApplyAsync(page, app.ProjectDirectory, scenario) is null)
             {
                 return RendererAnswer.Refuse(UnknownScenario, $"'{page.Source}' has no scenario '{scenario}'.");
@@ -78,6 +86,45 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
         await ShownAsync(view);
         return RendererAnswer.Ok;
     }
+
+    private PageDefinition? Routed(string path)
+    {
+        var match = _routes.Match(path.Split('?', 2)[0]);
+        return match.IsMatch ? app.Pages.First(candidate => candidate.Route == match.Template) : null;
+    }
+
+    /// <summary>
+    /// The pages with a design data source applied as the web target applies <c>X-Aioros-Design</c>'s <c>source</c>: the
+    /// routed page must have it, every other page that has it takes it, so a view keeps its data as it navigates.
+    /// </summary>
+    private async Task<(ImmutableArray<PageDefinition> Pages, RendererAnswer? Refusal)> SourcedAsync(string source, string path)
+    {
+        if (Routed(path) is { } routed && await DesignSources.ApplyAsync(routed, source, app.ProjectDirectory) is { Page: null } refused)
+        {
+            return ([], refused.Code switch
+            {
+                DesignSources.UnknownFake => RendererAnswer.Refuse(DesignSources.UnknownFake, $"'{routed.Source}' has no fake '{source[DesignSources.FakePrefix.Length..]}'; its fakes: {(refused.Fakes.IsEmpty ? "none" : string.Join(", ", refused.Fakes))}."),
+                DesignSources.UnknownScenario => RendererAnswer.Refuse(DesignSources.UnknownScenario, $"'{routed.Source}' has no scenario '{refused.Scenario}'."),
+                _ => UnknownSource(source),
+            });
+        }
+
+        if (source != DesignSources.Real && !source.StartsWith(DesignSources.MockPrefix, StringComparison.Ordinal) && !source.StartsWith(DesignSources.FakePrefix, StringComparison.Ordinal))
+        {
+            return ([], UnknownSource(source));
+        }
+
+        var applied = ImmutableArray.CreateBuilder<PageDefinition>(app.Pages.Length);
+        foreach (var candidate in app.Pages)
+        {
+            applied.Add((await DesignSources.ApplyAsync(candidate, source, app.ProjectDirectory)).Page ?? candidate);
+        }
+
+        return (applied.MoveToImmutable(), null);
+    }
+
+    private static RendererAnswer UnknownSource(string source) =>
+        RendererAnswer.Refuse(DesignSources.UnknownSource, $"'{source}' is none of real, mock:<scenario> and fake:<Type>.");
 
     /// <summary>Keeps a view awake until its frames settle; the number of frames it wrote, none for an unknown view.</summary>
     public Task<int> WakeAsync(string view, CancellationToken cancellationToken = default) =>

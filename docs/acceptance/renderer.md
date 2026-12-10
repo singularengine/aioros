@@ -108,6 +108,18 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** a tool opens a view under `empty` on each
 - **Then** both answer `unknown-scenario` and no window opens; the page without a file opens under `default` with its loaders.
 
+### RENDERER-23: A view opens on the design data source the web target takes
+
+- **Given** a contract page with a `Page.scenarios.json` whose `empty` scenario gives its `page` slot, and a `[DesignData]` fake `EmptyFake`
+- **When** a tool opens a view on the page with `source` `mock:empty`, then one with `fake:EmptyFake`, then one with `real`, then one with `scenario` `empty` and no `source`
+- **Then** the first view shows the scenario's data, the second the fake's model and the third the real model, as the web target's `X-Aioros-Design` `source` does; `scenario` `empty` shows what `mock:empty` shows, and the page's loader never ran for the first, second and fourth.
+
+### RENDERER-24: An unknown design data source is refused with the web target's codes
+
+- **Given** the same page
+- **When** a tool opens a view on it with `source` `fake:Missing`, `mock:crowded` and `live`
+- **Then** they answer `unknown-fake` naming the page's fakes, `unknown-scenario` naming `crowded`, and `unknown-source`, and no window opens.
+
 ## The control channel
 
 ### RENDERER-15: The channel answers only the tool's token
@@ -121,6 +133,30 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a client that opened two views
 - **When** its connection closes
 - **Then** both views' windows are closed and their ring files deleted.
+
+### RENDERER-25: A tool that disconnects during an open leaves the others served
+
+- **Given** a renderer with two admitted tools, `A` and `B`
+- **When** `A` sends an `open` and closes its connection without reading the answer
+- **Then** the view `A` opened is closed once its open ends and its ring deleted; the renderer does not become idle, and `B` still opens a view and gets its frame.
+
+### RENDERER-26: The renderer stays up until its last tool disconnects
+
+- **Given** a renderer whose lifetime shuts the app down when it becomes idle, with two admitted tools
+- **When** the first disconnects, then the second
+- **Then** the renderer is still running after the first, with the second's views open; after the second it shuts down.
+
+### RENDERER-27: A tool asks the renderer to shut down
+
+- **Given** a renderer whose lifetime shuts the app down, with two admitted tools
+- **When** one sends `{"op":"shutdown"}`
+- **Then** it answers `ok` and the renderer shuts down, though the other tool is still connected.
+
+### RENDERER-28: A tool admitted while the last one closes keeps the renderer up
+
+- **Given** a renderer whose only tool disconnects, and whose lifetime's shutdown check, posted to the UI thread, has not run yet
+- **When** another tool is admitted before it runs
+- **Then** the renderer does not shut down, and it does once that tool disconnects.
 
 ## Starting the renderer
 

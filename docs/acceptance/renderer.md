@@ -191,3 +191,9 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a renderer with two views open on a page whose model shows a property computed by code that an edit changes, and a view that was closed
 - **When** the runtime reports an applied edit, then a second one
 - **Then** both open views show what the edited code now returns, in the windows they had and from the models they had, which keep their state, and each writes a new frame; the closed view stays closed, and the reports stop being read once the renderer stops.
+
+### RENDERER-30: An edit applied while views open and close leaves each in its place
+
+- **Given** a renderer with two open views, while a third is still loading its page
+- **When** an edit is applied during that load, and one of the open views is closed while the edit redraws it
+- **Then** nothing throws; the view that was loading finishes its open once, on the edited code, without being reloaded mid-load; the other open view shows the edited code; the closed view stays closed, with its ring deleted, and no view is reopened.

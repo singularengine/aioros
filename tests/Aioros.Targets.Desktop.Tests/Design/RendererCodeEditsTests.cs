@@ -57,6 +57,58 @@ public sealed class RendererCodeEditsTests(DesktopFixture fixture)
         Assert.False(redrawn.Reader.TryRead(out _));
         Assert.True(edits.Reader.TryPeek(out _));
     }
+
+    [Fact]
+    [Trait("AC", "RENDERER-30")]
+    public async Task AnEditWhileViewsOpenAndCloseLeavesEachInItsPlaceAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        var code = "before";
+        var models = new List<Edited>();
+        Task? reloading = null;
+        NativeRenderer? live = null;
+        var closeOnTick = false;
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ =>
+        {
+            var model = new Edited(() => code);
+            models.Add(model);
+            if (models.Count == 3)
+            {
+                code = "after";
+                reloading = live!.ReloadAsync();
+                closeOnTick = true;
+            }
+
+            return model;
+        })]);
+        await harness.WriteAsync(Source, RendererHarness.Head + " x:DataType=\"m:Edited\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        var renderer = live = harness.Renderer;
+        harness.OnTick = () =>
+        {
+            if (closeOnTick)
+            {
+                closeOnTick = false;
+                renderer.Close("closing");
+            }
+        };
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            await renderer.OpenAsync(new ViewRequest("open", "/a", 200, 100));
+            await renderer.OpenAsync(new ViewRequest("closing", "/a", 200, 100));
+            var ring = renderer.RingOf("closing")!;
+            var opened = await renderer.OpenAsync(new ViewRequest("loading", "/a", 200, 100));
+            await reloading!;
+            return (opened, ring, Open: RendererHarness.Texts(renderer.WindowOf("open")!), Loading: RendererHarness.Texts(renderer.WindowOf("loading")!), renderer.Views);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.opened);
+        Assert.Equal(["after"], result.Open);
+        Assert.Equal(["after"], result.Loading);
+        Assert.Equal(["loading", "open"], result.Views.Order());
+        Assert.False(File.Exists(result.ring));
+        Assert.Equal(3, models.Count);
+    }
 }
 
 public sealed class Edited(Func<string> code)

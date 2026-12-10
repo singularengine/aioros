@@ -44,6 +44,7 @@ public sealed class LibraryDesignTests(EngineFixture fixture)
 
         var (status, answer) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel pushed"))));
         Assert.Equal(200, status);
+        Assert.True(answer.GetProperty("applied").GetBoolean());
         await reloads.MoveNextAsync();
         await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", "Pages/LibraryLater/Page.axaml"), ("xaml", Placing(1))));
         var twice = EngineFixture.Body(await fixture.RenderAsync(EngineFixture.Page("LibraryTwice"), "light"));
@@ -52,7 +53,6 @@ public sealed class LibraryDesignTests(EngineFixture fixture)
         string? named = null;
         await fixture.Engine.InvokeAsync(() => named = fixture.Sources.Load("Pages/LibraryOnce/Page.axaml").GetLogicalDescendants().OfType<Panel>().Single().Named?.Text, TestContext.Current.CancellationToken);
 
-        Assert.True(answer.GetProperty("applied").GetBoolean());
         Assert.Equal(Source, reloads.Current.Source);
         Assert.Equal(2, Count(twice, "panel pushed"));
         Assert.Equal(1, Count(once, "panel pushed"));
@@ -72,7 +72,8 @@ public sealed class LibraryDesignTests(EngineFixture fixture)
         await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel valid"))));
         await using var failures = design.Bus.SubscribeAsync<XamlReloadFailed>(design.Stop.Token).GetAsyncEnumerator(design.Stop.Token);
 
-        var (_, broken) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel broken").Replace(" />\n</UserControl>", ">\n", StringComparison.Ordinal))));
+        var (status, broken) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel broken").Replace(" />\n</UserControl>", ">\n", StringComparison.Ordinal))));
+        Assert.Equal(200, status);
         await failures.MoveNextAsync();
         var (_, unresolved) = await design.PostAsync(DesignEndpoints.XamlPath, Json(("source", Source), ("xaml", Control("panel unresolved").Replace("Text=\"panel unresolved\"", "Text=\"{StaticResource Missing}\"", StringComparison.Ordinal))));
         var rendered = EngineFixture.Body(await fixture.RenderAsync(EngineFixture.Page("LibraryFailed"), "light"));

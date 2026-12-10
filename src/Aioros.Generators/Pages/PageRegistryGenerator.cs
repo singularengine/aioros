@@ -29,7 +29,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 Server: options.GlobalOptions.TryGetValue("build_property.AiorosServer", out var value) && value.Length > 0 ? value : null,
                 Scheme: options.GlobalOptions.TryGetValue("build_property.AiorosScheme", out var scheme) && scheme.Length > 0 ? scheme : null));
         var onlyReferences = AppProjects.OnlyReferencesAnApp(context);
-        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences);
+        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context));
         context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences), (output, source) =>
         {
             if (!source.Right)
@@ -39,9 +39,10 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         });
         context.RegisterSourceOutput(input, (output, source) =>
         {
-            if (!source.Right)
+            var ((((pages, root), compilation), only), design) = source;
+            if (!only)
             {
-                Generate(output, source.Left.Left.Left, source.Left.Left.Right, source.Left.Right);
+                Generate(output, pages, root, compilation, design.Scenarios, design.Enabled);
             }
         });
         context.RegisterSourceOutput(files.Combine(directory).Combine(embed), (output, source) =>
@@ -53,7 +54,17 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         });
     }
 
-    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation)
+    /// <summary>The design build's inputs: the scenarios files, and whether <c>AiorosDesign</c> is on.</summary>
+    private static IncrementalValueProvider<DesignInput> DesignInputs(IncrementalGeneratorInitializationContext context) =>
+        context.AdditionalTextsProvider
+            .Where(file => file.Path.EndsWith(ViewContracts.Suffix, StringComparison.OrdinalIgnoreCase))
+            .Select((file, cancellationToken) => (Path: file.Path, Text: file.GetText(cancellationToken)?.ToString() ?? string.Empty))
+            .Collect()
+            .Combine(context.AnalyzerConfigOptionsProvider.Select((options, _) =>
+                options.GlobalOptions.TryGetValue("build_property.AiorosDesign", out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)))
+            .Select((pair, _) => new DesignInput(pair.Left, pair.Right));
+
+    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation, ImmutableArray<(string Path, string Text)> scenarios, bool design)
     {
         var sources = files
             .GroupBy(file => Relative(file.Path, directory), StringComparer.Ordinal)
@@ -67,6 +78,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         var used = Used(map);
         var placements = new ViewPlacements(output, sources, compilation);
         var shapes = new DataShapes(compilation);
+        var contracts = ViewContracts.Create(output, compilation, shapes, design, scenarios, directory);
         var loaders = PageLoaders.Find(output, compilation, shapes, path => Relative(path, directory), new HashSet<string>(used.Concat(placements.Views), StringComparer.Ordinal));
         var models = new Dictionary<string, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)>(StringComparer.Ordinal);
         (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Of(string source)
@@ -74,6 +86,11 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             if (!models.TryGetValue(source, out var model))
             {
                 var (type, live, head) = Model(output, sources[source], compilation);
+                if (ViewContracts.Is(type))
+                {
+                    type = contracts.Model(source, At(sources[source].Path), type!);
+                }
+
                 model = (type, live, loaders.TryGetValue(source, out var loader) ? loader : null, head);
                 models[source] = model;
             }
@@ -86,12 +103,13 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         NoteLocators(output, compilation);
 
-        var emitter = new RegistryEmitter(ApplicationType(compilation), directory, shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation);
+        var emitter = new RegistryEmitter(ApplicationType(compilation), directory, shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation) { Contracts = contracts };
         var platforms = PlatformDeclarations.Collect(output, sources);
         foreach (var route in map.Routes)
         {
             var placed = Placed(route);
             emitter.Add(route, Of(route.Source), [.. route.Layouts.Select(layout => (layout, Of(layout)))], placed, platforms[route.Source], sources);
+            contracts.Check(route.Source, At(sources[route.Source].Path), Of(route.Source).Type is not null);
         }
 
         if (map.NativeOnly is { } nativeOnly)
@@ -111,10 +129,19 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         PageLoaders.Check(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (At(sources[model.Key].Path), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
 
+        Emit(output, emitter, contracts, map.Routes.Select(route => route.Route));
+        EmitAccessors(output, compilation, files);
+    }
+
+    private static void Emit(SourceProductionContext output, RegistryEmitter emitter, ViewContracts contracts, IEnumerable<string> routes)
+    {
         output.AddSource("AiorosPages.g.cs", emitter.Build());
         output.AddSource("AiorosLoaderData.g.cs", emitter.BuildData());
-        output.AddSource("Routes.g.cs", RouteMethods.Emit(map.Routes.Select(route => route.Route)));
-        EmitAccessors(output, compilation, files);
+        output.AddSource("Routes.g.cs", RouteMethods.Emit(routes));
+        if (contracts.Emit() is { } mocks)
+        {
+            output.AddSource("AiorosDesign.g.cs", mocks);
+        }
     }
 
     /// <summary>
@@ -285,4 +312,12 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
     }
 
     private static Location At(string path) => Location.Create(path, default, new LinePositionSpan(default, default));
+
+    /// <summary>The design build's inputs: the scenarios files and whether <c>AiorosDesign</c> is on.</summary>
+    private sealed class DesignInput(ImmutableArray<(string Path, string Text)> scenarios, bool enabled)
+    {
+        public ImmutableArray<(string Path, string Text)> Scenarios { get; } = scenarios;
+
+        public bool Enabled { get; } = enabled;
+    }
 }

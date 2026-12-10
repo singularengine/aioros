@@ -248,7 +248,7 @@ internal static class PlanAccessors
         var walked = new List<ITypeSymbol>();
         var pending = new Queue<ITypeSymbol>(roots);
         var implementations = new Lazy<List<INamedTypeSymbol>>(() => [.. Pages.PageLoaders.Types(compilation.Assembly.GlobalNamespace)
-            .Where(type => type.TypeKind is TypeKind.Class or TypeKind.Struct && !type.IsAbstract && !type.IsStatic)]);
+            .Where(type => type.TypeKind is TypeKind.Class or TypeKind.Struct && !type.IsAbstract && !type.IsStatic && !Pages.ViewContracts.Designed(type))]);
         while (pending.Count > 0)
         {
             var type = pending.Dequeue();

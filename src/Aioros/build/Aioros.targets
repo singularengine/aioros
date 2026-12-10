@@ -1,7 +1,19 @@
 <Project>
   <PropertyGroup>
     <AvaloniaXamlCreateSourceInfo Condition="'$(AvaloniaXamlCreateSourceInfo)' == ''">true</AvaloniaXamlCreateSourceInfo>
+    <AiorosDesign Condition="'$(AiorosDesign)' == '' and '$(Configuration)' == 'Debug'">true</AiorosDesign>
+    <AiorosDesign Condition="'$(AiorosDesign)' == ''">false</AiorosDesign>
   </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="**/*.scenarios.json" />
+    <None Remove="**/*.scenarios.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AiorosDesign)' != 'true'">
+    <Compile Remove="**/*.Design.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AiorosDesign)' == 'true'">
+    <AdditionalFiles Include="**/*.scenarios.json" Exclude="$(BaseOutputPath)**;$(BaseIntermediateOutputPath)**" />
+  </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(AiorosEngineInNativeAot)' != 'true'">
     <RuntimeHostConfigurationOption Include="Aioros.Avalonia.IsSupported" Value="false" Trim="true" />
   </ItemGroup>
@@ -13,6 +25,7 @@
     <CompilerVisibleProperty Include="AiorosEmbedSources" />
     <CompilerVisibleProperty Include="AiorosServer" />
     <CompilerVisibleProperty Include="AiorosScheme" />
+    <CompilerVisibleProperty Include="AiorosDesign" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Aioros.txt" />
   </ItemGroup>
 

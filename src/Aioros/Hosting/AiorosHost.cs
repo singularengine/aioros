@@ -94,6 +94,7 @@ public static partial class AiorosHost
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
+        options.ProjectDirectory = development ? app.ProjectDirectory : null;
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
         AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode);

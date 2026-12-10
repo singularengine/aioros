@@ -252,6 +252,36 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "CONTRACT-16")]
+    public async Task TheNativeRendererFillsAContractPageFromItsScenariosMockAsync()
+    {
+        var runs = 0;
+        var loader = new LoaderDefinition((_, _, _) =>
+        {
+            runs++;
+            return ValueTask.FromResult(new LoaderOutcome(new Titled("loaded")));
+        }, static (_, data) => data);
+        var page = new PageDefinition("/c", "Pages/c/Page.axaml", static _ => null, [])
+        {
+            Loader = loader,
+            Design = new PageDesign("App.ITitled", static json => new Titled("mock " + json.GetProperty("title").GetString())),
+        };
+        await using var harness = new RendererHarness(fixture, [page]);
+        await harness.WriteAsync("Pages/c/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteFileAsync("Pages/c/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "from the scenario" } } } }""");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var opened = await harness.Renderer.OpenAsync(new ViewRequest("one", "/c", 300, 200, Scenario: "default"));
+            return (opened, Texts: RendererHarness.Texts(harness.Renderer.WindowOf("one")!));
+        });
+
+        Assert.False(result.opened.Refused);
+        Assert.Equal(["mock from the scenario"], result.Texts);
+        Assert.Equal(0, runs);
+    }
+
+    [Fact]
     [Trait("AC", "RENDERER-19")]
     public async Task AViewOpenedWithADesignUserLoadsItsPageAsThatUserAsync()
     {

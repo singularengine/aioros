@@ -365,5 +365,5 @@ internal sealed class DataShapes(Compilation compilation)
 
     private static string Key(ITypeSymbol type) => type.ToDisplayString(DataShape.Annotated);
 
-    private static string Camel(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name.Substring(1);
+    internal static string Camel(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name.Substring(1);
 }

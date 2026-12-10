@@ -67,6 +67,12 @@ public sealed class PageHandler
             freshness = freshness with { Store = new Caching.PageStore(key, cachedPages.Versions.Clock, kept) };
         }
 
+        if (await Development.DesignRequests.PageAsync(http, page, _options) is not { } designed)
+        {
+            return;
+        }
+
+        page = designed;
         var loaded = await LoadAsync(http, page, theme);
         if (await AnsweredAsync(http, PageLoader.Answer(http.RequestServices, loaded), StatusCodes.Status302Found))
         {

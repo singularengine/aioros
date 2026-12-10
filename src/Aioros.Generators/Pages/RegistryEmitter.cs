@@ -59,6 +59,9 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     private readonly Dictionary<string, string> _loaders = new(StringComparer.Ordinal);
     private readonly List<DataShape> _codecs = [];
 
+    /// <summary>The view contracts the pages bind, whose design data the definitions name in design builds.</summary>
+    public ViewContracts? Contracts { get; set; }
+
     private readonly StringBuilder _views = new();
     private readonly Dictionary<string, string> _viewFields = new(StringComparer.Ordinal);
 
@@ -76,22 +79,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
     private string Definition(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, string? platforms = null, IReadOnlyList<string>? commands = null)
     {
-        var layoutList = string.Join(", ", layouts.Select(layout =>
-        {
-            var members = new List<string>();
-            if (layout.Model.Loader is not null)
-            {
-                members.Add("Loader = " + Loader(layout.Source, layout.Model.Type, layout.Model.Loader));
-            }
-
-            if (layout.Model.Head is not null)
-            {
-                members.Add(layout.Model.Head);
-            }
-
-            return $"new global::Aioros.Pages.LayoutDefinition({Literal(layout.Source)}, {Factory(layout.Model.Type, layout.Model.Loader)})"
-                + (members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }");
-        }));
+        var layoutList = string.Join(", ", layouts.Select(Layout));
         var initializers = new List<string>();
         if (page.Head is not null)
         {
@@ -112,9 +100,15 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             initializers.Add("Access = [" + string.Join(", ", access) + "]");
         }
 
-        if (page.Loader is not null)
+        var fallback = Contracts?.Fallback(route.Source);
+        if (page.Loader is not null && fallback is null)
         {
             initializers.Add("Loader = " + Loader(route.Source, page.Type, page.Loader));
+        }
+
+        if (Contracts?.Design(route.Source, Fake) is { } design)
+        {
+            initializers.Add("Design = " + design);
         }
 
         initializers.AddRange(Threads(page, layouts, views, commands));
@@ -122,9 +116,31 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         initializers.Add("DataContract = \"" + Contract(layouts.Select(layout => layout.Model.Loader).Append(page.Loader), views) + "\"");
         initializers.AddRange(ViewMembers(views));
 
-        return "new global::Aioros.Pages.PageDefinition(" + Literal(route.Route) + ", " + Literal(route.Source) + ", " + Factory(page.Type, page.Loader)
+        return "new global::Aioros.Pages.PageDefinition(" + Literal(route.Route) + ", " + Literal(route.Source) + ", " + (fallback ?? Factory(page.Type, page.Loader))
             + ", [" + layoutList + "], " + (page.Live ? "true" : "false") + ")"
             + (initializers.Count == 0 ? string.Empty : " { " + string.Join(", ", initializers) + " }");
+    }
+
+    private string Layout((string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model) layout)
+    {
+        var members = new List<string>();
+        if (layout.Model.Loader is not null)
+        {
+            members.Add("Loader = " + Loader(layout.Source, layout.Model.Type, layout.Model.Loader));
+        }
+
+        if (layout.Model.Head is not null)
+        {
+            members.Add(layout.Model.Head);
+        }
+
+        if (Contracts?.Design(layout.Source, Fake) is { } design)
+        {
+            members.Add("Design = " + design);
+        }
+
+        return $"new global::Aioros.Pages.LayoutDefinition({Literal(layout.Source)}, {Factory(layout.Model.Type, layout.Model.Loader)})"
+            + (members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }");
     }
 
     /// <summary>Where the page's models are created and its commands run: on Avalonia's thread when the models use Avalonia, and the commands that run on any thread.</summary>
@@ -227,7 +243,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
     private static string Optional(string? text) => text is null ? "null" : Literal(text);
 
-    public string BuildData() => DataCodecs.Emit(_codecs);
+    public string BuildData() => DataCodecs.Emit(_codecs.Concat(Contracts?.Shapes ?? []));
 
     public string Build()
     {
@@ -387,6 +403,8 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         PageLoaders.Constructor(type) is { } constructor
             ? $"new {Name(type)}({string.Join(", ", constructor.Parameters.Select(parameter => argument(parameter) ?? $"Require<{Name(parameter.Type)}>(services)"))})"
             : $"Require<{Name(type)}>(services)";
+
+    private static string Fake(INamedTypeSymbol type) => $"services.GetService(typeof({Name(type)})) ?? {Creation(type, static _ => null)}";
 
     private static string Name(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 

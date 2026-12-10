@@ -13,13 +13,13 @@ using Avalonia.Styling;
 namespace Aioros.Targets.Desktop.Design;
 
 /// <summary>
-/// One view of a renderer: a headless window with its own navigator, drawn by ticking its compositor once a frame, whose
-/// pixels go to the view's ring when they change. It is awake from an open, a push or an input until <see cref="SettledFrames.Stable"/>
+/// One view of a renderer: a headless window with its own navigator, drawn into one reused bitmap whose pixels go to the
+/// view's ring when they change. It is awake from an open, a push or an input until <see cref="SettledFrames.Stable"/>
 /// frames in a row change nothing while no animation runs, and draws nothing otherwise.
 /// </summary>
 internal sealed class NativeView : IDisposable
 {
-    private readonly PixelSize _size;
+    private readonly RenderTargetBitmap _target;
 
     private readonly byte[] _pixels;
 
@@ -39,9 +39,10 @@ internal sealed class NativeView : IDisposable
         Window = window;
         Navigator = navigator;
         Ring = ring;
-        _size = new PixelSize((int)window.Width, (int)window.Height);
-        _stride = _size.Width * 4;
-        _pixels = GC.AllocateArray<byte>(_stride * _size.Height, pinned: true);
+        var size = new PixelSize((int)window.Width, (int)window.Height);
+        _target = new RenderTargetBitmap(size, new Vector(96, 96));
+        _stride = size.Width * 4;
+        _pixels = GC.AllocateArray<byte>(_stride * size.Height, pinned: true);
     }
 
     public string Id { get; }
@@ -104,7 +105,7 @@ internal sealed class NativeView : IDisposable
             {
                 count++;
                 unchanged = 0;
-                written(new FrameWritten(Id, Ring.Sequence, _size.Width, _size.Height));
+                written(new FrameWritten(Id, Ring.Sequence, _target.PixelSize.Width, _target.PixelSize.Height));
             }
             else
             {
@@ -120,35 +121,23 @@ internal sealed class NativeView : IDisposable
 
     private FrameWrite Draw()
     {
-        using var frame = Rendered();
-        using var locked = frame.Lock();
-        var rows = Math.Min(_size.Height, locked.Size.Height);
-        var row = Math.Min(_stride, locked.RowBytes);
-        for (var y = 0; y < rows; y++)
-        {
-            Marshal.Copy(locked.Address + (y * locked.RowBytes), _pixels, y * _stride, row);
-        }
-
-        return Ring.Write(_pixels, _size.Width, _size.Height, _stride);
+        Window.UpdateLayout();
+        _target.Render(Window);
+        _target.CopyPixels(new PixelRect(_target.PixelSize), Marshal.UnsafeAddrOfPinnedArrayElement(_pixels, 0), _pixels.Length, _stride);
+        return Ring.Write(_pixels, _target.PixelSize.Width, _target.PixelSize.Height, _stride);
     }
 
-    /// <summary>The view's frame as a PNG, drawn now, compressed for speed: the tool reads it once and keeps none.</summary>
+    /// <summary>The view's frame as a PNG, drawn now and compressed for speed: the tool reads it once and keeps none.</summary>
     public byte[] Capture()
     {
-        using var frame = Rendered();
+        Window.UpdateLayout();
+        _target.Render(Window);
         using var png = new MemoryStream();
-        frame.Save(png, Fast);
+        _target.Save(png, Fast);
         return png.ToArray();
     }
 
     private static readonly PngBitmapEncoderOptions Fast = new() { CompressionLevel = System.IO.Compression.CompressionLevel.Fastest };
-
-    /// <summary>Lays the window out, commits it to its compositor and ticks the compositor once, which renders what changed into its frame.</summary>
-    private WriteableBitmap Rendered()
-    {
-        Window.UpdateLayout();
-        return Window.CaptureRenderedFrame() ?? throw new InvalidOperationException($"View '{Id}' has no rendered frame.");
-    }
 
     public void Theme(string name) => Window.RequestedThemeVariant = DesktopRequests.Variant(name, Window.ActualThemeVariant);
 
@@ -196,6 +185,7 @@ internal sealed class NativeView : IDisposable
 
         Closed = true;
         Window.Close();
+        _target.Dispose();
         Ring.Dispose();
         File.Delete(Ring.Path);
     }

@@ -170,7 +170,7 @@ public sealed class DesignSourceTests : IAsyncLifetime
 
     private async Task<(WebApplication App, Site Site)> StartAsync(bool development)
     {
-        var site = new Site(new SsrOptions { Development = development, DevelopmentToken = development ? Token : null, ProjectDirectory = development ? _project : null });
+        var site = new Site(new SsrOptions { Development = development, DevelopmentToken = Token, ProjectDirectory = _project });
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddSingleton(new Clock("Clock"));

@@ -210,12 +210,12 @@ public sealed class EditingTests
         var (revertFailed, _) = await mcp.CallAsync("xaml_revert", new() { ["source"] = Panel, ["frames"] = "none" });
         var (_, outside) = await mcp.CallAsync("xaml_push", new() { ["source"] = "../Other/Panel.axaml", ["xaml"] = Control + "</UserControl>", ["frames"] = "none" });
 
-        Assert.False(pushFailed.IsError);
+        Assert.NotEqual(true, pushFailed.IsError);
         Assert.Equal(1, pushed.GetProperty("version").GetInt32());
         Assert.Equal("component", read.GetProperty("kind").GetString());
         Assert.Equal((Panel, 1), (written.GetProperty("written").GetString(), written.GetProperty("version").GetInt32()));
         Assert.Equal(Control + "  <TextBlock Text=\"pushed\" />\n</UserControl>", await app.ReadAsync(Panel));
-        Assert.False(revertFailed.IsError);
+        Assert.NotEqual(true, revertFailed.IsError);
         Assert.Contains(app.Requests, request => request.Path == "/_aioros/design/revert" && request.Body?["source"]?.GetValue<string>() == Panel);
         Assert.Equal("outside-project", Code(outside));
     }

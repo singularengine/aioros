@@ -319,6 +319,62 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
         await SameAsFullAsync(pages[0], again, new Titled("Ada"));
     }
 
+    private const string Lists = """
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" />
+            <Border Padding="4">
+              <TextBlock Text="before" />
+            </Border>
+            <ItemsControl ItemsSource="{Binding Entries}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="t:Entry">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Padding="2">
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+
+        """;
+
+    [Fact]
+    [Trait("AC", "ENGINE-464")]
+    public async Task ANewListEqualToTheLastOneIsNotAChangeAsync()
+    {
+        var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
+        var page = EngineFixture.Page("IncLists");
+        await ReloadAsync(engine, page.Source, Page(Lists));
+        await AnswerAsync(engine, page, new Titled("Ada"));
+        var whole = engine.LastDesign!.Written;
+
+        var equal = new Titled("Ada");
+        await ReloadAsync(engine, page.Source, Page(Lists.Replace("\"before\"", "\"after\"", StringComparison.Ordinal)));
+        var same = await AnswerAsync(engine, page, equal);
+        Assert.Equal((DesignRendering.Swapped, 1), (engine.LastDesign?.Rendering, engine.LastDesign?.Written));
+        await SameAsFullAsync(page, same, equal);
+
+        var entries = new Titled("Ada") { Entries = [new Entry("Ada"), new Entry("Linus")] };
+        await ReloadAsync(engine, page.Source, Page(Lists.Replace("\"before\"", "\"again\"", StringComparison.Ordinal)));
+        var changed = await AnswerAsync(engine, page, entries);
+        Assert.Equal((DesignRendering.Swapped, whole), (engine.LastDesign?.Rendering, engine.LastDesign?.Written));
+        await SameAsFullAsync(page, changed, entries);
+
+        var items = new Titled("Ada") { Entries = entries.Entries, Items = ["first", "third"] };
+        await ReloadAsync(engine, page.Source, Page(Lists.Replace("\"before\"", "\"again\"", StringComparison.Ordinal).Replace("Padding=\"2\"", "Padding=\"3\"", StringComparison.Ordinal)));
+        var own = await AnswerAsync(engine, page, items);
+        Assert.Equal(DesignRendering.Swapped, engine.LastDesign?.Rendering);
+        Assert.InRange(engine.LastDesign!.Written, 2, whole - 1);
+        await SameAsFullAsync(page, own, items);
+    }
+
     private static PageDefinition Laid(string name, string layout) =>
         new($"/{name}", $"Pages/{name}/Page.axaml", _ => null, [new LayoutDefinition(layout, _ => null)]);
 
@@ -383,8 +439,12 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
 
 public sealed record Titled(string Title)
 {
-    public ImmutableArray<string> Items { get; } = ["first", "second"];
+    public ImmutableArray<string> Items { get; init; } = ["first", "second"];
+
+    public ImmutableArray<Entry> Entries { get; init; } = [new Entry("Ada"), new Entry("Grace")];
 }
+
+public sealed record Entry(string Name);
 
 /// <summary>A control that counts how often it is measured, so a test sees whether a render laid it out again.</summary>
 public sealed class CountsMeasures : Control

@@ -211,6 +211,17 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **When** the bridge tries to open the session again
 - **Then** it writes the hub's code and message to standard error, as MCP-22 does, and ends: the agent's stream is closed, and it never serves the tools alone or starts another hub.
 
+### MCP-46: The bridge opens its session as the design user
+
+- **Given** `aioros mcp --user ada --roles editor,billing` and a hub whose `session_open` accepts a design user
+- **When** the bridge opens its session, and opens it again after the hub stops admitting it
+- **Then** each `session_open` carries `user: "ada"` and `roles: ["editor", "billing"]` beside the name (`user: "designer"` with `--roles` alone, as MCP-41's design user); without `--user` or `--roles` it carries neither
+- **Given** the same flags and a hub whose `session_open` has no such parameters
+- **When** the bridge opens its session
+- **Then** the hub ignores them: the session opens and the agent's messages are relayed as before.
+
+*Precedent: MCP 2025-11-25 tools declare their arguments in an input schema, and JSON Schema allows properties it does not name unless `additionalProperties` is false, which the hub's tools do not set; LSP's `initialize` likewise carries optional client fields a server ignores when it does not know them.*
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`

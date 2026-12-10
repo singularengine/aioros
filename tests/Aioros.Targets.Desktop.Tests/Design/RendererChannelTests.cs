@@ -42,6 +42,63 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RENDERER-31")]
+    public async Task AClientThatDoesNotPresentItsTokenInTimeOrInAShortLineIsDisconnectedAsync()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", "Pages/a/Page.axaml", _ => null)]);
+        await harness.WriteAsync("Pages/a/Page.axaml", RendererHarness.Text("channel"));
+        var clock = new TimerClock();
+        await using var channel = await RendererChannel.StartAsync(harness.Renderer, Token, 0, work => fixture.Host.InvokeAsync(work, cancellation), cancellation, clock);
+
+        using var padded = new TcpClient();
+        await padded.ConnectAsync(IPAddress.Loopback, channel.Port, cancellation);
+        using var paddedReader = new StreamReader(padded.GetStream(), Encoding.UTF8);
+        var line = "{\"token\":\"" + Token + "\"" + new string(' ', 5000) + "}\n";
+        await padded.GetStream().WriteAsync(Encoding.UTF8.GetBytes(line), cancellation);
+        Assert.Equal("{\"refused\":\"token-refused\"}", await paddedReader.ReadLineAsync(cancellation));
+        Assert.Null(await paddedReader.ReadLineAsync(cancellation));
+
+        using var silent = new TcpClient();
+        await silent.ConnectAsync(IPAddress.Loopback, channel.Port, cancellation);
+        using var silentReader = new StreamReader(silent.GetStream(), Encoding.UTF8);
+        var budget = await clock.Timers.Reader.ReadAsync(cancellation);
+        clock.Advance(budget);
+        var silentAnswer = await silentReader.ReadLineAsync(cancellation);
+        var silentEnd = await silentReader.ReadLineAsync(cancellation);
+
+        await using var tool = await RendererClient.ConnectAsync(channel.Port, Token, cancellation);
+        var opened = await tool.SendAsync(Open(1, "one"), cancellation);
+
+        Assert.Equal(TimeSpan.FromSeconds(10), budget);
+        Assert.Equal(("{\"refused\":\"token-refused\"}", (string?)null), (silentAnswer, silentEnd));
+        Assert.True(opened["ok"]!.GetValue<bool>());
+        Assert.Equal(1, await ConnectionsAsync(channel));
+    }
+
+    private sealed class TimerClock : TimeProvider
+    {
+        private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _time = new();
+
+        public Channel<TimeSpan> Timers { get; } = Channel.CreateUnbounded<TimeSpan>();
+
+        public override long TimestampFrequency => _time.TimestampFrequency;
+
+        public void Advance(TimeSpan delta) => _time.Advance(delta);
+
+        public override DateTimeOffset GetUtcNow() => _time.GetUtcNow();
+
+        public override long GetTimestamp() => _time.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = _time.CreateTimer(callback, state, dueTime, period);
+            Timers.Writer.TryWrite(dueTime);
+            return timer;
+        }
+    }
+
+    [Fact]
     [Trait("AC", "RENDERER-16")]
     public async Task AToolThatDisconnectsLeavesNothingOpenAsync()
     {

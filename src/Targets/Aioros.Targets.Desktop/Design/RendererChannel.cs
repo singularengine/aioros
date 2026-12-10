@@ -56,8 +56,9 @@ public sealed class RendererChannel : IAsyncDisposable
     /// <summary>Raised once a tool's <c>shutdown</c> command is answered.</summary>
     public event EventHandler? ShutdownRequested;
 
-    public static Task<RendererChannel> StartAsync(NativeRenderer renderer, string token, int port, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken)
+    public static Task<RendererChannel> StartAsync(NativeRenderer renderer, string token, int port, Func<Func<Task<JsonObject>>, Task<JsonObject>> onUi, CancellationToken cancellationToken, TimeProvider? time = null)
     {
+        _ = time;
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentException.ThrowIfNullOrEmpty(token);
         ArgumentNullException.ThrowIfNull(onUi);

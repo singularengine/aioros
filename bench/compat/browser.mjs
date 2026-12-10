@@ -1,5 +1,5 @@
-// The browser side of the compatibility bench, with no dependencies: Chromium driven over the DevTools protocol with
-// Node's built-in WebSocket. For each variant it sets the theme cookie, loads the route at the bench's viewport, waits
+// The browser side of the compatibility bench, with no dependencies: Chromium driven over the DevTools protocol on its
+// pipe (--remote-debugging-pipe, file descriptors 3 and 4, each message followed by a NUL), so it opens no port. For each variant it sets the theme cookie, loads the route at the bench's viewport, waits
 // for the fonts, turns transitions off, finishes enter animations (endless ones stop at their start) and again those the
 // forced state starts (a tip's entrance after its delay), hides tooltips (Avalonia's capture opens none, so a forced
 // hover would compare every open tip with the page under it), forces the
@@ -22,27 +22,30 @@ const FORCED = { normal: [], pointerover: ["hover"], pressed: ["hover", "active"
 
 const profile = await mkdtemp(join(tmpdir(), "compat-"));
 const chromium = spawn(process.env.CHROMIUM ?? "/usr/bin/chromium", [
-  "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=0",
+  "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-pipe",
   "--disable-dev-shm-usage", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
   "--disable-backgrounding-occluded-windows",
   "--force-device-scale-factor=1", "--font-render-hinting=none", `--user-data-dir=${profile}`, "about:blank",
-], { stdio: ["ignore", "ignore", "pipe"] });
-const endpoint = await new Promise((resolve, reject) => {
-  let log = "";
-  chromium.stderr.on("data", chunk => {
-    log += chunk;
-    const found = /DevTools listening on (ws:\/\/\S+)/.exec(log);
-    if (found) resolve(found[1]);
-  });
-  chromium.on("exit", code => reject(new Error(`Chromium exited (${code}): ${log}`)));
-});
-
-const socket = new WebSocket(endpoint);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+let log = "";
+chromium.stderr.on("data", chunk => { log += chunk; });
+const [toBrowser, fromBrowser] = [chromium.stdio[3], chromium.stdio[4]];
 let next = 0;
 const pending = new Map();
 const listeners = new Set();
-socket.onmessage = ({ data }) => {
+chromium.on("exit", code => {
+  for (const { reject } of pending.values()) reject(new Error(`Chromium exited (${code}): ${log}`));
+  pending.clear();
+});
+let unread = Buffer.alloc(0);
+fromBrowser.on("data", chunk => {
+  unread = Buffer.concat([unread, chunk]);
+  for (let end = unread.indexOf(0); end >= 0; end = unread.indexOf(0)) {
+    receive(unread.subarray(0, end).toString("utf8"));
+    unread = unread.subarray(end + 1);
+  }
+});
+const receive = data => {
   const message = JSON.parse(data);
   if (message.id && pending.has(message.id)) {
     const { resolve, reject } = pending.get(message.id);
@@ -55,7 +58,7 @@ socket.onmessage = ({ data }) => {
 const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
   const id = ++next;
   pending.set(id, { resolve, reject });
-  socket.send(JSON.stringify({ id, method, params, sessionId }));
+  toBrowser.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
 });
 const once = (method, sessionId) => new Promise(resolve => {
   const listener = message => {
@@ -180,7 +183,7 @@ try {
     process.stdout.write(`web ${variant.name} ${Date.now() - started} ms\n`);
   }
 } finally {
-  socket.close();
+  toBrowser.end();
   const exited = chromium.exitCode === null && chromium.signalCode === null ? new Promise(resolve => chromium.once("exit", resolve)) : Promise.resolve();
   chromium.kill();
   const forced = setTimeout(() => chromium.kill("SIGKILL"), 5000);

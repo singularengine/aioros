@@ -41,7 +41,7 @@ internal static class PagerWriters
             pages.Getter,
             Slots.Predicate(selection),
             new ChoiceMarkup(pip, pip, ItemParts.Input(context, multiple: false), "</label>"),
-            [[]]) { ItemsSource = pages.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, pager) });
+            [[]]) { ItemsSource = pages.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, pager), Fixed = context.Fields.FixedOf(pager) });
         context.Plan.Literal("</div>");
         if (pager.IsPreviousButtonVisible)
         {

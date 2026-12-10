@@ -20,13 +20,17 @@ internal sealed class FormFields : IReadOnlyList<Control>
     private readonly List<KeyBinding?> _keys = [];
     private readonly List<(int View, string? Item, int Id, bool Button, UInt128? Key, bool Listed)> _tokens = [];
     private readonly List<bool> _inert = [];
-    private readonly Stack<(int View, string? Item, int Next, int Buttons, UInt128? Key, RegionShape Shape)> _outer = new();
+    private readonly Stack<(int View, string? Item, int Next, int Buttons, UInt128? Key, RegionShape Shape, Control? Root, int Fixed)> _outer = new();
+    private readonly Dictionary<(int View, string? Item, int Id, bool Button), Control> _taken = [];
+    private readonly Dictionary<Control, int> _fixed = [];
+    private Control? _root;
     private readonly Dictionary<ViewTarget, string> _shapes = [];
     private RegionShape _shape = new(ItemKeys.Basis, false, 0, -1);
     private int _view = -1;
     private string? _item;
     private int _next;
     private int _buttons;
+    private int _fixedCount;
 
     /// <summary>The key of the list item being written, which the fields added now carry.</summary>
     public UInt128? ItemKey { get; set; }
@@ -41,8 +45,21 @@ internal sealed class FormFields : IReadOnlyList<Control>
 
     public Control this[int index] => _controls[index];
 
-    public void Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null, uint command = 0)
+    /// <summary>
+    /// Adds a control's field and gives back its structural id (<see cref="FieldIdentity"/>) when it has one: a field outside
+    /// a bound list that no other field of its region already holds; numbered in write order otherwise.
+    /// </summary>
+    public int? Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null, uint command = 0, bool structural = true)
     {
+        int? fixedId = null;
+        if (structural && key is null && slot is null && _shape.Depth == 0 && FieldIdentity.Of(control, _root) is { } candidate
+            && (_taken.TryAdd((_view, _item, candidate, button), control) || ReferenceEquals(_taken[(_view, _item, candidate, button)], control)))
+        {
+            fixedId = candidate;
+            _fixed[control] = candidate;
+            _fixedCount++;
+        }
+
         _controls.Add(control);
         _slots.Add(slot);
         _keys.Add(key);
@@ -58,24 +75,43 @@ internal sealed class FormFields : IReadOnlyList<Control>
             _shape = _shape with { Digest = ItemKeys.MixCommand(_shape.Digest, command) };
         }
 
-        _tokens.Add((_view, _item, button ? _buttons++ : _next++, button, ItemKey, _shape.Depth > 0));
+        _tokens.Add((_view, _item, fixedId ?? (button ? _buttons++ : _next++), button, ItemKey, _shape.Depth > 0));
         _inert.Add(Inert);
+        return fixedId;
     }
 
+    /// <summary>The choice node with the structural id its control's group field took.</summary>
+    public ChoiceNode Fixing(Control control, ChoiceNode choice) => choice with { Fixed = FixedOf(control) };
+
+    /// <summary>The structural id the control's field took, when it took one.</summary>
+    public int? FixedOf(Control control) => _fixed.TryGetValue(control, out var id) ? id : null;
+
     /// <summary>Where the fields stand, for a write whose fields are dropped again (<see cref="Rewind"/>).</summary>
-    public (int Count, int Next, int Buttons, RegionShape Shape) Mark() => (_controls.Count, _next, _buttons, _shape);
+    public (int Count, int Next, int Buttons, RegionShape Shape, int Fixed) Mark() => (_controls.Count, _next, _buttons, _shape, _fixedCount);
 
     /// <summary>Drops the fields added since the mark, giving their numbers back.</summary>
-    public void Rewind((int Count, int Next, int Buttons, RegionShape Shape) mark)
+    public void Rewind((int Count, int Next, int Buttons, RegionShape Shape, int Fixed) mark)
     {
         var dropped = _controls.Count - mark.Count;
+        if (_fixed.Count > 0)
+        {
+            var kept = _controls.Take(mark.Count).ToHashSet();
+            for (var index = mark.Count; index < _controls.Count; index++)
+            {
+                if (!kept.Contains(_controls[index]) && _fixed.Remove(_controls[index], out var id))
+                {
+                    _taken.Remove((_tokens[index].View, _tokens[index].Item, id, _tokens[index].Button));
+                }
+            }
+        }
+
         _controls.RemoveRange(mark.Count, dropped);
         _contexts.RemoveRange(mark.Count, dropped);
         _slots.RemoveRange(mark.Count, dropped);
         _keys.RemoveRange(mark.Count, dropped);
         _tokens.RemoveRange(mark.Count, dropped);
         _inert.RemoveRange(mark.Count, dropped);
-        (_next, _buttons, _shape) = (mark.Next, mark.Buttons, mark.Shape);
+        (_next, _buttons, _shape, _fixedCount) = (mark.Next, mark.Buttons, mark.Shape, mark.Fixed);
     }
 
     /// <summary>Whether the field at this index is a button, numbered apart from the fields and named only by a post's <c>_btn</c>.</summary>
@@ -140,7 +176,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
     /// <summary>The mark of the region's lists as they stand, empty when it wrote no bound list or no field, and notes it for a post.</summary>
     public string Shape()
     {
-        if (!_shape.Seen || (_next == 0 && _buttons == 0))
+        if (!_shape.Seen || (_next == 0 && _buttons == 0 && _fixedCount == 0))
         {
             return string.Empty;
         }
@@ -157,13 +193,13 @@ internal sealed class FormFields : IReadOnlyList<Control>
     public bool Named(int index, string? token) => token == Token(index) || token == BareToken(index);
 
     /// <summary>Starts numbering the fields of a view's region (one item's, in a repeated view) from 0.</summary>
-    public void EnterView(int view, string? item = null)
+    public void EnterView(int view, string? item = null, Control? root = null)
     {
-        _outer.Push((_view, _item, _next, _buttons, ItemKey, _shape));
-        (_view, _item, _next, _buttons, ItemKey, _shape) = (view, item, 0, 0, null, new RegionShape(ItemKeys.Basis, false, 0, -1));
+        _outer.Push((_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount));
+        (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount) = (view, item, 0, 0, null, new RegionShape(ItemKeys.Basis, false, 0, -1), root, 0);
     }
 
-    public void LeaveView() => (_view, _item, _next, _buttons, ItemKey, _shape) = _outer.Pop();
+    public void LeaveView() => (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount) = _outer.Pop();
 
     public IEnumerator<Control> GetEnumerator() => _controls.GetEnumerator();
 

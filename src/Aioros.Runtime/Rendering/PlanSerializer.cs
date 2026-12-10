@@ -252,6 +252,11 @@ public static class PlanSerializer
             writer.WriteNumber("c", id.Command);
         }
 
+        if (id.Fixed is { } fixedId)
+        {
+            writer.WriteNumber("x", fixedId);
+        }
+
         return null;
     }
 
@@ -499,6 +504,11 @@ public static class PlanSerializer
         Spec(writer, "s", choice.ItemsSource);
         Spec(writer, "p", choice.Selection);
         Spec(writer, "fd", choice.Field);
+        if (choice.Fixed is { } fixedId)
+        {
+            writer.WriteNumber("x", fixedId);
+        }
+
         writer.WritePropertyName("m");
         Markup(writer, choice.Markup);
         Markups(writer, "pm", choice.Positions);

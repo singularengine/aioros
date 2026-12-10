@@ -1977,3 +1977,17 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** that element is swapped with its new list, the rest of the page is not written again, and the answer is the same as a full render.
 
 *Precedent: React's `memo` compares props with `Object.is` and Elm's `Html.Lazy` compares arguments by reference, so a new array of the same items renders again there; a design reload rebuilds the model on every request, so Aioros compares lists by their items, as `SequenceEqual` does.*
+
+## Field identity
+
+### ENGINE-465: A field keeps its name when a control before it is hidden or shown
+
+- **Given** a page with a check box bound to `ShowExtra`, a text box shown only while `ShowExtra` is true, and a second check box bound to `Danger` written after it
+- **When** the page is written with `ShowExtra` false and again with it true
+- **Then** the second check box carries the same field name in both renders, and no two fields of either render share a name.
+
+### ENGINE-466: A post from a page whose shape the server no longer writes never binds into another control
+
+- **Given** the same page, written with `ShowExtra` true and the text box holding `hello`
+- **When** the browser posts that form (the first check box on, the text box's value, the second check box off) to models whose `ShowExtra` is false
+- **Then** `ShowExtra` is true, `Danger` stays false, and the text box's value is bound only into `Extra`, never into another control.

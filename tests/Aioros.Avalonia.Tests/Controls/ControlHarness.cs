@@ -45,7 +45,7 @@ public static class ControlHarness
         await fixture.Engine.PostXamlAsync(
             Xaml(body, model.GetType().Name),
             [model],
-            fields.ToImmutableDictionary(field => field.Key, field => field.Value),
+            Environment.GetEnvironmentVariable("AIOROS_POC_TRANSLATE") == "1" ? FieldOrder.Translate(await fixture.HtmlAsync(body, model), fields) : fields.ToImmutableDictionary(field => field.Key, field => field.Value),
             [],
             "light",
             TestContext.Current.CancellationToken);

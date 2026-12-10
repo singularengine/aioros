@@ -43,14 +43,11 @@ internal static class SettledFields
         return fields;
     }
 
-    /// <summary>Gives each local input's field of the settled page the name the browser gave the same field of that input, by position, or none when the browser did not show it.</summary>
+    /// <summary>Marks the local inputs of the settled page the browser did not show, whose names, structural, it never posted.</summary>
     private static void Name(FieldLog fields, Dictionary<int, List<string>> shown, IFieldResolver resolver)
     {
-        var names = Locals(fields, resolver).Select(static local => Key(local.Field)).Distinct()
-            .SelectMany(key => Tokens(fields, resolver, key).Select((token, index) => (Token: token, Name: shown.TryGetValue(key, out var posted) ? posted.ElementAtOrDefault(index) : null)))
-            .ToList();
-        fields.Moved = [.. names.Where(static name => name.Name is null).Select(static name => name.Token)];
-        fields.Renamed = names.Where(static name => name.Name is not null && name.Name != name.Token).ToImmutableDictionary(static name => name.Token, static name => name.Name!, StringComparer.Ordinal);
+        var browser = shown.Values.SelectMany(static tokens => tokens).ToHashSet(StringComparer.Ordinal);
+        fields.Moved = [.. Locals(fields, resolver).Select(static local => local.Field.Token).Where(token => !browser.Contains(token))];
     }
 
     /// <summary>The post as the settled page's local inputs read it: each renamed input's value under the name it now has.</summary>

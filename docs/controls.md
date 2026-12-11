@@ -9,7 +9,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.AutoCompleteBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-14, TEXT-15, TEXT-32 |
 | `Avalonia.Controls.ColorPicker` | Text | `<input type=color>` (`#rrggbb`, the alpha kept on post), sized as its button; two-way bound on post (from `Avalonia.Controls.ColorPicker`) | done | TEXT-18 |
 | `Avalonia.Controls.Label` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-07, TEXT-28, TEXT-33 |
-| `Avalonia.Controls.MaskedTextBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-10, TEXT-11 |
+| `Avalonia.Controls.MaskedTextBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-10, TEXT-11, TEXT-60 |
 | `Avalonia.Controls.NumericUpDown` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-12, TEXT-13 |
 | `Avalonia.Controls.Primitives.AccessText` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-06 |
 | `Avalonia.Controls.SelectableTextBlock` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-05 |

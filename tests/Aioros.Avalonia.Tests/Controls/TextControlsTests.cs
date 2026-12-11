@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Aioros.Avalonia.Plans;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -188,6 +189,48 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         Assert.Equal("(555) 123-4567", posted.Phone);
         Assert.Equal("(555) 000-1111", omitted.Phone);
+    }
+
+    [Fact]
+    [Trait("AC", "TEXT-60")]
+    public async Task ThePlanBindsPostedMaskedTextAsTheEngineDoesAsync()
+    {
+        string[] bodies =
+        [
+            """<MaskedTextBox Mask="(000) 000-0000" Text="{Binding Phone}" />""",
+            """<MaskedTextBox Mask="LL-00" PromptChar="#" AsciiOnly="True" ResetOnSpace="False" ResetOnPrompt="False" Text="{Binding Phone}" />""",
+            """<MaskedTextBox Mask="000.00" Culture="de-DE" Text="{Binding Phone}" />""",
+        ];
+        (string? Held, (string, string)[] Posted)[] posts =
+        [
+            (null, [("f0", "5551234567")]),
+            ("(555) 000-1111", [("f0", "555")]),
+            (null, [("f0", "abc")]),
+            ("(555) 000-1111", [("f0", "")]),
+            (null, [("f0", "(555) 123-4567")]),
+            ("5551234567", []),
+            (null, [("f0", "AB 12")]),
+            (null, [("f0", "12345")]),
+        ];
+        var results = new List<(string Body, string? Held, string Posted, string? Engine, string? Plan, PostStatus? Status)>();
+        foreach (var body in bodies)
+        {
+            var page = await fixture.CompileAsync(body, new Order());
+            foreach (var (held, posted) in posts)
+            {
+                var (engine, planned) = (new Order { Phone = held }, new Order { Phone = held });
+                await fixture.PostInOrderAsync(body, engine, posted);
+                var status = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, posted), new AdapterSlotResolver());
+                results.Add((body, held, string.Join("&", posted.Select(static field => field.Item2)), engine.Phone, planned.Phone, status));
+            }
+        }
+
+        var hidden = await fixture.CompileAsync("""<MaskedTextBox Mask="0000" PasswordChar="*" Text="{Binding Phone}" />""", new Order());
+        var refused = await PlanForms.ApplyAsync(hidden.Plan, [new Order()], Names.On(hidden, new Order(), ("f0", "1234")), new AdapterSlotResolver());
+
+        Assert.All(results, result => Assert.Equal((result.Engine, (PostStatus?)PostStatus.Rendered), (result.Plan, result.Status)));
+        Assert.Contains(results, static result => result.Engine == "(555) 123-4567");
+        Assert.Null(refused);
     }
 
     [Fact]

@@ -534,9 +534,9 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-467: Fields a post may leave out are planned optional
 
-- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and an enabled `MaskedTextBox`, none of whose fields the plan describes
+- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and a `ListBox` with multiple selection, none of whose fields the plan describes
 - **When** the page is planned
-- **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the masked text box's is not; the flag is written to the plans file and read back.
+- **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
 
 ## Element binding
 

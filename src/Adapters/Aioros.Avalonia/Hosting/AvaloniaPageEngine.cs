@@ -25,6 +25,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     private readonly HeldChanges _held = new();
     private readonly Incremental.KeptPages _kept;
     private readonly MountedPages _mounted;
+    private readonly LivePrompts _live;
 
     /// <summary>
     /// The engine, keeping at most <paramref name="keptPages"/> realized pages between development answers once XAML was
@@ -37,11 +38,26 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
 
     /// <summary>The engine, keeping pages mounted ahead of the posts that leave the plan as <paramref name="premount"/> says (<see cref="MountedPages"/>).</summary>
     public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages, PremountOptions premount)
+        : this(host, sources, keptPages, premount, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// The engine, keeping the pages whose commands wait on prompts they opened live for as long as <paramref name="clock"/>
+    /// says (<see cref="LivePrompts"/>), when the post that opened the prompt loaded its models in a scope of its own.
+    /// </summary>
+    public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages, PremountOptions premount, TimeProvider clock)
+        : this(host, sources, keptPages, premount, clock, LivePrompts.DefaultMost)
+    {
+    }
+
+    internal AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages, PremountOptions premount, TimeProvider clock, int livePrompts)
     {
         _host = host;
         _sources = sources;
         _kept = new Incremental.KeptPages(sources, keptPages);
         _mounted = new MountedPages(premount ?? PremountOptions.None);
+        _live = new LivePrompts(clock, () => _ = BackgroundWork.RunAsync(() => _host.InvokeAsync(() => { _live!.Expire(); return true; }, CancellationToken.None)), livePrompts);
     }
 
     public async ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
@@ -69,20 +85,25 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     {
         if (!page.Views.IsEmpty)
         {
-            return await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken);
+            return await _host.InvokeAsync(page.Route, () => _live.PostAsync(page.Route, theme, new PostedForm(form, files), models, planAnswers, leaves, () => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme)), cancellationToken);
         }
 
         var blank = () => PageComposer.Chain([.. page.Sources.Select(source => (Func<Control>)(() => _sources.Load(source)))], []);
-        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(
-            () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme),
-            models,
+        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => _live.PostAsync(
+            page.Route,
+            theme,
             new PostedForm(form, files),
+            models,
             planAnswers,
-            leaves), cancellationToken));
+            leaves,
+            () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme)), cancellationToken));
     }
 
     /// <summary>How many pages the engine keeps mounted ahead of posts now (<see cref="MountedPages"/>); read on the engine's thread.</summary>
     internal int MountedCount => _mounted.Count;
+
+    /// <summary>How many pages stay realized now with their commands waiting on prompts (<see cref="LivePrompts"/>); read on the engine's thread.</summary>
+    internal int LivePromptCount => _live.Count;
 
     /// <summary>How many posts took a page mounted ahead (<see cref="MountedPages"/>); read on the engine's thread.</summary>
     internal int MountedTaken => _mounted.Taken;
@@ -151,7 +172,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         await _host.InvokeAsync(() => _held.While(() => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), theme, (window, root) => VerifiedPlans.Compile(window, root, models, null))), cancellationToken);
 
     public async ValueTask<PostOutcome> PostXamlAsync(string xaml, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken, bool planAnswers = false, Func<bool>? leaves = null) =>
-        await MountedAsync(xaml, () => PageComposer.Chain([() => _sources.Parse(xaml)], []), theme, () => _host.InvokeAsync(() => EnginePosts.PostAsync(() => Mount(xaml, () => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken));
+        await MountedAsync(xaml, () => PageComposer.Chain([() => _sources.Parse(xaml)], []), theme, () => _host.InvokeAsync(() => _live.PostAsync(xaml, theme, new PostedForm(form, files), models, planAnswers, leaves, () => Mount(xaml, () => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, theme)), cancellationToken));
 
     public async ValueTask<PageCapture> CaptureAsync(PageDefinition page, ImmutableArray<object?> models, CaptureOptions options, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(page.Route, () => PageCaptures.With(clock => PageWindows.With(() => PageComposer.Compose(_sources, page, models), options.Theme, (window, _) => PageCaptures.Capture(window, options, clock), clock.Attach)), cancellationToken);

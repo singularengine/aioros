@@ -48,6 +48,9 @@ public static partial class AiorosHost
     /// </summary>
     public const string PremountSetting = "Aioros:Premount";
 
+    /// <summary>Whether a prompt left open with its command waiting keeps its page live on the engine for its next post (<c>true</c>; off unless set).</summary>
+    public const string LivePromptsSetting = "Aioros:LivePrompts";
+
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
 
@@ -105,6 +108,7 @@ public static partial class AiorosHost
         options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
+        options.LivePrompts = string.Equals(builder.Configuration[LivePromptsSetting], "true", StringComparison.OrdinalIgnoreCase);
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         options.ProjectDirectory = development ? app.ProjectDirectory : null;
         services.AddAiorosPages(options);

@@ -1,8 +1,8 @@
 diff --git i/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs w/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
-index 522818c..2399028 100644
+index 50006db..eb6d8cc 100644
 --- i/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
 +++ w/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
-@@ -167,7 +167,7 @@ internal static class FormBinder
+@@ -198,7 +198,7 @@ internal static class FormBinder
              var slotted = Enumerable.Range(0, fields.Count).Where(index => fields.Slot(index) is not null).Select(index => fields[index]).ToHashSet();
              await BindAsync(window, fields, target, posted, control => slotted.Contains(control) && filter(control));
              Dispatcher.UIThread.RunJobs();
@@ -11,7 +11,7 @@ index 522818c..2399028 100644
              pressed = Find(fields, token);
              if (!Verified(fields, pressed, token, pressedValue!))
              {
-@@ -209,7 +209,7 @@ internal static class FormBinder
+@@ -240,7 +240,7 @@ internal static class FormBinder
              Dispatcher.UIThread.RunJobs();
              Hosting.PageWindows.Settle(window);
              window.UpdateLayout();
@@ -20,7 +20,7 @@ index 522818c..2399028 100644
              if (Holds(again, posted.Values, target))
              {
                  return (again, false);
-@@ -263,13 +263,16 @@ internal static class FormBinder
+@@ -294,13 +294,16 @@ internal static class FormBinder
      /// </summary>
      private static FormFields Fields(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts)
      {
@@ -38,7 +38,7 @@ index 522818c..2399028 100644
          if (found is null)
          {
              return written;
-@@ -392,6 +395,13 @@ internal static class FormBinder
+@@ -423,6 +426,13 @@ internal static class FormBinder
          Dispatcher.UIThread.RunJobs();
      }
  
@@ -53,42 +53,45 @@ index 522818c..2399028 100644
  
      /// <summary>Whether the field at this index is the button a post names, read with the data context it was written with.</summary>
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs w/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
-index e9ca097..77b9de2 100644
+index cab4d8a..b98017c 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
-@@ -69,16 +69,16 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
+@@ -85,18 +85,18 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
      {
          if (!page.Views.IsEmpty)
          {
--            return await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken);
-+            return await _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves); }, cancellationToken);
+-            return await _host.InvokeAsync(page.Route, () => _live.PostAsync(page.Route, theme, new PostedForm(form, files), models, planAnswers, leaves, () => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme)), cancellationToken);
++            return await _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return _live.PostAsync(page.Route, theme, new PostedForm(form, files), models, planAnswers, leaves, () => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme)); }, cancellationToken);
          }
  
          var blank = () => PageComposer.Chain([.. page.Sources.Select(source => (Func<Control>)(() => _sources.Load(source)))], []);
--        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(
-+        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return EnginePosts.PostAsync(
-             () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme),
-             models,
+-        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => _live.PostAsync(
++        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return _live.PostAsync(
+             page.Route,
+             theme,
              new PostedForm(form, files),
+             models,
              planAnswers,
--            leaves), cancellationToken));
-+            leaves); }, cancellationToken));
+             leaves,
+-            () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme)), cancellationToken));
++            () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme)); }, cancellationToken));
      }
  
      /// <summary>How many pages the engine keeps mounted ahead of posts now (<see cref="MountedPages"/>); read on the engine's thread.</summary>
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
-index da685b6..23f3757 100644
+index e62eee7..65f6306 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
-@@ -21,17 +21,30 @@ internal static class EnginePosts
-     /// <summary>The post on the page <paramref name="mount"/> gives, mounted for it or kept mounted ahead of it with the post's models bound.</summary>
-     public static async Task<PostOutcome> PostAsync(Func<(Window Window, Control Root)> mount, ImmutableArray<object?> models, PostedForm form, bool planAnswers, Func<bool>? leaves)
+@@ -25,18 +25,29 @@ internal static class EnginePosts
+     /// </summary>
+     public static async Task<PostOutcome> PostAsync(Func<(Window Window, Control Root)> mount, ImmutableArray<object?> models, PostedForm form, bool planAnswers, Func<bool>? leaves, Func<LivePage, string?>? keep = null)
      {
 +        PostProfile.Reset();
-+        var t0 = PostProfile.Now;
-+        var t = t0;
++        PostProfile.Start = PostProfile.Now;
++        var t = PostProfile.Start;
          var (window, root) = mount();
 +        PostProfile.Mount = PostProfile.Ms(t);
+         LivePage? page = null;
          try
          {
 +            t = PostProfile.Now;
@@ -97,46 +100,56 @@ index da685b6..23f3757 100644
 +            t = PostProfile.Now;
              Realization.Realize(window);
 +            PostProfile.Realize = PostProfile.Ms(t);
-             var prompts = Prompts.Watch(window);
+             page = new LivePage(window, root, models, Prompts.Watch(window));
 +            t = PostProfile.Now;
-             var status = await FormBinder.ApplyAsync(window, root, models, form, prompts);
+             var status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
 +            PostProfile.Bind = PostProfile.Ms(t) - PostProfile.Fields - PostProfile.Lookup;
-             if (status != PostStatus.Rendered || leaves?.Invoke() == true)
-             {
-+                PostProfile.Total = PostProfile.Ms(t0);
-+                PostProfile.Write(PostProfile.Route + "\t" + status);
-                 return new PostOutcome(status, null);
-             }
-+            t = PostProfile.Now;
- 
-             PageWindows.Settle(window);
-             var shown = prompts.Shown();
-@@ -41,15 +54,24 @@ internal static class EnginePosts
-                 shown = prompts.Shown();
-             }
- 
-+            PostProfile.Extra = PostProfile.Ms(t);
-             if (planAnswers && shown.IsEmpty)
-             {
-+                PostProfile.Total = PostProfile.Ms(t0);
-+                PostProfile.Write(PostProfile.Route + "\tplan");
-                 return new PostOutcome(status, null);
-             }
- 
--            return new PostOutcome(status, HtmlCompiler.Compile(window, root, models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty };
-+            t = PostProfile.Now;
-+            var answer = HtmlCompiler.Compile(window, root, models, planning: false, overlays: shown);
-+            PostProfile.Answer = PostProfile.Ms(t);
-+            PostProfile.Total = PostProfile.Ms(t0);
-+            PostProfile.Write(PostProfile.Route + "\tengine");
-+            return new PostOutcome(status, answer) { Shows = !shown.IsEmpty };
+             return Answer(page, status, planAnswers, leaves, keep);
          }
          finally
          {
 +            if (Environment.GetEnvironmentVariable("AIOROS_KEEP_PAGES") == "1") { PostProfile.Kept.Add(window); } else
-             PageWindows.Unmount(window, root);
+             if (page?.Prompts.Live is null)
+             {
+                 PageWindows.Unmount(window, root);
+@@ -49,9 +60,12 @@ internal static class EnginePosts
+     {
+         if (status != PostStatus.Rendered || leaves?.Invoke() == true)
+         {
++            PostProfile.Total = PostProfile.Ms(PostProfile.Start);
++            PostProfile.Write(PostProfile.Route + "\t" + status);
+             return new PostOutcome(status, null);
          }
+ 
++        var t = PostProfile.Now;
+         var (window, prompts) = (page.Window, page.Prompts);
+         PageWindows.Settle(window);
+         var shown = prompts.Shown();
+@@ -61,8 +75,11 @@ internal static class EnginePosts
+             shown = prompts.Shown();
+         }
+ 
++        PostProfile.Extra = PostProfile.Ms(t);
+         if (planAnswers && shown.IsEmpty)
+         {
++            PostProfile.Total = PostProfile.Ms(PostProfile.Start);
++            PostProfile.Write(PostProfile.Route + "\tplan");
+             return new PostOutcome(status, null);
+         }
+ 
+@@ -72,6 +89,11 @@ internal static class EnginePosts
+             shown = prompts.Shown();
+         }
+ 
+-        return new PostOutcome(status, HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty };
++        t = PostProfile.Now;
++        var answer = HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown);
++        PostProfile.Answer = PostProfile.Ms(t);
++        PostProfile.Total = PostProfile.Ms(PostProfile.Start);
++        PostProfile.Write(PostProfile.Route + "\tengine");
++        return new PostOutcome(status, answer) { Shows = !shown.IsEmpty };
      }
+ }
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs w/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs
 index babb27a..447b85e 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs
@@ -151,10 +164,10 @@ index babb27a..447b85e 100644
              Chain[index].DataContext = index < models.Length ? models[index] : null;
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
 new file mode 100644
-index 0000000..495349b
+index 0000000..7013e1f
 --- /dev/null
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,29 @@
 +using System.Diagnostics;
 +namespace Aioros.Avalonia.Hosting;
 +internal static class PostProfile
@@ -166,6 +179,7 @@ index 0000000..495349b
 +    public static string Route = "";
 +    public static double Lookup, Hits, Fields, FieldsTree, FieldsCss, FieldsBuild, FieldWrites, Answer, AnswerTree, Bind, Mount, Settle, Realize, Total, Extra;
 +    public static long Templates;
++    public static long Start;
 +    public static long Pooled;
 +    static PostProfile() { global::Avalonia.Controls.Primitives.TemplatedControl.TemplateAppliedEvent.AddClassHandler<global::Avalonia.Controls.Primitives.TemplatedControl>((_, _) => Templates++); }
 +    public static void Touch() { }

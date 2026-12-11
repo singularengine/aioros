@@ -46,6 +46,7 @@ internal static class FormBinder
         if (prompts.Opened())
         {
             prompts.Replay = prompts.NoticeReplay;
+            prompts.Running = running;
             return PostStatus.Rendered;
         }
 
@@ -92,6 +93,36 @@ internal static class FormBinder
         }
 
         prompts.Replay = PromptSteps.Encode(recorded);
+        prompts.Running = running;
+        return PostStatus.Rendered;
+    }
+
+    /// <summary>
+    /// Runs the post's own step on a page whose prompt stayed open with its command waiting (a live prompt): the steps the
+    /// prompt carries already ran there, so none is replayed; the command resumes once the step closes the prompt.
+    /// </summary>
+    public static async ValueTask<PostStatus> ContinueAsync(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts)
+    {
+        if (PromptSteps.Parse(posted.Values) is not { IsEmpty: false } steps)
+        {
+            return PostStatus.BadRequest;
+        }
+
+        var values = posted.Values.Remove(PlanForms.PromptField);
+        var (status, fields) = await StepAsync(window, root, models, posted with { Values = values }, prompts);
+        if (status != PostStatus.Rendered)
+        {
+            return status;
+        }
+
+        if (!prompts.Opened())
+        {
+            var running = prompts.Running;
+            prompts.Running = null;
+            return running is null ? PostStatus.Rendered : await EndAsync(running);
+        }
+
+        prompts.Replay = PromptSteps.Encode(steps.Add(Recorded(values, fields, prompts.Held())));
         return PostStatus.Rendered;
     }
 

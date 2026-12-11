@@ -310,6 +310,12 @@ public static class PlanForms
     public const string AnswersField = "_answers";
 
     /// <summary>
+    /// The hidden field an open prompt carries beside its <see cref="PromptField"/> while the engine keeps its page live with
+    /// the command waiting on it: 128 random bits naming that page, so the prompt's next post runs only its own step there.
+    /// </summary>
+    public const string LiveField = "_live";
+
+    /// <summary>
     /// A post's form as its overlays scope it, without their fields: a press of a notice's button posts the notice's step as
     /// <see cref="PromptField"/>; otherwise an open prompt's steps stay only when the post answers the prompt (one of its
     /// buttons pressed, one of its fields changed, or a dismissal), so a control of the page outside it, which a browser
@@ -323,7 +329,7 @@ public static class PlanForms
         if (form.TryGetValue(NoticeField, out var notice) && notice.ReplaceLineEndings("\n") is var lines && lines.IndexOf('\n', StringComparison.Ordinal) is var end and >= 0
             && pressed is not null && Names(lines[..end], pressed))
         {
-            return rest.SetItem(PromptField, lines[(end + 1)..]);
+            return rest.Remove(LiveField).SetItem(PromptField, lines[(end + 1)..]);
         }
 
         if (!form.TryGetValue(AnswersField, out var answers) || !rest.ContainsKey(PromptField))
@@ -333,7 +339,7 @@ public static class PlanForms
 
         var changed = form.TryGetValue(ChangeField, out var named) && named.Length > 0 ? "f" + named : null;
         var answering = form.ContainsKey(DismissField) || (pressed is not null && Names(answers, pressed)) || (changed is not null && Names(answers, changed));
-        return answering ? rest : rest.Remove(PromptField);
+        return answering ? rest : rest.Remove(PromptField).Remove(LiveField);
     }
 
     /// <summary>

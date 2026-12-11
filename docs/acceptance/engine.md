@@ -2102,3 +2102,31 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** three other pages are posted to, then the page set to none
 - **Then** the engine keeps one page after the first post and two after each of the others: the second's and the third's, the first's having left when the third's was mounted, and never one for the page set to none.
 
+
+## Live prompts
+
+*Precedent: Blazor Server keeps a circuit's components and the service scope its `CircuitFactory` opened with `CreateAsyncScope` alive between a visitor's events, for a bounded count and time once disconnected (`DisconnectedCircuitMaxRetained`, `DisconnectedCircuitRetentionPeriod`); a post here falls back to replaying the prompt's steps (ENGINE-145) whenever the page is not kept, so no visitor needs to come back to the same server.*
+
+### ENGINE-500: A prompt left open stays live and its next step runs only there
+
+- **Given** an engine with live prompts, and a post in a service scope of its own whose command opens a prompt and waits on it
+- **When** the engine answers it, then the prompt's next post carries the `_live` and `_prompt` the dialog wrote and presses the prompt's button that closes it
+- **Then** the dialog carries a hidden `_live` of 32 hexadecimal digits and the engine keeps one live page; the next post runs only its own step on that page, so the waiting command resumes on the models it opened the prompt with (asked once, answered once) while the second post's own models are left untouched; its outcome carries the first models, writes the page a replay of the same steps writes, and the engine keeps no live page after it.
+
+### ENGINE-501: A post a live prompt cannot take is replayed
+
+- **Given** a live prompt kept by the engine
+- **When** a post names no page the engine keeps in `_live`, carries a `_prompt` other than the one the live page wrote, or runs without a service scope of its own
+- **Then** each is replayed on a page mounted for it, its own models asked and answered once, and the live page stays kept for the post it was written for.
+
+### ENGINE-502: Live prompts are bounded in count and idle time
+
+- **Given** an engine keeping at most two live prompts, idle for at most three minutes on its `TimeProvider`
+- **When** three prompts are left open, then the clock moves past the idle time
+- **Then** the third evicts the one used longest ago, whose service scope is disposed, two are kept, and once the time passed both are let go with their scopes disposed and none is kept.
+
+### ENGINE-503: The post that closes a live prompt owns its scope
+
+- **Given** a live prompt kept with the service scope of the post that opened it
+- **When** a post in a scope of its own closes the prompt
+- **Then** the live page's scope is not disposed until the closing post's scope is, since the answer is written from the models it holds.

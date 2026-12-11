@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using Aioros.Runtime.Rendering;
+using Aioros.Pages;
 using Aioros.Runtime.Slots;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
@@ -203,6 +205,52 @@ public sealed class PlanReachTests(EngineFixture fixture)
         Assert.False(plain.RunsConverters);
         Assert.Equal((1, 0, 1), (started.Starts, idle.Starts, failing.Starts));
         Assert.Equal(["ConverterEngineStartFailed"], logged.Names);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-488")]
+    public async Task TheEngineRendersAPageThatRunsTheAppsConvertersOnceItHasStartedAsync()
+    {
+        var shout = await fixture.CompileAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada"));
+        var plain = await fixture.CompileAsync("""<TextBlock Text="{Binding Name}" />""", new Noted("Ada"));
+        var resolver = new PlanSlotResolver(Plans.AdapterFallback.Instance);
+        var pages = PlansFile.Read(PlansFile.Write([new PlannedPage("/plain", "light", plain), new PlannedPage("/shout/{id}", "light", shout), new PlannedPage("/shout", "light", shout)]).Json, resolver);
+        static PageDefinition Definition(string route) => new(route, "Pages/Page.axaml", _ => null, []);
+        var started = new CountedStart(null);
+        var rendered = new List<(string Route, bool Started, bool Background)>();
+        var logged = new EventNames();
+
+        var chosen = Targets.Ssr.Pages.ConverterEngineStart.FirstConverting(pages, [Definition("/plain"), Definition("/shout/{id}"), Definition("/shout")]);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(resolver, started, logged, () =>
+        {
+            rendered.Add((chosen!.Route, started.Started, BackgroundWork.IsRunning));
+            return Task.CompletedTask;
+        });
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(resolver, new CountedStart(null), logged, static () => Task.FromException(new InvalidOperationException("The page could not be rendered.")));
+
+        var engine = new RenderCount();
+        var titled = new PageDefinition("/shout", "Pages/Page.axaml", _ => new Noted("Ada"), []) { Head = new PageHead("Shout") };
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        await Targets.Ssr.Pages.ConverterEngineStart.RenderAsync(new Targets.Ssr.Pages.PageHandler(engine, new Targets.Ssr.Pages.PlanCache(), new Targets.Ssr.Hosting.SsrOptions()), services, titled, logged, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal([false, true, true], pages.Select(static page => page.RunsConverters));
+        Assert.Equal([("/shout", true, true)], rendered);
+        Assert.Equal(["/shout"], engine.Rendered);
+        Assert.Equal(["ConverterPageRenderFailed", "ConverterPageRendered"], logged.Names);
+    }
+
+    private sealed class RenderCount : IPageEngine
+    {
+        public List<string> Rendered { get; } = [];
+
+        public ValueTask<CompiledPage> RenderAsync(PageDefinition page, System.Collections.Immutable.ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+        {
+            Rendered.Add(page.Route);
+            return ValueTask.FromResult(new CompiledPage(new RenderPlan([], [], []), string.Empty, "#fff", "#000", Reusable: false));
+        }
+
+        public ValueTask<PostOutcome> PostAsync(PageDefinition page, System.Collections.Immutable.ImmutableArray<object?> models, System.Collections.Immutable.ImmutableDictionary<string, string> form, System.Collections.Immutable.ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class CountedStart(Exception? failure) : IEngineStart

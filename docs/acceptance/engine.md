@@ -679,6 +679,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** each host has read its plans (`PlanSlotResolver.RunsConverters`) and begins its engine's start (`ConverterEngineStart.BeginAsync`), with no request yet
 - **Then** the first host's engine is started once, in the background, so the first visitor of a page with a converter finds it started or starting instead of paying its cold start; the second host's engine is not started (no start), so an app whose plans need no converter still never loads Avalonia; a start that fails is logged (`ConverterEngineStartFailed`) and left to the request that needs the engine, which reports it
 
+### ENGINE-488: The engine renders a page that runs the app's converters once it has started with the host
+
+- **Given** one plans file with a page whose plan runs no converter (`/plain`, `Text="{Binding Name}"`) before a page whose plan runs one (`/shout`, `Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), and a page with route parameters that runs one (`/shout/{id}`), read by a host whose engine starts on demand
+- **When** the host begins its engine's start (ENGINE-487) with a render of the first page its plans name as running a converter (`PlannedPage.RunsConverters`, `ConverterEngineStart.FirstConverting`), and once with a render that fails
+- **Then** the page chosen is `/shout` (`/plain` runs none, a route with parameters has no request to render), it is rendered once, after the engine has started and as background work (`BackgroundWork.IsRunning`), its models loaded and rendered on the engine as a request's are when the plan misses (`ConverterEngineStart.RenderAsync`, `ConverterPageRendered`) also when the page declares a title, which its load reports beside the models, so the first post that leaves the plan no longer pays the first render of a page in Avalonia; a render that fails is logged (`ConverterPageRenderFailed`) and nothing is thrown, a request still being answered as before
+
 ### ENGINE-484: A tab's selection line is placed as Avalonia lays the tab out
 
 - **Given** a Fluent `TabControl` whose tabs the page's writer reaches before Avalonia has arranged them (a page compiled in a window not yet shown, whose layout pass skips it)

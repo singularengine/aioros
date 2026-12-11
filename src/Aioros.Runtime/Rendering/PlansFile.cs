@@ -17,6 +17,9 @@ public sealed record PlannedPage(string Route, string Theme, CompiledPage Page)
 
     /// <summary>The fields of local inputs the guarantee does not cover whose domains the page's verification walked, the plan rendering each value as the engine does.</summary>
     public ImmutableArray<string> ProvenFields { get; init; } = [];
+
+    /// <summary>Whether the page's plan runs one of the app's converters, as the resolver that read it counted them (<see cref="Slots.PlanSlotResolver.ConverterSlots"/>).</summary>
+    public bool RunsConverters { get; init; }
 }
 
 public sealed record PlansFileSkip(string Route, string Theme, string Reason);
@@ -189,6 +192,7 @@ public static class PlansFile
 
     private static PlannedPage ReadPage(JsonElement element, PlanReader reader)
     {
+        var converters = reader.ConverterSlots;
         var plan = new RenderPlan(
             reader.Nodes(element.GetProperty("head")),
             reader.Nodes(element.GetProperty("body")),
@@ -205,6 +209,7 @@ public static class PlansFile
             Culture = element.TryGetProperty("culture", out var culture) ? culture.GetString() ?? string.Empty : string.Empty,
             EngineFields = Fields(element, "engine"),
             ProvenFields = Fields(element, "proven"),
+            RunsConverters = reader.ConverterSlots > converters,
         };
     }
 

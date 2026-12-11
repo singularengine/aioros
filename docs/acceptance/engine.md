@@ -1864,6 +1864,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled
 - **Then** the plan is reusable: the region's shape mark counts each item once on the engine as on the plan, a trace dropping the shape it added along with its fields.
 
+### ENGINE-490: A layout that changes once its window is laid out is planned with a container query
+
+- **Given** a layout (`Pages/QueriedShell/Layout.axaml`) holding a library `UserControl` (`l:Toolbar`) whose `Border` is a container (`Container.Name="toolbar"`, `Container.Sizing="Width"`) with a `ContainerQuery` (`max-width:1400`) hiding a text, an app's control that tells the layout's model the width of the window once it is laid out (`m:WidthWatcher`, as an app's width watcher does), and a side panel holding a `ScrollViewer`, shown while the model's window is wide; the page a `ScrollViewer` filling the outlet
+- **When** the page is compiled, so the container's trace shows the window to lay it out
+- **Then** the plan is reusable (no AIOROS010): Avalonia's render it is checked against is written again once the trace has shown the window, as the plan is, so both carry the viewport-fill classes (`vf`, `vs`) of the shown window's layout, the side panel's included; a compile that never shows the window writes Avalonia's render once.
+
+*Precedent: React's hydration and Next.js's static generation check a render against one made from the same state, and a mismatch from state changed between them (`useEffect` reading `window`) is the app's to keep out of the first render; here the compile itself changes the state, so it renders again from the state it left.*
+
 ### ENGINE-418: A bound list in an unbound list counts in its region
 
 - **Given** a bound list whose items hold a field, placed as a child of an `ItemsControl` with no `ItemsSource` of its own (Aioros.Cosmo's `c:CommandGroup` in a `c:Command`)

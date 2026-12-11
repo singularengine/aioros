@@ -282,6 +282,9 @@ internal static class BoxStyles
             case ParentKind.Relative:
                 style.Append(RelativePlacement.Of(control));
                 break;
+            case ParentKind.Flex:
+                style.Append(Panels.FlexBoxes.Item(control));
+                break;
             case ParentKind.Column or ParentKind.Single:
                 InColumn(style, control, parent);
                 break;

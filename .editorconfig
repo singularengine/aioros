@@ -34,6 +34,7 @@ dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.S108.severity = none
 dotnet_diagnostic.S3358.severity = none
 dotnet_diagnostic.S5034.severity = none
+dotnet_diagnostic.S2365.severity = none
 dotnet_diagnostic.CA2012.severity = warning
 dotnet_diagnostic.S3776.severity = warning
 dotnet_diagnostic.S134.severity = warning
@@ -58,6 +59,9 @@ dotnet_diagnostic.S3011.severity = none
 dotnet_diagnostic.S3011.severity = none
 
 [src/Adapters/Aioros.Avalonia/Hosting/NamedElements.cs]
+dotnet_diagnostic.S3011.severity = none
+
+[src/Adapters/Aioros.Avalonia/Plans/IndexedPaths.cs]
 dotnet_diagnostic.S3011.severity = none
 
 [tests/**.cs]

@@ -300,7 +300,7 @@ public sealed class ViewContractGeneratorTests
     [Trait("AC", "CONTRACT-17")]
     public void InADesignBuildAContractPageWithNoImplementationRunsOnItsDefaultScenario()
     {
-        GeneratorHarness App() => new GeneratorHarness()
+        static GeneratorHarness App() => new GeneratorHarness()
             .Source(Contract)
             .Source("""
                 using System.Threading;

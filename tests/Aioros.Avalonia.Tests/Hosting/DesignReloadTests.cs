@@ -64,7 +64,7 @@ public sealed class DesignReloadTests(EngineFixture fixture)
         try
         {
             var reloaded = new List<string>();
-            XamlError? Fails(string xaml) => xaml.Contains("<Valid", StringComparison.Ordinal) ? null : new XamlError("does not load", 1, 1);
+            static XamlError? Fails(string xaml) => xaml.Contains("<Valid", StringComparison.Ordinal) ? null : new XamlError("does not load", 1, 1);
 
             await File.WriteAllTextAsync(path, string.Empty, cancellationToken);
             var empty = await SavedXaml.ReloadAsync(path, xaml => { reloaded.Add(xaml); return ValueTask.FromResult(Fails(xaml)); }, cancellationToken);

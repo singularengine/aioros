@@ -20,7 +20,7 @@ public sealed class PlatformProfileTests
 
         Assert.Equal(PlatformWindowing.Wayland, wayland.Windowing);
         Assert.Equal("Hyprland", wayland.Desktop);
-        Assert.Equal([PlatformRules.WaylandBackend, PlatformRules.DispatcherClock], wayland.Rules);
+        Assert.Equal([PlatformRules.WaylandBackend], wayland.Rules);
         Assert.Equal(PlatformWindowing.X11, x11.Windowing);
         Assert.Empty(x11.Rules);
         Assert.Equal(PlatformWindowing.X11, forced.Windowing);
@@ -36,7 +36,7 @@ public sealed class PlatformProfileTests
         var wayland = PlatformProfile.Detect(Environment(("WAYLAND_DISPLAY", "wayland-1"), ("XDG_CURRENT_DESKTOP", "Hyprland")), PlatformOs.Linux);
         var macos = PlatformProfile.Detect(Environment(), PlatformOs.MacOS);
 
-        Assert.Equal("platform: linux wayland (Hyprland) · wayland backend · dispatcher clock (Avalonia #22064)", wayland.Describe());
+        Assert.Equal("platform: linux wayland (Hyprland) · wayland backend", wayland.Describe());
         Assert.Equal("platform: macos native", macos.Describe());
     }
 
@@ -45,18 +45,14 @@ public sealed class PlatformProfileTests
     public void TheDispatcherClockFollowsThePlatform()
     {
         var dispatcher = Dispatcher.UIThread;
-        var fields = typeof(Dispatcher).GetRuntimeFields().Where(field => !field.IsStatic).ToList();
-        var platform = fields.First(field => field.Name == "_impl").GetValue(dispatcher)!;
-        var now = platform.GetType().GetInterfaces().Select(contract => contract.GetProperty("Now")).First(property => property is not null)!;
-        var provider = fields.First(field => field.Name == "_timeProvider");
-        provider.SetValue(dispatcher, new Func<long>(() => (long)now.GetValue(platform)! + 100_000));
+        var platform = typeof(Dispatcher).GetField("_impl", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dispatcher)!;
+        var clock = platform.GetType().GetInterfaces().Select(contract => contract.GetProperty("Now")).First(property => property is not null)!;
+        var now = typeof(Dispatcher).GetProperty("Now", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-        var aligned = DispatcherClock.Align();
-        var before = (long)now.GetValue(platform)!;
-        var followed = ((Func<long>)provider.GetValue(dispatcher)!)();
-        var after = (long)now.GetValue(platform)!;
+        var before = (long)clock.GetValue(platform)!;
+        var read = (long)now.GetValue(dispatcher)!;
+        var after = (long)clock.GetValue(platform)!;
 
-        Assert.True(aligned);
-        Assert.InRange(followed, before, after);
+        Assert.InRange(read, before, after);
     }
 }

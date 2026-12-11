@@ -821,7 +821,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               </ListBox>
             </StackPanel>
             """;
-        Catalog Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Item("i" + index))]);
+        static Catalog Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Item("i" + index))]);
 
         var planned = await fixture.PlansLikeAvaloniaAsync(bound, Of(3), Of(1), Of(2), Of(3), Of(5));
         var written = await fixture.CompileAsync($$"""
@@ -938,7 +938,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               <TabControl.ContentTemplate><DataTemplate x:DataType="m:Item"><TextBlock Text="{Binding Name, StringFormat='About {0}'}" /></DataTemplate></TabControl.ContentTemplate>
             </TabControl>
             """;
-        Leaves Of(int count, int index) => new([.. Enumerable.Range(1, count).Select(at => new Item("t" + at))], index);
+        static Leaves Of(int count, int index) => new([.. Enumerable.Range(1, count).Select(at => new Item("t" + at))], index);
 
         var page = await fixture.PlansLikeAvaloniaAsync(Body, Of(2, 0), Of(1, 0), Of(2, 1), Of(4, 2));
 
@@ -983,7 +983,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var hiding = await fixture.CompileAsync(Tabs(" IsVisible=\"{TemplateBinding SelectedContent, Converter={x:Static ObjectConverters.IsNotNull}}\""));
         var showing = await fixture.CompileAsync(Tabs(string.Empty));
         var second = await fixture.CompileAsync(Tabs(" IsVisible=\"{TemplateBinding SelectedContent, Converter={x:Static ObjectConverters.IsNotNull}}\"").Replace("SelectedIndex=\"0\"", "SelectedIndex=\"1\"", StringComparison.Ordinal));
-        string Panel(CompiledPage page) => Regex.Match(EngineFixture.Body(page), "<div role=\"tabpanel\" class=\"(?<class>[^\"]+)\">").Groups["class"].Value.Split(' ')[^1];
+        static string Panel(CompiledPage page) => Regex.Match(EngineFixture.Body(page), "<div role=\"tabpanel\" class=\"(?<class>[^\"]+)\">").Groups["class"].Value.Split(' ')[^1];
 
         Assert.Contains($".{Panel(hiding)}:empty{{display:none}}", hiding.Css, StringComparison.Ordinal);
         Assert.Matches("<div role=\"tabpanel\" hidden class=\"[^\"]+\"><div[^>]*>Charts</div></div>", EngineFixture.Body(hiding));

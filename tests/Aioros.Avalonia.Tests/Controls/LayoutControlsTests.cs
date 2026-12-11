@@ -52,6 +52,23 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-103")]
+    public async Task FlexPanelsAreCssFlexboxesAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <FlexPanel Direction="ColumnReverse" Wrap="WrapReverse" JustifyContent="SpaceEvenly" AlignItems="Center" AlignContent="SpaceBetween" ColumnSpacing="4" RowSpacing="6">
+              <TextBlock Text="a" Flex.Order="2" Flex.Grow="1" Flex.Shrink="0" Flex.Basis="120" Flex.AlignSelf="FlexEnd" />
+              <TextBlock Text="b" Flex.Basis="50%" />
+              <TextBlock Text="c" />
+            </FlexPanel>
+            """);
+
+        Assert.Contains("flex-direction:column-reverse;flex-wrap:wrap-reverse;justify-content:space-evenly;align-items:center;align-content:space-between;column-gap:4px;row-gap:6px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("order:2;flex:1 0 120px;align-self:flex-end;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("flex:0 1 50%;", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-04")]
     public async Task BordersBecomeBoxesAsync()
     {
@@ -84,7 +101,9 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = await fixture.HtmlAsync("""
             <ContentControl>
               <Decorator>
-                <UserControl><TextBlock Text="inside" /></UserControl>
+                <InputPaneAwareDecorator>
+                  <UserControl><TextBlock Text="inside" /></UserControl>
+                </InputPaneAwareDecorator>
               </Decorator>
             </ContentControl>
             """);

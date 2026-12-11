@@ -63,7 +63,7 @@ public sealed class AccessTests
             .AuthorizeFolder("/Account", "owners")
             .AuthorizePage("/reports")
             .AllowAnonymousToPage("/account/login");
-        PageDefinition Page(string route, string folder) => new(route, "Pages" + folder + "/Page.axaml", _ => new Model(), []);
+        static PageDefinition Page(string route, string folder) => new(route, "Pages" + folder + "/Page.axaml", _ => new Model(), []);
         await using var app = await StartAsync(
             conventions,
             Page("/account/settings", "/account/settings"),
@@ -97,7 +97,7 @@ public sealed class AccessTests
     public async Task AProtectedPagesTemplateKeepsItsAccessRulesAsync()
     {
         var site = new Site();
-        PageDefinition Page(string route, bool owners) =>
+        static PageDefinition Page(string route, bool owners) =>
             new(route, "Pages" + route + "/Page.axaml", _ => new Model(), []) { Access = owners ? [new PageAccess(null, null), new PageAccess("owners", null)] : [] };
         await using var app = await StartAsync(site, null, Page("/vault", owners: true), Page("/open", owners: false), Page("/hidden", owners: true), Page("/shown", owners: false));
         var client = app.GetTestClient();

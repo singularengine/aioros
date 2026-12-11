@@ -159,7 +159,7 @@ public sealed class LibraryControlTests(EngineFixture fixture)
               </ItemsControl>
             </StackPanel>
             """;
-        Trail Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Crumb("c" + index, "/" + index))]);
+        static Trail Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Crumb("c" + index, "/" + index))]);
 
         var planned = await fixture.PlansLikeAvaloniaAsync(Body, Of(3), Of(1), Of(2), Of(3), Of(5));
 

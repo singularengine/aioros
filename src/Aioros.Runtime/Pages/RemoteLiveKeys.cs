@@ -101,7 +101,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
             {
                 attempt = 0;
                 var interval = new StrongBox<TimeSpan?>(retry);
-                await foreach (var invalidation in HandledAsync(EventsAsync(response, reopening, interval, target, cancellationToken), target).ConfigureAwait(false))
+                await foreach (var invalidation in HandledAsync(EventsAsync(response, reopening, interval, target, cancellationToken), target).WithCancellation(cancellationToken).ConfigureAwait(false))
                 {
                     yield return invalidation;
                 }

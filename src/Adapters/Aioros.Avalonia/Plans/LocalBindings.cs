@@ -23,7 +23,7 @@ internal static class LocalBindings
         _held?.ContainsKey((target, property)) == true ? null
         : _probed?.GetValueOrDefault((target, property)) is { } probed ? probed
         : BindingOperations.GetBindingExpressionBase(target, property) is { } expression
-        && expression.GetType().Name is "BindingExpression"
+        && expression.GetType().Name is "BindingExpression" or "TypedBindingExpression`2"
         && BindingFormats.Priority(expression) == BindingPriority.LocalValue
         && !BindingSources.IsConstant(expression, target)
             ? expression

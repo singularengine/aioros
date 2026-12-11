@@ -94,7 +94,7 @@ public sealed class SharedStateAnalyzerTests
                 }
             }
             """;
-        Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source) => new GeneratorHarness()
+        static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source) => new GeneratorHarness()
             .Xaml("Pages/dashboard/Page.axaml", "<TextBlock />", "Dashboard")
             .Xaml("Pages/Layout.axaml", "<a:Outlet />", "Shell")
             .Xaml("Pages/settings/Page.axaml", "<TextBlock />", "Settings")

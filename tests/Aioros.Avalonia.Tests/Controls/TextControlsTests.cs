@@ -707,7 +707,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var light = await fixture.CompileAsync(Body);
         var dark = await fixture.CompileAsync(Body, theme: "dark");
 
-        string Classes(CompiledPage page, string text) => System.Text.RegularExpressions.Regex.Match(EngineFixture.Body(page), "class=\"([^\"]*)\"[^>]*>" + text).Groups[1].Value;
+        static string Classes(CompiledPage page, string text) => System.Text.RegularExpressions.Regex.Match(EngineFixture.Body(page), "class=\"([^\"]*)\"[^>]*>" + text).Groups[1].Value;
         Assert.Contains("shm", Classes(light, "Uploading").Split(' '));
         Assert.Contains("shm", Classes(light, "Processing").Split(' '));
         Assert.DoesNotContain("shm", Classes(light, "Done").Split(' '));

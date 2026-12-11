@@ -414,7 +414,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body);
         var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 300, 40));
         var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 40))).Png);
-        string At(SkiaSharp.SKBitmap bitmap, int x) => bitmap.GetPixel(x, 20) is var pixel && pixel.Red > 200 && pixel.Green > 200 && pixel.Blue > 200 ? "clear" : pixel.Red > 200 && pixel.Green < 80 ? "band" : pixel.ToString();
+        static string At(SkiaSharp.SKBitmap bitmap, int x) => bitmap.GetPixel(x, 20) is var pixel && pixel.Red > 200 && pixel.Green > 200 && pixel.Blue > 200 ? "clear" : pixel.Red > 200 && pixel.Green < 80 ? "band" : pixel.ToString();
 
         Assert.True(page.Css.Contains("linear-gradient(90deg,var(--f) 0 var(--p),var(--r) 0 calc(100% - 3px),transparent 0)", StringComparison.Ordinal), page.Css[page.Css.IndexOf("slider-runnable-track", StringComparison.Ordinal)..][..300]);
         Assert.Equal(("band", "clear", "clear"), (At(desktop, 290), At(desktop, 298), At(desktop, 299)));

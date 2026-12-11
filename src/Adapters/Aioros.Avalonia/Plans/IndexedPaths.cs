@@ -14,12 +14,13 @@ namespace Aioros.Avalonia.Plans;
 /// The integer indexes a binding reads lists through (<c>Items[1].Name</c>), as a plan's path writes them. A reflection
 /// binding describes them as written; a compiled binding describes an indexer by its property alone (<c>Items.Item</c>)
 /// and keeps its arguments in the getter Avalonia's XAML compiler generates for it, named after them
-/// (<c>IList`1.Item[1]!Getter</c>), or in the accessor factory it gives a list that notifies its changes. A path through an
+/// (<c>IList`1.Item[1]!Getter</c>, a delegate's method until Avalonia 12.1 and a function pointer since 12.2), or in the accessor factory it gives a list that notifies its changes. A path through an
 /// indexer that is not an integer index of a list (a dictionary's key) is not one a plan follows.
 /// </summary>
 internal static partial class IndexedPaths
 {
     private static ImmutableDictionary<(Type Type, string Name), FieldInfo?> _fields = ImmutableDictionary<(Type Type, string Name), FieldInfo?>.Empty;
+    private static ImmutableDictionary<Type, ImmutableDictionary<IntPtr, string>> _getters = ImmutableDictionary<Type, ImmutableDictionary<IntPtr, string>>.Empty;
 
     /// <summary>
     /// The path with the indexes of the lists it reads, from the scope of this type; the path as it is when it reads no
@@ -136,12 +137,12 @@ internal static partial class IndexedPaths
         foreach (var node in nodes)
         {
             var plugin = node is null ? null : Field(node.GetType(), "_plugin")?.GetValue(node);
-            if (plugin is null || Field(plugin.GetType(), "_propertyInfo")?.GetValue(plugin) is not ClrPropertyInfo { Name: "Item" } info)
+            if (plugin is null || Field(plugin.GetType(), "_propertyInfo")?.GetValue(plugin) is not IPropertyInfo { Name: "Item" } info)
             {
                 continue;
             }
 
-            if (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(info) is Delegate getter && Argument().Match(getter.Method.Name) is { Success: true } named)
+            if (GetterName(info) is { } getter && Argument().Match(getter) is { Success: true } named)
             {
                 yield return named.Groups["key"].Value;
             }
@@ -151,6 +152,27 @@ internal static partial class IndexedPaths
             }
         }
     }
+
+    /// <summary>
+    /// The name of the getter Avalonia's XAML compiler generated for a compiled binding's property: a delegate's method
+    /// until Avalonia 12.1, a function pointer to a static method of its helper type since 12.2.
+    /// </summary>
+    private static string? GetterName(IPropertyInfo info)
+    {
+        if (info is ClrPropertyInfo clr)
+        {
+            return (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(clr) as Delegate)?.Method.Name;
+        }
+
+        return Field(info.GetType(), "_helperType")?.GetValue(info) is Type helper && Field(info.GetType(), "_getter")?.GetValue(info) is IntPtr pointer
+            ? Getters(helper).GetValueOrDefault(pointer)
+            : null;
+    }
+
+    private static ImmutableDictionary<IntPtr, string> Getters(Type helper) =>
+        ImmutableInterlocked.GetOrAdd(ref _getters, helper, static type => type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(method => method.Name.EndsWith("!Getter", StringComparison.Ordinal))
+            .ToImmutableDictionary(method => method.MethodHandle.GetFunctionPointer(), method => method.Name));
 
     private static FieldInfo? Field(Type type, string name) =>
         ImmutableInterlocked.GetOrAdd(ref _fields, (type, name), static ((Type Type, string Name) key) => key.Type.GetRuntimeFields().FirstOrDefault(field => field.Name == key.Name));

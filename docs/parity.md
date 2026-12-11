@@ -50,18 +50,18 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 
 | Kind | Constructs | equal | different | unmeasured | not supported | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
-| Controls | 134 | 14 | 3 | 92 | 0 | 25 |
-| States | 72 | 0 | 4 | 31 | 16 | 21 |
-| Panels and layout properties | 101 | 16 | 0 | 51 | 25 | 9 |
-| Text | 36 | 3 | 0 | 20 | 13 | 0 |
+| Controls | 136 | 14 | 3 | 95 | 0 | 24 |
+| States | 75 | 0 | 4 | 31 | 17 | 23 |
+| Panels and layout properties | 104 | 16 | 0 | 51 | 28 | 9 |
+| Text | 38 | 3 | 0 | 20 | 15 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
-| Styles, themes and resources | 11 | 0 | 0 | 10 | 1 | 0 |
+| Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
-| Transitions and animations | 62 | 0 | 0 | 49 | 13 | 0 |
+| Transitions and animations | 63 | 0 | 0 | 49 | 14 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
-| Brushes, effects and transforms | 24 | 12 | 0 | 2 | 10 | 0 |
-| **Total** | **485** | **55** | **7** | **286** | **81** | **56** |
+| Brushes, effects and transforms | 29 | 12 | 0 | 2 | 10 | 5 |
+| **Total** | **501** | **55** | **8** | **289** | **87** | **62** |
 
 ## Controls (`control`)
 
@@ -99,12 +99,14 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Embedding.EmbeddableControlRoot` | n/a | Native embedding |  |
 | `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>` | NAVIGATION-02 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | unmeasured | Material colors with `backdrop-filter:blur()` | LAYOUT-18 |
+| `Avalonia.Controls.FlexPanel` | unmeasured | A CSS flexbox with the panel's direction, wrapping, alignments and gaps, and each child's `Flex` order, grow, shrink, basis and alignment | LAYOUT-103 |
 | `Avalonia.Controls.FlyoutPresenter` | unmeasured | Anchored `<div popover class="fly">` with the presenter look | NAVIGATION-07 |
 | `Avalonia.Controls.Grid` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-02 |
 | `Avalonia.Controls.GridSplitter` | unmeasured | A static `role="separator"`; resizing needs script | LAYOUT-11 |
 | `Avalonia.Controls.GroupBox` | unmeasured | `<fieldset>` with a `<legend>` | LAYOUT-15 |
 | `Avalonia.Controls.HyperlinkButton` | unmeasured | `<a href>` | BUTTONS-02 |
 | `Avalonia.Controls.Image` | unmeasured | `<img>` with a PNG data URI, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch` | MEDIA-06, MEDIA-09 |
+| `Avalonia.Controls.InputPaneAwareDecorator` | unmeasured | Its child, as a `Decorator`; a page has no input pane | LAYOUT-06 |
 | `Avalonia.Controls.ItemsControl` | unmeasured | The items panel, with the item template as a repeat slot | ENGINE-04 |
 | `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-07 |
 | `Avalonia.Controls.LayoutTransformControl` | unmeasured | A box of the transformed size with the child transformed inside | LAYOUT-13 |
@@ -237,13 +239,16 @@ Pseudo-classes declared with `[PseudoClasses]` on Avalonia's public types.
 | `:focus-within` | unmeasured | Used for tool tips shown on keyboard focus | NAVIGATION-08 |
 | `:fullscreen` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-border` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
+| `:has-close` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-fullscreen` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-maximize` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-minimize` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-shadow` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
+| `:has-title` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:has-titlebar` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:hasnodate` | unmeasured | An empty `<input type=date>` shows the browser's own placeholder | RANGES-10 |
 | `:hasnotime` | unmeasured | An empty `<input type=time>` shows the browser's own placeholder | RANGES-12 |
+| `:hasweeknumbers` | not supported | A calendar's week numbers (Avalonia 12.2) are not written |  |
 | `:horizontal` | unmeasured |  | RANGES-03, ITEMS-10 |
 | `:icon` | unmeasured | Menu item with an icon | NAVIGATION-05 |
 | `:inactive` | unmeasured | Days of other months marked inactive | RANGES-06 |
@@ -373,6 +378,9 @@ Settable styled and attached properties of the layout types.
 | `Viewbox.Child` | equal |  | MEDIA-07, MEDIA-18, bench:/controls/vectors |
 | `Viewbox.Stretch` | equal | `preserveAspectRatio` | MEDIA-07, bench:/controls/vectors |
 | `Viewbox.StretchDirection` | unmeasured | Written as minimum or maximum sizes; no criterion yet |  |
+| `Visual.BackdropEffect` | not supported | Backdrop effects are not written (would be `backdrop-filter`) |  |
+| `Visual.BackdropEffectBoundsSource` | not supported | Backdrop effects are not written |  |
+| `Visual.BackdropEffectCache` | not supported | Backdrop effects are not written |  |
 | `Visual.CacheMode` | n/a | Compositor bitmap cache; nothing to draw |  |
 | `Visual.Clip` | not supported | Geometry clips are not written (would be `clip-path`) |  |
 | `Visual.ClipToBounds` | equal | `overflow:hidden` | LAYOUT-22 |
@@ -411,6 +419,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `TextBlock.FontSize` | equal | `font-size`, with Avalonia's line height for it rounded up to a pixel | TEXT-01, TEXT-16, ENGINE-32 |
 | `TextBlock.FontStretch` | not supported | Not written (would be `font-stretch`) |  |
 | `TextBlock.FontStyle` | not supported | Written for inlines only, not on the text block |  |
+| `TextBlock.FontVariations` | not supported | Not written (would be `font-variation-settings`) |  |
 | `TextBlock.FontWeight` | unmeasured |  | TEXT-01 |
 | `TextBlock.Foreground` | unmeasured |  | TEXT-01 |
 | `TextBlock.Inlines` | unmeasured |  | TEXT-04 |
@@ -430,6 +439,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `TextElement.FontSize` | unmeasured | Inherited and set on spans; bound on a text or on a control with text content, its inline style | TEXT-04, ENGINE-158 |
 | `TextElement.FontStretch` | not supported | Not written |  |
 | `TextElement.FontStyle` | unmeasured | Set on spans | TEXT-04 |
+| `TextElement.FontVariations` | not supported | Not written |  |
 | `TextElement.FontWeight` | unmeasured | Inherited and set on spans | TEXT-04 |
 | `TextElement.Foreground` | unmeasured | Inherited and set on spans; bound on a text or on a control with text content, its inline style | TEXT-04, ENGINE-158 |
 | `TextElement.LetterSpacing` | not supported | Not written |  |
@@ -564,6 +574,7 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.Easings.SpringEasing` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
 | `Avalonia.Animation.EffectTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.FloatTransition` | not supported | Not written as a CSS transition |  |
+| `Avalonia.Animation.FontVariationSettingsTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.IntegerTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.KeyFrame` | unmeasured |  | MOTION-01 |
 | `Avalonia.Animation.PageSlide` | unmeasured | CSS enter animation | NAVIGATION-12 |
@@ -628,3 +639,8 @@ Brushes, effects and transforms.
 | `Avalonia.Media.TransformGroup` | equal | One matrix for the whole group | LAYOUT-12 |
 | `Avalonia.Media.TranslateTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12 |
 | `Avalonia.Media.VisualBrush` | not supported | Not written |  |
+| `Avalonia.Rendering.Composition.CompositionBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
+| `Avalonia.Rendering.Composition.CompositionConicGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
+| `Avalonia.Rendering.Composition.CompositionLinearGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
+| `Avalonia.Rendering.Composition.CompositionRadialGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
+| `Avalonia.Rendering.Composition.CompositionSolidColorBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |

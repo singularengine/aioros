@@ -316,7 +316,7 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var several = Themed("""<Calendar DisplayDate="2025-06-12" SelectionMode="MultipleRange" AllowTapRangeSelection="False"><m:CalendarPicks.Dates><m:PickedDays><sys:DateTime>2025-06-03</sys:DateTime><sys:DateTime>2025-06-12</sys:DateTime></m:PickedDays></m:CalendarPicks.Dates></Calendar>""");
         var agenda = new Agenda();
         var start = EngineFixture.Body(await fixture.CompileAsync(several, agenda), agenda);
-        string Id(string html, int day) => DayPattern().Matches(html).First(match => match.Groups["day"].Value == day.ToString(CultureInfo.InvariantCulture) && !match.Groups["attributes"].Value.Contains("aria-hidden", StringComparison.Ordinal)).Groups["id"].Value + "|";
+        static string Id(string html, int day) => DayPattern().Matches(html).First(match => match.Groups["day"].Value == day.ToString(CultureInfo.InvariantCulture) && !match.Groups["attributes"].Value.Contains("aria-hidden", StringComparison.Ordinal)).Groups["id"].Value + "|";
         var once = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", Ctrl(Field(start))), ("_btn", Id(start, 24)))).Page!, agenda);
         var twice = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", Ctrl(Field(once))), ("_btn", Id(once, 13)))).Page!, agenda);
         var older = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", June + "c"), ("_btn", Id(start, 24)))).Page!, agenda);
@@ -394,7 +394,7 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
               <Style Selector="^:focus-visible"><Setter Property="Background" Value="#ff0000" /></Style>
             </ControlTheme>
             """;
-        string Page(string mode) => Themed($"""
+        static string Page(string mode) => Themed($"""
             <Border>
               <Border.Resources>{Presented("CalendarDayButton", "dayfocused")}{Presented("CalendarButton", "btnfocused")}</Border.Resources>
               <Calendar DisplayMode="{mode}" DisplayDate="2025-06-12" SelectedDate="2025-06-12" />

@@ -4,6 +4,19 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Breaking
+
+- `PlatformRules.DispatcherClock` is removed, with the workaround it applied on Wayland. Avalonia 12.2 reads the platform's clock in its dispatcher itself (Avalonia issue 22064), so timers and animations run on time without it (PLATFORM-03).
+
+### Changed
+
+- Aioros builds on Avalonia 12.2.1, and its packages depend on it. Every other dependency is on its latest version, among them OpenIddict 7.10.1 (`Aioros.SignIn`), ReactiveUI 28.1.0 and ReactiveUI.Avalonia 14.7.1 (`Aioros.ReactiveUI`). Packages of .NET itself stay on the 10.0 line the framework targets. The source generators keep their reference to Roslyn 4.14, so they still load in older .NET 10 SDKs.
+- Plans follow Avalonia 12.2's compiled bindings. A simple compiled binding is now a typed binding expression, and the indexes of the lists a compiled binding reads are kept in function pointers to the getters Avalonia's XAML compiler generates; the plan reads both, so bound values and indexed paths are planned as before.
+
+### Added
+
+- `FlexPanel`, new in Avalonia 12.2, is written as a CSS flexbox: the panel's direction, wrapping, alignments and gaps, and each child's `Flex.Order`, `Flex.Grow`, `Flex.Shrink`, `Flex.Basis` and `Flex.AlignSelf` (LAYOUT-103). `InputPaneAwareDecorator` writes its child as a `Decorator` does (LAYOUT-06).
+
 ## [0.1.0-preview.10] - 2026-12-11
 
 ### Fixed

@@ -133,6 +133,30 @@ public sealed class PlanReachTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-469")]
+    public async Task ContentWrittenInTheXamlIsAConstantOfItsTemplateAsync()
+    {
+        const string Templates = """<StackPanel.DataTemplates><DataTemplate DataType="Notification"><StackPanel><TextBlock Text="{Binding Title}" /><TextBlock Text="{Binding Message}" /></StackPanel></DataTemplate></StackPanel.DataTemplates>""";
+        var planned = await fixture.PlansLikeAvaloniaAsync(
+            $$"""
+            <StackPanel>{{Templates}}
+              <TextBlock Text="{Binding Name}" />
+              <ContentControl><Notification Title="Saved" Message="On the server." /></ContentControl>
+              <NotificationCard NotificationType="Error"><Notification Title="Not saved" Message="Offline." /></NotificationCard>
+            </StackPanel>
+            """,
+            new Noted("Ada"), new Noted("Grace"));
+        var bound = await fixture.CompileAsync($$"""<StackPanel>{{Templates}}<ContentControl Content="{Binding Note}" /></StackPanel>""", new Noted("Ada"));
+
+        var body = EngineFixture.Body(planned, new Noted("Grace"));
+        Assert.Contains("Grace", body, StringComparison.Ordinal);
+        Assert.Contains("On the server.", body, StringComparison.Ordinal);
+        Assert.Contains("Not saved", body, StringComparison.Ordinal);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync($$"""<StackPanel>{{Templates}}<ContentControl Content="{Binding Note}" /></StackPanel>""", new Noted("Grace")), new Noted("Grace")), EngineFixture.Body(bound, new Noted("Grace")));
+        Assert.Contains("Grace", EngineFixture.Body(bound, new Noted("Grace")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-178")]
     public async Task TemplatesReadingTheirOwnConstantsAreWrittenAsRenderedAsync()
     {

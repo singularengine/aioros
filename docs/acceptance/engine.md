@@ -649,6 +649,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is planned
 - **Then** the plan is reusable and writes each item and its tip as Avalonia renders them, since the bindings read constants and no model; the same template over a list bound to the model is planned as a repeat.
 
+### ENGINE-469: Content written in the XAML is a constant of its template
+
+- **Given** a page whose `DataTemplate` for `Notification` binds `Title` and `Message`, shown by a `ContentControl` and a `NotificationCard` whose content is a `Notification` written in the XAML (Gallery's `/controls/navigation`), beside a text bound to the model; and the same template shown by a `ContentControl` whose content is bound to a model's `Notification`
+- **When** the pages are planned
+- **Then** the first plan is reusable and writes each control as Avalonia renders it for every model, the template's texts written as the constants they are, since the presenter's content is the control's and the control's is set in the XAML, as items of a constant list are (ENGINE-165), where it failed with `TextBlock.Text: the data context is not the current scope`; the bound content is still read from each model (the plan writes another model's title).
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

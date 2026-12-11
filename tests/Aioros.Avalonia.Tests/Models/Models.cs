@@ -34,6 +34,13 @@ public sealed class Painted(global::Avalonia.Media.IBrush fill)
     public global::Avalonia.Media.IBrush Fill { get; } = fill;
 }
 
+public sealed class Noted(string name)
+{
+    public string Name { get; } = name;
+
+    public global::Avalonia.Controls.Notifications.Notification Note { get; } = new(name, "from the model");
+}
+
 public sealed class Secret(bool show)
 {
     public bool Show { get; } = show;

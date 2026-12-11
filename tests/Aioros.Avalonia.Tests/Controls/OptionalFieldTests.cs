@@ -12,7 +12,10 @@ public sealed class OptionalFieldTests(EngineFixture fixture)
           <ButtonSpinner Content="Spin" />
           <a:FilePicker Content="Photo" />
           <ColorPicker Color="#e81123" IsEnabled="False" />
-          <MaskedTextBox Mask="(000) 000-0000" />
+          <ListBox SelectionMode="Multiple">
+            <ListBoxItem IsSelected="True">Read</ListBoxItem>
+            <ListBoxItem>Write</ListBoxItem>
+          </ListBox>
         </StackPanel>
         """;
 

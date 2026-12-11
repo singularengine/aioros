@@ -30,10 +30,7 @@ internal static class FieldSpecs
         CommandBarToggleButton toggle => Toggle(plan, toggle, "on"),
         ToggleButton toggle => Toggle(plan, toggle, Enabled(toggle)),
         ToggleSplitButton toggle => Toggle(plan, toggle, Enabled(toggle)),
-        MaskedTextBox => null,
-        TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),
-        AutoCompleteBox box => Text(plan, box, AutoCompleteBox.TextProperty) ?? Kept(box, AutoCompleteBox.TextProperty),
-        NumericUpDown number => Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
+        TextBox or AutoCompleteBox or NumericUpDown => TextField(plan, control),
         Slider slider => Slider(plan, slider),
         CalendarDatePicker picker => Simple(plan, picker, CalendarDatePicker.SelectedDateProperty, "date"),
         DatePicker picker => Simple(plan, picker, DatePicker.SelectedDateProperty, "date-offset"),
@@ -116,7 +113,31 @@ internal static class FieldSpecs
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleSplitButton toggle, string enabled) =>
         toggle.Command is null && Written(plan, toggle, ToggleSplitButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
 
+    private static SlotSpec? TextField(PlanRecorder plan, Control control) => control switch
+    {
+        MaskedTextBox masked => Masked(plan, masked),
+        TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),
+        AutoCompleteBox box => Text(plan, box, AutoCompleteBox.TextProperty) ?? Kept(box, AutoCompleteBox.TextProperty),
+        NumericUpDown number => Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
+        _ => null,
+    };
+
     private static SlotSpec? Text(PlanRecorder plan, Control box, AvaloniaProperty property) => Simple(plan, box, property, "text");
+
+    /// <summary>A masked text box's field: its mask and the options its <see cref="System.ComponentModel.MaskedTextProvider"/> is built with, for the plan to format a posted value as the box coerces its text (TEXT-60).</summary>
+    private static SlotSpec? Masked(PlanRecorder plan, MaskedTextBox box)
+    {
+        if (box.PasswordChar != default || box.Mask is not { Length: > 0 } mask)
+        {
+            return null;
+        }
+
+        return Written(plan, box, TextBox.TextProperty) is { } path
+            ? new SlotSpec("masked", path) { Values = [mask, box.PromptChar.ToString(), Flag(box.AsciiOnly), Flag(box.ResetOnSpace), Flag(box.ResetOnPrompt), (box.Culture ?? CultureInfo.CurrentCulture).Name] }
+            : Kept(box, TextBox.TextProperty);
+    }
+
+    private static string Flag(bool value) => value ? "1" : "0";
 
     private static SlotSpec? Simple(PlanRecorder plan, Control control, AvaloniaProperty property, string kind) =>
         Written(plan, control, property) is { } path ? new SlotSpec(kind, path) : null;

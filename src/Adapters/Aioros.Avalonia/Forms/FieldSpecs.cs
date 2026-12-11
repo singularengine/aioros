@@ -16,7 +16,11 @@ namespace Aioros.Avalonia.Forms;
 
 internal static class FieldSpecs
 {
-    public static SlotSpec? Of(PlanRecorder plan, Control control) => plan.Planning ? Describe(plan, control) : null;
+    public static SlotSpec? Of(PlanRecorder plan, Control control) => plan.Planning ? Pressable(control, Describe(plan, control)) : null;
+
+    /// <summary>A button's, menu item's or drop target's field, under the kind that runs nothing when the control is written disabled (SSR-491).</summary>
+    private static SlotSpec? Pressable(Control control, SlotSpec? spec) =>
+        spec is { Kind: "command" or "drop" } && DisabledPresses.Refuses(control) ? DisabledButtons.Of(spec) : spec;
 
     private static SlotSpec? Describe(PlanRecorder plan, Control control) => control switch
     {

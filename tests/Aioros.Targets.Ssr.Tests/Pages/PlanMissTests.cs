@@ -148,6 +148,58 @@ public sealed class PlanMissTests
         Assert.Equal(Environment.GetEnvironmentVariable("AIOROS_OFFPLAN_LOG"), new SsrOptions().OffPlanLog);
     }
 
+    [Fact]
+    [Trait("AC", "SSR-492")]
+    public async Task AnOffPlanLogThatCannotBeWrittenWarnsOnceAndWritesNothingAsync()
+    {
+        var logs = new RecordedLogs();
+        var directory = Path.Combine(Path.GetTempPath(), "aioros-missing-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "offplan.tsv");
+        var services = new ServiceCollection()
+            .AddLogging(logging => logging.AddProvider(logs))
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [IdNode.Instance], []);
+
+        for (var request = 0; request < 3; request++)
+        {
+            await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model()));
+        }
+
+        await services.DisposeAsync();
+
+        var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses");
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains(path, warning.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(directory));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-493")]
+    public async Task TheOffPlanLogWritesTheRouteTemplateToAFileOnlyItsOwnerReadsAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "aioros-offplan-" + Guid.NewGuid().ToString("N") + ".tsv");
+        var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [IdNode.Instance], []);
+        var http = Get();
+        http.Request.Path = "/posts/x\n/admin\tPOST\tengine";
+
+        await site.Handler.GetAsync(With(http, services), Site.Page(() => new Model()) with { Route = "/posts/{slug}" });
+        await services.DisposeAsync();
+        var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+        UnixFileMode? mode = OperatingSystem.IsWindows() ? null : File.GetUnixFileMode(path);
+        File.Delete(path);
+
+        Assert.Equal(["/posts/{slug}\tGET\tengine\tnot-precompiled\t0.0\t200"], lines);
+        Assert.True(OperatingSystem.IsWindows() || mode == (UnixFileMode.UserRead | UnixFileMode.UserWrite), $"The log was created {mode}.");
+    }
+
     private static DefaultHttpContext Get()
     {
         var http = Site.Http();

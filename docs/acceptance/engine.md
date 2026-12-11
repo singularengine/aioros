@@ -544,6 +544,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** a forged post carries a value for each
 - **Then** the engine binds none of them and the model keeps every value, as the browser never sends an edit for an input it cannot change and the desktop control takes none.
 
+### ENGINE-505: The engine refuses the press of a disabled button or menu item
+
+- **Given** a page with a check box bound to the model's `CanEdit`, a button and a menu item whose `IsEnabled` is bound to `CanEdit`, a button inside a panel whose `IsEnabled` is bound to it, each with a command that can always execute, and `CanEdit` false
+- **When** a forged post presses each, then a post checks the box and presses the button, then the menu item
+- **Then** the first three are answered `409` (`Conflict`) and no command runs, as the browser sends no disabled button and the desktop control takes no click; the last two run their command (`Rendered`), the control being enabled once the post is bound; a command that cannot execute still runs nothing, as before (SSR-491; finding M1 of the 2026-12-12 security delta audit).
+
 ## Element binding
 
 ### ENGINE-96: Unbound element properties are written as rendered
@@ -2116,6 +2122,12 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** three other pages are posted to, then the page set to none
 - **Then** the engine keeps one page after the first post and two after each of the others: the second's and the third's, the first's having left when the third's was mounted, and never one for the page set to none.
 
+### ENGINE-506: A page mounted ahead carries nothing of the post that triggered it
+
+- **Given** an engine keeping one page mounted ahead per page, and a page holding a control that records, when attached, the culture, an ambient value of its flow (as `IHttpContextAccessor` holds the request and its user) and `PostScope.Current`
+- **When** a post in `es` by one visitor, in a scope of its own, is followed by a post in `en` by another
+- **Then** the first post's own page records `es`, its visitor and its scope; the page mounted ahead after it, which the second post takes, and the one mounted after the second record the invariant culture, no visitor and no scope, since the engine mounts them outside the flow of the post that triggered them, as the live prompts' expiry timer is created (finding L3 of the 2026-12-12 security delta audit).
+
 
 ## Live prompts
 
@@ -2130,8 +2142,8 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 ### ENGINE-501: A post a live prompt cannot take is replayed
 
 - **Given** a live prompt kept by the engine
-- **When** a post names no page the engine keeps in `_live`, carries a `_prompt` other than the one the live page wrote, or runs without a service scope of its own
-- **Then** each is replayed on a page mounted for it, its own models asked and answered once, and the live page stays kept for the post it was written for.
+- **When** a post sent by another visitor than the one who opened the prompt (`PostScope.Visitor`, SSR-494) carries its `_live` and its steps, a post names no page the engine keeps in `_live`, carries a `_prompt` other than the one the live page wrote, or runs without a service scope of its own
+- **Then** each is replayed on a page mounted for it, its own models asked and answered once, the opener's command left waiting, and the live page stays kept for the post it was written for: a `_live` that leaks from one visitor's answer is no capability for another (finding L4 of the 2026-12-12 security delta audit).
 
 ### ENGINE-502: Live prompts are bounded in count and idle time
 

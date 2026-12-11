@@ -94,7 +94,7 @@ public static class PlanMisses
         services.AddSingleton<PlanMissCounter>();
         if (options.OffPlanLog is { Length: > 0 } path)
         {
-            services.AddSingleton(services => new OffPlanLog(path, services.GetService<TimeProvider>() ?? TimeProvider.System));
+            services.AddSingleton(services => new OffPlanLog(path, services.GetService<TimeProvider>() ?? TimeProvider.System, services.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.PlanMisses")));
         }
 
         return services;

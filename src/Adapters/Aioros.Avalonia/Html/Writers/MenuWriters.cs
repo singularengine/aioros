@@ -3,10 +3,14 @@ using System.Collections;
 using System.Text;
 using Aioros.Avalonia.Controls;
 using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Html.Variants;
 using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -103,9 +107,23 @@ internal static class MenuWriters
                 WriteParent(context, parent, owner);
                 break;
             case MenuItem leaf:
-                WriteLeaf(context, leaf, Realized(leaf) ? MenuItemLooks.Of(context, leaf) : null, "mi");
+                WriteEnabled(context, leaf, () => WriteLeaf(context, leaf, Realized(leaf) ? MenuItemLooks.Of(context, leaf) : null, "mi"));
                 break;
         }
+    }
+
+    /// <summary>Writes an item once for each enabled state when its <c>IsEnabled</c> is bound to the model, as any control whose enabled state varies is (<see cref="EnabledStates"/>), so each render writes it disabled or not and its press as the state allows (SSR-491).</summary>
+    private static void WriteEnabled(HtmlContext context, MenuItem item, Action write)
+    {
+        var expanding = new HashSet<(Control, AvaloniaProperty)>();
+        if (context.Plan.Planning && LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path)
+            && EnabledStates.Varies(item, expanding))
+        {
+            EnabledStates.WriteVariants(context.Plan, item, expanding, write);
+            return;
+        }
+
+        write();
     }
 
     private static bool Realized(MenuItem item) => item.Bounds.Width > 0;
@@ -136,13 +154,18 @@ internal static class MenuWriters
             return;
         }
 
-        var look = Realized(menuItem) ? MenuItemLooks.Of(context, menuItem) : null;
-        var classes = look is null ? BarLook(context, menu) : "mbi " + look.Classes;
         if (menuItem.ItemCount == 0)
         {
-            WriteLeaf(context, menuItem, look, look is null ? classes : "mbi");
+            WriteEnabled(context, menuItem, () =>
+            {
+                var leaf = Realized(menuItem) ? MenuItemLooks.Of(context, menuItem) : null;
+                WriteLeaf(context, menuItem, leaf, leaf is null ? BarLook(context, menu) : "mbi");
+            });
             return;
         }
+
+        var look = Realized(menuItem) ? MenuItemLooks.Of(context, menuItem) : null;
+        var classes = look is null ? BarLook(context, menu) : "mbi " + look.Classes;
 
         var id = context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"{classes}\" popovertarget=\"{id}\" style=\"anchor-name:--{id}\"{Disabled(menuItem)}>");

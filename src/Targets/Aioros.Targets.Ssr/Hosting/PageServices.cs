@@ -38,6 +38,7 @@ public static class PageServices
             services.GetRequiredService<PageCache>()));
         services.AddSingleton<IViewAccess, Access.AuthorizationViewAccess>();
         PlanMisses.Add(services, options);
+        services.AddHostedService<LivePromptsWarning>();
         if (options.Development)
         {
             services.AddSingleton<Microsoft.AspNetCore.Diagnostics.IDeveloperPageExceptionFilter, Development.DevelopmentFaults>();

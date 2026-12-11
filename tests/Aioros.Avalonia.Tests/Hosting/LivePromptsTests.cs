@@ -53,11 +53,14 @@ public sealed partial class LivePromptsTests(EngineFixture fixture)
     public async Task APostALivePromptCannotTakeIsReplayedAsync()
     {
         var engine = Engine(new FakeTimeProvider());
-        var opened = await AskAsync(engine, new Confirming());
+        var opener = new Confirming();
+        var opened = await AskAsync(engine, opener, "ada");
         var raw = EngineFixture.Body(opened.Outcome.Page!, new Confirming());
         var shown = Names.Ordinal(raw);
         var live = LivePattern().Match(raw).Groups[1].Value;
-        var nudged = await ScopedAsync(() => engine.PostXamlAsync(ControlHarness.Xaml(Confirm, nameof(Confirming)), [new Confirming()], Names.Form(raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), ("_live", live), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge"))), [], "light", TestContext.Current.CancellationToken).AsTask());
+        var other = new Confirming();
+        await ScopedAsync(() => engine.PostXamlAsync(ControlHarness.Xaml(Confirm, nameof(Confirming)), [other], Names.Form(raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), ("_live", live), (PromptText(shown), "Yes"), ("_btn", Button(shown, "OK"))), [], "light", TestContext.Current.CancellationToken).AsTask(), "bob");
+        var nudged = await ScopedAsync(() => engine.PostXamlAsync(ControlHarness.Xaml(Confirm, nameof(Confirming)), [new Confirming()], Names.Form(raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), ("_live", live), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge"))), [], "light", TestContext.Current.CancellationToken).AsTask(), "ada");
 
         var unknown = new Confirming();
         await CloseAsync(engine, unknown, raw, shown, new string('0', 32), scoped: true);
@@ -67,7 +70,8 @@ public sealed partial class LivePromptsTests(EngineFixture fixture)
         await CloseAsync(engine, unscoped, raw, shown, live, scoped: false);
 
         Assert.True(nudged.Outcome.Shows);
-        Assert.All([unknown, stale, unscoped], model => Assert.Equal((1, 1, "Ada: Yes (0)"), (model.Asked, model.Answered, model.Answer)));
+        Assert.All([other, unknown, stale, unscoped], model => Assert.Equal((1, 1, "Ada: Yes (0)"), (model.Asked, model.Answered, model.Answer)));
+        Assert.Equal((1, 0), (opener.Asked, opener.Answered));
         Assert.Equal(1, await LiveAsync(engine));
     }
 
@@ -117,10 +121,10 @@ public sealed partial class LivePromptsTests(EngineFixture fixture)
     private AvaloniaPageEngine Engine(TimeProvider clock, int most = LivePrompts.DefaultMost) =>
         new(fixture.Host, fixture.Sources, 0, PremountOptions.None, clock, most);
 
-    private async Task<Scoped> AskAsync(AvaloniaPageEngine engine, Confirming model)
+    private async Task<Scoped> AskAsync(AvaloniaPageEngine engine, Confirming model, string? visitor = null)
     {
         var form = Names.Form(await fixture.HtmlAsync(Confirm, new Confirming()), ("f0", "Ada"), ("_btn", "0|"));
-        return await ScopedAsync(() => engine.PostXamlAsync(ControlHarness.Xaml(Confirm, nameof(Confirming)), [model], form, [], "light", TestContext.Current.CancellationToken).AsTask());
+        return await ScopedAsync(() => engine.PostXamlAsync(ControlHarness.Xaml(Confirm, nameof(Confirming)), [model], form, [], "light", TestContext.Current.CancellationToken).AsTask(), visitor);
     }
 
     private async Task CloseAsync(AvaloniaPageEngine engine, Confirming model, string raw, string shown, string live, bool scoped)
@@ -136,10 +140,10 @@ public sealed partial class LivePromptsTests(EngineFixture fixture)
         await PostAsync();
     }
 
-    /// <summary>Runs a post in a service scope of its own, as a request with live prompts on does.</summary>
-    private async Task<Scoped> ScopedAsync(Func<Task<PostOutcome>> post)
+    /// <summary>Runs a post in a service scope of its own, as a request with live prompts on does, sent by the visitor named.</summary>
+    private async Task<Scoped> ScopedAsync(Func<Task<PostOutcome>> post, string? visitor = null)
     {
-        var scope = PostScope.Open(_services.GetRequiredService<IServiceScopeFactory>());
+        var scope = PostScope.Open(_services.GetRequiredService<IServiceScopeFactory>(), visitor);
         var tracked = scope.Services.GetRequiredService<Tracked>();
         return new Scoped(await post(), tracked, scope);
     }

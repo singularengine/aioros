@@ -821,4 +821,64 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.Contains("min-height:46px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("min-height:47px", page.Css, StringComparison.Ordinal);
     }
+
+    private const string GatedBody = """
+        <StackPanel>
+          <CheckBox IsChecked="{Binding CanEdit}" Content="Edit" />
+          <Button Content="Delete" Command="{Binding DeleteCommand}" CommandParameter="button" IsEnabled="{Binding CanEdit}" />
+          <StackPanel IsEnabled="{Binding CanEdit}">
+            <Button Content="Inside" Command="{Binding DeleteCommand}" CommandParameter="inside" />
+          </StackPanel>
+          <Menu>
+            <MenuItem Header="_File">
+              <MenuItem Header="Delete" Command="{Binding DeleteCommand}" CommandParameter="menu" IsEnabled="{Binding CanEdit}" />
+            </MenuItem>
+          </Menu>
+        </StackPanel>
+        """;
+
+    private static readonly (string Pressed, bool Edits)[] GatedPresses = [("button", false), ("inside", false), ("menu", false), ("button", true), ("menu", true)];
+
+    private static readonly (PostStatus? Status, string Deleted)[] GatedAnswers =
+        [(PostStatus.Conflict, ""), (PostStatus.Conflict, ""), (PostStatus.Conflict, ""), (PostStatus.Rendered, "button"), (PostStatus.Rendered, "menu")];
+
+    [Fact]
+    [Trait("AC", "ENGINE-505")]
+    public async Task TheEngineRefusesThePressOfADisabledButtonOrMenuItemAsync()
+    {
+        var html = await fixture.HtmlAsync(GatedBody, new Gated());
+        var answers = new List<(PostStatus? Status, string Deleted)>();
+        foreach (var (pressed, edits) in GatedPresses)
+        {
+            var model = new Gated();
+
+            var outcome = await fixture.PostAsync(GatedBody, model, [.. GatedForm(html, pressed, edits).Select(static field => (field.Key, field.Value))]);
+
+            answers.Add((outcome.Status, string.Join(',', model.Deleted)));
+        }
+
+        Assert.Equal(GatedAnswers, answers);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-491")]
+    public async Task ThePlanRefusesThePressOfADisabledButtonOrMenuItemAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(GatedBody, new Gated(), new Gated { CanEdit = true });
+        var html = EngineFixture.Body(page, new Gated());
+        var answers = new List<(PostStatus? Status, string Deleted)>();
+        foreach (var (pressed, edits) in GatedPresses)
+        {
+            var model = new Gated();
+
+            var status = await PlanForms.ApplyAsync(page.Plan, [model], GatedForm(html, pressed, edits), new Plans.AdapterSlotResolver());
+
+            answers.Add((status, string.Join(',', model.Deleted)));
+        }
+
+        Assert.Equal(GatedAnswers, answers);
+    }
+
+    private static System.Collections.Immutable.ImmutableDictionary<string, string> GatedForm(string html, string pressed, bool edits) =>
+        Names.Form(html, edits ? [("f0", "on")] : []).SetItem("_btn", Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|" + pressed + ")\"").Groups[1].Value);
 }

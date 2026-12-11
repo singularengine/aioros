@@ -44,8 +44,9 @@ internal sealed class LivePrompts
         _clock = clock;
         _most = most;
         _idle = idle ?? DefaultIdle;
-        var timer = clock.CreateTimer(_ => expire(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _due = due => timer.Change(due, Timeout.InfiniteTimeSpan);
+        ITimer? timer = null;
+        NeutralFlow.Start(() => timer = clock.CreateTimer(_ => expire(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
+        _due = due => timer!.Change(due, Timeout.InfiniteTimeSpan);
     }
 
     public int Count => _pages.Count;
@@ -94,10 +95,15 @@ internal sealed class LivePrompts
         Schedule();
     }
 
-    /// <summary>The live page a post names, when it may take the post: kept for the post's key and theme, not running another step, holding the steps the post carries, and the post in a scope of its own to hand the models to.</summary>
+    /// <summary>
+    /// The live page a post names, when it may take the post: kept for the post's key and theme, not running another step,
+    /// holding the steps the post carries, and the post in a scope of its own to hand the models to, sent by the visitor
+    /// who opened the prompt, so a leaked <c>_live</c> is no capability for anyone else (ENGINE-501).
+    /// </summary>
     private Entry? Live(string key, string theme, ImmutableDictionary<string, string> form) =>
-        PostScope.Current is not null
+        PostScope.Current is { } post
         && form.TryGetValue(PlanForms.LiveField, out var name) && _pages.TryGetValue(name, out var live) && !live.Busy
+        && string.Equals(live.Visitor, post.Visitor, StringComparison.Ordinal)
         && live.Page.Key == key && live.Page.Theme == theme
         && form.TryGetValue(PlanForms.PromptField, out var steps) && live.Page.Prompts.Replay is { } replay
         && string.Equals(steps.ReplaceLineEndings("\n"), replay.ReplaceLineEndings("\n"), StringComparison.Ordinal)
@@ -111,13 +117,13 @@ internal sealed class LivePrompts
             Release(oldest, null);
         }
 
-        if (_pages.Count >= _most || PostScope.Current?.Keep() is not { } scope)
+        if (_pages.Count >= _most || PostScope.Current is not { } post || post.Keep() is not { } scope)
         {
             return null;
         }
 
         var name = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-        _pages[name] = new Entry(name, page, scope) { Used = _clock.GetUtcNow() };
+        _pages[name] = new Entry(name, page, scope) { Used = _clock.GetUtcNow(), Visitor = post.Visitor };
         Schedule();
         return name;
     }
@@ -153,6 +159,8 @@ internal sealed class LivePrompts
         public LivePage Page { get; } = page;
 
         public IAsyncDisposable Scope { get; } = scope;
+
+        public string? Visitor { get; init; }
 
         public DateTimeOffset Used { get; set; }
 

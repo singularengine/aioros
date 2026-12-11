@@ -80,7 +80,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
     /// <summary>
     /// The service scope of its own a post loads its models from when live prompts are on and it presses a button or
-    /// answers a prompt, disposed once the response is written unless the engine keeps it with a live prompt's page.
+    /// answers a prompt, disposed once the response is written unless the engine keeps it with a live prompt's page; it
+    /// names the post's visitor (<see cref="PostVisitors"/>) and is filled by the app's <see cref="SsrOptions.FillPostScope"/>.
     /// </summary>
     private PostScope? Own(HttpContext http, ImmutableDictionary<string, string> values)
     {
@@ -89,8 +90,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return null;
         }
 
-        var own = PostScope.Open(http.RequestServices.GetRequiredService<IServiceScopeFactory>());
+        var own = PostScope.Open(http.RequestServices.GetRequiredService<IServiceScopeFactory>(), PostVisitors.Of(http));
         http.Response.RegisterForDisposeAsync(own);
+        options.FillPostScope?.Invoke(http, own.Services);
         return own;
     }
 

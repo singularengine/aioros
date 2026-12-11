@@ -596,6 +596,18 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a post presses a button
 - **Then** with the option on the view model gets an instance of a scope opened for the post, not the request's, the engine runs the post with that scope as `PostScope.Current`, and the scope is disposed once the response completes, unless the engine kept it with a live prompt (ENGINE-500); with the option off the view model gets the request scope's instance and the engine sees no post scope (SSR-51).
 
+### SSR-494: A post's own scope names its visitor
+
+- **Given** live prompts on
+- **When** a signed-in user's post presses a button, then an anonymous post without cookies, then one carrying the `aioros-visitor` cookie the previous answer set, then one carrying a cookie that is not one the site issues
+- **Then** the user's scope names `user:<authentication type>:<name identifier>` and sets no cookie; the first anonymous answer sets `aioros-visitor` to 32 lowercase hexadecimal digits, `HttpOnly` and `SameSite=Strict`, and its scope names `browser:<that value>`; the post carrying it names the same visitor and sets no cookie; the forged cookie is replaced by a new one, so a page the engine keeps live takes the next step only from the visitor who opened it (ENGINE-501; finding L4 of the 2026-12-12 security delta audit).
+
+### SSR-495: A post's own scope is filled by the app, and the host warns without it
+
+- **Given** live prompts on and a scoped tenant holder a middleware fills for the request
+- **When** a post presses a button without `SsrOptions.FillPostScope`, then with one that copies the holder, and a host starts with the option on without it, then with it
+- **Then** the command sees an empty holder in the post's own scope without the callback and the request's tenant with it; the host without it logs one warning `LivePromptsScope` (category `Aioros.Pages.LivePrompts`) naming the risk and the ways out, and the host with it logs none (finding L5 of the 2026-12-12 security delta audit).
+
 ## Revalidation
 
 ### SSR-52: Successful commands run the loaders again
@@ -1309,7 +1321,19 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** an app whose `SsrOptions.OffPlanLog` names a file (by default the `AIOROS_OFFPLAN_LOG` environment variable), on a fake `TimeProvider`
 - **When** a page is requested twice, its plan compiled by the first, then posted with a field the plan does not describe, and the app stops
-- **Then** the file holds one tab-separated line per request, in order: path, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field`; the lines are written by one reader of a channel, never by the requests, and an app with no file writes none.
+- **Then** the file holds one tab-separated line per request, in order: the page's route template, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field`; the lines are written by one reader of a bounded channel (4096 lines, the newest dropped when full), never by the requests, and an app with no file writes none.
+
+### SSR-492: An off-plan log that cannot be written warns once and writes nothing
+
+- **Given** an app whose `SsrOptions.OffPlanLog` names a file in a directory that does not exist
+- **When** a page is requested three times and the app stops
+- **Then** one warning `OffPlanLogFailed` (category `Aioros.Pages.PlanMisses`) names the path, the log takes no more lines from then on, so a path that cannot be written never grows the process's memory, nothing throws when the app stops, and no file or directory is created (finding L1 of the 2026-12-12 security delta audit).
+
+### SSR-493: The off-plan log writes the route template to a file only its owner reads
+
+- **Given** an app with an off-plan log and a page whose route is `/posts/{slug}`
+- **When** the page is requested at a path whose decoded value holds a newline and tabs (`/posts/x%0A/admin%09POST%09engine`)
+- **Then** the file holds exactly one line, whose first column is the route template `/posts/{slug}`, so neither a visitor's characters nor a route parameter that is a capability (`/reset/{token}`) reach the file; where the system has Unix file modes the file is created readable and writable by its owner only (`0600`) (finding L2).
 
 ### SSR-482: A visitor who leaves mid-answer gets no byte past its length
 
@@ -2007,6 +2031,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** a page whose plan records a two-way bound text box written read-only, one whose read-only flag is bound to the model, a disabled text box, a read-only masked text box and a read-only number box
 - **When** a forged post carries a value for each
 - **Then** the plan answers it and the model keeps every value, the browser never sending an edit for an input it cannot change; the box whose flag is bound takes the posted value when the model leaves it editable; a bound box whose enabled state follows another input is left to the engine (ENGINE-468).
+
+### SSR-491: The plan refuses the press of a disabled button or menu item
+
+- **Given** the page of ENGINE-505, planned for `CanEdit` false and true, which records each button's field written disabled under a kind that runs nothing (`disabled-command`)
+- **When** the same posts are applied through the plan
+- **Then** the plan gives the engine's answers: `409` for the three disabled presses with no command run, and the button and the menu item run once the posted check box enables them, the plan binding the post and looking at its render again before it refuses; a disabled button whose command cannot execute is left to the engine.
 
 ### SSR-474: A post carrying a file is answered by the engine
 

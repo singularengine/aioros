@@ -351,16 +351,26 @@ internal static class FormBinder
         return await PressedAsync(window, root, models, posted, prompts, held.Fields, target, filter);
     }
 
-    /// <summary>Presses the posted button at this index: a drop target's move, a slot renderer's command, or a button's click and command.</summary>
+    /// <summary>Presses the posted button at this index: a drop target's move, a slot renderer's command, or a button's click and command; a disabled control's press is refused (ENGINE-505).</summary>
     private static async ValueTask<(PostStatus Status, Task? Running)> PressAsync(Window window, FormFields fields, int pressed, string token, string pressedValue)
     {
         if (fields.Key(pressed) is { } key)
         {
             fields.Restore(pressed);
             Dispatcher.UIThread.RunJobs();
+            if (DisabledPresses.Refuses(fields[pressed]))
+            {
+                return (PostStatus.Conflict, null);
+            }
+
             var ran = AwaitedCommands.RunAsync(key.Command, key.CommandParameter).AsTask();
             Dispatcher.UIThread.RunJobs();
             return (PostStatus.Rendered, ran);
+        }
+
+        if (fields.Slot(pressed) is null && Drag.IsTarget(fields[pressed]) && DisabledPresses.Refuses(fields[pressed]))
+        {
+            return (PostStatus.Conflict, null);
         }
 
         if (fields.Slot(pressed) is null && await DropAsync(fields[pressed], pressedValue[(token.Length + 1)..]) is { } dropped)
@@ -370,6 +380,11 @@ internal static class FormBinder
 
         fields.Restore(pressed);
         Dispatcher.UIThread.RunJobs();
+        if (DisabledPresses.Refuses(fields[pressed]))
+        {
+            return (PostStatus.Conflict, null);
+        }
+
         if (fields.Slot(pressed) is { } slot)
         {
             return PressSlot(slot, token, pressedValue);

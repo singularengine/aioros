@@ -60,6 +60,10 @@ public sealed class MarkedModal : Control
     /// <summary>Whether the dialog shows its mask and surface in the window's overlay layer rather than the page's <see cref="PromptHost"/>.</summary>
     public bool InOverlay { get; set; }
 
+    /// <summary>What the surface shows in place of its own parts, as Aioros.Cosmo's <c>c:Dialog</c> shows its content.</summary>
+    [global::Avalonia.Metadata.Content]
+    public Control? Body { get; set; }
+
     private static void Move(Border part, int entering, int leaving)
     {
         part.Styles.Add(new global::Avalonia.Styling.Style(selector => global::Avalonia.Styling.Selectors.OfType(selector, typeof(Border)))
@@ -102,7 +106,7 @@ public sealed class MarkedModal : Control
         var close = new Button { Content = "Close" };
         Web.SetCloses(close, true);
         close.Click += (_, _) => SetCurrentValue(IsOpenProperty, false);
-        var parts = new StackPanel
+        var parts = Body ?? new StackPanel
         {
             Children =
             {

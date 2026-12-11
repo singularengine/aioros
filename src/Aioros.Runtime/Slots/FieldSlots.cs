@@ -32,7 +32,7 @@ internal static class FieldSlots
             return static (_, _) => { };
         }
 
-        if (field.Path is not { } path || field.Kind is "command" or "drop")
+        if (field.Path is not { } path || field.Kind is "command" or "drop" || DisabledButtons.Holds(field))
         {
             return null;
         }
@@ -60,6 +60,7 @@ internal static class FieldSlots
             "combo" => Combo(field, set, slots),
             "choice-index" => Choice(field, set, paths, (_, index) => index),
             "choice-item" => Choice(field, set, paths, (items, index) => items[index]),
+            "choice-indexes" => Chosen(field, set),
             "page" => Page(field, set, slots),
             "page-step" => PageStep(field, get, set, slots),
             _ => paths.Fallback?.Binding(field, paths),
@@ -133,13 +134,14 @@ internal static class FieldSlots
     public static string? Written(SlotSpec field) => field switch
     {
         { Kind: "check" or "toggle", Argument: not "on" } => null,
-        { Kind: "text" or "choice" or "check" or "toggle" or "number" or "state" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "page" or "page-step" or "color" or "flip" } => field.Path,
+        { Kind: "text" or "choice" or "check" or "toggle" or "number" or "state" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-indexes" or "page" or "page-step" or "color" or "flip" } => field.Path,
         _ => null,
     };
 
     public static FieldCommand? Command(SlotSpec field, PlanSlotResolver slots)
     {
         ArgumentNullException.ThrowIfNull(field);
+        field = DisabledButtons.Enabled(field);
         if (field.Kind == "drop")
         {
             return Drop(field, slots);
@@ -164,7 +166,10 @@ internal static class FieldSlots
         var paths = slots.Paths;
         var parameter = field.Argument is { } path ? paths.Getter(path) : Constant(field.Values.IsEmpty ? null : field.Values[0]);
         var command = field.Path is { } commandPath ? paths.Getter(commandPath) : static _ => null;
-        return new FieldCommand(parameter, (scope, argument) => slots.RunAsync(command(scope) as System.Windows.Input.ICommand, argument));
+        return new FieldCommand(parameter, (scope, argument) => slots.RunAsync(command(scope) as System.Windows.Input.ICommand, argument))
+        {
+            CanExecute = (scope, argument) => command(scope) is not System.Windows.Input.ICommand runnable || runnable.CanExecute(argument),
+        };
     }
 
     private static FieldCommand Drop(SlotSpec field, PlanSlotResolver slots)
@@ -333,6 +338,16 @@ internal static class FieldSlots
                 set(scope, pick(list, first));
             }
         };
+    }
+
+    /// <summary>
+    /// A multiple selection's posted indexes, as the engine's binder selects them: the selection cleared, then each index
+    /// within the list selected; a post without the field (no box checked) leaves none.
+    /// </summary>
+    private static FieldBinding Chosen(SlotSpec field, Action<object?, object?> set)
+    {
+        var count = int.Parse(field.Values[0], CultureInfo.InvariantCulture);
+        return (scope, value) => set(scope, FieldValues.Chosen(FieldValues.Indices(value).Where(index => index < count)));
     }
 
     private static FieldBinding Page(SlotSpec field, Action<object?, object?> set, PlanSlotResolver slots)

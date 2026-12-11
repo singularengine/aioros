@@ -25,6 +25,7 @@ Where Aioros stands and where it is going. Aioros is in public preview: it works
 - [x] Source generators and analyzers that report problems at build time
 - [x] Native AOT and ReadyToRun builds
 - [x] A compatibility bench that compares each page with its native render
+- [x] Every answer that leaves the plan recorded with its reason, and a crawl run before each release that measures it, kept as a [version history](benchmarks.md#version-history)
 
 ### Libraries
 
@@ -45,6 +46,7 @@ The same app runs as a native window with `dotnet run -- --desktop`, with naviga
 ## What comes next
 
 - **Design time.** See a view with sample data on several devices without running the app, for people and for agents. Started: the desktop app runs headless as a native renderer, with views of their own sizes, themes and scenarios, and `aioros mcp --native` answers each push's native frame.
+- **Fewer posts off the plan.** The plan answers 98.6% of a crawl's posts; next, the engine answers only the region a plan cannot write, as partial prerendering leaves a hole, instead of the whole page.
 - **Android and iOS,** after the public launch: touch and gestures, device APIs, testing on real devices and store publishing.
 - **Public APIs upstream,** proposed to the UI toolkit for the internals Aioros reaches into today.
 

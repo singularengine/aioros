@@ -37,7 +37,8 @@ public static class PageServices
             services.GetService<CrossSite.CrossOriginProtection>(),
             services.GetRequiredService<PageCache>()));
         services.AddSingleton<IViewAccess, Access.AuthorizationViewAccess>();
-        PlanMisses.Add(services);
+        PlanMisses.Add(services, options);
+        services.AddHostedService<LivePromptsWarning>();
         if (options.Development)
         {
             services.AddSingleton<Microsoft.AspNetCore.Diagnostics.IDeveloperPageExceptionFilter, Development.DevelopmentFaults>();

@@ -7,6 +7,35 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Changed
 
 - The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+## [0.1.0-preview.12] - 2026-12-12
+
+### Added
+
+- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-480). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: the page's route template, method, `plan` or `engine`, reason, milliseconds and status (SSR-481). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-480).
+
+### Changed
+
+- A menu item's command is described as a button's, so the plan runs its posts; a post pressing a button the plan holds no command of is recorded as `undescribed-button`, naming the button, instead of `declined` (ENGINE-486).
+- An answer the engine writes after a post no longer shows rows a control's template realized meanwhile (a `DataGrid`'s) as open prompts: a prompt is a control the post added to a panel the app wrote (ENGINE-485).
+- A selected tab's line is placed as Avalonia lays the tab out (inset by its padding) also when the page is compiled before its tabs are arranged, so the plan and the engine's render after a post write the same tab (ENGINE-484).
+- A multiple-selection `ListBox` none of whose selection properties is bound is planned over the page's own state (a `choice-indexes` field, outside the guarantee, proved per page), so its posts are answered by the plan instead of the engine (ENGINE-482).
+- A sub-menu's items are written with the columns their widest item sets (a gesture, a chevron) in the plan and in Avalonia's render alike, so a page with such a menu keeps its plan (ENGINE-481).
+- A production app whose plans run the app's converters starts its engine in the background as the host starts, so the first visitor of such a page no longer pays the engine's cold start (about 650 ms) waiting for the converters the plan holds; an app whose plans run none still never loads Avalonia (ENGINE-487). Once started, the engine renders the first such page in the background, so the app's first post that leaves the plan no longer pays the first render of a page in Avalonia either (ENGINE-488).
+- The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-483).
+- A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-482).
+- A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-410). Showcase's CRM commands were the case.
+- A post pressing a button whose command the generator proved runs on any thread goes through the plan also on a page whose models use Avalonia, where every button post went to the engine before (SSR-265).
+- A template whose data context is content written in the XAML (a `Notification` in a `NotificationCard`) is planned as a constant, so such a page gets a plan instead of being rendered by the engine on every request (ENGINE-480).
+- A menu item whose enabled state follows the model (a bound `IsEnabled`, or a command whose `CanExecute` changes) is planned in both states, as any other control is, instead of keeping the state of the render that planned it (SSR-491).
+- `SsrOptions.FillPostScope` fills the service scope of its own a post loads its models from with live prompts on (`Aioros:LivePrompts`): an app copies there what a middleware put in the request's scoped services, such as a tenant or the current user. The host logs a warning (`LivePromptsScope`) when it starts with live prompts on and no such callback, since those services are empty in every button post's loaders and commands otherwise (SSR-495; finding L5 of the 2026-12-12 security delta audit).
+
+### Security
+
+- A post no longer runs the command of a disabled button or menu item. The page writes them `disabled`, but a forged post pressing one ran its command whenever the command could execute, on the plan's path and on the engine's, so a menu item an app enabled only for administrators (`IsEnabled="{Binding IsAdmin}"`) ran for anyone. Such a press is now answered `409` and runs nothing; a button whose enabled state follows a posted input is judged once the post is bound, as on the desktop (ENGINE-505, SSR-491; finding M1 of the 2026-12-12 security delta audit).
+- The off-plan log writes the page's route template instead of the request's decoded path, so a visitor can no longer add lines to it with `%0A` or `%09` and route parameters that are capabilities (`/reset/{token}`) stay out of it, and its file is created readable by its owner only on Unix. A log whose file cannot be opened or written logs one warning (`OffPlanLogFailed`) and takes no more lines, and its queue is bounded at 4096 lines, so a wrong path no longer grows the process's memory with every request (SSR-492, SSR-493; findings L1 and L2).
+- A page mounted ahead (`Aioros:Premount`) and the live prompts' expiry are started outside the flow of the request that triggered them, in the invariant culture, so a page another visitor takes no longer carries the first visitor's culture, `HttpContext`, user or post scope into code that runs when it is attached (ENGINE-506; finding L3).
+- A live prompt's `_live` name is bound to the visitor who opened it: the signed-in user, or a random browser id in an `HttpOnly`, `SameSite=Strict` cookie (`aioros-visitor`) set by the first button post with live prompts on. Another visitor's post carrying it is replayed on a page of its own instead of continuing the first visitor's command in their models (ENGINE-501, SSR-494; finding L4).
+
 ## [0.1.0-preview.11] - 2026-12-11
 
 ### Breaking
@@ -207,7 +236,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.11...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.12...HEAD
+[0.1.0-preview.12]: https://www.nuget.org/packages/Aioros/0.1.0-preview.12
 [0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11
 [0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10
 [0.1.0-preview.9]: https://www.nuget.org/packages/Aioros/0.1.0-preview.9

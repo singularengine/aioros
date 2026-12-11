@@ -29,6 +29,16 @@ public sealed class SsrOptions
 
     public bool ExternalCss { get; set; }
 
+    /// <summary>
+    /// A file to append one tab-separated line to for each page request (<c>AIOROS_OFFPLAN_LOG</c> by default): path,
+    /// method, <c>plan</c> or <c>engine</c>, the reason it left the plan (<see cref="Pages.PlanMisses"/>), milliseconds and
+    /// status; none writes nothing.
+    /// </summary>
+    public string? OffPlanLog { get; set; } = Environment.GetEnvironmentVariable(OffPlanLogVariable);
+
+    /// <summary>The environment variable <see cref="OffPlanLog"/> is read from.</summary>
+    public const string OffPlanLogVariable = "AIOROS_OFFPLAN_LOG";
+
     /// <summary>The Content Security Policy written on HTML documents outside development (<see cref="Hosting.ContentSecurity"/>); empty turns it off.</summary>
     public string ContentSecurityPolicy { get; set; } = Hosting.ContentSecurity.DefaultPolicy;
 
@@ -85,6 +95,28 @@ public sealed class SsrOptions
             field = value;
         }
     } = DefaultLiveDataBytes;
+
+    /// <summary>
+    /// Whether a post that presses a button or answers a prompt loads its models in a service scope of its own
+    /// (<c>Aioros:LivePrompts</c>, off by default), which the engine keeps with the page when the command opens a prompt and
+    /// waits on it, so the prompt's next post runs only its own step there instead of replaying the steps before it; only
+    /// the visitor who opened the prompt (the signed-in user, or the browser's <c>aioros-visitor</c> cookie) reaches it.
+    /// </summary>
+    /// <remarks>
+    /// That scope is not the request's: a scoped service a middleware filled for the request (a tenant or current-user
+    /// holder that a query filter or an authorization check reads) is empty in it, in the loaders and commands of every
+    /// button post. A check written to pass on an empty holder then lets the post through. Read the user from
+    /// <c>PageRequest.User</c> or <c>IHttpContextAccessor</c>, or copy such holders with <see cref="FillPostScope"/>; the
+    /// host logs a warning at startup while the option is on without it.
+    /// </remarks>
+    public bool LivePrompts { get; set; }
+
+    /// <summary>
+    /// Fills a post's own service scope (<see cref="LivePrompts"/>) from its request before its models are loaded: copy
+    /// there what a middleware put in the request's scoped services, such as the tenant or the current user, given the
+    /// request and the post's scope's services.
+    /// </summary>
+    public Action<Microsoft.AspNetCore.Http.HttpContext, IServiceProvider>? FillPostScope { get; set; }
 
     public const int DefaultLiveDataBytes = 4 * 1024;
 

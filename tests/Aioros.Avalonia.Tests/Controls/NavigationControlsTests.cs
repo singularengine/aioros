@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Net;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
@@ -100,6 +101,35 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" disabled><span class=\"mh\">Delete</span></button>", html);
         Assert.Equal(PostStatus.Rendered, outcome.Status);
         Assert.Equal("notes", editor.Opened);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-486")]
+    public async Task MenuItemsCommandsAreThePlansAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <Menu>
+                <MenuItem Header="_File">
+                  <MenuItem Header="Open" Command="{Binding OpenCommand}" CommandParameter="notes" />
+                  <MenuItem Header="Third" Command="{Binding SaveCommand}"><MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter></MenuItem>
+                </MenuItem>
+              </Menu>
+            </StackPanel>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Editor());
+        var html = EngineFixture.Body(page, new Editor());
+        var open = Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|notes)\"").Groups[1].Value;
+        var third = Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|3)\"").Groups[1].Value;
+        var resolver = new Plans.AdapterSlotResolver();
+        var editor = new Editor();
+
+        var status = await PlanForms.ApplyAsync(page.Plan, [editor], ImmutableDictionary<string, string>.Empty.Add("_btn", open), resolver);
+
+        Assert.Equal(PostStatus.Rendered, status);
+        Assert.Equal("notes", editor.Opened);
+        Assert.Null(PlanForms.Refusal(page.Plan, [new Editor()], ImmutableDictionary<string, string>.Empty.Add("_btn", open), resolver));
+        Assert.Equal("a button it holds no command of: " + third, PlanForms.Refusal(page.Plan, [new Editor()], ImmutableDictionary<string, string>.Empty.Add("_btn", third), resolver));
     }
 
     [Fact]

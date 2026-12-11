@@ -185,7 +185,8 @@ internal sealed class BrowserModals(HtmlContext context)
         plan.Literal(posted ? " data-change" : string.Empty);
         plan.Literal(bound || context.Answering ? " data-aioros-known" : string.Empty);
         WhileOpen(owner, property, open, " open", null);
-        plan.Literal(host is not null && Anchor(host) is { } anchor ? $"{labels} style=\"position-anchor:--{anchor}\">" : $"{labels}>");
+        labels.Write(plan);
+        plan.Literal(host is not null && Anchor(host) is { } anchor ? $" style=\"position-anchor:--{anchor}\">" : ">");
         plan.Literal($"<input type=\"hidden\" name=\"{Forms.ControlStates.ModalPrefix}{state.ToString(CultureInfo.InvariantCulture)}\" value=\"");
         WhileOpen(owner, property, open, "True", "False");
         plan.Literal("\">");

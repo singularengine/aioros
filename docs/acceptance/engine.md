@@ -534,7 +534,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-467: Fields a post may leave out are planned optional
 
-- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and a `ListBox` with multiple selection, none of whose fields the plan describes
+- **Given** a page with a `ButtonSpinner`, a `FilePicker` and a disabled `ColorPicker`, none of whose fields the plan describes, and a `ListBox` with multiple selection, whose field the plan describes over the page's own state (ENGINE-482)
 - **When** the page is planned
 - **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
 
@@ -543,6 +543,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a page with a two-way bound read-only text box, a disabled text box, a read-only masked text box and a read-only number box
 - **When** a forged post carries a value for each
 - **Then** the engine binds none of them and the model keeps every value, as the browser never sends an edit for an input it cannot change and the desktop control takes none.
+
+### ENGINE-505: The engine refuses the press of a disabled button or menu item
+
+- **Given** a page with a check box bound to the model's `CanEdit`, a button and a menu item whose `IsEnabled` is bound to `CanEdit`, a button inside a panel whose `IsEnabled` is bound to it, each with a command that can always execute, and `CanEdit` false
+- **When** a forged post presses each, then a post checks the box and presses the button, then the menu item
+- **Then** the first three are answered `409` (`Conflict`) and no command runs, as the browser sends no disabled button and the desktop control takes no click; the last two run their command (`Rendered`), the control being enabled once the post is bound; a command that cannot execute still runs nothing, as before (SSR-491; finding M1 of the 2026-12-12 security delta audit).
 
 ## Element binding
 
@@ -648,6 +654,60 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a list whose items are constants of the page (an `x:Static` list of texts or of values such as numbers or colors, set in the XAML, as the palette Semi's `ColorView` template lists), whose item template binds a tip through a converter to the item (`ToolTip.Tip="{Binding Converter=...}"`, as Semi's palette names each color with `ColorToDisplayNameConverter`)
 - **When** the page is planned
 - **Then** the plan is reusable and writes each item and its tip as Avalonia renders them, since the bindings read constants and no model; the same template over a list bound to the model is planned as a repeat.
+
+### ENGINE-480: Content written in the XAML is a constant of its template
+
+- **Given** a page whose `DataTemplate` for `Notification` binds `Title` and `Message`, shown by a `ContentControl` and a `NotificationCard` whose content is a `Notification` written in the XAML (Gallery's `/controls/navigation`), beside a text bound to the model; and the same template shown by a `ContentControl` whose content is bound to a model's `Notification`
+- **When** the pages are planned
+- **Then** the first plan is reusable and writes each control as Avalonia renders it for every model, the template's texts written as the constants they are, since the presenter's content is the control's and the control's is set in the XAML, as items of a constant list are (ENGINE-165), where it failed with `TextBlock.Text: the data context is not the current scope`; the bound content is still read from each model (the plan writes another model's title).
+
+### ENGINE-481: Menu items share their sub-menu's columns in the plan
+
+- **Given** a sub-menu whose items lay their gesture and chevron out in the theme's shared size columns (`New`, `Open recent` with sub-items, `Settings` with `InputGesture="Ctrl+OemComma"`)
+- **When** the page is compiled, as Avalonia renders it and as a plan
+- **Then** the plan is kept, both writing every item with the columns its widest item sets (`New` with the room of `Settings`' gesture): a probed surface is laid out again after its window's layout pass, on whose `LayoutUpdated` a grid's shared size group settles, so the first compile no longer reads `New` before the group has grown (Gallery's `/controls/navigation` failed its plan on it)
+
+### ENGINE-482: A multiple selection not bound is the page's own state
+
+- **Given** a `ListBox` with `SelectionMode="Multiple"` none of whose selection properties is bound (`Read` and `Share` selected in the XAML), of items no two of which are equal
+- **When** the page is planned, and a post carries its boxes as the browser does (`1`; `0,1,2`; none checked, so no field)
+- **Then** its selection is read from the page's own state, a `choice-indexes` field over a local path holding its indexes as text (`0,2`), outside the guarantee, so the page's verification proves it over its domain (each index alone, all, none: `0`, `1`, `2`, `0,1,2`, nothing); the plan binds the post as the engine's binder does (the selection cleared, then each posted index within the list selected) and writes what the engine renders for it
+
+### ENGINE-483: The app's converters wait for the engine
+
+- **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
+- **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
+- **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
+
+### ENGINE-487: Plans that run the app's converters start the engine with the host
+
+- **Given** a production host whose plans file the host reads at startup, one host's plans running one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), which the plan holds until the engine has started (ENGINE-483), and another host's plans running none (`Text="{Binding Name}"`)
+- **When** each host has read its plans (`PlanSlotResolver.RunsConverters`) and begins its engine's start (`ConverterEngineStart.BeginAsync`), with no request yet
+- **Then** the first host's engine is started once, in the background, so the first visitor of a page with a converter finds it started or starting instead of paying its cold start; the second host's engine is not started (no start), so an app whose plans need no converter still never loads Avalonia; a start that fails is logged (`ConverterEngineStartFailed`) and left to the request that needs the engine, which reports it
+
+### ENGINE-488: The engine renders a page that runs the app's converters once it has started with the host
+
+- **Given** one plans file with a page whose plan runs no converter (`/plain`, `Text="{Binding Name}"`) before a page whose plan runs one (`/shout`, `Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), and a page with route parameters that runs one (`/shout/{id}`), read by a host whose engine starts on demand
+- **When** the host begins its engine's start (ENGINE-487) with a render of the first page its plans name as running a converter (`PlannedPage.RunsConverters`, `ConverterEngineStart.FirstConverting`), and once with a render that fails
+- **Then** the page chosen is `/shout` (`/plain` runs none, a route with parameters has no request to render), it is rendered once, after the engine has started and as background work (`BackgroundWork.IsRunning`), its models loaded and rendered on the engine as a request's are when the plan misses (`ConverterEngineStart.RenderAsync`, `ConverterPageRendered`) also when the page declares a title, which its load reports beside the models, so the first post that leaves the plan no longer pays the first render of a page in Avalonia; a render that fails is logged (`ConverterPageRenderFailed`) and nothing is thrown, a request still being answered as before
+
+### ENGINE-484: A tab's selection line is placed as Avalonia lays the tab out
+
+- **Given** a Fluent `TabControl` whose tabs the page's writer reaches before Avalonia has arranged them (a page compiled in a window not yet shown, whose layout pass skips it)
+- **When** the page is planned
+- **Then** the selected tab's line (`PART_SelectedPipe`) is written inset by the tab's padding as Avalonia lays it out (`left:12px;right:12px;bottom:2px;height:2px`), the tab measured and arranged at its own size first when it is not, not at the tab's edges (`left:0px;right:0px`) as an unarranged tab reads; the engine's render after a post, whose tabs are laid out, then writes the same class, so Gallery's `/controls/items` verification agrees
+
+### ENGINE-485: Rows a control's template realizes during a post are no prompt
+
+- **Given** a page with a `DataGrid` whose rows its template realizes only once laid out, and a check box
+- **When** the engine answers a post of the check box
+- **Then** the answer writes the grid with its rows and opens no prompt: a prompt is a control the post added to a panel of the page the app wrote, not to a panel a template built (the grid's `DataGridRowsPresenter`, whose rows appeared as two open `<dialog class="prompt">` after every post of Gallery's `/controls/items`)
+
+### ENGINE-486: A menu item's command is the plan's, and an item without one is named
+
+- **Given** a menu item with a command and a text parameter (`Open`, `notes`), and one whose parameter the plans file cannot hold (an `x:Int32`)
+- **When** the page is planned, and a post presses each
+- **Then** the menu item's press is described as a button's (`command` over its command and parameter), so the plan runs it (`Rendered`, the model's `Opened` is `notes`) and refuses nothing; the other item's press is refused with its name, `a button it holds no command of: <its value>`, which `PostAnswers` records as `undescribed-button` (SSR-480) instead of the unnamed `declined`
 
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
@@ -1810,6 +1870,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled
 - **Then** the plan is reusable: the region's shape mark counts each item once on the engine as on the plan, a trace dropping the shape it added along with its fields.
 
+### ENGINE-490: A layout that changes once its window is laid out is planned with a container query
+
+- **Given** a layout (`Pages/QueriedShell/Layout.axaml`) holding a library `UserControl` (`l:Toolbar`) whose `Border` is a container (`Container.Name="toolbar"`, `Container.Sizing="Width"`) with a `ContainerQuery` (`max-width:1400`) hiding a text, an app's control that tells the layout's model the width of the window once it is laid out (`m:WidthWatcher`, as an app's width watcher does), and a side panel holding a `ScrollViewer`, shown while the model's window is wide; the page a `ScrollViewer` filling the outlet
+- **When** the page is compiled, so the container's trace shows the window to lay it out
+- **Then** the plan is reusable (no AIOROS010): Avalonia's render it is checked against is written again once the trace has shown the window, as the plan is, so both carry the viewport-fill classes (`vf`, `vs`) of the shown window's layout, the side panel's included; a compile that never shows the window writes Avalonia's render once.
+
+*Precedent: React's hydration and Next.js's static generation check a render against one made from the same state, and a mismatch from state changed between them (`useEffect` reading `window`) is the app's to keep out of the first render; here the compile itself changes the state, so it renders again from the state it left.*
+
 ### ENGINE-418: A bound list in an unbound list counts in its region
 
 - **Given** a bound list whose items hold a field, placed as a child of an `ItemsControl` with no `ItemsSource` of its own (Aioros.Cosmo's `c:CommandGroup` in a `c:Command`)
@@ -1845,6 +1913,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a library's content control (`Advisory`, shaped as Aioros.Cosmo's `c:Alert`) whose `Content` is bound to the model's text and only shown by its template (`<ContentPresenter Name="PART_Description" Content="{TemplateBinding Content}" />`, visible through `{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}`), and one (`Pill`, shaped as Aioros.Cosmo's `c:Badge`) whose template shows it with no visibility of its own
 - **When** the page is planned and rendered, also after the plans file, for other texts and for a null text, with the text null or set when the page is compiled
 - **Then** the plan is reusable and each render writes Avalonia's, with no `PlanMissException`: the content, a property it inherits from Avalonia, is a slot of its binding as its own `Title` shown the same way is (ENGINE-218), kept because a second trace with another value set above its binding records the same plan; the presenter that shows it is written for a text and for a null, the case the compiled model does not hold traced with a value set above the binding, so a text null when the page is compiled is written, and a null writes no text, as Avalonia builds no text block for it.
+
+### ENGINE-489: A dialog header's bound description keeps its label id in the plan
+
+- **Given** a library's dialog marked for the browser whose surface shows a library header (`Heading`, shaped as Aioros.Cosmo's `c:DialogHeader`: a semibold title presenter and a description presenter bound to `Description`, visible through `{TemplateBinding Description, Converter={x:Static ObjectConverters.IsNotNull}}`), its `Title` and `Description` bound to the model's texts
+- **When** the page is compiled with the dialog open and the description set, or null, and rendered, also after the plans file, for other descriptions and for a null one
+- **Then** the plan is reusable and each render writes Avalonia's: the dialog is `aria-labelledby` its title and `aria-describedby` its description, whose text carries `id="dlg1-description"` though the header's presenters were rebuilt to trace other values (ENGINE-444), since a text a presenter builds is named by its presenter; a null description writes neither the description nor `aria-describedby`, which the plan writes while the description is set.
 
 ## Design reload
 
@@ -2003,3 +2077,92 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the same page, written with `ShowExtra` true and the text box holding `hello`
 - **When** the browser posts that form (the first check box on, the text box's value, the second check box off) to models whose `ShowExtra` is false
 - **Then** `ShowExtra` is true, `Danger` stays false, and the text box's value is bound only into `Extra`, never into another control.
+
+## Field lookup
+
+*Precedent: a router resolves only the path a request names (`matchit`, React Router's `matchRoutes`), never every route; Blazor and React name a form's fields from their place in the source or the tree (sequence numbers, `useId`), which is what lets a post's names be looked up where they stand. The lookup falls back to the page's write whenever the tree cannot answer exactly, as Next.js falls back to rendering a route its cache cannot serve.*
+
+### ENGINE-494: A post whose names all stand on the page is bound without writing the page
+
+- **Given** a page with a shown text box, an unchecked check box and a button running a command
+- **When** the browser posts the text box's value and presses the button
+- **Then** the lookup names the text box and the button as the page's write names them, without writing the page, and the post binds the value and runs the command once.
+
+### ENGINE-495: A posted name the shown page does not hold is left to the page's write
+
+- **Given** the same page written with the text box shown, and models whose text box is hidden now
+- **When** the browser posts the text box's value
+- **Then** the lookup names nothing, and the post, bound as the page's write binds it, leaves the hidden box's value as it was.
+
+### ENGINE-496: A checked box the post leaves out is left to the page's write
+
+- **Given** the same page with the check box checked in its models
+- **When** the browser posts the form without the check box, as it does once the visitor unchecks it
+- **Then** the lookup names nothing, and the post unchecks the box's value.
+
+### ENGINE-497: A lookup checked against the page's write fails on a field the write does not name
+
+- **Given** the lookup checked against the page's write, and a lookup naming the hidden text box, which the write leaves out
+- **When** the two are compared
+- **Then** the check fails, naming the field and saying the write names nothing there.
+
+## Pages mounted ahead
+
+*Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*
+
+### ENGINE-498: A post takes a page mounted ahead for it and binds its own models there
+
+- **Given** an engine keeping one page mounted ahead per page, and a page with a text box, a check box, a bound list and a button already posted to once
+- **When** a post with models of its own arrives
+- **Then** it takes the page mounted ahead, binds its value and runs its command on its own models, and answers the same page a page mounted for it answers; once it is answered the engine mounts the next page ahead, so one is kept again.
+
+### ENGINE-499: Pages mounted ahead are bounded in all and set per page
+
+- **Given** an engine keeping one page ahead per page, none for one page, and at most two in all
+- **When** three other pages are posted to, then the page set to none
+- **Then** the engine keeps one page after the first post and two after each of the others: the second's and the third's, the first's having left when the third's was mounted, and never one for the page set to none.
+
+### ENGINE-506: A page mounted ahead carries nothing of the post that triggered it
+
+- **Given** an engine keeping one page mounted ahead per page, and a page holding a control that records, when attached, the culture, an ambient value of its flow (as `IHttpContextAccessor` holds the request and its user) and `PostScope.Current`
+- **When** a post in `es` by one visitor, in a scope of its own, is followed by a post in `en` by another
+- **Then** the first post's own page records `es`, its visitor and its scope; the page mounted ahead after it, which the second post takes, and the one mounted after the second record the invariant culture, no visitor and no scope, since the engine mounts them outside the flow of the post that triggered them, as the live prompts' expiry timer is created (finding L3 of the 2026-12-12 security delta audit).
+
+
+## Live prompts
+
+*Precedent: Blazor Server keeps a circuit's components and the service scope its `CircuitFactory` opened with `CreateAsyncScope` alive between a visitor's events, for a bounded count and time once disconnected (`DisconnectedCircuitMaxRetained`, `DisconnectedCircuitRetentionPeriod`); a post here falls back to replaying the prompt's steps (ENGINE-145) whenever the page is not kept, so no visitor needs to come back to the same server.*
+
+### ENGINE-500: A prompt left open stays live and its next step runs only there
+
+- **Given** an engine with live prompts, and a post in a service scope of its own whose command opens a prompt and waits on it
+- **When** the engine answers it, then the prompt's next post carries the `_live` and `_prompt` the dialog wrote and presses the prompt's button that closes it
+- **Then** the dialog carries a hidden `_live` of 32 hexadecimal digits and the engine keeps one live page; the next post runs only its own step on that page, so the waiting command resumes on the models it opened the prompt with (asked once, answered once) while the second post's own models are left untouched; its outcome carries the first models, writes the page a replay of the same steps writes, and the engine keeps no live page after it.
+
+### ENGINE-501: A post a live prompt cannot take is replayed
+
+- **Given** a live prompt kept by the engine
+- **When** a post sent by another visitor than the one who opened the prompt (`PostScope.Visitor`, SSR-494) carries its `_live` and its steps, a post names no page the engine keeps in `_live`, carries a `_prompt` other than the one the live page wrote, or runs without a service scope of its own
+- **Then** each is replayed on a page mounted for it, its own models asked and answered once, the opener's command left waiting, and the live page stays kept for the post it was written for: a `_live` that leaks from one visitor's answer is no capability for another (finding L4 of the 2026-12-12 security delta audit).
+
+### ENGINE-502: Live prompts are bounded in count and idle time
+
+- **Given** an engine keeping at most two live prompts, idle for at most three minutes on its `TimeProvider`
+- **When** three prompts are left open, then the clock moves past the idle time
+- **Then** the third evicts the one used longest ago, whose service scope is disposed, two are kept, and once the time passed both are let go with their scopes disposed and none is kept.
+
+### ENGINE-503: The post that closes a live prompt owns its scope
+
+- **Given** a live prompt kept with the service scope of the post that opened it
+- **When** a post in a scope of its own closes the prompt
+- **Then** the live page's scope is not disposed until the closing post's scope is, since the answer is written from the models it holds.
+
+## Fast path parity
+
+*Precedent: pairwise (combinatorial) testing covers every pair of parameter values in a few runs (NIST's covering arrays, Microsoft's PICT), as most interaction faults involve two factors.*
+
+### ENGINE-504: The fast paths answer as a page mounted for the post does
+
+- **Given** the six rows of a pairwise covering array over a page mounted ahead (off, on), a post in a scope of its own (off, on), the page (a form; a list of check boxes beside a text box; a toggle switch and an expander), the post (fields changed; a button pressed) and the theme (light, dark), with every field lookup checked against the page's write
+- **When** each row's post is answered by an engine on those paths and by one mounting a page for it with neither
+- **Then** both write the same page and leave the same models, and the rows with a page mounted ahead took one.

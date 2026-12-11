@@ -324,7 +324,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     public Dictionary<Control, Action<ParentKind>> Substitutes { get; } = [];
 
     /// <summary>The ids the answer gives controls other elements name (a prompt's title and description).</summary>
-    public Dictionary<Control, string> Ids { get; } = [];
+    public LabelIds Ids { get; } = new();
 
     /// <summary>The classes an owner's writer gives some of its parts (the parts of a deck's card that fade behind the newest, <c>a:Web.DeckBehind</c>).</summary>
     public Dictionary<Control, string> PartClasses { get; } = [];
@@ -362,7 +362,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             Plan.Literal($" data-aioros-flips=\"{CssValues.Encode(flips)}\"");
         }
 
-        if (Web.GetId(control) is null && Ids.TryGetValue(control, out var named))
+        if (Web.GetId(control) is null && Ids.Of(control) is { } named)
         {
             Plan.Literal($" id=\"{named}\"");
         }

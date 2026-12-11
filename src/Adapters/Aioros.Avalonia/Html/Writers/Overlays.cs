@@ -20,6 +20,9 @@ internal sealed record Overlays(ImmutableArray<PromptLayer> Prompts, string? Rep
     /// <summary>The step that showed the notices, which a notice's button posts in <c>_prompt</c> to be replayed before its own step.</summary>
     public string? NoticeReplay { get; init; }
 
+    /// <summary>The name of the live page the prompts stay on, which their dialog posts in <c>_live</c>.</summary>
+    public string? Live { get; init; }
+
     public bool IsEmpty => Prompts.IsEmpty && Notices.IsEmpty;
 
     /// <summary>

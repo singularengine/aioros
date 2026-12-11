@@ -68,7 +68,7 @@ internal static class AvaloniaEngine
 
     /// <summary>Registers the engine, started as soon as the host first asks for it (warmup or precompilation at startup), the XAML sources it shares with hot reload, and hot reload itself in development.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development, bool watch = true, int keptPages = KeptPagesDefault)
+    public static void AddStarted(IServiceCollection services, AiorosApp app, bool development, bool watch = true, int keptPages = KeptPagesDefault, PremountSettings? premount = null)
     {
         if (!Pages.PageEngines.AvaloniaIsSupported)
         {
@@ -77,7 +77,7 @@ internal static class AvaloniaEngine
 
         var sources = new XamlSources(app.Assembly, app.ProjectDirectory);
         services.AddSingleton(sources);
-        services.AddSingleton(provider => DeferredPageEngine.Start(() => StartAsync(app, sources, Logger(provider), keptPages)));
+        services.AddSingleton(provider => DeferredPageEngine.Start(() => StartAsync(app, sources, Logger(provider), keptPages, premount)));
         if (!development)
         {
             return;
@@ -122,25 +122,32 @@ internal static class AvaloniaEngine
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool HoldsAvalonia(Thread thread) => AvaloniaHost.HasDispatcher(thread);
 
-    /// <summary>Registers the engine started only when a page or a post needs it.</summary>
+    /// <summary>Registers the engine started only when a page or a post needs it, the plan holding the app's converters until it has started (ENGINE-483).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void AddDeferred(IServiceCollection services, AiorosApp app) =>
-        services.AddSingleton(provider => new DeferredPageEngine(() => StartAsync(app, null, Logger(provider))));
+    public static void AddDeferred(IServiceCollection services, AiorosApp app, PremountSettings? premount = null)
+    {
+        Aioros.Runtime.Slots.PlanConverters.RunWhen(static () => AvaloniaHost.Started);
+        services.AddSingleton(provider => new DeferredPageEngine(() => StartAsync(app, null, Logger(provider), KeptPagesDefault, premount)));
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static ISlotFallback Fallback() => Pages.PageEngines.AvaloniaIsSupported ? AdapterSlotResolver.Fallback : throw new NotSupportedException(Unsupported);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Task<IPageEngine> StartAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages = KeptPagesDefault) =>
-        Pages.PageEngines.AvaloniaIsSupported ? StartedAsync(app, sources, logger, keptPages) : Task.FromException<IPageEngine>(new NotSupportedException(Unsupported));
+    private static Task<IPageEngine> StartAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages = KeptPagesDefault, PremountSettings? premount = null) =>
+        Pages.PageEngines.AvaloniaIsSupported ? StartedAsync(app, sources, logger, keptPages, premount) : Task.FromException<IPageEngine>(new NotSupportedException(Unsupported));
 
     /// <summary>How many realized pages the engine keeps between development answers when the app sets no number (<c>Aioros:KeptPages</c>).</summary>
     public const int KeptPagesDefault = 4;
 
     private static SharedEngine? _shared;
 
-    private static async Task<IPageEngine> StartedAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages) =>
-        new AvaloniaPageEngine(await SharedAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), logger), sources ?? new XamlSources(app.Assembly, app.ProjectDirectory), keptPages);
+    private static async Task<IPageEngine> StartedAsync(AiorosApp app, XamlSources? sources, Microsoft.Extensions.Logging.ILogger logger, int keptPages, PremountSettings? premount) =>
+        new AvaloniaPageEngine(
+            await SharedAsync(app.ApplicationType?.Invoke() ?? typeof(DefaultApplication), logger),
+            sources ?? new XamlSources(app.Assembly, app.ProjectDirectory),
+            keptPages,
+            premount is null ? PremountOptions.None : new PremountOptions(premount.PerPage, premount.Most, premount.HeapBytes) { Pages = premount.Pages });
 
     /// <summary>
     /// The process's one headless engine, started by the first host that needs it and kept for the process: Avalonia's UI

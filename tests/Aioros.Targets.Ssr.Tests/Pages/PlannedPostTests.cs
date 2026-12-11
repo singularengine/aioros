@@ -86,7 +86,7 @@ public sealed class PlannedPostTests
             posted.Add((site.Engine.Posted is not null, model.RedirectTo));
         }
 
-        Assert.Equal([(false, "/done"), (true, null), (true, null)], posted);
+        Assert.Equal([(false, "/done"), (true, null), (false, "/done")], posted);
     }
 
     [Fact]

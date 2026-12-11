@@ -9,6 +9,9 @@ internal sealed class PlanReader(ISlotResolver resolver)
     private readonly Dictionary<string, LiteralNode> _literals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _styles = new(StringComparer.Ordinal);
 
+    /// <summary>How many converter slots the resolver has resolved so far, when it counts them.</summary>
+    public int ConverterSlots => resolver is Slots.PlanSlotResolver slots ? slots.ConverterSlots : 0;
+
     public ImmutableArray<IPlanNode> Nodes(JsonElement array) =>
         [.. array.EnumerateArray().Select(element => Node(element))];
 

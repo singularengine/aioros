@@ -139,3 +139,14 @@ public sealed partial class FollowedBox : ObservableObject
 
     public string Name { get; set; } = "Ada";
 }
+
+public sealed partial class Gated : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool CanEdit { get; set; }
+
+    public System.Collections.Immutable.ImmutableList<string> Deleted { get; private set; } = [];
+
+    [RelayCommand]
+    private void Delete(string what) => Deleted = Deleted.Add(what);
+}

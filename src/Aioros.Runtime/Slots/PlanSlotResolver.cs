@@ -31,7 +31,18 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
     private static readonly object False = false;
 
+    private int _converters;
+
     public MemberPaths Paths { get; } = new(fallback, generated);
+
+    /// <summary>
+    /// Whether a slot this resolver gave a getter runs one of the app's converters, which a host that starts the engine on
+    /// demand holds until the engine has started (<see cref="PlanConverters.EnsureReady"/>).
+    /// </summary>
+    public bool RunsConverters => ConverterSlots > 0;
+
+    /// <summary>How many slots this resolver gave a getter that runs one of the app's converters.</summary>
+    public int ConverterSlots => Volatile.Read(ref _converters);
 
     public static bool Check(string test, object? value) => Tests[test](value);
 
@@ -43,8 +54,10 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "self":
                 return static scope => scope;
             case "convert":
+                Interlocked.Increment(ref _converters);
                 return Converted(spec);
             case "multi":
+                Interlocked.Increment(ref _converters);
                 return ConvertedMany(spec);
             case "enabled":
                 return Enabled(spec);
@@ -102,6 +115,9 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "index-path":
                 var selectedIndex = Paths.Getter(spec.Path!);
                 return (scope, position, _) => selectedIndex(scope) is int value && value == position;
+            case "indexes-path":
+                var chosen = Paths.Getter(spec.Path!);
+                return (scope, position, _) => FieldValues.Holds(chosen(scope) as string, position);
             case "page":
                 var page = Integer(spec.Path!);
                 return (scope, position, _) => page(scope) == position;
@@ -291,7 +307,11 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
         var source = Paths.Getter(spec.Path!);
         var test = spec.Values[3];
-        return scope => PlanConverters.Tested(code.Convert(converter, source(scope), target, parameter, CultureInfo.CurrentCulture), test);
+        return scope =>
+        {
+            PlanConverters.EnsureReady();
+            return PlanConverters.Tested(code.Convert(converter, source(scope), target, parameter, CultureInfo.CurrentCulture), test);
+        };
     }
 
     private ValueGetter ConvertedMany(SlotSpec spec)
@@ -303,6 +323,10 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
         var sources = spec.Path!.Split('|').Select(Paths.Getter).ToArray();
         var parameter = spec.Values[1] == "null" ? null : spec.Values[0];
-        return scope => code.ConvertMany(converter, [.. sources.Select(source => source(scope))], target, parameter, CultureInfo.CurrentCulture);
+        return scope =>
+        {
+            PlanConverters.EnsureReady();
+            return code.ConvertMany(converter, [.. sources.Select(source => source(scope))], target, parameter, CultureInfo.CurrentCulture);
+        };
     }
 }

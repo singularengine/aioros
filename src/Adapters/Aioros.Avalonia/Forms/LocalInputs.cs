@@ -32,12 +32,12 @@ internal static class LocalInputs
         var key = 0;
         foreach (var control in Written(root))
         {
-            if (Value(control) is { } property && LocalPaths.Holds(property.PropertyType) && Once(control) && GuaranteedInputs.Unobserved(control, read) && (control.Name is not { } name || !writtenBack.Contains(name)))
+            if (Value(control) is { } property && LocalPaths.Holds(Type(property)) && Once(control) && GuaranteedInputs.Unobserved(control, read) && (control.Name is not { } name || !writtenBack.Contains(name)))
             {
-                keys[control] = new LocalInput(key, GuaranteedInputs.Covers(control));
+                keys[control] = new LocalInput(key, GuaranteedInputs.Covers(control) && property != ListBox.SelectedItemsProperty);
             }
 
-            key += Value(control) is { } candidate && LocalPaths.Holds(candidate.PropertyType) && Once(control) ? 1 : 0;
+            key += Value(control) is { } candidate && LocalPaths.Holds(Type(candidate)) && Once(control) ? 1 : 0;
         }
 
         return keys.ToImmutable();
@@ -91,11 +91,21 @@ internal static class LocalInputs
         DatePicker => Unbound(control, DatePicker.SelectedDateProperty),
         TimePicker => Unbound(control, TimePicker.SelectedTimeProperty),
         MenuItem => null,
-        ListBox { SelectionMode: var mode } when mode.HasFlag(SelectionMode.Multiple) => null,
+        ListBox { SelectionMode: var mode } list when mode.HasFlag(SelectionMode.Multiple) => Repeats(list) ? null : Unbound(control, ListBox.SelectedItemsProperty, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, ListBox.SelectionProperty),
         ItemsControl list when Repeats(list) => null,
         SelectingItemsControl => Unbound(control, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty),
         _ => null,
     };
+
+    /// <summary>
+    /// The type the page's own state holds an input's value as: a multiple selection's indexes as their text
+    /// (<see cref="FieldValues.Chosen"/>), outside the guarantee, so a page's verification proves it; any other value as its property's type.
+    /// </summary>
+    public static Type Type(AvaloniaProperty property) => property == ListBox.SelectedItemsProperty ? typeof(string) : property.PropertyType;
+
+    /// <summary>The value the page's own state starts from: a multiple selection's indexes as the list holds them, any other input's value.</summary>
+    public static object? Initial(Control control, AvaloniaProperty property) =>
+        property == ListBox.SelectedItemsProperty && control is ListBox list ? FieldValues.Chosen(list.Selection.SelectedIndexes) : control.GetValue(property);
 
     /// <summary>
     /// A value of the input's own domain other than <paramref name="current"/>: a flag flipped, a text changed, a number
@@ -111,6 +121,8 @@ internal static class LocalInputs
         CalendarDatePicker => (current as DateTime? ?? new DateTime(2026, 1, 14, 0, 0, 0, DateTimeKind.Unspecified)).AddDays(1),
         DatePicker => (current as DateTimeOffset? ?? new DateTimeOffset(2026, 1, 14, 0, 0, 0, TimeSpan.Zero)).AddDays(1),
         TimePicker => (current as TimeSpan? ?? new TimeSpan(9, 30, 0)).Add(TimeSpan.FromHours(1)),
+        ListBox { SelectionMode: var mode } list when mode.HasFlag(SelectionMode.Multiple) && list.ItemCount > 0 =>
+            FieldValues.Chosen(FieldValues.Holds(current as string, 0) ? FieldValues.Indices(current as string).Where(static index => index != 0) : FieldValues.Indices(current as string).Append(0)),
         SelectingItemsControl list when list.ItemCount > 1 => ((current as int? ?? -1) + 1) % list.ItemCount,
         _ => null,
     };

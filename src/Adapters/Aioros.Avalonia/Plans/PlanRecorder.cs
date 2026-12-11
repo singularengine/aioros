@@ -153,7 +153,7 @@ internal sealed class PlanRecorder
 
     private string? LocalPath(AvaloniaObject target, AvaloniaProperty property) =>
         Planning && Locals.TryGetValue(target, out var local) && target is Control control && Forms.LocalInputs.Value(control) == property
-            ? Aioros.Runtime.Slots.LocalPaths.Of(local.Key, property.PropertyType, target.GetValue(property), local.Guaranteed)
+            ? Aioros.Runtime.Slots.LocalPaths.Of(local.Key, Forms.LocalInputs.Type(property), Forms.LocalInputs.Initial(control, property), local.Guaranteed)
             : null;
 
     /// <inheritdoc cref="BindingPaths.AncestorPath"/>

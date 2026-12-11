@@ -8,6 +8,7 @@ namespace Aioros.Avalonia.Hosting;
 
 public sealed class AvaloniaHost : IAsyncDisposable
 {
+    private static int _started;
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly PageFaults _faults;
@@ -40,6 +41,9 @@ public sealed class AvaloniaHost : IAsyncDisposable
         await ready.Task;
         return host;
     }
+
+    /// <summary>Whether an engine of the process has started, so Avalonia's thread is its own.</summary>
+    public static bool Started => Volatile.Read(ref _started) != 0;
 
     /// <summary>Whether the thread holds an Avalonia dispatcher, which the first Avalonia object it creates gives it.</summary>
     public static bool HasDispatcher(Thread thread) => Dispatcher.FromThread(thread) is not null;
@@ -165,6 +169,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
 
         Dispatcher.UIThread.UnhandledException += _faults.Contain;
         SystemFaces.Load(Application.Current!);
+        Volatile.Write(ref _started, 1);
         ready.SetResult();
         Dispatcher.UIThread.MainLoop(_stop.Token);
         _stopped.SetResult();

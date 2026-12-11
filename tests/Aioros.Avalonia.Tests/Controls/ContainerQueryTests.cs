@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Models;
 using System.Collections.Immutable;
 using Aioros.Avalonia.Tests.Hosting;
@@ -196,6 +197,22 @@ public sealed class ContainerQueryTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, new Aioros.Avalonia.Tests.Models.Posters(new("/a.png", "Alpha"), new("/b.png", "Beta")));
 
         Assert.True(page.Reusable, page.Failure);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-490")]
+    public async Task ALayoutThatChangesOnceItsWindowIsLaidOutIsPlannedWithAContainerQueryAsync()
+    {
+        var workspace = new Workspace();
+
+        var page = await fixture.RenderAsync(EngineFixture.Page("QueriedPage", "Pages/QueriedShell/Layout.axaml"), "light", workspace, new Article("Inbox"));
+        var html = EngineFixture.Body(page, workspace, new Article("Inbox"));
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.True(workspace.Wide);
+        Assert.StartsWith("<div class=\"vf ", html, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(html, "class=\"[^\"]*\\bvs\\b"));
+        Assert.Contains("@container a-toolbar (max-width:1400px)", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]

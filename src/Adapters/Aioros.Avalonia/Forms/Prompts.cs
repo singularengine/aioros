@@ -35,6 +35,12 @@ internal sealed class Prompts
     /// <summary>The step that showed this post's notices, which a button of a notice posts to be replayed before its own.</summary>
     public string? NoticeReplay { get; set; }
 
+    /// <summary>The command waiting on the open prompts, which resumes once a step closes them.</summary>
+    public Task? Running { get; set; }
+
+    /// <summary>The name of the live page the open prompts stay on, for their <c>_live</c> field.</summary>
+    public string? Live { get; set; }
+
     public static Prompts Watch(Window window) => new(window);
 
     /// <summary>Starts a step: the notices shown from now on are this step's.</summary>
@@ -82,7 +88,7 @@ internal sealed class Prompts
         var notices = Notices(_noticesSince ?? _step).GroupBy(control => (Panel)control.GetVisualParent()!)
             .Select(group => new NoticeLayer(group.Key, [.. group]))
             .ToImmutableArray();
-        return new Overlays(prompts, prompts.IsEmpty ? null : Replay, notices) { NoticeReplay = notices.IsEmpty ? null : NoticeReplay };
+        return new Overlays(prompts, prompts.IsEmpty ? null : Replay, notices) { NoticeReplay = notices.IsEmpty ? null : NoticeReplay, Live = prompts.IsEmpty ? null : Live };
     }
 
     private bool Opened(HashSet<Visual> before) => OpenPrompts(before).Any();
@@ -90,7 +96,7 @@ internal sealed class Prompts
     private IEnumerable<Control> OpenPrompts(HashSet<Visual> before) =>
         _window.Content is Visual page
             ? _window.GetVisualDescendants().OfType<Control>().Where(control =>
-                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } panel && _before.Contains(panel)
+                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel && _before.Contains(panel)
                 && (ReferenceEquals(panel, page) || page.IsVisualAncestorOf(panel)))
             : [];
 

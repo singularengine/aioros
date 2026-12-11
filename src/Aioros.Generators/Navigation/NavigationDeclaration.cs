@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -44,5 +45,24 @@ internal sealed class NavigationDeclaration(ITypeSymbol type, Location location)
         return model.GetTypeInfo(name.TypeArgumentList.Arguments.Single(), cancellationToken).Type is { TypeKind: not TypeKind.Error } type
             ? new NavigationDeclaration(type, invocation.GetLocation())
             : null;
+    }
+
+    /// <summary>The app's navigation interfaces, registered with <c>AddNavigation&lt;T&gt;()</c>, as the navigation generator finds them.</summary>
+    public static HashSet<ITypeSymbol> Registered(Compilation compilation, CancellationToken cancellationToken)
+    {
+        var found = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var tree in compilation.SyntaxTrees)
+        {
+            var model = compilation.GetSemanticModel(tree);
+            foreach (var invocation in tree.GetRoot(cancellationToken).DescendantNodes().Where(IsCandidate).Cast<InvocationExpressionSyntax>())
+            {
+                if (Read(invocation, model, cancellationToken) is { } declaration)
+                {
+                    found.Add(declaration.Type);
+                }
+            }
+        }
+
+        return found;
     }
 }

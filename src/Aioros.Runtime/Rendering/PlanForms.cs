@@ -13,6 +13,9 @@ public sealed record FieldCommand(ValueGetter Parameter, Func<object?, object?, 
     /// the post went; <see langword="null"/> for a button, whose post must name its parameter exactly.
     /// </summary>
     public Func<object?, object?, string, ValueTask<PostStatus>>? DropAsync { get; init; }
+
+    /// <summary>Whether the command can execute, given the field's scope and its parameter; one without a command always can.</summary>
+    public Func<object?, object?, bool> CanExecute { get; init; } = static (_, _) => true;
 }
 
 public interface IFieldResolver
@@ -235,8 +238,12 @@ public static class PlanForms
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
-            : null;
+            : UndescribedButton(fields, form);
     }
+
+    /// <summary>The refusal of a post pressing a button the plan wrote without a command (a menu item's, a flyout's), or nothing.</summary>
+    private static string? UndescribedButton(FieldLog fields, ImmutableDictionary<string, string> form) =>
+        form.TryGetValue(ButtonField, out var posted) && Parse(posted) is { } button && Pressed(fields, button) is { Field: null } ? "a button it holds no command of: " + posted : null;
 
     /// <summary>
     /// Whether the plan's render writes what the engine's would after this post: it holds a state node for every travelling
@@ -306,6 +313,12 @@ public static class PlanForms
     public const string AnswersField = "_answers";
 
     /// <summary>
+    /// The hidden field an open prompt carries beside its <see cref="PromptField"/> while the engine keeps its page live with
+    /// the command waiting on it: 128 random bits naming that page, so the prompt's next post runs only its own step there.
+    /// </summary>
+    public const string LiveField = "_live";
+
+    /// <summary>
     /// A post's form as its overlays scope it, without their fields: a press of a notice's button posts the notice's step as
     /// <see cref="PromptField"/>; otherwise an open prompt's steps stay only when the post answers the prompt (one of its
     /// buttons pressed, one of its fields changed, or a dismissal), so a control of the page outside it, which a browser
@@ -319,7 +332,7 @@ public static class PlanForms
         if (form.TryGetValue(NoticeField, out var notice) && notice.ReplaceLineEndings("\n") is var lines && lines.IndexOf('\n', StringComparison.Ordinal) is var end and >= 0
             && pressed is not null && Names(lines[..end], pressed))
         {
-            return rest.SetItem(PromptField, lines[(end + 1)..]);
+            return rest.Remove(LiveField).SetItem(PromptField, lines[(end + 1)..]);
         }
 
         if (!form.TryGetValue(AnswersField, out var answers) || !rest.ContainsKey(PromptField))
@@ -329,7 +342,7 @@ public static class PlanForms
 
         var changed = form.TryGetValue(ChangeField, out var named) && named.Length > 0 ? "f" + named : null;
         var answering = form.ContainsKey(DismissField) || (pressed is not null && Names(answers, pressed)) || (changed is not null && Names(answers, changed));
-        return answering ? rest : rest.Remove(PromptField);
+        return answering ? rest : rest.Remove(PromptField).Remove(LiveField);
     }
 
     /// <summary>
@@ -530,6 +543,11 @@ public static class PlanForms
         }
 
         var pressed = Find(fields, button, posted, resolver);
+        if (pressed is { } disabled && DisabledButtons.Holds(disabled.Field.Field))
+        {
+            return await DisabledButtons.PressAsync(plan, models, form, resolver, runs, (bindings, target, button, posted));
+        }
+
         if (pressed is { } first)
         {
             if (first.Field.Field!.Kind != "flip" && !runs(first.Field.Field))
@@ -561,10 +579,11 @@ public static class PlanForms
         Bind(bindings, target, form, static field => field.Rendered);
         var rendered = Fields(plan, models);
         var found = Find(rendered, button, posted, resolver);
-        if (found is not { } pressed || !runs(pressed.Field.Field!))
+        if (found is not { } pressed || DisabledButtons.Holds(pressed.Field.Field) || !runs(pressed.Field.Field!))
         {
             undo();
-            return found is null && Pressed(rendered, button) is not { Field: null } ? PostStatus.Conflict : null;
+            return found is { } disabled && DisabledButtons.Holds(disabled.Field.Field) ? DisabledButtons.Refused(disabled)
+                : found is null && Pressed(rendered, button) is not { Field: null } ? PostStatus.Conflict : null;
         }
 
         Bind(bindings, target, form, static field => !field.Rendered);
@@ -708,7 +727,7 @@ public static class PlanForms
     /// Runs the pressed button's command with its parameter as it is once the post is bound (the parameter it was found
     /// with was checked against the render), or a drop target's move.
     /// </summary>
-    private static async ValueTask<PostStatus> RunAsync((PlannedField Field, FieldCommand Command, object? Parameter) pressed, string posted)
+    internal static async ValueTask<PostStatus> RunAsync((PlannedField Field, FieldCommand Command, object? Parameter) pressed, string posted)
     {
         var (field, command, _) = pressed;
         ValueTask execution = default;
@@ -744,7 +763,7 @@ public static class PlanForms
     /// The button a post names, its command and its parameter, when this render wrote it with the posted parameter (a drop
     /// target with the posted move after its token), or nothing when the render has no such button.
     /// </summary>
-    private static (PlannedField Field, FieldCommand Command, object? Parameter)? Find(FieldLog fields, (ViewTarget Target, int Id) button, string posted, IFieldResolver resolver)
+    internal static (PlannedField Field, FieldCommand Command, object? Parameter)? Find(FieldLog fields, (ViewTarget Target, int Id) button, string posted, IFieldResolver resolver)
     {
         if (Pressed(fields, button) is not { Field: { } spec } pressed || resolver.Command(spec) is not { } command)
         {

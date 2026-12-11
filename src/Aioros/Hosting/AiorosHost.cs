@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Aioros.Development;
 using Aioros.Events;
@@ -12,6 +13,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -38,6 +40,16 @@ public static partial class AiorosHost
 
     /// <summary>How many realized pages the engine keeps between development answers once XAML was reloaded (4 by default; 0 keeps none).</summary>
     public const string KeptPagesSetting = "Aioros:KeptPages";
+
+    /// <summary>
+    /// The section of how many pages the engine keeps mounted ahead of the posts that leave the plan: <c>PerPage</c> for
+    /// each page posted to off the plan (0, none, unless set), <c>Most</c> in all (16), none added over <c>HeapMiB</c> of
+    /// managed heap (512), and <c>Pages:{route}</c> for a route's own number (<c>Aioros__Premount__Pages__/orders=2</c>).
+    /// </summary>
+    public const string PremountSetting = "Aioros:Premount";
+
+    /// <summary>Whether a prompt left open with its command waiting keeps its page live on the engine for its next post (<c>true</c>; off unless set).</summary>
+    public const string LivePromptsSetting = "Aioros:LivePrompts";
 
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
@@ -96,11 +108,12 @@ public static partial class AiorosHost
         options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
+        options.LivePrompts = string.Equals(builder.Configuration[LivePromptsSetting], "true", StringComparison.OrdinalIgnoreCase);
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         options.ProjectDirectory = development ? app.ProjectDirectory : null;
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
-        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, (int)Math.Min(Bytes(builder.Configuration[KeptPagesSetting], AvaloniaEngine.KeptPagesDefault), int.MaxValue));
+        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, builder.Configuration);
         services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
@@ -166,6 +179,13 @@ public static partial class AiorosHost
     private static string? Icon(Microsoft.AspNetCore.Hosting.IWebHostEnvironment environment) =>
         Targets.Ssr.Search.AppIcon.Find(name => environment.WebRootFileProvider.GetFileInfo(name).Exists);
 
+    private static PremountSettings Premount(IConfigurationSection section) =>
+        new(
+            (int)Math.Clamp(Bytes(section["PerPage"], 0), 0, int.MaxValue),
+            (int)Math.Clamp(Bytes(section["Most"], PremountSettings.MostDefault), 0, int.MaxValue),
+            Math.Max(0, Bytes(section["HeapMiB"], PremountSettings.HeapMiBDefault)) << 20,
+            section.GetSection("Pages").GetChildren().ToImmutableDictionary(static page => page.Key, static page => (int)Math.Clamp(Bytes(page.Value, 0), 0, int.MaxValue), StringComparer.Ordinal));
+
     private static long Bytes(string? setting, long fallback) =>
         long.TryParse(setting, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bytes) ? bytes : fallback;
 
@@ -195,8 +215,10 @@ public static partial class AiorosHost
         Aioros.Runtime.Slots.IconSet.Register(app.Icons);
     }
 
-    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, int keptPages)
+    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, ConfigurationManager configuration)
     {
+        var keptPages = (int)Math.Min(Bytes(configuration[KeptPagesSetting], AvaloniaEngine.KeptPagesDefault), int.MaxValue);
+        var premount = Premount(configuration.GetSection(PremountSetting));
         if (mode.Precompile is { } target)
         {
             services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer, NoServer>();
@@ -208,12 +230,12 @@ public static partial class AiorosHost
         var precompiled = !development && File.Exists(PlanExport.PlansPath);
         if (precompiled)
         {
-            AvaloniaEngine.AddDeferred(services, app);
+            AvaloniaEngine.AddDeferred(services, app, premount);
             services.AddHostedService<PlanLoad>();
         }
         else
         {
-            AvaloniaEngine.AddStarted(services, app, development, watch, keptPages);
+            AvaloniaEngine.AddStarted(services, app, development, watch, keptPages, premount);
         }
 
         services.AddHostedService<PlanWarmup>();
@@ -231,10 +253,22 @@ public static partial class AiorosHost
         }
     }
 
-    private sealed class PlanLoad(AiorosApp app, PlanCache cache, SsrOptions options) : IHostedLifecycleService
+    /// <summary>
+    /// Loads the plans file before the host starts, and begins the engine's start when its plans run the app's converters
+    /// (ENGINE-487), then renders the first page that runs one (ENGINE-488), stopped with the host.
+    /// </summary>
+    private sealed class PlanLoad(AiorosApp app, PlanCache cache, SsrOptions options, DeferredPageEngine engine, PageHandler handler, IServiceProvider services, IHostApplicationLifetime lifetime, Microsoft.Extensions.Logging.ILogger<PlanLoad> log) : IHostedLifecycleService
     {
-        public async Task StartingAsync(CancellationToken cancellationToken) =>
-            cache.Preload(await PlanExport.ReadAsync(cancellationToken), PlanExport.Pages(app), options);
+        public async Task StartingAsync(CancellationToken cancellationToken)
+        {
+            var plans = new PlanSlotResolver(EngineFallback.Instance);
+            var pages = await PlanExport.ReadAsync(plans, cancellationToken);
+            var definitions = PlanExport.Pages(app);
+            cache.Preload(pages, definitions, options);
+            var converting = ConverterEngineStart.FirstConverting(pages, definitions);
+            var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
+            _ = ConverterEngineStart.BeginAsync(plans, engine, log, converting is null ? null : () => ConverterEngineStart.RenderAsync(handler, services, converting, log, clock, lifetime.ApplicationStopping));
+        }
 
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

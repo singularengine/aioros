@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Html.Templating;
+using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -25,11 +28,20 @@ internal static class PromptWriters
         "dialog.prompt::backdrop{background:none}@supports not (anchor-name:--a){dialog.prompt{position:fixed;inset:0;width:auto;height:auto}}\n";
 
 
+    private static void WriteLive(HtmlContext context, Overlays overlays)
+    {
+        if (overlays.Live is { } live)
+        {
+            context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.LiveField}\" value=\"{live}\">");
+        }
+    }
+
     public static void Write(HtmlContext context, Overlays overlays, Action<Control, ParentKind> write)
     {
         if (overlays.Prompts.IsEmpty && overlays.Replay is { } replay)
         {
             context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.PromptField}\" value=\"{CssValues.Encode(replay)}\">");
+            WriteLive(context, overlays);
         }
 
         var start = context.Fields.Count;
@@ -39,11 +51,14 @@ internal static class PromptWriters
             context.Sheet.AddRule("prompt", PromptCss);
             var surfaces = layer.Controls.Where(prompt => Mask(prompt, layer.Host.Bounds.Size) is null).ToList();
             var labels = Labels(context, surfaces, "prompt" + (index + 1).ToString(CultureInfo.InvariantCulture));
-            context.Plan.Literal($"<dialog open class=\"prompt\"{labels} style=\"position-anchor:--{overlays.Anchor(layer.Host)}\">");
-            context.AutoFocus = Focused(layer.Host, surfaces, labels.StartsWith(" role=\"alertdialog\"", StringComparison.Ordinal));
+            context.Plan.Literal("<dialog open class=\"prompt\"");
+            labels.Write(context.Plan);
+            context.Plan.Literal($" style=\"position-anchor:--{overlays.Anchor(layer.Host)}\">");
+            context.AutoFocus = Focused(layer.Host, surfaces, labels.Alert);
             if (index == 0)
             {
                 context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.PromptField}\" value=\"{CssValues.Encode(overlays.Replay)}\">");
+                WriteLive(context, overlays);
             }
 
             foreach (var prompt in layer.Controls)
@@ -125,37 +140,72 @@ internal static class PromptWriters
             ? focused
             : alert ? surfaces.SelectMany(surface => surface.GetSelfAndVisualDescendants()).OfType<Button>().FirstOrDefault(button => button.IsCancel) : null;
 
-    /// <summary>Whether a text sits beside the title: in the same panel, or in a part beside the title's part (a header's title and description presenters).</summary>
-    private static bool Beside(TextBlock text, TextBlock title) =>
-        text.GetVisualParent() == title.GetVisualParent() || (text.GetVisualParent()?.GetVisualParent() is { } panel && panel == title.GetVisualParent()?.GetVisualParent());
+    /// <summary>Whether a text, by the part that holds it, sits beside the title: in the same panel, or in a part beside the title's part (a header's title and description presenters).</summary>
+    private static bool Beside(Visual? holder, TextBlock title) =>
+        holder == title.GetVisualParent() || (holder?.GetVisualParent() is { } panel && panel == title.GetVisualParent()?.GetVisualParent());
 
     /// <summary>
     /// The dialog's role and labels: <c>alertdialog</c> when its surface announces assertively
     /// (<c>AutomationProperties.LiveSetting</c>), labelled by its title (the first heading, or the first text of a
     /// semibold or heavier weight) and described by the text that follows the title beside it (in its panel, or in the part beside its part).
+    /// A description a library's presenter shows from a bound text (<see cref="PresentedTexts"/>) describes the dialog while
+    /// the text is set, so the plan writes it for each case of the binding, as Avalonia builds the text only for a text.
     /// </summary>
-    public static string Labels(HtmlContext context, List<Control> surfaces, string prefix)
+    public static DialogLabels Labels(HtmlContext context, List<Control> surfaces, string prefix)
     {
         var assertive = surfaces.SelectMany(surface => surface.GetSelfAndVisualDescendants().OfType<Control>()).Where(part => AutomationProperties.GetLiveSetting(part) == AutomationLiveSetting.Assertive).ToList();
         context.Announced.UnionWith(assertive);
         var role = assertive.Count > 0 ? " role=\"alertdialog\"" : string.Empty;
-        var texts = surfaces.SelectMany(surface => surface.GetSelfAndVisualDescendants()).OfType<TextBlock>()
-            .Where(text => text.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(text.Text) && !text.GetVisualAncestors().Any(ancestor => ancestor is Button or TextBox))
+        var texts = surfaces.SelectMany(surface => surface.GetSelfAndVisualDescendants())
+            .Where(part => !part.GetVisualAncestors().Any(ancestor => ancestor is Button or TextBox))
+            .Select(part => part switch
+            {
+                TextBlock text when text.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(text.Text) => new Label(text, text, text.GetVisualParent(), text.FontWeight, null),
+                ContentPresenter { Child: null } presenter when context.Plan.Planning && presenter.GetVisualParent() is { IsEffectivelyVisible: true }
+                    && PresentedTexts.Shown(context.Plan, presenter) is { } shown => new Label(presenter, null, presenter, presenter.FontWeight, shown.Path),
+                _ => default,
+            })
+            .Where(label => label.Part is not null)
             .ToList();
-        var title = texts.Find(text => AutomationProperties.GetHeadingLevel(text) > 0) ?? texts.Find(text => text.FontWeight >= FontWeight.SemiBold);
+        var title = texts.Find(label => label.Text is { } text && AutomationProperties.GetHeadingLevel(text) > 0).Text ?? texts.Find(label => label.Text is not null && label.Weight >= FontWeight.SemiBold).Text;
         if (title is null)
         {
-            return role;
+            return new(role, null);
         }
 
-        context.Ids[title] = prefix + "-title";
+        context.Ids.Name(title, prefix + "-title");
         var labels = $"{role} aria-labelledby=\"{prefix}-title\"";
-        if (texts.Skip(texts.IndexOf(title) + 1).FirstOrDefault(text => text.FontWeight < FontWeight.SemiBold && Beside(text, title)) is { } description)
+        if (texts.Skip(texts.FindIndex(label => label.Text == title) + 1).FirstOrDefault(label => label.Weight < FontWeight.SemiBold && Beside(label.Holder, title)) is not { Part: { } part } description)
         {
-            context.Ids[description] = prefix + "-description";
-            labels += $" aria-describedby=\"{prefix}-description\"";
+            return new(labels, null);
         }
 
-        return labels;
+        context.Ids.Name(part, prefix + "-description");
+        var described = $" aria-describedby=\"{prefix}-description\"";
+        var slot = description.Path ?? (context.Plan.Planning && description.Text is { } shown && LabelIds.Presenter(shown) is { } presenter && PresentedTexts.Shown(context.Plan, presenter) is { } bound ? bound.Path : null);
+        return slot is null ? new(labels + described, null) : new(labels, new(new SlotSpec("test", slot, "set"), described));
+    }
+
+    /// <summary>A text that may label the dialog: shown by a text block, or by a presenter of a bound text that holds none yet, with the part beside the title it sits in.</summary>
+    private readonly record struct Label(Control Part, TextBlock? Text, Visual? Holder, FontWeight Weight, string? Path);
+}
+
+/// <summary>A dialog's role and labels, and the description it carries while a bound text is set.</summary>
+internal readonly record struct DialogLabels(string Text, (SlotSpec Set, string Labels)? Described)
+{
+    /// <summary>Whether the dialog is an <c>alertdialog</c>.</summary>
+    public bool Alert => Text.StartsWith(" role=\"alertdialog\"", StringComparison.Ordinal);
+
+    public void Write(PlanRecorder plan)
+    {
+        plan.Literal(Text);
+        if (Described is not { } described)
+        {
+            return;
+        }
+
+        plan.Begin(plan.Scope);
+        plan.Literal(described.Labels);
+        plan.Add(new ConditionNode(Slots.Getter(described.Set), plan.End()) { Source = described.Set });
     }
 }

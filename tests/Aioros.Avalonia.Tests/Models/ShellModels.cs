@@ -225,3 +225,57 @@ public sealed class Inset : ContentControl
 {
     protected override Type StyleKeyOverride => typeof(ContentControl);
 }
+
+/// <summary>An app's control that tells its model the width of the window it is shown in, once the window is laid out, as an app's width watcher does.</summary>
+public sealed class WidthWatcher : Control
+{
+    private TopLevel? _window;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this);
+        if (_window is not null)
+        {
+            _window.PropertyChanged += WindowChanged;
+            Report();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_window is not null)
+        {
+            _window.PropertyChanged -= WindowChanged;
+        }
+
+        _window = null;
+    }
+
+    private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == BoundsProperty)
+        {
+            Report();
+        }
+    }
+
+    private void Report()
+    {
+        if (DataContext is Workspace workspace && _window is { Bounds.Width: > 0 } window)
+        {
+            workspace.Width = window.Bounds.Width;
+        }
+    }
+}
+
+/// <summary>A layout's model whose side panel shows once a window wide enough is measured.</summary>
+public sealed partial class Workspace : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(Wide))]
+    public partial double Width { get; set; }
+
+    public bool Wide => Width >= 1024;
+}

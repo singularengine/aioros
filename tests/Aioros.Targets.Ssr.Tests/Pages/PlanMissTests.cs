@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.Text;
+using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
@@ -79,7 +80,7 @@ public sealed class PlanMissTests
             await site.Handler.GetAsync(http, Site.Page(() => new Model(title)));
         }
 
-        var (value, tags) = Assert.Single(counted);
+        var (value, tags) = Assert.Single(counted, measured => PlanMisses.PlanMiss.Equals(measured.Tags[PlanMisses.ReasonTag]));
         Assert.Equal(1, value);
         Assert.Equal("/inbox", tags[PlanMisses.RouteTag]);
         Assert.Equal("page", tags[PlanMisses.AnswerTag]);
@@ -87,6 +88,146 @@ public sealed class PlanMissTests
         Assert.Equal(LogLevel.Warning, warning.Level);
         Assert.Contains("/inbox", warning.Message, StringComparison.Ordinal);
         Assert.Contains("an unknown title", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-480")]
+    public async Task EveryRequestTheEngineAnswersRecordsWhyItLeftThePlanAsync()
+    {
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Debug)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var reasons = new List<string>();
+        using var listener = Listen(services.GetRequiredService<IMeterFactory>(), (_, tags) => reasons.Add((string)tags[PlanMisses.ReasonTag]!));
+        var plan = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, new IdNode { Optional = true }, new IdNode { Field = new SlotSpec("command", "Go"), Button = true }], []);
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = plan;
+        site.Engine.OwnsCommands = true;
+        var unplanned = new Site(fields: new FakeFields());
+        unplanned.Engine.Reusable = false;
+        static PageDefinition Page(bool avalonia = false) => Site.Page(() => new Model()) with { AnywhereCommands = ["Other"], ModelsUseAvalonia = avalonia };
+
+        await site.Handler.GetAsync(With(Site.Http(), services), Page());
+        await site.Handler.GetAsync(With(Site.Http(), services), Page());
+        await site.Handler.PostAsync(With(Posted("f0=Ada&_btn=0%7Cgo"), services), Page());
+        await site.Handler.PostAsync(With(Posted("f0=Ada&_btn=0%7Cgo"), services), Page(avalonia: true));
+        await site.Handler.PostAsync(With(Posted("f0=Ada&f1=x"), services), Page());
+        await site.Handler.PostAsync(With(UploadTests.Multipart(("f0", null, "Ada"), ("f1", "notes.txt", "hello")), services), Page());
+        await unplanned.Handler.GetAsync(With(Site.Http(), services), Page());
+        await unplanned.Handler.GetAsync(With(Site.Http(), services), Page());
+
+        Assert.Equal(
+            [PlanMisses.NotPrecompiled, PlanMisses.CommandNotProven, PlanMisses.CommandNotProven, PlanMisses.UndescribedField, PlanMisses.FilePost, PlanMisses.NotPrecompiled, PlanMisses.NoPlan],
+            reasons);
+        var left = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level == LogLevel.Debug);
+        Assert.Contains("undescribed-field", left.Message, StringComparison.Ordinal);
+        Assert.Contains("fields it holds no description of: f1", left.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-481")]
+    public async Task TheOffPlanLogWritesALinePerPageRequestAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "aioros-offplan-" + Guid.NewGuid().ToString("N") + ".tsv");
+        var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, IdNode.Instance], []);
+
+        await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model()));
+        await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model()));
+        await site.Handler.PostAsync(With(Posted("f0=Ada"), services), Site.Page(() => new Model()));
+        await services.DisposeAsync();
+        var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+        File.Delete(path);
+
+        Assert.Equal(
+            ["/inbox\tGET\tengine\tnot-precompiled\t0.0\t200", "/inbox\tGET\tplan\t-\t0.0\t200", "/inbox\tPOST\tengine\tundescribed-field\t0.0\t200"],
+            lines);
+        Assert.Equal(Environment.GetEnvironmentVariable("AIOROS_OFFPLAN_LOG"), new SsrOptions().OffPlanLog);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-492")]
+    public async Task AnOffPlanLogThatCannotBeWrittenWarnsOnceAndWritesNothingAsync()
+    {
+        var logs = new RecordedLogs();
+        var directory = Path.Combine(Path.GetTempPath(), "aioros-missing-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "offplan.tsv");
+        var services = new ServiceCollection()
+            .AddLogging(logging => logging.AddProvider(logs))
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [IdNode.Instance], []);
+
+        for (var request = 0; request < 3; request++)
+        {
+            await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model()));
+        }
+
+        await services.DisposeAsync();
+
+        var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses");
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains(path, warning.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(directory));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-493")]
+    public async Task TheOffPlanLogWritesTheRouteTemplateToAFileOnlyItsOwnerReadsAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "aioros-offplan-" + Guid.NewGuid().ToString("N") + ".tsv");
+        var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [IdNode.Instance], []);
+        var http = Get();
+        http.Request.Path = "/posts/x\n/admin\tPOST\tengine";
+
+        await site.Handler.GetAsync(With(http, services), Site.Page(() => new Model()) with { Route = "/posts/{slug}" });
+        await services.DisposeAsync();
+        var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+        UnixFileMode? mode = OperatingSystem.IsWindows() ? null : File.GetUnixFileMode(path);
+        File.Delete(path);
+
+        Assert.Equal(["/posts/{slug}\tGET\tengine\tnot-precompiled\t0.0\t200"], lines);
+        Assert.True(OperatingSystem.IsWindows() || mode == (UnixFileMode.UserRead | UnixFileMode.UserWrite), $"The log was created {mode}.");
+    }
+
+    private static DefaultHttpContext Get()
+    {
+        var http = Site.Http();
+        http.Request.Method = "GET";
+        return http;
+    }
+
+    private static DefaultHttpContext With(DefaultHttpContext http, IServiceProvider services)
+    {
+        http.RequestServices = services;
+        return http;
+    }
+
+    private static MeterListener Listen(IMeterFactory factory, Action<long, Dictionary<string, object?>> measured)
+    {
+        var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, listening) =>
+            {
+                if (instrument.Meter.Scope == factory && instrument.Meter.Name == PlanMisses.MeterName && instrument.Name == PlanMisses.CounterName)
+                {
+                    listening.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) => measured(value, tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value)));
+        listener.Start();
+        return listener;
     }
 
     private static DefaultHttpContext Posted(string body)

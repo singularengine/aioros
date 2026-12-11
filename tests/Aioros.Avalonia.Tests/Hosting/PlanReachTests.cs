@@ -1,3 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using Aioros.Runtime.Rendering;
+using Aioros.Pages;
+using Aioros.Runtime.Slots;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 
@@ -130,6 +134,187 @@ public sealed class PlanReachTests(EngineFixture fixture)
 
         Assert.Contains("red...", EngineFixture.Body(planned, new Tagged(["Green"])), StringComparison.Ordinal);
         Assert.Contains("pink...", EngineFixture.Body(planned, new Tagged(["Gray", "Pink"])), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-480")]
+    public async Task ContentWrittenInTheXamlIsAConstantOfItsTemplateAsync()
+    {
+        const string Templates = """<StackPanel.DataTemplates><DataTemplate DataType="Notification"><StackPanel><TextBlock Text="{Binding Title}" /><TextBlock Text="{Binding Message}" /></StackPanel></DataTemplate></StackPanel.DataTemplates>""";
+        var planned = await fixture.PlansLikeAvaloniaAsync(
+            $$"""
+            <StackPanel>{{Templates}}
+              <TextBlock Text="{Binding Name}" />
+              <ContentControl><Notification Title="Saved" Message="On the server." /></ContentControl>
+              <NotificationCard NotificationType="Error"><Notification Title="Not saved" Message="Offline." /></NotificationCard>
+            </StackPanel>
+            """,
+            new Noted("Ada"), new Noted("Grace"));
+        var bound = await fixture.CompileAsync($$"""<StackPanel>{{Templates}}<ContentControl Content="{Binding Note}" /></StackPanel>""", new Noted("Ada"));
+
+        var body = EngineFixture.Body(planned, new Noted("Grace"));
+        Assert.Contains("Grace", body, StringComparison.Ordinal);
+        Assert.Contains("On the server.", body, StringComparison.Ordinal);
+        Assert.Contains("Not saved", body, StringComparison.Ordinal);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync($$"""<StackPanel>{{Templates}}<ContentControl Content="{Binding Note}" /></StackPanel>""", new Noted("Grace")), new Noted("Grace")), EngineFixture.Body(bound, new Noted("Grace")));
+        Assert.Contains("Grace", EngineFixture.Body(bound, new Noted("Grace")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-483")]
+    public async Task TheAppsConvertersWaitForTheEngineAsync()
+    {
+        var planned = await fixture.PlansLikeAvaloniaAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada"));
+        Runtime.Slots.PlanConverters.RunWhen(static () => false);
+        try
+        {
+            Assert.Throws<PlanMissException>(() => EngineFixture.Body(planned, new Noted("Grace")));
+        }
+        finally
+        {
+            Runtime.Slots.PlanConverters.RunWhen(static () => true);
+        }
+
+        Assert.True(Aioros.Avalonia.Hosting.AvaloniaHost.Started);
+        Assert.Contains("GRACE", EngineFixture.Body(planned, new Noted("Grace")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-487")]
+    public async Task PlansThatRunTheAppsConvertersStartTheEngineWithTheHostAsync()
+    {
+        static PlanSlotResolver Read(CompiledPage page)
+        {
+            var resolver = new PlanSlotResolver(Plans.AdapterFallback.Instance);
+            _ = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, resolver);
+            return resolver;
+        }
+
+        var converting = Read(await fixture.CompileAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada")));
+        var plain = Read(await fixture.CompileAsync("""<TextBlock Text="{Binding Name}" />""", new Noted("Ada")));
+        var started = new CountedStart(null);
+        var idle = new CountedStart(null);
+        var failing = new CountedStart(new InvalidOperationException("The engine could not start."));
+        var logged = new EventNames();
+
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(converting, started, logged);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(plain, idle, logged);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(converting, failing, logged);
+
+        Assert.True(converting.RunsConverters);
+        Assert.False(plain.RunsConverters);
+        Assert.Equal((1, 0, 1), (started.Starts, idle.Starts, failing.Starts));
+        Assert.Equal(["ConverterEngineStartFailed"], logged.Names);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-488")]
+    public async Task TheEngineRendersAPageThatRunsTheAppsConvertersOnceItHasStartedAsync()
+    {
+        var shout = await fixture.CompileAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada"));
+        var plain = await fixture.CompileAsync("""<TextBlock Text="{Binding Name}" />""", new Noted("Ada"));
+        var resolver = new PlanSlotResolver(Plans.AdapterFallback.Instance);
+        var pages = PlansFile.Read(PlansFile.Write([new PlannedPage("/plain", "light", plain), new PlannedPage("/shout/{id}", "light", shout), new PlannedPage("/shout", "light", shout)]).Json, resolver);
+        static PageDefinition Definition(string route) => new(route, "Pages/Page.axaml", _ => null, []);
+        var started = new CountedStart(null);
+        var rendered = new List<(string Route, bool Started, bool Background)>();
+        var logged = new EventNames();
+
+        var chosen = Targets.Ssr.Pages.ConverterEngineStart.FirstConverting(pages, [Definition("/plain"), Definition("/shout/{id}"), Definition("/shout")]);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(resolver, started, logged, () =>
+        {
+            rendered.Add((chosen!.Route, started.Started, BackgroundWork.IsRunning));
+            return Task.CompletedTask;
+        });
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(resolver, new CountedStart(null), logged, static () => Task.FromException(new InvalidOperationException("The page could not be rendered.")));
+
+        var engine = new RenderCount();
+        var titled = new PageDefinition("/shout", "Pages/Page.axaml", _ => new Noted("Ada"), []) { Head = new PageHead("Shout") };
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        await Targets.Ssr.Pages.ConverterEngineStart.RenderAsync(new Targets.Ssr.Pages.PageHandler(engine, new Targets.Ssr.Pages.PlanCache(), new Targets.Ssr.Hosting.SsrOptions()), services, titled, logged, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal([false, true, true], pages.Select(static page => page.RunsConverters));
+        Assert.Equal([("/shout", true, true)], rendered);
+        Assert.Equal(["/shout"], engine.Rendered);
+        Assert.Equal(["ConverterPageRenderFailed", "ConverterPageRendered"], logged.Names);
+    }
+
+    private sealed class RenderCount : IPageEngine
+    {
+        public List<string> Rendered { get; } = [];
+
+        public ValueTask<CompiledPage> RenderAsync(PageDefinition page, System.Collections.Immutable.ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+        {
+            Rendered.Add(page.Route);
+            return ValueTask.FromResult(new CompiledPage(new RenderPlan([], [], []), string.Empty, "#fff", "#000", Reusable: false));
+        }
+
+        public ValueTask<PostOutcome> PostAsync(PageDefinition page, System.Collections.Immutable.ImmutableArray<object?> models, System.Collections.Immutable.ImmutableDictionary<string, string> form, System.Collections.Immutable.ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class CountedStart(Exception? failure) : IEngineStart
+    {
+        public int Starts { get; private set; }
+
+        public bool Started => Starts > 0;
+
+        public ValueTask StartAsync(CancellationToken cancellationToken)
+        {
+            Starts++;
+            return failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure);
+        }
+    }
+
+    private sealed class EventNames : Microsoft.Extensions.Logging.ILogger
+    {
+        public List<string> Names { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Names.Add(eventId.Name ?? string.Empty);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-481")]
+    public async Task MenuItemsShareTheirSubMenusColumnsInThePlanAsync()
+    {
+        var planned = await fixture.PlansLikeAvaloniaAsync(
+            """
+            <Menu>
+              <MenuItem Header="_File">
+                <MenuItem Header="New" />
+                <MenuItem Header="_Open recent"><MenuItem Header="report.md" /></MenuItem>
+                <MenuItem Header="Settings" a:Web.Href="/settings" InputGesture="Ctrl+OemComma" />
+              </MenuItem>
+            </Menu>
+            """,
+            new Noted("Ada"));
+
+        Assert.Contains("Ctrl+,", EngineFixture.Body(planned, new Noted("Ada")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-484")]
+    public async Task ATabsSelectionLineIsPlacedAsAvaloniaLaysTheTabOutAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(
+            """
+            <StackPanel>
+              <ListBox SelectionMode="Multiple"><ListBoxItem IsSelected="True">Read</ListBoxItem><ListBoxItem>Write</ListBoxItem></ListBox>
+              <TabControl SelectedIndex="{Binding Tab}">
+                <TabItem Header="Mail"><TextBlock Text="Inbox" /></TabItem>
+                <TabItem Header="Files"><TextBlock Text="Documents" /></TabItem>
+              </TabControl>
+            </StackPanel>
+            """,
+            new Tabs());
+
+        Assert.Matches("\\.tb[0-9a-f]+::after\\{content:\"\";position:absolute;display:none;left:12px;right:12px;bottom:2px;", page.Css);
     }
 
     [Fact]

@@ -98,6 +98,12 @@ public sealed record PostOutcome(PostStatus Status, CompiledPage? Page)
     /// on, or a notice it showed. Such an answer is written as rendered, never revalidated.
     /// </summary>
     public bool Shows { get; init; }
+
+    /// <summary>
+    /// The models the post ran on when they are not the ones it was given: a live prompt's step resumes its command on the
+    /// models it opened the prompt with, which the page is then written and sealed from. Default when the post ran on its own.
+    /// </summary>
+    public ImmutableArray<object?> Models { get; init; }
 }
 
 /// <summary>A position in an app's XAML: the file relative to the project (<c>Pages/inbox/Page.axaml</c>), the line and the column, from 1.</summary>

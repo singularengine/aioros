@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.11] - 2026-12-11
+
 ### Breaking
 
 - `PlatformRules.DispatcherClock` is removed, with the workaround it applied on Wayland. Avalonia 12.2 reads the platform's clock in its dispatcher itself (Avalonia issue 22064), so timers and animations run on time without it (PLATFORM-03).
@@ -202,7 +204,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.10...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.11...HEAD
+[0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11
 [0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10
 [0.1.0-preview.9]: https://www.nuget.org/packages/Aioros/0.1.0-preview.9
 [0.1.0-preview.8]: https://www.nuget.org/packages/Aioros/0.1.0-preview.8

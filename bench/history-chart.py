@@ -58,23 +58,26 @@ def stacks_panel(x, y):
     text(x, top + PANEL_H - 22, f'Geometric mean of {len(entry["stacks"]["pages"])} Lumen pages, closed loop; {entry["version"]}, {entry["date"]}.', 11, MUTED)
 
 
-def series_panel(x, y, title, method, points, unit, fmt, note=None, missing='not measured', ceiling=None):
+def series_panel(x, y, title, method, points, unit, fmt, note=None, missing='not measured', bounds=None, bands=(), hollow=(), ticks=4):
+    """Points are (label, value, caption); bounds fix the axis, bands shade (low, high, caption) ranges, hollow marks points
+    whose run could not tell a change from noise."""
     top = panel_frame(x, y, title, method)
     plot_x, plot_w, plot_h = x + 48, PANEL_W - 64, PANEL_H - 70
-    measured = [value for _, value in points if value is not None]
-    low, high = (min(measured), max(measured)) if measured else (0, 1)
-    pad = (high - low) * 0.2 or abs(high) * 0.1 or 1
-    low, high = low - pad, high + pad if ceiling is None else min(high + pad, ceiling)
+    measured = [value for _, value, _ in points if value is not None]
+    low, high = bounds or (0, (max(measured) if measured else 1) * 1.25)
     step = plot_w / max(len(points) - 1, 1)
 
     def py(value):
-        return top + plot_h - (value - low) / (high - low) * plot_h
+        return top + plot_h - (min(max(value, low), high) - low) / (high - low) * plot_h
 
-    for tick in (low + (high - low) * k / 4 for k in range(5)):
+    for band_low, band_high, caption in bands:
+        out.append(f'<rect x="{plot_x:.1f}" y="{py(band_high):.1f}" width="{plot_w:.1f}" height="{py(band_low) - py(band_high):.1f}" fill="{AIOROS}" fill-opacity="0.08"/>')
+        text(plot_x + 4, py(band_low) - 4, caption, 9, MUTED)
+    for tick in (low + (high - low) * k / ticks for k in range(ticks + 1)):
         line(plot_x, py(tick), plot_x + plot_w, py(tick))
         text(plot_x - 6, py(tick) + 4, fmt(tick), 10, MUTED, 'end')
     previous = None
-    for i, (label, value) in enumerate(points):
+    for i, (label, value, caption) in enumerate(points):
         px = plot_x + i * step
         text(px, top + plot_h + 16, label, 10, MUTED, 'middle')
         if value is None:
@@ -83,8 +86,11 @@ def series_panel(x, y, title, method, points, unit, fmt, note=None, missing='not
             continue
         if previous is not None:
             line(previous[0], previous[1], px, py(value), AIOROS, 2)
-        out.append(f'<circle cx="{px:.1f}" cy="{py(value):.1f}" r="4" fill="{AIOROS}"/>')
+        fill = '#ffffff' if label in hollow else AIOROS
+        out.append(f'<circle cx="{px:.1f}" cy="{py(value):.1f}" r="4" fill="{fill}" stroke="{AIOROS}" stroke-width="2"/>')
         text(px, py(value) - 9, fmt(value) + unit, 10, INK, 'middle')
+        if caption:
+            text(px + 6 if i == len(points) - 1 else px, py(value) + 18, caption, 9, MUTED, 'end' if i == len(points) - 1 else 'middle')
         previous = (px, py(value))
     if note:
         text(x, top + plot_h + 34, note, 11, MUTED)
@@ -104,8 +110,13 @@ def regression_points():
             index = 100.0
         elif index is not None:
             index *= 1 + measured['geomean']
-        points.append((label(version), index))
+        caption = measured.get('verdict') if measured else None
+        points.append((label(version), index, caption))
     return points
+
+
+def noisy():
+    return {label(v) for v in crawled if v.get('regression', {}).get('verdict')}
 
 
 crawled = [v for v in versions if 'offplan' in v or v.get('regression')]
@@ -113,14 +124,15 @@ crawl_date = max((v['offplan']['measured'] for v in crawled if 'offplan' in v), 
 panels = [
     lambda x, y: stacks_panel(x, y),
     lambda x, y: series_panel(x, y, 'Lumen throughput, version to version', history['methods']['regression']['label'],
-                              regression_points(), '', lambda v: f'{v:.1f}',
-                              'Each version against the one before (req/s, higher is faster); first measured = 100.'),
+                              regression_points(), '', lambda v: f'{v:.0f}',
+                              'Each version against the one before; req/s, higher is faster; first = 100.',
+                              bounds=(80, 110), bands=[(95, 105, '±5%: noise on a loaded host'), (85, 115, 'within 15%: the bench passes')], hollow=noisy(), ticks=6),
     lambda x, y: series_panel(x, y, 'Posts the plan answers', f"{history['methods']['offplan']['label']}, server log, crawled {crawl_date}",
-                              [(label(v), v.get('offplan', {}).get('planPercent')) for v in crawled], '%', lambda v: f'{v:.1f}',
-                              'Versions before the off-plan log cannot say which posts the plan answered.', 'not logged', 100),
+                              [(label(v), v.get('offplan', {}).get('planPercent'), None) for v in crawled], '%', lambda v: f'{v:.0f}',
+                              'Versions before the off-plan log cannot say which posts the plan answered.', 'not logged', bounds=(0, 100)),
     lambda x, y: series_panel(x, y, 'Mean post, timed by the crawler', f"{history['methods']['offplan']['label']}, client side, crawled {crawl_date}",
-                              [(label(v), v.get('offplan', {}).get('clientMeanMs')) for v in crawled], ' ms', lambda v: f'{v:.1f}',
-                              'All seven samples, every post the crawler sent; lower is faster.'),
+                              [(label(v), v.get('offplan', {}).get('clientMeanMs'), None) for v in crawled], ' ms', lambda v: f'{v:.0f}',
+                              'All seven samples, every post the crawler sent; lower is faster.', bounds=(0, 40)),
 ]
 rows = math.ceil(len(panels) / 2)
 height = TOP + rows * (PANEL_H + GAP) + 10

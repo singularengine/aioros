@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The off-plan crawl (docs/benchmarks.md, "Off-plan posts"): publishes the samples of a commit in Release, precompiles
 # their plans, serves each in Production with the off-plan log on (AIOROS_OFFPLAN_LOG, where the commit has it), waits
-# for the warm-up to finish, then crawls it with drive.py: every page it links to, one post per input and per button.
+# for the warm-up to finish (and for the page the engine renders when the plans run converters, ENGINE-488), then crawls it with drive.py: every page it links to, one post per input and per button.
 # A page the precompilation cannot plan is reported and served by the engine, as in production.
 # Each app leaves offplan.tsv (the server's line per request: path, method, plan or engine, reason, ms, status),
 # drive.json (the client's timing of every request), mem.txt (peak and final RSS) and server.log under OUT/<name>/<App>.
@@ -37,6 +37,10 @@ for project in $apps; do
     dotnet "$app.dll" > "$dir/server.log" 2>&1) &
   server=$!
   grep -m1 -q "Warm-up finished" < <(timeout 300 tail --pid="$server" -n +1 -F "$dir/server.log" 2> /dev/null) || { echo "$name $app: no warm-up line"; kill "$server"; wait "$server" 2> /dev/null || true; continue; }
+  if grep -qE '"k":"(convert|multi)"' "$dir/publish/aioros.plans.json" 2> /dev/null \
+    && LC_ALL=C grep -qaP 'C\x00o\x00n\x00v\x00e\x00r\x00t\x00e\x00r\x00P\x00a\x00g\x00e' "$dir/publish/Aioros.Targets.Ssr.dll"; then
+    grep -m1 -qE "rendered .* after it started|could not render a page" < <(timeout 300 tail --pid="$server" -n +1 -F "$dir/server.log" 2> /dev/null) || echo "$name $app: no converter page render line"
+  fi
   python3 -I "$here/drive.py" "http://127.0.0.1:$port" "${PAGES:-60}" > "$dir/drive.json" 2> "$dir/drive.log"
   grep -E "VmHWM|VmRSS" "/proc/$server/status" > "$dir/mem.txt"
   kill "$server"; wait "$server" 2> /dev/null || true

@@ -9,6 +9,9 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
 
     private readonly IBufferWriter<byte> _writer = writer;
     private int _nextId;
+    private int _fixedLast;
+    private bool _lastFixed;
+    private int _fixedCount;
     private int _nextButton;
     private int _view = -1;
     private string? _item;
@@ -115,10 +118,14 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
 
     public void WriteId() => WriteNumber(ReserveId());
 
-    public int ReserveId() => _nextId++;
+    public int ReserveId()
+    {
+        _lastFixed = false;
+        return _nextId++;
+    }
 
     /// <summary>The id reserved last.</summary>
-    public readonly int LastId => _nextId - 1;
+    public readonly int LastId => _lastFixed ? _fixedLast : _nextId - 1;
 
     /// <summary>Remembers an id under a key, for the other elements of the same field.</summary>
     public void Remember(string key, int id) => (_keyed ??= new Dictionary<string, (int Id, UInt128? ItemKey)>(StringComparer.Ordinal))[key] = (id, ItemKey);
@@ -150,9 +157,15 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>The popover id reserved last under the key.</summary>
     public readonly int RecallPopover(string key) => _popoverIds is not null && _popoverIds.TryGetValue(key, out var id) ? id : _popovers;
 
-    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false)
+    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null)
     {
-        var id = ReserveId();
+        var id = fixedId ?? ReserveId();
+        if (fixedId is { } kept)
+        {
+            (_fixedLast, _lastFixed) = (kept, true);
+            _fixedCount++;
+        }
+
         if (_listDepth > 0 && _firstListed < 0)
         {
             _firstListed = id;
@@ -166,9 +179,10 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// Reserves the id of a button (anything a post names in <c>_btn</c>), numbered apart from the fields, so the fields'
     /// names stay the same however many buttons a render writes before them.
     /// </summary>
-    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false, uint command = 0)
+    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false, uint command = 0, int? fixedId = null)
     {
-        var id = _nextButton++;
+        var id = fixedId ?? _nextButton++;
+        _fixedCount += fixedId is null ? 0 : 1;
         if (_listDepth > 0)
         {
             _shape = ItemKeys.MixCommand(_shape, command);
@@ -205,7 +219,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>Writes the mark of the region's lists, when it wrote a bound list and a field: what tells a post whether the lists are still the ones its page wrote.</summary>
     public readonly void WriteShape()
     {
-        if (_listSeen && (_nextId > 0 || _nextButton > 0))
+        if (_listSeen && (_nextId > 0 || _nextButton > 0 || _fixedCount > 0))
         {
             WriteShape(ItemKeys.ShapeText(_shape, _firstListed));
         }
@@ -232,8 +246,8 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// </summary>
     public FieldIds EnterView(int view, string? item = null)
     {
-        var outer = new FieldIds(_nextId, _view, _keyed) { Item = _item, Buttons = _nextButton, ItemKey = ItemKey, Shape = new RegionShape(_shape, _listSeen, _listDepth, _firstListed) };
-        (_nextId, _nextButton, _view, _keyed, _item, ItemKey) = (0, 0, view, null, item, null);
+        var outer = new FieldIds(_nextId, _view, _keyed) { Item = _item, Buttons = _nextButton, ItemKey = ItemKey, Shape = new RegionShape(_shape, _listSeen, _listDepth, _firstListed), Fixed = _fixedCount };
+        (_nextId, _nextButton, _view, _keyed, _item, ItemKey, _fixedCount) = (0, 0, view, null, item, null, 0);
         (_shape, _listSeen, _listDepth, _firstListed) = (ItemKeys.Basis, false, 0, -1);
         return outer;
     }
@@ -241,7 +255,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>Goes back to the ids of the region around a view.</summary>
     public void LeaveView(FieldIds outer)
     {
-        (_nextId, _nextButton, _view, _keyed, _item, ItemKey) = (outer.Next, outer.Buttons, outer.View, outer.Keyed, outer.Item, outer.ItemKey);
+        (_nextId, _nextButton, _view, _keyed, _item, ItemKey, _fixedCount) = (outer.Next, outer.Buttons, outer.View, outer.Keyed, outer.Item, outer.ItemKey, outer.Fixed);
         (_shape, _listSeen, _listDepth, _firstListed) = (outer.Shape.Digest, outer.Shape.Seen, outer.Shape.Depth, outer.Shape.First);
     }
 
@@ -288,6 +302,9 @@ public readonly record struct FieldIds(int Next, int View, Dictionary<string, (i
 
     /// <summary>The next button id of the region around.</summary>
     public int Buttons { get; init; }
+
+    /// <summary>How many fields with a structural id the region around wrote.</summary>
+    public int Fixed { get; init; }
 
     /// <summary>The key of the list item around, when there is one.</summary>
     public UInt128? ItemKey { get; init; }

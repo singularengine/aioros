@@ -42,7 +42,7 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
             </StackPanel>
             """;
 
-        var asked = await fixture.PostAsync(Body, new Asking(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
+        var asked = await fixture.PostInOrderAsync(Body, new Asking(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
         var (listed, prompted) = await fixture.Engine.DispatchAsync(Opened, TestContext.Current.CancellationToken);
 
         Assert.Equal(PostStatus.Rendered, asked.Status);
@@ -54,10 +54,10 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-143")]
     public async Task APromptIsWrittenAsADialogOverItsHostAsync()
     {
-        var before = await fixture.HtmlAsync(Confirm, new Confirming());
+        var before = await fixture.OrdinalHtmlAsync(Confirm, new Confirming());
 
-        var asked = await fixture.PostAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
-        var html = EngineFixture.Body(asked.Page!, new Confirming());
+        var asked = await fixture.PostInOrderAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
+        var html = ControlHarness.OrdinalBody(asked.Page!, new Confirming());
         var dialog = html.IndexOf("<dialog open class=\"prompt\"", StringComparison.Ordinal);
         var anchor = AnchorPattern().Match(html).Groups[1].Value;
 
@@ -77,12 +77,13 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-144")]
     public async Task APromptsButtonResumesTheCommandThatWaitsAsync()
     {
-        var shown = await AskAsync();
+        var raw = await AskAsync();
+        var shown = Names.Ordinal(raw);
         var model = new Confirming();
 
-        var answered = await fixture.PostAsync(Confirm, model, ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Yes"), ("_btn", Button(shown, "OK")))
+        var answered = await fixture.PostShownAsync(Confirm, model, raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Yes"), ("_btn", Button(shown, "OK")))
             .WaitAsync(TestContext.Current.CancellationToken);
-        var html = EngineFixture.Body(answered.Page!, model);
+        var html = ControlHarness.OrdinalBody(answered.Page!, model);
 
         Assert.Equal(PostStatus.Rendered, answered.Status);
         Assert.False(answered.Shows);
@@ -96,14 +97,16 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-145")]
     public async Task APromptLeftOpenRecordsItsStepsAndReplaysThemAsync()
     {
-        var shown = await AskAsync();
-        var nudged = await fixture.PostAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
+        var raw = await AskAsync();
+        var shown = Names.Ordinal(raw);
+        var nudged = await fixture.PostShownAsync(Confirm, new Confirming(), raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
             .WaitAsync(TestContext.Current.CancellationToken);
-        var again = EngineFixture.Body(nudged.Page!, new Confirming());
+        var againRaw = EngineFixture.Body(nudged.Page!, new Confirming());
+        var again = Names.Ordinal(againRaw);
         var steps = Prompt(again).Split('\n');
         var model = new Confirming();
 
-        var answered = await fixture.PostAsync(Confirm, model, ("f0", "Ada"), ("_prompt", Prompt(again)), (PromptText(again), "Sure"), ("_btn", Button(again, "OK")))
+        var answered = await fixture.PostShownAsync(Confirm, model, againRaw, ("f0", "Ada"), ("_prompt", Prompt(again)), (PromptText(again), "Sure"), ("_btn", Button(again, "OK")))
             .WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.True(nudged.Shows);
@@ -120,34 +123,38 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-301")]
     public async Task APromptReplaysAtMostSixtyFourStepsAsync()
     {
-        var shown = await AskAsync();
-        var nudged = await fixture.PostAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
+        var raw = await AskAsync();
+        var shown = Names.Ordinal(raw);
+        var nudged = await fixture.PostShownAsync(Confirm, new Confirming(), raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
             .WaitAsync(TestContext.Current.CancellationToken);
-        var again = EngineFixture.Body(nudged.Page!, new Confirming());
+        var againRaw = EngineFixture.Body(nudged.Page!, new Confirming());
+        var again = Names.Ordinal(againRaw);
         var steps = Prompt(again).Split('\n');
         var (forged, kept) = (new Confirming(), new Confirming());
 
-        var refused = await fixture.PostAsync(Confirm, forged, ("f0", "Ada"), ("_prompt", string.Join('\n', [steps[0], .. Enumerable.Repeat(steps[1], 64)])), (PromptText(again), "Sure"), ("_btn", Button(again, "Nudge")))
+        var refused = await fixture.PostShownAsync(Confirm, forged, againRaw, ("f0", "Ada"), ("_prompt", string.Join('\n', [steps[0], .. Enumerable.Repeat(steps[1], 64)])), (PromptText(again), "Sure"), ("_btn", Button(again, "Nudge")))
             .WaitAsync(TestContext.Current.CancellationToken);
-        var replayed = await fixture.PostAsync(Confirm, kept, ("f0", "Ada"), ("_prompt", string.Join('\n', [steps[0], .. Enumerable.Repeat(steps[1], 63)])), (PromptText(again), "Sure"), ("_btn", Button(again, "Nudge")))
+        var replayed = await fixture.PostShownAsync(Confirm, kept, againRaw, ("f0", "Ada"), ("_prompt", string.Join('\n', [steps[0], .. Enumerable.Repeat(steps[1], 63)])), (PromptText(again), "Sure"), ("_btn", Button(again, "Nudge")))
             .WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal((PostStatus.BadRequest, 0), (refused.Status, forged.Asked));
         Assert.Equal((PostStatus.Rendered, 1), (replayed.Status, kept.Asked));
-        Assert.Contains("Nudged 64", EngineFixture.Body(replayed.Page!, new Confirming()), StringComparison.Ordinal);
+        Assert.Contains("Nudged 64", ControlHarness.OrdinalBody(replayed.Page!, new Confirming()), StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "ENGINE-272")]
     public async Task APromptsStepsReplayWithTheBrowsersLineBreaksAsync()
     {
-        var shown = await AskAsync();
-        var nudged = await fixture.PostAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
+        var raw = await AskAsync();
+        var shown = Names.Ordinal(raw);
+        var nudged = await fixture.PostShownAsync(Confirm, new Confirming(), raw, ("f0", "Ada"), ("_prompt", Prompt(shown)), (PromptText(shown), "Maybe"), ("_btn", Button(shown, "Nudge")))
             .WaitAsync(TestContext.Current.CancellationToken);
-        var again = EngineFixture.Body(nudged.Page!, new Confirming());
+        var againRaw = EngineFixture.Body(nudged.Page!, new Confirming());
+        var again = Names.Ordinal(againRaw);
         var model = new Confirming();
 
-        var answered = await fixture.PostAsync(Confirm, model, ("f0", "Ada"), ("_prompt", Prompt(again).Replace("\n", "\r\n", StringComparison.Ordinal)), (PromptText(again), "Sure"), ("_btn", Button(again, "OK")))
+        var answered = await fixture.PostShownAsync(Confirm, model, againRaw, ("f0", "Ada"), ("_prompt", Prompt(again).Replace("\n", "\r\n", StringComparison.Ordinal)), (PromptText(again), "Sure"), ("_btn", Button(again, "OK")))
             .WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("\n", Prompt(again), StringComparison.Ordinal);
@@ -160,25 +167,26 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-273")]
     public async Task OnlyThePromptsOwnControlsResumeItWithoutTheScriptAsync()
     {
-        var asked = await fixture.PostAsync(Notices, new Notifying(), ("_btn", "2|")).WaitAsync(TestContext.Current.CancellationToken);
-        var html = EngineFixture.Body(asked.Page!, new Notifying());
+        var asked = await fixture.PostInOrderAsync(Notices, new Notifying(), ("_btn", "2|")).WaitAsync(TestContext.Current.CancellationToken);
+        var html = ControlHarness.OrdinalBody(asked.Page!, new Notifying());
         var answers = WebUtility.HtmlDecode(AnswersPattern().Match(html).Groups[1].Value);
         var resting = new Notifying();
-        var rested = await NativeAsync(Notices, resting, html, Button(html, "Rest"));
+        var rested = await NativeAsync(Notices, resting, asked.Page!, Button(html, "Rest"));
         var notifying = new Notifying();
-        var notified = await NativeAsync(Notices, notifying, html, Button(html, "Notify", "<dialog"));
+        var notified = await NativeAsync(Notices, notifying, asked.Page!, Button(html, "Notify", "<dialog"));
 
         Assert.Equal(Button(html, "Notify", "<dialog").Split('|')[0] + " " + Button(html, "Close", "<dialog").Split('|')[0], answers);
         Assert.Equal((1, false), (resting.Rested, rested.Shows));
-        Assert.DoesNotContain("<dialog", EngineFixture.Body(rested.Page!, resting), StringComparison.Ordinal);
+        Assert.DoesNotContain("<dialog", ControlHarness.OrdinalBody(rested.Page!, resting), StringComparison.Ordinal);
         Assert.Equal((1, true), (notifying.Notified, notified.Shows));
-        Assert.Contains("<dialog", EngineFixture.Body(notified.Page!, notifying), StringComparison.Ordinal);
+        Assert.Contains("<dialog", ControlHarness.OrdinalBody(notified.Page!, notifying), StringComparison.Ordinal);
     }
 
-    private Task<PostOutcome> NativeAsync(string body, object model, string html, string button)
+    private Task<PostOutcome> NativeAsync(string body, object model, CompiledPage shown, string button)
     {
-        var form = PlanForms.Overlays(System.Collections.Immutable.ImmutableDictionary<string, string>.Empty
-            .Add("_prompt", Prompt(html)).Add("_answers", WebUtility.HtmlDecode(AnswersPattern().Match(html).Groups[1].Value)).Add("_btn", button));
+        var raw = EngineFixture.Body(shown, model);
+        var html = Names.Ordinal(raw);
+        var form = PlanForms.Overlays(Names.Form(raw, ("_prompt", Prompt(html)), ("_answers", WebUtility.HtmlDecode(AnswersPattern().Match(html).Groups[1].Value)), ("_btn", button)));
         return fixture.PostAsync(body, model, [.. form.Select(pair => (pair.Key, pair.Value))]).WaitAsync(TestContext.Current.CancellationToken);
     }
 
@@ -187,8 +195,8 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     public async Task AReplayThatDivergesIsAConflictAsync()
     {
         var model = new Notifying();
-        var diverged = await fixture.PostAsync(Notices, model, ("_prompt", "_btn=0%7C"), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
-        var malformed = await fixture.PostAsync(Notices, new Notifying(), ("_prompt", "f0=1"), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
+        var diverged = await fixture.PostInOrderAsync(Notices, model, ("_prompt", "_btn=0%7C"), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
+        var malformed = await fixture.PostInOrderAsync(Notices, new Notifying(), ("_prompt", "f0=1"), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(PostStatus.Conflict, diverged.Status);
         Assert.Equal(0, model.Notified);
@@ -199,13 +207,15 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-147")]
     public async Task ANotificationIsWrittenAsANoticeAtItsCornerAsync()
     {
-        var notified = await fixture.PostAsync(Notices, new Notifying(), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
-        var rested = await fixture.PostAsync(Notices, new Notifying(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
-        var asked = EngineFixture.Body((await fixture.PostAsync(Notices, new Notifying(), ("_btn", "2|")).WaitAsync(TestContext.Current.CancellationToken)).Page!);
-        var step = await fixture.PostAsync(Notices, new Notifying(), ("_prompt", Prompt(asked)), ("_btn", Button(asked, "Notify", after: "<dialog"))).WaitAsync(TestContext.Current.CancellationToken);
-        var stepped = EngineFixture.Body(step.Page!);
-        var closed = await fixture.PostAsync(Notices, new Notifying(), ("_prompt", Prompt(stepped)), ("_btn", Button(stepped, "Close"))).WaitAsync(TestContext.Current.CancellationToken);
-        var html = EngineFixture.Body(notified.Page!);
+        var notified = await fixture.PostInOrderAsync(Notices, new Notifying(), ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
+        var rested = await fixture.PostInOrderAsync(Notices, new Notifying(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
+        var askedRaw = EngineFixture.Body((await fixture.PostInOrderAsync(Notices, new Notifying(), ("_btn", "2|")).WaitAsync(TestContext.Current.CancellationToken)).Page!);
+        var asked = Names.Ordinal(askedRaw);
+        var step = await fixture.PostShownAsync(Notices, new Notifying(), askedRaw, ("_prompt", Prompt(asked)), ("_btn", Button(asked, "Notify", after: "<dialog"))).WaitAsync(TestContext.Current.CancellationToken);
+        var steppedRaw = EngineFixture.Body(step.Page!);
+        var stepped = Names.Ordinal(steppedRaw);
+        var closed = await fixture.PostShownAsync(Notices, new Notifying(), steppedRaw, ("_prompt", Prompt(stepped)), ("_btn", Button(stepped, "Close"))).WaitAsync(TestContext.Current.CancellationToken);
+        var html = ControlHarness.OrdinalBody(notified.Page!);
         var notice = NoticePattern().Match(html);
 
         Assert.True(notified.Shows);
@@ -214,9 +224,9 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
         Assert.Contains("right:0", notice.Value, StringComparison.Ordinal);
         Assert.Contains("The draft is saved", html[notice.Index..], StringComparison.Ordinal);
         Assert.False(rested.Shows);
-        Assert.DoesNotContain("class=\"notice", EngineFixture.Body(rested.Page!), StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"notice", ControlHarness.OrdinalBody(rested.Page!), StringComparison.Ordinal);
         Assert.Single(NoticePattern().Matches(stepped));
-        Assert.DoesNotContain("class=\"notice", EngineFixture.Body(closed.Page!), StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"notice", ControlHarness.OrdinalBody(closed.Page!), StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 60_000)]
@@ -232,8 +242,8 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
         var going = new Clicking();
         var stopping = new Clicking();
 
-        await fixture.PostAsync(Body, going, ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
-        await fixture.PostAsync(Body, stopping, ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
+        await fixture.PostInOrderAsync(Body, going, ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
+        await fixture.PostInOrderAsync(Body, stopping, ("_btn", "1|")).WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal((1, 1), (going.Clicks, going.Ran));
         Assert.Equal((1, 0), (stopping.Clicks, stopping.Ran));
@@ -241,7 +251,7 @@ public sealed partial class PromptPostTests(EngineFixture fixture)
 
     private async Task<string> AskAsync()
     {
-        var asked = await fixture.PostAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
+        var asked = await fixture.PostInOrderAsync(Confirm, new Confirming(), ("f0", "Ada"), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken);
         return EngineFixture.Body(asked.Page!, new Confirming());
     }
 

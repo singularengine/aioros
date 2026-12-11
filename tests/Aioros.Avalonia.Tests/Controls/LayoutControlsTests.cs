@@ -195,7 +195,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
               </Grid>
             </StackPanel>
             """);
-        var html = EngineFixture.Body(page, [null]);
+        var html = ControlHarness.OrdinalBody(page, [null]);
 
         var splitter = Assert.Single(Regex.Matches(html, "<div role=\"separator\" tabindex=\"0\" aria-orientation=\"vertical\" aria-valuenow=\"50\" aria-valuemin=\"0\" aria-valuemax=\"100\" data-aioros-split=\"c 0 2\" data-aioros-tracks=\"s a s\" data-aioros-step=\"10px\" class=\"(k[0-9a-f]+)\"><input type=\"hidden\" name=\"f0\" value=\"50\"></div>"));
         Assert.Contains($".{splitter.Groups[1].Value}{{min-width:6px;grid-column:2 / span 1;grid-row:1 / span 1;min-height:6px;background:rgba(255,255,255,0.4);touch-action:none;cursor:col-resize;}}", page.Css, StringComparison.Ordinal);
@@ -247,11 +247,11 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
               </Grid>
             </StackPanel>
             """;
-        var html = await fixture.HtmlAsync(Body, new Splitting());
+        var html = await fixture.OrdinalHtmlAsync(Body, new Splitting());
         var moved = new Splitting();
-        await fixture.PostAsync(Body, moved, ("f0", "40"), ("f1", "25"));
+        await fixture.PostInOrderAsync(Body, moved, ("f0", "40"), ("f1", "25"));
         var still = new Splitting();
-        await fixture.PostAsync(Body, still, ("f0", "25"), ("f1", "25"));
+        await fixture.PostInOrderAsync(Body, still, ("f0", "25"), ("f1", "25"));
 
         Assert.Matches("<div role=\"separator\"[^>]* data-aioros-split=\"c 0 2\"[^>]*><input type=\"hidden\" name=\"f0\" value=\"25\" data-change data-delay=\"150\"></div>", html);
         Assert.Matches("<div role=\"separator\"[^>]* data-aioros-split=\"c 0 2\"[^>]*><input type=\"hidden\" name=\"f1\" value=\"25\"></div>", html);
@@ -264,7 +264,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     [Trait("AC", "LAYOUT-59")]
     public async Task ThemedGridSplittersWriteTheirTemplateAndLimitsAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync("""
             <UserControl.Resources>
               <ControlTheme x:Key="Grip" TargetType="GridSplitter">
                 <Setter Property="Background" Value="Gray" />

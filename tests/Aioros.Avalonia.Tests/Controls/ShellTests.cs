@@ -69,7 +69,7 @@ public sealed class ShellTests(EngineFixture fixture)
             </StackPanel>
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new Gauged(1));
-        var html = EngineFixture.Body(page, new Gauged(1));
+        var html = ControlHarness.OrdinalBody(page, new Gauged(1));
 
         Assert.Equal(2, Regex.Count(html, "data-aioros-flag=\"IsOpen\" data-aioros-on[ >]"));
         Assert.DoesNotContain("data-aioros-flag=\"Missing\"", html, StringComparison.Ordinal);
@@ -303,15 +303,15 @@ public sealed class ShellTests(EngineFixture fixture)
             </StackPanel>
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new ShellModel(true), new ShellModel(false));
-        var open = EngineFixture.Body(page, new ShellModel(true));
-        var closed = EngineFixture.Body(page, new ShellModel(false));
+        var open = ControlHarness.OrdinalBody(page, new ShellModel(true));
+        var closed = ControlHarness.OrdinalBody(page, new ShellModel(false));
         var (planned, plannedOff) = (new ShellModel(false), new ShellModel(true));
-        await PlanForms.ApplyAsync(page.Plan, [planned], ImmutableDictionary<string, string>.Empty.Add("f0", "on"), new AdapterSlotResolver());
-        await PlanForms.ApplyAsync(page.Plan, [plannedOff], ImmutableDictionary<string, string>.Empty.Add("_chg", "0"), new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, new ShellModel(false), ("f0", "on")), new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [plannedOff], Names.On(page, new ShellModel(true), ("_chg", "0")), new AdapterSlotResolver());
         var (engine, engineOff) = (new ShellModel(false), new ShellModel(true));
-        await fixture.PostAsync(Body, engine, ("f0", "on"));
-        await fixture.PostAsync(Body, engineOff, ("_chg", "0"));
-        var literal = await fixture.HtmlAsync(Body.Replace("IsOpen=\"{Binding Open}\"", "IsOpen=\"True\"", StringComparison.Ordinal), new ShellModel(true));
+        await fixture.PostInOrderAsync(Body, engine, ("f0", "on"));
+        await fixture.PostInOrderAsync(Body, engineOff, ("_chg", "0"));
+        var literal = await fixture.OrdinalHtmlAsync(Body.Replace("IsOpen=\"{Binding Open}\"", "IsOpen=\"True\"", StringComparison.Ordinal), new ShellModel(true));
 
         Assert.Matches("data-aioros-flag=\"IsOpen\" data-aioros-on data-change[^>]*><input type=\"checkbox\" hidden name=\"f0\" checked>", open);
         Assert.Matches("data-aioros-flag=\"IsOpen\" data-change[^>]*><input type=\"checkbox\" hidden name=\"f0\">", closed);
@@ -390,11 +390,11 @@ public sealed class ShellTests(EngineFixture fixture)
             </StackPanel>
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new ShellModel(true), new ShellModel(false));
-        var html = EngineFixture.Body(page, new ShellModel(true));
+        var html = ControlHarness.OrdinalBody(page, new ShellModel(true));
         bool Shown(string text, params bool[] on) => !Chained(page.Css, Owner(html, text, 1), on).Contains("display:none", StringComparison.Ordinal);
         var field = Regex.Match(html, "data-aioros-flag=\"IsExpanded\" data-aioros-on data-change[^>]*><input type=\"checkbox\" hidden name=\"(?<name>f[0-9]+)\" checked>").Groups["name"].Value;
         var posted = new ShellModel(false);
-        await PlanForms.ApplyAsync(page.Plan, [posted], ImmutableDictionary<string, string>.Empty.Add(field, "on"), new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [posted], Names.On(page, new ShellModel(true), (field, "on")), new AdapterSlotResolver());
 
         Assert.Equal(4, Regex.Count(html, "data-aioros-flag=\"IsExpanded\""));
         Assert.Equal(2, Regex.Count(html, "data-aioros-flag=\"IsExpanded\" data-aioros-on"));

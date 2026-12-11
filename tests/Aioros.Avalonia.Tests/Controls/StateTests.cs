@@ -71,7 +71,7 @@ public sealed class StateTests(EngineFixture fixture)
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Grouped, new Aligned(global::Avalonia.Layout.HorizontalAlignment.Left), new Aligned(global::Avalonia.Layout.HorizontalAlignment.Right));
 
-        Assert.Equal(2, Regex.Count(EngineFixture.Body(page, new Aligned(global::Avalonia.Layout.HorizontalAlignment.Right)), "type=\"radio\"[^>]* name=\"f1\""));
+        Assert.Equal(2, Regex.Count(ControlHarness.OrdinalBody(page, new Aligned(global::Avalonia.Layout.HorizontalAlignment.Right)), "type=\"radio\"[^>]* name=\"f1\""));
     }
 
     [Fact]

@@ -150,8 +150,8 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         var fields = Names(two);
         var buttons = Buttons(two);
 
-        Assert.Equal("f0", fields[0]);
-        Assert.Matches("^f1~[0-9a-f]{24}$", fields[1]);
+        Assert.InRange(long.Parse(fields[0][1..], System.Globalization.CultureInfo.InvariantCulture), 1L << 30, (1L << 31) - 1);
+        Assert.Matches("^f0~[0-9a-f]{24}$", fields[1]);
         Assert.Matches("^0~[0-9a-f]{24}$", buttons[0]);
         Assert.NotEqual(Key(fields[1]), Key(fields[2]));
         Assert.Equal(Key(fields[2]), Key(Names(moved)[1]));
@@ -231,7 +231,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-404")]
     public async Task AListThatFollowsAPostedFieldIsLookedAtOnceThatFieldIsBoundAsync()
     {
-        var html = await fixture.HtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "b" });
+        var html = await fixture.OrdinalHtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "b" });
         var (fields, buttons) = (Names(html), Buttons(html));
         (string, string)[] post = [("f0", "b"), (fields[1], "typed"), (PlanForms.ButtonField, buttons[0] + "|")];
 
@@ -250,7 +250,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-405")]
     public async Task TheFieldAPostNamesAsChangedIsNotBoundBeforeTheListIsLookedAtAsync()
     {
-        var fields = Names(await fixture.HtmlAsync(Filtered, new KeyedRows("a", "b")));
+        var fields = Names(await fixture.OrdinalHtmlAsync(Filtered, new KeyedRows("a", "b")));
         (string, string)[] post = [(PlanForms.ChangeField, "0"), ("f0", "b"), (fields[1], "one"), (fields[2], "two")];
 
         var both = await BothAsync(Filtered, post, "a", "b");
@@ -296,7 +296,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     public async Task FieldsInAListBoxsItemsNameTheirItemAsync()
     {
         var page = await fixture.PlansLikeAvaloniaAsync(InList, new KeyedRows("a", "b"), new KeyedRows("b", "a", "c"));
-        var html = EngineFixture.Body(page, new KeyedRows("a", "b"));
+        var html = ControlHarness.OrdinalBody(page, new KeyedRows("a", "b"));
         var (fields, buttons) = (Names(html), Buttons(html));
         var field = fields.First(name => name.Contains('~', StringComparison.Ordinal));
         (string, string)[] post = [(fields[^1], "typed"), (PlanForms.ButtonField, buttons[^1] + "|")];
@@ -318,7 +318,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     {
         static KeyedTree Tree() => new(new KeyedBranch("r", new KeyedBranch("x"), new KeyedBranch("y")));
         var page = await fixture.PlansLikeAvaloniaAsync(InTree, Tree(), new KeyedTree(new KeyedBranch("r", new KeyedBranch("x"))));
-        var fields = Names(EngineFixture.Body(page, Tree()));
+        var fields = Names(ControlHarness.OrdinalBody(page, Tree()));
         (string, string)[] post = [(fields[2], "typed")];
 
         var removed = await PostBothAsync(InTree, Tree(), post, () => new KeyedTree(new KeyedBranch("r", new KeyedBranch("y"))));
@@ -337,7 +337,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     public async Task AListWhoseShapeChangedRefusesAPostThatNamesNoneOfItsItemsAsync()
     {
         var page = await fixture.PlansLikeAvaloniaAsync(Boxes, new KeyedRows("a", "b", "c"), new KeyedRows("x"));
-        var html = EngineFixture.Body(page, new KeyedRows("a", "b", "c"));
+        var html = ControlHarness.OrdinalBody(page, new KeyedRows("a", "b", "c"));
         (string, string)[] post = [(ShapeOf(html).Name, ShapeOf(html).Value), ("f3", "typed")];
 
         var changed = await PostBothAsync(Boxes, new KeyedRows("a", "b", "c"), post, () => new KeyedRows("a", "c"));
@@ -355,7 +355,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     public async Task AListThatWasEmptyOnThePageIsAChangedShapeAsync()
     {
         var html = await fixture.HtmlAsync(Boxes, new KeyedRows());
-        (string, string)[] post = [(ShapeOf(html).Name, ShapeOf(html).Value), ("f0", "typed")];
+        (string, string)[] post = [(ShapeOf(html).Name, ShapeOf(html).Value), (Names(html)[0], "typed")];
 
         var filled = await PostBothAsync(Boxes, new KeyedRows("a"), post, () => new KeyedRows("a", "b"));
         var empty = await PostBothAsync(Boxes, new KeyedRows("a"), post, () => new KeyedRows());
@@ -373,7 +373,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     {
         static PlainRows Rows(int count) => new([.. Enumerable.Range(0, count).Select(static _ => new PlainRow())]);
         var page = await fixture.PlansLikeAvaloniaAsync(PlainBody, Rows(2), Rows(3));
-        var html = EngineFixture.Body(page, Rows(2));
+        var html = ControlHarness.OrdinalBody(page, Rows(2));
         (string, string)[] post = [(ShapeOf(html).Name, ShapeOf(html).Value), ("f1", "typed"), ("f2", "below")];
 
         var shorter = await PostBothAsync(PlainBody, Rows(2), post, () => Rows(1));
@@ -409,7 +409,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-414")]
     public async Task ARefusedPostLeavesTheModelsAsTheyWereAsync()
     {
-        var html = await fixture.HtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "b" });
+        var html = await fixture.OrdinalHtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "b" });
         var (fields, buttons) = (Names(html), Buttons(html));
         (string, string)[] filtered = [("f0", "b"), (fields[1], "typed"), (PlanForms.ButtonField, buttons[0] + "|")];
         var written = await fixture.HtmlAsync(Noted, new KeyedRows("a", "b"));
@@ -430,10 +430,10 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-415")]
     public async Task AChangedFieldBeforeAListThatFollowsItBindsAloneAsync()
     {
-        var html = await fixture.HtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "a" });
+        var html = await fixture.OrdinalHtmlAsync(Filtered, new KeyedRows("a", "b") { Filter = "a" });
         var fields = Names(html);
         (string, string)[] typed = [(ShapeOf(html).Name, ShapeOf(html).Value), (PlanForms.ChangeField, "0"), ("f0", "b"), (fields[1], "one")];
-        var boxes = await fixture.HtmlAsync(Boxes, new KeyedRows("a", "b"));
+        var boxes = await fixture.OrdinalHtmlAsync(Boxes, new KeyedRows("a", "b"));
         (string, string)[] below = [(ShapeOf(boxes).Name, ShapeOf(boxes).Value), (PlanForms.ChangeField, "2"), ("f2", "typed")];
 
         var filtered = await PostBothAsync(Filtered, new KeyedRows("a", "b"), typed, () => new KeyedRows("a", "b"));
@@ -450,7 +450,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     public async Task AMenuInAKeyedItemNamesItsItemAsync()
     {
         var page = await fixture.PlansLikeAvaloniaAsync(InMenu, new KeyedRows("a", "b"), new KeyedRows("b"));
-        var buttons = Buttons(EngineFixture.Body(page, new KeyedRows("a", "b")));
+        var buttons = Buttons(ControlHarness.OrdinalBody(page, new KeyedRows("a", "b")));
         (string, string)[] post = [(PlanForms.ButtonField, buttons[1] + "|")];
 
         var gone = await PostBothAsync(InMenu, new KeyedRows("a", "b"), post, () => new KeyedRows("a"));
@@ -465,8 +465,8 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-434")]
     public async Task APressInAnItemWhoseButtonsChangedIsStaleAsync()
     {
-        var idle = await fixture.HtmlAsync(Asking, new AskingRows(false));
-        var asking = await fixture.HtmlAsync(Asking, new AskingRows(true));
+        var idle = await fixture.OrdinalHtmlAsync(Asking, new AskingRows(false));
+        var asking = await fixture.OrdinalHtmlAsync(Asking, new AskingRows(true));
         (string, string)[] save = [(PlanForms.ButtonField, Buttons(idle)[0] + "|"), ShapeOf(idle)];
 
         var changed = await PostBothAsync(Asking, new AskingRows(false), save, static () => new AskingRows(true));
@@ -488,8 +488,9 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         Assert.True(page.Reusable, page.Failure);
         var engine = fresh();
         var planned = fresh();
-        var posted = await fixture.PostAsync(body, engine, post);
-        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], post.ToImmutableDictionary(field => field.Item1, field => field.Item2), new AdapterSlotResolver());
+        var form = Aioros.Avalonia.Tests.Controls.Names.On(page, compiled, post);
+        var posted = await fixture.PostAsync(body, engine, [.. form.Select(static field => (field.Key, field.Value))]);
+        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], form, new AdapterSlotResolver());
         return (posted.Status, applied, engine, planned);
     }
 
@@ -502,7 +503,7 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
 
     private async Task<(List<string> Fields, List<string> Buttons)> WrittenAsync(params string[] ids)
     {
-        var html = await fixture.HtmlAsync(Rows, new KeyedRows(ids));
+        var html = Ordinal(await fixture.HtmlAsync(Rows, new KeyedRows(ids)));
         return (Names(html), Buttons(html));
     }
 
@@ -512,8 +513,9 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         Assert.True(page.Reusable, page.Failure);
         var engine = new KeyedRows(ids);
         var planned = new KeyedRows(ids);
-        var posted = await fixture.PostAsync(body, engine, post);
-        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], post.ToImmutableDictionary(field => field.Item1, field => field.Item2), new AdapterSlotResolver());
+        var form = Aioros.Avalonia.Tests.Controls.Names.On(page, new KeyedRows("a", "b"), post);
+        var posted = await fixture.PostAsync(body, engine, [.. form.Select(static field => (field.Key, field.Value))]);
+        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], form, new AdapterSlotResolver());
         return (posted.Status, applied, engine, planned);
     }
 
@@ -531,6 +533,8 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
         var names = Names(html);
         return (Key(names[0]), Key(names[1]), Key(names[2]), names[3]);
     }
+
+    private static string Ordinal(string html) => Aioros.Avalonia.Tests.Controls.Names.Ordinal(html);
 
     private static List<string> Names(string html) => [.. FieldName().Matches(html).Select(match => match.Groups[1].Value)];
 

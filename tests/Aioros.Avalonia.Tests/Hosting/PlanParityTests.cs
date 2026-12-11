@@ -79,14 +79,15 @@ public sealed class PlanParityTests(EngineFixture fixture)
         Warmup.Report(logs.CreateLogger("Aioros.Pages"), outcomes, TimeSpan.Zero);
         var written = await client.GetStringAsync(new Uri("/parity", UriKind.Relative), TestContext.Current.CancellationToken);
         var form = PostedForms.Of(written);
-        var text = await PostAsync(client, form.SetItem("f0", "Typed").SetItem("_chg", "0"));
-        var check = await PostAsync(client, form.SetItem("f1", "on").SetItem("_chg", "1"));
+        var ordinal = Renamer(written);
+        var text = await PostAsync(client, form.SetItems(Controls.Names.Form(written, ("f0", "Typed"), ("_chg", "0"))));
+        var check = await PostAsync(client, form.SetItems(Controls.Names.Form(written, ("f1", "on"), ("_chg", "1"))));
 
-        Assert.Contains(logs.Entries, static entry => entry.Message.Contains("/parity", StringComparison.Ordinal) && entry.Message.Contains("f0 (text)", StringComparison.Ordinal));
-        Assert.DoesNotContain(logs.Entries, static entry => entry.Message.Contains("f1 (check)", StringComparison.Ordinal));
+        Assert.Contains(logs.Entries, entry => entry.Message.Contains("/parity", StringComparison.Ordinal) && ordinal(entry.Message)!.Contains("f0 (text)", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Entries, entry => ordinal(entry.Message)!.Contains("f1 (check)", StringComparison.Ordinal));
         Assert.Contains("Typed False Free", text, StringComparison.Ordinal);
         Assert.Contains("Report True Free", check, StringComparison.Ordinal);
-        Assert.Equal(["f0"], handler.Plans.EngineFields("/parity").Order(StringComparer.Ordinal));
+        Assert.Equal(["f0"], handler.Plans.EngineFields("/parity").Select(ordinal).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -106,12 +107,12 @@ public sealed class PlanParityTests(EngineFixture fixture)
 
         await Warmup.RunAsync([page], scope.ServiceProvider, handler, posts: false, verify: true, TestContext.Current.CancellationToken);
         var written = await client.GetStringAsync(new Uri("/locals", UriKind.Relative), TestContext.Current.CancellationToken);
-        var form = PostedForms.Of(written).SetItem("f1", "on").SetItem("f2", "9");
-        var planned = await PostAsync(client, form.SetItem("_chg", "1"), "/locals");
-        var engine = await PostAsync(client, form.SetItem("f0", "Typed").SetItem("_chg", "0"), "/locals");
-        var again = await client.GetStringAsync(new Uri("/locals", UriKind.Relative), TestContext.Current.CancellationToken);
+        var form = PostedForms.Of(written).SetItems(Controls.Names.Form(written, ("f1", "on"), ("f2", "9")));
+        var planned = Controls.Names.Ordinal(await PostAsync(client, form.SetItems(Controls.Names.Form(written, ("_chg", "1"))), "/locals"));
+        var engine = Controls.Names.Ordinal(await PostAsync(client, form.SetItems(Controls.Names.Form(written, ("f0", "Typed"), ("_chg", "0"))), "/locals"));
+        var again = Controls.Names.Ordinal(await client.GetStringAsync(new Uri("/locals", UriKind.Relative), TestContext.Current.CancellationToken));
 
-        Assert.Equal(["f0"], handler.Plans.EngineFields("/locals").Order(StringComparer.Ordinal));
+        Assert.Equal(["f0"], handler.Plans.EngineFields("/locals").Select(Renamer(written)).Order(StringComparer.Ordinal));
         Assert.Matches("name=\"f1\"[^>]* checked", planned);
         Assert.Contains("value=\"9\"", planned, StringComparison.Ordinal);
         Assert.Contains("Typed False Free", engine, StringComparison.Ordinal);
@@ -130,7 +131,7 @@ public sealed class PlanParityTests(EngineFixture fixture)
         using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
 
         var written = await client.GetStringAsync(new Uri("/shown", UriKind.Relative), TestContext.Current.CancellationToken);
-        var answer = await PostAsync(client, PostedForms.Of(written).SetItem("f0", "Typed").SetItem("f1", "true").SetItem("_chg", "0"), "/shown");
+        var answer = Controls.Names.Ordinal(await PostAsync(client, PostedForms.Of(written).SetItems(Controls.Names.Form(written, ("f0", "Typed"), ("f1", "true"), ("_chg", "0"))), "/shown"));
 
         Assert.Contains("Typed False Free", answer, StringComparison.Ordinal);
         Assert.Matches("name=\"f1\"[^>]*value=\"true\" checked", answer);
@@ -151,9 +152,14 @@ public sealed class PlanParityTests(EngineFixture fixture)
         await using var app = await PageServer.StartAsync(fixture, page);
         var services = app.Services;
         using var scope = services.CreateScope();
-        return await PlanParity.VerifyAsync(page, Request, scope.ServiceProvider, services.GetRequiredService<PageHandler>(), fixture.Engine,
+        using var client = Microsoft.AspNetCore.TestHost.HostBuilderTestServerExtensions.GetTestClient(app);
+        var ordinal = Renamer(await client.GetStringAsync(new Uri("/parity", UriKind.Relative), TestContext.Current.CancellationToken));
+        var verdicts = await PlanParity.VerifyAsync(page, Request, scope.ServiceProvider, services.GetRequiredService<PageHandler>(), fixture.Engine,
             resolver(services.GetService<IFieldResolver>() ?? new Plans.AdapterSlotResolver()), TestContext.Current.CancellationToken);
+        return [.. verdicts.Select(verdict => verdict with { Field = verdict.Field with { Name = ordinal(verdict.Field.Name)! }, Difference = ordinal(verdict.Difference) })];
     }
+
+    private static Func<string?, string?> Renamer(string html) => text => Controls.Names.Rename(html, text);
 
     private sealed class Unbound(IFieldResolver inner, string kind) : IFieldResolver
     {

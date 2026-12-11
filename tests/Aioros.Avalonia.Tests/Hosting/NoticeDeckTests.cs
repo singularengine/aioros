@@ -46,12 +46,12 @@ public sealed partial class NoticeDeckTests(EngineFixture fixture)
     [Trait("AC", "OVERLAY-16")]
     public async Task ADeckWritesItsStackAsync()
     {
-        var collapsed = (await fixture.PostAsync(Page(false), new Toasting(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken)).Page!;
-        var html = EngineFixture.Body(collapsed, new Toasting());
+        var collapsed = (await fixture.PostInOrderAsync(Page(false), new Toasting(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken)).Page!;
+        var html = ControlHarness.OrdinalBody(collapsed, new Toasting());
         var layer = Regex.Match(html, "<div popover=\"manual\" class=\"notice na nd\" data-aioros-deck=\"14 3 0.05\" data-aioros-anchor=\"bottom\"[^>]* style=\"bottom:24px;right:24px;width:356px;height:([0-9.]+)px;\">");
         var cards = Cards().Matches(html).ToList();
         var heights = cards.ConvertAll(card => double.Parse(card.Groups["h"].Value, CultureInfo.InvariantCulture));
-        var expandedPage = (await fixture.PostAsync(Page(true), new Toasting(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken)).Page!;
+        var expandedPage = (await fixture.PostInOrderAsync(Page(true), new Toasting(), ("_btn", "0|")).WaitAsync(TestContext.Current.CancellationToken)).Page!;
         var expanded = EngineFixture.Body(expandedPage, new Toasting());
         var spread = Cards().Matches(expanded).ToList();
         var faded = Regex.Match(html, "class=\"[^\"]*(db[0-9a-f]+)[^\"]*\"[^>]*>(?:<[^>]+>)*The newest card").Groups[1].Value;

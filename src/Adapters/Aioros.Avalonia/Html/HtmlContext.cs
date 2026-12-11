@@ -147,8 +147,8 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>Writes a field's id inside its <c>name="f…"</c>, closed by the writer, and marks a field whose value goes nowhere <c>data-aioros-local</c> right after it (SSR-292).</summary>
     public void Field(Control control, string? key = null)
     {
-        Fields.Add(control);
-        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key);
+        var fixedId = Fields.Add(control);
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, fixedId: fixedId);
         if (Forms.FieldSpecs.IsLocal(control))
         {
             Plan.Literal("\" data-aioros-local=\"");
@@ -197,8 +197,8 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     public void Button(Control control, string? key = null)
     {
         var command = Forms.ButtonCommands.Mark(control);
-        Fields.Add(control, button: true, command: command);
-        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true, command);
+        var fixedId = Fields.Add(control, button: true, command: command);
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true, command, fixedId);
     }
 
     /// <summary>Writes the id of a key binding's button, numbered with the buttons, its post running the binding's command (<see cref="Writers.KeyBindingWriters"/>).</summary>

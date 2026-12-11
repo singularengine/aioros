@@ -67,10 +67,10 @@ public sealed class CultureTests(EngineFixture fixture)
         var diary = new Diary();
         Use(French);
 
-        var outcome = await fixture.PostAsync("""<StackPanel><Button Content="Note" Command="{Binding NoteCommand}" /><TextBlock Text="{Binding Noted}" /></StackPanel>""", diary, ("_btn", "0|"));
+        var outcome = await fixture.PostInOrderAsync("""<StackPanel><Button Content="Note" Command="{Binding NoteCommand}" /><TextBlock Text="{Binding Noted}" /></StackPanel>""", diary, ("_btn", "0|"));
 
         Assert.Equal("fr-FR jeudi 12 juin 2025", diary.Noted);
-        Assert.Contains(">fr-FR jeudi 12 juin 2025<", EngineFixture.Body(outcome.Page!, diary), StringComparison.Ordinal);
+        Assert.Contains(">fr-FR jeudi 12 juin 2025<", ControlHarness.OrdinalBody(outcome.Page!, diary), StringComparison.Ordinal);
     }
 
     [Fact]

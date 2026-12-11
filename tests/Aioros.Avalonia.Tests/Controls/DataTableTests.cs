@@ -93,7 +93,7 @@ public sealed partial class DataTableTests(EngineFixture fixture)
         all.Source.AllPageRowsSelected = true;
 
         var page = await fixture.PlansLikeAvaloniaAsync(Table, none, all);
-        var html = EngineFixture.Body(page, all);
+        var html = ControlHarness.OrdinalBody(page, all);
         var headers = Headers().Matches(html).Select(match => (match.Groups["class"].Value, match.Groups["content"].Value)).ToList();
         var cells = Regex.Matches(html, "<td(?<class>[^>]*)>(?<content>.*?)</td>").Select(match => (match.Groups["class"].Value, match.Groups["content"].Value)).Take(5).ToList();
 
@@ -226,8 +226,8 @@ public sealed partial class DataTableTests(EngineFixture fixture)
     [Trait("AC", "ITEMS-116")]
     public async Task ATablesTwoWayFieldsAndADelayedTextPostOnChangeAsync()
     {
-        var html = await fixture.HtmlAsync(Table, new PaymentTable());
-        var plain = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync(Table, new PaymentTable());
+        var plain = await fixture.OrdinalHtmlAsync("""
             <StackPanel>
               <TextBox Text="{Binding Source.FilterText}" />
               <TableView ItemsSource="{Binding Source.Rows}">
@@ -255,13 +255,14 @@ public sealed partial class DataTableTests(EngineFixture fixture)
             return table;
         }
 
+        var shown = await fixture.HtmlAsync(Table, SecondSelected());
         var row = SecondSelected();
         var before = row.Source.Items.Select(payment => payment.Changes).ToList();
-        var checkedRow = await fixture.PostAsync(Table, row, ("_chg", "5"), ("f0", ""), ("f3", "on"), ("f5", "on"));
+        var checkedRow = await fixture.PostShownAsync(Table, row, shown, ("_chg", "5"), ("f0", ""), ("f3", "on"), ("f5", "on"));
         var header = SecondSelected();
-        await fixture.PostAsync(Table, header, ("_chg", "1"), ("f0", ""), ("f1", "on"), ("f3", "on"));
+        await fixture.PostShownAsync(Table, header, shown, ("_chg", "1"), ("f0", ""), ("f1", "on"), ("f3", "on"));
         var filter = SecondSelected();
-        var filtered = await fixture.PostAsync(Table, filter, ("_chg", "0"), ("f0", "abe"), ("f3", "on"));
+        var filtered = await fixture.PostShownAsync(Table, filter, shown, ("_chg", "0"), ("f0", "abe"), ("f3", "on"));
         var rowHtml = EngineFixture.Body(checkedRow.Page!, row);
         var filteredHtml = EngineFixture.Body(filtered.Page!, filter);
         var rows = Regex.Matches(rowHtml, "<tr class=\"([^\"]+)\">").Select(match => match.Groups[1].Value).ToList();
@@ -293,8 +294,9 @@ public sealed partial class DataTableTests(EngineFixture fixture)
         var header = SecondSelected();
         var row = SecondSelected();
 
-        var all = await PlanForms.ApplyAsync(page.Plan, [header], Form(("_chg", "1"), ("f0", ""), ("f1", "on"), ("f3", "on")), new Plans.AdapterSlotResolver());
-        var one = await PlanForms.ApplyAsync(page.Plan, [row], Form(("_chg", "5"), ("f0", ""), ("f3", "on"), ("f5", "on")), new Plans.AdapterSlotResolver());
+        var shown = EngineFixture.Body(page, SecondSelected());
+        var all = await PlanForms.ApplyAsync(page.Plan, [header], Names.Form(shown, ("_chg", "1"), ("f0", ""), ("f1", "on"), ("f3", "on")), new Plans.AdapterSlotResolver());
+        var one = await PlanForms.ApplyAsync(page.Plan, [row], Names.Form(shown, ("_chg", "5"), ("f0", ""), ("f3", "on"), ("f5", "on")), new Plans.AdapterSlotResolver());
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(PostStatus.Rendered, all);

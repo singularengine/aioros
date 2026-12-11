@@ -145,7 +145,7 @@ internal static class CarouselWriters
         var (selected, selection) = ItemParts.Selection(context, carousel, items is not null);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(items?.Getter, selected, markup, bodies)
         {
-            ItemsSource = items?.Spec, Selection = selection, Field = posts ? Forms.FieldSpecs.Of(context.Plan, carousel) : null,
+            ItemsSource = items?.Spec, Selection = selection, Field = posts ? Forms.FieldSpecs.Of(context.Plan, carousel) : null, Fixed = context.Fields.FixedOf(carousel),
         }, carousel, containers));
     }
 

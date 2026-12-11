@@ -4,12 +4,17 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A field keeps its name when a control written before it is hidden or shown. Fields and buttons were numbered in the order a render wrote them, so a control that `IsVisible`, a tab or a template hid or showed moved the names of every field after it, the layout's among them: a post from the page the browser showed could bind a text box's value into another control, such as the check box that opens a layout's `c:Sheet`, or press another button ([#152](https://github.com/singularengine/aioros/issues/152)). A field's id now comes from its control's place in its region (the type, name and index of each ancestor), as Blazor's sequence numbers come from the source and React's `useId` from the tree, so no other control's name moves; the plan carries each id, so it writes the names the engine writes. The fields of a bound list's items keep their keyed names.
+
 ### Security
 
 - `Aioros.DevTools` drives the Chromium it launches over its pipe (`--remote-debugging-pipe`, as Playwright and Puppeteer launch it) instead of a DevTools port on the loopback address. Any other process of the same user could find that port in the profile's `DevToolsActivePort` and drive the browser without a credential, including opening a `file://` address to read a local file. Another process now reaches a target only through the tool's own loopback endpoint, with a random token, and is relayed to that target alone: `Target.*` and `Browser.*` commands, local files handed to the page, downloads and navigations other than `http`, `https` or `about:blank` are refused with a protocol error, a connection without the token, with a wrong one or from a web page (an `Origin` header) is refused with `token-refused`, and a handshake longer than 8 KiB or slower than 10 seconds is dropped.
 
 ### Breaking
 
+- Field and button names outside bound lists are `f` followed by a structural id from 2^30 up (`f1273451303`, a `_btn` value `1415248501|…`) instead of `f0`, `f1`, …: code or tests that wrote `f0` or `_btn=0|` read the names from the page instead. A plans file written by an earlier version (`aioros.plans.json`) must be written again with `aioros build`.
 - `DevToolsTarget.Endpoint` is the tool's endpoint for the target, `ws://127.0.0.1:<port>/devtools/page/<id>?token=<token>`, instead of Chromium's own page endpoint; `DevToolsPage.ConnectAsync` opens it as before, and an endpoint without its token fails with the new code `token-refused`. `DevToolsBrowser.Endpoint` is removed, since the browser has no DevTools port.
 
 ### Added

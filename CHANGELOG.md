@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- In development, the first answer of a page after its XAML is reloaded keeps the entrance of a control that enters through a transition (`@starting-style`): the reload checks the text on a control of its own instead of handing that control, already attached and past its entrance, to the page's next render (ENGINE-508, [#134](https://github.com/singularengine/aioros/issues/134)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

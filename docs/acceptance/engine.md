@@ -1938,6 +1938,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: React Fast Refresh, where a module with an error does not run and the app keeps the last working version until the error is fixed.*
 
+### ENGINE-508: The first answer after a reload keeps a control's entrance
+
+- **Given** a page source reloaded with XAML holding a control that sets its starting look and its transitions when it is built and moves to its settled look once attached (a border from opacity 0 and 95% scale, as an overlay enters)
+- **When** the page is answered right after the reload, as a save or a pushed edit is answered
+- **Then** its CSS has the control's entrance as `@starting-style`, as a full render of the same text has, since the reload checks the text on a control of its own and the page's render builds a new one, instead of being handed the checked control, already attached, whose transitions had ended ([#134](https://github.com/singularengine/aioros/issues/134)).
+
+*Precedent: React Fast Refresh, which re-runs a changed module and mounts what it renders afresh rather than reusing elements a check produced.*
+
 ### ENGINE-449: A save read while it is written reports no failure
 
 - **Given** a saved `.axaml` file being reloaded (`SavedXaml.ReloadAsync`)

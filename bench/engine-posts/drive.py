@@ -20,11 +20,14 @@ class P(html.parser.HTMLParser):
         if tag == 'select': s.select = None
 def get(path):
     with opener.open(base + path, timeout=60) as r: return r.read().decode('utf-8', 'replace')
+saved = []; shown = [None]; save = sys.argv[3] if len(sys.argv) > 3 else None
 def post(path, fields):
     data = urllib.parse.urlencode(fields).encode()
     req = urllib.request.Request(base + path, data=data, headers={'Origin': base, 'Content-Type': 'application/x-www-form-urlencoded'})
     try:
-        with opener.open(req, timeout=120) as r: return r.status
+        with opener.open(req, timeout=120) as r:
+            if save: saved.append({'path': path, 'get': shown[0], 'answer': r.read().decode('utf-8', 'replace')})
+            return r.status
     except urllib.error.HTTPError as e: return e.code
     except Exception as e: return str(e)[:40]
 def successful(p):
@@ -75,7 +78,7 @@ while routes and len(visited) < limit_pages:
     visited.add(path)
     try: html = get(path)
     except Exception as e: stats['get-error'] += 1; continue
-    p = P(); p.feed(html)
+    p = P(); p.feed(html); shown[0] = html
     for l in p.links:
         if l not in visited: routes.append(l)
     action = p.action or path
@@ -91,3 +94,4 @@ while routes and len(visited) < limit_pages:
         stats[f'post {post(action, base_fields + [("_btn", b)])}'] += 1; sent += 1
     print(f'{path}: {sent} posts', file=sys.stderr)
 print(json.dumps({'pages': len(visited), 'stats': stats}))
+if save: json.dump(saved, open(save, 'w'))

@@ -532,6 +532,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the engine applies it
 - **Then** it answers `400` before it replays anything, as for a malformed `_prompt`, while 64 steps are replayed: each step is a render and a press on the engine's one thread, so a forged post of thousands of steps would hold it for minutes (the security audit's F2).
 
+### ENGINE-467: Fields a post may leave out are planned optional
+
+- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and an enabled `MaskedTextBox`, none of whose fields the plan describes
+- **When** the page is planned
+- **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the masked text box's is not; the flag is written to the plans file and read back.
+
 ## Element binding
 
 ### ENGINE-96: Unbound element properties are written as rendered

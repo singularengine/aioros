@@ -148,7 +148,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     public void Field(Control control, string? key = null)
     {
         var fixedId = Fields.Add(control);
-        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, fixedId: fixedId);
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, fixedId: fixedId, optional: Forms.FieldSpecs.Optional(control));
         if (Forms.FieldSpecs.IsLocal(control))
         {
             Plan.Literal("\" data-aioros-local=\"");

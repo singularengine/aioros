@@ -63,6 +63,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         Button = element.TryGetProperty("b", out var button) && button.GetBoolean(),
         Command = element.TryGetProperty("c", out var command) ? command.GetUInt32() : 0,
         Fixed = element.TryGetProperty("x", out var fixedId) ? fixedId.GetInt32() : null,
+        Optional = element.TryGetProperty("op", out var optional) && optional.GetBoolean(),
     };
 
     private WriterNode Written(JsonElement element)

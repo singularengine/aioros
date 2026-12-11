@@ -1972,6 +1972,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a post does not carry it (the browser leaves out the fields of a closed dialog, which sit in a disabled fieldset)
 - **Then** the plan binds and answers the post; when a post carries it, the engine answers the post, since the engine shows the posted value where the plan would show the model's.
 
+### SSR-472: An undescribed field a post may leave out only matters when posted
+
+- **Given** a page whose cached plan records a field without a description that is optional (its control keeps its value when a post leaves the field out: a spinner's buttons, a file input, a disabled input), and a page whose cached plan records one that is not
+- **When** a post does not carry the optional field
+- **Then** the plan binds and answers it as if the field were not there; when a post carries it, or the page holds an undescribed field that is not optional, the engine answers the post.
+
 ### SSR-269: An unlisted command starts the engine
 
 - **Given** a production app whose engine starts on demand and has not started (every page served from the plans file)

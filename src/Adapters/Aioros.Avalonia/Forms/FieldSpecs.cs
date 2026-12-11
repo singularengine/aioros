@@ -180,6 +180,13 @@ internal static class FieldSpecs
             : null;
 
     /// <summary>
+    /// Whether a post may leave a control's field out with the control kept as it is, which its binder does with a missing
+    /// value: a spinner's submit buttons (posted only when pressed), a file input (only with a file chosen), a color input
+    /// (only while enabled) (SSR-472).
+    /// </summary>
+    public static bool Optional(Control control) => control is ButtonSpinner or FilePicker or ColorPicker;
+
+    /// <summary>
     /// Whether a value input's value goes nowhere (SSR-292): no name another control may read it by, and none of its value
     /// properties bound to write back, as a showcase's controls are; the browser then does not count its edits as the
     /// visitor's unsaved changes or keep them as drafts.

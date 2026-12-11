@@ -123,6 +123,25 @@ public sealed class PlannedPostTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-472")]
+    public async Task AnUndescribedFieldAPostMayLeaveOutOnlyMattersWhenPostedAsync()
+    {
+        var optional = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, new IdNode { Optional = true }], []);
+        var required = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, IdNode.Instance], []);
+        var answered = new List<(bool Engine, string Title)>();
+        foreach (var (plan, form) in new[] { (optional, "f0=Ada"), (optional, "f0=Ada&f1=increase"), (required, "f0=Ada") })
+        {
+            var (site, model) = await OpenAsync(plan, new FakeFields(), owns: true);
+
+            await PostAsync(site, model, form);
+
+            answered.Add((site.Engine.Posted is not null, model.Title));
+        }
+
+        Assert.Equal([(false, "Ada"), (true, "Kept"), (true, "Kept")], answered);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-269")]
     public async Task AnUnlistedCommandStartsTheEngineAsync()
     {

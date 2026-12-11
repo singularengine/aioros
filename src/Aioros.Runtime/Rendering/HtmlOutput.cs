@@ -157,7 +157,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>The popover id reserved last under the key.</summary>
     public readonly int RecallPopover(string key) => _popoverIds is not null && _popoverIds.TryGetValue(key, out var id) ? id : _popovers;
 
-    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null)
+    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null, bool optional = false)
     {
         var id = fixedId ?? ReserveId();
         if (fixedId is { } kept)
@@ -171,7 +171,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
             _firstListed = id;
         }
 
-        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0);
+        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0, optional: optional);
         return id;
     }
 

@@ -433,6 +433,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is rendered
 - **Then** each `<label>` has its theme's unchecked look at rest (transparent, `#0a0a0a`) whatever its current state, the `:checked` look under `:has(>input:checked)`, and its own class's `:hover` look, as Avalonia's styles resolve them per control, instead of one set of Fluent keys for every toggle.
 
+### BUTTONS-130: A toggle's content controls take its checked color
+
+- **Given** under the Fluent theme a `ToggleButton` holding a `TextBlock`, one holding a `TableViewCell` with a text, one holding a `StackPanel` with a `TextBlock`, one holding a `TextBlock` whose `Foreground` is red, and a `ToggleSplitButton` holding a `TextBlock`
+- **When** each is rendered unchecked and checked, by the plan from the page's own state and by Avalonia
+- **Then** the plan's render of each state is byte for byte Avalonia's: a text that sets no foreground of its own is written without a color, so it takes the toggle's color, white under `:has(>input:checked)`, as Avalonia's inherited foreground gives it the checked foreground; the red text keeps its own color in both states ([#158](https://github.com/singularengine/aioros/issues/158)).
+
+*Precedent: Fluent's `ToggleButton` theme, which sets `ToggleButtonForegroundChecked` on its `PART_ContentPresenter` and lets the content inherit it; Aioros writes an item's content inside the element that carries the item's look the same way (`HtmlContext.WriteInItem`).*
+
 ### BUTTONS-90: Three state check boxes draw their themes mark
 
 - **Given** a three-state `CheckBox` of the theme of BUTTONS-86 whose `:indeterminate` style fills the box `#525252`

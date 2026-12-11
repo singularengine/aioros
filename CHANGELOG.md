@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A control inside a `ToggleButton` or a `ToggleSplitButton` (a `TextBlock`, a `TableViewCell`) takes the toggle's checked color as Avalonia's inherited foreground gives it: its texts are written without a color of their own, as an item's content is, so the plan and Avalonia write the same page when the toggle is checked (BUTTONS-130, [#158](https://github.com/singularengine/aioros/issues/158)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

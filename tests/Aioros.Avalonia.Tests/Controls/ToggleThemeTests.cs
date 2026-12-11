@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Aioros.Testing.Domains;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -182,6 +184,28 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.Contains(":hover{background:#f5f5f5!important;color:#737373!important;}", plain, StringComparison.Ordinal);
         Assert.Contains(":has(>input:checked){background:#f5f5f5!important;color:#171717!important;}", plain, StringComparison.Ordinal);
         Assert.Contains(":hover{background:#f5f5f5!important;color:#262626!important;}", outline, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-130")]
+    public async Task AToggleContentControlsTakeItsCheckedColorAsync()
+    {
+        string[] toggles =
+        [
+            """<ToggleButton><TextBlock Text="Bold" /></ToggleButton>""",
+            """<ToggleButton><TableViewCell>Cancel</TableViewCell></ToggleButton>""",
+            """<ToggleButton><StackPanel><TextBlock Text="Bold" /></StackPanel></ToggleButton>""",
+            """<ToggleButton><TextBlock Text="Red" Foreground="Red" /></ToggleButton>""",
+            """<ToggleSplitButton><TextBlock Text="Align" /></ToggleSplitButton>""",
+        ];
+        var failures = new List<string>();
+        foreach (var toggle in toggles)
+        {
+            var walk = await LocalDomains.DisagreementsAsync(fixture.Engine, ControlHarness.Xaml("<StackPanel>" + toggle + "</StackPanel>", nameof(Profile)), static () => [new Profile()], "light", TestContext.Current.CancellationToken);
+            failures.AddRange(walk.Select(failure => $"{toggle}: {failure}"));
+        }
+
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
     [Fact]

@@ -84,7 +84,7 @@ internal static class SplitWriters
         {
             context.Plan.Literal($"<label class=\"{part}\">");
             ToggleWriters.WriteHiddenCheck(context, toggle, ToggleSplitButton.IsCheckedProperty);
-            context.Content(split.Content);
+            ToggleWriters.WriteContent(context, primary, split.Content);
             context.Plan.Literal("</label>");
         }
         else

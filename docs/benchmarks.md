@@ -55,6 +55,55 @@ The rest of the picture, including where Aioros is not the best:
 
 Go and Rust use far less memory and start far faster. A save in Aioros is slower than in most stacks.
 
+## Version history
+
+How Aioros's own numbers moved from one version to the next. Three methods measure different things on different runs, so each keeps its own column and its own panel of the chart, and no number from one is compared with another's:
+
+- **Against other stacks**: the quick profile above (closed-loop requests per second on Lumen, every stack in the same run), measured once, on 2026-10-19, before the first public preview (0.1.0-preview.1, 2026-11-09). The other stacks stay as fixed references, shown as their ratio to Aioros in that run.
+- **Lumen throughput**: `bench/regression.sh <previous tag>`, Lumen in Aioros alone on the quick profile's SSR measurement, three runs interleaved with the previous version published beside it. The column is the geometric mean of the five pages' change in requests per second: positive is more requests per second than the version before, negative fewer. The bench fails a version past −15% on the geometric mean, and run-to-run noise on a loaded host reaches about ±5%, so its panel shades both bands on a fixed 80 to 110 axis and draws a run that judged no change under load as a hollow point.
+- **Off-plan crawl**: `bench/offplan`, described [below](#off-plan-posts). Plan share and server times come from the off-plan log, which versions before 0.1.0-preview.11 do not have; client times are taken by the crawler for every version.
+
+![Aioros performance by version: one panel per method](benchmarks/history.svg)
+
+| Version | Posts on the plan | Mean post, server | p95 post, server | Mean engine post, server | Mean post, client | p95 post, client | 500s seen by the client | Lumen throughput vs previous | Peak RSS, heaviest sample |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pre-preview (2026-10-19) | not measured | not measured | not measured | not measured | not measured | not measured | not measured | not measured (other-stacks run only) | not measured |
+| 0.1.0-preview.9 | not logged | not logged | not logged | not logged | 33.1 ms | 218.0 ms | 19 | not measured | 460 MB (Showcase) |
+| 0.1.0-preview.10 | not logged | not logged | not logged | not logged | 27.2 ms | 175.4 ms | 19 | −1.3% | 462 MB (Showcase) |
+| 0.1.0-preview.11 | 84.9% | 26.4 ms | 201.3 ms | 170.6 ms | 27.4 ms | 203.1 ms | 19 | −0.2% | 466 MB (Showcase) |
+| Unreleased | 98.6% | 12.8 ms | 133.5 ms | 143.8 ms | 14.0 ms | 147.3 ms | 0 | −1.2% | 364 MB (Showcase) |
+
+The off-plan columns are one crawl of each version, run on 2026-12-11 one app at a time with the versions back to back (host load 3.6 to 16 from other work), so read small differences as noise. 0.1.0-preview.11 is measured as its tag plus the commit that adds the off-plan log (`ca9d804`), which changes no answer. The crawler posts 727 times per version; the server logs a few more (the warm-up's post) and a few fewer (lines not flushed when the server is stopped). The 19 500s are AdvancedToDoList's: its plan ran an app converter on a request thread, which took Avalonia's dispatcher, so the engine could not start; the plan now holds converters until the engine has started. The mean engine post rests on 110 posts for 0.1.0-preview.11 and on 10 for Unreleased, so it is not a like-for-like comparison of the engine's speed. Unreleased's off-plan columns were crawled again later on 2026-12-11 (host load 2 to 5) once the engine rendered a converter page after starting (see below); its Lumen column was run before that change, which leaves Lumen alone, since Lumen's plans run no converter. The Lumen column of 0.1.0-preview.10 and 0.1.0-preview.11 comes from their release pull requests (#162, #164), each against the version before on a quiet host; Unreleased's was run on 2026-12-11 against 0.1.0-preview.11 at host load 11 to 12, with no page past its margin (−2.3% to +0.8%).
+
+Notes on earlier and finer measurements:
+
+- On 0.1.0-preview.10, an instrumented build crawled the same samples (711 posts): 83.7% on the plan. Of the rest, a command not proven to run off Avalonia's thread 7.2%, undescribed fields 5.1%, a page without a plan 2.8%, models that use Avalonia 0.8%, fields left to the engine 0.4%. A plan post took about 2 ms. A Gallery post off the plan took a median 129.3 ms over 53 posts: mount 3.5, settle 10.1, the page written to find the posted fields 63.1, bind and command 3.7, the answer written 34.5.
+- A first run of this crawl on 2026-12-11 (host load 4 to 6), which polled `/` for readiness instead of waiting for the warm-up, measured the PoC of these changes against 0.1.0-preview.11 with the off-plan log, 730 posts each: posts the engine answered 110 (15.1%) to 10 (1.4%); mean post 30.2 to 13.4 ms; p95 212.3 to 145.6 ms; mean engine post 196.0 to 123.4 ms; 500s seen by the client 19 to 0. Peak RSS: Gallery 329 to 202 MB, Showcase 507 to 364 MB, AdvancedToDoList 152 to 249 MB, since its engine now starts instead of failing.
+
+## Off-plan posts
+
+A precompiled page answers a post from its plan when it can, and the engine answers when the plan cannot: a page without a plan, a command not proven to run off Avalonia's thread, a field or button the plan does not describe, fields left to the engine. `AIOROS_OFFPLAN_LOG=<file>` writes one line per page request (path, method, `plan` or `engine`, the reason, milliseconds, status), and production counts the same reasons on the `aioros.page.plan_miss` metric.
+
+The crawl publishes seven samples (Gallery, Lumen, AdvancedToDoList, Showcase, ControlCatalog, Kartova, ReactiveRouting) in Release from a commit, precompiles their plans and serves each in Production with the log on. Once the warm-up has finished it visits up to 60 pages per app from `/`, following links, and posts each form once per input (a changed text, a toggled box, the next option or radio, a stepped number) and once per enabled button, timing every request.
+
+```bash
+bench/offplan/run.sh v0.1.0-preview.11 previous     # one commit, under artifacts/offplan/previous
+bench/offplan/compare.sh v0.1.0-preview.11 HEAD     # two commits, app by app, then the summary
+python3 -I bench/offplan/summary.py artifacts/offplan/base artifacts/offplan/head
+python3 -I bench/offplan/summary.py --json artifacts/offplan/head   # the figures bench/history.json keeps
+```
+
+`APPS`, `PORT`, `PAGES` and `OUT` change the samples, the first port, the page limit and the output folder; extra `NAME=value` arguments go to every server's environment. Each app leaves its `offplan.tsv`, the crawler's `drive.json`, `mem.txt` (peak and final RSS) and the server's log. A version's figures go into `bench/history.json`, and `python3 -I bench/history-chart.py` draws the chart above from it.
+
+Why the engine answered the posts of the crawl, by sample:
+
+| Version | Reasons |
+| --- | --- |
+| 0.1.0-preview.11 | Showcase: command not proven 53. Gallery: no plan (`/controls/navigation`) 20, undescribed field 11, models use Avalonia 6, left to the engine 1. AdvancedToDoList: declined 16, command not proven 3. |
+| Unreleased | Gallery: command not proven 3, undescribed button 1, left to the engine 1. AdvancedToDoList: command not proven 2, undescribed button 1. Showcase (`/uploads`): command not proven 2. |
+
+Since the plan holds the app's converters until the engine has started, the engine's cold start moved to the first GET of a page with a converter: AdvancedToDoList `/` took 827.3 ms and Showcase `/kanban` 662.8 ms, answered by the engine, on the branch before the host started the engine. With the engine started as the host starts when the plans run a converter, every GET of the crawl is answered by the plan (AdvancedToDoList `/` 51.9 ms). The engine's first post on such an app then paid the first render of a page in Avalonia, which the engine's answer to that GET used to pay: AdvancedToDoList's first engine post took 760.0 ms against 194.0 ms, and Showcase's first `/uploads` post 333.3 against 105.0 ms. So once the engine has started, the host renders the first page whose plan runs a converter (AdvancedToDoList `/`, Showcase `/kanban`) in the background, which takes 460 to 690 ms after the engine started, and the crawl waits for that render as it waits for the warm-up. Crawled back to back (host load 2 to 3), the first engine post fell from 677.3 to 194.0 ms on AdvancedToDoList and the first `/uploads` post from 330.8 to 98.1 ms on Showcase, the costs they had when a GET rendered the page first; the first visitor who opens AdvancedToDoList and posts off its plan now waits 222.3 ms of server time in all. A post that arrives while that render runs waits for it, since the engine renders one page at a time. The render costs memory at idle on an app whose plans run a converter, even if no post ever leaves its plan: resident memory 15 seconds after the render, two starts each, rose from 161 and 163 MB to 202 and 203 MB on AdvancedToDoList and from 283 and 293 MB to 354 and 352 MB on Showcase, the engine started in both; Lumen, whose plans run none, starts no engine and stays at 103 MB.
+
 ## Startup
 
 | Metric | JIT | ReadyToRun | Native AOT |
@@ -74,6 +123,7 @@ bench/app.sh                       # one run of every variant, about 12 minutes
 RUNS=5 bench/app.sh                # 5 interleaved runs, for publishing
 bench/startup.sh                   # JIT, ReadyToRun and Native AOT
 bench/regression.sh main           # your branch against main
+bench/offplan/compare.sh v0.1.0-preview.11 HEAD   # posts on and off the plan
 ```
 
-Results are written to `bench/results/`.
+Results are written to `bench/results/`, and the off-plan crawl's to `artifacts/offplan/`.

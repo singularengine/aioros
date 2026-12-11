@@ -534,7 +534,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-467: Fields a post may leave out are planned optional
 
-- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and a `ListBox` with multiple selection, none of whose fields the plan describes
+- **Given** a page with a `ButtonSpinner`, a `FilePicker` and a disabled `ColorPicker`, none of whose fields the plan describes, and a `ListBox` with multiple selection, whose field the plan describes over the page's own state (ENGINE-482)
 - **When** the page is planned
 - **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
 
@@ -648,6 +648,60 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a list whose items are constants of the page (an `x:Static` list of texts or of values such as numbers or colors, set in the XAML, as the palette Semi's `ColorView` template lists), whose item template binds a tip through a converter to the item (`ToolTip.Tip="{Binding Converter=...}"`, as Semi's palette names each color with `ColorToDisplayNameConverter`)
 - **When** the page is planned
 - **Then** the plan is reusable and writes each item and its tip as Avalonia renders them, since the bindings read constants and no model; the same template over a list bound to the model is planned as a repeat.
+
+### ENGINE-480: Content written in the XAML is a constant of its template
+
+- **Given** a page whose `DataTemplate` for `Notification` binds `Title` and `Message`, shown by a `ContentControl` and a `NotificationCard` whose content is a `Notification` written in the XAML (Gallery's `/controls/navigation`), beside a text bound to the model; and the same template shown by a `ContentControl` whose content is bound to a model's `Notification`
+- **When** the pages are planned
+- **Then** the first plan is reusable and writes each control as Avalonia renders it for every model, the template's texts written as the constants they are, since the presenter's content is the control's and the control's is set in the XAML, as items of a constant list are (ENGINE-165), where it failed with `TextBlock.Text: the data context is not the current scope`; the bound content is still read from each model (the plan writes another model's title).
+
+### ENGINE-481: Menu items share their sub-menu's columns in the plan
+
+- **Given** a sub-menu whose items lay their gesture and chevron out in the theme's shared size columns (`New`, `Open recent` with sub-items, `Settings` with `InputGesture="Ctrl+OemComma"`)
+- **When** the page is compiled, as Avalonia renders it and as a plan
+- **Then** the plan is kept, both writing every item with the columns its widest item sets (`New` with the room of `Settings`' gesture): a probed surface is laid out again after its window's layout pass, on whose `LayoutUpdated` a grid's shared size group settles, so the first compile no longer reads `New` before the group has grown (Gallery's `/controls/navigation` failed its plan on it)
+
+### ENGINE-482: A multiple selection not bound is the page's own state
+
+- **Given** a `ListBox` with `SelectionMode="Multiple"` none of whose selection properties is bound (`Read` and `Share` selected in the XAML), of items no two of which are equal
+- **When** the page is planned, and a post carries its boxes as the browser does (`1`; `0,1,2`; none checked, so no field)
+- **Then** its selection is read from the page's own state, a `choice-indexes` field over a local path holding its indexes as text (`0,2`), outside the guarantee, so the page's verification proves it over its domain (each index alone, all, none: `0`, `1`, `2`, `0,1,2`, nothing); the plan binds the post as the engine's binder does (the selection cleared, then each posted index within the list selected) and writes what the engine renders for it
+
+### ENGINE-483: The app's converters wait for the engine
+
+- **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
+- **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
+- **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
+
+### ENGINE-487: Plans that run the app's converters start the engine with the host
+
+- **Given** a production host whose plans file the host reads at startup, one host's plans running one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), which the plan holds until the engine has started (ENGINE-483), and another host's plans running none (`Text="{Binding Name}"`)
+- **When** each host has read its plans (`PlanSlotResolver.RunsConverters`) and begins its engine's start (`ConverterEngineStart.BeginAsync`), with no request yet
+- **Then** the first host's engine is started once, in the background, so the first visitor of a page with a converter finds it started or starting instead of paying its cold start; the second host's engine is not started (no start), so an app whose plans need no converter still never loads Avalonia; a start that fails is logged (`ConverterEngineStartFailed`) and left to the request that needs the engine, which reports it
+
+### ENGINE-488: The engine renders a page that runs the app's converters once it has started with the host
+
+- **Given** one plans file with a page whose plan runs no converter (`/plain`, `Text="{Binding Name}"`) before a page whose plan runs one (`/shout`, `Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), and a page with route parameters that runs one (`/shout/{id}`), read by a host whose engine starts on demand
+- **When** the host begins its engine's start (ENGINE-487) with a render of the first page its plans name as running a converter (`PlannedPage.RunsConverters`, `ConverterEngineStart.FirstConverting`), and once with a render that fails
+- **Then** the page chosen is `/shout` (`/plain` runs none, a route with parameters has no request to render), it is rendered once, after the engine has started and as background work (`BackgroundWork.IsRunning`), its models loaded and rendered on the engine as a request's are when the plan misses (`ConverterEngineStart.RenderAsync`, `ConverterPageRendered`) also when the page declares a title, which its load reports beside the models, so the first post that leaves the plan no longer pays the first render of a page in Avalonia; a render that fails is logged (`ConverterPageRenderFailed`) and nothing is thrown, a request still being answered as before
+
+### ENGINE-484: A tab's selection line is placed as Avalonia lays the tab out
+
+- **Given** a Fluent `TabControl` whose tabs the page's writer reaches before Avalonia has arranged them (a page compiled in a window not yet shown, whose layout pass skips it)
+- **When** the page is planned
+- **Then** the selected tab's line (`PART_SelectedPipe`) is written inset by the tab's padding as Avalonia lays it out (`left:12px;right:12px;bottom:2px;height:2px`), the tab measured and arranged at its own size first when it is not, not at the tab's edges (`left:0px;right:0px`) as an unarranged tab reads; the engine's render after a post, whose tabs are laid out, then writes the same class, so Gallery's `/controls/items` verification agrees
+
+### ENGINE-485: Rows a control's template realizes during a post are no prompt
+
+- **Given** a page with a `DataGrid` whose rows its template realizes only once laid out, and a check box
+- **When** the engine answers a post of the check box
+- **Then** the answer writes the grid with its rows and opens no prompt: a prompt is a control the post added to a panel of the page the app wrote, not to a panel a template built (the grid's `DataGridRowsPresenter`, whose rows appeared as two open `<dialog class="prompt">` after every post of Gallery's `/controls/items`)
+
+### ENGINE-486: A menu item's command is the plan's, and an item without one is named
+
+- **Given** a menu item with a command and a text parameter (`Open`, `notes`), and one whose parameter the plans file cannot hold (an `x:Int32`)
+- **When** the page is planned, and a post presses each
+- **Then** the menu item's press is described as a button's (`command` over its command and parameter), so the plan runs it (`Rendered`, the model's `Opened` is `notes`) and refuses nothing; the other item's press is refused with its name, `a button it holds no command of: <its value>`, which `PostAnswers` records as `undescribed-button` (SSR-480) instead of the unnamed `declined`
 
 ### ENGINE-178: Templates reading their own constants are written as rendered
 

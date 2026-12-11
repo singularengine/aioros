@@ -235,8 +235,12 @@ public static class PlanForms
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
-            : null;
+            : UndescribedButton(fields, form);
     }
+
+    /// <summary>The refusal of a post pressing a button the plan wrote without a command (a menu item's, a flyout's), or nothing.</summary>
+    private static string? UndescribedButton(FieldLog fields, ImmutableDictionary<string, string> form) =>
+        form.TryGetValue(ButtonField, out var posted) && Parse(posted) is { } button && Pressed(fields, button) is { Field: null } ? "a button it holds no command of: " + posted : null;
 
     /// <summary>
     /// Whether the plan's render writes what the engine's would after this post: it holds a state node for every travelling

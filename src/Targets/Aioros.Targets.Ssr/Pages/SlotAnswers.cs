@@ -73,7 +73,7 @@ public static class SlotAnswers
         http.Response.Headers[HashesHeader] = hashes;
         var held = KeyedStyles.Held(http);
         KeyedStyles.Write(http.Response.BodyWriter, rendered.Styles, held.Contains);
-        await http.Response.BodyWriter.WriteAsync(body[regions[region]], http.RequestAborted);
+        await http.Response.BodyWriter.WriteAsync(body[regions[region]], CancellationToken.None);
         return true;
     }
 

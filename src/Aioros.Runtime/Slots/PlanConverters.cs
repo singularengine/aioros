@@ -25,7 +25,24 @@ public static class PlanConverters
 
     private static ImmutableDictionary<string, object?> _created = ImmutableDictionary<string, object?>.Empty.WithComparers(StringComparer.Ordinal);
 
+    private static Func<bool> _ready = static () => true;
+
     public static ConverterCode? Code => Volatile.Read(ref _code);
+
+    /// <summary>
+    /// Holds the app's converters off the plan until <paramref name="ready"/> answers true: they are the app's code, which
+    /// may create objects of the UI framework, and the first such object claims the framework's thread for the request's.
+    /// </summary>
+    public static void RunWhen(Func<bool> ready) => Volatile.Write(ref _ready, ready);
+
+    /// <summary>Throws <see cref="Rendering.PlanMissException"/> while the app's converters are held, so the engine answers.</summary>
+    public static void EnsureReady()
+    {
+        if (!Volatile.Read(ref _ready)())
+        {
+            throw new Rendering.PlanMissException("the app's converters run on the plan once the engine has started: they may create Avalonia objects, which would claim its thread");
+        }
+    }
 
     public static void Register(ConverterCode? code)
     {

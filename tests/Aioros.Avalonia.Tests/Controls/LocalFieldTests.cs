@@ -274,6 +274,50 @@ public sealed class LocalFieldTests(EngineFixture fixture)
         Assert.Equal(["none", "guaranteed"], Guarantees(page));
     }
 
+    private const string Permissions = """
+        <StackPanel>
+          <TextBlock Text="{Binding Name}" />
+          <ListBox SelectionMode="Multiple">
+            <ListBoxItem IsSelected="True">Read</ListBoxItem>
+            <ListBoxItem>Write</ListBoxItem>
+            <ListBoxItem IsSelected="True">Share</ListBoxItem>
+          </ListBox>
+        </StackPanel>
+        """;
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("0,1,2")]
+    [InlineData(null)]
+    [Trait("AC", "ENGINE-482")]
+    public async Task AMultipleSelectionNotBoundIsThePagesOwnStateAsync(string? posted)
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(Permissions, new Profile());
+        var field = Assert.Single(PlanForms.Fields(page.Plan, [new Profile()]).Fields, static field => !field.Button).Field!;
+        var written = EngineFixture.Body(page, new Profile());
+        var name = Assert.Single(PostedForms.Fields(written).Select(static field => field.Name).Where(static name => name.StartsWith('f')).Distinct());
+        var form = posted is null ? PostedForms.Of(written).Remove(name) : PostedForms.Of(written).SetItem(name, posted);
+
+        string planned;
+        PostStatus? status;
+        using (LocalValues.Use())
+        {
+            status = await PlanForms.ApplyAsync(page.Plan, [new Profile()], form, new AdapterSlotResolver());
+            planned = EngineFixture.Body(page, new Profile());
+        }
+
+        var engine = await fixture.PostAsync(Permissions, new Profile(), [.. form.Select(static pair => (pair.Key, pair.Value))]);
+
+        Assert.Equal("choice-indexes", field.Kind);
+        Assert.True(LocalPaths.TryRead(field.Path!, out var local));
+        Assert.False(local.Guaranteed);
+        Assert.Equal("0,2", local.Initial);
+        Assert.Equal(["0", "1", "2", "0,1,2", null], LocalDomain.Values(field, null));
+        Assert.Equal(PostStatus.Rendered, status);
+        Assert.Equal(EngineFixture.Body(engine.Page!, new Profile()), planned);
+        Assert.NotEqual(written, planned);
+    }
+
     private static List<string> Guarantees(CompiledPage page) =>
         [.. PlanForms.Fields(page.Plan, [new Profile()]).Fields.Where(static field => !field.Button).Select(static field => field.Field?.Path is { } path && LocalPaths.TryRead(path, out var local) ? local.Guaranteed ? "guaranteed" : "outside" : "none")];
 

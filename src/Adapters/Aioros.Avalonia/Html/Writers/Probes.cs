@@ -48,7 +48,11 @@ internal static class Probes
         }
     }
 
-    /// <summary>Styles, templates and lays out a surface at its own size, with the work its parts queued run.</summary>
+    /// <summary>
+    /// Styles, templates and lays out a surface at its own size, with the work its parts queued run, then once more after a
+    /// layout pass of its window: a grid's shared size group (a menu's gesture column) settles only on the pass's
+    /// <c>LayoutUpdated</c>, so the items laid out before the widest would keep their own width.
+    /// </summary>
     public static void Settle(Control surface)
     {
         ThemeLooks.ExpandTemplates(surface);
@@ -56,6 +60,13 @@ internal static class Probes
         ThemeLooks.ExpandTemplates(surface);
         surface.Measure(Size.Infinity);
         surface.Arrange(new Rect(surface.DesiredSize));
+        if (TopLevel.GetTopLevel(surface) is { } top)
+        {
+            top.UpdateLayout();
+            surface.GetVisualDescendants().OfType<Layoutable>().Where(static part => !part.IsMeasureValid).ToList().ForEach(Invalidate);
+            surface.Measure(Size.Infinity);
+            surface.Arrange(new Rect(surface.DesiredSize));
+        }
     }
 
     /// <summary>Marks a part and its ancestors to be measured again: a probe measures its surface itself, without the layout manager that would.</summary>

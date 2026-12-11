@@ -34,6 +34,13 @@ public sealed class Painted(global::Avalonia.Media.IBrush fill)
     public global::Avalonia.Media.IBrush Fill { get; } = fill;
 }
 
+public sealed class Noted(string name)
+{
+    public string Name { get; } = name;
+
+    public global::Avalonia.Controls.Notifications.Notification Note { get; } = new(name, "from the model");
+}
+
 public sealed class Secret(bool show)
 {
     public bool Show { get; } = show;
@@ -350,4 +357,9 @@ public sealed record MonthHead(string Month, bool IsOlder);
 public sealed class MonthHeads(params MonthHead[] heads)
 {
     public ImmutableArray<MonthHead> Heads { get; } = [.. heads];
+}
+
+public static class Shouting
+{
+    public static readonly global::Avalonia.Data.Converters.IValueConverter Loud = new global::Avalonia.Data.Converters.FuncValueConverter<string, string>(text => text?.ToUpperInvariant() ?? string.Empty);
 }

@@ -74,6 +74,7 @@ internal static class MultiBindings
 
     private static ValueGetter Getter(ValueGetter[] sources, IMultiValueConverter converter, object? parameter, Type target) => scope =>
     {
+        Runtime.Slots.PlanConverters.EnsureReady();
         var value = BindingNotification.ExtractValue(converter.Convert([.. sources.Select(source => source(scope))], target, parameter, CultureInfo.CurrentCulture));
         return value == AvaloniaProperty.UnsetValue || value == BindingOperations.DoNothing ? null : value;
     };

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Controls.Presenters;
 using Avalonia.Diagnostics;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -9,7 +10,7 @@ namespace Aioros.Avalonia.Plans;
 
 /// <summary>
 /// Which bindings read constants of the page rather than the model: bindings to elements that hold what their XAML
-/// gives them, template bindings of such elements, items of constant lists, and the values a plan learns one by one.
+/// gives them, template bindings of such elements, items of constant lists, content written in the XAML, and the values a plan learns one by one.
 /// </summary>
 internal static class ConstantBindings
 {
@@ -165,7 +166,7 @@ internal static class ConstantBindings
     /// </summary>
     public static bool ConstantItem(StyledElement element)
     {
-        if (LearnedContext(element))
+        if (LearnedContext(element) || ConstantContent(element))
         {
             return true;
         }
@@ -175,6 +176,35 @@ internal static class ConstantBindings
             if (current is Control container && ItemsControl.ItemsControlFromItemContainer(container) is { } owner)
             {
                 return Equals(container.DataContext, owner.ItemFromContainer(container)) && ConstantItems(owner);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an element's data context is the content of the nearest presenter or content control showing it, and that
+    /// content is a constant of the page: an object written in the XAML as a <c>ContentControl</c>'s content (a
+    /// <c>Notification</c> in a <c>NotificationCard</c>), reached through its template's presenter. Its template's bindings
+    /// read that object and no model, as an item of a constant list does.
+    /// </summary>
+    private static bool ConstantContent(StyledElement element)
+    {
+        if (element.DataContext is not { } context || context is Control)
+        {
+            return false;
+        }
+
+        for (var current = element as Visual; current is not null; current = current.GetVisualParent())
+        {
+            switch (current)
+            {
+                case ContentPresenter presenter when ReferenceEquals(presenter.Content, context) && !(presenter.TemplatedParent is ContentControl shown && ReferenceEquals(shown.Content, context)):
+                    return ConstantProperty(presenter, ContentPresenter.ContentProperty);
+                case ContentControl control when ReferenceEquals(control.Content, context):
+                    return ConstantProperty(control, ContentControl.ContentProperty);
+                default:
+                    continue;
             }
         }
 

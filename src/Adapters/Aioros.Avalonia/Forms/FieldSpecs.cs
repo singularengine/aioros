@@ -198,14 +198,16 @@ internal static class FieldSpecs
 
     private static SlotSpec? Choice(PlanRecorder plan, SelectingItemsControl list)
     {
-        if (list is MenuItem)
+        if (list is MenuItem menuItem)
         {
-            return ActionFieldSpecs.Flip(plan, list);
+            return ActionFieldSpecs.Flip(plan, menuItem) ?? ActionFieldSpecs.Command(plan, menuItem);
         }
 
         if (list is ListBox box && box.SelectionMode.HasFlag(SelectionMode.Multiple))
         {
-            return null;
+            return plan.PathOf(box, ListBox.SelectedItemsProperty) is { } chosen && LocalPaths.TryRead(chosen, out _)
+                ? new SlotSpec("choice-indexes", chosen) { Values = [box.ItemCount.ToString(CultureInfo.InvariantCulture)] }
+                : null;
         }
 
         var items = plan.PathOf(list, ItemsControl.ItemsSourceProperty);

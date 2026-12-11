@@ -18,6 +18,8 @@ internal sealed class AnywhereCommands(Compilation compilation)
 {
     private const string AnyThread = "Aioros.Markup.AnyThreadAttribute";
 
+    private const string ServerFunctions = "Aioros.Functions.ServerFunctionsAttribute";
+
     private static readonly string[] PlatformNamespaces = ["Avalonia.Media.Imaging", "Avalonia.Platform", "Avalonia.Threading"];
 
     private readonly Dictionary<ISymbol, bool> _known = new(SymbolEqualityComparer.Default);
@@ -111,10 +113,23 @@ internal sealed class AnywhereCommands(Compilation compilation)
 
     private bool Calls(IMethodSymbol method) =>
         InApp(method)
-            ? Accessor(method) || Known(method, () => method.IsAbstract
+            ? Accessor(method) || Framework(method.ContainingType) || Known(method, () => method.IsAbstract
                 ? Implementations(method) is { Count: > 0 } implementations && implementations.All(Calls)
                 : Declared(method) ? !method.DeclaringSyntaxReferences.Any(reference => Touches(reference.GetSyntax())) : Initializes(method.ContainingType))
             : Free(method.ContainingType);
+
+    private HashSet<ITypeSymbol>? _navigators;
+
+    /// <summary>
+    /// Whether a type is an interface Aioros implements, whose calls run on any thread without an implementation in the
+    /// app to read: a navigation interface registered with <c>AddNavigation&lt;T&gt;()</c>, which Aioros implements on
+    /// the page's <c>INavigator</c>, and a <c>[ServerFunctions]</c> interface, whose implementation answers remote callers
+    /// on the server's own threads.
+    /// </summary>
+    private bool Framework(INamedTypeSymbol type) =>
+        type.TypeKind == TypeKind.Interface
+        && ((_navigators ??= Navigation.NavigationDeclaration.Registered(compilation, System.Threading.CancellationToken.None)).Contains(type)
+            || type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == ServerFunctions));
 
     /// <summary>Whether a method has a declaration of its own to read; a primary, record or implicit constructor has its type's instead.</summary>
     private static bool Declared(IMethodSymbol method) =>

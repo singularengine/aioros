@@ -21,6 +21,12 @@ public static class FieldValues
         return [.. value.Split(',').Select(part => int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : -1).Where(index => index >= 0)];
     }
 
+    /// <summary>A multiple selection as the page's own state holds it: its indexes, each once, in order (<c>0,2</c>).</summary>
+    public static string Chosen(IEnumerable<int> indexes) => string.Join(',', indexes.Distinct().Order().Select(static index => index.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>Whether a multiple selection the page's own state holds (<see cref="Chosen"/>) holds the item at <paramref name="position"/>.</summary>
+    public static bool Holds(string? chosen, int position) => Indices(chosen).Contains(position);
+
     public static bool TryDate(string? text, out DateTime? date)
     {
         date = null;

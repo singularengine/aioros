@@ -14,10 +14,10 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
 
     public static string PlansPath { get; } = Path.Combine(AppContext.BaseDirectory, PlansFile.Name);
 
-    public static async Task<ImmutableArray<PlannedPage>> ReadAsync(CancellationToken cancellationToken)
+    public static async Task<ImmutableArray<PlannedPage>> ReadAsync(PlanSlotResolver resolver, CancellationToken cancellationToken)
     {
         await using var file = new FileStream(PlansPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return await PlansFile.ReadAsync(file, new PlanSlotResolver(EngineFallback.Instance), cancellationToken);
+        return await PlansFile.ReadAsync(file, resolver, cancellationToken);
     }
 
     /// <summary>

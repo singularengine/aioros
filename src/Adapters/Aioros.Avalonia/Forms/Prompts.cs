@@ -90,7 +90,7 @@ internal sealed class Prompts
     private IEnumerable<Control> OpenPrompts(HashSet<Visual> before) =>
         _window.Content is Visual page
             ? _window.GetVisualDescendants().OfType<Control>().Where(control =>
-                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } panel && _before.Contains(panel)
+                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel && _before.Contains(panel)
                 && (ReferenceEquals(panel, page) || page.IsVisualAncestorOf(panel)))
             : [];
 

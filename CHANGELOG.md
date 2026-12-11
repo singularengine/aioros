@@ -4,6 +4,24 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-480). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-481). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-480).
+
+### Changed
+
+- A menu item's command is described as a button's, so the plan runs its posts; a post pressing a button the plan holds no command of is recorded as `undescribed-button`, naming the button, instead of `declined` (ENGINE-486).
+- An answer the engine writes after a post no longer shows rows a control's template realized meanwhile (a `DataGrid`'s) as open prompts: a prompt is a control the post added to a panel the app wrote (ENGINE-485).
+- A selected tab's line is placed as Avalonia lays the tab out (inset by its padding) also when the page is compiled before its tabs are arranged, so the plan and the engine's render after a post write the same tab (ENGINE-484).
+- A multiple-selection `ListBox` none of whose selection properties is bound is planned over the page's own state (a `choice-indexes` field, outside the guarantee, proved per page), so its posts are answered by the plan instead of the engine (ENGINE-482).
+- A sub-menu's items are written with the columns their widest item sets (a gesture, a chevron) in the plan and in Avalonia's render alike, so a page with such a menu keeps its plan (ENGINE-481).
+- A production app whose plans run the app's converters starts its engine in the background as the host starts, so the first visitor of such a page no longer pays the engine's cold start (about 650 ms) waiting for the converters the plan holds; an app whose plans run none still never loads Avalonia (ENGINE-487). Once started, the engine renders the first such page in the background, so the app's first post that leaves the plan no longer pays the first render of a page in Avalonia either (ENGINE-488).
+- The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-483).
+- A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-482).
+- A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-410). Showcase's CRM commands were the case.
+- A post pressing a button whose command the generator proved runs on any thread goes through the plan also on a page whose models use Avalonia, where every button post went to the engine before (SSR-265).
+- A template whose data context is content written in the XAML (a `Notification` in a `NotificationCard`) is planned as a constant, so such a page gets a plan instead of being rendered by the engine on every request (ENGINE-480).
+
 ## [0.1.0-preview.11] - 2026-12-11
 
 ### Breaking

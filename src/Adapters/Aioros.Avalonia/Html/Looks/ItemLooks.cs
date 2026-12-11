@@ -70,6 +70,12 @@ internal static class ItemLooks
             return string.Empty;
         }
 
+        if (!item.IsArrangeValid)
+        {
+            item.Measure(Size.Infinity);
+            item.Arrange(new Rect(item.DesiredSize));
+        }
+
         var origin = parent.TranslatePoint(default, item) ?? default;
         var frame = Part<Border>(item, "PART_LayoutRoot")?.BorderThickness ?? default;
         var inside = new Thickness(origin.X - frame.Left, origin.Y - frame.Top, item.Bounds.Width - origin.X - parent.Bounds.Width - frame.Right, item.Bounds.Height - origin.Y - parent.Bounds.Height - frame.Bottom);

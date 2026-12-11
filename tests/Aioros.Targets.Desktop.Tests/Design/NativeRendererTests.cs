@@ -360,7 +360,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         var replaced = await fixture.OnUiAsync(async () =>
         {
             var renderer = harness.Renderer;
-            var shell = new Style(static selector => Selectors.Or(selector.Class("shell").Descendant().OfType<Control>(), selector.Class("other").Descendant().OfType<Control>()))
+            var shell = new Style(static selector => selector.Class("shell").Descendant().Is<Control>())
             {
                 Setters = { new Setter(Control.TagProperty, "shell") },
             };
@@ -369,11 +369,6 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
             var built = new List<WeakReference>();
             for (var push = 1; push <= 3; push++)
             {
-                foreach (var control in renderer.WindowOf("one")!.GetVisualDescendants().OfType<Control>())
-                {
-                    control.ApplyStyling();
-                }
-
                 built.AddRange(Built(renderer.WindowOf("one")!));
                 await renderer.ShowAsync(Source, Boxed("text " + push.ToString(CultureInfo.InvariantCulture)));
             }

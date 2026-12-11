@@ -97,12 +97,12 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Image` | Media | `<img>` with a PNG data URI, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`, filling its box when stretched over it | done | MEDIA-06, MEDIA-09, MEDIA-23 |
 | `Avalonia.Controls.PathIcon` | Media | Inline `<svg>` filled with `currentColor` | done | MEDIA-03 |
 | `Avalonia.Controls.Shapes.Arc` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
-| `Avalonia.Controls.Shapes.Ellipse` | Media | A CSS box with `border-radius:50%`; an SVG `<ellipse>` inside a `Canvas` or with a size and a gradient | done | MEDIA-04, MEDIA-12, MEDIA-17, MEDIA-20 |
+| `Avalonia.Controls.Shapes.Ellipse` | Media | A CSS box with `border-radius:50%`, a bound fill its inline background; an SVG `<ellipse>` inside a `Canvas` or with a size and a gradient | done | MEDIA-04, MEDIA-12, MEDIA-17, MEDIA-20, ENGINE-507 |
 | `Avalonia.Controls.Shapes.Line` | Media | Inline `<svg>` path of its geometry with Avalonia's pen; SVG inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-13 |
 | `Avalonia.Controls.Shapes.Path` | Media | Inline `<svg>` path from the Skia geometry, view box from `Stretch`, gradient paints; its rendered geometry inside a `Canvas` | done | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18 |
 | `Avalonia.Controls.Shapes.Polygon` | Media | Inline `<svg>` path of its geometry; a `<polygon>` inside a `Canvas` | done | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Shapes.Polyline` | Media | Inline `<svg>` path of its geometry; a `<polyline>` inside a `Canvas`, bound points followed | done | MEDIA-05, MEDIA-13, MEDIA-19 |
-| `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52 |
+| `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52, ENGINE-507 |
 | `Avalonia.Controls.Shapes.Sector` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Viewbox` | Media | `<svg>` view box scaling its child in a `<foreignObject>` | done | MEDIA-07, MEDIA-18 |
 | `Avalonia.Controls.Border` | Layout | Flex and CSS grid, borders (gradient backgrounds and border brushes placed as Avalonia places them), scrolling | done | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-50, LAYOUT-51, LAYOUT-52, LAYOUT-58 |

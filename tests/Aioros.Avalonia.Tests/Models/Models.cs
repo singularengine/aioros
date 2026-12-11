@@ -29,6 +29,19 @@ public sealed class Swatch
     public bool OnUiThread { get; }
 }
 
+public sealed record LegendRow(string Color, string Label);
+
+public sealed class Legend(string color, params LegendRow[] rows)
+{
+    public static Legend Warm { get; } = new("#e5484d", new LegendRow("#e5484d", "Red"), new LegendRow("#f76b15", "Orange"));
+
+    public static Legend Cool { get; } = new("#0090ff", new LegendRow("#0090ff", "Blue"), new LegendRow("#30a46c", "Green"), new LegendRow("#8e4ec6", "Purple"));
+
+    public string Color => color;
+
+    public ImmutableArray<LegendRow> Rows => [.. rows];
+}
+
 public sealed class Painted(global::Avalonia.Media.IBrush fill)
 {
     public global::Avalonia.Media.IBrush Fill { get; } = fill;

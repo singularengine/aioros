@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A bound `Fill` on an `Ellipse` or a `Rectangle` drawn as a CSS box is written as the box's inline background, as a bound `Border.Background` is, so the page stays reusable instead of failing with AIOROS010; a bound fill on a shape drawn as SVG (in a `Canvas`, or sized with a gradient or dashes) still refuses the plan, and its message now names the form that is followed (ENGINE-507, [#117](https://github.com/singularengine/aioros/issues/117)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

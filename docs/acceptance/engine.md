@@ -1900,6 +1900,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is planned and rendered, also after the plans file, for other texts and for a null text, with the text null or set when the page is compiled
 - **Then** the plan is reusable and each render writes Avalonia's, with no `PlanMissException`: the content, a property it inherits from Avalonia, is a slot of its binding as its own `Title` shown the same way is (ENGINE-218), kept because a second trace with another value set above its binding records the same plan; the presenter that shows it is written for a text and for a null, the case the compiled model does not hold traced with a value set above the binding, so a text null when the page is compiled is written, and a null writes no text, as Avalonia builds no text block for it.
 
+### ENGINE-489: A dialog header's bound description keeps its label id in the plan
+
+- **Given** a library's dialog marked for the browser whose surface shows a library header (`Heading`, shaped as Aioros.Cosmo's `c:DialogHeader`: a semibold title presenter and a description presenter bound to `Description`, visible through `{TemplateBinding Description, Converter={x:Static ObjectConverters.IsNotNull}}`), its `Title` and `Description` bound to the model's texts
+- **When** the page is compiled with the dialog open and the description set, or null, and rendered, also after the plans file, for other descriptions and for a null one
+- **Then** the plan is reusable and each render writes Avalonia's: the dialog is `aria-labelledby` its title and `aria-describedby` its description, whose text carries `id="dlg1-description"` though the header's presenters were rebuilt to trace other values (ENGINE-444), since a text a presenter builds is named by its presenter; a null description writes neither the description nor `aria-describedby`, which the plan writes while the description is set.
+
 ## Design reload
 
 ### ENGINE-447: A reload that does not load names its line and column

@@ -42,6 +42,19 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-489")]
+    public async Task ADialogHeadersBoundDescriptionKeepsItsLabelIdAsync()
+    {
+        var body = Themed("""<m:PromptHost Height="400" /><m:MarkedModal IsOpen="{Binding Open, Mode=OneWay}"><StackPanel><m:Heading Title="{Binding Title}" Description="{Binding Description}" /></StackPanel></m:MarkedModal>""");
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("item.log", "GET /items/1/log", Open: true), new Bulletin("other.log", "GET /items/2/log", Open: true), new Bulletin("empty.log", Open: true));
+        var nullAtCompile = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("empty.log", Open: true), new Bulletin("item.log", "GET /items/1/log", Open: true));
+
+        Assert.Matches("aria-describedby=\"dlg1-description\".*<div id=\"dlg1-description\"[^>]*>GET /items/2/log</div>", EngineFixture.Body(planned, new Bulletin("other.log", "GET /items/2/log", Open: true)));
+        Assert.DoesNotContain("dlg1-description", EngineFixture.Body(nullAtCompile, new Bulletin("empty.log", Open: true)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-219")]
     public async Task LibraryPropertiesInListItemsAreSlotsAsync()
     {

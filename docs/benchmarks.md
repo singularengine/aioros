@@ -113,6 +113,20 @@ Since the plan holds the app's converters until the engine has started, the engi
 | Memory after load | 142 MB | 145 MB | 77 MB |
 | First save | 57 ms | 42 ms | 32 ms |
 
+## Engine posts
+
+A post the precompiled plan cannot answer runs on the Avalonia engine: the page is mounted in a headless window and settled, written once to find the fields the post names, bound, its command run, and written again for the answer unless the plan writes it. `bench/engineposts.sh` publishes the Gallery with a phase timer, precompiles it, and posts every form variant of its pages three times.
+
+Measured on 2026-12-11 at `6c6fe7e`, 114 engine posts (`/controls/navigation` has no plan, 60; `/controls/items` posts undescribed fields, 36; `/controls/buttons` runs an unproven command and the plan writes the answer, 18). Medians in milliseconds:
+
+| Mount | Settle | Fields write | Bind and command | Answer write | Total |
+| --- | --- | --- | --- | --- | --- |
+| 2.3 | 8.5 | 19.9 | 1.4 | 13.7 | 53.1 |
+
+Every post wrote the page once to find its fields; none took the second or third write. A sampled profile of the fields write (`dotnet-trace`, `engine-posts/samples.py`) puts 53% of it in Avalonia applying control templates, 15% in other Avalonia property and class changes, 10% in layout and 6% in styling, all of it the writer opening and tracing controls (flyouts, menus, item containers, overlays, states) to see what they show. The HTML and CSS the write emits are 15%; building the style sheet and the plan measured 0.0 ms. A fields-only pass that skips emission would therefore save about a sixth of the write; skipping the write saves it all.
+
+A page kept mounted after its post (`KEEP=1`, `HEAP=1`) holds 6.6 MiB of managed heap on these pages (38 pages, 250 MiB): property values, bindings and dynamic resources 28%, the composition tree Avalonia's renderer built when the window was shown 23%, controls and their trees 16%, event handlers and weak references 14%, collections and strings 8%, styling 6%, text 3%.
+
 ## Running it
 
 The benchmarks run on Linux and need the toolchains of the stacks they compare.
@@ -124,6 +138,7 @@ RUNS=5 bench/app.sh                # 5 interleaved runs, for publishing
 bench/startup.sh                   # JIT, ReadyToRun and Native AOT
 bench/regression.sh main           # your branch against main
 bench/offplan/compare.sh v0.1.0-preview.11 HEAD   # posts on and off the plan
+bench/engineposts.sh <label>       # a post off the plan, phase by phase, about 6 minutes
 ```
 
 Results are written to `bench/results/`, and the off-plan crawl's to `artifacts/offplan/`.

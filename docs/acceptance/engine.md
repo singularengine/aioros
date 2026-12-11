@@ -538,6 +538,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is planned
 - **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
 
+### ENGINE-468: The engine keeps read-only and disabled inputs as they are
+
+- **Given** a page with a two-way bound read-only text box, a disabled text box, a read-only masked text box and a read-only number box
+- **When** a forged post carries a value for each
+- **Then** the engine binds none of them and the model keeps every value, as the browser never sends an edit for an input it cannot change and the desktop control takes none.
+
 ## Element binding
 
 ### ENGINE-96: Unbound element properties are written as rendered

@@ -17,6 +17,9 @@ public sealed partial class Order : ObservableObject
     [ObservableProperty]
     public partial string? Fruit { get; set; } = "Apple";
 
+    [ObservableProperty]
+    public partial bool Locked { get; set; } = true;
+
     public ImmutableArray<string> Fruits { get; } = ["Apple", "Banana"];
 }
 

@@ -418,6 +418,10 @@ internal static class FormBinder
         return (PostStatus.Rendered, running);
     }
 
+    /// <summary>Whether a text, auto-complete or number box takes no input, disabled or read-only, so a post keeps its value whatever it carries (ENGINE-468).</summary>
+    private static bool Locked(Control control) =>
+        control is TextBox or AutoCompleteBox or NumericUpDown && (!control.IsEffectivelyEnabled || control is TextBox { IsReadOnly: true } or NumericUpDown { IsReadOnly: true });
+
     private static async Task BindAsync(Window window, FormFields fields, ViewTarget target, PostedForm posted, Func<Control, bool> binds)
     {
         var changed = posted.Values.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
@@ -425,7 +429,7 @@ internal static class FormBinder
         var bound = new HashSet<(Control, string)>();
         foreach (var index in order)
         {
-            if (fields.IsButton(index) || fields.IsInert(index) || fields.Target(index) != target || !binds(fields[index]) || (changed is not null && fields.Slot(index) is { Composite: true } && changed != fields.Token(index))
+            if (fields.IsButton(index) || fields.IsInert(index) || Locked(fields[index]) || fields.Target(index) != target || !binds(fields[index]) || (changed is not null && fields.Slot(index) is { Composite: true } && changed != fields.Token(index))
                 || !bound.Add((fields[index], fields.Token(index))))
             {
                 continue;

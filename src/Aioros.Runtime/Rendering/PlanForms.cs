@@ -674,6 +674,9 @@ public static class PlanForms
     /// </summary>
     public const string KeptKind = "kept";
 
+    /// <summary>The kind of a field whose control takes no input, disabled or read-only: the plan keeps it whatever a post carries (SSR-473).</summary>
+    public const string LockedKind = "locked";
+
     /// <summary>Whether the post carries a kept field's value, which only the engine shows.</summary>
     private static bool Shows(FieldLog fields, ImmutableDictionary<string, string> form) =>
         fields.Fields.Any(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field)));

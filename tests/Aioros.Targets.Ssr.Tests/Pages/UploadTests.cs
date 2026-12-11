@@ -91,7 +91,7 @@ public sealed class UploadTests
         Assert.Equal(StatusCodes.Status200OK, form.Response.StatusCode);
     }
 
-    private static DefaultHttpContext Multipart(params (string Name, string? File, string Content)[] parts)
+    internal static DefaultHttpContext Multipart(params (string Name, string? File, string Content)[] parts)
     {
         using var content = new MultipartFormDataContent("aioros-boundary");
         foreach (var (name, file, text) in parts)

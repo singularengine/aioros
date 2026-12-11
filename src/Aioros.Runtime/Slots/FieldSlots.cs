@@ -27,9 +27,19 @@ internal static class FieldSlots
             return slots.Paths.Fallback?.Binding(field, slots.Paths);
         }
 
+        if (field.Kind == PlanForms.LockedKind)
+        {
+            return static (_, _) => { };
+        }
+
         if (field.Path is not { } path || field.Kind is "command" or "drop")
         {
             return null;
+        }
+
+        if (field.Kind is "text" or "number" or "masked" && field.Argument is { } locked)
+        {
+            return Unless(Binding(field with { Argument = null }, slots), slots.Paths.Getter(locked));
         }
 
         var paths = slots.Paths;
@@ -55,6 +65,15 @@ internal static class FieldSlots
             _ => paths.Fallback?.Binding(field, paths),
         };
     }
+
+    /// <summary>A box's binding that binds nothing while its read-only flag, bound to the model, holds (SSR-473).</summary>
+    private static FieldBinding? Unless(FieldBinding? binding, ValueGetter readOnly) => binding is null ? null : (scope, value) =>
+    {
+        if (readOnly(scope) is not true)
+        {
+            binding(scope, value);
+        }
+    };
 
     /// <summary>
     /// A masked text box's posted text, formatted as Avalonia's <c>MaskedTextBox</c> coerces its text: its mask provider

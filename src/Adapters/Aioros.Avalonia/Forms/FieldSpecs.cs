@@ -113,7 +113,34 @@ internal static class FieldSpecs
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleSplitButton toggle, string enabled) =>
         toggle.Command is null && Written(plan, toggle, ToggleSplitButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
 
-    private static SlotSpec? TextField(PlanRecorder plan, Control control) => control switch
+    /// <summary>
+    /// A text, masked, auto-complete or number box's field. A disabled box, or one written read-only, is locked: the plan
+    /// keeps it whatever a post carries; a box whose read-only flag is bound to the model names the flag's path, which
+    /// locks it while it holds. A box the post writes back whose enabled or read-only state follows another input is left
+    /// to the engine, which locks it as the post leaves it (SSR-473).
+    /// </summary>
+    private static SlotSpec? TextField(PlanRecorder plan, Control control)
+    {
+        var readOnly = control is NumericUpDown ? NumericUpDown.IsReadOnlyProperty : control is TextBox ? TextBox.IsReadOnlyProperty : null;
+        var flag = readOnly is null ? null : plan.BoundPath(control, readOnly);
+        var value = TextValue(plan, control);
+        if (value is { Path: not null } && (Follows(control) || (readOnly is not null && flag is null && LocalBindings.Of(control, readOnly) is not null)))
+        {
+            return null;
+        }
+
+        if (!control.IsEffectivelyEnabled || (readOnly is not null && flag is null && control.GetValue(readOnly)))
+        {
+            return new SlotSpec(PlanForms.LockedKind);
+        }
+
+        return flag is not null && value is { Path: not null } ? value with { Argument = flag } : value;
+    }
+
+    private static bool Follows(Control control) =>
+        global::Avalonia.VisualTree.VisualExtensions.GetSelfAndVisualAncestors(control).Any(static element => LocalBindings.Of(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not null);
+
+    private static SlotSpec? TextValue(PlanRecorder plan, Control control) => control switch
     {
         MaskedTextBox masked => Masked(plan, masked),
         TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),

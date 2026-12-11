@@ -58,6 +58,9 @@ public static class PlanMisses
     /// <summary>A post changing a field whose plan answers otherwise than the engine.</summary>
     public const string LeftToEngine = "left-to-engine";
 
+    /// <summary>A post pressing a button the plan wrote without a command it can run (a menu item's, a flyout's).</summary>
+    public const string UndescribedButton = "undescribed-button";
+
     /// <summary>A post on a page whose local inputs the verification has not proved.</summary>
     public const string UnprovenLocals = "unproven-locals";
 

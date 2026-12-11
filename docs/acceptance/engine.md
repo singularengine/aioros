@@ -685,6 +685,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the engine answers a post of the check box
 - **Then** the answer writes the grid with its rows and opens no prompt: a prompt is a control the post added to a panel of the page the app wrote, not to a panel a template built (the grid's `DataGridRowsPresenter`, whose rows appeared as two open `<dialog class="prompt">` after every post of Gallery's `/controls/items`)
 
+### ENGINE-486: A menu item's command is the plan's, and an item without one is named
+
+- **Given** a menu item with a command and a text parameter (`Open`, `notes`), and one whose parameter the plans file cannot hold (an `x:Int32`)
+- **When** the page is planned, and a post presses each
+- **Then** the menu item's press is described as a button's (`command` over its command and parameter), so the plan runs it (`Rendered`, the model's `Opened` is `notes`) and refuses nothing; the other item's press is refused with its name, `a button it holds no command of: <its value>`, which `PostAnswers` records as `undescribed-button` (SSR-480) instead of the unnamed `declined`
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

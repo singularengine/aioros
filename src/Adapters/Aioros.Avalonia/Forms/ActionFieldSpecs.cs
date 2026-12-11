@@ -13,20 +13,29 @@ namespace Aioros.Avalonia.Forms;
 /// <summary>The fields of what a post runs rather than binds: a button's command and its parameter, and a drop target's command and keys.</summary>
 internal static class ActionFieldSpecs
 {
-    public static SlotSpec? Command(PlanRecorder plan, Button button)
+    public static SlotSpec? Command(PlanRecorder plan, Button button) =>
+        Command(plan, button, (Button.CommandProperty, Button.CommandParameterProperty), button.Command, button.CommandParameter);
+
+    /// <summary>A menu item's command, as a button's (<see cref="Command(PlanRecorder, Button)"/>); nothing for an item without one, whose press the engine answers.</summary>
+    public static SlotSpec? Command(PlanRecorder plan, MenuItem item) =>
+        item.Command is null && !LocalBindings.HasBinding(item, MenuItem.CommandProperty)
+            ? null
+            : Command(plan, item, (MenuItem.CommandProperty, MenuItem.CommandParameterProperty), item.Command, item.CommandParameter);
+
+    private static SlotSpec? Command(PlanRecorder plan, Control control, (AvaloniaProperty Command, AvaloniaProperty Parameter) properties, object? set, object? parameter)
     {
-        var command = CommandPaths.Of(plan, button, Button.CommandProperty);
-        if (command is null && (button.Command is not null || LocalBindings.HasBinding(button, Button.CommandProperty)))
+        var command = CommandPaths.Of(plan, control, properties.Command);
+        if (command is null && (set is not null || LocalBindings.HasBinding(control, properties.Command)))
         {
             return null;
         }
 
-        if (plan.PathOf(button, Button.CommandParameterProperty) is { } parameter)
+        if (plan.PathOf(control, properties.Parameter) is { } path)
         {
-            return new SlotSpec("command", command, parameter);
+            return new SlotSpec("command", command, path);
         }
 
-        return button.CommandParameter switch
+        return parameter switch
         {
             null => new SlotSpec("command", command),
             string text => new SlotSpec("command", command) { Values = [text] },
@@ -36,7 +45,7 @@ internal static class ActionFieldSpecs
 
     /// <summary>
     /// A check box menu item with no command and its checked state bound to write back: its press flips that value, as
-    /// the item's click flips it (NAVIGATION-108); nothing for any other menu item, whose press the engine answers.
+    /// the item's click flips it (NAVIGATION-108); nothing for any other menu item (one with a command is described as a button's, ENGINE-486).
     /// </summary>
     public static SlotSpec? Flip(PlanRecorder plan, Control control) =>
         control is MenuItem { ToggleType: MenuItemToggleType.CheckBox, Command: null } item && !LocalBindings.HasBinding(item, MenuItem.CommandProperty)

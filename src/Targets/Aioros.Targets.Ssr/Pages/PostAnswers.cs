@@ -247,6 +247,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
                 var refusal when refusal.StartsWith("travelling", StringComparison.Ordinal) => (PlanMisses.UnrestoredState, refusal),
                 var refusal when refusal.StartsWith("fields it holds", StringComparison.Ordinal) => (PlanMisses.UndescribedField, refusal),
                 var refusal when refusal.StartsWith("fields it cannot", StringComparison.Ordinal) => (PlanMisses.UnboundField, refusal),
+                var refusal when refusal.StartsWith("a button it holds", StringComparison.Ordinal) => (PlanMisses.UndescribedButton, refusal),
                 var refusal => (PlanMisses.EngineShownField, refusal),
             };
         }

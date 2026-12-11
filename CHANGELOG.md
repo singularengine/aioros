@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
+- A menu item's command is described as a button's, so the plan runs its posts; a post pressing a button the plan holds no command of is recorded as `undescribed-button`, naming the button, instead of `declined` (ENGINE-486).
 - An answer the engine writes after a post no longer shows rows a control's template realized meanwhile (a `DataGrid`'s) as open prompts: a prompt is a control the post added to a panel the app wrote (ENGINE-485).
 - A selected tab's line is placed as Avalonia lays the tab out (inset by its padding) also when the page is compiled before its tabs are arranged, so the plan and the engine's render after a post write the same tab (ENGINE-484).
 - A multiple-selection `ListBox` none of whose selection properties is bound is planned over the page's own state (a `choice-indexes` field, outside the guarantee, proved per page), so its posts are answered by the plan instead of the engine (ENGINE-482).

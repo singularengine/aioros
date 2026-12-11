@@ -135,7 +135,7 @@ Each control's state on the web is tracked in [docs/controls.md](docs/controls.m
 
 What is guaranteed on the web is the framework's base controls, Aioros.Cosmo and Aioros.Pictor. Third-party themes and control libraries work on a best-effort basis. See the [roadmap](docs/roadmap.md).
 
-Kensho, an app of about 60,000 lines built on 0.1.0-preview.7, uses the server, in-process and client roles, server functions, live updates, Aioros.Cosmo and Aioros.Pictor. Building it found a single framework bug, which was fixed in 0.1.0-preview.8.
+A real app of about 60,000 lines, built on 0.1.0-preview.7 with the server, in-process and client roles, server functions, live updates, Aioros.Cosmo and Aioros.Pictor, found a single framework bug, which was fixed in 0.1.0-preview.8.
 
 ## Samples
 

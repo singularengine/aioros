@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A check box holding a tab control renders the same from the plan as from Avalonia after a post: the selected tab's line is placed as Avalonia lays the tab out since ENGINE-484, and ENGINE-324 now walks that page ([#101](https://github.com/singularengine/aioros/issues/101)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

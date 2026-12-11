@@ -196,6 +196,25 @@ public sealed class PlanReachTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-484")]
+    public async Task ATabsSelectionLineIsPlacedAsAvaloniaLaysTheTabOutAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(
+            """
+            <StackPanel>
+              <ListBox SelectionMode="Multiple"><ListBoxItem IsSelected="True">Read</ListBoxItem><ListBoxItem>Write</ListBoxItem></ListBox>
+              <TabControl SelectedIndex="{Binding Tab}">
+                <TabItem Header="Mail"><TextBlock Text="Inbox" /></TabItem>
+                <TabItem Header="Files"><TextBlock Text="Documents" /></TabItem>
+              </TabControl>
+            </StackPanel>
+            """,
+            new Tabs());
+
+        Assert.Matches("\\.tb[0-9a-f]+::after\\{content:\"\";position:absolute;display:none;left:12px;right:12px;bottom:2px;", page.Css);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-178")]
     public async Task TemplatesReadingTheirOwnConstantsAreWrittenAsRenderedAsync()
     {

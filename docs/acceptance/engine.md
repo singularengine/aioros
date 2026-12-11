@@ -673,6 +673,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
 - **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
 
+### ENGINE-484: A tab's selection line is placed as Avalonia lays the tab out
+
+- **Given** a Fluent `TabControl` whose tabs the page's writer reaches before Avalonia has arranged them (a page compiled in a window not yet shown, whose layout pass skips it)
+- **When** the page is planned
+- **Then** the selected tab's line (`PART_SelectedPipe`) is written inset by the tab's padding as Avalonia lays it out (`left:12px;right:12px;bottom:2px;height:2px`), the tab measured and arranged at its own size first when it is not, not at the tab's edges (`left:0px;right:0px`) as an unarranged tab reads; the engine's render after a post, whose tabs are laid out, then writes the same class, so Gallery's `/controls/items` verification agrees
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

@@ -1,6 +1,6 @@
 # Controls
 
-Every public control type in Avalonia 12.1.3 (`Avalonia.Controls`), how Aioros writes it on the web, and the acceptance criteria that verify it. `tests/Aioros.ArchitectureTests` checks that every type is listed and that every criterion named here exists; a control is done when its criteria pass and its Control Gallery page matches Avalonia in the compatibility bench.
+Every public control type in Avalonia 12.2.1 (`Avalonia.Controls`), how Aioros writes it on the web, and the acceptance criteria that verify it. `tests/Aioros.ArchitectureTests` checks that every type is listed and that every criterion named here exists; a control is done when its criteria pass and its Control Gallery page matches Avalonia in the compatibility bench.
 
 Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fails the build, so a control added to Avalonia must arrive with its criteria or its reason.
 
@@ -8,8 +8,10 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | --- | --- | --- | --- | --- |
 | `Avalonia.Controls.AutoCompleteBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-14, TEXT-15, TEXT-32 |
 | `Avalonia.Controls.ColorPicker` | Text | `<input type=color>` (`#rrggbb`, the alpha kept on post), sized as its button; two-way bound on post (from `Avalonia.Controls.ColorPicker`) | done | TEXT-18 |
+| `Avalonia.Controls.FlexPanel` | Layout | A CSS flexbox: direction, wrapping, alignments, gaps, and each child's order, grow, shrink, basis and own alignment | done | LAYOUT-103 |
+| `Avalonia.Controls.InputPaneAwareDecorator` | Layout | Its child, as a `Decorator`; a page has no input pane | done | LAYOUT-06 |
 | `Avalonia.Controls.Label` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-07, TEXT-28, TEXT-33 |
-| `Avalonia.Controls.MaskedTextBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-10, TEXT-11 |
+| `Avalonia.Controls.MaskedTextBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-10, TEXT-11, TEXT-60 |
 | `Avalonia.Controls.NumericUpDown` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-12, TEXT-13 |
 | `Avalonia.Controls.Primitives.AccessText` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-06 |
 | `Avalonia.Controls.SelectableTextBlock` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-05 |

@@ -19,7 +19,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Levels());
 
-        var html = EngineFixture.Body(page, new Levels { Volume = 75 });
+        var html = ControlHarness.OrdinalBody(page, new Levels { Volume = 75 });
         Assert.Null(page.Failure);
         Assert.Matches("<input type=\"range\" name=\"f0\"(?: data-aioros-local=\"\")? min=\"0\" max=\"100\" step=\"any\" value=\"75\" class=\"[^\"]+\" style=\"--v:75\">", html);
         Assert.Matches("<input type=\"range\" name=\"f1\"(?: data-aioros-local=\"\")? min=\"-5\" max=\"5\" step=\"0.5\" value=\"2.5\" class=\"[^\"]+\" style=\"--v:2.5\" disabled>", html);
@@ -32,10 +32,10 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var levels = new Levels();
         const string Body = """<Slider Minimum="0" Maximum="100" Value="{Binding Volume}" />""";
 
-        await fixture.PostAsync(Body, levels, ("f0", "62.5"));
+        await fixture.PostInOrderAsync(Body, levels, ("f0", "62.5"));
         var posted = levels.Volume;
-        await fixture.PostAsync(Body, levels, ("f0", "loud"));
-        await fixture.PostAsync(Body, levels);
+        await fixture.PostInOrderAsync(Body, levels, ("f0", "loud"));
+        await fixture.PostInOrderAsync(Body, levels);
 
         Assert.Equal(62.5, posted);
         Assert.Equal(62.5, levels.Volume);
@@ -136,8 +136,8 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             new Schedule());
 
         Assert.Null(page.Failure);
-        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\">$", EngineFixture.Body(page, new Schedule()));
-        Assert.Contains("value=\"\"", EngineFixture.Body(page, new Schedule { Day = null }), StringComparison.Ordinal);
+        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
+        Assert.Contains("value=\"\"", ControlHarness.OrdinalBody(page, new Schedule { Day = null }), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -147,12 +147,12 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var schedule = new Schedule();
         const string Body = """<CalendarDatePicker SelectedDate="{Binding Day}" />""";
 
-        await fixture.PostAsync(Body, schedule, ("f0", "2024-05-02"));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "2024-05-02"));
         var posted = schedule.Day;
-        await fixture.PostAsync(Body, schedule, ("f0", "soon"));
-        await fixture.PostAsync(Body, schedule);
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "soon"));
+        await fixture.PostInOrderAsync(Body, schedule);
         var kept = schedule.Day;
-        await fixture.PostAsync(Body, schedule, ("f0", string.Empty));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", string.Empty));
 
         Assert.Equal(new DateTime(2024, 5, 2, 0, 0, 0, DateTimeKind.Unspecified), posted);
         Assert.Equal(new DateTime(2024, 5, 2, 0, 0, 0, DateTimeKind.Unspecified), kept);
@@ -168,7 +168,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             new Schedule());
 
         Assert.Null(page.Failure);
-        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2000-01-01\" max=\"2030-12-31\" class=\"[^\"]+\">$", EngineFixture.Body(page, new Schedule()));
+        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2000-01-01\" max=\"2030-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
     }
 
     [Fact]
@@ -178,12 +178,12 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var schedule = new Schedule();
         const string Body = """<DatePicker SelectedDate="{Binding Start}" />""";
 
-        await fixture.PostAsync(Body, schedule, ("f0", "2024-05-02"));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "2024-05-02"));
         var posted = schedule.Start;
-        await fixture.PostAsync(Body, schedule, ("f0", "soon"));
-        await fixture.PostAsync(Body, schedule);
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "soon"));
+        await fixture.PostInOrderAsync(Body, schedule);
         var kept = schedule.Start;
-        await fixture.PostAsync(Body, schedule, ("f0", string.Empty));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", string.Empty));
 
         Assert.Equal(new DateTimeOffset(2024, 5, 2, 0, 0, 0, TimeSpan.FromHours(2)), posted);
         Assert.Equal(TimeSpan.FromHours(2), posted!.Value.Offset);
@@ -202,7 +202,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Schedule());
 
-        var html = EngineFixture.Body(page, new Schedule { At = new TimeSpan(9, 30, 0) });
+        var html = ControlHarness.OrdinalBody(page, new Schedule { At = new TimeSpan(9, 30, 0) });
         Assert.Null(page.Failure);
         Assert.Matches("<input type=\"time\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"09:30\" step=\"900\" class=\"[^\"]+\">", html);
         Assert.Matches("<input type=\"time\" name=\"f1\"(?: data-aioros-local=\"\")? value=\"08:05:30\" step=\"5\" class=\"[^\"]+\">", html);
@@ -215,14 +215,14 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var schedule = new Schedule();
         const string Body = """<TimePicker SelectedTime="{Binding At}" />""";
 
-        await fixture.PostAsync(Body, schedule, ("f0", "08:30"));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "08:30"));
         var minutes = schedule.At;
-        await fixture.PostAsync(Body, schedule, ("f0", "08:30:15"));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "08:30:15"));
         var seconds = schedule.At;
-        await fixture.PostAsync(Body, schedule, ("f0", "late"));
-        await fixture.PostAsync(Body, schedule);
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", "late"));
+        await fixture.PostInOrderAsync(Body, schedule);
         var kept = schedule.At;
-        await fixture.PostAsync(Body, schedule, ("f0", string.Empty));
+        await fixture.PostInOrderAsync(Body, schedule, ("f0", string.Empty));
 
         Assert.Equal(new TimeSpan(8, 30, 0), minutes);
         Assert.Equal(new TimeSpan(8, 30, 15), seconds);
@@ -344,7 +344,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         Assert.Null(page.Failure);
         Assert.Matches("<div data-aioros-range class=\"[^\"]+\"><input type=\"range\" name=\"f0\"[^>]*value=\"200\"[^>]*><input type=\"range\" name=\"f1\"[^>]*value=\"800\"[^>]*><input type=\"hidden\" name=\"_range\" value=\"f0 f1\"></div>", html);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "data-aioros-range"));
@@ -366,9 +366,9 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var ordered = new Span();
         var unmarked = new Span();
 
-        await fixture.PostAsync(Body, crossed, [.. PlanForms.Ranges(Form(("f0", "900"), ("f1", "300"), ("_range", "f0 f1"))).Select(pair => (pair.Key, pair.Value))]);
-        await fixture.PostAsync(Body, ordered, [.. PlanForms.Ranges(Form(("f0", "300"), ("f1", "900"), ("_range", "f0 f1"))).Select(pair => (pair.Key, pair.Value))]);
-        await fixture.PostAsync(Body, unmarked, [.. PlanForms.Ranges(Form(("f0", "900"), ("f1", "300"))).Select(pair => (pair.Key, pair.Value))]);
+        await fixture.PostInOrderAsync(Body, crossed, [.. PlanForms.Ranges(Form(("f0", "900"), ("f1", "300"), ("_range", "f0 f1"))).Select(pair => (pair.Key, pair.Value))]);
+        await fixture.PostInOrderAsync(Body, ordered, [.. PlanForms.Ranges(Form(("f0", "300"), ("f1", "900"), ("_range", "f0 f1"))).Select(pair => (pair.Key, pair.Value))]);
+        await fixture.PostInOrderAsync(Body, unmarked, [.. PlanForms.Ranges(Form(("f0", "900"), ("f1", "300"))).Select(pair => (pair.Key, pair.Value))]);
 
         Assert.Equal((300.0, 900.0), (crossed.Low, crossed.High));
         Assert.Equal((300.0, 900.0), (ordered.Low, ordered.High));
@@ -414,7 +414,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body);
         var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 300, 40));
         var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 40))).Png);
-        string At(SkiaSharp.SKBitmap bitmap, int x) => bitmap.GetPixel(x, 20) is var pixel && pixel.Red > 200 && pixel.Green > 200 && pixel.Blue > 200 ? "clear" : pixel.Red > 200 && pixel.Green < 80 ? "band" : pixel.ToString();
+        static string At(SkiaSharp.SKBitmap bitmap, int x) => bitmap.GetPixel(x, 20) is var pixel && pixel.Red > 200 && pixel.Green > 200 && pixel.Blue > 200 ? "clear" : pixel.Red > 200 && pixel.Green < 80 ? "band" : pixel.ToString();
 
         Assert.True(page.Css.Contains("linear-gradient(90deg,var(--f) 0 var(--p),var(--r) 0 calc(100% - 3px),transparent 0)", StringComparison.Ordinal), page.Css[page.Css.IndexOf("slider-runnable-track", StringComparison.Ordinal)..][..300]);
         Assert.Equal(("band", "clear", "clear"), (At(desktop, 290), At(desktop, 298), At(desktop, 299)));

@@ -329,7 +329,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
     private static PageDefinition[] Pages(Counts counts)
     {
-        PageDefinition Page(string route, string source, LoaderDefinition? loader) =>
+        static PageDefinition Page(string route, string source, LoaderDefinition? loader) =>
             new(route, source, static _ => null, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)]) { Loader = loader, DataContract = Contract };
         return
         [

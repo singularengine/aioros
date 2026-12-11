@@ -107,8 +107,8 @@ public sealed class ModalTests(EngineFixture fixture)
         var writes = 0;
         watched.PropertyChanged += (_, change) => writes += change.PropertyName == nameof(Editing.Open) ? 1 : 0;
         var page = await fixture.PlansLikeAvaloniaAsync(Page, watched, new Editing { Open = true });
-        var closed = EngineFixture.Body(page, new Editing());
-        var open = EngineFixture.Body(page, new Editing { Open = true });
+        var closed = ControlHarness.OrdinalBody(page, new Editing());
+        var open = ControlHarness.OrdinalBody(page, new Editing { Open = true });
         var dialog = Regex.Match(closed, "<dialog [^>]*>").Value;
         var unmarked = EngineFixture.Body(await fixture.CompileAsync(Page.Replace("m:MarkedModal x:Name=\"edit\"", "m:Modal", StringComparison.Ordinal).Replace(" a:Web.Opens=\"{Binding #edit}\"", string.Empty, StringComparison.Ordinal), new Opening()), new Opening());
 
@@ -134,28 +134,30 @@ public sealed class ModalTests(EngineFixture fixture)
     [Trait("AC", "OVERLAY-11")]
     public async Task APostFromAnOpenDialogFindsItsButtonsAsync()
     {
-        var closed = EngineFixture.Body(await fixture.CompileAsync(Page, new Editing()), new Editing());
+        var raw = EngineFixture.Body(await fixture.CompileAsync(Page, new Editing()), new Editing());
+        var closed = Names.Ordinal(raw);
         var save = Regex.Match(closed, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(<[^>]+>)*Save<").Groups[1].Value;
         var show = Regex.Match(closed, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(<[^>]+>)*Show<").Groups[1].Value;
         var browser = new Editing();
-        var saved = await fixture.PostAsync(Page, browser, ("_m0", "True"), ("f0", "on"), ("f1", "Grace"), ("_btn", save));
+        var saved = await fixture.PostShownAsync(Page, browser, raw, ("_m0", "True"), ("f0", "on"), ("f1", "Grace"), ("_btn", save));
         var commanded = new Editing();
-        var shown = await fixture.PostAsync(Page, commanded, ("_m0", "False"), ("_btn", show));
-        var shownHtml = EngineFixture.Body(shown.Page!, commanded);
+        var shown = await fixture.PostShownAsync(Page, commanded, raw, ("_m0", "False"), ("_btn", show));
+        var shownRaw = EngineFixture.Body(shown.Page!, commanded);
+        var shownHtml = Names.Ordinal(shownRaw);
         var replay = System.Net.WebUtility.HtmlDecode(Regex.Match(shownHtml, "name=\"_prompt\" value=\"([^\"]*)\"").Groups[1].Value);
         var after = new Editing();
-        var again = await fixture.PostAsync(Page, after, ("_prompt", replay), ("_m0", "True"), ("f0", "on"), ("_btn", save));
+        var again = await fixture.PostShownAsync(Page, after, shownRaw, ("_prompt", replay), ("_m0", "True"), ("f0", "on"), ("_btn", save));
         var stale = new Editing();
-        var refused = await fixture.PostAsync(Page, stale, ("_m0", "Sideways"), ("_btn", save));
+        var refused = await fixture.PostShownAsync(Page, stale, raw, ("_m0", "Sideways"), ("_btn", save));
         var changed = new Editing();
-        await fixture.PostAsync(Page, changed, ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
+        await fixture.PostShownAsync(Page, changed, raw, ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
         var layered = Page.Replace("<m:MarkedModal x:Name=\"edit\"", "<m:MarkedModal x:Name=\"edit\" InOverlay=\"True\"", StringComparison.Ordinal);
         var opening = new Editing();
-        var opened = await fixture.PostAsync(layered, opening, ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
+        var opened = await fixture.PostShownAsync(layered, opening, EngineFixture.Body(await fixture.CompileAsync(layered, new Editing()), new Editing()), ("_m0", "True"), ("f0", "on"), ("_chg", "0"));
         var openedHtml = EngineFixture.Body(opened.Page!, opening);
 
         Assert.Equal((PostStatus.Rendered, 1, false, "Grace"), (saved.Status, browser.Saved, browser.Open, browser.Name));
-        Assert.DoesNotContain(" open ", Regex.Match(EngineFixture.Body(saved.Page!, browser), "<dialog [^>]*>").Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(" open ", Regex.Match(ControlHarness.OrdinalBody(saved.Page!, browser), "<dialog [^>]*>").Value, StringComparison.Ordinal);
         Assert.Matches("<dialog id=\"dlg1\"[^>]* open ", shownHtml);
         Assert.Single(Regex.Matches(shownHtml, "<dialog "));
         Assert.Equal($"_btn={Uri.EscapeDataString(show)}", replay);
@@ -175,26 +177,32 @@ public sealed class ModalTests(EngineFixture fixture)
         var closed = EngineFixture.Body(await fixture.CompileAsync(Page, new Editing()), new Editing());
         var show = Regex.Match(closed, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(<[^>]+>)*Show<").Groups[1].Value;
         var shown = await fixture.PostAsync(Page, new Editing(), ("_m0", "False"), ("_btn", show));
-        var html = EngineFixture.Body(shown.Page!, new Editing());
+        var raw = EngineFixture.Body(shown.Page!, new Editing());
+        var html = Names.Ordinal(raw);
         var save = Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(<[^>]+>)*Save<").Groups[1].Value;
         var plain = Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(<[^>]+>)*Plain<").Groups[1].Value;
         var answers = System.Net.WebUtility.HtmlDecode(Regex.Match(html, "<input type=\"hidden\" name=\"_answers\" value=\"([^\"]*)\">").Groups[1].Value);
         var saving = new Editing();
-        var saved = await NativeAsync(saving, html, save);
+        var saved = await NativeAsync(saving, raw, save);
         var plaining = new Editing();
-        var plained = await NativeAsync(plaining, html, plain);
+        var plained = await NativeAsync(plaining, raw, plain);
 
         Assert.Equal("f0 f1 " + save.Split('|')[0], answers);
         Assert.Equal((PostStatus.Rendered, 1, 1), (saved.Status, saving.Shown, saving.Saved));
         Assert.Equal((PostStatus.Rendered, 0, 0), (plained.Status, plaining.Shown, plaining.Saved));
     }
 
-    private Task<PostOutcome> NativeAsync(Editing model, string html, string button)
+    private Task<PostOutcome> NativeAsync(Editing model, string raw, string button)
     {
-        var form = PlanForms.Overlays(System.Collections.Immutable.ImmutableDictionary<string, string>.Empty
-            .Add("_prompt", System.Net.WebUtility.HtmlDecode(Regex.Match(html, "name=\"_prompt\" value=\"([^\"]*)\"").Groups[1].Value))
-            .Add("_answers", System.Net.WebUtility.HtmlDecode(Regex.Match(html, "<input type=\"hidden\" name=\"_answers\" value=\"([^\"]*)\">").Groups[1].Value))
-            .Add("_m0", "True").Add("f0", "on").Add("f1", "Ada").Add("_btn", button));
+        var html = Names.Ordinal(raw);
+        var form = PlanForms.Overlays(Names.Form(
+            raw,
+            ("_prompt", System.Net.WebUtility.HtmlDecode(Regex.Match(html, "name=\"_prompt\" value=\"([^\"]*)\"").Groups[1].Value)),
+            ("_answers", System.Net.WebUtility.HtmlDecode(Regex.Match(html, "<input type=\"hidden\" name=\"_answers\" value=\"([^\"]*)\">").Groups[1].Value)),
+            ("_m0", "True"),
+            ("f0", "on"),
+            ("f1", "Ada"),
+            ("_btn", button)));
         return fixture.PostAsync(Page, model, [.. form.Select(pair => (pair.Key, pair.Value))]);
     }
     [Fact]

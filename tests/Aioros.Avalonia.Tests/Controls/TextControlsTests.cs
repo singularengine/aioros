@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Aioros.Avalonia.Plans;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -35,7 +36,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     [Trait("AC", "TEXT-02")]
     public async Task TextBoxesAreInputsAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync("""
             <StackPanel>
               <TextBox Text="{Binding Name}" PlaceholderText="Name" />
               <TextBox AcceptsReturn="True" Text="Line" />
@@ -56,8 +57,8 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var omitted = new Profile();
         const string Body = """<TextBox Text="{Binding Name}" />""";
 
-        await fixture.PostAsync(Body, posted, ("f0", "Grace"));
-        await fixture.PostAsync(Body, omitted);
+        await fixture.PostInOrderAsync(Body, posted, ("f0", "Grace"));
+        await fixture.PostInOrderAsync(Body, omitted);
 
         Assert.Equal("Grace", posted.Name);
         Assert.Equal("Ada", omitted.Name);
@@ -117,7 +118,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         Assert.Matches("<label for=\"email\" accesskey=\"e\" class=\"k[0-9a-f]+\">Email</label>", html);
         Assert.Matches("<input type=\"text\" id=\"email\" name=\"f0\"", html);
         Assert.Matches("<label class=\"k[0-9a-f]+\">Plain</label>", html);
@@ -128,7 +129,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     [Trait("AC", "TEXT-08")]
     public async Task TextBoxVariantsAreInputAttributesAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync("""
             <StackPanel>
               <TextBox PasswordChar="*" Text="secret" />
               <TextBox MaxLength="5" IsReadOnly="True" Watermark="Code" />
@@ -149,7 +150,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     {
         var page = await fixture.CompileAsync("""<TextBox Text="x" PlaceholderText="Name" />""");
 
-        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"fs s[0-9a-f]+ ph[0-9a-f]+ k[0-9a-f]+\"", EngineFixture.Body(page));
+        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"fs s[0-9a-f]+ ph[0-9a-f]+ k[0-9a-f]+\"", ControlHarness.OrdinalBody(page));
         Assert.Contains("background:rgba(255,255,255,0.4);border-color:rgba(0,0,0,0.6);border-width:1px 1px 1px 1px;border-style:solid;border-radius:3px 3px 3px 3px;padding:6px 6px 5px 10px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("min-height:32px;", page.Css, StringComparison.Ordinal);
         Assert.Matches(@":hover\{background:rgba\(255,255,255,0.6\)!important;border-color:rgba\(0,0,0,0.8\)!important;", page.Css);
@@ -183,12 +184,103 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var omitted = new Order { Phone = "(555) 000-1111" };
         const string Body = """<MaskedTextBox Mask="(000) 000-0000" Text="{Binding Phone}" />""";
 
-        await fixture.PostAsync(Body, posted, ("f0", "5551234567"));
-        await fixture.PostAsync(Body, omitted);
+        await fixture.PostInOrderAsync(Body, posted, ("f0", "5551234567"));
+        await fixture.PostInOrderAsync(Body, omitted);
 
         Assert.Equal("(555) 123-4567", posted.Phone);
         Assert.Equal("(555) 000-1111", omitted.Phone);
     }
+
+    [Fact]
+    [Trait("AC", "TEXT-60")]
+    public async Task ThePlanBindsPostedMaskedTextAsTheEngineDoesAsync()
+    {
+        string[] bodies =
+        [
+            """<MaskedTextBox Mask="(000) 000-0000" Text="{Binding Phone}" />""",
+            """<MaskedTextBox Mask="LL-00" PromptChar="#" AsciiOnly="True" ResetOnSpace="False" ResetOnPrompt="False" Text="{Binding Phone}" />""",
+            """<MaskedTextBox Mask="000.00" Culture="de-DE" Text="{Binding Phone}" />""",
+        ];
+        (string? Held, (string, string)[] Posted)[] posts =
+        [
+            (null, [("f0", "5551234567")]),
+            ("(555) 000-1111", [("f0", "555")]),
+            (null, [("f0", "abc")]),
+            ("(555) 000-1111", [("f0", "")]),
+            (null, [("f0", "(555) 123-4567")]),
+            ("5551234567", []),
+            (null, [("f0", "AB 12")]),
+            (null, [("f0", "12345")]),
+        ];
+        var results = new List<(string Body, string? Held, string Posted, string? Engine, string? Plan, PostStatus? Status)>();
+        foreach (var body in bodies)
+        {
+            var page = await fixture.CompileAsync(body, new Order());
+            foreach (var (held, posted) in posts)
+            {
+                var (engine, planned) = (new Order { Phone = held }, new Order { Phone = held });
+                await fixture.PostInOrderAsync(body, engine, posted);
+                var status = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, posted), new AdapterSlotResolver());
+                results.Add((body, held, string.Join("&", posted.Select(static field => field.Item2)), engine.Phone, planned.Phone, status));
+            }
+        }
+
+        var hidden = await fixture.CompileAsync("""<MaskedTextBox Mask="0000" PasswordChar="*" Text="{Binding Phone}" />""", new Order());
+        var refused = await PlanForms.ApplyAsync(hidden.Plan, [new Order()], Names.On(hidden, new Order(), ("f0", "1234")), new AdapterSlotResolver());
+
+        Assert.All(results, result => Assert.Equal((result.Engine, (PostStatus?)PostStatus.Rendered), (result.Plan, result.Status)));
+        Assert.Contains(results, static result => result.Engine == "(555) 123-4567");
+        Assert.Null(refused);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-473")]
+    public async Task ThePlanKeepsReadOnlyAndDisabledInputsAsTheyAreAsync()
+    {
+        var kept = new List<(string Value, PostStatus? Status)>();
+        foreach (var (body, value, locked) in LockedInputs.Append(("""<TextBox IsReadOnly="{Binding Locked}" Text="{Binding Customer}" />""", "9999", false)))
+        {
+            var model = new Order { Phone = "1111", Locked = locked };
+            var page = await fixture.CompileAsync(body, model);
+
+            var status = await PlanForms.ApplyAsync(page.Plan, [model], Names.On(page, model, ("f0", value)), new AdapterSlotResolver());
+
+            kept.Add((model.Customer + "|" + model.Phone + "|" + model.Quantity?.ToString(CultureInfo.InvariantCulture), status));
+        }
+
+        var follows = new Order();
+        var following = await fixture.CompileAsync("""<StackPanel><CheckBox Name="a" Content="Edit" /><TextBox IsEnabled="{Binding #a.IsChecked}" Text="{Binding Customer}" /></StackPanel>""", follows);
+        var left = await PlanForms.ApplyAsync(following.Plan, [follows], Names.On(following, follows, ("f1", "9999")), new AdapterSlotResolver());
+
+        Assert.Equal([.. Enumerable.Repeat(("Ada|1111|2.5", (PostStatus?)PostStatus.Rendered), LockedInputs.Length), ("9999|1111|2.5", PostStatus.Rendered)], kept);
+        Assert.Null(left);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-468")]
+    public async Task TheEngineKeepsReadOnlyAndDisabledInputsAsTheyAreAsync()
+    {
+        var kept = new List<string>();
+        foreach (var (body, value, _) in LockedInputs)
+        {
+            var model = new Order { Phone = "1111" };
+
+            await fixture.PostInOrderAsync(body, model, ("f0", value));
+
+            kept.Add(model.Customer + "|" + model.Phone + "|" + model.Quantity?.ToString(CultureInfo.InvariantCulture));
+        }
+
+        Assert.Equal(Enumerable.Repeat("Ada|1111|2.5", LockedInputs.Length), kept);
+    }
+
+    private static readonly (string Body, string Value, bool Locked)[] LockedInputs =
+    [
+        ("""<TextBox IsReadOnly="True" Text="{Binding Customer}" />""", "9999", true),
+        ("""<TextBox IsReadOnly="{Binding Locked}" Text="{Binding Customer}" />""", "9999", true),
+        ("""<TextBox IsEnabled="False" Text="{Binding Customer}" />""", "9999", true),
+        ("""<MaskedTextBox Mask="0000" IsReadOnly="True" Text="{Binding Phone}" />""", "9999", true),
+        ("""<NumericUpDown IsReadOnly="True" Value="{Binding Quantity}" />""", "9999", true),
+    ];
 
     [Fact]
     [Trait("AC", "TEXT-12")]
@@ -201,7 +293,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Order());
 
-        var html = EngineFixture.Body(page, new Order { Quantity = 7.25m });
+        var html = ControlHarness.OrdinalBody(page, new Order { Quantity = 7.25m });
         Assert.Null(page.Failure);
         Assert.Matches("<input type=\"number\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" min=\"0\" max=\"10\" step=\"any\" value=\"7.25\">", html);
         Assert.Matches("<input type=\"number\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"nsp [^\"]+\" step=\"any\" readonly value=\"3\">", html);
@@ -222,12 +314,12 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var invalid = new Order();
         var omitted = new Order();
 
-        await fixture.PostAsync(Body, number, ("f0", "7.5"));
-        await fixture.PostAsync(Body, rejected, ("f0", "99"));
-        await fixture.PostAsync(Clipping, clamped, ("f0", "99"));
-        await fixture.PostAsync(Body, cleared, ("f0", string.Empty));
-        await fixture.PostAsync(Body, invalid, ("f0", "seven"));
-        await fixture.PostAsync(Body, omitted);
+        await fixture.PostInOrderAsync(Body, number, ("f0", "7.5"));
+        await fixture.PostInOrderAsync(Body, rejected, ("f0", "99"));
+        await fixture.PostInOrderAsync(Clipping, clamped, ("f0", "99"));
+        await fixture.PostInOrderAsync(Body, cleared, ("f0", string.Empty));
+        await fixture.PostInOrderAsync(Body, invalid, ("f0", "seven"));
+        await fixture.PostInOrderAsync(Body, omitted);
 
         Assert.Equal(7.5m, number.Quantity);
         Assert.Equal(2.5m, rejected.Quantity);
@@ -248,7 +340,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Order());
 
-        var html = EngineFixture.Body(page, new Order { Fruit = "Pear" });
+        var html = ControlHarness.OrdinalBody(page, new Order { Fruit = "Pear" });
         Assert.Null(page.Failure);
         Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"(dl[0-9a-f]+)\" placeholder=\"Fruit\" value=\"Pear\"><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
         Assert.Matches("<input type=\"text\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"dl[0-9a-f]+\" value=\"\">(?!<datalist)", html);
@@ -272,8 +364,8 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var omitted = new Order();
         const string Body = """<AutoCompleteBox Text="{Binding Fruit}" ItemsSource="{Binding Fruits}" />""";
 
-        await fixture.PostAsync(Body, posted, ("f0", "Cherry"));
-        await fixture.PostAsync(Body, omitted);
+        await fixture.PostInOrderAsync(Body, posted, ("f0", "Cherry"));
+        await fixture.PostInOrderAsync(Body, omitted);
 
         Assert.Equal("Cherry", posted.Fruit);
         Assert.Equal("Apple", omitted.Fruit);
@@ -328,12 +420,12 @@ public sealed class TextControlsTests(EngineFixture fixture)
     {
         const string Body = """<ColorPicker Color="{Binding Accent}" />""";
         var page = await fixture.CompileAsync(Body, new Palette());
-        var html = EngineFixture.Body(page, new Palette());
+        var html = ControlHarness.OrdinalBody(page, new Palette());
         var other = EngineFixture.Body(page, new Palette { Accent = global::Avalonia.Media.Color.FromRgb(0xff, 0x88, 0x00) });
         var posted = new Palette { Accent = global::Avalonia.Media.Color.FromArgb(0x80, 0, 0, 0) };
-        await fixture.PostAsync(Body, posted, ("f0", "#0a0B0c"));
+        await fixture.PostInOrderAsync(Body, posted, ("f0", "#0a0B0c"));
         var refused = new Palette();
-        await fixture.PostAsync(Body, refused, ("f0", "blue"));
+        await fixture.PostInOrderAsync(Body, refused, ("f0", "blue"));
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Matches("^<input type=\"color\" name=\"f0\" class=\"[^\"]+\" value=\"#336699\">$", html);
@@ -365,13 +457,14 @@ public sealed class TextControlsTests(EngineFixture fixture)
     {
         var page = await fixture.CompileAsync("""<ColorPicker Color="{Binding Accent}" />""", new Palette());
         var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+        var html = EngineFixture.Body(page, new Palette());
 
         foreach (var plan in new[] { page.Plan, saved.Plan })
         {
             var posted = new Palette { Accent = global::Avalonia.Media.Color.FromArgb(0x80, 0, 0, 0) };
             var refused = new Palette();
-            Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(plan, [posted], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", "#0a0B0c"), new Plans.AdapterSlotResolver()));
-            Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(plan, [refused], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", "blue"), new Plans.AdapterSlotResolver()));
+            Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(plan, [posted], Names.Form(html, ("f0", "#0a0B0c")), new Plans.AdapterSlotResolver()));
+            Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(plan, [refused], Names.Form(html, ("f0", "blue")), new Plans.AdapterSlotResolver()));
             Assert.Equal(global::Avalonia.Media.Color.FromArgb(0x80, 0x0a, 0x0b, 0x0c), posted.Accent);
             Assert.Equal(new Palette().Accent, refused.Accent);
         }
@@ -510,9 +603,9 @@ public sealed class TextControlsTests(EngineFixture fixture)
             """;
         var drafts = new Drafts();
 
-        var html = await fixture.HtmlAsync(Body, drafts);
+        var html = await fixture.OrdinalHtmlAsync(Body, drafts);
         var delays = Regex.Matches(html, "<input type=\"text\" name=\"f[0-9]\"(?<marks>[^>]*?) class=").Select(match => match.Groups["marks"].Value).ToList();
-        await fixture.PostAsync(Body, drafts, ("f0", "a"), ("f1", "b"), ("f2", "c"), ("f3", "d"), ("f4", "e"));
+        await fixture.PostInOrderAsync(Body, drafts, ("f0", "a"), ("f1", "b"), ("f2", "c"), ("f3", "d"), ("f4", "e"));
 
         Assert.Equal([" data-change data-delay=\"250\"", " data-change data-delay=\"200\"", " data-change data-delay=\"400\"", "", ""], delays);
         Assert.Equal(("a", "b", "c", "d", "e"), (drafts.Hinted, drafts.Bound, drafts.Both, drafts.Off, drafts.Plain));
@@ -614,7 +707,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var light = await fixture.CompileAsync(Body);
         var dark = await fixture.CompileAsync(Body, theme: "dark");
 
-        string Classes(CompiledPage page, string text) => System.Text.RegularExpressions.Regex.Match(EngineFixture.Body(page), "class=\"([^\"]*)\"[^>]*>" + text).Groups[1].Value;
+        static string Classes(CompiledPage page, string text) => System.Text.RegularExpressions.Regex.Match(EngineFixture.Body(page), "class=\"([^\"]*)\"[^>]*>" + text).Groups[1].Value;
         Assert.Contains("shm", Classes(light, "Uploading").Split(' '));
         Assert.Contains("shm", Classes(light, "Processing").Split(' '));
         Assert.DoesNotContain("shm", Classes(light, "Done").Split(' '));

@@ -72,6 +72,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** the post is applied
 - **Then** the text goes through the mask and the bound property receives the formatted text; a field missing from the post leaves it unchanged.
 
+### TEXT-60: The plan binds posted masked text as the engine does
+
+- **Given** a `MaskedTextBox` bound two way, with a mask, a prompt character, `AsciiOnly`, `ResetOnSpace`, `ResetOnPrompt` or a `Culture` of its own, and one with a `PasswordChar`
+- **When** a post carries a complete value, a partial one, one the mask refuses, an empty one, the formatted text, or leaves the field out
+- **Then** the plan binds it without the engine, the bound property receiving what the engine's `MaskedTextProvider` makes of it from the text the box held, as Avalonia's `MaskedTextBox` coerces its text; the box with a `PasswordChar` stays undescribed, since its displayed text is not its value, and its posts go to the engine.
+
 ### TEXT-12: Numeric up downs are number inputs
 
 - **Given** a `NumericUpDown`

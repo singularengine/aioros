@@ -62,7 +62,9 @@ public sealed class RepeatedViewEngineTests(EngineFixture fixture)
     public async Task APostBindsOnlyItsItemsFieldsAsync()
     {
         var compiled = await fixture.RenderAsync(Cards, "light", Deck, Items(new Ledger(), new Ledger()));
-        var everyField = Form(("f1-a.0", "on"), ("f1-a.1", "One text"), ("f1-b.0", "on"), ("f1-b.1", "Two text"));
+        var shown = EngineFixture.Body(compiled, Deck, Items(new Ledger(), new Ledger()));
+        var everyField = Controls.Names.Form(shown, ("f1-a.0", "on"), ("f1-a.1", "One text"), ("f1-b.0", "on"), ("f1-b.1", "Two text"));
+        var pressed = Controls.Names.Form(shown, (PlanForms.ButtonField, "1-b.0|current"))[PlanForms.ButtonField];
         foreach (var post in new Func<ImmutableArray<object?>, ImmutableDictionary<string, string>, Task<PostStatus?>>[]
         {
             async (models, form) => await PlanForms.ApplyAsync(compiled.Plan, models, form, new AdapterSlotResolver()),
@@ -70,9 +72,9 @@ public sealed class RepeatedViewEngineTests(EngineFixture fixture)
         })
         {
             var (first, second) = (new Ledger { Flag = true }, new Ledger());
-            var status = await post([Deck, Items(first, second)], everyField.Add(PlanForms.ButtonField, "1-b.0|current"));
+            var status = await post([Deck, Items(first, second)], everyField.Add(PlanForms.ButtonField, pressed));
             var stale = new Ledger();
-            var staleStatus = await post([Deck, Items(new Ledger(), stale)], everyField.Add(PlanForms.ButtonField, "1-zz.0|current"));
+            var staleStatus = await post([Deck, Items(new Ledger(), stale)], everyField.Add(PlanForms.ButtonField, "1-zz." + pressed[(pressed.IndexOf('.', StringComparison.Ordinal) + 1)..]));
 
             Assert.Equal(PostStatus.Rendered, status);
             Assert.Equal((true, "Two text", 1), (second.Flag, second.Name, second.Saved));
@@ -84,7 +86,4 @@ public sealed class RepeatedViewEngineTests(EngineFixture fixture)
 
     private static ViewItems Items(Ledger first, Ledger second) =>
         new([new ViewItem("a", "a", first), new ViewItem("b", "b", second)], static item => ((Item)item!).Name);
-
-    private static ImmutableDictionary<string, string> Form(params (string Key, string Value)[] fields) =>
-        fields.ToImmutableDictionary(field => field.Key, field => field.Value);
 }

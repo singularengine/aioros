@@ -16,7 +16,7 @@ public sealed class FedSourcesTests(DesktopFixture fixture)
     [Trait("AC", "DESIGN-11")]
     public void TheWebAppsSourceWatcherIsOffWhenAToolFeedsIt()
     {
-        bool Watches(params string[] args) =>
+        static bool Watches(params string[] args) =>
             AiorosHost.CreateBuilder(["--environment=Development", .. args], App()).Services.Any(static service => service.ImplementationType?.Name == "XamlWatcher");
 
         Assert.True(Watches());

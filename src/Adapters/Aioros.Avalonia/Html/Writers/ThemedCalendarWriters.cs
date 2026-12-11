@@ -206,7 +206,7 @@ internal static class ThemedCalendarWriters
     /// </summary>
     private static void PlannedWeeks(HtmlContext context, Grid view, List<CalendarDayButton> days, ILookup<int, Control> extra, PlannedCalendar planned)
     {
-        days.ForEach(day => context.Fields.Add(day, button: true));
+        days.ForEach(day => context.Fields.Add(day, button: true, structural: false));
         var columns = (First: days.Min(Grid.GetColumn), Last: days.Max(Grid.GetColumn));
         var heads = new HashSet<(bool Before, string Prefix, string Suffix)>();
         var bare = 0;

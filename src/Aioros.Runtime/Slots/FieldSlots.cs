@@ -1,4 +1,5 @@
 using System.Collections;
+using System.ComponentModel;
 using System.Globalization;
 using Aioros.Runtime.Rendering;
 
@@ -26,9 +27,19 @@ internal static class FieldSlots
             return slots.Paths.Fallback?.Binding(field, slots.Paths);
         }
 
+        if (field.Kind == PlanForms.LockedKind)
+        {
+            return static (_, _) => { };
+        }
+
         if (field.Path is not { } path || field.Kind is "command" or "drop")
         {
             return null;
+        }
+
+        if (field.Kind is "text" or "number" or "masked" && field.Argument is { } locked)
+        {
+            return Unless(Binding(field with { Argument = null }, slots), slots.Paths.Getter(locked));
         }
 
         var paths = slots.Paths;
@@ -40,6 +51,7 @@ internal static class FieldSlots
             "check" => Check(field, set),
             "toggle" => (scope, value) => SetIf(set, scope, field.Argument == "on", value is not null),
             "number" => Number(field, set),
+            "masked" => Masked(field, get, set),
             "state" => State(field, set),
             "slider" => Slider(field, set),
             "date" => (scope, value) => SetIf(set, scope, FieldValues.TryDate(value, out var date), date),
@@ -53,6 +65,49 @@ internal static class FieldSlots
             _ => paths.Fallback?.Binding(field, paths),
         };
     }
+
+    /// <summary>A box's binding that binds nothing while its read-only flag, bound to the model, holds (SSR-473).</summary>
+    private static FieldBinding? Unless(FieldBinding? binding, ValueGetter readOnly) => binding is null ? null : (scope, value) =>
+    {
+        if (readOnly(scope) is not true)
+        {
+            binding(scope, value);
+        }
+    };
+
+    /// <summary>
+    /// A masked text box's posted text, formatted as Avalonia's <c>MaskedTextBox</c> coerces its text: its mask provider
+    /// takes the text the model holds, and the model receives the formatted text when the mask accepted it; then the
+    /// provider takes the posted text (an empty one clears it), and the model receives the new display string when the
+    /// mask accepted the post and the display changed. A text the mask refuses changes nothing (TEXT-60).
+    /// </summary>
+    private static FieldBinding Masked(SlotSpec field, ValueGetter get, Action<object?, object?> set) => (scope, value) =>
+    {
+        var options = field.Values;
+        var provider = new MaskedTextProvider(options[0], CultureInfo.GetCultureInfo(options[5]), allowPromptAsInput: true, options[1][0], '\0', options[2] == "1")
+        {
+            ResetOnSpace = options[3] == "1",
+            ResetOnPrompt = options[4] == "1",
+        };
+        var held = get(scope) as string;
+        var shown = held is { Length: > 0 } && provider.Set(held) ? provider.ToDisplayString() : null;
+        var before = provider.ToDisplayString();
+        var written = shown is not null && shown != held ? shown : null;
+        if (value is { Length: 0 })
+        {
+            provider.Clear();
+        }
+
+        if ((value is { Length: 0 } || (value is { Length: > 0 } && provider.Set(value))) && provider.ToDisplayString() is var after && after != before)
+        {
+            written = after;
+        }
+
+        if (written is not null)
+        {
+            set(scope, written);
+        }
+    };
 
     /// <summary>A travelling state's posted text written as its property's type, as the engine parses it; text that does not parse is left out.</summary>
     private static FieldBinding? State(SlotSpec field, Action<object?, object?> set) => field.Argument switch

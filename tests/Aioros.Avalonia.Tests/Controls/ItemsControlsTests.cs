@@ -23,10 +23,10 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var page = await fixture.PlansLikeAvaloniaAsync(body, new Models.Showcase(), new Models.Showcase { Tab = 2 });
         var model = new Models.Showcase();
 
-        var posted = await Aioros.Runtime.Rendering.PlanForms.ApplyAsync(page.Plan, [model], System.Collections.Immutable.ImmutableDictionary.CreateRange([KeyValuePair.Create("_chg", "0"), KeyValuePair.Create("f0", "1")]), new Plans.AdapterSlotResolver());
+        var posted = await Aioros.Runtime.Rendering.PlanForms.ApplyAsync(page.Plan, [model], Names.On(page, model, ("_chg", "0"), ("f0", "1")), new Plans.AdapterSlotResolver());
 
         Assert.True(Aioros.Runtime.Rendering.PlanForms.Fields(page.Plan, [new Models.Showcase()]).Described);
-        Assert.Contains("<option value=\"2\" selected>", EngineFixture.Body(page, new Models.Showcase { Tab = 2 }), StringComparison.Ordinal);
+        Assert.Contains("<option value=\"2\" selected>", ControlHarness.OrdinalBody(page, new Models.Showcase { Tab = 2 }), StringComparison.Ordinal);
         Assert.Equal(Aioros.Runtime.Rendering.PostStatus.Rendered, posted);
         Assert.Equal(1, model.Tab);
     }
@@ -50,8 +50,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </StackPanel>
             """;
 
-        var html = await fixture.HtmlAsync(Body, profile);
-        await fixture.PostAsync(Body, profile, ("f0", "2"));
+        var html = await fixture.OrdinalHtmlAsync(Body, profile);
+        await fixture.PostInOrderAsync(Body, profile, ("f0", "2"));
         var bound = await fixture.CompileAsync("""<ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" />""", new Tiers());
         var other = EngineFixture.Body(bound, new Tiers { Choices = ["Basic", "Plus", "Max"], Choice = "Max" });
 
@@ -77,8 +77,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             """;
 
         var page = await fixture.CompileAsync(Body, basket);
-        var html = EngineFixture.Body(page, basket);
-        await fixture.PostAsync(Body, basket, ("f0", "2"));
+        var html = ControlHarness.OrdinalBody(page, basket);
+        await fixture.PostInOrderAsync(Body, basket, ("f0", "2"));
 
         Assert.Matches(
             $"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"><label class=\"(?<item>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Apple</label>" +
@@ -102,13 +102,13 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </ListBox>
             """;
 
-        var html = await fixture.HtmlAsync(Body, basket);
-        var two = await fixture.PostAsync(Body, basket, ("f0", "1,2"));
-        var none = await fixture.PostAsync(Body, basket);
+        var html = await fixture.OrdinalHtmlAsync(Body, basket);
+        var two = await fixture.PostInOrderAsync(Body, basket, ("f0", "1,2"));
+        var none = await fixture.PostInOrderAsync(Body, basket);
 
         Assert.Matches($"<div role=\"group\" class=\"c [^\"]+\"><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"0\" checked>Apple</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"1\">Pear</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"2\" checked>Plum</label>", html);
-        Assert.Matches("value=\"0\">Apple.*value=\"1\" checked>Pear.*value=\"2\" checked>Plum", EngineFixture.Body(two.Page!, basket));
-        Assert.DoesNotContain("checked", EngineFixture.Body(none.Page!, basket), StringComparison.Ordinal);
+        Assert.Matches("value=\"0\">Apple.*value=\"1\" checked>Pear.*value=\"2\" checked>Plum", ControlHarness.OrdinalBody(two.Page!, basket));
+        Assert.DoesNotContain("checked", ControlHarness.OrdinalBody(none.Page!, basket), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             """,
             new Shelf(0, new Item("only")));
 
-        var html = EngineFixture.Body(page, new Shelf(2, new Item("a1"), new Item("b2"), new Item("c3")));
+        var html = ControlHarness.OrdinalBody(page, new Shelf(2, new Item("a1"), new Item("b2"), new Item("c3")));
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Matches(
@@ -148,8 +148,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             """;
 
         var page = await fixture.CompileAsync(Body, tabs);
-        var html = EngineFixture.Body(page, tabs);
-        await fixture.PostAsync(Body, tabs, ("f0", "1"));
+        var html = ControlHarness.OrdinalBody(page, tabs);
+        await fixture.PostInOrderAsync(Body, tabs, ("f0", "1"));
 
         Assert.Matches(
             "<div data-aioros-tabs class=\"c [^\"]+\"><div role=\"tablist\" data-change class=\"[^\"]+\">" +
@@ -174,8 +174,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             """;
 
         var page = await fixture.CompileAsync(Body, tabs);
-        var html = EngineFixture.Body(page, tabs);
-        await fixture.PostAsync(Body, tabs, ("f0", "0"));
+        var html = ControlHarness.OrdinalBody(page, tabs);
+        await fixture.PostInOrderAsync(Body, tabs, ("f0", "0"));
 
         Assert.Matches($"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"><label class=\"(?<tab>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Day</label><label class=\"\\k<tab>\">{Radio} name=\"f0\" value=\"1\" checked>Week</label></div>", html);
         Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;font-size:24px;", page.Css);
@@ -435,9 +435,9 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         const string Body = """<PipsPager NumberOfPages="{Binding Count}" SelectedPageIndex="{Binding Page}" />""";
 
         var page = await fixture.CompileAsync(Body, paging);
-        var html = EngineFixture.Body(page, paging);
-        var posted = await fixture.PostAsync(Body, new Paging(), ("f0", "2"));
-        var next = await fixture.PostAsync(Body, new Paging(), ("f0", "2"), ("f2", "on"));
+        var html = ControlHarness.OrdinalBody(page, paging);
+        var posted = await fixture.PostInOrderAsync(Body, new Paging(), ("f0", "2"));
+        var next = await fixture.PostInOrderAsync(Body, new Paging(), ("f0", "2"), ("f2", "on"));
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Matches(
@@ -446,8 +446,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             "<button type=\"submit\" name=\"f1\" value=\"on\" aria-label=\"Previous page\" class=\"[^\"]+\" style=\"visibility:hidden\"><svg[^>]*><path[^>]*/></svg></button>" +
             "<button type=\"submit\" name=\"f2\" value=\"on\" aria-label=\"Next page\" class=\"[^\"]+\"><svg[^>]*><path[^>]*/></svg></button>",
             html);
-        Assert.Contains("value=\"2\" checked>", EngineFixture.Body(posted.Page!, paging), StringComparison.Ordinal);
-        Assert.Contains("value=\"3\" checked>", EngineFixture.Body(next.Page!, paging), StringComparison.Ordinal);
+        Assert.Contains("value=\"2\" checked>", ControlHarness.OrdinalBody(posted.Page!, paging), StringComparison.Ordinal);
+        Assert.Contains("value=\"3\" checked>", ControlHarness.OrdinalBody(next.Page!, paging), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -618,7 +618,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </TabControl>
             """, new Shelf(0, new Item("Mail"), new Item("Files")));
 
-        var html = EngineFixture.Body(page, new Shelf(1, new Item("a1"), new Item("b2"), new Item("c3")));
+        var html = ControlHarness.OrdinalBody(page, new Shelf(1, new Item("a1"), new Item("b2"), new Item("c3")));
         var headers = Regex.Matches(html, "<button type=\"button\" role=\"tab\" aria-selected=\"(?<checked>true|false)\" tabindex=\"-?\\d\" class=\"(?<tab>[^\"]+)\">(?:<input type=\"hidden\" name=\"f0\" value=\"\\d\">)?<div class=\"(?<header>[^\"]+)\">(?<name>\\w+)</div></button>");
         var tab = headers[0].Groups["tab"].Value.Split(' ').First(name => name.StartsWith("it", StringComparison.Ordinal));
         var unselected = Regex.Match(page.Css, $"\\.{tab}\\{{[^}}]*color:([^;}}]+)").Groups[1].Value;
@@ -674,7 +674,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Shelf(0, new Item("a"), new Item("b")));
 
-        var html = EngineFixture.Body(page, new Shelf(1, new Item("c"), new Item("d")));
+        var html = ControlHarness.OrdinalBody(page, new Shelf(1, new Item("c"), new Item("d")));
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(
@@ -689,11 +689,11 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         const string Body = """<ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" />""";
         var work = new Category("Work");
         var page = await fixture.CompileAsync(Body, new Assignment(0, new Category("Home"), new Category("Errands")));
-        var html = EngineFixture.Body(page, new Assignment(1, new Category("Home"), work, new Category("Errands")));
+        var html = ControlHarness.OrdinalBody(page, new Assignment(1, new Category("Home"), work, new Category("Errands")));
         var engine = new Assignment(0, new Category("Home"), work, new Category("Errands"));
-        await fixture.PostAsync(Body, engine, ("f0", "1"));
+        await fixture.PostInOrderAsync(Body, engine, ("f0", "1"));
         var planned = new Assignment(0, new Category("Home"), work, new Category("Errands"));
-        var status = await PlanForms.ApplyAsync(page.Plan, [planned], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", "2"), new Plans.AdapterSlotResolver());
+        var status = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, ("f0", "2")), new Plans.AdapterSlotResolver());
         const string Text = "Aioros.Avalonia.Tests.Models.Category";
 
         Assert.True(page.Reusable, page.Failure);
@@ -707,7 +707,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
     [Trait("AC", "ITEMS-28")]
     public async Task ContainerThemesStyleTabsBeforeTheirTemplatesAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var html = await fixture.OrdinalHtmlAsync("""
             <UserControl.Resources>
               <ControlTheme x:Key="Line" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
                 <Setter Property="Padding" Value="3" />
@@ -740,9 +740,9 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
         var expected = EngineFixture.Body(await fixture.CompileAsync(Body, new OrderPick(1)), new OrderPick(1));
         var engine = new OrderPick(0);
-        await fixture.PostAsync(Body, engine, ("f0", "2"));
+        await fixture.PostInOrderAsync(Body, engine, ("f0", "2"));
         var planned = new OrderPick(0);
-        var status = await PlanForms.ApplyAsync(saved.Plan, [planned], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("f0", "2"), new Plans.AdapterSlotResolver());
+        var status = await PlanForms.ApplyAsync(saved.Plan, [planned], Names.On(saved, planned, ("f0", "2")), new Plans.AdapterSlotResolver());
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(expected, EngineFixture.Body(page, new OrderPick(1)));
@@ -821,7 +821,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               </ListBox>
             </StackPanel>
             """;
-        Catalog Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Item("i" + index))]);
+        static Catalog Of(int count) => new([.. Enumerable.Range(1, count).Select(index => new Item("i" + index))]);
 
         var planned = await fixture.PlansLikeAvaloniaAsync(bound, Of(3), Of(1), Of(2), Of(3), Of(5));
         var written = await fixture.CompileAsync($$"""
@@ -938,7 +938,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               <TabControl.ContentTemplate><DataTemplate x:DataType="m:Item"><TextBlock Text="{Binding Name, StringFormat='About {0}'}" /></DataTemplate></TabControl.ContentTemplate>
             </TabControl>
             """;
-        Leaves Of(int count, int index) => new([.. Enumerable.Range(1, count).Select(at => new Item("t" + at))], index);
+        static Leaves Of(int count, int index) => new([.. Enumerable.Range(1, count).Select(at => new Item("t" + at))], index);
 
         var page = await fixture.PlansLikeAvaloniaAsync(Body, Of(2, 0), Of(1, 0), Of(2, 1), Of(4, 2));
 
@@ -983,7 +983,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var hiding = await fixture.CompileAsync(Tabs(" IsVisible=\"{TemplateBinding SelectedContent, Converter={x:Static ObjectConverters.IsNotNull}}\""));
         var showing = await fixture.CompileAsync(Tabs(string.Empty));
         var second = await fixture.CompileAsync(Tabs(" IsVisible=\"{TemplateBinding SelectedContent, Converter={x:Static ObjectConverters.IsNotNull}}\"").Replace("SelectedIndex=\"0\"", "SelectedIndex=\"1\"", StringComparison.Ordinal));
-        string Panel(CompiledPage page) => Regex.Match(EngineFixture.Body(page), "<div role=\"tabpanel\" class=\"(?<class>[^\"]+)\">").Groups["class"].Value.Split(' ')[^1];
+        static string Panel(CompiledPage page) => Regex.Match(EngineFixture.Body(page), "<div role=\"tabpanel\" class=\"(?<class>[^\"]+)\">").Groups["class"].Value.Split(' ')[^1];
 
         Assert.Contains($".{Panel(hiding)}:empty{{display:none}}", hiding.Css, StringComparison.Ordinal);
         Assert.Matches("<div role=\"tabpanel\" hidden class=\"[^\"]+\"><div[^>]*>Charts</div></div>", EngineFixture.Body(hiding));

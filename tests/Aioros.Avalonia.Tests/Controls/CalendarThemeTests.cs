@@ -22,14 +22,14 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
 
     private static List<Match> Days(string html, int day) => [.. DayPattern().Matches(html).Where(match => match.Groups["day"].Value == day.ToString(CultureInfo.InvariantCulture))];
 
-    private static string Field(string html) => FieldPattern().Match(html).Groups[1].Value;
+    private static string Field(string html) => FieldPattern().Match(Names.Ordinal(html)).Groups[1].Value;
 
     [Fact]
     [Trait("AC", "RANGES-17")]
     public async Task ThemedCalendarsAreWrittenThroughTheirTemplateAsync()
     {
         var page = await fixture.CompileAsync(Themed("""<Calendar DisplayDate="2025-06-12" SelectedDate="2025-06-12" />"""));
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         var titles = Regex.Matches(html, "<th scope=\"col\" class=\"([^\"]+)\">(.*?)</th>");
         var title = Regex.Match(titles[0].Groups[2].Value, "class=\"([^\"]+)\"").Groups[1].Value;
 
@@ -208,12 +208,12 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var range = await fixture.CompileAsync(Themed("""<Calendar SelectionMode="SingleRange" m:CalendarPicks.RangeStart="{Binding From}" />"""), new Agenda { From = new DateTime(2025, 6, 9, 0, 0, 0, DateTimeKind.Unspecified) });
         var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        Assert.Contains($"<input type=\"hidden\" name=\"f0\" value=\"{June}|2025-06-12\">", EngineFixture.Body(page, new Agenda()), StringComparison.Ordinal);
+        Assert.Contains($"<input type=\"hidden\" name=\"f0\" value=\"{June}|2025-06-12\">", ControlHarness.OrdinalBody(page, new Agenda()), StringComparison.Ordinal);
         Assert.True(page.Reusable, page.Failure);
         Assert.False(PlanForms.Binds(page.Plan, [new Agenda()], new AdapterSlotResolver()));
         Assert.True(selected.Reusable, selected.Failure);
-        Assert.Contains($"value=\"{today}|Month|||2025-06-12\">", EngineFixture.Body(selected, new Agenda()), StringComparison.Ordinal);
-        Assert.Contains($"value=\"{today}|Month|||2025-06-03\">", EngineFixture.Body(range, new Agenda { From = new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Unspecified) }), StringComparison.Ordinal);
+        Assert.Contains($"value=\"{today}|Month|||2025-06-12\">", ControlHarness.OrdinalBody(selected, new Agenda()), StringComparison.Ordinal);
+        Assert.Contains($"value=\"{today}|Month|||2025-06-03\">", ControlHarness.OrdinalBody(range, new Agenda { From = new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Unspecified) }), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -223,9 +223,9 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var body = Themed("""<Calendar DisplayDate="2025-06-12" /><Button Content="Touch" Command="{Binding TouchCommand}" />""");
         var agenda = new Agenda();
 
-        var next = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", June), ("_btn", "2|"))).Page!, agenda);
-        var touched = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", Field(next)), ("_btn", "57|"))).Page!, agenda);
-        var back = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", Field(touched)), ("_btn", "0|"))).Page!, agenda);
+        var next = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", June), ("_btn", "2|"))).Page!, agenda);
+        var touched = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", Field(next)), ("_btn", "57|"))).Page!, agenda);
+        var back = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", Field(touched)), ("_btn", "0|"))).Page!, agenda);
 
         Assert.Contains(Caption(7), next, StringComparison.Ordinal);
         Assert.Equal("2025-07-01|Month|||", Field(next));
@@ -245,14 +245,14 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
             """);
         var agenda = new Agenda();
         const string July = "2025-07-12|Month||";
-        var shown = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", July))).Page!, agenda);
+        var shown = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", July))).Page!, agenda);
         string Id(int day, int index) => Days(shown, day)[index].Groups["id"].Value + "|";
 
-        await fixture.PostAsync(body, agenda, ("f0", July), ("_btn", Id(21, 0)));
+        await fixture.PostInOrderAsync(body, agenda, ("f0", July), ("_btn", Id(21, 0)));
         var blackout = agenda.Day;
-        await fixture.PostAsync(body, agenda, ("f0", July), ("_btn", Id(18, 0)));
+        await fixture.PostInOrderAsync(body, agenda, ("f0", July), ("_btn", Id(18, 0)));
         var clicked = agenda.Day;
-        var next = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", July), ("_btn", Id(1, 1)))).Page!, agenda);
+        var next = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", July), ("_btn", Id(1, 1)))).Page!, agenda);
 
         Assert.Equal(new DateTime(2025, 6, 12, 0, 0, 0, DateTimeKind.Unspecified), blackout);
         Assert.Equal(new DateTime(2025, 7, 18, 0, 0, 0, DateTimeKind.Unspecified), clicked);
@@ -269,12 +269,12 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
                       m:CalendarPicks.RangeStart="{Binding From}" m:CalendarPicks.RangeEnd="{Binding To}" />
             """);
         var agenda = new Agenda { From = new DateTime(2025, 6, 2, 0, 0, 0, DateTimeKind.Unspecified), To = new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Unspecified) };
-        var html = EngineFixture.Body(await fixture.CompileAsync(body, agenda), agenda);
+        var html = ControlHarness.OrdinalBody(await fixture.CompileAsync(body, agenda), agenda);
         string Id(int day) => Days(html, day)[0].Groups["id"].Value + "|";
 
-        var first = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", June), ("_btn", Id(9)))).Page!, agenda);
+        var first = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", June), ("_btn", Id(9)))).Page!, agenda);
         var started = (agenda.From, agenda.To);
-        var last = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", Field(first)), ("_btn", Id(26)))).Page!, agenda);
+        var last = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", Field(first)), ("_btn", Id(26)))).Page!, agenda);
 
         Assert.Equal((new DateTime(2025, 6, 9, 0, 0, 0, DateTimeKind.Unspecified), new DateTime(2025, 6, 9, 0, 0, 0, DateTimeKind.Unspecified)), started);
         Assert.Equal("2025-06-12|Month|2025-06-09||2025-06-09", Field(first));
@@ -289,12 +289,12 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var body = Themed("""<Calendar DisplayDate="2025-06-12" SelectionMode="MultipleRange" m:CalendarPicks.Dates="{Binding Days}" />""");
         static DateTime On(int day) => new(2025, 6, day, 0, 0, 0, DateTimeKind.Unspecified);
         var agenda = new Agenda { Days = [On(3), On(12)] };
-        var html = EngineFixture.Body(await fixture.CompileAsync(body, agenda), agenda);
+        var html = ControlHarness.OrdinalBody(await fixture.CompileAsync(body, agenda), agenda);
         string Id(int day) => Days(html, day)[0].Groups["id"].Value + "|";
 
-        await fixture.PostAsync(body, agenda, ("f0", June + "c"), ("_btn", Id(24)));
+        await fixture.PostInOrderAsync(body, agenda, ("f0", June + "c"), ("_btn", Id(24)));
         var added = agenda.Days;
-        await fixture.PostAsync(body, agenda, ("f0", June), ("_btn", Id(13)));
+        await fixture.PostInOrderAsync(body, agenda, ("f0", June), ("_btn", Id(13)));
 
         Assert.Equal([On(3), On(12), On(24)], added);
         Assert.Equal([On(13)], agenda.Days);
@@ -316,16 +316,16 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var several = Themed("""<Calendar DisplayDate="2025-06-12" SelectionMode="MultipleRange" AllowTapRangeSelection="False"><m:CalendarPicks.Dates><m:PickedDays><sys:DateTime>2025-06-03</sys:DateTime><sys:DateTime>2025-06-12</sys:DateTime></m:PickedDays></m:CalendarPicks.Dates></Calendar>""");
         var agenda = new Agenda();
         var start = EngineFixture.Body(await fixture.CompileAsync(several, agenda), agenda);
-        string Id(string html, int day) => DayPattern().Matches(html).First(match => match.Groups["day"].Value == day.ToString(CultureInfo.InvariantCulture) && !match.Groups["attributes"].Value.Contains("aria-hidden", StringComparison.Ordinal)).Groups["id"].Value + "|";
-        var once = EngineFixture.Body((await fixture.PostAsync(several, agenda, ("f0", Ctrl(Field(start))), ("_btn", Id(start, 24)))).Page!, agenda);
-        var twice = EngineFixture.Body((await fixture.PostAsync(several, agenda, ("f0", Ctrl(Field(once))), ("_btn", Id(once, 13)))).Page!, agenda);
-        var older = EngineFixture.Body((await fixture.PostAsync(several, agenda, ("f0", June + "c"), ("_btn", Id(start, 24)))).Page!, agenda);
+        static string Id(string html, int day) => DayPattern().Matches(html).First(match => match.Groups["day"].Value == day.ToString(CultureInfo.InvariantCulture) && !match.Groups["attributes"].Value.Contains("aria-hidden", StringComparison.Ordinal)).Groups["id"].Value + "|";
+        var once = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", Ctrl(Field(start))), ("_btn", Id(start, 24)))).Page!, agenda);
+        var twice = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", Ctrl(Field(once))), ("_btn", Id(once, 13)))).Page!, agenda);
+        var older = EngineFixture.Body((await fixture.PostInOrderAsync(several, agenda, ("f0", June + "c"), ("_btn", Id(start, 24)))).Page!, agenda);
 
         var single = Themed("""<Calendar DisplayDate="2025-06-12" SelectedDate="2025-06-12" />""");
         var page = EngineFixture.Body(await fixture.CompileAsync(single, agenda), agenda);
-        var picked = EngineFixture.Body((await fixture.PostAsync(single, agenda, ("f0", Field(page)), ("_btn", Id(page, 18)))).Page!, agenda);
-        var next = EngineFixture.Body((await fixture.PostAsync(single, agenda, ("f0", Field(picked)), ("_btn", "2|"))).Page!, agenda);
-        var back = EngineFixture.Body((await fixture.PostAsync(single, agenda, ("f0", Field(next)), ("_btn", "0|"))).Page!, agenda);
+        var picked = EngineFixture.Body((await fixture.PostInOrderAsync(single, agenda, ("f0", Field(page)), ("_btn", Id(page, 18)))).Page!, agenda);
+        var next = EngineFixture.Body((await fixture.PostInOrderAsync(single, agenda, ("f0", Field(picked)), ("_btn", "2|"))).Page!, agenda);
+        var back = EngineFixture.Body((await fixture.PostInOrderAsync(single, agenda, ("f0", Field(next)), ("_btn", "0|"))).Page!, agenda);
 
         Assert.EndsWith("|2025-06-03,2025-06-12,2025-06-24", Field(once), StringComparison.Ordinal);
         Assert.Equal(("3,12,13,24", "2025-06-03,2025-06-12~2025-06-13,2025-06-24"), (Selected(twice), Field(twice).Split('|')[4]));
@@ -340,9 +340,9 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var body = Themed("""<Calendar DisplayDate="2025-06-12" />""");
         var agenda = new Agenda();
 
-        var year = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", June), ("_btn", "1|"))).Page!, agenda);
+        var year = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", June), ("_btn", "1|"))).Page!, agenda);
         var september = Regex.Match(year, "value=\"([0-9]+)\\|\"[^>]*>" + CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedMonthNames[8] + "</button>").Groups[1].Value;
-        var month = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", Field(year)), ("_btn", september + "|"))).Page!, agenda);
+        var month = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", Field(year)), ("_btn", september + "|"))).Page!, agenda);
 
         Assert.Matches("^2025-06-01\\|Year\\|", Field(year));
         Assert.Matches("<table role=\"grid\" class=\"[^\"]+\"><tbody><tr><td", year);
@@ -357,9 +357,9 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         var body = Themed("""<Calendar DisplayDate="2025-06-12" SelectedDate="2025-06-12" />""");
         var agenda = new Agenda();
 
-        var july = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", June), ("_btn", "2|"))).Page!, agenda);
+        var july = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", June), ("_btn", "2|"))).Page!, agenda);
         var eighteen = Days(july, 18)[0].Groups["id"].Value + "|";
-        var answer = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("f0", Field(july)), ("_btn", eighteen))).Page!, agenda);
+        var answer = EngineFixture.Body((await fixture.PostInOrderAsync(body, agenda, ("f0", Field(july)), ("_btn", eighteen))).Page!, agenda);
 
         Assert.Contains(Caption(7), answer, StringComparison.Ordinal);
         Assert.Equal("2025-07-01|Month|||2025-07-18", Field(answer));
@@ -394,7 +394,7 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
               <Style Selector="^:focus-visible"><Setter Property="Background" Value="#ff0000" /></Style>
             </ControlTheme>
             """;
-        string Page(string mode) => Themed($"""
+        static string Page(string mode) => Themed($"""
             <Border>
               <Border.Resources>{Presented("CalendarDayButton", "dayfocused")}{Presented("CalendarButton", "btnfocused")}</Border.Resources>
               <Calendar DisplayMode="{mode}" DisplayDate="2025-06-12" SelectedDate="2025-06-12" />

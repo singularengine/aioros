@@ -114,10 +114,7 @@ public static class PlanSerializer
             Spec(writer, "k", key);
         }
 
-        if (listed)
-        {
-            writer.WriteBoolean("l", true);
-        }
+        Flag(writer, "l", listed);
     }
 
     private static string? Branch(Utf8JsonWriter writer, BranchNode branch)
@@ -225,10 +222,7 @@ public static class PlanSerializer
         writer.WriteString("t", "state");
         writer.WriteNumber("i", state.Index);
         Spec(writer, "fd", state.Field);
-        if (state.Modal)
-        {
-            writer.WriteBoolean("m", true);
-        }
+        Flag(writer, "m", state.Modal);
 
         return null;
     }
@@ -242,17 +236,27 @@ public static class PlanSerializer
             writer.WriteString("k", key);
         }
 
-        if (id.Button)
-        {
-            writer.WriteBoolean("b", true);
-        }
-
+        Flag(writer, "b", id.Button);
+        Flag(writer, "op", id.Optional);
         if (id.Command != 0)
         {
             writer.WriteNumber("c", id.Command);
         }
 
+        if (id.Fixed is { } fixedId)
+        {
+            writer.WriteNumber("x", fixedId);
+        }
+
         return null;
+    }
+
+    private static void Flag(Utf8JsonWriter writer, string name, bool value)
+    {
+        if (value)
+        {
+            writer.WriteBoolean(name, true);
+        }
     }
 
     private static string? Literal(Utf8JsonWriter writer, LiteralNode literal)
@@ -304,15 +308,8 @@ public static class PlanSerializer
         }
 
         Spec(writer, "s", current.Source);
-        if (current.Exact)
-        {
-            writer.WriteBoolean("x", true);
-        }
-
-        if (current.ExactQuery)
-        {
-            writer.WriteBoolean("xq", true);
-        }
+        Flag(writer, "x", current.Exact);
+        Flag(writer, "xq", current.ExactQuery);
 
         return null;
     }
@@ -354,20 +351,10 @@ public static class PlanSerializer
             Spec(writer, "r", part.Read);
             Spec(writer, "fd", part.Field);
             Spec(writer, "c", part.Command);
-            if (part.IsField)
-            {
-                writer.WriteBoolean("fx", true);
-            }
+            Flag(writer, "fx", part.IsField);
+            Flag(writer, "cx", part.IsCommand);
 
-            if (part.IsCommand)
-            {
-                writer.WriteBoolean("cx", true);
-            }
-
-            if (part.IsChoice)
-            {
-                writer.WriteBoolean("chx", true);
-            }
+            Flag(writer, "chx", part.IsChoice);
 
             writer.WriteEndObject();
         }
@@ -499,6 +486,11 @@ public static class PlanSerializer
         Spec(writer, "s", choice.ItemsSource);
         Spec(writer, "p", choice.Selection);
         Spec(writer, "fd", choice.Field);
+        if (choice.Fixed is { } fixedId)
+        {
+            writer.WriteNumber("x", fixedId);
+        }
+
         writer.WritePropertyName("m");
         Markup(writer, choice.Markup);
         Markups(writer, "pm", choice.Positions);
@@ -539,10 +531,7 @@ public static class PlanSerializer
         writer.WriteString("so", markup.SelectedOpen);
         writer.WriteString("i", markup.Input);
         writer.WriteString("c", markup.Close);
-        if (markup.InputOnSelected)
-        {
-            writer.WriteBoolean("os", true);
-        }
+        Flag(writer, "os", markup.InputOnSelected);
 
         writer.WriteEndObject();
     }

@@ -346,7 +346,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 - **Given** a page with a check box, a text box and a button around two instances of the same view (each with its own check box, text box and button)
 - **When** it is compiled with a model per instance
-- **Then** Avalonia's render and the plan agree (the result is reusable), the page's fields are named `f0`, `f1`, … in document order and each instance's `f{slot}.0`, `f{slot}.1`, …, and each instance's button posts `_btn` as `{slot}.{n}|parameter`, its buttons numbered from `0` apart from its fields (ENGINE-210).
+- **Then** Avalonia's render and the plan agree (the result is reusable); the page's fields are named `f` and their structural id (ENGINE-465), a number in [2^30, 2^31), and each instance's `f{slot}.{id}`, with the same ids in both instances, since an id is its control's place inside its view; each instance's button posts `_btn` as `{slot}.{id}|parameter`, its buttons numbered apart from its fields (ENGINE-210).
 
 ### ENGINE-52: A post binds only its views fields
 
@@ -531,6 +531,18 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a prompt's post whose `_prompt` holds more than 64 steps (the opening button, then each step it records)
 - **When** the engine applies it
 - **Then** it answers `400` before it replays anything, as for a malformed `_prompt`, while 64 steps are replayed: each step is a render and a press on the engine's one thread, so a forged post of thousands of steps would hold it for minutes (the security audit's F2).
+
+### ENGINE-467: Fields a post may leave out are planned optional
+
+- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and a `ListBox` with multiple selection, none of whose fields the plan describes
+- **When** the page is planned
+- **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
+
+### ENGINE-468: The engine keeps read-only and disabled inputs as they are
+
+- **Given** a page with a two-way bound read-only text box, a disabled text box, a read-only masked text box and a read-only number box
+- **When** a forged post carries a value for each
+- **Then** the engine binds none of them and the model keeps every value, as the browser never sends an edit for an input it cannot change and the desktop control takes none.
 
 ## Element binding
 
@@ -878,7 +890,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 ### ENGINE-210: Buttons are numbered apart from fields
 
 - **Given** a slot renderer that writes one command button per item from its window's start (three buttons from `0`, one from `2`) followed by a text box bound to the model
-- **When** the page is rendered from either start, then, through the plan and through the engine alike, the buttons are numbered apart from the fields (`_btn` values `0|…`, `1|…` in the buttons' own sequence) and the text box keeps the same name (`f1`, after the start's `f0`) whatever the number of buttons; and when a post moves the start to `2`, renames the text box and presses the button that only the bound render writes (`0|2`)
+- **When** the page is rendered from either start, then, through the plan and through the engine alike, the buttons are numbered apart from the fields (`_btn` values `0|…`, `1|…` in the buttons' own sequence) and the text box keeps the same name (its structural id, ENGINE-465) whatever the number of buttons; and when a post moves the start to `2`, renames the text box and presses the button that only the bound render writes (`0|2`)
 - **Then** the button's command runs with `2` and the text box's value is bound, while a button not on the page with that parameter is still a conflict checked before anything stays bound (ENGINE-205 to 207).
 
 *Precedent: ASP.NET Web Forms, whose postback event target is named apart from the posted data (`__EVENTTARGET` beside the inputs' names); LiveView, whose events (`phx-click` with `phx-value-*`) are named apart from a form's inputs.*
@@ -1660,7 +1672,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a bound `ItemsControl` of items with an `Id`, each holding a two-way `TextBox` and a button with a command
 - **When** the page is rendered by the engine and by its plan (also read back from a plans file)
-- **Then** both write the same page: each field's name and each button's value carry the item's key after the field's token (`f1~` and `0~` followed by 24 hexadecimal digits of a hash of the key's text, ENGINE-430), the same item giving the same key whatever its position, and a field outside the list carries none.
+- **Then** both write the same page: each field's name and each button's value carry the item's key after the field's token (`f0~` and `0~` followed by 24 hexadecimal digits of a hash of the key's text, ENGINE-430), the same item giving the same key whatever its position, and a field outside the list carries none and is named by its structural id (ENGINE-465).
 
 *Precedent: React's `key`; LiveView's stream DOM ids; Aioros's own repeated-view tokens (`{slot}-{item}.{id}`, GENERATOR-46).*
 
@@ -1977,3 +1989,17 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** that element is swapped with its new list, the rest of the page is not written again, and the answer is the same as a full render.
 
 *Precedent: React's `memo` compares props with `Object.is` and Elm's `Html.Lazy` compares arguments by reference, so a new array of the same items renders again there; a design reload rebuilds the model on every request, so Aioros compares lists by their items, as `SequenceEqual` does.*
+
+## Field identity
+
+### ENGINE-465: A field keeps its name when a control before it is hidden or shown
+
+- **Given** a page with a check box bound to `ShowExtra`, a text box shown only while `ShowExtra` is true, and a second check box bound to `Danger` written after it
+- **When** the page is written with `ShowExtra` false and again with it true
+- **Then** the second check box carries the same field name in both renders, and no two fields of either render share a name.
+
+### ENGINE-466: A post from a page whose shape the server no longer writes never binds into another control
+
+- **Given** the same page, written with `ShowExtra` true and the text box holding `hello`
+- **When** the browser posts that form (the first check box on, the text box's value, the second check box off) to models whose `ShowExtra` is false
+- **Then** `ShowExtra` is true, `Danger` stays false, and the text box's value is bound only into `Extra`, never into another control.

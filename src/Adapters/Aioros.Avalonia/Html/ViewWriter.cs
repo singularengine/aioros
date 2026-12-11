@@ -71,7 +71,7 @@ internal sealed class ViewWriter(HtmlContext context)
             return;
         }
 
-        context.Fields.EnterView(slot, item);
+        context.Fields.EnterView(slot, item, control);
         try
         {
             if (ReferenceEquals(model, ViewState.Failed))

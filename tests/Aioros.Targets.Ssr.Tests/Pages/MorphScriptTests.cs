@@ -159,7 +159,7 @@ public sealed partial class MorphScriptTests
     [Trait("AC", "MORPH-05")]
     public async Task AMorphRestartsFromWhereItIsAndHonoursReducedMotionAsync()
     {
-        string Line(string values, string key = "k") => Svg($"<g {Settings} data-aioros-morph-path=\"line\"><path id=\"l\" data-aioros-morph=\"{values}\" data-aioros-morph-key=\"{key}\" d=\"M{values.Replace(' ', ',')}\"/></g>");
+        static string Line(string values, string key = "k") => Svg($"<g {Settings} data-aioros-morph-path=\"line\"><path id=\"l\" data-aioros-morph=\"{values}\" data-aioros-morph-key=\"{key}\" d=\"M{values.Replace(' ', ',')}\"/></g>");
         var steps = new[] { Line("0 0 100 0"), Line("0 100 100 100"), Line("0 200 100 0"), Line("0 200 100 0"), Line("0 200 100 0"), Line("0 200 100 0", "other") };
         await using var stage = await Stage.StartAsync(steps);
 

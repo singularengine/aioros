@@ -37,7 +37,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
             """;
 
         var page = await fixture.CompileAsync(Body, new Upload());
-        var html = EngineFixture.Body(page, new Upload());
+        var html = ControlHarness.OrdinalBody(page, new Upload());
         var accept = Regex.Match(html, "accept=\"([^\"]*)\"").Groups[1].Value;
 
         Assert.True(page.Reusable, page.Failure);
@@ -66,7 +66,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
             </a:FilePicker>
             """;
 
-        var html = await fixture.HtmlAsync(Body, new Upload());
+        var html = await fixture.OrdinalHtmlAsync(Body, new Upload());
 
         Assert.Matches("<input type=\"file\" name=\"f0\" class=\"vh\" multiple>", html);
         Assert.DoesNotContain("accept=", html, StringComparison.Ordinal);
@@ -186,7 +186,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
                     return picker;
                 }
 
-                Func<FilePickerOpenOptions, Task<IReadOnlyList<IStorageFile>>> Choose(params IStorageFile[] chosen) => _ => Task.FromResult<IReadOnlyList<IStorageFile>>(chosen);
+                static Func<FilePickerOpenOptions, Task<IReadOnlyList<IStorageFile>>> Choose(params IStorageFile[] chosen) => _ => Task.FromResult<IReadOnlyList<IStorageFile>>(chosen);
                 var model = new Upload();
                 var picker = Themed(model, FilePicker.FileProperty, nameof(Upload.Photo), out var name);
                 var list = Themed(model, FilePicker.FilesProperty, nameof(Upload.Documents), out var names);
@@ -225,7 +225,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
                     },
                 };
 
-                string? Shown(bool file)
+                static string? Shown(bool file)
                 {
                     var picker = new FilePicker();
                     var window = new global::Avalonia.Controls.Window();
@@ -288,7 +288,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
             </StackPanel>
             """;
         var page = await fixture.CompileAsync(Body, new Upload());
-        var html = EngineFixture.Body(page, new Upload());
+        var html = ControlHarness.OrdinalBody(page, new Upload());
 
         Assert.Matches("<label class=\"[^\"]+\">.*Choose File.*<div data-aioros-file-name class=\"[^\"]*\">No file chosen</div>.*<input type=\"file\" name=\"f0\" class=\"vh\"></label>", html);
         var label = Regex.Match(html, "<label class=\"([^\"]+)\"").Groups[1].Value.Split(' ');

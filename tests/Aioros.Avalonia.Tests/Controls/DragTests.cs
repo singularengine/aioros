@@ -42,7 +42,7 @@ public sealed partial class DragTests(EngineFixture fixture)
     {
         var page = await fixture.CompileAsync(Board, new Sorting());
         var other = new Sorting { Columns = [new Column("later", new Chip("z", "Zeta"), new Chip("y", "Eta"))] };
-        var html = EngineFixture.Body(page, new Sorting());
+        var html = ControlHarness.OrdinalBody(page, new Sorting());
         var reused = EngineFixture.Body(page, other);
         var fresh = EngineFixture.Body(await fixture.CompileAsync(Board, other), other);
 
@@ -52,8 +52,8 @@ public sealed partial class DragTests(EngineFixture fixture)
         Assert.Contains("value=\"1|down|d\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"2|note\"", html, StringComparison.Ordinal);
         Assert.Equal(fresh, reused);
-        Assert.Contains("value=\"0|up|y\"", reused, StringComparison.Ordinal);
-        Assert.Contains("value=\"1|note\"", reused, StringComparison.Ordinal);
+        Assert.Contains("value=\"0|up|y\"", Names.Ordinal(reused), StringComparison.Ordinal);
+        Assert.Contains("value=\"1|note\"", Names.Ordinal(reused), StringComparison.Ordinal);
     }
 
     [Fact]

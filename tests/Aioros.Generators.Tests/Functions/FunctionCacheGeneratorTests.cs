@@ -251,7 +251,7 @@ public sealed class FunctionCacheGeneratorTests
                     ValueTask.FromResult<LoaderResult<App.Models.IssueData>>(new App.Models.IssueData(request.User.Identity?.Name ?? ""));
             }
             """;
-        GeneratorResult Loaders(string loader) => new GeneratorHarness()
+        static GeneratorResult Loaders(string loader) => new GeneratorHarness()
             .Source("namespace App.Models; public sealed record IssueData(string Id); public sealed class IssueModel(IssueData data) { public IssueData Data { get; } = data; }")
             .Source(loader, "Pages/mine/Page.Loader.cs")
             .Xaml("Pages/mine/Page.axaml", "<TextBlock />", "IssueModel")

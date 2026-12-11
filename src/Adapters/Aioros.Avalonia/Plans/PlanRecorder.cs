@@ -108,7 +108,7 @@ internal sealed class PlanRecorder
 
     public void Text(string? text) => _builder.Literal(CssValues.Encode(text));
 
-    public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0) => _builder.Add(field is null && key is null && !button ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command });
+    public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0, int? fixedId = null, bool optional = false) => _builder.Add(field is null && key is null && !button && fixedId is null && !optional ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional });
 
     public void Add(IPlanNode node) => _builder.Add(node);
 

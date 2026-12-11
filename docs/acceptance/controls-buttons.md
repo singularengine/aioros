@@ -104,7 +104,7 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 - **Given** a `ButtonSpinner`
 - **When** it is rendered
-- **Then** it is a box with the Fluent text control look holding its content and an increase and a decrease `<button type="submit">`, each named by a field of its own, with the values `increase` and `decrease`, on the right or on the left after `ButtonSpinnerLocation`, `disabled` when spinning is not allowed in that direction and absent when `ShowButtonSpinner` is false
+- **Then** it is a box with the Fluent text control look holding its content and an increase and a decrease `<button type="submit">`, both named by the spinner's one field, with the values `increase` and `decrease`, on the right or on the left after `ButtonSpinnerLocation`, `disabled` when spinning is not allowed in that direction and absent when `ShowButtonSpinner` is false
 - **When** a post sends a direction
 - **Then** its `Spin` event is raised with that direction, and when a post omits it, then no `Spin` event is raised.
 

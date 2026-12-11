@@ -98,7 +98,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         var rules = Rules(page, html, 0);
         Assert.Matches(">input\\{appearance:none;[^}]*width:16px;height:16px;[^}]*border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-radius:8px 8px 8px 8px;[^}]*background-image:none;", rules);
         Assert.Matches(":has\\(>input:checked\\)>input\\{background-image:url\\(\"data:image/svg\\+xml,[^\"]*fill='%23171717'", rules);
@@ -142,7 +142,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         var rules = Rules(page, html, 0);
         Assert.Matches("<label class=\"[^\"]+\"><span class=\"tsr\"><input type=\"checkbox\" role=\"switch\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"on\"></span><span>Airplane mode</span></label>", html);
         Assert.Matches(">\\.tsr>input\\{appearance:none;[^}]*width:32px;height:18px;[^}]*background-color:#e5e5e5;[^}]*border-radius:9px 9px 9px 9px;[^}]*background-image:url\\(\"data:image/svg\\+xml,[^\"]*fill='%23ffffff'[^;]*;background-position:1px 1px;background-size:16px 16px;[^}]*transition:background-position 150ms cubic-bezier\\(0\\.4,0,0\\.2,1\\) 0ms;", rules);
@@ -277,7 +277,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         Assert.Matches("<label class=\"[^\"]*mk[0-9a-f]+[^\"]*\"><input type=\"radio\" name=\"f[0-9]+\"(?: data-aioros-local=\"\")? value=\"0\">Plain</label>", html);
         var rules = CardRules(page, html, 0);
         Assert.True(page.Reusable, page.Failure);
@@ -303,7 +303,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var html = EngineFixture.Body(page);
+        var html = ControlHarness.OrdinalBody(page);
         var rules = CardRules(page, html, 0);
         Assert.True(page.Reusable, page.Failure);
         Assert.Matches(":has\\(input:checked\\)\\{[^}]*border-color:#171717", rules);

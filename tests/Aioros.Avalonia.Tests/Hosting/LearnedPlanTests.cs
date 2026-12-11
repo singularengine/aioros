@@ -48,9 +48,9 @@ public sealed class LearnedPlanTests(EngineFixture fixture)
         var planned = await fixture.PlansLikeAvaloniaAsync(Xaml, new ParityModel(), new ParityModel { Print = Sized.Large, Agree = true }, new ParityModel { Print = Sized.Medium });
         var model = new ParityModel();
 
-        var posted = await PlanForms.ApplyAsync(planned.Plan, [model], System.Collections.Immutable.ImmutableDictionary.CreateRange([KeyValuePair.Create("_chg", "0"), KeyValuePair.Create("f0", "on")]), new Plans.AdapterSlotResolver());
+        var posted = await PlanForms.ApplyAsync(planned.Plan, [model], Names.On(planned, model, ("_chg", "0"), ("f0", "on")), new Plans.AdapterSlotResolver());
 
-        Assert.Contains("border-radius:8px", EngineFixture.Body(planned, new ParityModel { Agree = true }), StringComparison.Ordinal);
+        Assert.Contains("border-radius:8px", ControlHarness.OrdinalBody(planned, new ParityModel { Agree = true }), StringComparison.Ordinal);
         Assert.Equal(PostStatus.Rendered, posted);
         Assert.Equal(Sized.Large, model.Print);
     }

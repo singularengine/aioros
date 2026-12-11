@@ -81,12 +81,15 @@ internal static class TabWriters
         var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
         var each = containers.Select(container => Tab(context, container, margin)).ToImmutableArray();
         var markup = each.FirstOrDefault() ?? Tab(null, string.Empty);
-        context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(choices.Items?.Getter, choices.Selected, markup, choices.Headers)
-        {
-            ItemsSource = choices.Items?.Spec, Selection = choices.Selection, Field = Forms.FieldSpecs.Of(context.Plan, tabs), Each = choices.Items is null ? each : [],
-        }, tabs, containers));
+        WriteHeaders(context, tabs, containers, choices, (markup, each));
         context.Plan.Literal("</div>");
     }
+
+    private static void WriteHeaders(HtmlContext context, TabControl tabs, IReadOnlyList<Control> containers, TabChoices choices, (ChoiceMarkup First, ImmutableArray<ChoiceMarkup> Each) markups) =>
+        context.Plan.Add(ItemIdentity.Keyed(context.Plan, context.Fields.Fixing(tabs, new ChoiceNode(choices.Items?.Getter, choices.Selected, markups.First, choices.Headers)
+        {
+            ItemsSource = choices.Items?.Spec, Selection = choices.Selection, Field = Forms.FieldSpecs.Of(context.Plan, tabs), Each = choices.Items is null ? markups.Each : [],
+        }), tabs, containers));
 
     private static void WritePanels(HtmlContext context, TabControl tabs, IReadOnlyList<Control> containers, TabChoices choices, Thickness padding)
     {

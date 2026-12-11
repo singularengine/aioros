@@ -8,6 +8,9 @@ public sealed record HeldItems(FieldLog Fields, bool ChangedOnly);
 /// <summary>Whether the lists and the list items a post names still stand where the page wrote them (decision "List items posted by key").</summary>
 public static class ListItemPosts
 {
+    /// <summary>The least structural id: a field named by its control's place takes an id from here up, above every numbered one.</summary>
+    public const int Structural = 1 << 30;
+
     /// <summary>
     /// The page's fields once the post's lists are the ones its page wrote. Otherwise the fields written before the first
     /// list, which no list can shift, are bound (a list that follows a filter) and the lists looked at again, the field the
@@ -24,7 +27,8 @@ public static class ListItemPosts
 
         var changed = form.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
         var limit = Limit(form, target, fields.ShapeOf(target));
-        bool Early(PlannedField field) => !field.Button && !field.Listed && field.Id < limit;
+        var opening = fields.Fields.TakeWhile(field => !field.Listed || field.Target != target).Select(static field => field.Token).ToHashSet(StringComparer.Ordinal);
+        bool Early(PlannedField field) => !field.Button && !field.Listed && BeforeLists(field.Id, limit, opening.Contains(field.Token));
         bool Before(PlannedField field) => Early(field) && !field.Named(changed);
         var undo = bindings.Exists(pair => pair.Field.Target == target && Before(pair.Field)) ? PlanForms.Kept(bindings, target, resolver, Before) : null;
         if (undo is not null)
@@ -62,6 +66,12 @@ public static class ListItemPosts
         ArgumentNullException.ThrowIfNull(form);
         return Math.Min(ItemKeys.ShapeFirst(form.GetValueOrDefault(PlanForms.ShapeName(target))), ItemKeys.ShapeFirst(mark));
     }
+
+    /// <summary>
+    /// Whether a field stands before every list of its region: a numbered field by its id below the lists' first, a field
+    /// named by its structural id, which no list numbers, by being written before the region's first listed field.
+    /// </summary>
+    public static bool BeforeLists(int id, int limit, bool writtenBeforeLists) => id >= Structural ? writtenBeforeLists : id < limit;
 
     /// <summary>Whether the post carries a travelling state of a list item this render does not write.</summary>
     public static bool StatesGone(FieldLog fields, ImmutableDictionary<string, string> form)

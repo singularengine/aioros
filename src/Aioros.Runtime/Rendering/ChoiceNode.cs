@@ -28,6 +28,9 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
 
     public SlotSpec? Field { get; init; }
 
+    /// <summary>The group field's structural id, given by the writer; numbered in write order when none.</summary>
+    public int? Fixed { get; init; }
+
     /// <summary>What identifies an item of a bound list, whose key the names of the fields in it carry.</summary>
     public SlotSpec? ItemKey { get; init; }
 
@@ -48,7 +51,7 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
 
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        var group = Markup.InputUtf8 is null ? -1 : output.ReserveField(Field, scope.Current);
+        var group = Markup.InputUtf8 is null ? -1 : output.ReserveField(Field, scope.Current, fixedId: Fixed);
         if (Items is null)
         {
             for (var index = 0; index < Bodies.Length; index++)

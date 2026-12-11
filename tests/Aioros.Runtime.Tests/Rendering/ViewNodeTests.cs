@@ -69,7 +69,7 @@ public sealed class ViewNodeTests
     public void FieldIdsAreNamespacedPerViewAndARegionRendersAlone()
     {
         static IPlanNode Field() => new IdNode { Field = SlotSpec.Bound("FullName") };
-        ImmutableArray<IPlanNode> Input(string tag) => [new LiteralNode("<" + tag + " name=\"f"), Field(), new LiteralNode("\">")];
+        static ImmutableArray<IPlanNode> Input(string tag) => [new LiteralNode("<" + tag + " name=\"f"), Field(), new LiteralNode("\">")];
         var nested = new ViewNode(3, "inner", [.. Input("i"), new LiteralNode("<r name=\"f"), new IdNode { Field = SlotSpec.Bound("FullName"), Key = "g" }, new LiteralNode("\"><r name=\"f"), new SameIdNode("g"), new LiteralNode("\">")], []);
         var choice = new ChoiceNode(null, (_, index, _) => index == 0, new ChoiceMarkup("<c>", "<c>", "<input type=\"radio\"", "</c>"), [[], []]) { Field = SlotSpec.Bound("FullName") };
         var hidden = new ConditionNode(_ => false, [new ViewNode(4, "hidden", [.. Input("h")], [])]);

@@ -14,7 +14,7 @@ namespace Aioros.Avalonia.Plans;
 /// The integer indexes a binding reads lists through (<c>Items[1].Name</c>), as a plan's path writes them. A reflection
 /// binding describes them as written; a compiled binding describes an indexer by its property alone (<c>Items.Item</c>)
 /// and keeps its arguments in the getter Avalonia's XAML compiler generates for it, named after them
-/// (<c>IList`1.Item[1]!Getter</c>), or in the accessor factory it gives a list that notifies its changes. A path through an
+/// (<c>IList`1.Item[1]!Getter</c>) until Avalonia 12.1, and in its code since 12.2 (<see cref="IndexerCode"/>), or in the accessor factory it gives a list that notifies its changes. A path through an
 /// indexer that is not an integer index of a list (a dictionary's key) is not one a plan follows.
 /// </summary>
 internal static partial class IndexedPaths
@@ -136,20 +136,37 @@ internal static partial class IndexedPaths
         foreach (var node in nodes)
         {
             var plugin = node is null ? null : Field(node.GetType(), "_plugin")?.GetValue(node);
-            if (plugin is null || Field(plugin.GetType(), "_propertyInfo")?.GetValue(plugin) is not ClrPropertyInfo { Name: "Item" } info)
+            if (plugin is null || Field(plugin.GetType(), "_propertyInfo")?.GetValue(plugin) is not IPropertyInfo { Name: "Item" } info)
             {
                 continue;
             }
 
-            if (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(info) is Delegate getter && Argument().Match(getter.Method.Name) is { Success: true } named)
+            if (KeyOf(info) is { } key)
             {
-                yield return named.Groups["key"].Value;
+                yield return key;
             }
             else if (Field(plugin.GetType(), "_accessorFactory")?.GetValue(plugin) is Delegate { Target: { } closure } && Field(closure.GetType(), "_index")?.GetValue(closure) is int index)
             {
                 yield return index.ToString(CultureInfo.InvariantCulture);
             }
         }
+    }
+
+    /// <summary>
+    /// The key a compiled binding's indexer reads. Until Avalonia 12.1 it is in the name of the getter delegate's method.
+    /// Since 12.2 the getter is a function pointer and a release build names nothing after the path, so the key is read
+    /// from the getter's code (<see cref="IndexerCode"/>), found through the helper field that caches the property.
+    /// </summary>
+    private static string? KeyOf(IPropertyInfo info)
+    {
+        if (info is ClrPropertyInfo clr)
+        {
+            return (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(clr) as Delegate)?.Method.Name is { } name && Argument().Match(name) is { Success: true } named
+                ? named.Groups["key"].Value
+                : null;
+        }
+
+        return Field(info.GetType(), "_helperType")?.GetValue(info) is Type helper ? IndexerCode.Key(helper, info) : null;
     }
 
     private static FieldInfo? Field(Type type, string name) =>

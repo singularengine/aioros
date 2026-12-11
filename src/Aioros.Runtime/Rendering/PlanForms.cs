@@ -52,6 +52,9 @@ public sealed record PlannedField(int Id, SlotSpec? Field, object? Scope)
     public string? Item { get; init; }
 
     /// <summary>The key of the list item the field belongs to, when its list's items have an identity.</summary>
+    /// <summary>Whether a post may leave the field out with its control kept as it is (<see cref="IdNode.Optional"/>).</summary>
+    public bool Optional { get; init; }
+
     public UInt128? ItemKey { get; init; }
 
     /// <summary>What names the field in the form: its id, prefixed by its view's slot inside a view (<c>2.0</c>) and its item inside a repeated one (<c>2-7.0</c>), followed by its list item's key (<c>1~1a2b3c4d</c>).</summary>
@@ -110,6 +113,9 @@ public sealed class FieldLog
     /// </summary>
     public bool Described => _fields.TrueForAll(planned => planned.Field is not null || planned.Button);
 
+    /// <summary>Whether every field a post can bind has a description: the optional ones it leaves out need none (SSR-472).</summary>
+    public bool DescribedFor(ImmutableDictionary<string, string> form) => !_fields.Exists(planned => PlanForms.Undescribed(planned, form));
+
     /// <summary>
     /// The names of the local inputs the browser did not show, written once the post's values settled the page (an input
     /// another shows takes a name the browser gave another input), which bind nothing, since the browser posted no value for them.
@@ -137,9 +143,9 @@ public sealed class FieldLog
     /// <summary>The mark of a region's lists, or nothing when it wrote none.</summary>
     public string? ShapeOf(ViewTarget target) => _shapes.GetValueOrDefault(target);
 
-    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false)
+    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false, bool optional = false)
     {
-        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed });
+        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed, Optional = optional });
         if (!button && _lastOption.Id == id && _lastOption.View == view && _lastOption.Item == item)
         {
             _lastOption = (-1, -1, null, -1);
@@ -222,7 +228,7 @@ public static class PlanForms
         var states = form.Where(static posted => IsState(posted.Key))
             .Where(posted => PlanStates.StateOf(fields, posted.Key) is not { } state || !PlanStates.Restores(state, posted.Value) || (state.Field.Kind != PlanStates.BrowserKind && resolver.Binding(state.Field) is null))
             .Select(static posted => posted.Key).ToList();
-        var undescribed = fields.Fields.Where(static field => field.Field is null && !field.Button).Select(FieldName).ToList();
+        var undescribed = fields.Fields.Where(field => Undescribed(field, form)).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
         return states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states)
@@ -240,7 +246,7 @@ public static class PlanForms
     {
         ArgumentNullException.ThrowIfNull(form);
         var fields = Fields(plan, models);
-        return fields.Described && !Shows(fields, form)
+        return fields.DescribedFor(form) && !Shows(fields, form)
             && form.Where(static posted => IsState(posted.Key)).All(posted => PlanStates.StateOf(fields, posted.Key) is { } state && PlanStates.Restores(state, posted.Value));
     }
 
@@ -366,6 +372,10 @@ public static class PlanForms
         return fields;
     }
 
+    /// <summary>Whether a post needs a description the plan does not hold of a field: one it may bind, not an optional field it leaves out (SSR-472).</summary>
+    internal static bool Undescribed(PlannedField field, ImmutableDictionary<string, string> form) =>
+        field.Field is null && !field.Button && (!field.Optional || form.ContainsKey(FieldName(field)));
+
     public static string FieldName(int id) => "f" + id.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A field's name in the form: <c>f</c> and its token.</summary>
@@ -471,7 +481,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (!fields.Described || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (!fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }
@@ -498,7 +508,7 @@ public static class PlanForms
             return await PressAsync(plan, models, form, resolver, runs, (fields, bindings, target));
         }
 
-        return !held.Fields.Described || Bindings(held.Fields, resolver) is not { } again || Shows(held.Fields, form)
+        return !held.Fields.DescribedFor(form) || Bindings(held.Fields, resolver) is not { } again || Shows(held.Fields, form)
             ? null
             : await PressAsync(plan, models, form, resolver, runs, (held.Fields, again, target));
     }
@@ -663,6 +673,9 @@ public static class PlanForms
     /// a post without it changes nothing, as on the engine; one that carries it shows the posted value only the engine writes.
     /// </summary>
     public const string KeptKind = "kept";
+
+    /// <summary>The kind of a field whose control takes no input, disabled or read-only: the plan keeps it whatever a post carries (SSR-473).</summary>
+    public const string LockedKind = "locked";
 
     /// <summary>Whether the post carries a kept field's value, which only the engine shows.</summary>
     private static bool Shows(FieldLog fields, ImmutableDictionary<string, string> form) =>

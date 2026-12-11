@@ -7,14 +7,43 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Changed
 
 - The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+## [0.1.0-preview.11] - 2026-12-11
+
+### Breaking
+
+- `PlatformRules.DispatcherClock` is removed, with the workaround it applied on Wayland. Avalonia 12.2 reads the platform's clock in its dispatcher itself (Avalonia issue 22064), so timers and animations run on time without it (PLATFORM-03).
+
+### Changed
+
+- Aioros builds on Avalonia 12.2.1, and its packages depend on it. Every other dependency is on its latest version, among them OpenIddict 7.10.1 (`Aioros.SignIn`), ReactiveUI 28.1.0 and ReactiveUI.Avalonia 14.7.1 (`Aioros.ReactiveUI`). Packages of .NET itself stay on the 10.0 line the framework targets. The source generators keep their reference to Roslyn 4.14, so they still load in older .NET 10 SDKs.
+- Plans follow Avalonia 12.2's compiled bindings. A simple compiled binding is now a typed binding expression, and the indexes of the lists a compiled binding reads are kept in function pointers to the getters Avalonia's XAML compiler generates; the plan reads both, so bound values and indexed paths are planned as before.
+
+### Added
+
+- `FlexPanel`, new in Avalonia 12.2, is written as a CSS flexbox: the panel's direction, wrapping, alignments and gaps, and each child's `Flex.Order`, `Flex.Grow`, `Flex.Shrink`, `Flex.Basis` and `Flex.AlignSelf` (LAYOUT-103). `InputPaneAwareDecorator` writes its child as a `Decorator` does (LAYOUT-06).
+
+## [0.1.0-preview.10] - 2026-12-11
+
+### Fixed
+
+- A field keeps its name when a control written before it is hidden or shown. Fields and buttons were numbered in the order a render wrote them, so a control that `IsVisible`, a tab or a template hid or showed moved the names of every field after it, the layout's among them: a post from the page the browser showed could bind a text box's value into another control, such as the check box that opens a layout's `c:Sheet`, or press another button ([#152](https://github.com/singularengine/aioros/issues/152)). A field's id now comes from its control's place in its region (the type, name and index of each ancestor), as Blazor's sequence numbers come from the source and React's `useId` from the tree, so no other control's name moves; the plan carries each id, so it writes the names the engine writes. The fields of a bound list's items keep their keyed names.
 
 ### Security
 
+- A post no longer changes a read-only or disabled text, masked text, auto-complete or number box. The page writes such inputs `readonly` or `disabled`, so the browser never sends an edit, but a forged post did, and a two-way binding carried it into the model, on the plan's path and on the engine's. Both now keep the value whatever the post carries. A box whose read-only flag is bound to the model is locked while the flag holds, and a box whose enabled state follows another input is left to the engine (SSR-473, ENGINE-468; finding H1 of the 2026-12-11 security delta audit).
+- A post that uploads a file is answered by the engine again. Since fields a post may leave out were planned optional, the plan could answer a multipart post carrying a file and drop the file (SSR-474; finding H2).
 - `Aioros.DevTools` drives the Chromium it launches over its pipe (`--remote-debugging-pipe`, as Playwright and Puppeteer launch it) instead of a DevTools port on the loopback address. Any other process of the same user could find that port in the profile's `DevToolsActivePort` and drive the browser without a credential, including opening a `file://` address to read a local file. Another process now reaches a target only through the tool's own loopback endpoint, with a random token, and is relayed to that target alone: `Target.*` and `Browser.*` commands, local files handed to the page, downloads and navigations other than `http`, `https` or `about:blank` are refused with a protocol error, a connection without the token, with a wrong one or from a web page (an `Origin` header) is refused with `token-refused`, and a handshake longer than 8 KiB or slower than 10 seconds is dropped.
 
 ### Breaking
 
+- Field and button names outside bound lists are `f` followed by a structural id from 2^30 up (`f1273451303`, a `_btn` value `1415248501|…`) instead of `f0`, `f1`, …: code or tests that wrote `f0` or `_btn=0|` read the names from the page instead. A plans file written by an earlier version (`aioros.plans.json`) must be written again with `aioros build`.
 - `DevToolsTarget.Endpoint` is the tool's endpoint for the target, `ws://127.0.0.1:<port>/devtools/page/<id>?token=<token>`, instead of Chromium's own page endpoint; `DevToolsPage.ConnectAsync` opens it as before, and an endpoint without its token fails with the new code `token-refused`. `DevToolsBrowser.Endpoint` is removed, since the browser has no DevTools port.
+
+### Changed
+
+- A post leaves its page's plan only for the undescribed fields it carries. The plan declined every post to a page that held one field it could not describe, so one `ButtonSpinner`, `FilePicker` or disabled `ColorPicker` sent all the page's posts to the engine, about 4000 times slower than the plan. Those controls' fields are planned optional, since a post that leaves them out (a submit button not pressed, no file chosen, an input the browser does not send) leaves them as the engine finds them: the plan answers a post without them and the engine one that carries them, as a kept field already did (SSR-267). A plans file written before keeps declining such posts until it is written again.
+
+- The plan binds a posted `MaskedTextBox` without the engine, formatting the posted text through its mask as Avalonia's box does: the model receives the formatted text when the mask accepts the post, and nothing changes when it refuses it. A page with a masked box sent every post to the engine; a box with a `PasswordChar` still does, since its displayed text is not its value.
 
 ### Added
 
@@ -178,7 +207,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.8...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.11...HEAD
+[0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11
+[0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10
+[0.1.0-preview.9]: https://www.nuget.org/packages/Aioros/0.1.0-preview.9
 [0.1.0-preview.8]: https://www.nuget.org/packages/Aioros/0.1.0-preview.8
 [0.1.0-preview.7]: https://www.nuget.org/packages/Aioros/0.1.0-preview.7
 [0.1.0-preview.6]: https://www.nuget.org/packages/Aioros/0.1.0-preview.6

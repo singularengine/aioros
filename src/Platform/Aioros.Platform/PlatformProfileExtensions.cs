@@ -20,11 +20,6 @@ public static class PlatformProfileExtensions
             builder = builder.UseWaylandWithFallback();
         }
 
-        if (profile.Rules.Contains(PlatformRules.DispatcherClock))
-        {
-            builder = builder.AfterPlatformServicesSetup(_ => DispatcherClock.Align());
-        }
-
         return builder;
     }
 }

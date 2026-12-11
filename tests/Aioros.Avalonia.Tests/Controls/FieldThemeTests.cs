@@ -103,9 +103,9 @@ public sealed class FieldThemeTests(EngineFixture fixture)
         const string Body = """<TextBox Theme="{StaticResource Input}" Text="{Binding Name}" />""";
         var page = await fixture.PlansLikeAvaloniaAsync(Page(Body), new Registration(), Invalid());
 
-        var html = EngineFixture.Body(page, Invalid());
+        var html = ControlHarness.OrdinalBody(page, Invalid());
         Assert.Matches("<input type=\"text\" name=\"f0\" aria-invalid=\"true\" aria-describedby=\"e0\" class=\"[^\"]+\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\" class=\"ve[0-9a-f]+\">A name is required.</div></div>", html);
-        Assert.Matches("<input type=\"text\" name=\"f0\" class=\"[^\"]+\"[^>]*><div id=\"e0\" class=\"vw\"></div>", EngineFixture.Body(page, new Registration()));
+        Assert.Matches("<input type=\"text\" name=\"f0\" class=\"[^\"]+\"[^>]*><div id=\"e0\" class=\"vw\"></div>", ControlHarness.OrdinalBody(page, new Registration()));
         var rules = Rules(page, "input");
         Assert.Contains("[aria-invalid=\"true\"]{border-color:#e7000b!important;}", rules, StringComparison.Ordinal);
         Assert.Contains(":focus[aria-invalid=\"true\"]{border-color:#e7000b!important;box-shadow:0px 0px 0px 3px rgba(231,0,11,0.2)!important;}", rules, StringComparison.Ordinal);
@@ -141,8 +141,8 @@ public sealed class FieldThemeTests(EngineFixture fixture)
         var modeled = await fixture.CompileAsync(Page("""<Grid RowDefinitions="Auto,12,Auto,*"><TextBlock Text="Name" /><TextBox Grid.Row="2" Theme="{StaticResource Input}" Text="{Binding Name}" /></Grid>"""), new Registration());
         var (desktop, web) = await PlacesAsync(body, page);
 
-        Assert.Matches("<div class=\"[^\"]+\"><input [^>]*aria-invalid=\"true\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\"[^>]*>Enter a valid email address\\.</div></div></div>", EngineFixture.Body(page));
-        Assert.Matches("<div class=\"[^\"]+\"><input [^>]*aria-invalid=\"true\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\"[^>]*>A name is required\\.</div></div></div>", EngineFixture.Body(modeled, Invalid()));
+        Assert.Matches("<div class=\"[^\"]+\"><input [^>]*aria-invalid=\"true\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\"[^>]*>Enter a valid email address\\.</div></div></div>", ControlHarness.OrdinalBody(page));
+        Assert.Matches("<div class=\"[^\"]+\"><input [^>]*aria-invalid=\"true\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\"[^>]*>A name is required\\.</div></div></div>", ControlHarness.OrdinalBody(modeled, Invalid()));
         Assert.True(desktop.SequenceEqual(web), $"desktop {string.Join(", ", desktop)}; web {string.Join(", ", web)}");
     }
 

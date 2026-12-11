@@ -30,10 +30,7 @@ internal static class FieldSpecs
         CommandBarToggleButton toggle => Toggle(plan, toggle, "on"),
         ToggleButton toggle => Toggle(plan, toggle, Enabled(toggle)),
         ToggleSplitButton toggle => Toggle(plan, toggle, Enabled(toggle)),
-        MaskedTextBox => null,
-        TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),
-        AutoCompleteBox box => Text(plan, box, AutoCompleteBox.TextProperty) ?? Kept(box, AutoCompleteBox.TextProperty),
-        NumericUpDown number => Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
+        TextBox or AutoCompleteBox or NumericUpDown => TextField(plan, control),
         Slider slider => Slider(plan, slider),
         CalendarDatePicker picker => Simple(plan, picker, CalendarDatePicker.SelectedDateProperty, "date"),
         DatePicker picker => Simple(plan, picker, DatePicker.SelectedDateProperty, "date-offset"),
@@ -116,7 +113,58 @@ internal static class FieldSpecs
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleSplitButton toggle, string enabled) =>
         toggle.Command is null && Written(plan, toggle, ToggleSplitButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
 
+    /// <summary>
+    /// A text, masked, auto-complete or number box's field. A disabled box, or one written read-only, is locked: the plan
+    /// keeps it whatever a post carries; a box whose read-only flag is bound to the model names the flag's path, which
+    /// locks it while it holds. A box the post writes back whose enabled or read-only state follows another input is left
+    /// to the engine, which locks it as the post leaves it (SSR-473).
+    /// </summary>
+    private static SlotSpec? TextField(PlanRecorder plan, Control control)
+    {
+        var readOnly = control is NumericUpDown ? NumericUpDown.IsReadOnlyProperty : control is TextBox ? TextBox.IsReadOnlyProperty : null;
+        var flag = readOnly is null ? null : plan.BoundPath(control, readOnly);
+        var value = TextValue(plan, control);
+        if (value is { Path: not null } && (Follows(control) || (readOnly is not null && flag is null && LocalBindings.Of(control, readOnly) is not null)))
+        {
+            return null;
+        }
+
+        if (!control.IsEffectivelyEnabled || (readOnly is not null && flag is null && control.GetValue(readOnly)))
+        {
+            return new SlotSpec(PlanForms.LockedKind);
+        }
+
+        return flag is not null && value is { Path: not null } ? value with { Argument = flag } : value;
+    }
+
+    private static bool Follows(Control control) =>
+        global::Avalonia.VisualTree.VisualExtensions.GetSelfAndVisualAncestors(control).Any(static element => LocalBindings.Of(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not null);
+
+    private static SlotSpec? TextValue(PlanRecorder plan, Control control) => control switch
+    {
+        MaskedTextBox masked => Masked(plan, masked),
+        TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),
+        AutoCompleteBox box => Text(plan, box, AutoCompleteBox.TextProperty) ?? Kept(box, AutoCompleteBox.TextProperty),
+        NumericUpDown number => Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
+        _ => null,
+    };
+
     private static SlotSpec? Text(PlanRecorder plan, Control box, AvaloniaProperty property) => Simple(plan, box, property, "text");
+
+    /// <summary>A masked text box's field: its mask and the options its <see cref="System.ComponentModel.MaskedTextProvider"/> is built with, for the plan to format a posted value as the box coerces its text (TEXT-60).</summary>
+    private static SlotSpec? Masked(PlanRecorder plan, MaskedTextBox box)
+    {
+        if (box.PasswordChar != default || box.Mask is not { Length: > 0 } mask)
+        {
+            return null;
+        }
+
+        return Written(plan, box, TextBox.TextProperty) is { } path
+            ? new SlotSpec("masked", path) { Values = [mask, box.PromptChar.ToString(), Flag(box.AsciiOnly), Flag(box.ResetOnSpace), Flag(box.ResetOnPrompt), (box.Culture ?? CultureInfo.CurrentCulture).Name] }
+            : Kept(box, TextBox.TextProperty);
+    }
+
+    private static string Flag(bool value) => value ? "1" : "0";
 
     private static SlotSpec? Simple(PlanRecorder plan, Control control, AvaloniaProperty property, string kind) =>
         Written(plan, control, property) is { } path ? new SlotSpec(kind, path) : null;
@@ -178,6 +226,13 @@ internal static class FieldSpecs
         properties.All(property => LocalBindings.Of(control, property) is not { } binding || !BindingModes.WritesToSource(binding))
             ? new SlotSpec(PlanForms.KeptKind)
             : null;
+
+    /// <summary>
+    /// Whether a post may leave a control's field out with the control kept as it is, which its binder does with a missing
+    /// value: a spinner's submit buttons (posted only when pressed), a file input (only with a file chosen), a color input
+    /// (only while enabled) (SSR-472).
+    /// </summary>
+    public static bool Optional(Control control) => control is ButtonSpinner or FilePicker or ColorPicker;
 
     /// <summary>
     /// Whether a value input's value goes nowhere (SSR-292): no name another control may read it by, and none of its value

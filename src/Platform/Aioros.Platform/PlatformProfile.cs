@@ -31,9 +31,6 @@ public static class PlatformRules
 {
     /// <summary>Avalonia's Wayland backend: windows drawn at the screen's own scale, sharp at fractional scales, where the compositor stretches an X11 window.</summary>
     public static PlatformRule WaylandBackend { get; } = new("wayland backend", string.Empty);
-
-    /// <summary>The dispatcher's clock aligned with the platform's (<see cref="DispatcherClock"/>).</summary>
-    public static PlatformRule DispatcherClock { get; } = new("dispatcher clock", "Avalonia #22064");
 }
 
 /// <summary>Where an Avalonia app runs and the rules applied there.</summary>
@@ -55,7 +52,7 @@ public sealed record PlatformProfile(PlatformOs Os, PlatformWindowing Windowing,
         }
 
         return environment("WAYLAND_DISPLAY") is { Length: > 0 } && environment(X11Variable) != "1"
-            ? new PlatformProfile(os, PlatformWindowing.Wayland, desktop, [PlatformRules.WaylandBackend, PlatformRules.DispatcherClock])
+            ? new PlatformProfile(os, PlatformWindowing.Wayland, desktop, [PlatformRules.WaylandBackend])
             : new PlatformProfile(os, PlatformWindowing.X11, desktop, []);
     }
 

@@ -388,9 +388,9 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """;
         var picks = new MenuPicks();
 
-        var before = await fixture.HtmlAsync(Body, picks);
-        var wrapped = await fixture.PostAsync(Body, picks, ("_btn", "0|"));
-        var right = await fixture.PostAsync(Body, picks, ("_btn", "2|"));
+        var before = await fixture.OrdinalHtmlAsync(Body, picks);
+        var wrapped = await fixture.PostInOrderAsync(Body, picks, ("_btn", "0|"));
+        var right = await fixture.PostInOrderAsync(Body, picks, ("_btn", "2|"));
         var answer = EngineFixture.Body(right.Page!, picks);
 
         Assert.Contains("value=\"0|\" role=\"menuitemcheckbox\" aria-checked=\"true\"", before, StringComparison.Ordinal);
@@ -407,12 +407,12 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             </StackPanel>
             """;
         var bar = new MenuPicks();
-        var shown = await fixture.HtmlAsync(Bar, bar);
-        var flipped = await fixture.PostAsync(Bar, bar, ("_btn", "0|"));
+        var shown = await fixture.OrdinalHtmlAsync(Bar, bar);
+        var flipped = await fixture.PostInOrderAsync(Bar, bar, ("_btn", "0|"));
 
         Assert.Contains("value=\"0|\" role=\"menuitemcheckbox\" aria-checked=\"true\"", shown, StringComparison.Ordinal);
         Assert.False(bar.Wrap);
-        Assert.Contains("value=\"0|\" role=\"menuitemcheckbox\" aria-checked=\"false\"", EngineFixture.Body(flipped.Page!, bar), StringComparison.Ordinal);
+        Assert.Contains("value=\"0|\" role=\"menuitemcheckbox\" aria-checked=\"false\"", ControlHarness.OrdinalBody(flipped.Page!, bar), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -483,10 +483,10 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """;
         var site = new SiteMenu();
 
-        var shown = await fixture.HtmlAsync(Body, site);
-        var linked = await fixture.PostAsync(Body, site, ("_btn", "1|/docs/installation"));
+        var shown = await fixture.OrdinalHtmlAsync(Body, site);
+        var linked = await fixture.PostInOrderAsync(Body, site, ("_btn", "1|/docs/installation"));
         var installation = site.CurrentPage;
-        var plain = await fixture.PostAsync(Body, site, ("_btn", "0|/docs/components"));
+        var plain = await fixture.PostInOrderAsync(Body, site, ("_btn", "0|/docs/components"));
 
         Assert.Contains("value=\"1|/docs/installation\"", shown, StringComparison.Ordinal);
         Assert.Equal(PostStatus.Rendered, linked.Status);

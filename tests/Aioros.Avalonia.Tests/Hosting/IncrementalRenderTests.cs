@@ -209,7 +209,7 @@ public sealed class IncrementalRenderTests(EngineFixture fixture)
     public async Task AKeptPageWritesTheEntrancesOfItsFirstRenderAsync()
     {
         var entering = Shown.Replace("    <TextBlock Text=\"tail\" />", "    <m:Entering Width=\"40\" Height=\"20\" Background=\"Red\" />\n    <TextBlock Text=\"tail\" />", StringComparison.Ordinal);
-        string Entering(string body) => Page(body).Replace("x:DataType=", "xmlns:m=\"using:Aioros.Avalonia.Tests.Models\" x:DataType=", StringComparison.Ordinal);
+        static string Entering(string body) => Page(body).Replace("x:DataType=", "xmlns:m=\"using:Aioros.Avalonia.Tests.Models\" x:DataType=", StringComparison.Ordinal);
         var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources);
         var page = EngineFixture.Page("IncEntering");
         await ReloadAsync(engine, page.Source, Entering(entering));

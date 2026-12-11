@@ -68,7 +68,7 @@ internal static class ListWriters
         var (selected, selection) = ItemParts.Selection(context, list, items is not null);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(items?.Getter, selected, markup, bodies)
         {
-            ItemsSource = items?.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, list), Positions = positions.IsDefault ? [] : positions,
+            ItemsSource = items?.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, list), Fixed = context.Fields.FixedOf(list), Positions = positions.IsDefault ? [] : positions,
         }, list, containers));
     }
 

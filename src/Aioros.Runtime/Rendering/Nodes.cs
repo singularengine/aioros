@@ -303,9 +303,15 @@ public sealed record IdNode : IPlanNode
     /// <summary>The mark of the command a button is bound to (<see cref="ItemKeys.CommandMark"/>), which counts in its list's shape; <c>0</c> for none.</summary>
     public uint Command { get; init; }
 
+    /// <summary>The field's structural id, given by the writer from its control's place in the page; numbered in write order when none.</summary>
+    public int? Fixed { get; init; }
+
+    /// <summary>Whether a post may leave the field out with its control kept as it is (a submit button not pressed, no file chosen, a disabled input), so a post without it needs no description of it.</summary>
+    public bool Optional { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command) : output.ReserveField(Field, scope.Current);
+        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional);
         if (Key is not null)
         {
             output.Remember(Key, id);

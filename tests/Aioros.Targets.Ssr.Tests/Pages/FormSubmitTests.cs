@@ -244,7 +244,7 @@ public sealed class FormSubmitTests
             new LiteralNode("<nav><a id=\"inbox\" href=\"/inbox\""), new CurrentNode("/inbox"), new LiteralNode(">Inbox</a><a id=\"other\" href=\"/other\""), new CurrentNode("/other"), new LiteralNode(">Other</a></nav>"),
             new LiteralNode(PageRegion.Open), new LiteralNode("<h1 data-route=\"" + definition.Route + "\">"), new ValueNode(scope => ((Model)scope!).Title), new LiteralNode("</h1>"), new LiteralNode(PageRegion.Close),
         ], []);
-        PageDefinition Page(string route) => new(route, "Pages/inbox/Page.axaml", services => new Model("Page " + services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Path), []);
+        static PageDefinition Page(string route) => new(route, "Pages/inbox/Page.axaml", services => new Model("Page " + services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Path), []);
         await using var app = await StartAsync(site, [Page("/inbox"), Page("/other")]);
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         using var playwright = await Playwright.CreateAsync();
@@ -295,10 +295,10 @@ public sealed class FormSubmitTests
     public async Task CommandsNavigateWithoutReloadingThePageAsync()
     {
         var site = new Site();
-        RenderPlan Titled(string tag) => new([], [new LiteralNode("<" + tag + ">"), new ValueNode(scope => ((IPageModel)scope!).Title), new LiteralNode("</" + tag + ">")], []);
+        static RenderPlan Titled(string tag) => new([], [new LiteralNode("<" + tag + ">"), new ValueNode(scope => ((IPageModel)scope!).Title), new LiteralNode("</" + tag + ">")], []);
         site.Engine.PlanFor = definition => Titled(definition.Route == "/inbox" ? "h2" : "h1");
         site.Engine.Command = models => ((Mover)models[^1]!).GoAsync(((Mover)models[^1]!).Title == "Moving" ? "inbox" : "?saved=1");
-        PageDefinition Moving(string route, string title) => new(route, "Pages/move/Page.axaml", services => new Mover(
+        static PageDefinition Moving(string route, string title) => new(route, "Pages/move/Page.axaml", services => new Mover(
             services.GetRequiredService<Aioros.Navigation.INavigator>(),
             title + services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.QueryString.Value), []);
         await using var app = await StartAsync(site, [
@@ -452,7 +452,7 @@ public sealed class FormSubmitTests
             Runtime.Functions.DataKeys.Ambient.Invalidate("items");
             return ValueTask.CompletedTask;
         };
-        LoaderDefinition Loader(Func<IServiceProvider, object> load, Func<object?, object?> create) =>
+        static LoaderDefinition Loader(Func<IServiceProvider, object> load, Func<object?, object?> create) =>
             new((services, _, _) => ValueTask.FromResult(new LoaderOutcome(load(services))), (_, data) => create(data));
         await using var app = await StartAsync(site, [new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => new Model("Inbox"), [])
         {

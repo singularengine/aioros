@@ -27,6 +27,9 @@ public static class PlansFile
 {
     public const string Name = "aioros.plans.json";
 
+    /// <summary>The way the pages of this version name their fields (structural ids), which a page must carry to be read.</summary>
+    public const int Ids = 2;
+
     /// <summary>The bytes read from a plans file at a time; the buffer grows to the largest page when one is larger.</summary>
     private const int ChunkSize = 1024 * 1024;
 
@@ -121,7 +124,10 @@ public static class PlansFile
                 }
 
                 using var document = JsonDocument.ParseValue(ref page);
-                pages.Add(ReadPage(document.RootElement, reader));
+                if (Current(document.RootElement))
+                {
+                    pages.Add(ReadPage(document.RootElement, reader));
+                }
             }
             else if (json.CurrentDepth != 0 || json.TokenType is not (JsonTokenType.StartArray or JsonTokenType.EndArray))
             {
@@ -151,6 +157,7 @@ public static class PlansFile
         writer.WriteStartObject();
         writer.WriteString("route", page.Route);
         writer.WriteString("theme", page.Theme);
+        writer.WriteNumber("ids", Ids);
         if (page.Culture.Length > 0)
         {
             writer.WriteString("culture", page.Culture);
@@ -176,6 +183,9 @@ public static class PlansFile
         writer.WriteEndObject();
         return null;
     }
+
+    /// <summary>Whether the page names its fields as this version does (<see cref="Ids"/>); an older page is left out, and the engine compiles it again.</summary>
+    private static bool Current(JsonElement element) => element.TryGetProperty("ids", out var ids) && ids.ValueKind == JsonValueKind.Number && ids.GetInt32() == Ids;
 
     private static PlannedPage ReadPage(JsonElement element, PlanReader reader)
     {

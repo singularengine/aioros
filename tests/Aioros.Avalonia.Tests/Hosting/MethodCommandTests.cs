@@ -23,15 +23,15 @@ public sealed class MethodCommandTests(EngineFixture fixture)
         var refused = new Greeter();
         var engine = new Greeter { Name = "Ada" };
 
-        var hello = await PlanForms.ApplyAsync(page.Plan, [planned], Form("0|"), new AdapterSlotResolver());
-        var archive = await PlanForms.ApplyAsync(page.Plan, [planned], Form("1|30"), new AdapterSlotResolver());
-        await PlanForms.ApplyAsync(page.Plan, [refused], Form("0|"), new AdapterSlotResolver());
-        await fixture.PostAsync(Body, engine, ("_btn", "0|"));
-        await fixture.PostAsync(Body, engine, ("_btn", "1|30"));
+        var hello = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, new Greeter(), ("_btn", "0|")), new AdapterSlotResolver());
+        var archive = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, new Greeter(), ("_btn", "1|30")), new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [refused], Names.On(page, new Greeter(), ("_btn", "0|")), new AdapterSlotResolver());
+        await fixture.PostInOrderAsync(Body, engine, ("_btn", "0|"));
+        await fixture.PostInOrderAsync(Body, engine, ("_btn", "1|30"));
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches("value=\"0\\|\"[^>]* disabled>Hello</button>", EngineFixture.Body(page, new Greeter()));
-        Assert.Matches("value=\"0\\|\" class=\"[^\"]+\">Hello</button>", EngineFixture.Body(page, new Greeter { Name = "Ada" }));
+        Assert.Matches("value=\"0\\|\"[^>]* disabled>Hello</button>", ControlHarness.OrdinalBody(page, new Greeter()));
+        Assert.Matches("value=\"0\\|\" class=\"[^\"]+\">Hello</button>", ControlHarness.OrdinalBody(page, new Greeter { Name = "Ada" }));
         Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (hello, archive));
         Assert.Equal(["hello Ada", "archived 30"], planned.Greeted);
         Assert.Empty(refused.Greeted);
@@ -52,13 +52,13 @@ public sealed class MethodCommandTests(EngineFixture fixture)
         var planned = new Greeter();
         var engine = new Greeter();
 
-        await PlanForms.ApplyAsync(page.Plan, [planned], Form("0|").Add("f0", "Bo"), new AdapterSlotResolver());
-        await fixture.PostAsync(Body, engine, ("f0", "Bo"), ("_btn", "0|"));
+        await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, new Greeter(), ("_btn", "0|"), ("f0", "Bo")), new AdapterSlotResolver());
+        await fixture.PostInOrderAsync(Body, engine, ("f0", "Bo"), ("_btn", "0|"));
         var missing = await fixture.CompileAsync("""<StackPanel m:Act.Target="{Binding}"><Button Command="{m:Act Missing}" Content="Gone" /></StackPanel>""", new Greeter());
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches("value=\"0\\|\"[^>]* disabled>Wave</button>", EngineFixture.Body(page, new Greeter()));
-        Assert.Matches("value=\"0\\|\" class=\"[^\"]+\">Wave</button>", EngineFixture.Body(page, new Greeter { Name = "Bo" }));
+        Assert.Matches("value=\"0\\|\"[^>]* disabled>Wave</button>", ControlHarness.OrdinalBody(page, new Greeter()));
+        Assert.Matches("value=\"0\\|\" class=\"[^\"]+\">Wave</button>", ControlHarness.OrdinalBody(page, new Greeter { Name = "Bo" }));
         Assert.Equal(["wave Bo"], planned.Greeted);
         Assert.Equal(["wave Bo"], engine.Greeted);
         Assert.False(missing.Reusable);
@@ -109,6 +109,4 @@ public sealed class MethodCommandTests(EngineFixture fixture)
         Assert.False(guarded.Reusable);
         Assert.Contains("Resettable.CanReset", guarded.Failure, StringComparison.Ordinal);
     }
-
-    private static ImmutableDictionary<string, string> Form(string button) => ImmutableDictionary<string, string>.Empty.Add(PlanForms.ButtonField, button);
 }

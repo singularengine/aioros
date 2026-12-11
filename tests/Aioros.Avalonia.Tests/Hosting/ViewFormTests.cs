@@ -25,10 +25,15 @@ public sealed class ViewFormTests(EngineFixture fixture)
         var page = await fixture.RenderAsync(Twice, "light", new Ledger(), new Ledger(), new Ledger());
 
         var body = EngineFixture.Body(page, new Ledger(), new Ledger(), new Ledger());
+        var names = Names(body);
+        var buttons = Buttons(body);
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Equal(["f0", "f1", "f1.0", "f1.1", "f2.0", "f2.1"], Names(body));
-        Assert.Equal(["1.0|current", "2.0|current", "0|current"], Buttons(body));
+        Assert.Equal(["f0", "f1", "f1.0", "f1.1", "f2.0", "f2.1"], Names(Controls.Names.Ordinal(body)));
+        Assert.Equal(["1.0|current", "2.0|current", "0|current"], Buttons(Controls.Names.Ordinal(body)));
+        Assert.All(names.Take(2), name => Assert.InRange(long.Parse(name[1..], System.Globalization.CultureInfo.InvariantCulture), 1L << 30, (1L << 31) - 1));
+        Assert.Equal(names.Skip(2).Take(2).Select(static name => name[3..]), names.Skip(4).Select(static name => name[3..]));
+        Assert.Equal(buttons[0][2..], buttons[1][2..]);
     }
 
     [Fact]
@@ -36,7 +41,8 @@ public sealed class ViewFormTests(EngineFixture fixture)
     public async Task APostBindsOnlyItsViewsFieldsAsync()
     {
         var compiled = await fixture.RenderAsync(Twice, "light", new Ledger(), new Ledger(), new Ledger());
-        var everyField = Form(("f1", "Page text"), ("f1.1", "One text"), ("f2.0", "on"), ("f2.1", "Two text"));
+        var shown = EngineFixture.Body(compiled, new Ledger(), new Ledger(), new Ledger());
+        var everyField = Controls.Names.Form(shown, ("f1", "Page text"), ("f1.1", "One text"), ("f2.0", "on"), ("f2.1", "Two text"));
         foreach (var post in new Func<ImmutableArray<object?>, ImmutableDictionary<string, string>, Task<PostStatus?>>[]
         {
             async (models, form) => await PlanForms.ApplyAsync(compiled.Plan, models, form, new AdapterSlotResolver()),
@@ -44,11 +50,11 @@ public sealed class ViewFormTests(EngineFixture fixture)
         })
         {
             var (host, first, second) = (new Ledger { Flag = true }, new Ledger { Flag = true }, new Ledger());
-            var viewStatus = await post([host, first, second], everyField.Add(PlanForms.ButtonField, "2.0|current"));
+            var viewStatus = await post([host, first, second], everyField.Add(PlanForms.ButtonField, Button(shown, "2.0|current")));
             var (pageHost, pageView) = (new Ledger { Flag = true }, new Ledger());
-            var pageStatus = await post([pageHost, new Ledger(), pageView], everyField.Add("f0", "on").Add(PlanForms.ButtonField, "0|current"));
+            var pageStatus = await post([pageHost, new Ledger(), pageView], everyField.AddRange(Controls.Names.Form(shown, ("f0", "on"), (PlanForms.ButtonField, "0|current"))));
             var stale = new Ledger();
-            var staleStatus = await post([new Ledger(), new Ledger(), stale], everyField.Add(PlanForms.ButtonField, "2.9|current"));
+            var staleStatus = await post([new Ledger(), new Ledger(), stale], everyField.Add(PlanForms.ButtonField, Button(shown, "2.0|current").Split('.')[0] + ".9|current"));
 
             Assert.Equal(PostStatus.Rendered, viewStatus);
             Assert.Equal((true, "Two text", 1), (second.Flag, second.Name, second.Saved));
@@ -67,7 +73,7 @@ public sealed class ViewFormTests(EngineFixture fixture)
     public async Task AButtonWithAnotherParameterIsRefusedBeforeBindingAsync()
     {
         var compiled = await fixture.RenderAsync(Twice, "light", new Ledger(), new Ledger(), new Ledger());
-        var forged = Form(("f1", "Page text"), ("f1.1", "One text"), ("f2.0", "on"), ("f2.1", "Two text"), (PlanForms.ButtonField, "2.0|forged"));
+        var forged = Controls.Names.Form(EngineFixture.Body(compiled, new Ledger(), new Ledger(), new Ledger()), ("f1", "Page text"), ("f1.1", "One text"), ("f2.0", "on"), ("f2.1", "Two text"), (PlanForms.ButtonField, "2.0|forged"));
         var planned = new Ledger();
         var engine = new Ledger();
 
@@ -79,8 +85,7 @@ public sealed class ViewFormTests(EngineFixture fixture)
         Assert.Equal((false, string.Empty, 0), (engine.Flag, engine.Name, engine.Saved));
     }
 
-    private static ImmutableDictionary<string, string> Form(params (string Key, string Value)[] fields) =>
-        fields.ToImmutableDictionary(field => field.Key, field => field.Value);
+    private static string Button(string shown, string ordinal) => Controls.Names.Form(shown, (PlanForms.ButtonField, ordinal))[PlanForms.ButtonField];
 
     private static List<string> Names(string body) =>
         [.. System.Text.RegularExpressions.Regex.Matches(body, "name=\"(f[^\"]*)\"").Select(match => match.Groups[1].Value)];

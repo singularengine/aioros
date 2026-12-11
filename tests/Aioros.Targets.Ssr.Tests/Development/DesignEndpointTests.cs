@@ -181,7 +181,7 @@ public sealed class DesignEndpointTests
     [Trait("AC", "DESIGN-09")]
     public void ADesignRequestFixesTheTheme()
     {
-        string Theme(SsrOptions options, string? header, IPAddress from)
+        static string Theme(SsrOptions options, string? header, IPAddress from)
         {
             var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(options).BuildServiceProvider() };
             http.Connection.RemoteIpAddress = from;

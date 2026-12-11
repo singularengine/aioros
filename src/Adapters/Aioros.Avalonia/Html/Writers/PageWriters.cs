@@ -82,7 +82,7 @@ internal static class PageWriters
             ? new SlotSpec("index-path", path)
             : new SlotSpec("indexes") { Values = [tabbed.SelectedIndex.ToString(CultureInfo.InvariantCulture)] };
         var markup = new ChoiceMarkup("<label class=\"tpt\">", "<label class=\"tpt\">", "<input type=\"radio\" class=\"cbx\"", "</label>");
-        context.Plan.Add(new ChoiceNode(null, Slots.Predicate(selection), markup, bodies) { Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, tabbed) });
+        context.Plan.Add(new ChoiceNode(null, Slots.Predicate(selection), markup, bodies) { Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, tabbed), Fixed = context.Fields.FixedOf(tabbed) });
         context.Plan.Literal("</div>");
         foreach (var page in pages)
         {

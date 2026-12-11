@@ -37,7 +37,7 @@ public sealed class LiveReconnectionTests
         var token = TestContext.Current.CancellationToken;
         var clock = new Clock();
         var server = new Script(Status(HttpStatusCode.ServiceUnavailable), Unreachable, Stream(Opened + "event: keys\ndata: sales\n\n"));
-        await using var watch = Watch(server, Reconnection(clock), token);
+        await using var watch = WatchAsync(server, Reconnection(clock), token);
 
         var first = watch.MoveNextAsync();
         var shortWait = await clock.Waits.Reader.ReadAsync(token);
@@ -66,7 +66,7 @@ public sealed class LiveReconnectionTests
         var clock = new Clock();
         var server = new Script(Unreachable, Unreachable, Stream(Opened));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var watch = Watch(server, Reconnection(clock), stop.Token);
+        var watch = WatchAsync(server, Reconnection(clock), stop.Token);
 
         var everything = watch.MoveNextAsync();
         clock.Advance(await clock.Waits.Reader.ReadAsync(token));
@@ -90,7 +90,7 @@ public sealed class LiveReconnectionTests
         var clock = new Clock();
         var server = new Script(Stream("retry: 5000\n" + Opened), Stream(Opened), Unreachable);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var watch = Watch(server, Reconnection(clock), stop.Token);
+        var watch = WatchAsync(server, Reconnection(clock), stop.Token);
 
         var everything = watch.MoveNextAsync();
         var afterRetry = await clock.Waits.Reader.ReadAsync(token);
@@ -136,7 +136,7 @@ public sealed class LiveReconnectionTests
         var token = TestContext.Current.CancellationToken;
         var clock = new Clock();
         var server = new Script(Status(status));
-        await using var watch = Watch(server, Reconnection(clock), token);
+        await using var watch = WatchAsync(server, Reconnection(clock), token);
 
         Assert.False(await watch.MoveNextAsync());
 
@@ -152,7 +152,7 @@ public sealed class LiveReconnectionTests
         var clock = new Clock();
         var reconnection = Reconnection(clock);
         var server = new Script(Unreachable, Unreachable, Unreachable, Stream(Opened));
-        await using var watch = Watch(server, reconnection, token);
+        await using var watch = WatchAsync(server, reconnection, token);
 
         var everything = watch.MoveNextAsync();
         clock.Advance(await clock.Waits.Reader.ReadAsync(token));
@@ -175,7 +175,7 @@ public sealed class LiveReconnectionTests
         var token = TestContext.Current.CancellationToken;
         var clock = new Clock();
         var server = new Script(Status(status), Stream(Opened));
-        await using var watch = Watch(server, Reconnection(clock), token);
+        await using var watch = WatchAsync(server, Reconnection(clock), token);
 
         var everything = watch.MoveNextAsync();
         var wait = await clock.Waits.Reader.ReadAsync(token);
@@ -198,7 +198,7 @@ public sealed class LiveReconnectionTests
         var clock = new Clock();
         var reconnection = Reconnection(clock);
         var server = new Script(RetryAfter(status, TimeSpan.FromSeconds(120)), Stream(Opened)) { Time = clock };
-        await using var watch = Watch(server, reconnection, token);
+        await using var watch = WatchAsync(server, reconnection, token);
 
         var everything = watch.MoveNextAsync();
         var wait = await clock.Waits.Reader.ReadAsync(token);
@@ -251,7 +251,7 @@ public sealed class LiveReconnectionTests
 
     private static LiveReconnection Reconnection(Clock clock) => new(clock, static () => 0.5);
 
-    private static IAsyncEnumerator<Invalidation> Watch(Script server, LiveReconnection reconnection, CancellationToken token) =>
+    private static IAsyncEnumerator<Invalidation> WatchAsync(Script server, LiveReconnection reconnection, CancellationToken token) =>
         new RemoteLiveKeys(new HttpClient(server) { BaseAddress = Script.Address }, reconnection).WatchAsync(["sales"], token).GetAsyncEnumerator(token);
 
     private static Func<HttpResponseMessage> Status(HttpStatusCode status) => () => new HttpResponseMessage(status);

@@ -679,6 +679,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is planned
 - **Then** the selected tab's line (`PART_SelectedPipe`) is written inset by the tab's padding as Avalonia lays it out (`left:12px;right:12px;bottom:2px;height:2px`), the tab measured and arranged at its own size first when it is not, not at the tab's edges (`left:0px;right:0px`) as an unarranged tab reads; the engine's render after a post, whose tabs are laid out, then writes the same class, so Gallery's `/controls/items` verification agrees
 
+### ENGINE-485: Rows a control's template realizes during a post are no prompt
+
+- **Given** a page with a `DataGrid` whose rows its template realizes only once laid out, and a check box
+- **When** the engine answers a post of the check box
+- **Then** the answer writes the grid with its rows and opens no prompt: a prompt is a control the post added to a panel of the page the app wrote, not to a panel a template built (the grid's `DataGridRowsPresenter`, whose rows appeared as two open `<dialog class="prompt">` after every post of Gallery's `/controls/items`)
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

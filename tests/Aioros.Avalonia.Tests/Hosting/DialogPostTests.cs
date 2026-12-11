@@ -18,6 +18,31 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
         """;
 
     [Fact]
+    [Trait("AC", "ENGINE-485")]
+    public async Task RowsAControlsTemplateRealizesDuringAPostAreNoPromptAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <CheckBox Content="Remember" />
+              <DataGrid ItemsSource="{Binding Products}" IsReadOnly="True" HeadersVisibility="Column">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" x:DataType="m:Product" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+            """;
+        static Inventory Stock() => new(new Product("Pens", 12), new Product("Ink", 3));
+        var written = EngineFixture.Body(await fixture.CompileAsync(Body, Stock()), Stock());
+        var check = CheckBoxField().Match(written).Groups[1].Value;
+
+        var posted = await fixture.PostAsync(Body, Stock(), (check, "on"));
+        var html = EngineFixture.Body(posted.Page!, Stock());
+
+        Assert.Contains("Ink", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<dialog open class=\"prompt\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-309")]
     public async Task APostThePlanAnswersIsNotWrittenUnlessItLeftAPromptAsync()
     {
@@ -303,4 +328,7 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
 
     [GeneratedRegex("name=\"_btn\" value=\"([^\"]*)\"[^>]*>(?:<[^>]+>)*([^<]*)<")]
     private static partial Regex ButtonPattern();
+
+    [GeneratedRegex("<input type=\"checkbox\"[^>]* name=\"(f\\d+)\"")]
+    private static partial Regex CheckBoxField();
 }

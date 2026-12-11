@@ -148,30 +148,30 @@
    }
   },
   {
-   "version": "Unreleased",
-   "date": null,
+   "version": "0.1.0-preview.12",
+   "date": "2026-12-12",
    "offplan": {
     "posts": 727,
-    "clientMeanMs": 11.9,
-    "clientP95Ms": 140.6,
+    "clientMeanMs": 14.7,
+    "clientP95Ms": 163.2,
     "errors": 0,
     "peakRssMb": {
      "app": "Showcase",
-     "mb": 365
+     "mb": 366
     },
     "planPercent": 98.6,
-    "meanMs": 10.7,
-    "p95Ms": 126.5,
-    "meanEngineMs": 111.2,
+    "meanMs": 13.2,
+    "p95Ms": 146.3,
+    "meanEngineMs": 105.4,
     "engine": 10,
-    "measured": "2026-12-11",
-    "commit": "b34a81a"
+    "measured": "2026-12-12",
+    "commit": "f0cabfc"
    },
    "regression": {
-    "geomean": 0.032,
+    "geomean": 0.034,
     "base": "0.1.0-preview.11",
-    "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-11, host load 13 to 19",
-    "verdict": "no change, load 13–19"
+    "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-12, host load 2 rising to 15",
+    "verdict": "no change, load 2–15"
    }
   }
  ]

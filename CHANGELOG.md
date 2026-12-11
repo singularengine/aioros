@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.12] - 2026-12-12
+
 ### Added
 
 - Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-480). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: the page's route template, method, `plan` or `engine`, reason, milliseconds and status (SSR-481). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-480).
@@ -231,7 +233,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.11...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.12...HEAD
+[0.1.0-preview.12]: https://www.nuget.org/packages/Aioros/0.1.0-preview.12
 [0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11
 [0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10
 [0.1.0-preview.9]: https://www.nuget.org/packages/Aioros/0.1.0-preview.9

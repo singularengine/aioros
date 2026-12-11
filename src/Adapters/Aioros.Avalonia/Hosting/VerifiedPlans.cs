@@ -17,7 +17,13 @@ internal static class VerifiedPlans
     public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, Control? viewError)
     {
         var entrances = Html.Looks.Entrances.Settle(window);
+        var hidden = !window.IsVisible;
         var literal = HtmlCompiler.Compile(window, root, models, planning: false, entrances: entrances);
+        if (hidden && window.IsVisible)
+        {
+            literal = HtmlCompiler.Compile(window, root, models, planning: false, entrances: entrances);
+        }
+
         CompiledPage planned;
         try
         {

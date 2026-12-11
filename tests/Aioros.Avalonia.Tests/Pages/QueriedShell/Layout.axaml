@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:l="using:Aioros.Markup.Library" xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Workspace">
+  <DockPanel>
+    <l:Toolbar DockPanel.Dock="Top" />
+    <Grid ColumnDefinitions="Auto,*">
+      <m:WidthWatcher />
+      <Border Grid.Column="0" Width="200" IsVisible="{Binding Wide}">
+        <ScrollViewer><StackPanel><TextBlock Text="Pages" /></StackPanel></ScrollViewer>
+      </Border>
+      <Border Grid.Column="1"><a:Outlet /></Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

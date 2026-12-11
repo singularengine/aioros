@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aioros.Markup.Library.Toolbar">
+  <Border Container.Name="toolbar" Container.Sizing="Width">
+    <Border.Styles>
+      <ContainerQuery Name="toolbar" Query="max-width:1400">
+        <Style Selector="TextBlock.wide">
+          <Setter Property="IsVisible" Value="False" />
+        </Style>
+      </ContainerQuery>
+    </Border.Styles>
+    <StackPanel Orientation="Horizontal">
+      <TextBlock Classes="wide" Text="Wide" />
+      <TextBlock Text="Tools" />
+    </StackPanel>
+  </Border>
+</UserControl>

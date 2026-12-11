@@ -14,13 +14,12 @@ namespace Aioros.Avalonia.Plans;
 /// The integer indexes a binding reads lists through (<c>Items[1].Name</c>), as a plan's path writes them. A reflection
 /// binding describes them as written; a compiled binding describes an indexer by its property alone (<c>Items.Item</c>)
 /// and keeps its arguments in the getter Avalonia's XAML compiler generates for it, named after them
-/// (<c>IList`1.Item[1]!Getter</c>, a delegate's method until Avalonia 12.1 and a function pointer since 12.2), or in the accessor factory it gives a list that notifies its changes. A path through an
+/// (<c>IList`1.Item[1]!Getter</c>) until Avalonia 12.1, and in its code since 12.2 (<see cref="IndexerCode"/>), or in the accessor factory it gives a list that notifies its changes. A path through an
 /// indexer that is not an integer index of a list (a dictionary's key) is not one a plan follows.
 /// </summary>
 internal static partial class IndexedPaths
 {
     private static ImmutableDictionary<(Type Type, string Name), FieldInfo?> _fields = ImmutableDictionary<(Type Type, string Name), FieldInfo?>.Empty;
-    private static ImmutableDictionary<Type, ImmutableDictionary<IntPtr, string>> _getters = ImmutableDictionary<Type, ImmutableDictionary<IntPtr, string>>.Empty;
 
     /// <summary>
     /// The path with the indexes of the lists it reads, from the scope of this type; the path as it is when it reads no
@@ -142,9 +141,9 @@ internal static partial class IndexedPaths
                 continue;
             }
 
-            if (GetterName(info) is { } getter && Argument().Match(getter) is { Success: true } named)
+            if (KeyOf(info) is { } key)
             {
-                yield return named.Groups["key"].Value;
+                yield return key;
             }
             else if (Field(plugin.GetType(), "_accessorFactory")?.GetValue(plugin) is Delegate { Target: { } closure } && Field(closure.GetType(), "_index")?.GetValue(closure) is int index)
             {
@@ -154,25 +153,21 @@ internal static partial class IndexedPaths
     }
 
     /// <summary>
-    /// The name of the getter Avalonia's XAML compiler generated for a compiled binding's property: a delegate's method
-    /// until Avalonia 12.1, a function pointer to a static method of its helper type since 12.2.
+    /// The key a compiled binding's indexer reads. Until Avalonia 12.1 it is in the name of the getter delegate's method.
+    /// Since 12.2 the getter is a function pointer and a release build names nothing after the path, so the key is read
+    /// from the getter's code (<see cref="IndexerCode"/>), found through the helper field that caches the property.
     /// </summary>
-    private static string? GetterName(IPropertyInfo info)
+    private static string? KeyOf(IPropertyInfo info)
     {
         if (info is ClrPropertyInfo clr)
         {
-            return (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(clr) as Delegate)?.Method.Name;
+            return (Field(typeof(ClrPropertyInfo), "_getter")?.GetValue(clr) as Delegate)?.Method.Name is { } name && Argument().Match(name) is { Success: true } named
+                ? named.Groups["key"].Value
+                : null;
         }
 
-        return Field(info.GetType(), "_helperType")?.GetValue(info) is Type helper && Field(info.GetType(), "_getter")?.GetValue(info) is IntPtr pointer
-            ? Getters(helper).GetValueOrDefault(pointer)
-            : null;
+        return Field(info.GetType(), "_helperType")?.GetValue(info) is Type helper ? IndexerCode.Key(helper, info) : null;
     }
-
-    private static ImmutableDictionary<IntPtr, string> Getters(Type helper) =>
-        ImmutableInterlocked.GetOrAdd(ref _getters, helper, static type => type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-            .Where(method => method.Name.EndsWith("!Getter", StringComparison.Ordinal))
-            .ToImmutableDictionary(method => method.MethodHandle.GetFunctionPointer(), method => method.Name));
 
     private static FieldInfo? Field(Type type, string name) =>
         ImmutableInterlocked.GetOrAdd(ref _fields, (type, name), static ((Type Type, string Name) key) => key.Type.GetRuntimeFields().FirstOrDefault(field => field.Name == key.Name));

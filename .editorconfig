@@ -64,6 +64,9 @@ dotnet_diagnostic.S3011.severity = none
 [src/Adapters/Aioros.Avalonia/Plans/IndexedPaths.cs]
 dotnet_diagnostic.S3011.severity = none
 
+[src/Adapters/Aioros.Avalonia/Plans/IndexerCode.cs]
+dotnet_diagnostic.S3011.severity = none
+
 [tests/**.cs]
 dotnet_diagnostic.CA1506.severity = none
 

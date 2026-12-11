@@ -125,6 +125,8 @@ Measured on 2026-12-11 at `6c6fe7e`, 114 engine posts (`/controls/navigation` ha
 
 Every post wrote the page once to find its fields; none took the second or third write. A sampled profile of the fields write (`dotnet-trace`, `engine-posts/samples.py`) puts 53% of it in Avalonia applying control templates, 15% in other Avalonia property and class changes, 10% in layout and 6% in styling, all of it the writer opening and tracing controls (flyouts, menus, item containers, overlays, states) to see what they show. The HTML and CSS the write emits are 15%; building the style sheet and the plan measured 0.0 ms. A fields-only pass that skips emission would therefore save about a sixth of the write; skipping the write saves it all.
 
+With the field lookup (the posted names looked up by their place in the realized tree, the page written only when that cannot answer), 45 of the 114 posts skip the fields write: their lookup takes a median 1.8 ms on `/controls/navigation` and 3.7 ms on `/controls/buttons`. The median engine post went from 53.1 to 41.1 ms and the fields phase from 19.9 to 13.5 ms. The other posts name list items, a view or fields numbered in write order (`/controls/items` and part of `/controls/navigation`) and still write the page. The second and third writes, after a post rebinds fields before its lists, never ran on this corpus.
+
 A page kept mounted after its post (`KEEP=1`, `HEAP=1`) holds 6.6 MiB of managed heap on these pages (38 pages, 250 MiB): property values, bindings and dynamic resources 28%, the composition tree Avalonia's renderer built when the window was shown 23%, controls and their trees 16%, event handlers and weak references 14%, collections and strings 8%, styling 6%, text 3%.
 
 ## Running it

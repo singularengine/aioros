@@ -1,5 +1,5 @@
 diff --git i/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs w/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
-index 25e090b..f33489f 100644
+index 522818c..2399028 100644
 --- i/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
 +++ w/src/Adapters/Aioros.Avalonia/Forms/FormBinder.cs
 @@ -167,7 +167,7 @@ internal static class FormBinder
@@ -20,16 +20,25 @@ index 25e090b..f33489f 100644
              if (Holds(again, posted.Values, target))
              {
                  return (again, false);
-@@ -274,7 +274,7 @@ internal static class FormBinder
- 
-         var undoStates = ControlStates.Restore(window, root, form);
- 
--        var (_, fields) = HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown());
-+        var (_, fields) = Fw(() => HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown()));
-         if (PlanForms.ViewOf(form) is not { } target)
+@@ -263,13 +263,16 @@ internal static class FormBinder
+     /// </summary>
+     private static FormFields Fields(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts)
+     {
++        var t = Hosting.PostProfile.Now;
+         var found = FieldLookup.Of(window, posted);
++        Hosting.PostProfile.Lookup += Hosting.PostProfile.Ms(t);
+         if (found is not null && !FieldLookup.Verifying)
          {
-             return (PostStatus.BadRequest, null, fields);
-@@ -370,6 +370,13 @@ internal static class FormBinder
++            Hosting.PostProfile.Hits++;
+             return found;
+         }
+ 
+-        var (_, written) = HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown());
++        var (_, written) = Fw(() => HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown()));
+         if (found is null)
+         {
+             return written;
+@@ -392,6 +395,13 @@ internal static class FormBinder
          Dispatcher.UIThread.RunJobs();
      }
  
@@ -57,7 +66,7 @@ index 32fd291..7587177 100644
      /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
      public bool OwnsCommands => true;
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
-index 51ab3b5..37da6e0 100644
+index 51ab3b5..cb48335 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
 @@ -17,17 +17,30 @@ internal static class EnginePosts
@@ -80,7 +89,7 @@ index 51ab3b5..37da6e0 100644
              var prompts = Prompts.Watch(window);
 +            t = PostProfile.Now;
              var status = await FormBinder.ApplyAsync(window, root, models, form, prompts);
-+            PostProfile.Bind = PostProfile.Ms(t) - PostProfile.Fields;
++            PostProfile.Bind = PostProfile.Ms(t) - PostProfile.Fields - PostProfile.Lookup;
              if (status != PostStatus.Rendered || leaves?.Invoke() == true)
              {
 +                PostProfile.Total = PostProfile.Ms(t0);
@@ -119,7 +128,7 @@ index 51ab3b5..37da6e0 100644
      }
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
 new file mode 100644
-index 0000000..e60cc6a
+index 0000000..a00e0b8
 --- /dev/null
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
 @@ -0,0 +1,24 @@
@@ -132,18 +141,18 @@ index 0000000..e60cc6a
 +    public static bool InFields;
 +    public static readonly List<global::Avalonia.Controls.Window> Kept = [];
 +    public static string Route = "";
-+    public static double Fields, FieldsTree, FieldsCss, FieldsBuild, FieldWrites, Answer, AnswerTree, Bind, Mount, Settle, Realize, Total, Extra;
++    public static double Lookup, Hits, Fields, FieldsTree, FieldsCss, FieldsBuild, FieldWrites, Answer, AnswerTree, Bind, Mount, Settle, Realize, Total, Extra;
 +    public static long Now => Stopwatch.GetTimestamp();
 +    public static double Ms(long start) => Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 +    public static void TreeBegin() { if (_depth++ == 0) { _treeStart = Now; } }
 +    public static void TreeEnd() { if (--_depth == 0) { var ms = Ms(_treeStart); if (InFields) { FieldsTree += ms; } else { AnswerTree += ms; } } }
-+    public static void Reset() { Fields = FieldsTree = FieldsCss = FieldsBuild = FieldWrites = Answer = AnswerTree = Bind = Mount = Settle = Realize = Total = Extra = 0; }
++    public static void Reset() { Lookup = Hits = Fields = FieldsTree = FieldsCss = FieldsBuild = FieldWrites = Answer = AnswerTree = Bind = Mount = Settle = Realize = Total = Extra = 0; }
 +    public static void Write(string route)
 +    {
 +        var path = Environment.GetEnvironmentVariable("AIOROS_PROFILE_LOG");
 +        if (path is null) { return; }
 +        var info = GC.GetGCMemoryInfo();
-+        var row = string.Join('\t', new object[] { route, Mount.ToString("F2"), Settle.ToString("F2"), Realize.ToString("F2"), Fields.ToString("F2"), FieldsTree.ToString("F2"), FieldsCss.ToString("F2"), FieldsBuild.ToString("F2"), FieldWrites, Bind.ToString("F2"), Answer.ToString("F2"), AnswerTree.ToString("F2"), Extra.ToString("F2"), Total.ToString("F2"), (Environment.GetEnvironmentVariable("AIOROS_KEEP_PAGES") == "1" ? (GC.GetTotalMemory(true) / 1024.0).ToString("F0") : (GC.GetTotalMemory(false) / 1024 / 1024).ToString()), (Environment.WorkingSet / 1024 / 1024).ToString(), (info.HeapSizeBytes / 1024 / 1024).ToString() });
++        var row = string.Join('\t', new object[] { route, Mount.ToString("F2"), Settle.ToString("F2"), Realize.ToString("F2"), Fields.ToString("F2"), FieldsTree.ToString("F2"), FieldsCss.ToString("F2"), FieldsBuild.ToString("F2"), FieldWrites, Bind.ToString("F2"), Answer.ToString("F2"), AnswerTree.ToString("F2"), Extra.ToString("F2"), Total.ToString("F2"), (Environment.GetEnvironmentVariable("AIOROS_KEEP_PAGES") == "1" ? (GC.GetTotalMemory(true) / 1024.0).ToString("F0") : (GC.GetTotalMemory(false) / 1024 / 1024).ToString()), (Environment.WorkingSet / 1024 / 1024).ToString(), (info.HeapSizeBytes / 1024 / 1024).ToString(), Lookup.ToString("F2"), Hits });
 +        File.AppendAllText(path, row + "\n");
 +    }
 +}

@@ -2057,3 +2057,32 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the same page, written with `ShowExtra` true and the text box holding `hello`
 - **When** the browser posts that form (the first check box on, the text box's value, the second check box off) to models whose `ShowExtra` is false
 - **Then** `ShowExtra` is true, `Danger` stays false, and the text box's value is bound only into `Extra`, never into another control.
+
+## Field lookup
+
+*Precedent: a router resolves only the path a request names (`matchit`, React Router's `matchRoutes`), never every route; Blazor and React name a form's fields from their place in the source or the tree (sequence numbers, `useId`), which is what lets a post's names be looked up where they stand. The lookup falls back to the page's write whenever the tree cannot answer exactly, as Next.js falls back to rendering a route its cache cannot serve.*
+
+### ENGINE-494: A post whose names all stand on the page is bound without writing the page
+
+- **Given** a page with a shown text box, an unchecked check box and a button running a command
+- **When** the browser posts the text box's value and presses the button
+- **Then** the lookup names the text box and the button as the page's write names them, without writing the page, and the post binds the value and runs the command once.
+
+### ENGINE-495: A posted name the shown page does not hold is left to the page's write
+
+- **Given** the same page written with the text box shown, and models whose text box is hidden now
+- **When** the browser posts the text box's value
+- **Then** the lookup names nothing, and the post, bound as the page's write binds it, leaves the hidden box's value as it was.
+
+### ENGINE-496: A checked box the post leaves out is left to the page's write
+
+- **Given** the same page with the check box checked in its models
+- **When** the browser posts the form without the check box, as it does once the visitor unchecks it
+- **Then** the lookup names nothing, and the post unchecks the box's value.
+
+### ENGINE-497: A lookup checked against the page's write fails on a field the write does not name
+
+- **Given** the lookup checked against the page's write, and a lookup naming the hidden text box, which the write leaves out
+- **When** the two are compared
+- **Then** the check fails, naming the field and saying the write names nothing there.
+

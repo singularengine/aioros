@@ -216,6 +216,59 @@ public sealed class PageRegistryGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-411")]
+    public void TheApplicationsRequestedThemeIsPassedToTheHost()
+    {
+        const string Host = """
+            namespace Aioros.Hosting
+            {
+                public sealed record AiorosApp(
+                    System.Collections.Immutable.ImmutableArray<Aioros.Pages.PageDefinition> Pages,
+                    System.Func<System.Type>? ApplicationType,
+                    System.Reflection.Assembly Assembly,
+                    string ProjectDirectory,
+                    Aioros.Pages.PageDefinition? NotFound = null,
+                    Aioros.Pages.PageDefinition? Error = null)
+                {
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Functions.ServerFunctionGroup> Functions { get; init; }
+
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Pages.NavigationInterface> Navigators { get; init; }
+
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Rendering.MemberAccessor> Accessors { get; init; }
+
+                    public string? RequestedTheme { get; init; }
+                }
+
+                public static class AiorosHost
+                {
+                    public static AiorosApp CreateBuilder(string[] args, AiorosApp app) => app;
+                }
+            }
+            """;
+
+        static object? Requested(string? variant)
+        {
+            var harness = new GeneratorHarness().Source(Host).Xaml("Pages/Page.axaml", "<TextBlock />");
+            if (variant is not null)
+            {
+                harness.File("App.axaml", $"""
+                    <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                 x:Class="App.MainApp"{(variant.Length == 0 ? string.Empty : $" RequestedThemeVariant=\"{variant}\"")}>
+                      <Application.Styles><FluentTheme /></Application.Styles>
+                    </Application>
+                    """);
+            }
+
+            var app = harness.Run().Load().GetType("AiorosApplication")!.GetMethod("CreateBuilder")!.Invoke(null, [Array.Empty<string>()])!;
+            return app.GetType().GetProperty("RequestedTheme")!.GetValue(app);
+        }
+
+        string?[] variants = ["Dark", "Light", "Default", "{Binding Theme}", "", null];
+
+        Assert.Equal(["dark", "light", null, null, null, null], variants.Select(Requested));
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-09")]
     public void DuplicatedFilesAreListedOnce()
     {

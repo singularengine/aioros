@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- The web starts in the theme the app's `App.axaml` asks for with `RequestedThemeVariant` (`Dark` or `Light`) when `Aioros:Theme` is not set, as the desktop does; a configured `Aioros:Theme` and a visitor's own choice still win. The generated entry point hands the host `AiorosApp.RequestedTheme`, read from the XAML at build time (GENERATOR-411, SSR-496; [#122](https://github.com/singularengine/aioros/issues/122)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

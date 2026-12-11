@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -57,6 +59,41 @@ public sealed partial class MountedPagesTests(EngineFixture fixture)
 
         Assert.Equal([1, 2, 2, 2], kept);
         Assert.Equal([0, 1, 1, 0], each);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-506")]
+    public async Task APageMountedAheadCarriesNothingOfThePostThatTriggeredItAsync()
+    {
+        const string Probed = """
+            <StackPanel>
+              <m:AmbientProbe />
+              <TextBox Text="{Binding Note}" />
+              <Button Command="{Binding AddCommand}" Content="Add" />
+            </StackPanel>
+            """;
+        var engine = new AvaloniaPageEngine(fixture.Host, fixture.Sources, 0, new PremountOptions(PerPage: 1, HeapBytes: long.MaxValue));
+        var form = Form(await fixture.HtmlAsync(Probed, new Basket()));
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        AmbientProbe.Seen.Clear();
+
+        await AsVisitorAsync("ada", "es", services, () => PostAsync(engine, Probed, new Basket(), form));
+        await KeptAsync(engine);
+        await AsVisitorAsync("bob", "en", services, () => PostAsync(engine, Probed, new Basket(), form));
+        var taken = await fixture.Host.InvokeAsync(() => engine.MountedTaken, TestContext.Current.CancellationToken);
+        await KeptAsync(engine);
+
+        Assert.Equal(1, taken);
+        Assert.Equal([("es", "ada", true), (string.Empty, null, false), (string.Empty, null, false)], AmbientProbe.Seen);
+    }
+
+    /// <summary>Posts as a visitor's request does: in the visitor's culture, with the visitor's ambient values and a post scope of its own.</summary>
+    private static async Task AsVisitorAsync(string visitor, string culture, ServiceProvider services, Func<Task<PostOutcome>> post)
+    {
+        AmbientProbe.Visitor.Value = visitor;
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (new CultureInfo(culture), new CultureInfo(culture));
+        await using var scope = PostScope.Open(services.GetRequiredService<IServiceScopeFactory>());
+        await post();
     }
 
     private static async Task<PostOutcome> PostAsync(AvaloniaPageEngine engine, string body, Basket model, ImmutableDictionary<string, string> form) =>

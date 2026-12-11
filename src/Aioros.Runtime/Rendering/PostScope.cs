@@ -16,18 +16,31 @@ public sealed class PostScope : IAsyncDisposable
     private ImmutableList<IAsyncDisposable> _adopted = [];
     private bool _kept;
 
-    private PostScope(AsyncServiceScope scope) => _scope = scope;
+    private PostScope(AsyncServiceScope scope, string? visitor)
+    {
+        _scope = scope;
+        Visitor = visitor;
+    }
 
     /// <summary>The scope of the post running in this flow, if it opened one.</summary>
     public static PostScope? Current => Ambient.Value;
 
     public IServiceProvider Services => _scope.ServiceProvider;
 
+    /// <summary>
+    /// Who sent the post (the signed-in user, or the browser a cookie names), compared ordinally: a page the engine keeps
+    /// with a scope takes another post only from the same visitor (ENGINE-501); none when the post names no one.
+    /// </summary>
+    public string? Visitor { get; }
+
     /// <summary>Opens a scope for the post running in this flow, its <see cref="Current"/> until the flow returns.</summary>
-    public static PostScope Open(IServiceScopeFactory factory)
+    public static PostScope Open(IServiceScopeFactory factory) => Open(factory, null);
+
+    /// <summary>Opens a scope for a post this visitor sent, its <see cref="Current"/> until the flow returns.</summary>
+    public static PostScope Open(IServiceScopeFactory factory, string? visitor)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        var scope = new PostScope(factory.CreateAsyncScope());
+        var scope = new PostScope(factory.CreateAsyncScope(), visitor);
         Ambient.Value = scope;
         return scope;
     }

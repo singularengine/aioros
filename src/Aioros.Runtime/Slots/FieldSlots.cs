@@ -32,7 +32,7 @@ internal static class FieldSlots
             return static (_, _) => { };
         }
 
-        if (field.Path is not { } path || field.Kind is "command" or "drop")
+        if (field.Path is not { } path || field.Kind is "command" or "drop" || DisabledButtons.Holds(field))
         {
             return null;
         }
@@ -141,6 +141,7 @@ internal static class FieldSlots
     public static FieldCommand? Command(SlotSpec field, PlanSlotResolver slots)
     {
         ArgumentNullException.ThrowIfNull(field);
+        field = DisabledButtons.Enabled(field);
         if (field.Kind == "drop")
         {
             return Drop(field, slots);
@@ -165,7 +166,10 @@ internal static class FieldSlots
         var paths = slots.Paths;
         var parameter = field.Argument is { } path ? paths.Getter(path) : Constant(field.Values.IsEmpty ? null : field.Values[0]);
         var command = field.Path is { } commandPath ? paths.Getter(commandPath) : static _ => null;
-        return new FieldCommand(parameter, (scope, argument) => slots.RunAsync(command(scope) as System.Windows.Input.ICommand, argument));
+        return new FieldCommand(parameter, (scope, argument) => slots.RunAsync(command(scope) as System.Windows.Input.ICommand, argument))
+        {
+            CanExecute = (scope, argument) => command(scope) is not System.Windows.Input.ICommand runnable || runnable.CanExecute(argument),
+        };
     }
 
     private static FieldCommand Drop(SlotSpec field, PlanSlotResolver slots)

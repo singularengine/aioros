@@ -13,6 +13,9 @@ public sealed record FieldCommand(ValueGetter Parameter, Func<object?, object?, 
     /// the post went; <see langword="null"/> for a button, whose post must name its parameter exactly.
     /// </summary>
     public Func<object?, object?, string, ValueTask<PostStatus>>? DropAsync { get; init; }
+
+    /// <summary>Whether the command can execute, given the field's scope and its parameter; one without a command always can.</summary>
+    public Func<object?, object?, bool> CanExecute { get; init; } = static (_, _) => true;
 }
 
 public interface IFieldResolver
@@ -540,6 +543,11 @@ public static class PlanForms
         }
 
         var pressed = Find(fields, button, posted, resolver);
+        if (pressed is { } disabled && DisabledButtons.Holds(disabled.Field.Field))
+        {
+            return await DisabledButtons.PressAsync(plan, models, form, resolver, runs, (bindings, target, button, posted));
+        }
+
         if (pressed is { } first)
         {
             if (first.Field.Field!.Kind != "flip" && !runs(first.Field.Field))
@@ -571,10 +579,11 @@ public static class PlanForms
         Bind(bindings, target, form, static field => field.Rendered);
         var rendered = Fields(plan, models);
         var found = Find(rendered, button, posted, resolver);
-        if (found is not { } pressed || !runs(pressed.Field.Field!))
+        if (found is not { } pressed || DisabledButtons.Holds(pressed.Field.Field) || !runs(pressed.Field.Field!))
         {
             undo();
-            return found is null && Pressed(rendered, button) is not { Field: null } ? PostStatus.Conflict : null;
+            return found is { } disabled && DisabledButtons.Holds(disabled.Field.Field) ? DisabledButtons.Refused(disabled)
+                : found is null && Pressed(rendered, button) is not { Field: null } ? PostStatus.Conflict : null;
         }
 
         Bind(bindings, target, form, static field => !field.Rendered);
@@ -718,7 +727,7 @@ public static class PlanForms
     /// Runs the pressed button's command with its parameter as it is once the post is bound (the parameter it was found
     /// with was checked against the render), or a drop target's move.
     /// </summary>
-    private static async ValueTask<PostStatus> RunAsync((PlannedField Field, FieldCommand Command, object? Parameter) pressed, string posted)
+    internal static async ValueTask<PostStatus> RunAsync((PlannedField Field, FieldCommand Command, object? Parameter) pressed, string posted)
     {
         var (field, command, _) = pressed;
         ValueTask execution = default;
@@ -754,7 +763,7 @@ public static class PlanForms
     /// The button a post names, its command and its parameter, when this render wrote it with the posted parameter (a drop
     /// target with the posted move after its token), or nothing when the render has no such button.
     /// </summary>
-    private static (PlannedField Field, FieldCommand Command, object? Parameter)? Find(FieldLog fields, (ViewTarget Target, int Id) button, string posted, IFieldResolver resolver)
+    internal static (PlannedField Field, FieldCommand Command, object? Parameter)? Find(FieldLog fields, (ViewTarget Target, int Id) button, string posted, IFieldResolver resolver)
     {
         if (Pressed(fields, button) is not { Field: { } spec } pressed || resolver.Command(spec) is not { } command)
         {

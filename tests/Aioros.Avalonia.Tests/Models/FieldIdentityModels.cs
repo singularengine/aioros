@@ -68,3 +68,17 @@ public sealed partial class Parity : ObservableObject
         Open = !Open;
     }
 }
+
+/// <summary>A control that records, when attached, the culture, the visitor and the post scope of the flow attaching it, as a page's code-behind reading the current user or a localized resource does.</summary>
+public sealed class AmbientProbe : global::Avalonia.Controls.Control
+{
+    public static AsyncLocal<string?> Visitor { get; } = new();
+
+    public static System.Collections.Concurrent.ConcurrentQueue<(string Culture, string? Visitor, bool Scoped)> Seen { get; } = new();
+
+    protected override void OnAttachedToVisualTree(global::Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Seen.Enqueue((System.Globalization.CultureInfo.CurrentUICulture.Name, Visitor.Value, Aioros.Runtime.Rendering.PostScope.Current is not null));
+    }
+}

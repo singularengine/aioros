@@ -128,7 +128,8 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
 
     /// <summary>
     /// Answers a post, then mounts the pages kept for its key as background work: after the answer, so a page mounted
-    /// ahead is never attached while the post's commands run, which would find it where they look for their own page.
+    /// ahead is never attached while the post's commands run, which would find it where they look for their own page, and
+    /// outside the post's flow, so the page another visitor takes carries nothing of this one's (<see cref="NeutralFlow"/>).
     /// </summary>
     private async Task<PostOutcome> MountedAsync(string key, Func<ImmutableArray<Control>> blank, string theme, Func<Task<PostOutcome>> post)
     {
@@ -140,7 +141,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         {
             if (_mounted.Options.For(key) > 0)
             {
-                _ = BackgroundWork.RunAsync(() => _host.InvokeAsync(key, () => Fill(key, blank, theme), CancellationToken.None));
+                NeutralFlow.Start(() => _ = BackgroundWork.RunAsync(() => _host.InvokeAsync(key, () => Fill(key, blank, theme), CancellationToken.None)));
             }
         }
     }

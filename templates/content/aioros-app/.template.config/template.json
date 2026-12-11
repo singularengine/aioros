@@ -14,7 +14,7 @@
     "AiorosVersion": {
       "type": "parameter",
       "datatype": "text",
-      "defaultValue": "0.1.0-preview.9",
+      "defaultValue": "0.1.0-preview.10",
       "replaces": "AIOROS_VERSION",
       "description": "The Aioros package version."
     }

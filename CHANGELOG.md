@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.10] - 2026-12-11
+
 ### Fixed
 
 - A field keeps its name when a control written before it is hidden or shown. Fields and buttons were numbered in the order a render wrote them, so a control that `IsVisible`, a tab or a template hid or showed moved the names of every field after it, the layout's among them: a post from the page the browser showed could bind a text box's value into another control, such as the check box that opens a layout's `c:Sheet`, or press another button ([#152](https://github.com/singularengine/aioros/issues/152)). A field's id now comes from its control's place in its region (the type, name and index of each ancestor), as Blazor's sequence numbers come from the source and React's `useId` from the tree, so no other control's name moves; the plan carries each id, so it writes the names the engine writes. The fields of a bound list's items keep their keyed names.
@@ -187,7 +189,9 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.8...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.10...HEAD
+[0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10
+[0.1.0-preview.9]: https://www.nuget.org/packages/Aioros/0.1.0-preview.9
 [0.1.0-preview.8]: https://www.nuget.org/packages/Aioros/0.1.0-preview.8
 [0.1.0-preview.7]: https://www.nuget.org/packages/Aioros/0.1.0-preview.7
 [0.1.0-preview.6]: https://www.nuget.org/packages/Aioros/0.1.0-preview.6

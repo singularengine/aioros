@@ -166,7 +166,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     {
         var cancellationToken = http.RequestAborted;
         var engineThread = engine.RunsCommands && form.ContainsKey(PlanForms.ButtonField);
-        if (PlanAnswers(page, form, engineThread) && cache.TryGet(page.Route, theme, out var cached)
+        if (PlanAnswers(page, form, files, engineThread) && cache.TryGet(page.Route, theme, out var cached)
             && Proven(page, cached, models) && await PlannedPostAsync(http, page, cached, models, form, engineThread ? command => command.Path is { } path && page.AnywhereCommands.Contains(path) : static _ => true) is { } status)
         {
             return (status, cached, false);
@@ -183,9 +183,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return (outcome.Status, outcome.Page is { } compiled ? new CachedPage(compiled, DocumentParts.For(WithPlanCss(compiled, page, theme), options, page.Live)) : outcome.Status == PostStatus.Rendered ? planned : null, outcome.Shows);
     }
 
-    /// <summary>Whether the plan may answer the post at all: not from an open prompt, on a field left to the engine, or pressing a command only Avalonia's thread runs.</summary>
-    private bool PlanAnswers(PageDefinition page, ImmutableDictionary<string, string> form, bool engineThread) =>
-        fields is not null && !form.ContainsKey(PlanForms.PromptField) && !LeftToEngine(page, form) && !(engineThread && page.ModelsUseAvalonia);
+    /// <summary>Whether the plan may answer the post at all: not carrying a file (SSR-474), not from an open prompt, on a field left to the engine, or pressing a command only Avalonia's thread runs.</summary>
+    private bool PlanAnswers(PageDefinition page, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, bool engineThread) =>
+        fields is not null && files.IsDefaultOrEmpty && !form.ContainsKey(PlanForms.PromptField) && !LeftToEngine(page, form) && !(engineThread && page.ModelsUseAvalonia);
 
     /// <summary>
     /// Whether the page's verification proved every local input of the plan the guarantee does not cover

@@ -234,6 +234,55 @@ public sealed class TextControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "SSR-473")]
+    public async Task ThePlanKeepsReadOnlyAndDisabledInputsAsTheyAreAsync()
+    {
+        var kept = new List<(string Value, PostStatus? Status)>();
+        foreach (var (body, value, locked) in LockedInputs.Append(("""<TextBox IsReadOnly="{Binding Locked}" Text="{Binding Customer}" />""", "9999", false)))
+        {
+            var model = new Order { Phone = "1111", Locked = locked };
+            var page = await fixture.CompileAsync(body, model);
+
+            var status = await PlanForms.ApplyAsync(page.Plan, [model], Names.On(page, model, ("f0", value)), new AdapterSlotResolver());
+
+            kept.Add((model.Customer + "|" + model.Phone + "|" + model.Quantity?.ToString(CultureInfo.InvariantCulture), status));
+        }
+
+        var follows = new Order();
+        var following = await fixture.CompileAsync("""<StackPanel><CheckBox Name="a" Content="Edit" /><TextBox IsEnabled="{Binding #a.IsChecked}" Text="{Binding Customer}" /></StackPanel>""", follows);
+        var left = await PlanForms.ApplyAsync(following.Plan, [follows], Names.On(following, follows, ("f1", "9999")), new AdapterSlotResolver());
+
+        Assert.Equal([.. Enumerable.Repeat(("Ada|1111|2.5", (PostStatus?)PostStatus.Rendered), LockedInputs.Length), ("9999|1111|2.5", PostStatus.Rendered)], kept);
+        Assert.Null(left);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-468")]
+    public async Task TheEngineKeepsReadOnlyAndDisabledInputsAsTheyAreAsync()
+    {
+        var kept = new List<string>();
+        foreach (var (body, value, _) in LockedInputs)
+        {
+            var model = new Order { Phone = "1111" };
+
+            await fixture.PostInOrderAsync(body, model, ("f0", value));
+
+            kept.Add(model.Customer + "|" + model.Phone + "|" + model.Quantity?.ToString(CultureInfo.InvariantCulture));
+        }
+
+        Assert.Equal(Enumerable.Repeat("Ada|1111|2.5", LockedInputs.Length), kept);
+    }
+
+    private static readonly (string Body, string Value, bool Locked)[] LockedInputs =
+    [
+        ("""<TextBox IsReadOnly="True" Text="{Binding Customer}" />""", "9999", true),
+        ("""<TextBox IsReadOnly="{Binding Locked}" Text="{Binding Customer}" />""", "9999", true),
+        ("""<TextBox IsEnabled="False" Text="{Binding Customer}" />""", "9999", true),
+        ("""<MaskedTextBox Mask="0000" IsReadOnly="True" Text="{Binding Phone}" />""", "9999", true),
+        ("""<NumericUpDown IsReadOnly="True" Value="{Binding Quantity}" />""", "9999", true),
+    ];
+
+    [Fact]
     [Trait("AC", "TEXT-12")]
     public async Task NumericUpDownsAreNumberInputsAsync()
     {

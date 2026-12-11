@@ -673,6 +673,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
 - **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
 
+### ENGINE-487: Plans that run the app's converters start the engine with the host
+
+- **Given** a production host whose plans file the host reads at startup, one host's plans running one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), which the plan holds until the engine has started (ENGINE-483), and another host's plans running none (`Text="{Binding Name}"`)
+- **When** each host has read its plans (`PlanSlotResolver.RunsConverters`) and begins its engine's start (`ConverterEngineStart.BeginAsync`), with no request yet
+- **Then** the first host's engine is started once, in the background, so the first visitor of a page with a converter finds it started or starting instead of paying its cold start; the second host's engine is not started (no start), so an app whose plans need no converter still never loads Avalonia; a start that fails is logged (`ConverterEngineStartFailed`) and left to the request that needs the engine, which reports it
+
 ### ENGINE-484: A tab's selection line is placed as Avalonia lays the tab out
 
 - **Given** a Fluent `TabControl` whose tabs the page's writer reaches before Avalonia has arranged them (a page compiled in a window not yet shown, whose layout pass skips it)

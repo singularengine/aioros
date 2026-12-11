@@ -231,10 +231,15 @@ public static partial class AiorosHost
         }
     }
 
-    private sealed class PlanLoad(AiorosApp app, PlanCache cache, SsrOptions options) : IHostedLifecycleService
+    /// <summary>Loads the plans file before the host starts, and begins the engine's start when its plans run the app's converters (ENGINE-487).</summary>
+    private sealed class PlanLoad(AiorosApp app, PlanCache cache, SsrOptions options, DeferredPageEngine engine, Microsoft.Extensions.Logging.ILogger<PlanLoad> log) : IHostedLifecycleService
     {
-        public async Task StartingAsync(CancellationToken cancellationToken) =>
-            cache.Preload(await PlanExport.ReadAsync(cancellationToken), PlanExport.Pages(app), options);
+        public async Task StartingAsync(CancellationToken cancellationToken)
+        {
+            var plans = new PlanSlotResolver(EngineFallback.Instance);
+            cache.Preload(await PlanExport.ReadAsync(plans, cancellationToken), PlanExport.Pages(app), options);
+            _ = ConverterEngineStart.BeginAsync(plans, engine, log);
+        }
 
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

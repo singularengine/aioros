@@ -31,7 +31,15 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
     private static readonly object False = false;
 
+    private int _converters;
+
     public MemberPaths Paths { get; } = new(fallback, generated);
+
+    /// <summary>
+    /// Whether a slot this resolver gave a getter runs one of the app's converters, which a host that starts the engine on
+    /// demand holds until the engine has started (<see cref="PlanConverters.EnsureReady"/>).
+    /// </summary>
+    public bool RunsConverters => Volatile.Read(ref _converters) != 0;
 
     public static bool Check(string test, object? value) => Tests[test](value);
 
@@ -43,8 +51,10 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "self":
                 return static scope => scope;
             case "convert":
+                Volatile.Write(ref _converters, 1);
                 return Converted(spec);
             case "multi":
+                Volatile.Write(ref _converters, 1);
                 return ConvertedMany(spec);
             case "enabled":
                 return Enabled(spec);

@@ -1,4 +1,5 @@
 using Aioros.Runtime.Rendering;
+using Aioros.Runtime.Slots;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 
@@ -174,6 +175,60 @@ public sealed class PlanReachTests(EngineFixture fixture)
 
         Assert.True(Aioros.Avalonia.Hosting.AvaloniaHost.Started);
         Assert.Contains("GRACE", EngineFixture.Body(planned, new Noted("Grace")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-487")]
+    public async Task PlansThatRunTheAppsConvertersStartTheEngineWithTheHostAsync()
+    {
+        static PlanSlotResolver Read(CompiledPage page)
+        {
+            var resolver = new PlanSlotResolver(Plans.AdapterFallback.Instance);
+            _ = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, resolver);
+            return resolver;
+        }
+
+        var converting = Read(await fixture.CompileAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada")));
+        var plain = Read(await fixture.CompileAsync("""<TextBlock Text="{Binding Name}" />""", new Noted("Ada")));
+        var started = new CountedStart(null);
+        var idle = new CountedStart(null);
+        var failing = new CountedStart(new InvalidOperationException("The engine could not start."));
+        var logged = new EventNames();
+
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(converting, started, logged);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(plain, idle, logged);
+        await Targets.Ssr.Pages.ConverterEngineStart.BeginAsync(converting, failing, logged);
+
+        Assert.True(converting.RunsConverters);
+        Assert.False(plain.RunsConverters);
+        Assert.Equal((1, 0, 1), (started.Starts, idle.Starts, failing.Starts));
+        Assert.Equal(["ConverterEngineStartFailed"], logged.Names);
+    }
+
+    private sealed class CountedStart(Exception? failure) : IEngineStart
+    {
+        public int Starts { get; private set; }
+
+        public bool Started => Starts > 0;
+
+        public ValueTask StartAsync(CancellationToken cancellationToken)
+        {
+            Starts++;
+            return failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure);
+        }
+    }
+
+    private sealed class EventNames : Microsoft.Extensions.Logging.ILogger
+    {
+        public List<string> Names { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Names.Add(eventId.Name ?? string.Empty);
     }
 
     [Fact]

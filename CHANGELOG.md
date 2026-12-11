@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Changed
 
 - A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plans have not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32). A pushed page's text is compiled once: its renders and posts build it from the type Avalonia's runtime loader emitted, where each compiled it again, about 50 ms of each engine post on `/controls/items` (ENGINE-512). The first verified check after a push there dropped from a median of 8.2 s to 3.7 s ([#170](https://github.com/singularengine/aioros/issues/170)).
+- A post to a page whose bound tables number their fields in write order (a table's header and cells) names its fields from the page's controls instead of writing the whole page, when the walk proves the same fields and the same lists' mark as the write; read-only grids of texts and list boxes no longer stop the lookup. The first verified check after a push on the Gallery's `/controls/items` dropped from a median of 2.95 s to 2.39 s (ENGINE-515, ENGINE-516). Tests that check each lookup against the write also compare the lists' mark and which fields are in a list (ENGINE-514).
 
 ### Fixed
 

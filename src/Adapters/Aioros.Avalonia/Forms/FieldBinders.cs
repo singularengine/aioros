@@ -20,6 +20,10 @@ internal static class FieldBinders
         .. ButtonsFamily.Binders,
     ];
 
+    /// <summary>Whether the write gives the control a field: one a binder handles, a panel only when it carries a browser flag.</summary>
+    public static bool Writes(Control control) =>
+        control is Panel panel ? Html.Variants.BrowserFlags.Property(panel) is not null : All.Any(binder => binder.Handles(control));
+
     /// <summary>
     /// Binds a posted value into its control, and updates at once the source of a binding that would wait its <c>Delay</c>
     /// first: the post is sent once the visitor paused, so the wait is already over.

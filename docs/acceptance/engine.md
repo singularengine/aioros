@@ -2120,6 +2120,26 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the two are compared
 - **Then** the check fails, naming the field and saying the write names nothing there.
 
+### ENGINE-514: A lookup checked against the page's write fails on a list the write numbers otherwise
+
+- **Given** a page with a bound table whose header and cells hold check boxes, the lookup checked against the page's write, and a lookup that numbers the header's check box as an item of a list
+- **When** the two are compared
+- **Then** the check fails, saying the field is in a list where the write's is not, that the lists' mark differs from the write's, and naming each field the write numbers in its lists that the lookup does not hold.
+
+### ENGINE-515: A post to a table is bound without writing the page
+
+- **Given** a page with a text box, a bound table, unkeyed, whose header holds a check box and whose rows hold a check box each, so the write numbers them in write order (`f0` the header's, then one per row) and marks the page's lists (`_shape`), a read-only grid of a text column and a template column showing a text, a list without fields, and a list box whose items show a text in a panel
+- **When** the browser posts the page's form with a row's box checked
+- **Then** the lookup finds the post's fields on the realized page: every field of the table, its header's first, then each row's, as the write numbers them, and the text box the post names, with the same mark of the lists; the post checks that row's item and no other.
+
+*Precedent: the router resolves only the path it is asked for (ENGINE-494); here the table's numbering follows `CollectionWriters` (headers, then each row's cells column by column), and the post's own `_shape` proves the lists are the ones the page wrote (issue #170).*
+
+### ENGINE-516: A table the lookup cannot number as the write does is left to the write
+
+- **Given** a page with a bound table
+- **When** a post carries the mark of a page whose table held fewer rows, or the table's cells hold a button, or a field a binding hides, or a list before the table holds fields the write numbers first, or a grid beside it holds a check box column
+- **Then** the lookup names nothing and the page's write binds the post, so no post binds a field the write would not: the lookup stands only when the post's mark of the lists, including the number of the first field in them, is the one it computes.
+
 ## Pages mounted ahead
 
 *Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*

@@ -6,7 +6,11 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
-- A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plan has not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32; [#170](https://github.com/singularengine/aioros/issues/170)).
+- A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plans have not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32). A pushed page's text is compiled once: its renders and posts build it from the type Avalonia's runtime loader emitted, where each compiled it again, about 50 ms of each engine post on `/controls/items` (ENGINE-512). The first verified check after a push there dropped from a median of 8.2 s to 3.7 s ([#170](https://github.com/singularengine/aioros/issues/170)).
+
+### Fixed
+
+- A pushed page whose table has a check box in a column header (the Gallery's `/controls/items`) renders and checks right after its push. The page the push laid out to validate it was shown as the page's first load, its header's presenter still holding the check box, and it failed with "The control CheckBox already has a visual parent" (ENGINE-513).
 
 ## [0.1.0-preview.12] - 2026-12-12
 

@@ -18,7 +18,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     static XamlSources() => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Web).TypeHandle);
 
     private ImmutableDictionary<string, string> _overrides = ImmutableDictionary<string, string>.Empty.WithComparers(StringComparer.Ordinal);
-    private ImmutableDictionary<string, Control> _prepared = ImmutableDictionary<string, Control>.Empty.WithComparers(StringComparer.Ordinal);
+    private readonly PushedBuilds _builds = new();
     private ImmutableDictionary<Type, PushedControl> _controls = ImmutableDictionary<Type, PushedControl>.Empty;
     private int _watching;
 
@@ -28,11 +28,6 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
 
     public Control Load(string source)
     {
-        if (ImmutableInterlocked.TryRemove(ref _prepared, source, out var prepared))
-        {
-            return Pushed(prepared);
-        }
-
         return Pushed(_overrides.TryGetValue(source, out var xaml)
             ? Parse(xaml, source)
             : (Control)AvaloniaXamlLoader.Load(Address(source)));
@@ -45,7 +40,10 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     public Control Parse(string xaml, string? source = null) => (Control)ParseAny(xaml, source);
 
     public object ParseAny(string xaml, string? source = null) =>
-        AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(source is null ? null : Address(source), ForRuntime(xaml)) { Document = File(source) }, Configuration);
+        _builds.Load(source ?? string.Empty, xaml, () => AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(source is null ? null : Address(source), ForRuntime(xaml)) { Document = File(source) }, Configuration));
+
+    /// <summary>How many texts were compiled at run time, each load of a text not compiled before.</summary>
+    internal int Compiles => _builds.Compiles;
 
     public void Populate(string xaml, object root) =>
         AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(null, root, ForRuntime(xaml)), Configuration);
@@ -108,7 +106,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
         }
         else
         {
-            Override(source, xaml, parsed as Control);
+            Override(source, xaml);
         }
 
         return null;
@@ -136,14 +134,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
 
     public bool IsCurrent(string source, string xaml) => _overrides.TryGetValue(source, out var current) && current == xaml;
 
-    public void Override(string source, string xaml, Control? prepared = null)
-    {
-        ImmutableInterlocked.AddOrUpdate(ref _overrides, source, xaml, (_, _) => xaml);
-        if (prepared is not null)
-        {
-            ImmutableInterlocked.AddOrUpdate(ref _prepared, source, prepared, (_, _) => prepared);
-        }
-    }
+    public void Override(string source, string xaml) => ImmutableInterlocked.AddOrUpdate(ref _overrides, source, xaml, (_, _) => xaml);
 
     /// <summary>
     /// Whether <paramref name="source"/> lies outside the app's folder, in a project the app references: its text is a

@@ -34,7 +34,11 @@ Aioros is compatible with Avalonia's XAML, so the same app also runs natively on
 - **Native on the desktop.** The same pages, view models and services run in a native window.
 - **The Next.js developer experience.** File-based routes, layouts, loaders and hot reload that keeps what you typed, the scroll and the focus.
 - **Server-driven interactivity.** Commands post with `fetch` and are answered in place, with live updates and partial navigation.
-- **Checked at build time.** Every page compiles to a render plan or the build fails, and analyzers catch what a server would wrongly share between users.
+- **Checked at build time.** Every page compiles to a render plan or the build fails, and analyzers catch what a server would wrongly share between users. In a crawl of seven sample apps the plans answer 98.6% of form posts, and every request they leave to the XAML engine is logged with its reason.
+- **Built for agents.** `aioros mcp` gives coding agents the tools to build the interface: push XAML into the running app, see its web and native frames, and commit only what works.
+- **Sign-in and access rules** for pages and server functions, checked the same way on the website and in the installed app.
+- **Forms that survive** a dropped connection, with drafts kept per signed-in user.
+- **Fits an existing ASP.NET Core app.** Add it to your own builder with `builder.AddAioros(args)`, serve it under a sub-path, and keep your own endpoints and fallbacks beside it.
 
 ## Getting started
 
@@ -71,7 +75,17 @@ A page is XAML with its view model, at the route its folder names:
 
 Routes follow the Next.js App Router: `Pages/issues/[id]/Page.axaml` is `/issues/{id}`, `Layout.axaml` wraps every page below it, and `(group)` folders do not change the URL. A page that needs data adds a loader beside it, `Page.Loader.cs`.
 
-The CLI covers the rest (`dotnet tool install -g Aioros.Cli --prerelease`): `aioros new`, `dev`, `build`, `start` and `routes`. `aioros build` publishes and precompiles the pages, so production serves them without starting the XAML engine.
+The CLI covers the rest (`dotnet tool install -g Aioros.Cli --prerelease`): `aioros new`, `dev`, `build`, `start`, `routes` and `mcp`. `aioros build` publishes and precompiles the pages, so production serves them without starting the XAML engine.
+
+## Building with agents
+
+Most interfaces are now written by agents, so Aioros treats them as first-class users. `aioros mcp` is an MCP server over stdio. Add it to your agent's MCP configuration, run from the app's folder:
+
+```json
+{ "mcpServers": { "aioros": { "command": "aioros", "args": ["mcp"] } } }
+```
+
+The agent can then start the preview, list the routes, look up controls and docs, and scaffold pages. When it pushes a XAML source, the running app shows it at once, from memory. The answer carries any error with its line and column, and a frame of the result, taken in a browser when a Chromium is available, and with `--native` the desktop frame as well. Nothing is written to disk until the agent commits, and it can revert instead. The tools are listed in [docs/acceptance/mcp.md](docs/acceptance/mcp.md).
 
 ## How it works
 
@@ -93,6 +107,10 @@ The same Linear-style SaaS app, built with each stack in its best official confi
 
 A save is slower than most, and Go and Rust use far less memory and start far faster. With Native AOT, Aioros starts in about 120 ms and stays at 77 MB after the load test. Numbers are from one run on a shared machine, on 2026-10-19; read them as trends. Method and every run are in [docs/benchmarks.md](docs/benchmarks.md).
 
+Each release is measured again before it is tagged, and the results are kept as a [version history](docs/benchmarks.md#version-history). Each panel is a different method, so compare points within a panel, not across panels:
+
+<img src="docs/benchmarks/history.svg" alt="Aioros performance by version" width="760">
+
 ## The ecosystem
 
 | Project | What it is |
@@ -110,10 +128,14 @@ Each control's state on the web is tracked in [docs/controls.md](docs/controls.m
 |---|---|
 | Web: server rendering | Done |
 | Web: interactivity | Done |
+| Agents: MCP server | Done |
+| Design time: views with sample data, without running the app | In progress |
 | Desktop | In progress |
 | Android and iOS | After the public launch |
 
 What is guaranteed on the web is the framework's base controls, Aioros.Cosmo and Aioros.Pictor. Third-party themes and control libraries work on a best-effort basis. See the [roadmap](docs/roadmap.md).
+
+A real app of about 60,000 lines, built on 0.1.0-preview.7 with the server, in-process and client roles, server functions, live updates, Aioros.Cosmo and Aioros.Pictor, found a single framework bug, which was fixed in 0.1.0-preview.8.
 
 ## Samples
 
@@ -146,6 +168,7 @@ The repository pins its SDK in `global.json`, and `eng/install-sdk.sh` installs 
 | [Benchmarks](docs/benchmarks.md) | The method and the results |
 | [Parity](docs/parity.md) | Every XAML construct measured against its native render |
 | [Roadmap](docs/roadmap.md) | Phases, deliverables and what comes next |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Security
 

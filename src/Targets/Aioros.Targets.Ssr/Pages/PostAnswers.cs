@@ -189,7 +189,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private async ValueTask<(PostStatus? Status, CachedPage? Cached)> PlanAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme)
     {
         var engineThread = engine.RunsCommands && form.ContainsKey(PlanForms.ButtonField);
-        if (Declined(page, form, files, engineThread) is { } declined)
+        if (Declined(page, form, files) is { } declined)
         {
             PlanMisses.Record(http, page, "post", declined);
             return (null, null);
@@ -223,16 +223,16 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return (status, cached);
     }
 
-    /// <summary>Why the plan may not answer the post at all, or nothing when it may: not carrying a file (SSR-474), not from an open prompt, on a field left to the engine, or pressing a command only Avalonia's thread runs.</summary>
-    private string? Declined(PageDefinition page, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, bool engineThread) =>
+    /// <summary>
+    /// Why the plan may not answer the post at all, or nothing when it may: not carrying a file (SSR-474), not from an open
+    /// prompt, or on a field left to the engine. A pressed command is the plan's when the generator proved it runs on any
+    /// thread, whether or not the page's models use Avalonia (SSR-265).
+    /// </summary>
+    private string? Declined(PageDefinition page, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files) =>
         fields is null ? PlanMisses.NoFields
         : !files.IsDefaultOrEmpty ? PlanMisses.FilePost
         : form.ContainsKey(PlanForms.PromptField) ? PlanMisses.Prompt
-        : Engine(page, form, engineThread);
-
-    private string? Engine(PageDefinition page, ImmutableDictionary<string, string> form, bool engineThread) =>
-        LeftToEngine(page, form) ? PlanMisses.LeftToEngine
-        : engineThread && page.ModelsUseAvalonia ? PlanMisses.ModelsUseAvalonia
+        : LeftToEngine(page, form) ? PlanMisses.LeftToEngine
         : null;
 
     /// <summary>Why the plan left a post it holds to the engine, from its refusal (<see cref="PlanForms.Refusal"/>).</summary>

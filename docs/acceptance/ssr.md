@@ -1296,8 +1296,8 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 ### SSR-475: Every request the engine answers records why it left the plan
 
 - **Given** a page whose plan the engine compiles on its first request, with a described text field, an optional undescribed field and a button whose command the generator did not prove runs off Avalonia's thread, Avalonia owning commands; and a page whose compile fails
-- **When** the first page is requested twice, then posted pressing the button, posted pressing it with models that use Avalonia, posted carrying the undescribed field and posted carrying a file; and the second page is requested twice
-- **Then** the `aioros.page.plan_miss` counter is incremented once per engine answer, tagged `aioros.reason` with `not-precompiled`, `command-not-proven`, `models-use-avalonia`, `undescribed-field`, `file-post`, `not-precompiled` and `no-plan` in that order (the reasons are `PlanMisses`' constants, `left-to-engine`, `prompt`, `unproven-locals`, `unrestored-state`, `unbound-field`, `engine-shown-field`, `design` and `reloaded` among them), and the request the plan answers records nothing, so production shows which cause sends a route to the engine without a private build.
+- **When** the first page is requested twice, then posted pressing the button, posted pressing it on a page whose models use Avalonia, posted carrying the undescribed field and posted carrying a file; and the second page is requested twice
+- **Then** the `aioros.page.plan_miss` counter is incremented once per engine answer, tagged `aioros.reason` with `not-precompiled`, `command-not-proven`, `command-not-proven`, `undescribed-field`, `file-post`, `not-precompiled` and `no-plan` in that order (the reasons are `PlanMisses`' constants, `left-to-engine`, `prompt`, `unproven-locals`, `unrestored-state`, `unbound-field`, `engine-shown-field`, `design` and `reloaded` among them), and the request the plan answers records nothing, so production shows which cause sends a route to the engine without a private build.
 
 ### SSR-476: The off-plan log writes a line per page request
 
@@ -1970,7 +1970,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a page whose definition lists a button's command path among the commands that run on any thread (`AnywhereCommands`, from the generator), while the engine runs Avalonia in the process
 - **When** a post presses that button
-- **Then** the plan binds the post and runs the command without the engine; when the pressed button's command path is not listed, or the page's models use Avalonia (`ModelsUseAvalonia`), the engine runs the post as SSR-187 says.
+- **Then** the plan binds the post and runs the command without the engine, also on a page whose models use Avalonia (`ModelsUseAvalonia`: the proof refuses any command that touches an Avalonia object, so its models' brushes stay on their own); when the pressed button's command path is not listed, the engine runs the post as SSR-187 says.
 
 ### SSR-266: An undescribed button only matters when pressed
 

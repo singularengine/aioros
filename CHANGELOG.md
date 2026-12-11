@@ -6,11 +6,12 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
-- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `models-use-avalonia`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-475). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-476).
+- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-475). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-476).
 
 ### Changed
 
 - A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-404). Showcase's CRM commands were the case.
+- A post pressing a button whose command the generator proved runs on any thread goes through the plan also on a page whose models use Avalonia, where every button post went to the engine before (SSR-265).
 
 ## [0.1.0-preview.11] - 2026-12-11
 

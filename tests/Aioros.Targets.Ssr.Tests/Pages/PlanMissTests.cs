@@ -115,7 +115,7 @@ public sealed class PlanMissTests
         await unplanned.Handler.GetAsync(With(Site.Http(), services), Page());
 
         Assert.Equal(
-            [PlanMisses.NotPrecompiled, PlanMisses.CommandNotProven, PlanMisses.ModelsUseAvalonia, PlanMisses.UndescribedField, PlanMisses.FilePost, PlanMisses.NotPrecompiled, PlanMisses.NoPlan],
+            [PlanMisses.NotPrecompiled, PlanMisses.CommandNotProven, PlanMisses.CommandNotProven, PlanMisses.UndescribedField, PlanMisses.FilePost, PlanMisses.NotPrecompiled, PlanMisses.NoPlan],
             reasons);
     }
 

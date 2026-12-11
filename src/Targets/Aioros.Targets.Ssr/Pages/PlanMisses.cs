@@ -49,9 +49,6 @@ public static class PlanMisses
     /// <summary>A post whose pressed command the generator did not prove runs off Avalonia's thread.</summary>
     public const string CommandNotProven = "command-not-proven";
 
-    /// <summary>A post on a page whose models use Avalonia, pressing a button while Avalonia runs.</summary>
-    public const string ModelsUseAvalonia = "models-use-avalonia";
-
     /// <summary>A post carrying a file.</summary>
     public const string FilePost = "file-post";
 

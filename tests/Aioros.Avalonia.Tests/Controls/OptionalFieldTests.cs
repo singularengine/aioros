@@ -32,7 +32,7 @@ public sealed class OptionalFieldTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Null(write.Failure);
-        Assert.Equal([(true, true), (true, true), (true, true), (true, true), (true, false)], planned);
+        Assert.Equal([(true, true), (true, true), (true, true), (true, true), (false, false)], planned);
         Assert.Equal(planned.Select(static field => field.Optional), readBack);
     }
 }

@@ -102,6 +102,9 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "index-path":
                 var selectedIndex = Paths.Getter(spec.Path!);
                 return (scope, position, _) => selectedIndex(scope) is int value && value == position;
+            case "indexes-path":
+                var chosen = Paths.Getter(spec.Path!);
+                return (scope, position, _) => FieldValues.Holds(chosen(scope) as string, position);
             case "page":
                 var page = Integer(spec.Path!);
                 return (scope, position, _) => page(scope) == position;

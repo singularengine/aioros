@@ -534,7 +534,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-467: Fields a post may leave out are planned optional
 
-- **Given** a page with a `ButtonSpinner`, a `FilePicker`, a disabled `ColorPicker` and a `ListBox` with multiple selection, none of whose fields the plan describes
+- **Given** a page with a `ButtonSpinner`, a `FilePicker` and a disabled `ColorPicker`, none of whose fields the plan describes, and a `ListBox` with multiple selection, whose field the plan describes over the page's own state (ENGINE-482)
 - **When** the page is planned
 - **Then** the id nodes of the spinner's buttons, the file input and the disabled color input are optional, since a post that leaves them out (a submit button not pressed, no file chosen, a disabled input the browser never sends) leaves their controls as the engine finds them, while the list's is not, since a post without it clears its selection; the flag is written to the plans file and read back.
 
@@ -660,6 +660,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
 - **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
 - **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
+
+### ENGINE-482: a multiple selection not bound is the page's own state
+
+- **Given** a `ListBox` with `SelectionMode="Multiple"` none of whose selection properties is bound (`Read` and `Share` selected in the XAML), of items no two of which are equal
+- **When** the page is planned, and a post carries its boxes as the browser does (`1`; `0,1,2`; none checked, so no field)
+- **Then** its selection is read from the page's own state, a `choice-indexes` field over a local path holding its indexes as text (`0,2`), outside the guarantee, so the page's verification proves it over its domain (each index alone, all, none: `0`, `1`, `2`, `0,1,2`, nothing); the plan binds the post as the engine's binder does (the selection cleared, then each posted index within the list selected) and writes what the engine renders for it
 
 ### ENGINE-481: menu items share their sub-menu's columns in the plan
 

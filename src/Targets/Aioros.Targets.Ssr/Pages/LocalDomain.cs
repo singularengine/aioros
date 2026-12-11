@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aioros.Runtime.Rendering;
+using Aioros.Runtime.Slots;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -19,6 +20,8 @@ public static class LocalDomain
             "check" or "toggle" => [posted?.Values.FirstOrDefault() ?? "on", null],
             "choice-index" when posted?.Values is not { Length: > 1 } && spec.Values is [var count, ..] => [.. Enumerable.Range(0, int.Parse(count, CultureInfo.InvariantCulture)).Select(static index => index.ToString(CultureInfo.InvariantCulture))],
             "choice-index" or "combo" or "choice-item" or "page" => [.. posted?.Values ?? []],
+            "choice-indexes" when spec.Values is [var count, ..] && Enumerable.Range(0, int.Parse(count, CultureInfo.InvariantCulture)).ToList() is var all =>
+                [.. all.Select(static index => index.ToString(CultureInfo.InvariantCulture)), FieldValues.Chosen(all), null],
             "page-step" => ["on"],
             "slider" or "number" when posted?.Values is [var low, var high, ..] => [low, Middle(low, high), high],
             "text" when posted?.Posted is { } date && DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) => ["2025-06-14", "2026-01-31", string.Empty],

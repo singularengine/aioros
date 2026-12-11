@@ -205,7 +205,9 @@ internal static class FieldSpecs
 
         if (list is ListBox box && box.SelectionMode.HasFlag(SelectionMode.Multiple))
         {
-            return null;
+            return plan.PathOf(box, ListBox.SelectedItemsProperty) is { } chosen && LocalPaths.TryRead(chosen, out _)
+                ? new SlotSpec("choice-indexes", chosen) { Values = [box.ItemCount.ToString(CultureInfo.InvariantCulture)] }
+                : null;
         }
 
         var items = plan.PathOf(list, ItemsControl.ItemsSourceProperty);

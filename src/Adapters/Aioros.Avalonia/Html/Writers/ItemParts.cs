@@ -130,6 +130,11 @@ internal static class ItemParts
             return chosen;
         }
 
+        if (list is ListBox && context.Plan.PathOf(list, ListBox.SelectedItemsProperty) is { } local && Runtime.Slots.LocalPaths.TryRead(local, out _))
+        {
+            return Described(new SlotSpec("indexes-path", local));
+        }
+
         IEnumerable<int> selected = list is ListBox box ? box.Selection.SelectedIndexes : [list.SelectedIndex];
         return Described(new SlotSpec("indexes") { Values = [.. selected.Select(at => at.ToString(System.Globalization.CultureInfo.InvariantCulture))] });
     }

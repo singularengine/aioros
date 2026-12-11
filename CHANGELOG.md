@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
+- A multiple-selection `ListBox` none of whose selection properties is bound is planned over the page's own state (a `choice-indexes` field, outside the guarantee, proved per page), so its posts are answered by the plan instead of the engine (ENGINE-482).
 - A sub-menu's items are written with the columns their widest item sets (a gesture, a chevron) in the plan and in Avalonia's render alike, so a page with such a menu keeps its plan (ENGINE-481).
 - The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-470).
 - A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-477).

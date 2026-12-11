@@ -76,11 +76,14 @@ public sealed class FrameTests
         async Task RateAsync(Func<Task> change)
         {
             var changing = change();
-            var written = wire.Written();
-            sent.AddRange(written);
-            foreach (var command in written)
+            while (!changing.IsCompleted)
             {
-                wire.Answer(command);
+                await Task.WhenAny(wire.Connection.Outgoing.WaitToReadAsync(Browsers.Cancel).AsTask(), changing);
+                foreach (var command in wire.Written())
+                {
+                    sent.Add(command);
+                    wire.Answer(command);
+                }
             }
 
             await changing;
@@ -89,12 +92,13 @@ public sealed class FrameTests
         await RateAsync(() => page.StartScreencastAsync(new ScreencastOptions(400, 300, 70), new Frames(), Browsers.Cancel));
         await RateAsync(() => page.SetRateAsync(ScreencastRate.Live, Browsers.Cancel));
         await RateAsync(() => page.SetRateAsync(ScreencastRate.Throttled, Browsers.Cancel));
+        await RateAsync(() => page.SetRateAsync(ScreencastRate.Live, Browsers.Cancel));
         await RateAsync(() => page.SetRateAsync(ScreencastRate.Parked, Browsers.Cancel));
         await RateAsync(() => page.SetRateAsync(ScreencastRate.Parked, Browsers.Cancel));
         await RateAsync(() => page.SetRateAsync(ScreencastRate.Live, Browsers.Cancel));
 
-        Assert.Equal(["Page.startScreencast", "Page.startScreencast", "Page.stopScreencast", "Page.startScreencast"], sent.Select(Method));
-        Assert.Equal([1, 6, 1], sent.Where(static command => Method(command) == "Page.startScreencast").Select(static command => command.GetProperty("params").GetProperty("everyNthFrame").GetInt32()));
+        Assert.Equal(["Page.startScreencast", "Page.stopScreencast", "Page.startScreencast", "Page.stopScreencast", "Page.startScreencast", "Page.stopScreencast", "Page.startScreencast"], sent.Select(Method));
+        Assert.Equal([1, 6, 1, 1], sent.Where(static command => Method(command) == "Page.startScreencast").Select(static command => command.GetProperty("params").GetProperty("everyNthFrame").GetInt32()));
         foreach (var start in sent.Where(static command => Method(command) == "Page.startScreencast").Select(static command => command.GetProperty("params")))
         {
             Assert.Equal(("jpeg", 70, 400, 300, 1), (start.GetProperty("format").GetString(), start.GetProperty("quality").GetInt32(), start.GetProperty("maxWidth").GetInt32(), start.GetProperty("maxHeight").GetInt32(), start.GetProperty("maxFramesInFlight").GetInt32()));

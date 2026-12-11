@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `DevToolsPage.SetRateAsync` moves a running screencast between `Live` and `Throttled`: it stops the screencast before starting it at the new rate, instead of sending `Page.startScreencast` again, which Chromium refused with "Screencast is already active" (DEVTOOLS-08, [#129](https://github.com/singularengine/aioros/issues/129)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

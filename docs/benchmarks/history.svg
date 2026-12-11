@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="638" viewBox="0 0 960 638" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="960" height="638" fill="#ffffff"/>
+<text x="24" y="30" font-size="18" font-weight="bold" fill="#1f2328">Aioros performance by version</text>
+<text x="24" y="50" font-size="12" fill="#656d76">Each panel is one method with its own axis and runs; values from different methods are not comparable. Source: bench/history.json.</text>
+<text x="24.0" y="88.0" font-size="14" fill="#1f2328" text-anchor="start" font-weight="bold">Against other stacks</text>
+<text x="24.0" y="105.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Cross-framework quick profile (bench/quick.sh), closed-loop req/s; ratio to Aioros in the same run</text>
+<text x="126.0" y="138.8" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Aioros</text>
+<rect x="134.0" y="126.9" width="270.0" height="17.4" fill="#7c3aed"/>
+<text x="410.0" y="138.8" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">1.00x</text>
+<text x="126.0" y="166.0" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Go</text>
+<rect x="134.0" y="154.0" width="127.3" height="17.4" fill="#94a3b8"/>
+<text x="267.3" y="166.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.47x</text>
+<text x="126.0" y="193.1" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Leptos</text>
+<rect x="134.0" y="181.2" width="62.4" height="17.4" fill="#94a3b8"/>
+<text x="202.4" y="193.1" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.23x</text>
+<text x="126.0" y="220.3" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Blazor SSR</text>
+<rect x="134.0" y="208.3" width="34.8" height="17.4" fill="#94a3b8"/>
+<text x="174.8" y="220.3" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.13x</text>
+<text x="126.0" y="247.4" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Blazor</text>
+<rect x="134.0" y="235.5" width="31.4" height="17.4" fill="#94a3b8"/>
+<text x="171.4" y="247.4" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.12x</text>
+<text x="126.0" y="274.5" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Next.js cached</text>
+<rect x="134.0" y="262.6" width="26.5" height="17.4" fill="#94a3b8"/>
+<text x="166.5" y="274.5" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.10x</text>
+<text x="126.0" y="301.7" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">Next.js</text>
+<rect x="134.0" y="289.7" width="4.2" height="17.4" fill="#94a3b8"/>
+<text x="144.2" y="301.7" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">0.02x</text>
+<text x="24.0" y="330.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Geometric mean of 5 Lumen pages, closed loop; pre-preview, 2026-10-19.</text>
+<text x="504.0" y="88.0" font-size="14" fill="#1f2328" text-anchor="start" font-weight="bold">Lumen throughput, version to version</text>
+<text x="504.0" y="105.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Regression bench (bench/regression.sh &lt;previous tag&gt;)</text>
+<line x1="552.0" y1="282.0" x2="928.0" y2="282.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="286.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">96.8</text>
+<line x1="552.0" y1="242.0" x2="928.0" y2="242.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="246.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">97.7</text>
+<line x1="552.0" y1="202.0" x2="928.0" y2="202.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="206.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">98.7</text>
+<line x1="552.0" y1="162.0" x2="928.0" y2="162.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="166.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">99.6</text>
+<line x1="552.0" y1="122.0" x2="928.0" y2="122.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="126.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">100.5</text>
+<text x="552.0" y="298.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.9</text>
+<circle cx="552.0" cy="144.9" r="4" fill="#7c3aed"/>
+<text x="552.0" y="135.9" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">100.0</text>
+<text x="677.3" y="298.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.10</text>
+<line x1="552.0" y1="144.9" x2="677.3" y2="200.3" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="677.3" cy="200.3" r="4" fill="#7c3aed"/>
+<text x="677.3" y="191.3" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">98.7</text>
+<text x="802.7" y="298.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.11</text>
+<line x1="677.3" y1="200.3" x2="802.7" y2="208.7" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="802.7" cy="208.7" r="4" fill="#7c3aed"/>
+<text x="802.7" y="199.7" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">98.5</text>
+<text x="928.0" y="298.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">Unreleased</text>
+<line x1="802.7" y1="208.7" x2="928.0" y2="259.1" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="928.0" cy="259.1" r="4" fill="#7c3aed"/>
+<text x="928.0" y="250.1" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">97.3</text>
+<text x="504.0" y="316.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Each version against the one before (req/s, higher is faster); first measured = 100.</text>
+<text x="24.0" y="358.0" font-size="14" fill="#1f2328" text-anchor="start" font-weight="bold">Posts the plan answers</text>
+<text x="24.0" y="375.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Off-plan crawl (bench/offplan), server log, crawled 2026-12-11</text>
+<line x1="72.0" y1="552.0" x2="448.0" y2="552.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="66.0" y="556.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">82.2</text>
+<line x1="72.0" y1="512.0" x2="448.0" y2="512.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="66.0" y="516.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">86.6</text>
+<line x1="72.0" y1="472.0" x2="448.0" y2="472.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="66.0" y="476.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">91.1</text>
+<line x1="72.0" y1="432.0" x2="448.0" y2="432.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="66.0" y="436.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">95.5</text>
+<line x1="72.0" y1="392.0" x2="448.0" y2="392.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="66.0" y="396.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">100.0</text>
+<text x="72.0" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.9</text>
+<text x="72.0" y="546.0" font-size="9" fill="#656d76" text-anchor="middle" font-weight="normal">not logged</text>
+<text x="197.3" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.10</text>
+<text x="197.3" y="546.0" font-size="9" fill="#656d76" text-anchor="middle" font-weight="normal">not logged</text>
+<text x="322.7" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.11</text>
+<circle cx="322.7" cy="527.4" r="4" fill="#7c3aed"/>
+<text x="322.7" y="518.4" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">84.9%</text>
+<text x="448.0" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">Unreleased</text>
+<line x1="322.7" y1="527.4" x2="448.0" y2="404.6" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="448.0" cy="404.6" r="4" fill="#7c3aed"/>
+<text x="448.0" y="395.6" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">98.6%</text>
+<text x="24.0" y="586.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Versions before the off-plan log cannot say which posts the plan answered.</text>
+<text x="504.0" y="358.0" font-size="14" fill="#1f2328" text-anchor="start" font-weight="bold">Mean post, timed by the crawler</text>
+<text x="504.0" y="375.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Off-plan crawl (bench/offplan), client side, crawled 2026-12-11</text>
+<line x1="552.0" y1="552.0" x2="928.0" y2="552.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="556.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">9.1</text>
+<line x1="552.0" y1="512.0" x2="928.0" y2="512.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="516.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">16.1</text>
+<line x1="552.0" y1="472.0" x2="928.0" y2="472.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="476.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">23.1</text>
+<line x1="552.0" y1="432.0" x2="928.0" y2="432.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="436.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">30.1</text>
+<line x1="552.0" y1="392.0" x2="928.0" y2="392.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="546.0" y="396.0" font-size="10" fill="#656d76" text-anchor="end" font-weight="normal">37.1</text>
+<text x="552.0" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.9</text>
+<circle cx="552.0" cy="414.9" r="4" fill="#7c3aed"/>
+<text x="552.0" y="405.9" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">33.1 ms</text>
+<text x="677.3" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.10</text>
+<line x1="552.0" y1="414.9" x2="677.3" y2="448.6" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="677.3" cy="448.6" r="4" fill="#7c3aed"/>
+<text x="677.3" y="439.6" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">27.2 ms</text>
+<text x="802.7" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">preview.11</text>
+<line x1="677.3" y1="448.6" x2="802.7" y2="447.4" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="802.7" cy="447.4" r="4" fill="#7c3aed"/>
+<text x="802.7" y="438.4" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">27.4 ms</text>
+<text x="928.0" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">Unreleased</text>
+<line x1="802.7" y1="447.4" x2="928.0" y2="529.1" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="928.0" cy="529.1" r="4" fill="#7c3aed"/>
+<text x="928.0" y="520.1" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">13.1 ms</text>
+<text x="504.0" y="586.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">All seven samples, every post the crawler sent; lower is faster.</text>
+</svg>

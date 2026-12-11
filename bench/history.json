@@ -1,0 +1,177 @@
+{
+ "methods": {
+  "stacks": {
+   "label": "Cross-framework quick profile (bench/quick.sh), closed-loop req/s",
+   "how": "Lumen built in every stack, one run of the quick profile, the server and the load generator on separate pinned cores, variants interleaved; requests per second, closed loop. Only comparable within the same run."
+  },
+  "regression": {
+   "label": "Regression bench (bench/regression.sh <previous tag>)",
+   "how": "Lumen in Aioros alone on the quick profile's SSR measurement, 3 runs interleaved with the previous version published beside it; the geometric mean of the five pages' change in requests per second. Positive means more requests per second than the previous version, negative fewer."
+  },
+  "offplan": {
+   "label": "Off-plan crawl (bench/offplan)",
+   "how": "Seven samples (Gallery, Lumen, AdvancedToDoList, Showcase, ControlCatalog, Kartova, ReactiveRouting) published in Release with plans precompiled, served in Production one at a time after their warm-up, every version back to back per app; drive.py visits up to 60 pages per app and posts one change per input and each enabled button. planPercent, meanMs, p95Ms and meanEngineMs come from the server's AIOROS_OFFPLAN_LOG (versions that have it); clientMeanMs, clientP95Ms and errors are timed by the crawler for every version; peakRssMb is the heaviest sample's VmHWM."
+  }
+ },
+ "versions": [
+  {
+   "version": "pre-preview",
+   "date": "2026-10-19",
+   "stacks": {
+    "pages": [
+     "/issues",
+     "/issues/LUM-105",
+     "/projects",
+     "/inbox",
+     "/settings"
+    ],
+    "rps": {
+     "Aioros": [
+      31917,
+      85620,
+      16378,
+      53943,
+      57961
+     ],
+     "Blazor": [
+      1852,
+      5677,
+      5397,
+      7150,
+      7298
+     ],
+     "Blazor SSR": [
+      2030,
+      5898,
+      6030,
+      8550,
+      8015
+     ],
+     "Next.js": [
+      378,
+      814,
+      521,
+      785,
+      966
+     ],
+     "Next.js cached": [
+      2254,
+      4898,
+      3097,
+      5303,
+      7090
+     ],
+     "Go": [
+      9570,
+      38347,
+      11904,
+      19296,
+      38673
+     ],
+     "Leptos": [
+      5370,
+      14522,
+      6126,
+      8456,
+      22873
+     ]
+    },
+    "note": "Measured before the first public preview (0.1.0-preview.1, 2026-11-09) on a machine shared with other work."
+   }
+  },
+  {
+   "version": "0.1.0-preview.9",
+   "date": "2026-12-10",
+   "regression": {
+    "origin": true,
+    "note": "The base of the first recorded comparison; earlier versions' comparisons were not recorded."
+   },
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 33.1,
+    "clientP95Ms": 218.0,
+    "errors": 19,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 460
+    },
+    "measured": "2026-12-11",
+    "commit": "125a0df"
+   }
+  },
+  {
+   "version": "0.1.0-preview.10",
+   "date": "2026-12-11",
+   "regression": {
+    "geomean": -0.013,
+    "base": "0.1.0-preview.9",
+    "source": "release pull request #162"
+   },
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 27.2,
+    "clientP95Ms": 175.4,
+    "errors": 19,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 462
+    },
+    "measured": "2026-12-11",
+    "commit": "cf493f4"
+   }
+  },
+  {
+   "version": "0.1.0-preview.11",
+   "date": "2026-12-11",
+   "regression": {
+    "geomean": -0.002,
+    "base": "0.1.0-preview.10",
+    "source": "release pull request #164, quiet host"
+   },
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 27.4,
+    "clientP95Ms": 203.1,
+    "errors": 19,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 466
+    },
+    "planPercent": 84.9,
+    "meanMs": 26.4,
+    "p95Ms": 201.3,
+    "meanEngineMs": 170.6,
+    "engine": 110,
+    "measured": "2026-12-11",
+    "commit": "ca9d804",
+    "note": "The tag plus the commit that adds the off-plan log."
+   }
+  },
+  {
+   "version": "Unreleased",
+   "date": null,
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 13.1,
+    "clientP95Ms": 129.5,
+    "errors": 0,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 372
+    },
+    "planPercent": 98.6,
+    "meanMs": 12.1,
+    "p95Ms": 117.3,
+    "meanEngineMs": 263.1,
+    "engine": 10,
+    "measured": "2026-12-11",
+    "commit": "8282752"
+   },
+   "regression": {
+    "geomean": -0.012,
+    "base": "0.1.0-preview.11",
+    "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-11, host load 11 to 12"
+   }
+  }
+ ]
+}

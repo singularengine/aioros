@@ -191,26 +191,7 @@ internal sealed class NavigatingCommands(Compilation compilation, CancellationTo
 
     private bool IsNavigator(ITypeSymbol type)
     {
-        _navigators ??= Registered();
+        _navigators ??= NavigationDeclaration.Registered(compilation, cancellationToken);
         return _navigators.Contains(type) || type.ToDisplayString() == Navigator || type.AllInterfaces.Any(face => face.ToDisplayString() == Navigator);
-    }
-
-    /// <summary>The app's navigation interfaces, registered with <c>AddNavigation&lt;T&gt;()</c>, as the navigation generator finds them.</summary>
-    private HashSet<ITypeSymbol> Registered()
-    {
-        var found = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
-        foreach (var tree in compilation.SyntaxTrees)
-        {
-            var model = compilation.GetSemanticModel(tree);
-            foreach (var invocation in tree.GetRoot(cancellationToken).DescendantNodes().Where(NavigationDeclaration.IsCandidate).Cast<InvocationExpressionSyntax>())
-            {
-                if (NavigationDeclaration.Read(invocation, model, cancellationToken) is { } declaration)
-                {
-                    found.Add(declaration.Type);
-                }
-            }
-        }
-
-        return found;
     }
 }

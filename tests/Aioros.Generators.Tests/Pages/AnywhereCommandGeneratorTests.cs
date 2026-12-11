@@ -283,4 +283,49 @@ public sealed class AnywhereCommandGeneratorTests
         Assert.Empty(Assert.Single(pages, page => page.Route == "/board").AnywhereCommands);
         Assert.Empty(Assert.Single(pages, page => page.Route == "/plain").AnywhereCommands);
     }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-404")]
+    public void CommandsCallingInterfacesAiorosImplementsAreListed()
+    {
+        var result = Harness()
+            .Source("""
+                using System.Threading.Tasks;
+                namespace App.Models
+                {
+                    public interface IAppNavigator { Task GoToAsync(string path); }
+                    public interface IOtherNavigator { Task GoToAsync(string path); }
+                    [Aioros.Functions.ServerFunctions("customers")]
+                    public interface ICustomers { Task SaveAsync(string name); }
+                    public static class Setup
+                    {
+                        public static Microsoft.Extensions.DependencyInjection.IServiceCollection Add(Microsoft.Extensions.DependencyInjection.IServiceCollection services) =>
+                            Aioros.Runtime.Pages.NavigationInterfaceRegistration.AddNavigation<IAppNavigator>(services, Aioros.Generated.AiorosNavigators.All);
+                    }
+                    public sealed class CrmModel(IAppNavigator navigator, IOtherNavigator other, ICustomers customers)
+                    {
+                        public string Name { get; set; } = "";
+                        public Task Find() => navigator.GoToAsync("/crm?q=" + Name);
+                        public async Task Save()
+                        {
+                            await customers.SaveAsync(Name);
+                            await navigator.GoToAsync("/crm");
+                        }
+                        public Task Elsewhere() => other.GoToAsync("/crm");
+                    }
+                }
+                """)
+            .Xaml("Pages/crm/Page.axaml", """
+                <StackPanel>
+                  <Button Command="{Binding Find}" />
+                  <Button Command="{Binding Save}" />
+                  <Button Command="{Binding Elsewhere}" />
+                </StackPanel>
+                """, "CrmModel")
+            .Run();
+        var page = Assert.Single(result.Pages(out _), page => page.Route == "/crm");
+
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["Find()", "Save()"], page.AnywhereCommands);
+    }
 }

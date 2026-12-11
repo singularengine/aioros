@@ -195,7 +195,7 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         const string Source = "Pages/a/Page.axaml";
         await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
         await harness.WriteAsync(Source, RendererHarness.Text("saved"));
-        var tag = "renderer-32-" + Guid.NewGuid().ToString("N");
+        var tag = "renderer-35-" + Guid.NewGuid().ToString("N");
 
         var result = await fixture.OnUiAsync(async () =>
         {

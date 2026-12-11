@@ -76,12 +76,6 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** the tool shows a new text for that source, then a text that does not parse
 - **Then** the first answers no error and both views show the new text; the second answers its error with line and column, no fault overlay is added, and both views keep the last text that parsed; reverting reloads the file's text.
 
-### RENDERER-35: A push builds the pushed page once, in the view that shows it
-
-- **Given** a view showing a page whose pushed text holds a control that counts how often it joins a window
-- **When** the tool shows that text
-- **Then** the answer is no error, the view shows the pushed text, and the control joined a window once, the view's, instead of a window of its own first to check it ([#154](https://github.com/singularengine/aioros/issues/154)).
-
 ### RENDERER-33: A pushed text that fails in the view leaves it on the last text that loaded
 
 - **Given** a view showing a pushed text
@@ -93,6 +87,12 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **Given** a view open on a page
 - **When** the tool asks for its capture
 - **Then** the answer is a PNG of the view's size whose image data is compressed at zlib's fastest level, since the tool reads it once and keeps none, instead of the default level, which took most of a capture's time on a large page ([#154](https://github.com/singularengine/aioros/issues/154)).
+
+### RENDERER-35: A push builds the pushed page once, in the view that shows it
+
+- **Given** a view showing a page whose pushed text holds a control that counts how often it joins a window
+- **When** the tool shows that text
+- **Then** the answer is no error, the view shows the pushed text, and the control joined a window once, the view's, instead of a window of its own first to check it ([#154](https://github.com/singularengine/aioros/issues/154)).
 
 ### RENDERER-20: Opening and pushing answer on a page that never settles
 

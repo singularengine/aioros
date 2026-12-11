@@ -36,6 +36,26 @@ public sealed class Advisory : ContentControl
     }
 }
 
+/// <summary>A library's dialog header, as Aioros.Cosmo's <c>c:DialogHeader</c>: a semibold title and a description shown only when it is set.</summary>
+public sealed class Heading : TemplatedControl
+{
+    public static readonly StyledProperty<object?> TitleProperty = AvaloniaProperty.Register<Heading, object?>(nameof(Title));
+
+    public static readonly StyledProperty<object?> DescriptionProperty = AvaloniaProperty.Register<Heading, object?>(nameof(Description));
+
+    public object? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+
+    public object? Description
+    {
+        get => GetValue(DescriptionProperty);
+        set => SetValue(DescriptionProperty, value);
+    }
+}
+
 public sealed class Pill : ContentControl
 {
     public static readonly StyledProperty<string?> ToneProperty = AvaloniaProperty.Register<Pill, string?>(nameof(Tone));

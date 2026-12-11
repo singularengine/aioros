@@ -85,6 +85,17 @@
       </ControlTemplate>
     </Setter>
   </ControlTheme>
+  <ControlTheme x:Key="{x:Type m:Heading}" TargetType="m:Heading">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="8">
+          <ContentPresenter Name="PART_Title" Content="{TemplateBinding Title}" FontSize="18" FontWeight="SemiBold" TextBlock.LineHeight="18" />
+          <ContentPresenter Name="PART_Description" Content="{TemplateBinding Description}" FontSize="14" TextBlock.LineHeight="20" TextWrapping="Wrap" Foreground="#737373"
+                            IsVisible="{TemplateBinding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
   <ControlTheme x:Key="{x:Type m:Pill}" TargetType="m:Pill">
     <Setter Property="Background" Value="#171717" />
     <Setter Property="Foreground" Value="#fafafa" />

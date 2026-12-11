@@ -177,6 +177,25 @@ public sealed class PlanReachTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-481")]
+    public async Task MenuItemsShareTheirSubMenusColumnsInThePlanAsync()
+    {
+        var planned = await fixture.PlansLikeAvaloniaAsync(
+            """
+            <Menu>
+              <MenuItem Header="_File">
+                <MenuItem Header="New" />
+                <MenuItem Header="_Open recent"><MenuItem Header="report.md" /></MenuItem>
+                <MenuItem Header="Settings" a:Web.Href="/settings" InputGesture="Ctrl+OemComma" />
+              </MenuItem>
+            </Menu>
+            """,
+            new Noted("Ada"));
+
+        Assert.Contains("Ctrl+,", EngineFixture.Body(planned, new Noted("Ada")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-178")]
     public async Task TemplatesReadingTheirOwnConstantsAreWrittenAsRenderedAsync()
     {

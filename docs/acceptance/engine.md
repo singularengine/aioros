@@ -661,6 +661,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
 - **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
 
+### ENGINE-481: menu items share their sub-menu's columns in the plan
+
+- **Given** a sub-menu whose items lay their gesture and chevron out in the theme's shared size columns (`New`, `Open recent` with sub-items, `Settings` with `InputGesture="Ctrl+OemComma"`)
+- **When** the page is compiled, as Avalonia renders it and as a plan
+- **Then** the plan is kept, both writing every item with the columns its widest item sets (`New` with the room of `Settings`' gesture): a probed surface is laid out again after its window's layout pass, on whose `LayoutUpdated` a grid's shared size group settles, so the first compile no longer reads `New` before the group has grown (Gallery's `/controls/navigation` failed its plan on it)
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

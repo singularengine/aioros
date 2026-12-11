@@ -152,26 +152,26 @@
    "date": null,
    "offplan": {
     "posts": 727,
-    "clientMeanMs": 14.0,
-    "clientP95Ms": 147.3,
+    "clientMeanMs": 11.9,
+    "clientP95Ms": 140.6,
     "errors": 0,
     "peakRssMb": {
      "app": "Showcase",
-     "mb": 364
+     "mb": 365
     },
     "planPercent": 98.6,
-    "meanMs": 12.8,
-    "p95Ms": 133.5,
-    "meanEngineMs": 143.8,
+    "meanMs": 10.7,
+    "p95Ms": 126.5,
+    "meanEngineMs": 111.2,
     "engine": 10,
     "measured": "2026-12-11",
-    "commit": "7cfb3e5"
+    "commit": "b34a81a"
    },
    "regression": {
-    "geomean": -0.012,
+    "geomean": 0.032,
     "base": "0.1.0-preview.11",
-    "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-11, host load 11 to 12",
-    "verdict": "no change, load 11–12"
+    "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-11, host load 13 to 19",
+    "verdict": "no change, load 13–19"
    }
   }
  ]

@@ -217,7 +217,7 @@ public static class DesignEndpoints
 
         var page = routed.First(candidate => candidate.Route == match.Template);
         var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty) { User = http.User };
-        var outcome = await Warmup.CheckAsync(page, request, http.RequestServices, http.RequestServices.GetRequiredService<PageHandler>(), http.RequestAborted);
+        var outcome = await BackgroundWork.RunAsync(() => Warmup.CheckAsync(page, request, http.RequestServices, http.RequestServices.GetRequiredService<PageHandler>(), http.RequestAborted));
         if (DesignUser.Refusal(outcome.Error) is { } refusal)
         {
             await WriteAsync(http, StatusCodes.Status200OK, json =>

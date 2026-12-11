@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plan has not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32; [#170](https://github.com/singularengine/aioros/issues/170)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

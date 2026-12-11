@@ -136,7 +136,20 @@ public static class Warmup
         try
         {
             var outcome = await WarmAsync(page, request, services, handler, cancellationToken);
-            return outcome.Entries.IsDefaultOrEmpty ? outcome : await VerifyAsync(outcome, page, request, services, handler, cancellationToken);
+            if (outcome.Entries.IsDefaultOrEmpty)
+            {
+                return outcome;
+            }
+
+            var key = page.Route + "\n" + request.User?.Identity?.Name;
+            if (handler.Plans.Checked(key, outcome.Entries) is { } known)
+            {
+                return known;
+            }
+
+            var verified = await VerifyAsync(outcome, page, request, services, handler, cancellationToken);
+            handler.Plans.Check(key, verified);
+            return verified;
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {

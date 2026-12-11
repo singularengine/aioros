@@ -131,33 +131,4 @@ public sealed partial class LocalProofTests(EngineFixture fixture)
 
     [GeneratedRegex("<input type=\"text\"[^>]*>")]
     private static partial Regex Input();
-
-    private sealed class CountingEngine(IPageEngine inner) : IPageEngine
-    {
-        private int _posts;
-
-        public int Posts => Volatile.Read(ref _posts);
-
-        public bool OwnsCommands => inner.OwnsCommands;
-
-        public bool RunsCommands => inner.RunsCommands;
-
-        public ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
-            inner.RenderAsync(page, models, theme, cancellationToken);
-
-        public ValueTask<CompiledPage> AnswerAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
-            inner.AnswerAsync(page, models, theme, cancellationToken);
-
-        public ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _posts);
-            return inner.PostAsync(page, models, form, files, theme, cancellationToken);
-        }
-
-        public ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _posts);
-            return inner.PostAsync(page, models, form, files, theme, planAnswers, cancellationToken);
-        }
-    }
 }

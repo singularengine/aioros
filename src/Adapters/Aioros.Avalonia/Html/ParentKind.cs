@@ -11,4 +11,5 @@ internal enum ParentKind
     Overlay,
     Dock,
     Relative,
+    Flex,
 }

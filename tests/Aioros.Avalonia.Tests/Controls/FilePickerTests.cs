@@ -186,7 +186,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
                     return picker;
                 }
 
-                Func<FilePickerOpenOptions, Task<IReadOnlyList<IStorageFile>>> Choose(params IStorageFile[] chosen) => _ => Task.FromResult<IReadOnlyList<IStorageFile>>(chosen);
+                static Func<FilePickerOpenOptions, Task<IReadOnlyList<IStorageFile>>> Choose(params IStorageFile[] chosen) => _ => Task.FromResult<IReadOnlyList<IStorageFile>>(chosen);
                 var model = new Upload();
                 var picker = Themed(model, FilePicker.FileProperty, nameof(Upload.Photo), out var name);
                 var list = Themed(model, FilePicker.FilesProperty, nameof(Upload.Documents), out var names);
@@ -225,7 +225,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
                     },
                 };
 
-                string? Shown(bool file)
+                static string? Shown(bool file)
                 {
                     var picker = new FilePicker();
                     var window = new global::Avalonia.Controls.Window();

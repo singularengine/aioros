@@ -34,6 +34,9 @@ internal static class PanelLayouts
                 return ("c", ParentKind.Wrap);
             case Grid grid:
                 return (GridTracks(grid, style, sheet), ParentKind.Grid);
+            case FlexPanel flex:
+                FlexBoxes.Layout(flex, style);
+                return ("c", ParentKind.Flex);
             case ScrollViewer framed when ScrollFrames.Frame(framed) is { } frame:
                 return (CssValues.Join(CssValues.Join(ScrollFrames.Layout(framed, frame, style, sheet), ScrollEnds.Layout(framed, sheet)), ScrollFades.Mark(framed, sheet)), ParentKind.Single);
             case ScrollViewer scroll:

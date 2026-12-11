@@ -159,7 +159,7 @@ public sealed class PageLoaderGeneratorTests
                 public ValueTask<LoaderOutcome> LoadAsync(PageRequest request, CancellationToken cancellationToken) => ValueTask.FromResult({{result}});
             }
             """;
-        GeneratorHarness App(bool loaded)
+        static GeneratorHarness App(bool loaded)
         {
             var harness = new GeneratorHarness()
                 .Source(Models)

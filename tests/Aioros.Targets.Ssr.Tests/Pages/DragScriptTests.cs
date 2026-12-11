@@ -258,7 +258,7 @@ public sealed class DragScriptTests
     private static Site Site()
     {
         var site = new Site();
-        IPlanNode[] Items(Func<Lists, ImmutableList<string>> items, string token) =>
+        static IPlanNode[] Items(Func<Lists, ImmutableList<string>> items, string token) =>
         [
             new RepeatNode(scope => items((Lists)scope!), [
                 new LiteralNode("<li data-drag=\""), new ValueNode(static item => item), new LiteralNode("\" tabindex=\"0\" aria-roledescription=\"draggable\">"),

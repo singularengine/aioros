@@ -74,7 +74,7 @@ internal sealed class LiveViews
     {
         try
         {
-            await foreach (var invalidation in invalidations)
+            await foreach (var invalidation in invalidations.WithCancellation(cancellationToken))
             {
                 await refresh(invalidation);
             }

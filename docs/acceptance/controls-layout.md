@@ -24,6 +24,12 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** they are rendered
 - **Then** the first wraps its row with its item and line spacing, and the second is a grid of equal columns.
 
+### LAYOUT-103: Flex panels are CSS flexboxes
+
+- **Given** a `FlexPanel` with a direction, wrapping, justification, alignment of items and lines, and column and row spacing, whose children set `Flex.Order`, `Flex.Grow`, `Flex.Shrink`, `Flex.Basis` (in pixels, a percentage or `auto`) and `Flex.AlignSelf`
+- **When** it is rendered
+- **Then** it is a CSS flexbox with the same direction, `flex-wrap`, `justify-content`, `align-items`, `align-content` and gaps, and each child carries its `order`, `flex` (grow, shrink and basis) and `align-self`, as Avalonia 12.2's `FlexPanel` follows the CSS flexible box model.
+
 ### LAYOUT-04: Borders become boxes
 
 - **Given** a `Border` with background, border, corner radius, padding and shadow
@@ -38,7 +44,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 ### LAYOUT-06: Plain wrappers add no element
 
-- **Given** wrappers with no look of their own (`ContentControl`, `UserControl`, `Decorator`)
+- **Given** wrappers with no look of their own (`ContentControl`, `UserControl`, `Decorator`, and `InputPaneAwareDecorator`, whose input pane a page does not have)
 - **When** they are rendered
 - **Then** they add no element and their child takes their place.
 

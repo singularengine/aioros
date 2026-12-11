@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A dialog whose library header (Aioros.Cosmo's `c:DialogHeader`) sits under a data context of its own, as in Aioros.Cosmo's Gallery `dashboard-01` drawer, is planned again instead of failing with "the data context is not the current scope" (ENGINE-511; singularengine/aioros-cosmo#7).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

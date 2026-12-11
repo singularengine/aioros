@@ -1291,7 +1291,19 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a page whose cached plan throws a `PlanMissException` for a request's models (SSR-152), and a host with logging and metrics
 - **When** the page is requested with models its plan writes, then with models it cannot write, then with models it writes again
-- **Then** only the request the engine answers is recorded: a warning `PlanMissed` (category `Aioros.Pages.PlanMisses`) names the route and the plan's reason, and the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter (`PlanMisses.MeterName`, `PlanMisses.CounterName`) is incremented once, tagged with the route (`aioros.route`) and the answer (`aioros.answer`: `page`, `post` or `live`), so a test reads it with a `MeterListener` and a dashboard follows it, as Next.js names a page that bails out of static rendering.
+- **Then** only the request the engine answers because the plan missed is recorded as a miss: a warning `PlanMissed` (category `Aioros.Pages.PlanMisses`) names the route and the plan's reason, and the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter (`PlanMisses.MeterName`, `PlanMisses.CounterName`) is incremented once with the reason `plan-miss` (`aioros.reason`), tagged with the route (`aioros.route`) and the answer (`aioros.answer`: `page`, `post` or `live`), so a test reads it with a `MeterListener` and a dashboard follows it, as Next.js names a page that bails out of static rendering.
+
+### SSR-475: Every request the engine answers records why it left the plan
+
+- **Given** a page whose plan the engine compiles on its first request, with a described text field, an optional undescribed field and a button whose command the generator did not prove runs off Avalonia's thread, Avalonia owning commands; and a page whose compile fails
+- **When** the first page is requested twice, then posted pressing the button, posted pressing it with models that use Avalonia, posted carrying the undescribed field and posted carrying a file; and the second page is requested twice
+- **Then** the `aioros.page.plan_miss` counter is incremented once per engine answer, tagged `aioros.reason` with `not-precompiled`, `command-not-proven`, `models-use-avalonia`, `undescribed-field`, `file-post`, `not-precompiled` and `no-plan` in that order (the reasons are `PlanMisses`' constants, `left-to-engine`, `prompt`, `unproven-locals`, `unrestored-state`, `unbound-field`, `engine-shown-field`, `design` and `reloaded` among them), and the request the plan answers records nothing, so production shows which cause sends a route to the engine without a private build.
+
+### SSR-476: The off-plan log writes a line per page request
+
+- **Given** an app whose `SsrOptions.OffPlanLog` names a file (by default the `AIOROS_OFFPLAN_LOG` environment variable), on a fake `TimeProvider`
+- **When** a page is requested twice, its plan compiled by the first, then posted with a field the plan does not describe, and the app stops
+- **Then** the file holds one tab-separated line per request, in order: path, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field`; the lines are written by one reader of a channel, never by the requests, and an app with no file writes none.
 
 ## Static file
 

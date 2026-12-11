@@ -52,6 +52,34 @@ public sealed class PageHandler
     /// </summary>
     public async Task GetAsync(HttpContext http, PageDefinition page)
     {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(page);
+        await LoggedAsync(http, page, AnswerGetAsync);
+    }
+
+    private static async Task LoggedAsync(HttpContext http, PageDefinition page, Func<HttpContext, PageDefinition, Task> answer)
+    {
+        if (http.RequestServices.GetService<OffPlanLog>() is not { } log)
+        {
+            await answer(http, page);
+            return;
+        }
+
+        var started = log.Start();
+        var failed = true;
+        try
+        {
+            await answer(http, page);
+            failed = false;
+        }
+        finally
+        {
+            log.Answered(http, page, started, failed);
+        }
+    }
+
+    private async Task AnswerGetAsync(HttpContext http, PageDefinition page)
+    {
         http.RequestServices.GetService<DraftScopes>()?.Apply(http);
         var theme = ThemeSwitch.Of(http);
         var lifetime = Caching.PageCache.Lifetime(page);
@@ -146,6 +174,13 @@ public sealed class PageHandler
     }
 
     public async Task PostAsync(HttpContext http, PageDefinition page)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(page);
+        await LoggedAsync(http, page, AnswerPostAsync);
+    }
+
+    private async Task AnswerPostAsync(HttpContext http, PageDefinition page)
     {
         http.RequestServices.GetService<DraftScopes>()?.Apply(http);
         if (!_protection.Allows(http.Request, page.Route))
@@ -268,13 +303,21 @@ public sealed class PageHandler
         ArgumentNullException.ThrowIfNull(page);
         if (Designs(http))
         {
+            PlanMisses.Record(http, page, "page", PlanMisses.Design);
             return _cache.Document(await _engine.DesignAsync(page, models, theme, http.RequestAborted), _options, page.Live, page.Sources);
         }
 
         if (!_options.Development || _cache.Reloads == 0 || _cache.TryGet(page.Route, theme, out _) || _cache.Unplanned(page.Route, theme, out _))
         {
+            if (!_cache.TryGet(page.Route, theme, out _))
+            {
+                PlanMisses.Record(http, page, "page", _cache.Unplanned(page.Route, theme, out var failure) ? PlanMisses.NoPlan : PlanMisses.NotPrecompiled, failure);
+            }
+
             return await EntryAsync(page, models, theme, http.RequestAborted);
         }
+
+        PlanMisses.Record(http, page, "page", PlanMisses.Reloaded);
 
         var answered = _cache.Document(await _engine.AnswerAsync(page, models, theme, http.RequestAborted), _options, page.Live, page.Sources);
         Verifications.Verify(page, PageModels.Request(http), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), theme);

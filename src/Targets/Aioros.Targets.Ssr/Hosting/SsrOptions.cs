@@ -29,6 +29,16 @@ public sealed class SsrOptions
 
     public bool ExternalCss { get; set; }
 
+    /// <summary>
+    /// A file to append one tab-separated line to for each page request (<c>AIOROS_OFFPLAN_LOG</c> by default): path,
+    /// method, <c>plan</c> or <c>engine</c>, the reason it left the plan (<see cref="Pages.PlanMisses"/>), milliseconds and
+    /// status; none writes nothing.
+    /// </summary>
+    public string? OffPlanLog { get; set; } = Environment.GetEnvironmentVariable(OffPlanLogVariable);
+
+    /// <summary>The environment variable <see cref="OffPlanLog"/> is read from.</summary>
+    public const string OffPlanLogVariable = "AIOROS_OFFPLAN_LOG";
+
     /// <summary>The Content Security Policy written on HTML documents outside development (<see cref="Hosting.ContentSecurity"/>); empty turns it off.</summary>
     public string ContentSecurityPolicy { get; set; } = Hosting.ContentSecurity.DefaultPolicy;
 

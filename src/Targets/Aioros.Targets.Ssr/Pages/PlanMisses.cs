@@ -1,5 +1,6 @@
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
+using Aioros.Targets.Ssr.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -7,18 +8,18 @@ using Microsoft.Extensions.Logging;
 namespace Aioros.Targets.Ssr.Pages;
 
 /// <summary>
-/// The requests a page's plan cannot write, which the engine answers instead (<see cref="PlanMissException"/>): each is
-/// logged as a warning (<c>PlanMissed</c>, category <c>Aioros.Pages.PlanMisses</c>) and counted on the
-/// <see cref="CounterName"/> counter of the <see cref="MeterName"/> meter, tagged with the page's route and the answer, so a
-/// test or a dashboard sees a variant of a route the precompile did not prove, as Next.js names a page that bails out of
-/// static rendering.
+/// The requests the engine answers instead of a page's plan, each counted on the <see cref="CounterName"/> counter of the
+/// <see cref="MeterName"/> meter, tagged with the page's route, the answer and the reason it left the plan
+/// (<see cref="ReasonTag"/>), so a dashboard sees which cause sends a route to the engine. A plan that cannot write a
+/// request's models (<see cref="PlanMissException"/>) is also logged as a warning (<c>PlanMissed</c>, category
+/// <c>Aioros.Pages.PlanMisses</c>), as Next.js names a page that bails out of static rendering.
 /// </summary>
 public static class PlanMisses
 {
     /// <summary>The name of the meter the counter is on.</summary>
     public const string MeterName = "Aioros.Pages";
 
-    /// <summary>The name of the counter of requests the engine answers because their page's plan missed.</summary>
+    /// <summary>The name of the counter of requests the engine answers instead of the page's plan.</summary>
     public const string CounterName = "aioros.page.plan_miss";
 
     /// <summary>The tag naming the page's route.</summary>
@@ -27,13 +28,72 @@ public static class PlanMisses
     /// <summary>The tag naming the answer the engine gave: <c>page</c>, <c>post</c> or <c>live</c>.</summary>
     public const string AnswerTag = "aioros.answer";
 
+    /// <summary>The tag naming why the request left the plan, one of the reasons below.</summary>
+    public const string ReasonTag = "aioros.reason";
+
+    /// <summary>The plan met models it cannot write.</summary>
+    public const string PlanMiss = "plan-miss";
+
+    /// <summary>The page has no plan: its compile failed.</summary>
+    public const string NoPlan = "no-plan";
+
+    /// <summary>The page had no plan yet: the engine compiled one while answering.</summary>
+    public const string NotPrecompiled = "not-precompiled";
+
+    /// <summary>A design request, which the engine's design render answers.</summary>
+    public const string Design = "design";
+
+    /// <summary>In development after a XAML reload, until the plan is verified again.</summary>
+    public const string Reloaded = "reloaded";
+
+    /// <summary>A post whose pressed command the generator did not prove runs off Avalonia's thread.</summary>
+    public const string CommandNotProven = "command-not-proven";
+
+    /// <summary>A post on a page whose models use Avalonia, pressing a button while Avalonia runs.</summary>
+    public const string ModelsUseAvalonia = "models-use-avalonia";
+
+    /// <summary>A post carrying a file.</summary>
+    public const string FilePost = "file-post";
+
+    /// <summary>A post from an open prompt, whose steps only the engine replays.</summary>
+    public const string Prompt = "prompt";
+
+    /// <summary>A post changing a field whose plan answers otherwise than the engine.</summary>
+    public const string LeftToEngine = "left-to-engine";
+
+    /// <summary>A post on a page whose local inputs the verification has not proved.</summary>
+    public const string UnprovenLocals = "unproven-locals";
+
+    /// <summary>A post carrying fields the plan holds no description of.</summary>
+    public const string UndescribedField = "undescribed-field";
+
+    /// <summary>A post carrying fields the plan cannot bind.</summary>
+    public const string UnboundField = "unbound-field";
+
+    /// <summary>A post carrying travelling states the plan cannot restore.</summary>
+    public const string UnrestoredState = "unrestored-state";
+
+    /// <summary>A post carrying kept fields, whose posted values only the engine shows.</summary>
+    public const string EngineShownField = "engine-shown-field";
+
+    /// <summary>A post the app binds with no field resolver.</summary>
+    public const string NoFields = "no-fields";
+
+    /// <summary>A post the plan declined for another reason, such as a button it did not write.</summary>
+    public const string Declined = "declined";
+
     private static readonly Action<ILogger, string, string, string, Exception?> Missed =
         LoggerMessage.Define<string, string, string>(LogLevel.Warning, new EventId(1, "PlanMissed"), "{Route} is answered by the engine ({Answer}): {Reason}");
 
-    internal static IServiceCollection Add(IServiceCollection services)
+    internal static IServiceCollection Add(IServiceCollection services, SsrOptions options)
     {
         services.AddMetrics();
         services.AddSingleton<PlanMissCounter>();
+        if (options.OffPlanLog is { Length: > 0 } path)
+        {
+            services.AddSingleton(services => new OffPlanLog(path, services.GetService<TimeProvider>() ?? TimeProvider.System));
+        }
+
         return services;
     }
 
@@ -44,6 +104,12 @@ public static class PlanMisses
             Missed(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, miss.Message, null);
         }
 
-        http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer, miss.Message);
+        Record(http, page, answer, PlanMiss, miss.Message);
+    }
+
+    internal static void Record(HttpContext http, PageDefinition page, string answer, string reason, string? detail = null)
+    {
+        OffPlanLog.Note(http, reason);
+        http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer, reason, detail ?? reason);
     }
 }

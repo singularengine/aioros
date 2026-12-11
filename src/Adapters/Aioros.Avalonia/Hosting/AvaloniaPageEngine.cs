@@ -24,16 +24,24 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     private readonly XamlSources _sources;
     private readonly HeldChanges _held = new();
     private readonly Incremental.KeptPages _kept;
+    private readonly MountedPages _mounted;
 
     /// <summary>
     /// The engine, keeping at most <paramref name="keptPages"/> realized pages between development answers once XAML was
     /// reloaded (per route, theme and design render, the one answered longest ago leaving first; none with 0).
     /// </summary>
     public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages = Incremental.KeptPages.DefaultLimit)
+        : this(host, sources, keptPages, PremountOptions.None)
+    {
+    }
+
+    /// <summary>The engine, keeping pages mounted ahead of the posts that leave the plan as <paramref name="premount"/> says (<see cref="MountedPages"/>).</summary>
+    public AvaloniaPageEngine(AvaloniaHost host, XamlSources sources, int keptPages, PremountOptions premount)
     {
         _host = host;
         _sources = sources;
         _kept = new Incremental.KeptPages(sources, keptPages);
+        _mounted = new MountedPages(premount ?? PremountOptions.None);
     }
 
     public async ValueTask<CompiledPage> RenderAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
@@ -57,8 +65,78 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, CancellationToken cancellationToken) =>
         await PostAsync(page, models, form, files, theme, planAnswers, static () => false, cancellationToken);
 
-    public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken) =>
-        await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageComposer.Compose(_sources, page, models), models, new PostedForm(form, files), theme, planAnswers, leaves), cancellationToken);
+    public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken)
+    {
+        if (!page.Views.IsEmpty)
+        {
+            return await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken);
+        }
+
+        var blank = () => PageComposer.Chain([.. page.Sources.Select(source => (Func<Control>)(() => _sources.Load(source)))], []);
+        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(
+            () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme),
+            models,
+            new PostedForm(form, files),
+            planAnswers,
+            leaves), cancellationToken));
+    }
+
+    /// <summary>How many pages the engine keeps mounted ahead of posts now (<see cref="MountedPages"/>); read on the engine's thread.</summary>
+    internal int MountedCount => _mounted.Count;
+
+    /// <summary>How many posts took a page mounted ahead (<see cref="MountedPages"/>); read on the engine's thread.</summary>
+    internal int MountedTaken => _mounted.Taken;
+
+    /// <summary>How many pages the engine keeps mounted ahead for a key (a route, or a page's XAML) and theme now; read on the engine's thread.</summary>
+    internal int MountedFor(string key, string theme) => _mounted.CountFor(key, theme);
+
+    /// <summary>
+    /// The page a post off the plan runs on: one kept mounted for its key and theme with the post's models bound, or one
+    /// mounted now; either way the next one is mounted once this post is answered, when the options keep any for the key.
+    /// </summary>
+    private (Window Window, Control Root) Mount(string key, Func<Control> fresh, ImmutableArray<object?> models, string theme)
+    {
+        if (_mounted.Take(key, theme) is not { } page)
+        {
+            return PageWindows.Mount(fresh, theme);
+        }
+
+        page.Bind(models);
+        return (page.Window, page.Root);
+    }
+
+    /// <summary>
+    /// Answers a post, then mounts the pages kept for its key as background work: after the answer, so a page mounted
+    /// ahead is never attached while the post's commands run, which would find it where they look for their own page.
+    /// </summary>
+    private async Task<PostOutcome> MountedAsync(string key, Func<ImmutableArray<Control>> blank, string theme, Func<Task<PostOutcome>> post)
+    {
+        try
+        {
+            return await post();
+        }
+        finally
+        {
+            if (_mounted.Options.For(key) > 0)
+            {
+                _ = BackgroundWork.RunAsync(() => _host.InvokeAsync(key, () => Fill(key, blank, theme), CancellationToken.None));
+            }
+        }
+    }
+
+    /// <summary>Mounts the pages kept for a key after a post took one; a page that fails to mount is left to the next post, which mounts its own.</summary>
+    private bool Fill(string key, Func<ImmutableArray<Control>> blank, string theme)
+    {
+        try
+        {
+            _mounted.Fill(key, theme, blank);
+            return true;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
     public bool OwnsCommands => true;
@@ -73,7 +151,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         await _host.InvokeAsync(() => _held.While(() => PageWindows.With(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), theme, (window, root) => VerifiedPlans.Compile(window, root, models, null))), cancellationToken);
 
     public async ValueTask<PostOutcome> PostXamlAsync(string xaml, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, CancellationToken cancellationToken, bool planAnswers = false, Func<bool>? leaves = null) =>
-        await _host.InvokeAsync(() => EnginePosts.PostAsync(() => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, new PostedForm(form, files), theme, planAnswers, leaves), cancellationToken);
+        await MountedAsync(xaml, () => PageComposer.Chain([() => _sources.Parse(xaml)], []), theme, () => _host.InvokeAsync(() => EnginePosts.PostAsync(() => Mount(xaml, () => PageComposer.Compose([() => _sources.Parse(xaml)], models), models, theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken));
 
     public async ValueTask<PageCapture> CaptureAsync(PageDefinition page, ImmutableArray<object?> models, CaptureOptions options, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(page.Route, () => PageCaptures.With(clock => PageWindows.With(() => PageComposer.Compose(_sources, page, models), options.Theme, (window, _) => PageCaptures.Capture(window, options, clock), clock.Attach)), cancellationToken);
@@ -127,6 +205,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         }
 
         _kept.Reloaded(source, xaml);
+        _mounted.Clear();
         if (XamlSources.Restyles(xaml))
         {
             ThemeLooks.Clear();

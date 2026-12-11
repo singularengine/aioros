@@ -15,9 +15,13 @@ namespace Aioros.Avalonia.Hosting;
 /// </summary>
 internal static class EnginePosts
 {
-    public static async Task<PostOutcome> PostAsync(Func<Control> compose, ImmutableArray<object?> models, PostedForm form, string theme, bool planAnswers = false, Func<bool>? leaves = null)
+    public static Task<PostOutcome> PostAsync(Func<Control> compose, ImmutableArray<object?> models, PostedForm form, string theme, bool planAnswers = false, Func<bool>? leaves = null) =>
+        PostAsync(() => PageWindows.Mount(compose, theme), models, form, planAnswers, leaves);
+
+    /// <summary>The post on the page <paramref name="mount"/> gives, mounted for it or kept mounted ahead of it with the post's models bound.</summary>
+    public static async Task<PostOutcome> PostAsync(Func<(Window Window, Control Root)> mount, ImmutableArray<object?> models, PostedForm form, bool planAnswers, Func<bool>? leaves)
     {
-        var (window, root) = PageWindows.Mount(compose, theme);
+        var (window, root) = mount();
         try
         {
             PageWindows.Settle(window);

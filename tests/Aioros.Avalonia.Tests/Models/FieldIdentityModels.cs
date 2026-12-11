@@ -31,3 +31,17 @@ public sealed partial class LookupForm : ObservableObject
     [RelayCommand]
     private void Save() => Saves++;
 }
+
+public sealed partial class Basket : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Note { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool Gift { get; set; }
+
+    public System.Collections.ObjectModel.ObservableCollection<string> Lines { get; } = ["apples", "pears"];
+
+    [RelayCommand]
+    private void Add() => Lines.Add(Note);
+}

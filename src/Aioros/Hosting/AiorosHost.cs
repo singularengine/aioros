@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Aioros.Development;
 using Aioros.Events;
@@ -12,6 +13,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Pages;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -38,6 +40,13 @@ public static partial class AiorosHost
 
     /// <summary>How many realized pages the engine keeps between development answers once XAML was reloaded (4 by default; 0 keeps none).</summary>
     public const string KeptPagesSetting = "Aioros:KeptPages";
+
+    /// <summary>
+    /// The section of how many pages the engine keeps mounted ahead of the posts that leave the plan: <c>PerPage</c> for
+    /// each page posted to off the plan (0, none, unless set), <c>Most</c> in all (16), none added over <c>HeapMiB</c> of
+    /// managed heap (512), and <c>Pages:{route}</c> for a route's own number (<c>Aioros__Premount__Pages__/orders=2</c>).
+    /// </summary>
+    public const string PremountSetting = "Aioros:Premount";
 
     /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
@@ -100,7 +109,7 @@ public static partial class AiorosHost
         options.ProjectDirectory = development ? app.ProjectDirectory : null;
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
-        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, (int)Math.Min(Bytes(builder.Configuration[KeptPagesSetting], AvaloniaEngine.KeptPagesDefault), int.MaxValue));
+        AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, builder.Configuration);
         services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
         services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
@@ -166,6 +175,13 @@ public static partial class AiorosHost
     private static string? Icon(Microsoft.AspNetCore.Hosting.IWebHostEnvironment environment) =>
         Targets.Ssr.Search.AppIcon.Find(name => environment.WebRootFileProvider.GetFileInfo(name).Exists);
 
+    private static PremountSettings Premount(IConfigurationSection section) =>
+        new(
+            (int)Math.Clamp(Bytes(section["PerPage"], 0), 0, int.MaxValue),
+            (int)Math.Clamp(Bytes(section["Most"], PremountSettings.MostDefault), 0, int.MaxValue),
+            Math.Max(0, Bytes(section["HeapMiB"], PremountSettings.HeapMiBDefault)) << 20,
+            section.GetSection("Pages").GetChildren().ToImmutableDictionary(static page => page.Key, static page => (int)Math.Clamp(Bytes(page.Value, 0), 0, int.MaxValue), StringComparer.Ordinal));
+
     private static long Bytes(string? setting, long fallback) =>
         long.TryParse(setting, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bytes) ? bytes : fallback;
 
@@ -195,8 +211,10 @@ public static partial class AiorosHost
         Aioros.Runtime.Slots.IconSet.Register(app.Icons);
     }
 
-    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, int keptPages)
+    private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, ConfigurationManager configuration)
     {
+        var keptPages = (int)Math.Min(Bytes(configuration[KeptPagesSetting], AvaloniaEngine.KeptPagesDefault), int.MaxValue);
+        var premount = Premount(configuration.GetSection(PremountSetting));
         if (mode.Precompile is { } target)
         {
             services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer, NoServer>();
@@ -208,12 +226,12 @@ public static partial class AiorosHost
         var precompiled = !development && File.Exists(PlanExport.PlansPath);
         if (precompiled)
         {
-            AvaloniaEngine.AddDeferred(services, app);
+            AvaloniaEngine.AddDeferred(services, app, premount);
             services.AddHostedService<PlanLoad>();
         }
         else
         {
-            AvaloniaEngine.AddStarted(services, app, development, watch, keptPages);
+            AvaloniaEngine.AddStarted(services, app, development, watch, keptPages, premount);
         }
 
         services.AddHostedService<PlanWarmup>();

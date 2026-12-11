@@ -2086,3 +2086,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the two are compared
 - **Then** the check fails, naming the field and saying the write names nothing there.
 
+## Pages mounted ahead
+
+*Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*
+
+### ENGINE-498: A post takes a page mounted ahead for it and binds its own models there
+
+- **Given** an engine keeping one page mounted ahead per page, and a page with a text box, a check box, a bound list and a button already posted to once
+- **When** a post with models of its own arrives
+- **Then** it takes the page mounted ahead, binds its value and runs its command on its own models, and answers the same page a page mounted for it answers; once it is answered the engine mounts the next page ahead, so one is kept again.
+
+### ENGINE-499: Pages mounted ahead are bounded in all and set per page
+
+- **Given** an engine keeping one page ahead per page, none for one page, and at most two in all
+- **When** three other pages are posted to, then the page set to none
+- **Then** the engine keeps one page after the first post and two after each of the others: the second's and the third's, the first's having left when the third's was mounted, and never one for the page set to none.
+

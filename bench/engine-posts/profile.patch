@@ -53,30 +53,41 @@ index 522818c..2399028 100644
  
      /// <summary>Whether the field at this index is the button a post names, read with the data context it was written with.</summary>
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs w/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
-index 32fd291..7587177 100644
+index e9ca097..77b9de2 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/AvaloniaPageEngine.cs
-@@ -58,7 +58,7 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
-         await PostAsync(page, models, form, files, theme, planAnswers, static () => false, cancellationToken);
+@@ -69,16 +69,16 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
+     {
+         if (!page.Views.IsEmpty)
+         {
+-            return await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves), cancellationToken);
++            return await _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return EnginePosts.PostAsync(() => PageWindows.Mount(() => PageComposer.Compose(_sources, page, models), theme), models, new PostedForm(form, files), planAnswers, leaves); }, cancellationToken);
+         }
  
-     public async ValueTask<PostOutcome> PostAsync(PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, bool planAnswers, Func<bool> leaves, CancellationToken cancellationToken) =>
--        await _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(() => PageComposer.Compose(_sources, page, models), models, new PostedForm(form, files), theme, planAnswers, leaves), cancellationToken);
-+        await _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return EnginePosts.PostAsync(() => PageComposer.Compose(_sources, page, models), models, new PostedForm(form, files), theme, planAnswers, leaves); }, cancellationToken);
+         var blank = () => PageComposer.Chain([.. page.Sources.Select(source => (Func<Control>)(() => _sources.Load(source)))], []);
+-        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => EnginePosts.PostAsync(
++        return await MountedAsync(page.Route, blank, theme, () => _host.InvokeAsync(page.Route, () => { PostProfile.Route = page.Route; return EnginePosts.PostAsync(
+             () => Mount(page.Route, () => PageComposer.Compose(_sources, page, models), models, theme),
+             models,
+             new PostedForm(form, files),
+             planAnswers,
+-            leaves), cancellationToken));
++            leaves); }, cancellationToken));
+     }
  
-     /// <summary>Avalonia runs on the engine's thread once the engine exists.</summary>
-     public bool OwnsCommands => true;
+     /// <summary>How many pages the engine keeps mounted ahead of posts now (<see cref="MountedPages"/>); read on the engine's thread.</summary>
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
-index 51ab3b5..cb48335 100644
+index da685b6..23f3757 100644
 --- i/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/EnginePosts.cs
-@@ -17,17 +17,30 @@ internal static class EnginePosts
- {
-     public static async Task<PostOutcome> PostAsync(Func<Control> compose, ImmutableArray<object?> models, PostedForm form, string theme, bool planAnswers = false, Func<bool>? leaves = null)
+@@ -21,17 +21,30 @@ internal static class EnginePosts
+     /// <summary>The post on the page <paramref name="mount"/> gives, mounted for it or kept mounted ahead of it with the post's models bound.</summary>
+     public static async Task<PostOutcome> PostAsync(Func<(Window Window, Control Root)> mount, ImmutableArray<object?> models, PostedForm form, bool planAnswers, Func<bool>? leaves)
      {
 +        PostProfile.Reset();
 +        var t0 = PostProfile.Now;
 +        var t = t0;
-         var (window, root) = PageWindows.Mount(compose, theme);
+         var (window, root) = mount();
 +        PostProfile.Mount = PostProfile.Ms(t);
          try
          {
@@ -100,7 +111,7 @@ index 51ab3b5..cb48335 100644
  
              PageWindows.Settle(window);
              var shown = prompts.Shown();
-@@ -37,15 +50,24 @@ internal static class EnginePosts
+@@ -41,15 +54,24 @@ internal static class EnginePosts
                  shown = prompts.Shown();
              }
  
@@ -126,12 +137,24 @@ index 51ab3b5..cb48335 100644
              PageWindows.Unmount(window, root);
          }
      }
+diff --git i/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs w/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs
+index babb27a..447b85e 100644
+--- i/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs
++++ w/src/Adapters/Aioros.Avalonia/Hosting/MountedPages.cs
+@@ -33,6 +33,7 @@ internal sealed record MountedPage(Window Window, ImmutableArray<Control> Chain)
+     /// <summary>Gives the page the post's models; the post settles what they changed.</summary>
+     public void Bind(ImmutableArray<object?> models)
+     {
++        PostProfile.Pooled = 1;
+         for (var index = 0; index < Chain.Length; index++)
+         {
+             Chain[index].DataContext = index < models.Length ? models[index] : null;
 diff --git i/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
 new file mode 100644
-index 0000000..a00e0b8
+index 0000000..495349b
 --- /dev/null
 +++ w/src/Adapters/Aioros.Avalonia/Hosting/PostProfile.cs
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,28 @@
 +using System.Diagnostics;
 +namespace Aioros.Avalonia.Hosting;
 +internal static class PostProfile
@@ -142,17 +165,21 @@ index 0000000..a00e0b8
 +    public static readonly List<global::Avalonia.Controls.Window> Kept = [];
 +    public static string Route = "";
 +    public static double Lookup, Hits, Fields, FieldsTree, FieldsCss, FieldsBuild, FieldWrites, Answer, AnswerTree, Bind, Mount, Settle, Realize, Total, Extra;
++    public static long Templates;
++    public static long Pooled;
++    static PostProfile() { global::Avalonia.Controls.Primitives.TemplatedControl.TemplateAppliedEvent.AddClassHandler<global::Avalonia.Controls.Primitives.TemplatedControl>((_, _) => Templates++); }
++    public static void Touch() { }
 +    public static long Now => Stopwatch.GetTimestamp();
 +    public static double Ms(long start) => Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 +    public static void TreeBegin() { if (_depth++ == 0) { _treeStart = Now; } }
 +    public static void TreeEnd() { if (--_depth == 0) { var ms = Ms(_treeStart); if (InFields) { FieldsTree += ms; } else { AnswerTree += ms; } } }
-+    public static void Reset() { Lookup = Hits = Fields = FieldsTree = FieldsCss = FieldsBuild = FieldWrites = Answer = AnswerTree = Bind = Mount = Settle = Realize = Total = Extra = 0; }
++    public static void Reset() { Templates = Pooled = 0; Lookup = Hits = Fields = FieldsTree = FieldsCss = FieldsBuild = FieldWrites = Answer = AnswerTree = Bind = Mount = Settle = Realize = Total = Extra = 0; }
 +    public static void Write(string route)
 +    {
 +        var path = Environment.GetEnvironmentVariable("AIOROS_PROFILE_LOG");
 +        if (path is null) { return; }
 +        var info = GC.GetGCMemoryInfo();
-+        var row = string.Join('\t', new object[] { route, Mount.ToString("F2"), Settle.ToString("F2"), Realize.ToString("F2"), Fields.ToString("F2"), FieldsTree.ToString("F2"), FieldsCss.ToString("F2"), FieldsBuild.ToString("F2"), FieldWrites, Bind.ToString("F2"), Answer.ToString("F2"), AnswerTree.ToString("F2"), Extra.ToString("F2"), Total.ToString("F2"), (Environment.GetEnvironmentVariable("AIOROS_KEEP_PAGES") == "1" ? (GC.GetTotalMemory(true) / 1024.0).ToString("F0") : (GC.GetTotalMemory(false) / 1024 / 1024).ToString()), (Environment.WorkingSet / 1024 / 1024).ToString(), (info.HeapSizeBytes / 1024 / 1024).ToString(), Lookup.ToString("F2"), Hits });
++        var row = string.Join('\t', new object[] { route, Mount.ToString("F2"), Settle.ToString("F2"), Realize.ToString("F2"), Fields.ToString("F2"), FieldsTree.ToString("F2"), FieldsCss.ToString("F2"), FieldsBuild.ToString("F2"), FieldWrites, Bind.ToString("F2"), Answer.ToString("F2"), AnswerTree.ToString("F2"), Extra.ToString("F2"), Total.ToString("F2"), (Environment.GetEnvironmentVariable("AIOROS_KEEP_PAGES") == "1" ? (GC.GetTotalMemory(true) / 1024.0).ToString("F0") : (GC.GetTotalMemory(false) / 1024 / 1024).ToString()), (Environment.WorkingSet / 1024 / 1024).ToString(), (info.HeapSizeBytes / 1024 / 1024).ToString(), Lookup.ToString("F2"), Hits, Templates, Pooled });
 +        File.AppendAllText(path, row + "\n");
 +    }
 +}

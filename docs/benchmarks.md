@@ -129,6 +129,8 @@ With the field lookup (the posted names looked up by their place in the realized
 
 A page kept mounted after its post (`KEEP=1`, `HEAP=1`) holds 6.6 MiB of managed heap on these pages (38 pages, 250 MiB): property values, bindings and dynamic resources 28%, the composition tree Avalonia's renderer built when the window was shown 23%, controls and their trees 16%, event handlers and weak references 14%, collections and strings 8%, styling 6%, text 3%.
 
+Pages mounted ahead (`Aioros__Premount__PerPage=1`, one page kept mounted and settled per route, the request's models given by data context at checkout) take the median engine post from 40.7 to 30.5 ms on the same corpus (engine answers 55.8 to 41.8 ms, plan answers 14.3 to 11.3 ms): mount 2.2 to 1.2 ms and settle 7.5 to 0.3 ms, the templates applied during a post falling from a median 247 to 157 (`TemplatedControl.TemplateApplied`), so a new data context does not expand the templates again. 111 of the 114 posts took a page mounted ahead. The three kept pages raised the median managed heap from 41 to 61 MiB, about 6.7 MiB a page as the kept-page dump measured, the resident set at the end from 353.6 to 364.4 MB and its peak from 372.7 to 445.6 MB. Keeping the page out of its window while it waits, so that what it does when attached runs with the post's models, costs more than it saves: putting it back applies 124 templates again (mount 6.2 ms, median post 42.3 ms) and Avalonia's `TableView` throws when its header controls are attached a second time, which failed 33 of the 36 `/controls/items` posts.
+
 ## Running it
 
 The benchmarks run on Linux and need the toolchains of the stacks they compare.
@@ -141,6 +143,7 @@ bench/startup.sh                   # JIT, ReadyToRun and Native AOT
 bench/regression.sh main           # your branch against main
 bench/offplan/compare.sh v0.1.0-preview.11 HEAD   # posts on and off the plan
 bench/engineposts.sh <label>       # a post off the plan, phase by phase, about 6 minutes
+bench/engineposts.sh pool Aioros__Premount__PerPage=1   # the same with a page mounted ahead per route
 ```
 
 Results are written to `bench/results/`, and the off-plan crawl's to `artifacts/offplan/`.

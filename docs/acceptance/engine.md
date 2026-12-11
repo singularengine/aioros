@@ -2130,3 +2130,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a live prompt kept with the service scope of the post that opened it
 - **When** a post in a scope of its own closes the prompt
 - **Then** the live page's scope is not disposed until the closing post's scope is, since the answer is written from the models it holds.
+
+## Fast path parity
+
+*Precedent: pairwise (combinatorial) testing covers every pair of parameter values in a few runs (NIST's covering arrays, Microsoft's PICT), as most interaction faults involve two factors.*
+
+### ENGINE-504: The fast paths answer as a page mounted for the post does
+
+- **Given** the six rows of a pairwise covering array over a page mounted ahead (off, on), a post in a scope of its own (off, on), the page (a form; a list of check boxes beside a text box; a toggle switch and an expander), the post (fields changed; a button pressed) and the theme (light, dark), with every field lookup checked against the page's write
+- **When** each row's post is answered by an engine on those paths and by one mounting a page for it with neither
+- **Then** both write the same page and leave the same models, and the rows with a page mounted ahead took one.

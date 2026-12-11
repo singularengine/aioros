@@ -77,7 +77,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         }
 
         http.Response.ContentLength = json.WrittenSpan.Length;
-        await http.Response.BodyWriter.WriteAsync(json.WrittenMemory, http.RequestAborted);
+        await http.Response.BodyWriter.WriteAsync(json.WrittenMemory, CancellationToken.None);
     }
 
     /// <summary>Names the request headers an answer varies by, the theme's client hint among them for a visitor who follows the system.</summary>
@@ -134,7 +134,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         writer.Write(start.WrittenSpan);
         writer.Write(body.WrittenSpan[content]);
         writer.Write(navigation ? DocumentParts.NavigationTail : entry.Parts.Tail);
-        await writer.FlushAsync(http.RequestAborted);
+        await writer.FlushAsync(CancellationToken.None);
     }
 
     /// <summary>

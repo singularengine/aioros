@@ -51,7 +51,7 @@ internal static class ViewRegions
         http.Response.ContentType = "text/html; charset=utf-8";
         http.Response.Headers[PageHandler.ViewHeader] = string.Join(", ", views.Select(view => view.Item is null ? page.Views[view.Slot - page.FirstView].Key : ViewItems.RegionKey(page.Views[view.Slot - page.FirstView].Key, view.Item)));
         KeyedStyles.Write(http.Response.BodyWriter, styles, KeyedStyles.Held(http).Contains);
-        await http.Response.BodyWriter.WriteAsync(region.WrittenMemory, http.RequestAborted);
+        await http.Response.BodyWriter.WriteAsync(region.WrittenMemory, CancellationToken.None);
         return true;
     }
 

@@ -104,6 +104,7 @@ internal static class BoundConverters
     /// <summary>A converted value, or, by its test, whether it is not true (<c>not</c>, a negated binding) or set (<c>set</c>, a tip shown only with content).</summary>
     private static ValueGetter Getter(ValueGetter source, IValueConverter converter, object? parameter, Type target, string test) => scope =>
     {
+        Runtime.Slots.PlanConverters.EnsureReady();
         var value = converter.Convert(source(scope), target, parameter, CultureInfo.CurrentCulture);
         value = value is BindingNotification || value == AvaloniaProperty.UnsetValue ? null : value;
         return Runtime.Slots.PlanConverters.Tested(value, test);

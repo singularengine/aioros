@@ -49,4 +49,61 @@ public sealed class DocumentWriteTests
 
         Assert.Contains("@supports (-moz-appearance:none){:root{scrollbar-color:light-dark(#0006,#fff6) transparent}}", Site.Body(http), StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "SSR-477")]
+    public async Task AVisitorWhoLeavesMidAnswerGetsNoBytePastItsLengthAsync()
+    {
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode("<p>" + new string('a', 20_000) + "</p>")], []);
+        var page = Site.Page(() => new Model("Long"));
+        await site.Handler.GetAsync(Site.Http(), page);
+        using var leaving = new CancellationTokenSource();
+        var connection = new LeavingConnection(leaving);
+        var http = Site.Http(body: connection);
+        http.RequestAborted = leaving.Token;
+
+        await site.Handler.GetAsync(http, page);
+        await http.Response.CompleteAsync();
+
+        Assert.True(leaving.IsCancellationRequested);
+        Assert.Equal(http.Response.ContentLength, connection.Written);
+    }
+
+    /// <summary>A connection that counts what it is given, as Kestrel counts toward the declared length, and is left by its visitor during the first write.</summary>
+    private sealed class LeavingConnection(CancellationTokenSource leaving) : Stream
+    {
+        public long Written { get; private set; }
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => Written;
+
+        public override long Position { get; set; }
+
+        public override void Flush()
+        {
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public override void Write(byte[] buffer, int offset, int count) => Written += count;
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Written += buffer.Length;
+            await leaving.CancelAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 }

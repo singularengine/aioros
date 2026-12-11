@@ -122,10 +122,13 @@ internal static class AvaloniaEngine
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool HoldsAvalonia(Thread thread) => AvaloniaHost.HasDispatcher(thread);
 
-    /// <summary>Registers the engine started only when a page or a post needs it.</summary>
+    /// <summary>Registers the engine started only when a page or a post needs it, the plan holding the app's converters until it has started (ENGINE-470).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void AddDeferred(IServiceCollection services, AiorosApp app) =>
+    public static void AddDeferred(IServiceCollection services, AiorosApp app)
+    {
+        Aioros.Runtime.Slots.PlanConverters.RunWhen(static () => AvaloniaHost.Started);
         services.AddSingleton(provider => new DeferredPageEngine(() => StartAsync(app, null, Logger(provider))));
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static ISlotFallback Fallback() => Pages.PageEngines.AvaloniaIsSupported ? AdapterSlotResolver.Fallback : throw new NotSupportedException(Unsupported);

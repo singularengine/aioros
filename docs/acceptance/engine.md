@@ -655,6 +655,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the pages are planned
 - **Then** the first plan is reusable and writes each control as Avalonia renders it for every model, the template's texts written as the constants they are, since the presenter's content is the control's and the control's is set in the XAML, as items of a constant list are (ENGINE-165), where it failed with `TextBlock.Text: the data context is not the current scope`; the bound content is still read from each model (the plan writes another model's title).
 
+### ENGINE-470: the app's converters wait for the engine
+
+- **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
+- **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
+- **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
+
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
 - **Given** a `ColorView` the page sets constant properties on (`Color="#0D6EFD"`), whose template binds parts to its own properties through `$templatedParent` (`HsvColor`), parts to other parts' properties its code sets (`Minimum="{Binding #Component1Slider.Minimum}"`, `Height="{Binding #AlphaComponentNumericUpDown.Bounds.Height}"`), visibilities to `MultiBinding`s of `TemplateBinding`s, and palette items whose brush binds its color to its item

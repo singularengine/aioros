@@ -1,3 +1,4 @@
+using Aioros.Runtime.Rendering;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 
@@ -154,6 +155,25 @@ public sealed class PlanReachTests(EngineFixture fixture)
         Assert.Contains("Not saved", body, StringComparison.Ordinal);
         Assert.Equal(EngineFixture.Body(await fixture.CompileAsync($$"""<StackPanel>{{Templates}}<ContentControl Content="{Binding Note}" /></StackPanel>""", new Noted("Grace")), new Noted("Grace")), EngineFixture.Body(bound, new Noted("Grace")));
         Assert.Contains("Grace", EngineFixture.Body(bound, new Noted("Grace")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-470")]
+    public async Task TheAppsConvertersWaitForTheEngineAsync()
+    {
+        var planned = await fixture.PlansLikeAvaloniaAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada"));
+        Runtime.Slots.PlanConverters.RunWhen(static () => false);
+        try
+        {
+            Assert.Throws<PlanMissException>(() => EngineFixture.Body(planned, new Noted("Grace")));
+        }
+        finally
+        {
+            Runtime.Slots.PlanConverters.RunWhen(static () => true);
+        }
+
+        Assert.True(Aioros.Avalonia.Hosting.AvaloniaHost.Started);
+        Assert.Contains("GRACE", EngineFixture.Body(planned, new Noted("Grace")), StringComparison.Ordinal);
     }
 
     [Fact]

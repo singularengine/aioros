@@ -291,7 +291,11 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
         var source = Paths.Getter(spec.Path!);
         var test = spec.Values[3];
-        return scope => PlanConverters.Tested(code.Convert(converter, source(scope), target, parameter, CultureInfo.CurrentCulture), test);
+        return scope =>
+        {
+            PlanConverters.EnsureReady();
+            return PlanConverters.Tested(code.Convert(converter, source(scope), target, parameter, CultureInfo.CurrentCulture), test);
+        };
     }
 
     private ValueGetter ConvertedMany(SlotSpec spec)
@@ -303,6 +307,10 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
         var sources = spec.Path!.Split('|').Select(Paths.Getter).ToArray();
         var parameter = spec.Values[1] == "null" ? null : spec.Values[0];
-        return scope => code.ConvertMany(converter, [.. sources.Select(source => source(scope))], target, parameter, CultureInfo.CurrentCulture);
+        return scope =>
+        {
+            PlanConverters.EnsureReady();
+            return code.ConvertMany(converter, [.. sources.Select(source => source(scope))], target, parameter, CultureInfo.CurrentCulture);
+        };
     }
 }

@@ -10,6 +10,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
+- The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-470).
+- A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-477).
 - A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-404). Showcase's CRM commands were the case.
 - A post pressing a button whose command the generator proved runs on any thread goes through the plan also on a page whose models use Avalonia, where every button post went to the engine before (SSR-265).
 - A template whose data context is content written in the XAML (a `Notification` in a `NotificationCard`) is planned as a constant, so such a page gets a plan instead of being rendered by the engine on every request (ENGINE-469).

@@ -1305,6 +1305,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a page is requested twice, its plan compiled by the first, then posted with a field the plan does not describe, and the app stops
 - **Then** the file holds one tab-separated line per request, in order: path, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field`; the lines are written by one reader of a channel, never by the requests, and an app with no file writes none.
 
+### SSR-477: A visitor who leaves mid-answer gets no byte past its length
+
+- **Given** a page answered by its plan, written to a connection whose visitor leaves (`RequestAborted` cancelled) during the first write
+- **When** the handler finishes the answer and the response completes
+- **Then** nothing throws and the connection is given exactly the declared `Content-Length`: the answer's writes and flush do not take `RequestAborted`, since a flush cancelled midway leaves its segments to be written again when the response completes (Kestrel's "Response Content-Length mismatch: too many bytes written").
+
 ## Static file
 
 ### SSR-165: Static files win over parameterized pages

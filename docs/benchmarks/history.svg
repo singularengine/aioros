@@ -58,10 +58,10 @@
 <circle cx="802.7" cy="183.3" r="4" fill="#7c3aed" stroke="#7c3aed" stroke-width="2"/>
 <text x="802.7" y="174.3" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">99</text>
 <text x="928.0" y="298.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">Unreleased</text>
-<line x1="802.7" y1="183.3" x2="928.0" y2="189.6" stroke="#7c3aed" stroke-width="2"/>
-<circle cx="928.0" cy="189.6" r="4" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
-<text x="928.0" y="180.6" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">97</text>
-<text x="934.0" y="207.6" font-size="9" fill="#656d76" text-anchor="end" font-weight="normal">no change, load 11–12</text>
+<line x1="802.7" y1="183.3" x2="928.0" y2="166.5" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="928.0" cy="166.5" r="4" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="928.0" y="157.5" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">102</text>
+<text x="934.0" y="184.5" font-size="9" fill="#656d76" text-anchor="end" font-weight="normal">no change, load 13–19</text>
 <text x="504.0" y="316.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Each version against the one before; req/s, higher is faster; first = 100.</text>
 <text x="24.0" y="358.0" font-size="14" fill="#1f2328" text-anchor="start" font-weight="bold">Posts the plan answers</text>
 <text x="24.0" y="375.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">Off-plan crawl (bench/offplan), server log, crawled 2026-12-11</text>
@@ -111,8 +111,8 @@
 <circle cx="802.7" cy="442.4" r="4" fill="#7c3aed" stroke="#7c3aed" stroke-width="2"/>
 <text x="802.7" y="433.4" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">27 ms</text>
 <text x="928.0" y="568.0" font-size="10" fill="#656d76" text-anchor="middle" font-weight="normal">Unreleased</text>
-<line x1="802.7" y1="442.4" x2="928.0" y2="496.0" stroke="#7c3aed" stroke-width="2"/>
-<circle cx="928.0" cy="496.0" r="4" fill="#7c3aed" stroke="#7c3aed" stroke-width="2"/>
-<text x="928.0" y="487.0" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">14 ms</text>
+<line x1="802.7" y1="442.4" x2="928.0" y2="504.4" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="928.0" cy="504.4" r="4" fill="#7c3aed" stroke="#7c3aed" stroke-width="2"/>
+<text x="928.0" y="495.4" font-size="10" fill="#1f2328" text-anchor="middle" font-weight="normal">12 ms</text>
 <text x="504.0" y="586.0" font-size="11" fill="#656d76" text-anchor="start" font-weight="normal">All seven samples, every post the crawler sent; lower is faster.</text>
 </svg>

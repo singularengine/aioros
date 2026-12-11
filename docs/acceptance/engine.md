@@ -2057,3 +2057,86 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the same page, written with `ShowExtra` true and the text box holding `hello`
 - **When** the browser posts that form (the first check box on, the text box's value, the second check box off) to models whose `ShowExtra` is false
 - **Then** `ShowExtra` is true, `Danger` stays false, and the text box's value is bound only into `Extra`, never into another control.
+
+## Field lookup
+
+*Precedent: a router resolves only the path a request names (`matchit`, React Router's `matchRoutes`), never every route; Blazor and React name a form's fields from their place in the source or the tree (sequence numbers, `useId`), which is what lets a post's names be looked up where they stand. The lookup falls back to the page's write whenever the tree cannot answer exactly, as Next.js falls back to rendering a route its cache cannot serve.*
+
+### ENGINE-494: A post whose names all stand on the page is bound without writing the page
+
+- **Given** a page with a shown text box, an unchecked check box and a button running a command
+- **When** the browser posts the text box's value and presses the button
+- **Then** the lookup names the text box and the button as the page's write names them, without writing the page, and the post binds the value and runs the command once.
+
+### ENGINE-495: A posted name the shown page does not hold is left to the page's write
+
+- **Given** the same page written with the text box shown, and models whose text box is hidden now
+- **When** the browser posts the text box's value
+- **Then** the lookup names nothing, and the post, bound as the page's write binds it, leaves the hidden box's value as it was.
+
+### ENGINE-496: A checked box the post leaves out is left to the page's write
+
+- **Given** the same page with the check box checked in its models
+- **When** the browser posts the form without the check box, as it does once the visitor unchecks it
+- **Then** the lookup names nothing, and the post unchecks the box's value.
+
+### ENGINE-497: A lookup checked against the page's write fails on a field the write does not name
+
+- **Given** the lookup checked against the page's write, and a lookup naming the hidden text box, which the write leaves out
+- **When** the two are compared
+- **Then** the check fails, naming the field and saying the write names nothing there.
+
+## Pages mounted ahead
+
+*Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*
+
+### ENGINE-498: A post takes a page mounted ahead for it and binds its own models there
+
+- **Given** an engine keeping one page mounted ahead per page, and a page with a text box, a check box, a bound list and a button already posted to once
+- **When** a post with models of its own arrives
+- **Then** it takes the page mounted ahead, binds its value and runs its command on its own models, and answers the same page a page mounted for it answers; once it is answered the engine mounts the next page ahead, so one is kept again.
+
+### ENGINE-499: Pages mounted ahead are bounded in all and set per page
+
+- **Given** an engine keeping one page ahead per page, none for one page, and at most two in all
+- **When** three other pages are posted to, then the page set to none
+- **Then** the engine keeps one page after the first post and two after each of the others: the second's and the third's, the first's having left when the third's was mounted, and never one for the page set to none.
+
+
+## Live prompts
+
+*Precedent: Blazor Server keeps a circuit's components and the service scope its `CircuitFactory` opened with `CreateAsyncScope` alive between a visitor's events, for a bounded count and time once disconnected (`DisconnectedCircuitMaxRetained`, `DisconnectedCircuitRetentionPeriod`); a post here falls back to replaying the prompt's steps (ENGINE-145) whenever the page is not kept, so no visitor needs to come back to the same server.*
+
+### ENGINE-500: A prompt left open stays live and its next step runs only there
+
+- **Given** an engine with live prompts, and a post in a service scope of its own whose command opens a prompt and waits on it
+- **When** the engine answers it, then the prompt's next post carries the `_live` and `_prompt` the dialog wrote and presses the prompt's button that closes it
+- **Then** the dialog carries a hidden `_live` of 32 hexadecimal digits and the engine keeps one live page; the next post runs only its own step on that page, so the waiting command resumes on the models it opened the prompt with (asked once, answered once) while the second post's own models are left untouched; its outcome carries the first models, writes the page a replay of the same steps writes, and the engine keeps no live page after it.
+
+### ENGINE-501: A post a live prompt cannot take is replayed
+
+- **Given** a live prompt kept by the engine
+- **When** a post names no page the engine keeps in `_live`, carries a `_prompt` other than the one the live page wrote, or runs without a service scope of its own
+- **Then** each is replayed on a page mounted for it, its own models asked and answered once, and the live page stays kept for the post it was written for.
+
+### ENGINE-502: Live prompts are bounded in count and idle time
+
+- **Given** an engine keeping at most two live prompts, idle for at most three minutes on its `TimeProvider`
+- **When** three prompts are left open, then the clock moves past the idle time
+- **Then** the third evicts the one used longest ago, whose service scope is disposed, two are kept, and once the time passed both are let go with their scopes disposed and none is kept.
+
+### ENGINE-503: The post that closes a live prompt owns its scope
+
+- **Given** a live prompt kept with the service scope of the post that opened it
+- **When** a post in a scope of its own closes the prompt
+- **Then** the live page's scope is not disposed until the closing post's scope is, since the answer is written from the models it holds.
+
+## Fast path parity
+
+*Precedent: pairwise (combinatorial) testing covers every pair of parameter values in a few runs (NIST's covering arrays, Microsoft's PICT), as most interaction faults involve two factors.*
+
+### ENGINE-504: The fast paths answer as a page mounted for the post does
+
+- **Given** the six rows of a pairwise covering array over a page mounted ahead (off, on), a post in a scope of its own (off, on), the page (a form; a list of check boxes beside a text box; a toggle switch and an expander), the post (fields changed; a button pressed) and the theme (light, dark), with every field lookup checked against the page's write
+- **When** each row's post is answered by an engine on those paths and by one mounting a page for it with neither
+- **Then** both write the same page and leave the same models, and the rows with a page mounted ahead took one.

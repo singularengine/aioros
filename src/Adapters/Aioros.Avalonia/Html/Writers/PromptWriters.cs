@@ -25,11 +25,20 @@ internal static class PromptWriters
         "dialog.prompt::backdrop{background:none}@supports not (anchor-name:--a){dialog.prompt{position:fixed;inset:0;width:auto;height:auto}}\n";
 
 
+    private static void WriteLive(HtmlContext context, Overlays overlays)
+    {
+        if (overlays.Live is { } live)
+        {
+            context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.LiveField}\" value=\"{live}\">");
+        }
+    }
+
     public static void Write(HtmlContext context, Overlays overlays, Action<Control, ParentKind> write)
     {
         if (overlays.Prompts.IsEmpty && overlays.Replay is { } replay)
         {
             context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.PromptField}\" value=\"{CssValues.Encode(replay)}\">");
+            WriteLive(context, overlays);
         }
 
         var start = context.Fields.Count;
@@ -44,6 +53,7 @@ internal static class PromptWriters
             if (index == 0)
             {
                 context.Plan.Literal($"<input type=\"hidden\" name=\"{PlanForms.PromptField}\" value=\"{CssValues.Encode(overlays.Replay)}\">");
+                WriteLive(context, overlays);
             }
 
             foreach (var prompt in layer.Controls)

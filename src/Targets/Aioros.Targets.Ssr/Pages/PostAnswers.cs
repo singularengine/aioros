@@ -7,6 +7,7 @@ using Aioros.Targets.Ssr.Documents;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Themes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -27,13 +28,14 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     {
         using var locals = LocalValues.Use();
         var theme = ThemeSwitch.Of(http);
-        var modelsScope = held is null ? http.RequestServices : scope ?? http.RequestServices;
+        var own = held is null ? Own(http, values) : null;
+        var modelsScope = (held is null ? own?.Services : scope) ?? http.RequestServices;
         if (held is not null)
         {
             PageLoader.Navigator(modelsScope)?.Open(PageModels.Request(http).Path);
         }
 
-        var loaded = held ?? await handler.LoadAsync(http, page, theme);
+        var loaded = held ?? await LoadAsync(http, page, theme, own);
         if (loaded.Outcome is { Stops: true } && await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, loaded), StatusCodes.Status303SeeOther))
         {
             return loaded;
@@ -42,8 +44,10 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var models = loaded.Models;
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        var (status, entry, shows, ran) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
+        (models, loaded) = Ran(models, loaded, ran);
+
         if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
         {
             PageRedirects.Redirect(http, StatusCodes.Status303SeeOther, location);
@@ -72,6 +76,22 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return view is { } commanded
             ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes)
             : await AnswerPageAsync(http, page, entry, loaded, theme, values);
+    }
+
+    /// <summary>
+    /// The service scope of its own a post loads its models from when live prompts are on and it presses a button or
+    /// answers a prompt, disposed once the response is written unless the engine keeps it with a live prompt's page.
+    /// </summary>
+    private PostScope? Own(HttpContext http, ImmutableDictionary<string, string> values)
+    {
+        if (!options.LivePrompts || !(values.ContainsKey(PlanForms.ButtonField) || values.ContainsKey(PlanForms.PromptField)))
+        {
+            return null;
+        }
+
+        var own = PostScope.Open(http.RequestServices.GetRequiredService<IServiceScopeFactory>());
+        http.Response.RegisterForDisposeAsync(own);
+        return own;
     }
 
     /// <summary>
@@ -162,24 +182,25 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread. The
     /// engine writes nothing for a post whose command asked for another page (<paramref name="leaves"/>): it is redirected.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
     {
         var cancellationToken = http.RequestAborted;
         var (status, cached) = await PlanAsync(http, page, models, form, files, theme);
         if (status is { } done)
         {
-            return (done, cached, false);
+            return (done, cached, false, default);
         }
 
         var planned = cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
         var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, leaves, cancellationToken);
-        if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, models, form, fields))
+        var ran = outcome.Models.IsDefault ? models : outcome.Models;
+        if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, ran, form, fields))
         {
-            var answered = await engine.AnswerAsync(page, models, theme, cancellationToken);
-            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows);
+            var answered = await engine.AnswerAsync(page, ran, theme, cancellationToken);
+            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models);
         }
 
-        return (outcome.Status, outcome.Page is { } compiled ? new CachedPage(compiled, DocumentParts.For(WithPlanCss(compiled, page, theme), options, page.Live)) : outcome.Status == PostStatus.Rendered ? planned : null, outcome.Shows);
+        return (outcome.Status, Answered(page, theme, outcome, planned), outcome.Shows, outcome.Models);
     }
 
     /// <summary>
@@ -256,6 +277,16 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return (PlanMisses.PlanMiss, miss.Message);
         }
     }
+
+    private CachedPage? Answered(PageDefinition page, string theme, PostOutcome outcome, CachedPage? planned) =>
+        outcome.Page is { } compiled ? new CachedPage(compiled, DocumentParts.For(WithPlanCss(compiled, page, theme), options, page.Live)) : outcome.Status == PostStatus.Rendered ? planned : null;
+
+    /// <summary>The models the engine ran the post on, with the page loaded for them: a live prompt's own, otherwise the post's.</summary>
+    private static (ImmutableArray<object?> Models, LoadedPage Loaded) Ran(ImmutableArray<object?> models, LoadedPage loaded, ImmutableArray<object?> ran) =>
+        ran.IsDefault ? (models, loaded) : (ran, loaded with { Models = ran });
+
+    private ValueTask<LoadedPage> LoadAsync(HttpContext http, PageDefinition page, string theme, PostScope? own) =>
+        own is null ? handler.LoadAsync(http, page, theme) : handler.LoadAsync(own.Services, page, PageModels.Request(http), theme, http.RequestAborted);
 
     /// <summary>
     /// Whether the page's verification proved every local input of the plan the guarantee does not cover

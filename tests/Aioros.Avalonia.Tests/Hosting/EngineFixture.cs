@@ -30,6 +30,7 @@ public sealed class EngineFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        Forms.FieldLookup.Verifying = true;
         _host = await AvaloniaHost.StartAsync(typeof(TestApp), web: true, Logs.CreateLogger("Aioros.Pages"));
         Sources = new XamlSources(typeof(TestApp).Assembly, ProjectDirectory);
         Engine = new AvaloniaPageEngine(_host, Sources);

@@ -590,6 +590,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the page is requested
 - **Then** the view model gets the request scope's instance (`HttpContext.RequestServices`), never the loader's, and the loader still reaches the request: the user through `PageRequest.User`, the current `HttpContext` through `IHttpContextAccessor`, and the page's `INavigator` (SSR-42), which is the request scope's.
 
+### SSR-490: With live prompts on, a post's models live in a scope of its own
+
+- **Given** a page whose view model takes a scoped service, and the site's `LivePrompts` option on, then off
+- **When** a post presses a button
+- **Then** with the option on the view model gets an instance of a scope opened for the post, not the request's, the engine runs the post with that scope as `PostScope.Current`, and the scope is disposed once the response completes, unless the engine kept it with a live prompt (ENGINE-500); with the option off the view model gets the request scope's instance and the engine sees no post scope (SSR-51).
+
 ## Revalidation
 
 ### SSR-52: Successful commands run the loaders again

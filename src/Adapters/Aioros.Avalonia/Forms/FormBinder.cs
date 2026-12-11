@@ -46,6 +46,7 @@ internal static class FormBinder
         if (prompts.Opened())
         {
             prompts.Replay = prompts.NoticeReplay;
+            prompts.Running = running;
             return PostStatus.Rendered;
         }
 
@@ -92,6 +93,36 @@ internal static class FormBinder
         }
 
         prompts.Replay = PromptSteps.Encode(recorded);
+        prompts.Running = running;
+        return PostStatus.Rendered;
+    }
+
+    /// <summary>
+    /// Runs the post's own step on a page whose prompt stayed open with its command waiting (a live prompt): the steps the
+    /// prompt carries already ran there, so none is replayed; the command resumes once the step closes the prompt.
+    /// </summary>
+    public static async ValueTask<PostStatus> ContinueAsync(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts)
+    {
+        if (PromptSteps.Parse(posted.Values) is not { IsEmpty: false } steps)
+        {
+            return PostStatus.BadRequest;
+        }
+
+        var values = posted.Values.Remove(PlanForms.PromptField);
+        var (status, fields) = await StepAsync(window, root, models, posted with { Values = values }, prompts);
+        if (status != PostStatus.Rendered)
+        {
+            return status;
+        }
+
+        if (!prompts.Opened())
+        {
+            var running = prompts.Running;
+            prompts.Running = null;
+            return running is null ? PostStatus.Rendered : await EndAsync(running);
+        }
+
+        prompts.Replay = PromptSteps.Encode(steps.Add(Recorded(values, fields, prompts.Held())));
         return PostStatus.Rendered;
     }
 
@@ -258,6 +289,28 @@ internal static class FormBinder
         ListItemPosts.ShapeHolds(fields.ShapeOf(target), form, target) && !ListItemPosts.Stale(Enumerable.Range(0, fields.Count).Select(fields.Token), form, target);
 
     /// <summary>
+    /// The fields a post names: found by their place in the realized tree (<see cref="FieldLookup"/>), or, when the tree
+    /// cannot name them all, by writing the page.
+    /// </summary>
+    private static FormFields Fields(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts)
+    {
+        var found = FieldLookup.Of(window, posted);
+        if (found is not null && !FieldLookup.Verifying)
+        {
+            return found;
+        }
+
+        var (_, written) = HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown());
+        if (found is null)
+        {
+            return written;
+        }
+
+        FieldLookup.Verify(found, written, posted);
+        return found;
+    }
+
+    /// <summary>
     /// Binds the fields of the view the post names that the filter keeps and presses its button: the command's task, not
     /// awaited, once Avalonia has run the work it queued, or no task for a post without a button or a drop. The button is
     /// checked with its parameter before anything is bound; in a view where a slot renderer writes fields or buttons, a
@@ -274,7 +327,7 @@ internal static class FormBinder
 
         var undoStates = ControlStates.Restore(window, root, form);
 
-        var (_, fields) = HtmlCompiler.CompileWithFields(window, root, models, planning: false, overlays: prompts.Shown());
+        var fields = Fields(window, root, models, posted, prompts);
         if (PlanForms.ViewOf(form) is not { } target)
         {
             return (PostStatus.BadRequest, null, fields);

@@ -96,6 +96,14 @@ public sealed class SsrOptions
         }
     } = DefaultLiveDataBytes;
 
+    /// <summary>
+    /// Whether a post that presses a button or answers a prompt loads its models in a service scope of its own
+    /// (<c>Aioros:LivePrompts</c>, off by default), which the engine keeps with the page when the command opens a prompt and
+    /// waits on it, so the prompt's next post runs only its own step there instead of replaying the steps before it. A
+    /// scoped service a middleware filled for the request is not filled in that scope.
+    /// </summary>
+    public bool LivePrompts { get; set; }
+
     public const int DefaultLiveDataBytes = 4 * 1024;
 
     /// <summary>How many bytes of answers the page cache keeps (<c>Aioros:PageCacheBytes</c>); 0 turns it off.</summary>

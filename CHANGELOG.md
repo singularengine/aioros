@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `GET /_aioros/plan/{fingerprint}` answers the templates of the special pages (the not-found page, the error page and the native-only stand-in `Pages/NativeOnly.axaml`) under their own access rules, instead of `404`, so a page they render no longer fails its script's plan request (ACCESS-08, [#139](https://github.com/singularengine/aioros/issues/139)).
+
 ## [0.1.0-preview.12] - 2026-12-12
 
 ### Added

@@ -57,3 +57,12 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 - **Then** the anonymous visitor gets the challenge and the refused one is forbidden, as on a known page behind the same layouts, and the layout's loader never runs for either; the owner gets the not-found page with `404`.
 
 *Precedent: Next.js, whose `not-found` renders inside its layouts after the middleware and the layout's own checks; known pages here, mapped with `RequireAuthorization`.*
+
+### ACCESS-08: The special pages' templates are answered under their own access rules
+
+- **Given** reusable special pages: a not-found page with access rules (signed in, role `owner`), a public error page and a public native-only stand-in (`Pages/NativeOnly.axaml`), each answered once (an unknown URL by the owner, a page whose model throws, a native-only page) so its plan is cached under a fingerprint of its own
+- **When** `/_aioros/plan/{fingerprint}` is asked for each of their templates, as the page's script asks for the one its `aioros-plan` meta names
+- **Then** the error page's and the stand-in's templates are answered to anyone with `public, max-age=31536000, immutable`, and the not-found page's template refuses an anonymous visitor with `401` and gives the owner the template with `private, max-age=31536000, immutable`, the rules its fallback route is protected by; a fingerprint no page holds is still `404`, instead of the `404` every special page's template got because only the routed pages' rules were known ([#139](https://github.com/singularengine/aioros/issues/139)).
+
+*Precedent: ACCESS-06 and ACCESS-07, a template answered under the rules of the page it belongs to and the not-found page under its own.*
+

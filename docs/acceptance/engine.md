@@ -649,29 +649,29 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is planned
 - **Then** the plan is reusable and writes each item and its tip as Avalonia renders them, since the bindings read constants and no model; the same template over a list bound to the model is planned as a repeat.
 
-### ENGINE-469: Content written in the XAML is a constant of its template
+### ENGINE-480: Content written in the XAML is a constant of its template
 
 - **Given** a page whose `DataTemplate` for `Notification` binds `Title` and `Message`, shown by a `ContentControl` and a `NotificationCard` whose content is a `Notification` written in the XAML (Gallery's `/controls/navigation`), beside a text bound to the model; and the same template shown by a `ContentControl` whose content is bound to a model's `Notification`
 - **When** the pages are planned
 - **Then** the first plan is reusable and writes each control as Avalonia renders it for every model, the template's texts written as the constants they are, since the presenter's content is the control's and the control's is set in the XAML, as items of a constant list are (ENGINE-165), where it failed with `TextBlock.Text: the data context is not the current scope`; the bound content is still read from each model (the plan writes another model's title).
 
-### ENGINE-470: the app's converters wait for the engine
+### ENGINE-481: Menu items share their sub-menu's columns in the plan
 
-- **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
-- **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
-- **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
+- **Given** a sub-menu whose items lay their gesture and chevron out in the theme's shared size columns (`New`, `Open recent` with sub-items, `Settings` with `InputGesture="Ctrl+OemComma"`)
+- **When** the page is compiled, as Avalonia renders it and as a plan
+- **Then** the plan is kept, both writing every item with the columns its widest item sets (`New` with the room of `Settings`' gesture): a probed surface is laid out again after its window's layout pass, on whose `LayoutUpdated` a grid's shared size group settles, so the first compile no longer reads `New` before the group has grown (Gallery's `/controls/navigation` failed its plan on it)
 
-### ENGINE-482: a multiple selection not bound is the page's own state
+### ENGINE-482: A multiple selection not bound is the page's own state
 
 - **Given** a `ListBox` with `SelectionMode="Multiple"` none of whose selection properties is bound (`Read` and `Share` selected in the XAML), of items no two of which are equal
 - **When** the page is planned, and a post carries its boxes as the browser does (`1`; `0,1,2`; none checked, so no field)
 - **Then** its selection is read from the page's own state, a `choice-indexes` field over a local path holding its indexes as text (`0,2`), outside the guarantee, so the page's verification proves it over its domain (each index alone, all, none: `0`, `1`, `2`, `0,1,2`, nothing); the plan binds the post as the engine's binder does (the selection cleared, then each posted index within the list selected) and writes what the engine renders for it
 
-### ENGINE-481: menu items share their sub-menu's columns in the plan
+### ENGINE-483: The app's converters wait for the engine
 
-- **Given** a sub-menu whose items lay their gesture and chevron out in the theme's shared size columns (`New`, `Open recent` with sub-items, `Settings` with `InputGesture="Ctrl+OemComma"`)
-- **When** the page is compiled, as Avalonia renders it and as a plan
-- **Then** the plan is kept, both writing every item with the columns its widest item sets (`New` with the room of `Settings`' gesture): a probed surface is laid out again after its window's layout pass, on whose `LayoutUpdated` a grid's shared size group settles, so the first compile no longer reads `New` before the group has grown (Gallery's `/controls/navigation` failed its plan on it)
+- **Given** a page whose plan runs one of the app's converters (`Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}"`), a converter being the app's code, which may create Avalonia objects (a brush) and so claim Avalonia's thread for the request's
+- **When** the plan writes it while the engine has not started (`PlanConverters.RunWhen` answers false; a web host holds them until `AvaloniaHost.Started`)
+- **Then** the slot misses (`PlanMissException`), so the engine answers the request and its thread takes Avalonia's dispatcher; once the engine has started, the plan runs the converter (`GRACE`)
 
 ### ENGINE-178: Templates reading their own constants are written as rendered
 

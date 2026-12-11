@@ -134,7 +134,7 @@ public sealed class PlanReachTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-469")]
+    [Trait("AC", "ENGINE-480")]
     public async Task ContentWrittenInTheXamlIsAConstantOfItsTemplateAsync()
     {
         const string Templates = """<StackPanel.DataTemplates><DataTemplate DataType="Notification"><StackPanel><TextBlock Text="{Binding Title}" /><TextBlock Text="{Binding Message}" /></StackPanel></DataTemplate></StackPanel.DataTemplates>""";
@@ -158,7 +158,7 @@ public sealed class PlanReachTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-470")]
+    [Trait("AC", "ENGINE-483")]
     public async Task TheAppsConvertersWaitForTheEngineAsync()
     {
         var planned = await fixture.PlansLikeAvaloniaAsync("""<TextBlock Text="{Binding Name, Converter={x:Static m:Shouting.Loud}}" />""", new Noted("Ada"));

@@ -91,7 +91,7 @@ public sealed class PlanMissTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-475")]
+    [Trait("AC", "SSR-480")]
     public async Task EveryRequestTheEngineAnswersRecordsWhyItLeftThePlanAsync()
     {
         var logs = new RecordedLogs();
@@ -124,7 +124,7 @@ public sealed class PlanMissTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-476")]
+    [Trait("AC", "SSR-481")]
     public async Task TheOffPlanLogWritesALinePerPageRequestAsync()
     {
         var path = Path.Combine(Path.GetTempPath(), "aioros-offplan-" + Guid.NewGuid().ToString("N") + ".tsv");

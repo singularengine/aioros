@@ -285,7 +285,7 @@ public sealed class AnywhereCommandGeneratorTests
     }
 
     [Fact]
-    [Trait("AC", "GENERATOR-404")]
+    [Trait("AC", "GENERATOR-410")]
     public void CommandsCallingInterfacesAiorosImplementsAreListed()
     {
         var result = Harness()

@@ -122,7 +122,7 @@ internal static class AvaloniaEngine
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool HoldsAvalonia(Thread thread) => AvaloniaHost.HasDispatcher(thread);
 
-    /// <summary>Registers the engine started only when a page or a post needs it, the plan holding the app's converters until it has started (ENGINE-470).</summary>
+    /// <summary>Registers the engine started only when a page or a post needs it, the plan holding the app's converters until it has started (ENGINE-483).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void AddDeferred(IServiceCollection services, AiorosApp app)
     {

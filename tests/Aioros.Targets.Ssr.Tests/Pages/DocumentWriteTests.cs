@@ -51,7 +51,7 @@ public sealed class DocumentWriteTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-477")]
+    [Trait("AC", "SSR-482")]
     public async Task AVisitorWhoLeavesMidAnswerGetsNoBytePastItsLengthAsync()
     {
         var site = new Site();

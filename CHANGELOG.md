@@ -6,17 +6,17 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
-- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-475). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-476). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-475).
+- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-480). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-481). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-480).
 
 ### Changed
 
 - A multiple-selection `ListBox` none of whose selection properties is bound is planned over the page's own state (a `choice-indexes` field, outside the guarantee, proved per page), so its posts are answered by the plan instead of the engine (ENGINE-482).
 - A sub-menu's items are written with the columns their widest item sets (a gesture, a chevron) in the plan and in Avalonia's render alike, so a page with such a menu keeps its plan (ENGINE-481).
-- The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-470).
-- A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-477).
-- A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-404). Showcase's CRM commands were the case.
+- The plan holds the app's converters until the engine has started: a converter that creates an Avalonia object (a brush) on a request's thread no longer takes Avalonia's dispatcher before the engine, which then refused to start and answered 500 (ENGINE-483).
+- A page answer no longer cancels its writes when the visitor leaves: a flush cancelled midway wrote its segments again, past the declared `Content-Length` (SSR-482).
+- A command that calls a navigation interface registered with `AddNavigation<T>()`, or a `[ServerFunctions]` interface, is proven to run off Avalonia's thread, so its posts stay on the page's plan: Aioros implements the first on the page's `INavigator`, and the second answers remote callers on the server's threads (GENERATOR-410). Showcase's CRM commands were the case.
 - A post pressing a button whose command the generator proved runs on any thread goes through the plan also on a page whose models use Avalonia, where every button post went to the engine before (SSR-265).
-- A template whose data context is content written in the XAML (a `Notification` in a `NotificationCard`) is planned as a constant, so such a page gets a plan instead of being rendered by the engine on every request (ENGINE-469).
+- A template whose data context is content written in the XAML (a `Notification` in a `NotificationCard`) is planned as a constant, so such a page gets a plan instead of being rendered by the engine on every request (ENGINE-480).
 
 ## [0.1.0-preview.11] - 2026-12-11
 

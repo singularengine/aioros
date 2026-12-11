@@ -94,7 +94,8 @@ public sealed class PlanMissTests
     [Trait("AC", "SSR-475")]
     public async Task EveryRequestTheEngineAnswersRecordsWhyItLeftThePlanAsync()
     {
-        var services = new ServiceCollection().AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Debug)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
         var reasons = new List<string>();
         using var listener = Listen(services.GetRequiredService<IMeterFactory>(), (_, tags) => reasons.Add((string)tags[PlanMisses.ReasonTag]!));
         var plan = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, new IdNode { Optional = true }, new IdNode { Field = new SlotSpec("command", "Go"), Button = true }], []);
@@ -117,6 +118,9 @@ public sealed class PlanMissTests
         Assert.Equal(
             [PlanMisses.NotPrecompiled, PlanMisses.CommandNotProven, PlanMisses.CommandNotProven, PlanMisses.UndescribedField, PlanMisses.FilePost, PlanMisses.NotPrecompiled, PlanMisses.NoPlan],
             reasons);
+        var left = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level == LogLevel.Debug);
+        Assert.Contains("undescribed-field", left.Message, StringComparison.Ordinal);
+        Assert.Contains("fields it holds no description of: f1", left.Message, StringComparison.Ordinal);
     }
 
     [Fact]

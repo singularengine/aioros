@@ -217,7 +217,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             : static _ => true);
         if (status is null && !missed)
         {
-            PlanMisses.Record(http, page, "post", unproven ? PlanMisses.CommandNotProven : Refused(cached.Page.Plan, models, form));
+            var (reason, detail) = unproven ? (PlanMisses.CommandNotProven, null) : Refused(cached.Page.Plan, models, form);
+            PlanMisses.Record(http, page, "post", reason, detail);
         }
 
         return (status, cached);
@@ -235,23 +236,23 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         : LeftToEngine(page, form) ? PlanMisses.LeftToEngine
         : null;
 
-    /// <summary>Why the plan left a post it holds to the engine, from its refusal (<see cref="PlanForms.Refusal"/>).</summary>
-    private string Refused(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form)
+    /// <summary>Why the plan left a post it holds to the engine, from its refusal (<see cref="PlanForms.Refusal"/>), which names the fields.</summary>
+    private (string Reason, string? Detail) Refused(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form)
     {
         try
         {
             return PlanForms.Refusal(plan, models, form, fields!) switch
             {
-                null => PlanMisses.Declined,
-                var refusal when refusal.StartsWith("travelling", StringComparison.Ordinal) => PlanMisses.UnrestoredState,
-                var refusal when refusal.StartsWith("fields it holds", StringComparison.Ordinal) => PlanMisses.UndescribedField,
-                var refusal when refusal.StartsWith("fields it cannot", StringComparison.Ordinal) => PlanMisses.UnboundField,
-                _ => PlanMisses.EngineShownField,
+                null => (PlanMisses.Declined, null),
+                var refusal when refusal.StartsWith("travelling", StringComparison.Ordinal) => (PlanMisses.UnrestoredState, refusal),
+                var refusal when refusal.StartsWith("fields it holds", StringComparison.Ordinal) => (PlanMisses.UndescribedField, refusal),
+                var refusal when refusal.StartsWith("fields it cannot", StringComparison.Ordinal) => (PlanMisses.UnboundField, refusal),
+                var refusal => (PlanMisses.EngineShownField, refusal),
             };
         }
-        catch (PlanMissException)
+        catch (PlanMissException miss)
         {
-            return PlanMisses.PlanMiss;
+            return (PlanMisses.PlanMiss, miss.Message);
         }
     }
 

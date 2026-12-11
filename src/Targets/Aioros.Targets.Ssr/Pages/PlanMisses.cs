@@ -82,6 +82,9 @@ public static class PlanMisses
     private static readonly Action<ILogger, string, string, string, Exception?> Missed =
         LoggerMessage.Define<string, string, string>(LogLevel.Warning, new EventId(1, "PlanMissed"), "{Route} is answered by the engine ({Answer}): {Reason}");
 
+    private static readonly Action<ILogger, string, string, string, string, Exception?> Left =
+        LoggerMessage.Define<string, string, string, string>(LogLevel.Debug, new EventId(2, "LeftThePlan"), "{Route} is answered by the engine ({Answer}, {Reason}): {Detail}");
+
     internal static IServiceCollection Add(IServiceCollection services, SsrOptions options)
     {
         services.AddMetrics();
@@ -107,6 +110,11 @@ public static class PlanMisses
     internal static void Record(HttpContext http, PageDefinition page, string answer, string reason, string? detail = null)
     {
         OffPlanLog.Note(http, reason);
+        if (detail is not null && reason != PlanMiss && http.RequestServices.GetService<ILoggerFactory>() is { } logs)
+        {
+            Left(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, reason, detail, null);
+        }
+
         http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer, reason, detail ?? reason);
     }
 }

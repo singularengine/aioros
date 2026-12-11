@@ -6,7 +6,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
-- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-475). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-476).
+- Every request the engine answers instead of the page's plan is counted with the reason it left the plan: the `aioros.page.plan_miss` counter carries an `aioros.reason` tag (`no-plan`, `command-not-proven`, `undescribed-field`, `file-post`, `left-to-engine`, `plan-miss` and the rest of `PlanMisses`' reasons; SSR-475). `SsrOptions.OffPlanLog`, read from `AIOROS_OFFPLAN_LOG` by default, names a file that receives one tab-separated line per page request: path, method, `plan` or `engine`, reason, milliseconds and status (SSR-476). A post the plan refuses is logged at debug level (`LeftThePlan`) with the refusal, which names its fields (SSR-475).
 
 ### Changed
 

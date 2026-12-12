@@ -150,15 +150,33 @@ internal sealed class PageTree
 
     /// <summary>
     /// Whether every item of a list or a grid has its control in the tree, or is a control itself, which the walk then
-    /// takes as not shown (a command bar's overflow); a combo box's options are never fields.
+    /// takes as not shown (a command bar's overflow); a combo box's options are never fields, nor a grid's that only shows texts.
     /// </summary>
     private static bool Realized(Control control) => control switch
     {
         ComboBox => true,
-        DataGrid grid => grid.ItemsSource is null || !grid.ItemsSource.Cast<object>().Any(),
+        DataGrid grid => grid.ItemsSource is null || !grid.ItemsSource.Cast<object>().Any() || Texts(grid),
         ItemsControl { ItemsSource: not null } list => list.ItemCount == list.GetRealizedContainers().Count() || list.Items.All(static item => item is Visual),
         _ => true,
     };
+
+    /// <summary>
+    /// Whether a grid only shows texts: read only, without row details, its columns text columns or template columns whose
+    /// cell, built for the first item, holds only texts, panels, borders, images and shapes, so its rows hold no field and no button.
+    /// </summary>
+    public static bool Texts(DataGrid grid)
+    {
+        var first = grid.ItemsSource?.Cast<object?>().FirstOrDefault();
+        return grid.IsReadOnly && grid.RowDetailsTemplate is null && grid.Columns.All(column => column switch
+        {
+            DataGridTextColumn => true,
+            DataGridTemplateColumn { CellTemplate: { } template } => template.Build(first) is { } cell && cell.GetSelfAndLogicalDescendants().OfType<Control>().All(Inert),
+            _ => false,
+        });
+    }
+
+    private static bool Inert(Control control) =>
+        control is TextBlock or Border or Panel or Image or global::Avalonia.Controls.Shapes.Shape or Viewbox && !FieldBinders.Writes(control);
 
     private static IEnumerable<Visual> Flyouts(Control control)
     {

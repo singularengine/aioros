@@ -36,7 +36,17 @@ internal static class FieldLookup
     /// <summary>The fields the post names, or nothing when only the page's write can name them.</summary>
     public static FormFields? Of(Window window, PostedForm posted)
     {
-        if (!posted.Files.IsEmpty || Names(posted.Values) is not { } names || PageTree.Of(window) is not { } tree)
+        if (!posted.Files.IsEmpty)
+        {
+            return null;
+        }
+
+        if (Names(posted.Values) is not { } names)
+        {
+            return ListedFields.Realize(window) && PageTree.Of(window) is { } listed ? ListedFields.Of(listed, posted.Values) : null;
+        }
+
+        if (PageTree.Of(window) is not { } tree)
         {
             return null;
         }
@@ -52,14 +62,14 @@ internal static class FieldLookup
     }
 
     /// <summary>Adds the button the post presses, when one shown control holds its id and it posts the parameter the post carries.</summary>
-    private static bool Pressed(PageTree tree, FormFields found, (string Token, int Id, string Value) pressed) =>
+    internal static bool Pressed(PageTree tree, FormFields found, (string Token, int Id, string Value) pressed) =>
         tree.Button(pressed.Id) is { } button && found.Add(button, button: true) == pressed.Id
         && (Drag.IsTarget(button) || (button is ICommandSource source && PlanForms.ButtonValue(pressed.Token, source.CommandParameter) == pressed.Value));
 
     /// <summary>Checks a lookup against the fields the page's write found for the same post, failing on any difference.</summary>
     public static void Verify(FormFields found, FormFields written, PostedForm posted)
     {
-        var problems = Named(found, written).Concat(Ordered(found, written)).Concat(LeftOut(written, posted.Values)).ToList();
+        var problems = Named(found, written).Concat(Ordered(found, written)).Concat(LeftOut(written, posted.Values)).Concat(Shaped(found, written)).ToList();
         if (problems.Count > 0)
         {
             throw new InvalidOperationException("The field lookup differs from the page's write: " + string.Join("; ", problems));
@@ -77,6 +87,29 @@ internal static class FieldLookup
             {
                 yield return $"{token} names {Describe(found[index])}, the write {(match < 0 ? "nothing" : Describe(written[match]))}";
             }
+            else if (written.Listed(match) != found.Listed(index))
+            {
+                yield return $"{token} ({Describe(found[index])}) is {(found.Listed(index) ? string.Empty : "not ")}in a list, in the write {(written.Listed(match) ? string.Empty : "not ")}";
+            }
+        }
+    }
+
+    /// <summary>The differences in the page's lists: their mark, and the fields the write numbers in them that the lookup does not hold.</summary>
+    private static IEnumerable<string> Shaped(FormFields found, FormFields written)
+    {
+        if (found.ShapeOf(ViewTarget.Page) is not { } mark)
+        {
+            yield break;
+        }
+
+        if (mark != written.ShapeOf(ViewTarget.Page))
+        {
+            yield return $"the lists' mark is {mark}, the write's {written.ShapeOf(ViewTarget.Page) ?? "none"}";
+        }
+
+        foreach (var index in Enumerable.Range(0, written.Count).Where(index => written.Listed(index) && written.Target(index) == ViewTarget.Page && !found.Contains(written[index])))
+        {
+            yield return $"{written.Token(index)} ({Describe(written[index])}) is in the write's lists, not in the lookup's";
         }
     }
 
@@ -119,11 +152,11 @@ internal static class FieldLookup
         return (fields, button);
     }
 
-    private static int? Structural(string token) =>
+    internal static int? Structural(string token) =>
         int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id >= ListItemPosts.Structural ? id : null;
 
     /// <summary>Whether binding no value into the control (a field the post leaves out) leaves it as it is.</summary>
-    private static bool Keeps(Control control)
+    internal static bool Keeps(Control control)
     {
         if (BrowserModals.Property(control) is { } open)
         {

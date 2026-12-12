@@ -5,6 +5,8 @@ using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
+using Aioros.Targets.Ssr.Pages;
 using Avalonia.Controls;
 
 namespace Aioros.Avalonia.Tests.Controls;
@@ -79,6 +81,71 @@ public sealed partial class FieldLookupTests(EngineFixture fixture)
         Assert.Contains("names TextBox#name, the write nothing", failure.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-514")]
+    public async Task ALookupCheckedAgainstThePagesWriteFailsOnAListTheWriteNumbersOtherwiseAsync()
+    {
+        var model = new PickTable();
+
+        var failure = await fixture.Host.InvokeAsync(() => WithPage(Table(Cell), model, (window, root) =>
+        {
+            var (_, written) = HtmlCompiler.CompileWithFields(window, root, [model], planning: false);
+            var wrong = new FormFields();
+            wrong.EnterList();
+            wrong.ListItem(null);
+            wrong.Add(written[1]);
+            wrong.Shape();
+            return Assert.Throws<InvalidOperationException>(() => FieldLookup.Verify(wrong, written, new PostedForm(ImmutableDictionary<string, string>.Empty, [])));
+        }), TestContext.Current.CancellationToken);
+
+        Assert.Contains("is in a list, in the write not", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("the lists' mark is", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("is in the write's lists, not in the lookup's", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-515")]
+    public async Task APostToATableIsBoundWithoutWritingThePageAsync()
+    {
+        var html = await fixture.HtmlAsync(Table(Cell, after: Grid + Names), new PickTable());
+        var fields = Field().Matches(html).Select(static match => match.Groups[1].Value).ToList();
+        var form = PostedForms.Of(html).SetItem(fields[2], "on").SetItem(PlanForms.ChangeField, fields[2][1..]);
+        var model = new PickTable();
+
+        var found = await LookUpPageAsync(Table(Cell, after: Grid + Names), new PickTable(), form);
+        await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Table(Cell, after: Grid + Names), nameof(PickTable)), [model], form, [], "light", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["TextBox", "CheckBox", "CheckBox", "CheckBox", "CheckBox"], found);
+        Assert.Equal([true, false, false], model.Rows.Select(static row => row.IsPicked));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-516")]
+    public async Task ATableTheLookupCannotNumberAsTheWriteDoesIsLeftToTheWriteAsync()
+    {
+        const string Before = """<ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="m:PickRow"><CheckBox IsChecked="{Binding IsPicked}" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>""";
+        string[] bodies =
+        [
+            Table("""<StackPanel><CheckBox IsChecked="{Binding IsPicked}" /><Button Content="Drop" Command="{Binding DropCommand}" /></StackPanel>"""),
+            Table("""<StackPanel><CheckBox IsChecked="{Binding IsPicked}" /><TextBox Text="{Binding Name, Mode=OneWay}" IsVisible="{Binding IsPicked}" /></StackPanel>"""),
+            Table(Cell, Before),
+            Table(Cell, after: """<DataGrid ItemsSource="{Binding Rows}"><DataGrid.Columns><DataGridCheckBoxColumn Header="Picked" Binding="{Binding IsPicked}" x:DataType="m:PickRow" /></DataGrid.Columns></DataGrid>"""),
+        ];
+        var shown = await fixture.HtmlAsync(Table(Cell), new PickTable());
+        var grown = new PickTable();
+        grown.Rows.Add(new PickRow("Barbara"));
+
+        var stale = await LookUpPageAsync(Table(Cell), grown, PostedForms.Of(shown));
+        var refused = new List<List<string>?>();
+        foreach (var body in bodies)
+        {
+            refused.Add(await LookUpPageAsync(body, new PickTable(), PostedForms.Of(await fixture.HtmlAsync(body, new PickTable()))));
+        }
+
+        Assert.Null(stale);
+        Assert.All(refused, Assert.Null);
+    }
+
     private async Task<(string Name, string Agreed, string Save)> NamesAsync(LookupForm model)
     {
         var html = await fixture.HtmlAsync(Body, model);
@@ -108,6 +175,57 @@ public sealed partial class FieldLookupTests(EngineFixture fixture)
             PageWindows.Settle(window);
             Realization.Realize(window);
             return body(window, root);
+        }
+        finally
+        {
+            PageWindows.Unmount(window, root);
+        }
+    }
+
+    private const string Cell = """<CheckBox IsChecked="{Binding IsPicked}" />""";
+
+    private const string Names = """<ListBox ItemsSource="{Binding Rows}"><ListBox.ItemTemplate><DataTemplate x:DataType="m:PickRow"><StackPanel><TextBlock Text="{Binding Name}" /></StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox>""";
+
+    private const string Grid = """<DataGrid ItemsSource="{Binding Rows}" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" x:DataType="m:PickRow" /><DataGridTemplateColumn Header="Shown"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="m:PickRow"><TextBlock Text="{Binding Name}" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>""";
+
+    private static string Table(string cell, string before = "", string after = "") => $$"""
+        <StackPanel>
+          {{before}}
+          <TextBox Text="{Binding Note}" />
+          <TableView ItemsSource="{Binding Rows}">
+            <TableView.Columns>
+              <TableViewColumn Width="48">
+                <TableViewColumn.Header><CheckBox IsChecked="{Binding AllPicked}" /></TableViewColumn.Header>
+                <TableViewColumn.CellTemplate><DataTemplate x:DataType="m:PickRow">{{cell}}</DataTemplate></TableViewColumn.CellTemplate>
+              </TableViewColumn>
+              <TableViewColumn Header="Name" Binding="{Binding Name}" x:DataType="m:PickRow" />
+            </TableView.Columns>
+          </TableView>
+          {{after}}
+        </StackPanel>
+        """;
+
+    private async Task<List<string>?> LookUpPageAsync(string body, object model, ImmutableDictionary<string, string> form) =>
+        await fixture.Host.InvokeAsync(() => WithPage(body, model, (window, root) =>
+        {
+            var posted = new PostedForm(form, []);
+            if (FieldLookup.Of(window, posted) is not { } found)
+            {
+                return null;
+            }
+
+            FieldLookup.Verify(found, HtmlCompiler.CompileWithFields(window, root, [model], planning: false).Fields, posted);
+            return found.Select(static control => control.GetType().Name).ToList();
+        }), TestContext.Current.CancellationToken);
+
+    private T WithPage<T>(string body, object model, Func<Window, Control, T> run)
+    {
+        var (window, root) = PageWindows.Mount(() => PageComposer.Compose([() => fixture.Sources.Parse(ControlHarness.Xaml(body, model.GetType().Name))], [model]), "light");
+        try
+        {
+            PageWindows.Settle(window);
+            Realization.Realize(window);
+            return run(window, root);
         }
         finally
         {

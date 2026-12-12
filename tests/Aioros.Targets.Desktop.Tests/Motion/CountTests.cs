@@ -1,10 +1,12 @@
-using System.Text.RegularExpressions;
+using System.Globalization;
 using Aioros.Avalonia.Hosting;
 using Aioros.Targets.Desktop.Tests.Navigation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aioros.Targets.Desktop.Tests.Motion;
 
@@ -25,29 +27,44 @@ public sealed class CountTests(DesktopFixture fixture)
         var page = DesktopFixture.Page("/counts", Source, _ => new Reloaded());
         var sources = new XamlSources(typeof(DesktopFixture).Assembly);
         sources.Override(Source, Xaml);
+        var time = new FakeTimeProvider();
+        await using var services = new ServiceCollection().AddSingleton<TimeProvider>(time).BuildServiceProvider();
 
         var result = await fixture.OnUiAsync(async () =>
         {
-            var (window, navigator) = DesktopFixture.Open(pages: [page], sources: sources);
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: [page], sources: sources);
             await navigator.NavigateAsync("/counts");
             DesktopFixture.Settle(window);
             var text = window.GetVisualDescendants().OfType<TextBlock>().First(control => control.Name == "Figure");
-            var seen = new List<string>();
-            for (var frame = 0; frame < 2000 && text.Text != "85,620" | seen.Count == 0; frame++)
+            var still = new List<string>();
+            for (var frame = 0; frame < 5; frame++)
             {
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                seen.Add(text.Text ?? string.Empty);
+                still.Add(Draw(text));
+            }
+
+            var moving = new List<string>();
+            for (var frame = 0; frame < 100 && text.Text != "85,620"; frame++)
+            {
+                time.Advance(TimeSpan.FromMilliseconds(16));
+                moving.Add(Draw(text));
             }
 
             window.Close();
-            return (seen, final: text.Text);
+            return (still, moving, final: text.Text);
         });
 
-        var steps = result.seen.Where(value => value != "85,620").ToList();
-        Assert.NotEmpty(steps);
+        Assert.All(result.still, value => Assert.Equal("0", value));
+        Assert.Equal(13, result.moving.Count);
+        var steps = result.moving.SkipLast(1).ToList();
         Assert.All(steps, value => Assert.Matches(@"^\d{1,3}(,\d{3})?$", value));
-        Assert.All(steps, value => Assert.True(int.Parse(value.Replace(",", string.Empty, StringComparison.Ordinal), System.Globalization.CultureInfo.InvariantCulture) < 85_620, value));
+        Assert.All(steps, value => Assert.True(int.Parse(value.Replace(",", string.Empty, StringComparison.Ordinal), CultureInfo.InvariantCulture) < 85_620, value));
         Assert.Equal("85,620", result.final);
+    }
+
+    private static string Draw(TextBlock text)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        return text.Text ?? string.Empty;
     }
 }

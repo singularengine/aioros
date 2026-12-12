@@ -2,74 +2,57 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Aioros.Markup;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
-using Avalonia.Styling;
 
 namespace Aioros.Targets.Desktop.Motion;
 
 /// <summary>
 /// Counts a text marked <c>a:Web.CountUp</c> up to its number, once, the first time its page lays it out, as the web
-/// counts it (DESKTOP-102): an Avalonia animation from zero to the value, easing out, each step written in the text's own
-/// format, ending on exactly its text.
+/// counts it (DESKTOP-102): every frame of the app's <see cref="TimeProvider"/> the text shows the value from zero,
+/// easing out, at the time passed since the count started, each step written in the text's own format, ending on exactly
+/// its text.
 /// </summary>
 internal sealed partial class Counts
 {
-    private static readonly AttachedProperty<double> ValueProperty = AvaloniaProperty.RegisterAttached<Counts, TextBlock, double>("Value");
+    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(16);
 
     private static readonly AttachedProperty<bool> StartedProperty = AvaloniaProperty.RegisterAttached<Counts, TextBlock, bool>("Started");
 
-    private static readonly AttachedProperty<Figure?> FigureProperty = AvaloniaProperty.RegisterAttached<Counts, TextBlock, Figure?>("Figure");
-
-    static Counts() => ValueProperty.Changed.AddClassHandler<TextBlock>(static (text, change) =>
-    {
-        if (text.GetValue(FigureProperty) is { } figure)
-        {
-            text.SetCurrentValue(TextBlock.TextProperty, figure.Format(change.GetNewValue<double>()));
-        }
-    });
+    private static readonly ExponentialEaseOut Easing = new();
 
     private Counts()
     {
     }
 
-    public static void Attach(Window window) =>
+    public static void Attach(Window window, TimeProvider time) =>
         window.LayoutUpdated += (_, _) =>
         {
             foreach (var text in window.GetLogicalDescendants().OfType<TextBlock>().Where(text => Web.GetCountUp(text) > 0 && !text.GetValue(StartedProperty) && text.Bounds.Width > 0))
             {
-                Start(text);
+                Start(text, time);
             }
         };
 
-    private static void Start(TextBlock text)
+    private static void Start(TextBlock text, TimeProvider time)
     {
         text.SetValue(StartedProperty, true);
-        if (Figure.Parse(text.Text) is not { } figure)
+        if (Figure.Parse(text.Text) is { } figure)
         {
-            return;
+            _ = CountAsync(text, figure, TimeSpan.FromSeconds(Web.GetCountUp(text)), time);
         }
-
-        text.SetValue(FigureProperty, figure);
-        var count = new Animation
-        {
-            Duration = TimeSpan.FromSeconds(Web.GetCountUp(text)),
-            Easing = new ExponentialEaseOut(),
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ValueProperty, 0d) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ValueProperty, figure.Value) } },
-            },
-        };
-        _ = CountAsync(text, count, figure);
     }
 
-    private static async Task CountAsync(TextBlock text, Animation count, Figure figure)
+    private static async Task CountAsync(TextBlock text, Figure figure, TimeSpan duration, TimeProvider time)
     {
-        await count.RunAsync(text);
-        text.SetValue(FigureProperty, null);
+        var started = time.GetTimestamp();
+        for (var progress = 0d; progress < 1; progress = time.GetElapsedTime(started) / duration)
+        {
+            text.SetCurrentValue(TextBlock.TextProperty, figure.Format(figure.Value * Easing.Ease(progress)));
+            await Task.Delay(Frame, time);
+        }
+
         text.SetCurrentValue(TextBlock.TextProperty, figure.Text);
     }
 

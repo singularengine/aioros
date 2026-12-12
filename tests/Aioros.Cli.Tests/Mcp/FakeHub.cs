@@ -63,7 +63,13 @@ internal sealed class FakeHub : IAsyncDisposable
             }
 
             http.Request.EnableBuffering();
-            if (await JsonNode.ParseAsync(http.Request.Body, cancellationToken: http.RequestAborted) is JsonObject message && message["method"]?.GetValue<string>() == "tools/call")
+            var message = await JsonNode.ParseAsync(http.Request.Body, cancellationToken: http.RequestAborted) as JsonObject;
+            if (message?["method"]?.GetValue<string>() is { } method)
+            {
+                state.Requests.Enqueue((method, http.Request.Headers["MCP-Protocol-Version"].ToString(), message["params"]?["protocolVersion"]?.GetValue<string>()));
+            }
+
+            if (message is not null && message["method"]?.GetValue<string>() == "tools/call")
             {
                 state.Record(message["params"]!["name"]!.GetValue<string>(), bearer["Bearer ".Length..], message["params"]!["arguments"] as JsonObject);
             }
@@ -88,6 +94,9 @@ internal sealed class FakeHub : IAsyncDisposable
         private int _opened;
 
         public ConcurrentQueue<(string Tool, string Bearer, JsonObject? Arguments)> Calls { get; } = new();
+
+        /// <summary>Each request's method, with the <c>MCP-Protocol-Version</c> header it came with and the version in its body.</summary>
+        public ConcurrentQueue<(string Method, string Header, string? Version)> Requests { get; } = new();
 
         /// <summary>When set, every later <c>session_open</c> is refused <c>session-limit</c>.</summary>
         public bool RefuseNew { get; set; }

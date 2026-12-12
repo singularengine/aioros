@@ -240,6 +240,16 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 *Precedent: MCP 2025-11-25 tools declare their arguments in an input schema, and JSON Schema allows properties it does not name unless `additionalProperties` is false, which the hub's tools do not set; LSP's `initialize` likewise carries optional client fields a server ignores when it does not know them.*
 
+### MCP-49: A handshake the agent starts again after a probe is relayed with its own version
+
+- **Given** a bridged session, and an agent that sends `server/discover` declaring protocol version `2026-07-28` in its request metadata, which the hub answers
+- **When** the agent then starts the handshake again with `initialize` declaring `protocolVersion: "2025-11-25"`, as an agent does when its probe timed out before the answer came back, and then lists the tools
+- **Then**
+  - the `initialize` reaches the hub with `MCP-Protocol-Version: 2025-11-25`, the version in its own body, and the hub answers it: the agent gets the hub's `initialize` result, not an error;
+  - every later request carries the version that `initialize` negotiated, and the tools are listed.
+
+*Precedent: MCP 2025-11-25, basic/transports, "Protocol Version Header": the client sends the negotiated version "on all subsequent requests", so a header never contradicts the request it rides on, and the C# SDK's server refuses one that does with `400` (ModelContextProtocol.AspNetCore 2.4.1). mcp-proxy likewise relays each request with headers of its own, not with state learned from earlier answers.*
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`

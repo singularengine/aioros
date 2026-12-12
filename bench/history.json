@@ -202,6 +202,33 @@
     "verdict": "passes, load 3–16",
     "note": "/issues reaches a lower peak on .NET 11 (−23%; the same tree on net10.0 +1.8%, geomean −0.1%), with much lower latency below its peak (p50/p99 1.0/7.4 ms against 120/185 ms at 90% of each version's maximum); to be investigated."
    }
+  },
+  {
+   "version": "0.1.0-preview.14",
+   "date": "2026-12-12",
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 11.8,
+    "clientP95Ms": 143.8,
+    "errors": 0,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 362
+    },
+    "planPercent": 98.6,
+    "meanMs": 10.6,
+    "p95Ms": 129.0,
+    "meanEngineMs": 100.7,
+    "engine": 10,
+    "measured": "2026-12-12",
+    "commit": "8da5b44"
+   },
+   "regression": {
+    "geomean": 0.014,
+    "base": "0.1.0-preview.13",
+    "source": "bench/regression.sh v0.1.0-preview.13, 2026-12-12, on 8da5b44, host load 5 rising to 18",
+    "verdict": "passes, load 5–18"
+   }
   }
  ]
 }

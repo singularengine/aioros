@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Aioros.Routing.Files;
@@ -7,7 +8,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Pages;
 
-internal sealed class RegistryEmitter(INamedTypeSymbol? application, string directory, DataShapes shapes, string? viewError = null, bool switched = false, Compilation? compilation = null)
+internal sealed class RegistryEmitter(INamedTypeSymbol? application, string directory, DataShapes shapes, string? viewError = null, bool switched = false, Compilation? compilation = null, ReferencedProjects? referenced = null, System.Threading.CancellationToken cancellationToken = default)
 {
     private const string Supported = "global::Aioros.Pages.PageEngines.AvaloniaIsSupported";
 
@@ -49,7 +50,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         """;
 
     private readonly AvaloniaModels? _avalonia = compilation is null ? null : new AvaloniaModels(compilation);
-    private readonly AnywhereCommands? _anywhere = compilation is null ? null : new AnywhereCommands(compilation);
+    private readonly AnywhereCommands? _anywhere = compilation is null ? null : new AnywhereCommands(compilation, referenced, cancellationToken);
     private readonly StringBuilder _pages = new();
     private string _notFound = "null";
     private string _error = "null";

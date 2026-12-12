@@ -374,6 +374,76 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** those whose commands touch no Avalonia (GENERATOR-120's rules) are listed in `AnywhereCommands` with the depth of the outer scope the plan reads them, `^1.Clear` and `^2.MoveCommand`; one whose command touches Avalonia, one naming another element in brackets (`$parent[StackPanel]`) and one casting to another type are not listed.
 
+### GENERATOR-420: Commands of a referenced project's models are read from its sources
+
+- **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources and compiler arguments the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource` and `AiorosReferencedProject`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`
+- **When** the page registry is generated
+- **Then** the page lists those commands in `AnywhereCommands` as it lists the app's own (`SaveCommand`, `^1.OpenCommand`), so their posts are the plan's: the generator reads the project's code, bound in a compilation of its own with the compiler arguments the build passes for the project (GENERATOR-423), instead of judging the project's assembly as a whole because it references Avalonia.
+
+*Precedent: `dotnet watch` maps a referenced project's files through the project graph (the "control from a referenced library" decision in the architecture); Visual Studio's design-time build reads a project's compiler arguments from `CoreCompile` with `SkipCompilerExecution` and `ProvideCommandLineArgs`, and Roslyn's `DocumentationCommentId` carries a symbol from one compilation to another.*
+
+### GENERATOR-421: Commands of a referenced project that may touch Avalonia are not listed
+
+- **Given** a referenced project's view model whose sources reach the generator, with a `[RelayCommand]` that creates an Avalonia object and one that calls the project's service whose implementation posts to Avalonia's dispatcher; the same project's harmless commands when its sources do not reach the generator (a package, or a build that leaves them out); and its harmless commands when its declarations do not bind in the generator's compilation of the project (a type the generator cannot find), with an error other than a member another generator writes (GENERATOR-424)
+- **When** the page registry is generated
+- **Then** none of those commands is listed in `AnywhereCommands`: a project whose code the generator cannot read as its compiler did is judged as a whole again (GENERATOR-121), so the engine runs its commands.
+
+### GENERATOR-422: A command that sets a property runs the property's setter
+
+- **Given** commands that set a property whose setter the app writes and creates an Avalonia object, an `[ObservableProperty]` partial property whose `OnTitleChanged` partial method creates one, an `[ObservableProperty]` field (`_title`, its property generated as `Title`) whose `OnTitleChanging` creates one, and an `[ObservableProperty]` partial property whose hooks only set the model's own state
+- **When** the page registry is generated
+- **Then** only the last command is listed: setting a property runs its setter, and the setter CommunityToolkit generates calls the `On<Name>Changing` and `On<Name>Changed` methods the app implements, which the generator reads as part of the command.
+
+### GENERATOR-423: A referenced project's sources bind as its compiler bound them
+
+- **Given** a referenced project whose compiler arguments define a symbol of its own (`NATIVE`), with a `[RelayCommand]` whose dispatcher post sits under `#if NATIVE` and one whose `SolidColorBrush` sits under `#if WEB`, which the project does not define; an app type `App.Window` in a namespace that encloses the project's, while the project's command creates `new Window()` under `using Avalonia.Controls`; and an app view model whose command creates `new Window()` under `using Avalonia.Controls` while the project's global usings alias `Window` to a type of its own
+- **When** the page registry is generated
+- **Then** only the `#if WEB` command is listed: the project's sources are parsed with its own preprocessor symbols and language version and bound with its own global usings, against the references its arguments name, in a compilation apart from the app's, so neither the app's names nor the project's global usings rebind the other's code.
+
+*Precedent: Roslyn's `CSharpCommandLineParser`, which turns a project's `CoreCompile` arguments into its parse and compilation options.*
+
+### GENERATOR-424: Code that does not bind is not followed
+
+- **Given** commands of a referenced project's view model that run another generated command whose method creates an Avalonia object (`TintCommand.Execute(null)`), that set an `[ObservableProperty]` field's generated property through `this.` or through another model (`other.Caption`) whose `OnCaptionChanged` creates one, that call a member another generator writes, and whose `CanExecute` method creates one; an app view model's command that calls a member no code declares; a command that runs a harmless generated command (`SaveCommand.Execute(null)`); and an app view model's command that reads a route from the `Routes` class Aioros generates
+- **When** the page registry is generated
+- **Then** only the last two commands are listed: code that does not bind touches unless it is a member Aioros's own generators write (`Routes`, `AiorosSources`) or a member CommunityToolkit generates, which the generator follows from its declaration (a `<Name>Command` runs its `[RelayCommand]` method and its `CanExecute` member, an `[ObservableProperty]` field's property runs its setter's change methods), in the app's code as in a referenced project's.
+
+### GENERATOR-425: A referenced project's access the app cannot see is followed or refused
+
+- **Given** a referenced project that reaches Avalonia only through another assembly it references, which grants it `InternalsVisibleTo`, with a command that calls that assembly's internal dispatcher helper, a command that only sets the model's own state, and a command that calls the same assembly through an `extern alias`
+- **When** the page registry is generated
+- **Then** only the command that sets the model's own state is listed: an assembly that references Avalonia through another reference is judged as one that references it, so the project is read from its sources; its compilation keeps its assembly name, so the internal call binds and is judged by the assembly it calls; and code under an alias the generator does not apply does not bind, so it is not followed.
+
+### GENERATOR-426: A model's change notification is part of the command
+
+- **Given** a referenced project's base view model whose `OnPropertyChanged(PropertyChangedEventArgs)` override posts to Avalonia's dispatcher, with a derived model whose command sets an `[ObservableProperty]` partial property and one that calls `OnPropertyChanged` itself; a model whose command sets a property marked `[NotifyPropertyChangedRecipients]`; a model that subscribes to a collection's `CollectionChanged` with a handler that only counts (`Count++`); and a model of the same shape whose base overrides nothing
+- **When** the page registry is generated
+- **Then** only the commands of the counting model and of the last model are listed: raising a change runs the overrides of `OnPropertyChanged` and `OnPropertyChanging` in the model's chain and in the types derived from it, a call to a virtual member on the model itself runs its overrides, a change broadcast to recipients runs code the generator does not follow, and a change observed by the model's own handlers runs those handlers, judged as the command's own code (GENERATOR-428).
+
+### GENERATOR-427: Reading a property CommunityToolkit generates reads its field
+
+- **Given** an app view model with `[ObservableProperty]` fields whose properties the generator cannot see (CommunityToolkit writes them), one of them marked `[NotifyDataErrorInfo]` with a validation attribute of the app whose `IsValid` posts to Avalonia's dispatcher, one holding Avalonia's `Dispatcher`, and one whose property has the name of a type the app declares (`Status`), with a `[RelayCommand]` that reads them (`new Profile(Name.Trim() + Options.First(option => option == Status), this.Name.Length + Saved.Length)`) and sets an unmarked one, one that sets the `[NotifyDataErrorInfo]` property, one that calls `Ui.Post`, and one that calls a method no code the generator sees declares (`Saved.Missing()`)
+- **When** the page registry is generated
+- **Then** only the first command is listed: a read of a generated property runs its getter, which returns the field, so an expression that does not bind only because of such reads, a name the generator binds to a type included (the model's member hides the type where the property exists), is bound again with the fields in their place and the member it reaches (`string.Trim`, `Dispatcher.Post`, the record's constructor) is judged as bound code is; only an assignment, an increment, a deconstruction or a reference runs the setter (GENERATOR-422, GENERATOR-426, GENERATOR-429), and an expression that still does not bind is not followed (GENERATOR-424).
+
+*Precedent: CommunityToolkit.Mvvm's generated getter for an `[ObservableProperty]` field (`get => _name;`); Roslyn's `SemanticModel.GetSpeculativeSymbolInfo`, which the IDE's refactorings use to bind an edited expression at its position without changing the compilation.*
+
+### GENERATOR-428: A model's own change handlers are part of its commands
+
+- **Given** referenced project view models, each with a `[RelayCommand]` that sets an `[ObservableProperty]` partial property, that subscribe in their constructors to their own `PropertyChanged` or to an item's: one with a lambda that posts to Avalonia's dispatcher, one with a method group whose method creates an Avalonia object, one with a local function that posts to the dispatcher, one with a handler held in a field, and two whose handlers, a method group and a local function, only raise the model's own changes (`OnPropertyChanged(nameof(Picked))`)
+- **When** the page registry is generated
+- **Then** only the commands of the last two models are listed: a handler subscribed to a change event (`PropertyChanged`, `PropertyChanging`, `CollectionChanged`, `ErrorsChanged`) in the model's chain runs on any change, so its body, a lambda's, a method's or a local function's, is judged as the command's own code, and a handler that cannot be resolved to one (a delegate held in a field) or that touches Avalonia sends the model's commands to the engine.
+
+*Precedent: Roslyn's `IEventAssignmentOperation`, whose `HandlerValue` is the delegate creation of a lambda, a method group or a local function.*
+
+### GENERATOR-429: A validated change runs its validation attributes
+
+- **Given** a referenced project's `ObservableValidator` models whose commands set `[NotifyDataErrorInfo]` partial properties: one marked `[Required]` and `[Range(0, 100)]`, one with a custom `ValidationAttribute` of the project whose `IsValid` only compares, one with `[CustomValidation]` naming a static method of the project that only compares, one with a custom attribute whose `IsValid` posts to Avalonia's dispatcher, one with `[CustomValidation]` naming a method that creates an Avalonia object, one with `[CustomValidation]` naming a method no type declares, one whose model is marked `[NotifyDataErrorInfo]` as a whole and whose property carries the posting attribute, and a command that calls `ValidateAllProperties()` on a model whose unmarked property carries the posting attribute
+- **When** the page registry is generated
+- **Then** only the first three commands are listed: a validated set runs every `ValidationAttribute` on the property, so each is judged: an attribute of an assembly that references no Avalonia (`System.ComponentModel.DataAnnotations`) runs nothing of it, a custom attribute in the code runs its constructor, the setters of its named arguments and its overrides of `ValidationAttribute`'s members, which are followed as the command's own code, and `[CustomValidation]` runs the static methods it names, which must exist and are followed the same way; `ValidateAllProperties`, `ValidateProperty`, `TrySetProperty` and a validating `SetProperty` run the attributes of every property of the model.
+
+*Precedent: CommunityToolkit.Mvvm's generated setter for a `[NotifyDataErrorInfo]` property (`ValidateProperty(value)`), and `System.ComponentModel.DataAnnotations.Validator.TryValidateProperty`, which runs each `ValidationAttribute.IsValid` of the property, `CustomValidationAttribute` calling its named static method.*
+
 ## Aioros navigation registration
 
 ### GENERATOR-35: Registered interfaces navigate through the navigator

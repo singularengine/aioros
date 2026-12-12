@@ -284,7 +284,8 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
     /// <summary>
     /// Whether a call another assembly's virtual member dispatches touches nothing of Avalonia: on the model itself
     /// (<c>this</c>, <c>base</c> or no receiver), it runs the app's or a referenced project's override in its type chain;
-    /// a call that raises a change (<c>OnPropertyChanged</c>, <c>SetProperty</c>) runs what the model's change runs (<see cref="Notifies"/>).
+    /// a call that raises a change (<c>OnPropertyChanged</c>, <c>SetProperty</c>) runs what the model's change runs (<see cref="Notifies"/>),
+    /// and one that validates the model runs its validation attributes (<see cref="Validates"/>).
     /// </summary>
     private bool Dispatches(IInvocationOperation invocation)
     {
@@ -295,7 +296,7 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
         }
 
         var receiver = invocation.Instance?.Type ?? method.ContainingType;
-        return (!Overridable(method) || Running(method, receiver).All(Calls)) && (!Raises(method) || Notifies(Code(receiver)));
+        return (!Overridable(method) || Running(method, receiver).All(Calls)) && (!Raises(method) || Notifies(Code(receiver))) && Validates(invocation, Code(receiver));
     }
 
     /// <summary>Whether what a property reference runs touches nothing of Avalonia: its setter where it is assigned, its getter where it is read, both where it is changed in place.</summary>

@@ -22,7 +22,7 @@ internal sealed partial class AnywhereCommands
 
     private const string ObservableProperty = "CommunityToolkit.Mvvm.ComponentModel.ObservablePropertyAttribute";
 
-    private static readonly string[] Broadcasting = ["CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedRecipientsAttribute", "CommunityToolkit.Mvvm.ComponentModel.NotifyDataErrorInfoAttribute"];
+    private const string Recipients = "CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedRecipientsAttribute";
 
     private static readonly string[] Notifications = ["OnPropertyChanged", "OnPropertyChanging"];
 
@@ -46,7 +46,7 @@ internal sealed partial class AnywhereCommands
         }
 
         return Members(type).OfType<IFieldSymbol>().FirstOrDefault(field => Generates(field) == name && Has(field, ObservableProperty)) is { } observed
-            ? !assigned || (Hooks(observed.ContainingType, name) && !Broadcasts(observed) && Notifies(type))
+            ? !assigned || (Hooks(observed.ContainingType, name) && !Broadcasts(observed) && Validated(observed) && Notifies(type))
             : null;
     }
 
@@ -74,10 +74,10 @@ internal sealed partial class AnywhereCommands
         return name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name.Substring(1);
     }
 
-    /// <summary>Whether the setter another generator writes for a partial property runs nothing of Avalonia: its change methods (<see cref="Hooks"/>) and the type's change notification (<see cref="Notifies"/>).</summary>
+    /// <summary>Whether the setter another generator writes for a partial property runs nothing of Avalonia: its change methods (<see cref="Hooks"/>), its validation (<see cref="Validated"/>) and the type's change notification (<see cref="Notifies"/>).</summary>
     private bool Changes(IMethodSymbol accessor) =>
         accessor.MethodKind != MethodKind.PropertySet || accessor.AssociatedSymbol is not IPropertySymbol { IsPartialDefinition: true } property
-        || (Hooks(property.ContainingType, property.Name) && !Broadcasts(property) && Notifies(property.ContainingType));
+        || (Hooks(property.ContainingType, property.Name) && !Broadcasts(property) && Validated(property) && Notifies(property.ContainingType));
 
     /// <summary>
     /// Whether the change methods the setter CommunityToolkit generates calls, <c>On&lt;Name&gt;Changing</c> and
@@ -90,8 +90,8 @@ internal sealed partial class AnywhereCommands
             .Where(method => method.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax(cancellationToken) is MethodDeclarationSyntax { Body: not null } or MethodDeclarationSyntax { ExpressionBody: not null }))
             .All(Calls);
 
-    /// <summary>Whether a property's change is broadcast beyond the model (<c>[NotifyPropertyChangedRecipients]</c>) or validated (<c>[NotifyDataErrorInfo]</c>), which runs code the generator does not read.</summary>
-    private static bool Broadcasts(ISymbol member) => Broadcasting.Any(attribute => Has(member, attribute));
+    /// <summary>Whether a property's change is broadcast beyond the model (<c>[NotifyPropertyChangedRecipients]</c>), to recipients whose code the generator does not read.</summary>
+    private static bool Broadcasts(ISymbol member) => Has(member, Recipients);
 
     /// <summary>
     /// Whether raising a change on a model touches nothing of Avalonia: no type of its chain broadcasts its changes, and
@@ -115,11 +115,30 @@ internal sealed partial class AnywhereCommands
         method.ContainingNamespace?.ToDisplayString().StartsWith(Toolkit, StringComparison.Ordinal) == true
         && (method.Name.StartsWith("OnPropertyChang", StringComparison.Ordinal) || method.Name.StartsWith("SetProperty", StringComparison.Ordinal));
 
-    /// <summary>Whether no type of a model's chain subscribes, in its code, to a change event (<c>PropertyChanged</c>, <c>CollectionChanged</c>): its handlers run on any change, so the model's commands are not listed.</summary>
+    /// <summary>
+    /// Whether the handlers the code of a model's chain subscribes to a change event (<c>PropertyChanged</c>,
+    /// <c>CollectionChanged</c>), which run on any change, touch nothing of Avalonia: each is a lambda, a method group or
+    /// a local function whose body is judged as the command's own code; a handler that is none of them is not followed.
+    /// </summary>
     private bool Quiet(INamedTypeSymbol type) =>
-        Once(_quiet, type.OriginalDefinition, () => !Chain(type).Where(InApp).SelectMany(current => current.DeclaringSyntaxReferences)
+        Once(_quiet, type.OriginalDefinition, () => Chain(type).Where(InApp).SelectMany(current => current.DeclaringSyntaxReferences)
             .SelectMany(reference => reference.GetSyntax(cancellationToken).DescendantNodes().OfType<AssignmentExpressionSyntax>())
-            .Any(assignment => assignment.IsKind(SyntaxKind.AddAssignmentExpression) && Subscriptions.Contains(Name(assignment.Left), StringComparer.Ordinal)));
+            .Where(assignment => assignment.IsKind(SyntaxKind.AddAssignmentExpression) && Subscriptions.Contains(Name(assignment.Left), StringComparer.Ordinal))
+            .All(Handles));
+
+    private bool Handles(AssignmentExpressionSyntax subscription) =>
+        Readable(subscription.SyntaxTree)
+        && Model(subscription.SyntaxTree).GetOperation(subscription, cancellationToken) is IEventAssignmentOperation { Adds: true } assignment
+        && Handler(assignment.HandlerValue) is { } handler
+        && !Touches(handler);
+
+    private static IOperation? Handler(IOperation operation) => operation switch
+    {
+        IDelegateCreationOperation creation => Handler(creation.Target),
+        IConversionOperation conversion => Handler(conversion.Operand),
+        IAnonymousFunctionOperation or IMethodReferenceOperation => operation,
+        _ => null,
+    };
 
     private static string Name(ExpressionSyntax expression) => expression switch
     {

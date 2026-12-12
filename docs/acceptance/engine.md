@@ -1920,6 +1920,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled with the dialog open and the description set, or null, and rendered, also after the plans file, for other descriptions and for a null one
 - **Then** the plan is reusable and each render writes Avalonia's: the dialog is `aria-labelledby` its title and `aria-describedby` its description, whose text carries `id="dlg1-description"` though the header's presenters were rebuilt to trace other values (ENGINE-444), since a text a presenter builds is named by its presenter; a null description writes neither the description nor `aria-describedby`, which the plan writes while the description is set.
 
+### ENGINE-511: A dialog header under a data context of its own is planned in its scope
+
+- **Given** a library's dialog marked for the browser whose surface holds a panel with a data context of its own (`DataContext="{Binding Author}"`), and in it a library header (`Heading`, shaped as Aioros.Cosmo's `c:DialogHeader`) whose `Title` and `Description` are bound to that context's texts, as Aioros.Cosmo's Gallery's `dashboard-01` drawer does
+- **When** the page is compiled with the dialog open and the context set, or null, and rendered for another context
+- **Then** the plan is reusable: the dialog's labels do not read the header's bound texts while the plan is still in the dialog's scope, which failed the plan with `Heading.Description: the data context is not the current scope`, and the header's texts are slots of their own scope. With the context set when the page is compiled, each render, also after the plans file, writes Avalonia's. With it null, the header's texts are written for a later context, and the dialog's `aria-labelledby` and `aria-describedby` are left out, since the header held no text to name (ENGINE-489 plans them for a header in the dialog's own scope).
+
 ## Design reload
 
 ### ENGINE-447: A reload that does not load names its line and column

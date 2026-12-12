@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Text.Json.Nodes;
 using Aioros.Mcp;
 using Aioros.Mcp.Hub;
@@ -272,6 +273,62 @@ public sealed class HubTests
             hub.Calls.Where(static call => call.Tool == "session_open").Select(static call => Opened(call.Arguments)));
         Assert.Equal("hub: hi", echo.GetProperty("echo").GetString());
         Assert.Equal(("ada", "editor,billing"), Opened(plain.Calls.Single(static call => call.Tool == "session_open").Arguments));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-49")]
+    public async Task AHandshakeTheAgentStartsAgainAfterAProbeIsRelayedWithItsOwnVersionAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var toServer = new Pipe();
+        var toAgent = new Pipe();
+        var server = Task.Run(() => McpServe.RunAsync(new McpHost(app.App, "billing", null, hub.Handler, app.Tools()), toServer.Reader.AsStream(), toAgent.Writer.AsStream(), TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await using var agent = new AgentLine(toServer.Writer, toAgent.Reader);
+
+        var discover = await agent.AskAsync(1, "server/discover", new JsonObject { ["_meta"] = new JsonObject { ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28", ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject() } });
+        var initialize = await agent.AskAsync(2, "initialize", new JsonObject { ["protocolVersion"] = "2025-11-25", ["capabilities"] = new JsonObject(), ["clientInfo"] = new JsonObject { ["name"] = "agent", ["version"] = "1.0" } });
+        await agent.TellAsync("notifications/initialized");
+        var tools = await agent.AskAsync(3, "tools/list", []);
+        await toServer.Writer.CompleteAsync();
+        await server;
+
+        Assert.NotNull(discover["result"]);
+        Assert.Equal("2025-11-25", initialize["result"]?["protocolVersion"]?.GetValue<string>());
+        Assert.Contains(tools["result"]!["tools"]!.AsArray(), static tool => tool!["name"]!.GetValue<string>() == "hub_echo");
+        var handshake = hub.State.Requests.SkipWhile(static request => request.Method != "initialize").ToList();
+        Assert.Equal(("initialize", "2025-11-25", "2025-11-25"), handshake[0]);
+        Assert.Equal("2025-11-25", handshake.First(static request => request.Method == "tools/list").Header);
+    }
+
+    private sealed class AgentLine(PipeWriter toServer, PipeReader fromServer) : IAsyncDisposable
+    {
+        private readonly StreamWriter _writer = new(toServer.AsStream()) { AutoFlush = true };
+
+        private readonly StreamReader _reader = new(fromServer.AsStream());
+
+        public async Task<JsonObject> AskAsync(int id, string method, JsonObject parameters)
+        {
+            await _writer.WriteLineAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters }.ToJsonString());
+            while (await _reader.ReadLineAsync(TestContext.Current.CancellationToken) is { } line)
+            {
+                if (JsonNode.Parse(line) is JsonObject answer && answer["id"]?.GetValue<int>() == id)
+                {
+                    return answer;
+                }
+            }
+
+            throw new InvalidOperationException("The bridge ended before it answered " + method + ".");
+        }
+
+        public Task TellAsync(string method) => _writer.WriteLineAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method }.ToJsonString());
+
+        public async ValueTask DisposeAsync()
+        {
+            _reader.Dispose();
+            await _writer.DisposeAsync();
+        }
     }
 
     private static (string? User, string? Roles) Opened(JsonObject? arguments) =>

@@ -65,7 +65,8 @@ internal sealed class SessionLink(HubSession session, string name, HttpMessageHa
 
 /// <summary>
 /// Sends every request to the hub with the current session's token, and a request the hub refuses (<c>401</c>) once more
-/// with the session opened again in its place; a request refused again is answered as the hub answered it.
+/// with the session opened again in its place; a request refused again is answered as the hub answered it. An
+/// <c>initialize</c> goes with the protocol version its own body declares (<see cref="HandshakeVersion"/>).
 /// </summary>
 internal sealed class SessionAuthorization(SessionLink link, HttpMessageHandler inner) : HttpMessageHandler
 {
@@ -113,6 +114,8 @@ internal sealed class SessionAuthorization(SessionLink link, HttpMessageHandler 
             {
                 copy.Content.Headers.TryAddWithoutValidation(header, values);
             }
+
+            HandshakeVersion.Match(copy, body);
         }
 
         return copy;

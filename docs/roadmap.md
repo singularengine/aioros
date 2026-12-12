@@ -24,6 +24,7 @@ Where Aioros stands and where it is going. Aioros is in public preview: it works
 - [x] The `aioros` command line and `dotnet new aioros`
 - [x] Source generators and analyzers that report problems at build time
 - [x] Native AOT and ReadyToRun builds
+- [x] .NET 11 and .NET 10 from the same packages, and `dotnet new aioros --framework`
 - [x] A compatibility bench that compares each page with its native render
 - [x] Every answer that leaves the plan recorded with its reason, and a crawl run before each release that measures it, kept as a [version history](benchmarks.md#version-history)
 

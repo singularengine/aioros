@@ -9,4 +9,5 @@ public sealed record SourceProject(
     ImmutableArray<string> ProjectReferences,
     ImmutableArray<string> PackageReferences,
     ImmutableArray<string> FrameworkReferences,
+    ImmutableArray<string> TargetFrameworks,
     ImmutableArray<SyntaxTree> Files);

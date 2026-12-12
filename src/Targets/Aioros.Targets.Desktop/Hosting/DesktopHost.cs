@@ -89,11 +89,7 @@ public static class DesktopHost
         var sources = new XamlSources(app.Assembly, app.ProjectDirectory);
         var navigator = new DesktopNavigator(window, sources, app.Services, app.Pages, app.NotFound, app.Error);
         navigator.Failed += (_, exception) => Console.Error.WriteLine($"Navigation failed: {exception}");
-        navigator.Browser = async address =>
-        {
-            await Console.Error.WriteLineAsync($"Sign in through the browser: {address}");
-            _ = await window.Launcher.LaunchUriAsync(address);
-        };
+        navigator.Browser = address => BrowserSignIn.OpenAsync(window, address, app.Stopping);
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
             lifetime.MainWindow = window;

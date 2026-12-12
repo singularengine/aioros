@@ -53,7 +53,7 @@ internal sealed class McpHarness : IAsyncDisposable
     {
         var result = await Client.CallToolAsync(tool, arguments ?? [], cancellationToken: TestContext.Current.CancellationToken);
         var text = result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "{}";
-        return (result, JsonDocument.Parse(text).RootElement.Clone());
+        return (result, JsonElement.Parse(text));
     }
 
     /// <summary>Ends the agent's stream and waits for the server to finish.</summary>

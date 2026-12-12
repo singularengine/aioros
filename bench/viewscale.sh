@@ -32,7 +32,7 @@ CLIENT_CPUS=${CLIENT_CPUS:-12-31}
 PAGES="/v1 /v5 /v20"
 PORT=5241
 PUBLISH=$BENCH/ViewScale/bin/publish
-LOADGEN="taskset -c $CLIENT_CPUS dotnet $BENCH/LoadGen/bin/Release/net10.0/LoadGen.dll"
+LOADGEN="taskset -c $CLIENT_CPUS dotnet $BENCH/LoadGen/bin/Release/net11.0/LoadGen.dll"
 PG_NAME=aioros-viewscale-pg
 CONTAINER=${CONTAINER:-podman}
 if [[ $CONTAINER == docker ]]; then PIN=(); CPUSET=(--cpuset-cpus "$DB_CPUS"); else PIN=(taskset -c "$DB_CPUS"); CPUSET=(); fi

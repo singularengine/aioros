@@ -82,7 +82,7 @@ for list in "${@:-lumen blazor next go leptos loadgen realtime viewscale}"; do
         target lumen-aot "$ROOT/samples/Lumen/Lumen/bin/publish-aot/$STAMP" "$DOTNET_INPUTS $ROOT/samples/Lumen/Lumen" lumen_aot ;;
       viewscale) target viewscale "$BENCH/ViewScale/bin/publish/$STAMP" "$DOTNET_INPUTS $BENCH/ViewScale $BENCH/Directory.Build.props" viewscale ;;
       blazor) target blazor "$BENCH/LumenBlazor/bin/publish/$STAMP" "$BENCH/LumenBlazor $BENCH/lumen-shared $BENCH/Directory.Build.props $ROOT/Directory.Packages.props" blazor ;;
-      loadgen) target loadgen "$BENCH/LoadGen/bin/Release/net10.0/$STAMP" "$BENCH/LoadGen $BENCH/Directory.Build.props" loadgen ;;
+      loadgen) target loadgen "$BENCH/LoadGen/bin/Release/net11.0/$STAMP" "$BENCH/LoadGen $BENCH/Directory.Build.props" loadgen ;;
       realtime) target realtime "$BENCH/realtime/node_modules/$STAMP" "$BENCH/realtime/package.json $BENCH/realtime/package-lock.json" npm_install "$BENCH/realtime" ;;
       next)
         target next-deps "$BENCH/next-lumen/node_modules/$STAMP" "$BENCH/next-lumen/package.json $BENCH/next-lumen/package-lock.json" npm_install "$BENCH/next-lumen"

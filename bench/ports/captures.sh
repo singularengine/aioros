@@ -127,7 +127,7 @@ web() {
   echo "== $slug: building the Aioros port $name"
   (cd "$dir" && nice -n 10 dotnet build --nologo -v q -clp:ErrorsOnly)
   (cd "$dir" && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="http://127.0.0.1:$port" \
-    exec dotnet "bin/Debug/net10.0/$name.dll" > "$WORK/$slug-web.log" 2>&1) &
+    exec dotnet "bin/Debug/net11.0/$name.dll" > "$WORK/$slug-web.log" 2>&1) &
   pid=$!
   trap 'kill $pid 2> /dev/null || true' RETURN
   for _ in $(seq 1 120); do

@@ -63,7 +63,7 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
             var models = await ProductionModels.CheckAsync(Pages(app), scope.ServiceProvider, services.GetRequiredService<IPageEngine>(), AvaloniaEngine.HoldsAvalonia, stoppingToken);
             if (models.Failed)
             {
-                await Console.Out.WriteAsync(models.Text);
+                await Console.Out.WriteAsync(models.Text.AsMemory(), stoppingToken);
                 Environment.ExitCode = 1;
                 return;
             }
@@ -72,7 +72,7 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
             var write = Planned(outcomes);
             await File.WriteAllTextAsync(target, write.Json, stoppingToken);
             var report = PrecompileReport.Of(outcomes, write.Skipped).Checked(Check(write.Json, outcomes), MemberAccessors.Coverage()).WithModels(models);
-            await Console.Out.WriteAsync(report.Text);
+            await Console.Out.WriteAsync(report.Text.AsMemory(), stoppingToken);
             if (report.Failed)
             {
                 Environment.ExitCode = 1;
@@ -80,7 +80,7 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            await Console.Error.WriteLineAsync("Precompilation failed: " + error.Message);
+            await Console.Error.WriteLineAsync(("Precompilation failed: " + error.Message).AsMemory(), CancellationToken.None);
             Environment.ExitCode = 1;
         }
         finally

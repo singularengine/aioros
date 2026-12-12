@@ -9,4 +9,4 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT=results/renderpath; mkdir -p $OUT
 dotnet build -c Release RenderPath -nologo -v q
-taskset -c "${SERVER_CPUS:-0-3}" dotnet RenderPath/bin/Release/net10.0/RenderPath.dll --filter '*' --artifacts "$OUT" "$@"
+taskset -c "${SERVER_CPUS:-0-3}" dotnet RenderPath/bin/Release/net11.0/RenderPath.dll --filter '*' --artifacts "$OUT" "$@"

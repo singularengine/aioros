@@ -141,7 +141,7 @@ internal sealed class FakeHub : IAsyncDisposable
 
         internal static CallToolResult Answer(JsonObject answer) => new()
         {
-            StructuredContent = System.Text.Json.JsonDocument.Parse(answer.ToJsonString()).RootElement.Clone(),
+            StructuredContent = System.Text.Json.JsonElement.Parse(answer.ToJsonString()),
             Content = [new TextContentBlock { Text = answer.ToJsonString() }],
         };
     }

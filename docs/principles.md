@@ -36,7 +36,7 @@ The rules every design decision in Aioros follows. When two options look equally
 
 **Fast by default, and measured.** Pages compile to plans, the request path never touches Avalonia or reflection, and bytes are written without copies. Performance is compared against other stacks on the same app. See [Benchmarks](benchmarks.md).
 
-**Modern C# on the hot path.** C# 14 on .NET 10, with `ValueTask`, `Span<T>` and generated code where they matter.
+**Modern C# on the hot path.** C# 14 on .NET 11 and .NET 10, with `ValueTask`, `Span<T>` and generated code where they matter.
 
 **Rules are enforced, not remembered.** Architecture tests and analyzers keep people and agents on the architecture. Each rule is checked against a fixture that breaks it on purpose, so no rule can pass by finding nothing.
 

@@ -4,6 +4,16 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- The packages target .NET 11 as well as .NET 10: every library carries `net11.0` and `net10.0`, and its generators and analyzers still load in a .NET 10 SDK. `dotnet new aioros` creates a .NET 11 app, and `--framework net10.0` creates one on .NET 10 (CLI-48).
+
+### Changed
+
+- The repository builds with the .NET 11 SDK (11.0.101) and tests on .NET 11; CI also builds everything on .NET 10 and runs its core suites there, and the dependency check covers the .NET 10 runtime (10.0.16) as well as the SDK.
+- The packages' .NET dependencies follow the runtime they are built for: `Microsoft.Extensions.*`, `System.IO.Hashing` and `System.Security.Cryptography.ProtectedData` are 11.0.1 for `net11.0` and stay 10.0.16 for `net10.0`, so a .NET 10 app keeps the versions of its own shared framework.
+- Every other dependency is on its latest stable version: Microsoft.Playwright 1.66.0, Microsoft.Extensions.TimeProvider.Testing 11.1.0, Npgsql 11.0.0 (bench), and the CI's actions (`actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2), Node 22.24.0 and Playwright's Chromium 1.66.0.
+
 ### Fixed
 
 - A forged post no longer changes a disabled `ComboBox`, `ListBox`, `Slider`, date picker, time picker, `ColorPicker` or radio bound two way: the engine keeps a disabled input bound to write back as it is, the plan records such a field locked in the variant written disabled (and leaves one whose enabled state follows another input of the page to the engine), and a radio group takes only an enabled radio; a disabled `ListBox` writes its options `disabled` (ENGINE-518, SSR-497, ITEMS-148; finding M1 of the 2026-12-12 full security audit).

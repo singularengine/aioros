@@ -160,7 +160,7 @@ internal sealed class DesignedApp : IAsyncDisposable
         null => Results.Json(new JsonObject { ["parses"] = false, ["error"] = new JsonObject { ["message"] = "Unexpected end of file", ["line"] = 1, ["column"] = 12 } }),
     };
 
-    public static JsonElement Element(JsonObject json) => JsonDocument.Parse(json.ToJsonString()).RootElement.Clone();
+    public static JsonElement Element(JsonObject json) => JsonElement.Parse(json.ToJsonString());
 }
 
 /// <summary>A preview that is started on demand at a fixed address, or fails with its output.</summary>

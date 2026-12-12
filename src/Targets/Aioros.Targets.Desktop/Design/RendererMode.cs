@@ -19,7 +19,7 @@ public static class RendererMode
         var renderer = new NativeRenderer(app, clock);
         var channel = await RendererChannel.StartAsync(renderer, token, port, onUi, cancellationToken, time);
         _ = RendererCodeEdits.FollowAsync(HotReload.DesktopCodeUpdates.Updates, renderer, onUi, cancellationToken);
-        await output.WriteLineAsync(Listening + "127.0.0.1:" + channel.Port.ToString(CultureInfo.InvariantCulture));
+        await output.WriteLineAsync((Listening + "127.0.0.1:" + channel.Port.ToString(CultureInfo.InvariantCulture)).AsMemory(), cancellationToken);
         await output.FlushAsync(cancellationToken);
         return channel;
     }

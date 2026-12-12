@@ -41,7 +41,7 @@ public static class HubBridge
             if (await Task.WhenAny(forward, link.Refused) == link.Refused)
             {
                 refused = await link.Refused;
-                await log.WriteLineAsync($"aioros mcp: the hub refused the session '{name}': {refused.Code}: {refused.Message}");
+                await log.WriteLineAsync($"aioros mcp: the hub refused the session '{name}': {refused.Code}: {refused.Message}".AsMemory(), cancellationToken);
             }
 
             await stop.CancelAsync();

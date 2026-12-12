@@ -48,9 +48,9 @@ public sealed class DevelopmentFaultsTests
         Assert.Contains("/_aioros/dev", document.Body, StringComparison.Ordinal);
         Assert.Equal(1, nexts);
         Assert.Empty(api.Body);
-        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(outside.Body).RootElement.GetProperty("file").ValueKind);
-        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(outside.Body).RootElement.GetProperty("at").ValueKind);
-        Assert.Equal("Aioros.Targets.Ssr.Tests.Development.DevelopmentFaultsTests.Thrown()", JsonDocument.Parse(named.Body).RootElement.GetProperty("at").GetString());
+        Assert.Equal(JsonValueKind.Null, JsonElement.Parse(outside.Body).GetProperty("file").ValueKind);
+        Assert.Equal(JsonValueKind.Null, JsonElement.Parse(outside.Body).GetProperty("at").ValueKind);
+        Assert.Equal("Aioros.Targets.Ssr.Tests.Development.DevelopmentFaultsTests.Thrown()", JsonElement.Parse(named.Body).GetProperty("at").GetString());
         Assert.Contains(development, service => service.ServiceType == typeof(IDeveloperPageExceptionFilter));
         Assert.DoesNotContain(production, service => service.ServiceType == typeof(IDeveloperPageExceptionFilter));
     }

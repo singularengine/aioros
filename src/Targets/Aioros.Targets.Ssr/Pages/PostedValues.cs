@@ -112,6 +112,7 @@ internal sealed class PostedValues(ImmutableDictionary<string, string> values, I
         var extension = Path.GetExtension(name) is { Length: > 1 and <= 16 } kept ? kept : string.Empty;
         var budget = LongestName - Encoding.UTF8.GetByteCount(extension);
         var stem = new StringBuilder();
+        Span<char> chars = stackalloc char[2];
         foreach (var rune in name[..^extension.Length].EnumerateRunes())
         {
             budget -= rune.Utf8SequenceLength;
@@ -120,7 +121,7 @@ internal sealed class PostedValues(ImmutableDictionary<string, string> values, I
                 break;
             }
 
-            stem.Append(rune.ToString());
+            stem.Append(chars[..rune.EncodeToUtf16(chars)]);
         }
 
         return stem.Append(extension).ToString();

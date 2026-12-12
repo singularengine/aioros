@@ -57,7 +57,7 @@ public sealed class RendererPreview(McpApp app, PreviewLaunch launch, TextWriter
         var process = launch.Start(start);
         await foreach (var line in process.Lines.ReadAllAsync(cancellationToken))
         {
-            await log.WriteLineAsync(line);
+            await log.WriteLineAsync(line.AsMemory(), cancellationToken);
             var at = line.IndexOf(Listening, StringComparison.Ordinal);
             if (at >= 0 && int.TryParse(line[(at + Listening.Length)..].Trim().Split(':')[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var port))
             {

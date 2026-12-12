@@ -29,7 +29,7 @@ echo "build ${SECONDS} s"
 SECONDS=0
 log="$(mktemp)"
 token="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
-(cd "$project" && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="http://127.0.0.1:$port" Aioros__DevelopmentToken="$token" exec dotnet "bin/$configuration/net10.0/$assembly.dll") > "$log" 2>&1 &
+(cd "$project" && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="http://127.0.0.1:$port" Aioros__DevelopmentToken="$token" exec dotnet "bin/$configuration/net11.0/$assembly.dll") > "$log" 2>&1 &
 app=$!
 trap 'kill $app 2>/dev/null || true; wait $app 2>/dev/null || true; rm -f "$log"' EXIT
 for _ in $(seq 1 120); do

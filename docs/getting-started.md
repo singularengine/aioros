@@ -1,6 +1,6 @@
 # Getting started
 
-This guide takes you from nothing to a page running in the browser and in a native window. It takes a few minutes, and the only thing you need beforehand is the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+This guide takes you from nothing to a page running in the browser and in a native window. It takes a few minutes, and the only thing you need beforehand is the [.NET 11 SDK](https://dotnet.microsoft.com/download). The packages target .NET 11 and .NET 10, the long-term support release: the template creates a .NET 11 app, and `--framework net10.0` creates one on .NET 10, which the .NET 10 SDK can build.
 
 > [!NOTE]
 > Aioros is in public preview. Its APIs can change between versions, and it is not ready for production yet.

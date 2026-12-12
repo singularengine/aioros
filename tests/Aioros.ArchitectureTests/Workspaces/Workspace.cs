@@ -51,6 +51,7 @@ public sealed record Workspace(
             [.. Includes("ProjectReference").Select(path => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')))],
             Includes("PackageReference"),
             Includes("FrameworkReference"),
+            [.. xml.Descendants().Where(e => e.Name.LocalName is "TargetFramework" or "TargetFrameworks").SelectMany(e => e.Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))],
             trees.ToImmutable());
     }
 

@@ -444,6 +444,30 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: CommunityToolkit.Mvvm's generated setter for a `[NotifyDataErrorInfo]` property (`ValidateProperty(value)`), and `System.ComponentModel.DataAnnotations.Validator.TryValidateProperty`, which runs each `ValidationAttribute.IsValid` of the property, `CustomValidationAttribute` calling its named static method.*
 
+### GENERATOR-430: A command that invokes a delegate it does not create is not listed
+
+- **Given** a referenced project's view model that implements `INotifyPropertyChanged` itself, with method commands that invoke a delegate property (`ShowDialog?.Invoke()`), call a delegate field (`_close()`), raise an event of their own other than a change event (`Closed?.Invoke(this, EventArgs.Empty)`), invoke a local copied from the delegate property (`var show = ShowDialog; show?.Invoke()`), call `DynamicInvoke` on it or invoke a local holding its `DynamicInvoke` method group, hand it to another assembly's method (`Task.Run(ShowDialog!)`, `Task.Run(ShowDialog!.Invoke)`), and invoke a local lambda that is also written another way (an `out` argument, `out var` with a lambda assigned on one branch only, an assignment of the delegate property, a deconstruction); commands that invoke a local lambda that only sets the model's own property (`Action reset = () => Page = 0; reset();`), invoke a local holding a method group of the model whose method only sets its state (`reset.Invoke()`), create a `RelayCommand` from a method group with its optional `canExecute` left out, and raise the model's own `PropertyChanged` by hand; and a second model whose own `PropertyChanged` handler, a lambda, invokes a local lambda of its constructor that posts to Avalonia's dispatcher
+- **When** the page registry is generated
+- **Then** only the four commands of the first model that create what they invoke are listed (`Group()`, `Lambda()`, `Raised()`, `Relayed()`), and none of the second model: a delegate's `Invoke` belongs to the delegate type, not to the code it holds, so a delegate the command does not create in its own body (a property, a field, a parameter, an event other than a change event, whose handlers GENERATOR-428 judges, a local given anything else) runs code registered elsewhere that the generator does not follow, and so does one handed to another assembly's method; a lambda, local function or method group the body creates and holds in a local is followed as the command's own code, wherever the local is invoked.
+
+*Precedent: Roslyn's `MethodKind.DelegateInvoke`, which marks the `Invoke` the compiler emits for a delegate call (`handler()` as `handler.Invoke()`), and its `IDelegateCreationOperation`, whose target is the lambda or method group a delegate is created from.*
+
+### GENERATOR-431: A command that hands off to a messenger or an interaction is not listed
+
+- **Given** a referenced project's view model, an `ObservableRecipient` given an `IMessenger`, with method commands that send a message through `WeakReferenceMessenger.Default.Send(message, token)`, `StrongReferenceMessenger.Default.Send(message, token)`, the injected `IMessenger`'s `Send` member and its `Send(message)` extension method, that broadcast a change (`Broadcast(old, new, name)`), that call a ReactiveUI `Interaction<TInput, TOutput>`'s `Handle` (directly and through `IInteraction<TInput, TOutput>`) and `SendMessage` (through `MessageBus.Current` and on a `MessageBus`), and one that only registers a recipient whose handler, a lambda, sets the model's own property; and an app view model whose `[RelayCommand]` sends a message through a messenger held in an `[ObservableProperty]` field (`Channel.Send(new Note(Text))`, whose generated properties the generator cannot see), beside one that only creates that message
+- **When** the page registry is generated
+- **Then** only the registering command and the one that creates the message are listed (`Listen()`, `KeepCommand`): CommunityToolkit.Mvvm and ReactiveUI reference no Avalonia, yet sending a message, broadcasting a change or handling an interaction runs the handlers other code registers (a view's dialog, a recipient elsewhere in the app), which the generator does not follow, as it does not follow `[NotifyPropertyChangedRecipients]` (GENERATOR-426), also where it binds the call again with the generated property's field in its place (GENERATOR-427); registering runs nothing until a message arrives, and the handler it registers is judged as the command's own code.
+
+*Precedent: CommunityToolkit.Mvvm's `IMessenger` (`Send` runs every registered recipient's handler synchronously on the sender's thread) and ReactiveUI's `Interaction<TInput, TOutput>.Handle`, which runs the handlers views register with `RegisterHandler`.*
+
+### GENERATOR-432: A command with a dynamic operation is not listed
+
+- **Given** an app view model with method commands that call a method on a `dynamic` value (`((dynamic)Target).Show()`), invoke a `dynamic` value (`((dynamic)Target)()`), read a member of one, create an object with a `dynamic` argument, index one, and one that reads the same member through a cast to its type (`((Row)Target).Size`)
+- **When** the page registry is generated
+- **Then** only the last command is listed (`Typed()`): what a dynamic operation binds to is decided at run time, so the generator cannot follow it.
+
+*Precedent: Roslyn's `IDynamicInvocationOperation`, `IDynamicMemberReferenceOperation`, `IDynamicObjectCreationOperation` and `IDynamicIndexerAccessOperation`, which carry no target symbol.*
+
 ## Aioros navigation registration
 
 ### GENERATOR-35: Registered interfaces navigate through the navigator

@@ -27,7 +27,27 @@
     <CompilerVisibleProperty Include="AiorosScheme" />
     <CompilerVisibleProperty Include="AiorosDesign" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Aioros.txt" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosReferencedSource" />
   </ItemGroup>
+
+  <Target Name="AiorosReferencedSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" DependsOnTargets="ResolveProjectReferences" Condition="'$(AiorosReferencedSources)' != 'false'">
+    <PropertyGroup>
+      <_AiorosFrameworkProjects>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</_AiorosFrameworkProjects>
+    </PropertyGroup>
+    <ItemGroup>
+      <_AiorosReferencedProject Include="@(_MSBuildProjectReferenceExistent)" Condition="'%(_MSBuildProjectReferenceExistent.ReferenceOutputAssembly)' != 'false' and '%(_MSBuildProjectReferenceExistent.OutputItemType)' == '' and !$([System.String]::Copy('%(_MSBuildProjectReferenceExistent.FullPath)').StartsWith('$(_AiorosFrameworkProjects)'))" />
+    </ItemGroup>
+    <MSBuild Projects="@(_AiorosReferencedProject)" Targets="GenerateGlobalUsings;SourceFilesProjectOutputGroup" BuildInParallel="$(BuildInParallel)" SkipNonexistentTargets="true" Condition="'@(_AiorosReferencedProject)' != ''"
+             Properties="%(_AiorosReferencedProject.SetConfiguration); %(_AiorosReferencedProject.SetPlatform); %(_AiorosReferencedProject.SetTargetFramework)"
+             RemoveProperties="%(_AiorosReferencedProject.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AiorosReferencedSource" />
+    </MSBuild>
+    <ItemGroup>
+      <AdditionalFiles Include="@(_AiorosReferencedSource)" Condition="'%(_AiorosReferencedSource.Extension)' == '.cs'" AiorosReferencedSource="true" />
+      <_AiorosReferencedProject Remove="@(_AiorosReferencedProject)" />
+      <_AiorosReferencedSource Remove="@(_AiorosReferencedSource)" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="AiorosBannedSymbols" BeforeTargets="CoreCompile">
     <PropertyGroup>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -12,17 +13,24 @@ namespace Aioros.Generators.Pages;
 /// code with the lambdas they create (a command's lambda is its body), create or touch no Avalonia object, dispatcher or
 /// platform service, and call no code of an assembly that references Avalonia unless its type carries
 /// <c>[AnyThread]</c> (<c>Aioros.Markup</c>), as androidx's lint reads a library's <c>@AnyThread</c>. A path read through
-/// such a library type needs the attribute too. What cannot be followed is not listed, so the engine runs it.
+/// such a library type needs the attribute too. A referenced project whose sources the build passes is read as the
+/// app's own (<see cref="ReferencedCode"/>). What cannot be followed is not listed, so the engine runs it.
 /// </summary>
-internal sealed class AnywhereCommands(Compilation compilation)
+internal sealed class AnywhereCommands(Compilation app, ImmutableArray<(string Path, string Text)> referenced = default)
 {
     private const string AnyThread = "Aioros.Markup.AnyThreadAttribute";
 
     private const string ServerFunctions = "Aioros.Functions.ServerFunctionsAttribute";
 
+    private const string ObservableProperty = "CommunityToolkit.Mvvm.ComponentModel.ObservablePropertyAttribute";
+
     private static readonly string[] PlatformNamespaces = ["Avalonia.Media.Imaging", "Avalonia.Platform", "Avalonia.Threading"];
 
     private readonly Dictionary<ISymbol, bool> _known = new(SymbolEqualityComparer.Default);
+
+    private Compilation? _compilation;
+
+    private Compilation Compilation => _compilation ??= ReferencedCode.Merge(app, referenced, System.Threading.CancellationToken.None);
 
     /// <summary>The planned paths, in order, of the commands that run on any thread among the <c>Command</c> bindings of a route's page, its layouts and the views placed in them.</summary>
     public List<string> Of(Aioros.Routing.Files.FileRoute route, IReadOnlyList<PlacedView> views, IReadOnlyDictionary<string, (string Path, string Text)> sources)
@@ -36,7 +44,7 @@ internal sealed class AnywhereCommands(Compilation compilation)
     /// <summary>The path a command binding is planned with (a method's ends with <c>()</c>) when its command runs on any thread.</summary>
     public string? Runs(string dataType, string path)
     {
-        if (compilation.GetTypeByMetadataName(dataType) is not ITypeSymbol type)
+        if (Compilation.GetTypeByMetadataName(dataType) is not ITypeSymbol type)
         {
             return null;
         }
@@ -108,15 +116,58 @@ internal sealed class AnywhereCommands(Compilation compilation)
     private IEnumerable<SyntaxNode> Assigned(IPropertySymbol property) =>
         property.ContainingType.Constructors.SelectMany(constructor => constructor.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax()))
             .SelectMany(constructor => constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>())
-            .Where(assignment => compilation.GetSemanticModel(assignment.SyntaxTree).GetSymbolInfo(assignment.Left).Symbol is { } target && SymbolEqualityComparer.Default.Equals(target, property))
+            .Where(assignment => Compilation.GetSemanticModel(assignment.SyntaxTree).GetSymbolInfo(assignment.Left).Symbol is { } target && SymbolEqualityComparer.Default.Equals(target, property))
             .Select(assignment => (SyntaxNode)assignment.Right);
 
-    private bool Calls(IMethodSymbol method) =>
-        InApp(method)
-            ? Accessor(method) || Framework(method.ContainingType) || Known(method, () => method.IsAbstract
-                ? Implementations(method) is { Count: > 0 } implementations && implementations.All(Calls)
-                : Declared(method) ? !method.DeclaringSyntaxReferences.Any(reference => Touches(reference.GetSyntax())) : Initializes(method.ContainingType))
-            : Free(method.ContainingType);
+    private bool Calls(IMethodSymbol method) => Follows(Implemented(method));
+
+    private bool Follows(IMethodSymbol code) =>
+        InApp(code)
+            ? (Accessor(code) && Changes(code)) || Framework(code.ContainingType) || Known(code, () => code.IsAbstract
+                ? Implementations(code) is { Count: > 0 } implementations && implementations.All(Calls)
+                : Declared(code) ? !code.DeclaringSyntaxReferences.Any(reference => Touches(reference.GetSyntax())) : Initializes(code.ContainingType))
+            : Free(code.ContainingType);
+
+    /// <summary>The accessor of a partial property's implementation where the app writes one, whose body is what runs.</summary>
+    private static IMethodSymbol Implemented(IMethodSymbol method) =>
+        method.AssociatedSymbol is IPropertySymbol { PartialImplementationPart: { } implementation }
+            ? (method.MethodKind == MethodKind.PropertyGet ? implementation.GetMethod : implementation.SetMethod) ?? method
+            : method;
+
+    /// <summary>Whether the setter another generator writes for a partial property runs nothing of Avalonia through the property's change methods (<see cref="Hooks"/>).</summary>
+    private bool Changes(IMethodSymbol accessor) =>
+        accessor.MethodKind != MethodKind.PropertySet || accessor.AssociatedSymbol is not IPropertySymbol { IsPartialDefinition: true } property || Hooks(property.ContainingType, property.Name);
+
+    /// <summary>
+    /// Whether the change methods the setter CommunityToolkit generates calls, <c>On&lt;Name&gt;Changing</c> and
+    /// <c>On&lt;Name&gt;Changed</c>, touch nothing of Avalonia where the app implements them.
+    /// </summary>
+    private bool Hooks(INamedTypeSymbol type, string name) =>
+        Members(type).OfType<IMethodSymbol>()
+            .Where(method => method.Name == "On" + name + "Changing" || method.Name == "On" + name + "Changed")
+            .Select(method => method.PartialImplementationPart ?? method)
+            .Where(method => method.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is MethodDeclarationSyntax { Body: not null } or MethodDeclarationSyntax { ExpressionBody: not null }))
+            .All(Calls);
+
+    /// <summary>
+    /// Whether a name the generator cannot bind is not the property CommunityToolkit generates for an
+    /// <c>[ObservableProperty]</c> field of the enclosing type (<c>_title</c> or <c>title</c> for <c>Title</c>), or is one
+    /// whose change methods touch nothing of Avalonia.
+    /// </summary>
+    private bool Unseen(IdentifierNameSyntax name)
+    {
+        var type = Compilation.GetSemanticModel(name.SyntaxTree).GetEnclosingSymbol(name.SpanStart)?.ContainingType;
+        var property = name.Identifier.ValueText;
+        return type is null
+            || !Members(type).OfType<IFieldSymbol>().Any(field => Generates(field) == property && field.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == ObservableProperty))
+            || Hooks(type, property);
+    }
+
+    private static string Generates(IFieldSymbol field)
+    {
+        var name = field.Name.StartsWith("m_", StringComparison.Ordinal) ? field.Name.Substring(2) : field.Name.TrimStart('_');
+        return name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name.Substring(1);
+    }
 
     private HashSet<ITypeSymbol>? _navigators;
 
@@ -128,7 +179,7 @@ internal sealed class AnywhereCommands(Compilation compilation)
     /// </summary>
     private bool Framework(INamedTypeSymbol type) =>
         type.TypeKind == TypeKind.Interface
-        && ((_navigators ??= Navigation.NavigationDeclaration.Registered(compilation, System.Threading.CancellationToken.None)).Contains(type)
+        && ((_navigators ??= Navigation.NavigationDeclaration.Registered(Compilation, System.Threading.CancellationToken.None)).Contains(type)
             || type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == ServerFunctions));
 
     /// <summary>Whether a method has a declaration of its own to read; a primary, record or implicit constructor has its type's instead.</summary>
@@ -148,7 +199,7 @@ internal sealed class AnywhereCommands(Compilation compilation)
 
     /// <summary>The app's implementations of an interface member or overrides of an abstract one, which a call through it may run.</summary>
     private List<IMethodSymbol> Implementations(IMethodSymbol method) =>
-        [.. (_types ??= [.. Types(compilation.Assembly.GlobalNamespace)])
+        [.. (_types ??= [.. Types(Compilation.Assembly.GlobalNamespace)])
             .Select(type => method.ContainingType.TypeKind == TypeKind.Interface
                 ? type.FindImplementationForInterfaceMember(method) as IMethodSymbol
                 : type.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(candidate => Overrides(candidate, method)))
@@ -194,7 +245,7 @@ internal sealed class AnywhereCommands(Compilation compilation)
     }
 
     private bool Touches(SyntaxNode node) =>
-        compilation.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not { } operation || Touches(operation);
+        Compilation.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not { } operation || Touches(operation);
 
     private bool Touches(IOperation operation)
     {
@@ -202,15 +253,27 @@ internal sealed class AnywhereCommands(Compilation compilation)
         {
             IObjectCreationOperation creation => !Free(creation.Type) || (creation.Constructor is { } constructor && !Calls(constructor)),
             IInvocationOperation invocation => !Calls(invocation.TargetMethod) || !Free(invocation.TargetMethod.ReturnType),
-            IPropertyReferenceOperation property => property.Property.GetMethod is { } getter ? !Calls(getter) : !Free(property.Property.ContainingType),
+            IPropertyReferenceOperation property => !Accessed(property),
             IFieldReferenceOperation field => !InApp(field.Field) && !Free(field.Field.ContainingType),
             IEventReferenceOperation reference => !InApp(reference.Event) && !Free(reference.Event.ContainingType),
             IMethodReferenceOperation reference => !Calls(reference.Method),
             IAwaitOperation awaited => Waits(awaited.Operation),
+            IInvalidOperation { Syntax: IdentifierNameSyntax name } => !Unseen(name),
             _ => false,
         };
         return found || operation.ChildOperations.Any(Touches);
     }
+
+    /// <summary>Whether what a property reference runs touches nothing of Avalonia: its setter where it is assigned, its getter where it is read, both where it is changed in place.</summary>
+    private bool Accessed(IPropertyReferenceOperation reference) => reference.Parent switch
+    {
+        ISimpleAssignmentOperation assignment when assignment.Target == reference => Through(reference.Property.SetMethod, reference.Property),
+        IAssignmentOperation assignment when assignment.Target == reference => Through(reference.Property.GetMethod, reference.Property) && Through(reference.Property.SetMethod, reference.Property),
+        IIncrementOrDecrementOperation => Through(reference.Property.GetMethod, reference.Property) && Through(reference.Property.SetMethod, reference.Property),
+        _ => Through(reference.Property.GetMethod, reference.Property),
+    };
+
+    private bool Through(IMethodSymbol? accessor, IPropertySymbol property) => accessor is not null ? Calls(accessor) : Free(property.ContainingType);
 
     /// <summary>
     /// Whether an awaited task is one the command does not start, so the command waits on another post (a
@@ -286,7 +349,7 @@ internal sealed class AnywhereCommands(Compilation compilation)
     private static bool ReferencesAvalonia(IAssemblySymbol? assembly) =>
         assembly is not null && assembly.Modules.Any(module => module.ReferencedAssemblySymbols.Any(IsAvaloniaAssembly));
 
-    private bool InApp(ISymbol symbol) => SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, compilation.Assembly);
+    private bool InApp(ISymbol symbol) => SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, Compilation.Assembly);
 
     private static bool IsAvaloniaObject(ITypeSymbol type)
     {

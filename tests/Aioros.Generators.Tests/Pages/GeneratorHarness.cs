@@ -18,6 +18,7 @@ internal sealed class GeneratorHarness
     private readonly List<(string Code, string Path)> _sources = [];
     private readonly List<string> _generated = [];
     private readonly List<byte[]> _libraries = [];
+    private readonly HashSet<string> _referenced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal) { ["build_property.MSBuildProjectDirectory"] = Directory };
 
     public GeneratorHarness Property(string name, string value)
@@ -48,6 +49,15 @@ internal sealed class GeneratorHarness
     public GeneratorHarness Source(string code, string path = "")
     {
         _sources.Add((code, path.Length == 0 ? string.Empty : $"{Directory}/{path}"));
+        return this;
+    }
+
+    /// <summary>A source file of a project the app references, which the build passes to the generators as an additional file marked <c>AiorosReferencedSource</c>.</summary>
+    public GeneratorHarness ReferencedSource(string path, string code)
+    {
+        var full = $"/library/{path}";
+        _files.Add(new InMemoryText(full, code));
+        _referenced.Add(full);
         return this;
     }
 
@@ -89,7 +99,7 @@ internal sealed class GeneratorHarness
         var driver = CSharpGeneratorDriver.Create(
             [new PageRegistryGenerator().AsSourceGenerator(), new Aioros.Generators.Functions.ServerFunctionGenerator().AsSourceGenerator(), new Aioros.Generators.Navigation.NavigationGenerator().AsSourceGenerator()],
             _files,
-            optionsProvider: new Options(_properties));
+            optionsProvider: new Options(_properties, _referenced));
         driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics, TestContext.Current.CancellationToken);
         output = output.AddSyntaxTrees(_generated.Select(code => CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)));
         return new GeneratorResult(output, diagnostics, _libraries);
@@ -103,7 +113,7 @@ internal sealed class GeneratorHarness
             References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         return await compilation
-            .WithAnalyzers([new Aioros.Generators.SharedState.SharedStateAnalyzer()], new AnalyzerOptions([.. _files], new Options(_properties)))
+            .WithAnalyzers([new Aioros.Generators.SharedState.SharedStateAnalyzer()], new AnalyzerOptions([.. _files], new Options(_properties, _referenced)))
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 
@@ -126,13 +136,15 @@ internal sealed class GeneratorHarness
         public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text);
     }
 
-    private sealed class Options(Dictionary<string, string> properties) : AnalyzerConfigOptionsProvider
+    private sealed class Options(Dictionary<string, string> properties, HashSet<string> referenced) : AnalyzerConfigOptionsProvider
     {
+        private readonly Values _referenced = new(new Dictionary<string, string>(properties, StringComparer.Ordinal) { ["build_metadata.AdditionalFiles.AiorosReferencedSource"] = "true" });
+
         public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(properties);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => referenced.Contains(textFile.Path) ? _referenced : GlobalOptions;
     }
 
     private sealed class Values(Dictionary<string, string> properties) : AnalyzerConfigOptions

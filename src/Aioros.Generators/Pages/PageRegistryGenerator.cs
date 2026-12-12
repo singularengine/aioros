@@ -29,7 +29,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 Server: options.GlobalOptions.TryGetValue("build_property.AiorosServer", out var value) && value.Length > 0 ? value : null,
                 Scheme: options.GlobalOptions.TryGetValue("build_property.AiorosScheme", out var scheme) && scheme.Length > 0 ? scheme : null));
         var onlyReferences = AppProjects.OnlyReferencesAnApp(context);
-        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context));
+        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context)).Combine(ReferencedSources(context));
         var requestedTheme = files.Select(static (texts, _) => RequestedTheme(texts));
         context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences).Combine(requestedTheme), (output, source) =>
         {
@@ -41,10 +41,10 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         });
         context.RegisterSourceOutput(input, (output, source) =>
         {
-            var ((((pages, root), compilation), only), design) = source;
+            var (((((pages, root), compilation), only), design), sources) = source;
             if (!only)
             {
-                Generate(output, pages, root, compilation, design.Scenarios, design.Enabled);
+                Generate(output, pages, root, compilation, design.Scenarios, design.Enabled, sources);
                 StateWorkarounds.Report(output, compilation, pages);
             }
         });
@@ -57,6 +57,14 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         });
     }
 
+    /// <summary>The C# sources of the projects the app references, which the build marks <c>AiorosReferencedSource</c> (<see cref="ReferencedCode"/>).</summary>
+    private static IncrementalValueProvider<ImmutableArray<(string Path, string Text)>> ReferencedSources(IncrementalGeneratorInitializationContext context) =>
+        context.AdditionalTextsProvider
+            .Combine(context.AnalyzerConfigOptionsProvider)
+            .Where(static pair => pair.Left.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && pair.Right.GetOptions(pair.Left).TryGetValue(ReferencedCode.Metadata, out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+            .Select(static (pair, cancellationToken) => (Path: pair.Left.Path, Text: pair.Left.GetText(cancellationToken)?.ToString() ?? string.Empty))
+            .Collect();
+
     /// <summary>The design build's inputs: the scenarios files, and whether <c>AiorosDesign</c> is on.</summary>
     private static IncrementalValueProvider<DesignInput> DesignInputs(IncrementalGeneratorInitializationContext context) =>
         context.AdditionalTextsProvider
@@ -67,7 +75,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 options.GlobalOptions.TryGetValue("build_property.AiorosDesign", out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)))
             .Select((pair, _) => new DesignInput(pair.Left, pair.Right));
 
-    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation, ImmutableArray<(string Path, string Text)> scenarios, bool design)
+    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation, ImmutableArray<(string Path, string Text)> scenarios, bool design, ImmutableArray<(string Path, string Text)> referenced)
     {
         var sources = files
             .GroupBy(file => Relative(file.Path, directory), StringComparer.Ordinal)
@@ -106,7 +114,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         NoteLocators(output, compilation);
 
-        var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, source => Of(source).Type);
+        var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, source => Of(source).Type, referenced);
         var platforms = PlatformDeclarations.Collect(output, sources);
         foreach (var route in map.Routes)
         {
@@ -137,8 +145,8 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
     }
 
     /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>
-    private static RegistryEmitter Emitter(SourceProductionContext output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model) =>
-        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation)
+    private static RegistryEmitter Emitter(SourceProductionContext output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ImmutableArray<(string Path, string Text)> referenced) =>
+        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced)
         {
             Contracts = app.Contracts,
             Kept = KeptMembers.Cache(output, compilation, source => (sources[source].Path, sources[source].Text, model(source))),

@@ -374,6 +374,26 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** those whose commands touch no Avalonia (GENERATOR-120's rules) are listed in `AnywhereCommands` with the depth of the outer scope the plan reads them, `^1.Clear` and `^2.MoveCommand`; one whose command touches Avalonia, one naming another element in brackets (`$parent[StackPanel]`) and one casting to another type are not listed.
 
+### GENERATOR-420: Commands of a referenced project's models are read from its sources
+
+- **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`
+- **When** the page registry is generated
+- **Then** the page lists those commands in `AnywhereCommands` as it lists the app's own (`SaveCommand`, `^1.OpenCommand`), so their posts are the plan's: the generator reads the project's code in one semantic model with the app's instead of judging the project's assembly as a whole because it references Avalonia.
+
+*Precedent: `dotnet watch` maps a referenced project's files through the project graph (the "control from a referenced library" decision in the architecture); Roslyn's `Compilation.RemoveReferences` and `AddSyntaxTrees` give the generator one semantic model over the app and the project's sources.*
+
+### GENERATOR-421: Commands of a referenced project that may touch Avalonia are not listed
+
+- **Given** a referenced project's view model whose sources reach the generator, with a `[RelayCommand]` that creates an Avalonia object and one that calls the project's service whose implementation posts to Avalonia's dispatcher; the same project's harmless commands when its sources do not reach the generator (a package, or a build that leaves them out); and its harmless commands when its sources do not bind in the app's compilation (a type the generator cannot find, a name two namespaces declare)
+- **When** the page registry is generated
+- **Then** none of those commands is listed in `AnywhereCommands`: a project whose code the generator cannot read faithfully is judged as a whole again (GENERATOR-121), so the engine runs its commands.
+
+### GENERATOR-422: A command that sets a property runs the property's setter
+
+- **Given** commands that set a property whose setter the app writes and creates an Avalonia object, an `[ObservableProperty]` partial property whose `OnTitleChanged` partial method creates one, an `[ObservableProperty]` field (`_title`, its property generated as `Title`) whose `OnTitleChanging` creates one, and an `[ObservableProperty]` partial property whose hooks only set the model's own state
+- **When** the page registry is generated
+- **Then** only the last command is listed: setting a property runs its setter, and the setter CommunityToolkit generates calls the `On<Name>Changing` and `On<Name>Changed` methods the app implements, which the generator reads as part of the command.
+
 ## Aioros navigation registration
 
 ### GENERATOR-35: Registered interfaces navigate through the navigator

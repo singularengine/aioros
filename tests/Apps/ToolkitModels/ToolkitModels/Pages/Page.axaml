@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ToolkitModels.Modules" x:DataType="vm:ShopModel">
+  <StackPanel>
+    <TextBlock Text="{Binding Message}" />
+    <TextBlock Text="{Binding PageLabel}" />
+    <Button Content="Save" Command="{Binding SaveCommand}" />
+    <Button Content="Add" Command="{Binding AddCommand}" />
+    <Button Content="Next" Command="{Binding NextCommand}" />
+    <ItemsControl ItemsSource="{Binding Items}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:Item">
+          <Button Content="{Binding Name}" Command="{Binding $parent[UserControl].((vm:ShopModel)DataContext).OpenCommand}" CommandParameter="{Binding Name}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

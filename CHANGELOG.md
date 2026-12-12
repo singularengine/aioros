@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.13] - 2026-12-12
+
 ### Added
 
 - The packages target .NET 11 as well as .NET 10: every library carries `net11.0` and `net10.0`, and its generators and analyzers still load in a .NET 10 SDK. `dotnet new aioros` creates a .NET 11 app, and `--framework net10.0` creates one on .NET 10 (CLI-48).
@@ -13,6 +15,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - The repository builds with the .NET 11 SDK (11.0.101) and tests on .NET 11; CI also builds everything on .NET 10 and runs its core suites there, and the dependency check covers the .NET 10 runtime (10.0.16) as well as the SDK.
 - The packages' .NET dependencies follow the runtime they are built for: `Microsoft.Extensions.*`, `System.IO.Hashing` and `System.Security.Cryptography.ProtectedData` are 11.0.1 for `net11.0` and stay 10.0.16 for `net10.0`, so a .NET 10 app keeps the versions of its own shared framework.
 - Every other dependency is on its latest stable version: Microsoft.Playwright 1.66.0, Microsoft.Extensions.TimeProvider.Testing 11.1.0, Npgsql 11.0.0 (bench), and the CI's actions (`actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2), Node 22.24.0 and Playwright's Chromium 1.66.0.
+- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+- In development, the first answer of a page after its XAML is reloaded keeps the entrance of a control that enters through a transition (`@starting-style`): the reload checks the text on a control of its own instead of handing that control, already attached and past its entrance, to the page's next render (ENGINE-508, [#134](https://github.com/singularengine/aioros/issues/134)).
+- A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plans have not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32). A pushed page's text is compiled once: its renders and posts build it from the type Avalonia's runtime loader emitted, where each compiled it again, about 50 ms of each engine post on `/controls/items` (ENGINE-512). The first verified check after a push there dropped from a median of 8.2 s to 3.7 s ([#170](https://github.com/singularengine/aioros/issues/170)).
+- A post to a page whose bound tables number their fields in write order (a table's header and cells) names its fields from the page's controls instead of writing the whole page, when the walk proves the same fields and the same lists' mark as the write; read-only grids of texts and list boxes no longer stop the lookup. The first verified check after a push on the Gallery's `/controls/items` dropped from a median of 2.95 s to 2.39 s (ENGINE-515, ENGINE-516). Tests that check each lookup against the write also compare the lists' mark and which fields are in a list (ENGINE-514).
 
 ### Fixed
 
@@ -33,17 +39,6 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A dialog whose library header (Aioros.Cosmo's `c:DialogHeader`) sits under a data context of its own, as in Aioros.Cosmo's Gallery `dashboard-01` drawer, is planned again instead of failing with "the data context is not the current scope" (ENGINE-511; singularengine/aioros-cosmo#7).
 - `DevToolsPage.SetRateAsync` moves a running screencast between `Live` and `Throttled`: it stops the screencast before starting it at the new rate, instead of sending `Page.startScreencast` again, which Chromium refused with "Screencast is already active" (DEVTOOLS-08, [#129](https://github.com/singularengine/aioros/issues/129)).
 - A check box holding a tab control renders the same from the plan as from Avalonia after a post: the selected tab's line is placed as Avalonia lays the tab out since ENGINE-484, and ENGINE-324 now walks that page ([#101](https://github.com/singularengine/aioros/issues/101)).
-### Changed
-
-- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
-- In development, the first answer of a page after its XAML is reloaded keeps the entrance of a control that enters through a transition (`@starting-style`): the reload checks the text on a control of its own instead of handing that control, already attached and past its entrance, to the page's next render (ENGINE-508, [#134](https://github.com/singularengine/aioros/issues/134)).
-### Changed
-
-- A design check (`/_aioros/design/check`, the MCP's `check_xaml`) of a route whose plans have not changed since its last check answers that verdict at once, without verifying its posts through the engine again: 5–7 s to 1 ms on the Gallery sample's `/controls/items`, 0.4 s to 1 ms on `/controls/text` (DESIGN-31). The check's engine posts run as background work, so a page's render or a pushed text queued meanwhile is taken before the check's next post (DESIGN-32). A pushed page's text is compiled once: its renders and posts build it from the type Avalonia's runtime loader emitted, where each compiled it again, about 50 ms of each engine post on `/controls/items` (ENGINE-512). The first verified check after a push there dropped from a median of 8.2 s to 3.7 s ([#170](https://github.com/singularengine/aioros/issues/170)).
-- A post to a page whose bound tables number their fields in write order (a table's header and cells) names its fields from the page's controls instead of writing the whole page, when the walk proves the same fields and the same lists' mark as the write; read-only grids of texts and list boxes no longer stop the lookup. The first verified check after a push on the Gallery's `/controls/items` dropped from a median of 2.95 s to 2.39 s (ENGINE-515, ENGINE-516). Tests that check each lookup against the write also compare the lists' mark and which fields are in a list (ENGINE-514).
-
-### Fixed
-
 - A pushed page whose table has a check box in a column header (the Gallery's `/controls/items`) renders and checks right after its push. The page the push laid out to validate it was shown as the page's first load, its header's presenter still holding the check box, and it failed with "The control CheckBox already has a visual parent" (ENGINE-513).
 - A post the engine binds without writing the page sets a multiple-selection list box written in the XAML to the posted items only: an item its panel had not realized kept its own `IsSelected` and selected itself again when the answer was written, so the Gallery's `/controls/items` answered a post that cleared "Share" with "Share" still checked, and its plan was refused and its posts left to the engine (ENGINE-519).
 
@@ -276,7 +271,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.12...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.13...HEAD
+[0.1.0-preview.13]: https://www.nuget.org/packages/Aioros/0.1.0-preview.13
 [0.1.0-preview.12]: https://www.nuget.org/packages/Aioros/0.1.0-preview.12
 [0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11
 [0.1.0-preview.10]: https://www.nuget.org/packages/Aioros/0.1.0-preview.10

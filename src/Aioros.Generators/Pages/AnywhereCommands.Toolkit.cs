@@ -36,9 +36,9 @@ internal sealed partial class AnywhereCommands
     /// Whether a member CommunityToolkit generates on a type touches nothing of Avalonia, or nothing when the name is not
     /// one it generates: <c>SaveCommand</c> runs its <c>[RelayCommand]</c> method <c>Save</c> or <c>SaveAsync</c> and its
     /// <c>CanExecute</c> member; <c>Title</c>, the property of an <c>[ObservableProperty]</c> field <c>_title</c>, runs
-    /// what its setter runs.
+    /// what its setter runs where it is assigned, and only reads <c>_title</c> where it is read.
     /// </summary>
-    private bool? Modeled(ITypeSymbol type, string name)
+    private bool? Modeled(ITypeSymbol type, string name, bool assigned = true)
     {
         if (Generated(type, name) is { } method)
         {
@@ -46,7 +46,7 @@ internal sealed partial class AnywhereCommands
         }
 
         return Members(type).OfType<IFieldSymbol>().FirstOrDefault(field => Generates(field) == name && Has(field, ObservableProperty)) is { } observed
-            ? Hooks(observed.ContainingType, name) && !Broadcasts(observed) && Notifies(type)
+            ? !assigned || (Hooks(observed.ContainingType, name) && !Broadcasts(observed) && Notifies(type))
             : null;
     }
 
@@ -64,7 +64,7 @@ internal sealed partial class AnywhereCommands
         {
             IMethodSymbol check => Calls(check),
             IPropertySymbol property => Reads(property),
-            null => Modeled(type, name) == true,
+            null => Modeled(type, name, assigned: false) == true,
             _ => true,
         };
 
@@ -146,7 +146,7 @@ internal sealed partial class AnywhereCommands
     private bool Unbound(IInvalidOperation invalid) =>
         invalid.Syntax switch
         {
-            SimpleNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax => Written(invalid.Syntax),
+            SimpleNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax or ObjectCreationExpressionSyntax => Written(invalid.Syntax),
             AssignmentExpressionSyntax or PostfixUnaryExpressionSyntax or PrefixUnaryExpressionSyntax or AwaitExpressionSyntax or ParenthesizedExpressionSyntax or BinaryExpressionSyntax or ArgumentSyntax
                 => invalid.ChildOperations.Any(child => child is IInvalidOperation || child.Descendants().Any(descendant => descendant is IInvalidOperation)),
             _ => false,
@@ -159,9 +159,9 @@ internal sealed partial class AnywhereCommands
             case ExpressionSyntax expression when Emitting(expression) || Qualifies(expression):
                 return true;
             case SimpleNameSyntax name:
-                return Enclosing(name) is { } type && Modeled(type, name.Identifier.ValueText) == true;
+                return Enclosing(name) is { } type && Modeled(type, name.Identifier.ValueText, GeneratedReads.Assigned(name)) == true;
             case MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } access:
-                return Enclosing(access) is { } owner && Modeled(owner, access.Name.Identifier.ValueText) == true;
+                return Enclosing(access) is { } owner && Modeled(owner, access.Name.Identifier.ValueText, GeneratedReads.Assigned(access)) == true;
             case MemberAccessExpressionSyntax access when Emitting(access.Expression):
                 return true;
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when Emitting(access.Expression):
@@ -170,13 +170,39 @@ internal sealed partial class AnywhereCommands
                 return Written(access.Expression);
             case MemberAccessExpressionSyntax access:
                 return Model(access.SyntaxTree).GetTypeInfo(access.Expression, cancellationToken).Type is { TypeKind: not TypeKind.Error } receiver
-                    && Modeled(Code(receiver), access.Name.Identifier.ValueText) == true;
+                    ? Modeled(Code(receiver), access.Name.Identifier.ValueText, GeneratedReads.Assigned(access)) == true
+                    : Reads(access);
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when CommandMembers.Contains(access.Name.Identifier.ValueText, StringComparer.Ordinal) && Command(access.Expression):
                 return Written(access.Expression);
+            case InvocationExpressionSyntax invocation:
+                return Reads(invocation);
+            case ObjectCreationExpressionSyntax creation:
+                return Reads(creation);
             default:
                 return false;
         }
     }
+
+    /// <summary>
+    /// Whether an expression that does not bind because it reads a property CommunityToolkit generates from an
+    /// <c>[ObservableProperty]</c> field of the model (<c>Name.Trim()</c>, <c>this.Name.Length</c>) runs nothing of
+    /// Avalonia: the generated getter returns the field, so the expression is bound again with the field in the
+    /// property's place, and the member it reaches is judged as bound code is. One that still does not bind is not followed.
+    /// </summary>
+    private bool Reads(ExpressionSyntax expression) =>
+        Enclosing(expression) is { } owner
+        && GeneratedReads.Bind(Model(expression.SyntaxTree), expression, name => Field(owner, name), cancellationToken) switch
+        {
+            IMethodSymbol { MethodKind: MethodKind.DelegateInvoke } => false,
+            IMethodSymbol { MethodKind: MethodKind.Constructor } constructor => Free(constructor.ContainingType) && Calls(constructor),
+            IMethodSymbol method => Calls(method.ReducedFrom ?? method) && Free(method.ReturnType),
+            IPropertySymbol property => Through(property.GetMethod, property),
+            IFieldSymbol field => InApp(field) || Free(field.ContainingType),
+            _ => false,
+        };
+
+    private static string? Field(ITypeSymbol owner, string name) =>
+        Members(owner).OfType<IFieldSymbol>().FirstOrDefault(field => Generates(field) == name && Has(field, ObservableProperty))?.Name;
 
     /// <summary>Whether an unbound name is a class Aioros's own generators write into <c>Aioros.Generated</c> for the app, whose members only build strings: <c>Routes</c> and <c>AiorosSources</c>.</summary>
     private bool Emitting(ExpressionSyntax expression) =>

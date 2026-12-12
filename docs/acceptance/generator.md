@@ -420,6 +420,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** only the last model's commands are listed: raising a change runs the overrides of `OnPropertyChanged` and `OnPropertyChanging` in the model's chain and in the types derived from it, a call to a virtual member on the model itself runs its overrides, and a change broadcast to recipients, validated, or observed by the model's own handlers runs code the generator does not follow.
 
+### GENERATOR-427: Reading a property CommunityToolkit generates reads its field
+
+- **Given** an app view model with `[ObservableProperty]` fields whose properties the generator cannot see (CommunityToolkit writes them), one of them marked `[NotifyDataErrorInfo]`, one holding Avalonia's `Dispatcher`, and one whose property has the name of a type the app declares (`Status`), with a `[RelayCommand]` that reads them (`new Profile(Name.Trim() + Options.First(option => option == Status), this.Name.Length + Saved.Length)`) and sets an unmarked one, one that sets the `[NotifyDataErrorInfo]` property, one that calls `Ui.Post`, and one that calls a method no code the generator sees declares (`Saved.Missing()`)
+- **When** the page registry is generated
+- **Then** only the first command is listed: a read of a generated property runs its getter, which returns the field, so an expression that does not bind only because of such reads, a name the generator binds to a type included (the model's member hides the type where the property exists), is bound again with the fields in their place and the member it reaches (`string.Trim`, `Dispatcher.Post`, the record's constructor) is judged as bound code is; only an assignment, an increment, a deconstruction or a reference runs the setter (GENERATOR-422, GENERATOR-426), and an expression that still does not bind is not followed (GENERATOR-424).
+
+*Precedent: CommunityToolkit.Mvvm's generated getter for an `[ObservableProperty]` field (`get => _name;`); Roslyn's `SemanticModel.GetSpeculativeSymbolInfo`, which the IDE's refactorings use to bind an edited expression at its position without changing the compilation.*
+
 ## Aioros navigation registration
 
 ### GENERATOR-35: Registered interfaces navigate through the navigator

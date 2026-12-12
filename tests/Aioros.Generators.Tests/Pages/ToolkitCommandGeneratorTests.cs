@@ -249,4 +249,94 @@ public sealed class ToolkitCommandGeneratorTests
         Assert.Empty(result.WarningsAsErrors());
         Assert.Equal(["RecountCommand"], page.AnywhereCommands);
     }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-427")]
+    public void ReadingAPropertyCommunityToolkitGeneratesReadsItsField()
+    {
+        var result = new GeneratorHarness()
+            .Library("Avalonia.Base", ToolkitStubs.Avalonia, Libraries.Framework)
+            .Library("CommunityToolkit.Mvvm", ToolkitStubs.Toolkit, Libraries.Framework)
+            .Source("""
+                using System.Linq;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                using CommunityToolkit.Mvvm.Input;
+
+                namespace App.Models
+                {
+                    public sealed record Profile(string Name, int Length);
+
+                    public sealed record Status(string Name);
+
+                    public sealed partial class SettingsModel : ObservableObject
+                    {
+                        [ObservableProperty]
+                        [NotifyDataErrorInfo]
+                        private string _name = "";
+
+                        [ObservableProperty]
+                        private string _saved = "";
+
+                        [ObservableProperty]
+                        private string _status = "";
+
+                        [ObservableProperty]
+                        private Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;
+
+                        public Profile? Last { get; private set; }
+
+                        public string[] Options { get; } = ["open", "done"];
+
+                        [RelayCommand]
+                        private void Save()
+                        {
+                            Last = new Profile(Name.Trim() + Options.First(option => option == Status), this.Name.Length + Saved.Length);
+                            Saved = "Changes saved.";
+                        }
+
+                        [RelayCommand]
+                        private void Rename() => Name = Saved.ToUpperInvariant();
+
+                        [RelayCommand]
+                        private void Dispatch() => Ui.Post(() => { });
+
+                        [RelayCommand]
+                        private void Lost() => Saved = Saved.Missing();
+                    }
+                }
+                """)
+            .Generated("""
+                namespace App.Models
+                {
+                    public static class Lost
+                    {
+                        public static string Missing(this string value) => value;
+                    }
+
+                    public sealed partial class SettingsModel
+                    {
+                        public string Name { get => _name; set => SetProperty(ref _name, value); }
+                        public string Saved { get => _saved; set => SetProperty(ref _saved, value); }
+                        public string Status { get => _status; set => SetProperty(ref _status, value); }
+                        public Avalonia.Threading.Dispatcher Ui { get => _ui; set => SetProperty(ref _ui, value); }
+                        public System.Windows.Input.ICommand SaveCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Save);
+                        public System.Windows.Input.ICommand RenameCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Rename);
+                        public System.Windows.Input.ICommand DispatchCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Dispatch);
+                        public System.Windows.Input.ICommand LostCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(Lost);
+                    }
+                }
+                """)
+            .Xaml("Pages/settings/Page.axaml", """
+                <StackPanel>
+                  <Button Command="{Binding SaveCommand}" />
+                  <Button Command="{Binding RenameCommand}" />
+                  <Button Command="{Binding DispatchCommand}" />
+                  <Button Command="{Binding LostCommand}" />
+                </StackPanel>
+                """, "SettingsModel")
+            .Run();
+        var page = Assert.Single(result.Pages(out _), page => page.Route == "/settings");
+
+        Assert.Equal(["SaveCommand"], page.AnywhereCommands);
+    }
 }

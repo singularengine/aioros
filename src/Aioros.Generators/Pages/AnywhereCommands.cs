@@ -147,7 +147,7 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
             };
         }
 
-        return Map(type, project) is ITypeSymbol declared && Modeled(declared, member is IMethodSymbol { AssociatedSymbol: { } associated } ? associated.Name : member.Name) == true;
+        return Map(type, project) is ITypeSymbol declared && Modeled(declared, member is IMethodSymbol { AssociatedSymbol: { } associated } ? associated.Name : member.Name, member is not IMethodSymbol { MethodKind: MethodKind.PropertyGet }) == true;
     }
 
     private bool Follows(IMethodSymbol code)

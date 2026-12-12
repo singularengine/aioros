@@ -69,8 +69,20 @@ public sealed class DesignReloadTests(EngineFixture fixture)
 
         return AppDomain.CurrentDomain.GetAssemblies()
             .Where(static assembly => assembly.IsDynamic)
-            .SelectMany(static assembly => assembly.GetTypes())
+            .SelectMany(Types)
             .Count(type => type.Name.StartsWith("Builder_", StringComparison.Ordinal) && type.Name.Contains("Pages_" + page + "_", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<Type> Types(System.Reflection.Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (System.Reflection.ReflectionTypeLoadException partial)
+        {
+            return partial.Types.OfType<Type>();
+        }
     }
 
     [Fact]

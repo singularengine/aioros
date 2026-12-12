@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\Targets\Aioros.Targets.Ssr\Aioros.Targets.Ssr.csproj" />
     <ProjectReference Include="..\..\src\Aioros.Testing\Aioros.Testing.csproj" />
     <ProjectReference Include="..\Aioros.Markup.Library\Aioros.Markup.Library.csproj" />
+    <ProjectReference Include="..\Apps\Dispatch\Dispatch\Dispatch.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Aioros.Targets.Ssr.Tests\Pages\RecordedLogs.cs" Link="Hosting\RecordedLogs.cs" />

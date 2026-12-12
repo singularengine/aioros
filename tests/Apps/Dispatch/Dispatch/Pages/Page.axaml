@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:d="using:Dispatch.Data" xmlns:vm="using:Dispatch.Modules.Overview"
+             x:DataType="vm:OverviewViewModel">
+  <StackPanel Spacing="16" a:Web.Keep="Region, Period, IsAnnouncementOpen, IsActivityExpanded">
+    <TextBlock Text="Overview" FontSize="24" />
+    <ItemsControl ItemsSource="{Binding Kpis}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="d:Kpi">
+          <Border BorderThickness="1" BorderBrush="Gray" Padding="12">
+            <StackPanel>
+              <TextBlock Text="{Binding Label}" />
+              <TextBlock Text="{Binding Value}" FontSize="20" />
+              <TextBlock Text="{Binding Trend}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button Content="Week" Command="{Binding SetPeriodCommand}" CommandParameter="Week" />
+      <Button Content="Month" Command="{Binding SetPeriodCommand}" CommandParameter="Month" />
+      <Button Content="Quarter" Command="{Binding SetPeriodCommand}" CommandParameter="Quarter" />
+      <TextBlock Text="{Binding PeriodLabel}" VerticalAlignment="Center" />
+    </StackPanel>
+    <ItemsControl ItemsSource="{Binding Regions}" a:Web.ItemKey="Name">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:RegionChip">
+          <Panel>
+            <Button Content="{Binding Name}" Command="{Binding $parent[UserControl].((vm:OverviewViewModel)DataContext).SetRegionCommand}" CommandParameter="{Binding Name}" IsVisible="{Binding !IsOn}" />
+            <TextBlock Text="{Binding Name}" FontWeight="Bold" IsVisible="{Binding IsOn}" Margin="8,0" VerticalAlignment="Center" />
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl ItemsSource="{Binding Activity}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ActivityRow">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding Time}" />
+            <TextBlock Text="{Binding Region}" />
+            <TextBlock Text="{Binding Text}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="{Binding ActivityToggleLabel}" Command="{Binding ToggleActivityCommand}" />
+      <Button Content="Read announcement" Command="{Binding OpenAnnouncementCommand}" />
+    </StackPanel>
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsAnnouncementOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding Announcement}" />
+        <Button Content="Close announcement" Command="{Binding CloseAnnouncementCommand}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

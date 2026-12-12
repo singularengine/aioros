@@ -62,6 +62,9 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     /// <summary>The view contracts the pages bind, whose design data the definitions name in design builds.</summary>
     public ViewContracts? Contracts { get; set; }
 
+    /// <summary>The kept members of a page's or a layout's file (<c>a:Web.Keep</c>), as code with <c>{SLOT}</c> where its model's slot goes.</summary>
+    public Func<string, IReadOnlyList<(string Path, string Code)>>? Kept { get; set; }
+
     private readonly StringBuilder _views = new();
     private readonly Dictionary<string, string> _viewFields = new(StringComparer.Ordinal);
 
@@ -112,6 +115,11 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         }
 
         initializers.AddRange(Threads(page, layouts, views, commands));
+
+        if (Kept is { } kept && layouts.Select(layout => layout.Source).Append(route.Source).SelectMany((source, slot) => kept(source).Select(member => member.Code.Replace("{SLOT}", slot.ToString(System.Globalization.CultureInfo.InvariantCulture)))).ToList() is { Count: > 0 } members)
+        {
+            initializers.Add("Kept = [" + string.Join(", ", members) + "]");
+        }
 
         initializers.Add("DataContract = \"" + Contract(layouts.Select(layout => layout.Model.Loader).Append(page.Loader), views) + "\"");
         initializers.AddRange(ViewMembers(views));

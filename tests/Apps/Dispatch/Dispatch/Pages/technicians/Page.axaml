@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Technicians"
+             x:DataType="vm:TechniciansViewModel">
+  <StackPanel Spacing="16" a:Web.Keep="Skill, Search, ShowOffDuty, Page, SelectedId, Availability, StartsBefore, IsAssignSheetOpen, Pinned">
+    <TextBlock Text="Technicians" FontSize="24" />
+    <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="{Binding SkillLabel}" VerticalAlignment="Center" />
+      <Button Content="Next skill" Command="{Binding NextSkillCommand}" />
+      <Button Content="{Binding DutyLabel}" Command="{Binding ToggleOffDutyCommand}" />
+      <Button Content="Early starters" Command="{Binding EarlyStartersCommand}" />
+      <TextBlock Text="{Binding StartsLabel}" VerticalAlignment="Center" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBox Text="{Binding Search}" PlaceholderText="Name" Width="200" />
+      <Button Content="Search technicians" Command="{Binding ApplySearchCommand}" />
+    </StackPanel>
+    <ItemsControl ItemsSource="{Binding Rows}" a:Web.ItemKey="Id">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:TechnicianRow">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{Binding Name}" Command="{Binding $parent[UserControl].((vm:TechniciansViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Id}" />
+            <Button Content="{Binding PinText}" Command="{Binding $parent[UserControl].((vm:TechniciansViewModel)DataContext).PinCommand}" CommandParameter="{Binding Id}" />
+            <TextBlock Text="{Binding Skill}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Zone}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Duty}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Previous technicians" Command="{Binding PreviousPageCommand}" />
+      <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
+      <Button Content="Next technicians" Command="{Binding NextPageCommand}" />
+    </StackPanel>
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="12" IsVisible="{Binding HasSelection}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding SelectedName}" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Content="Today view" Command="{Binding ShowAvailabilityCommand}" CommandParameter="Today" />
+          <Button Content="Week view" Command="{Binding ShowAvailabilityCommand}" CommandParameter="Week" />
+          <TextBlock Text="{Binding AvailabilityLabel}" VerticalAlignment="Center" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Shifts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ShiftRow">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding Day}" />
+                <TextBlock Text="{Binding Hours}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="Assign an order" Command="{Binding OpenAssignCommand}" />
+      </StackPanel>
+    </Border>
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsAssignSheetOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Order number" />
+        <TextBox Text="{Binding AssignOrder}" Width="120" HorizontalAlignment="Left" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Assign" Command="{Binding AssignCommand}" />
+          <Button Content="Close assignment" Command="{Binding CloseAssignCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

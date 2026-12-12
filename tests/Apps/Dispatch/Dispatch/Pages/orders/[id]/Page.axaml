@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Orders"
+             x:DataType="vm:OrderDetailViewModel">
+  <StackPanel Spacing="16" a:Web.Keep="Tab, IsNoteSheetOpen, TimelinePage, NewestFirst">
+    <TextBlock Text="{Binding Title}" FontSize="24" />
+    <TextBlock Text="{Binding Customer}" />
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button Content="Summary tab" Command="{Binding ShowTabCommand}" CommandParameter="Summary" />
+      <Button Content="Timeline tab" Command="{Binding ShowTabCommand}" CommandParameter="Timeline" />
+      <Button Content="Billing tab" Command="{Binding ShowTabCommand}" CommandParameter="Billing" />
+    </StackPanel>
+    <TextBlock Text="Summary of the order" IsVisible="{Binding IsSummaryTab}" />
+    <StackPanel Spacing="6" IsVisible="{Binding IsTimelineTab}">
+      <Button Content="{Binding OrderLabel}" Command="{Binding FlipOrderCommand}" />
+      <ItemsControl ItemsSource="{Binding Events}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:EventRow">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding At}" />
+              <TextBlock Text="{Binding Text}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Previous events" Command="{Binding PreviousEventsCommand}" />
+        <TextBlock Text="{Binding TimelineLabel}" VerticalAlignment="Center" />
+        <Button Content="Next events" Command="{Binding NextEventsCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Text="{Binding Total}" IsVisible="{Binding IsBillingTab}" />
+    <Button Content="Add note" Command="{Binding OpenNoteSheetCommand}" />
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsNoteSheetOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="New note" FontWeight="SemiBold" />
+        <TextBox Text="{Binding NoteText}" Width="320" HorizontalAlignment="Left" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save note" Command="{Binding SaveNoteCommand}" />
+          <Button Content="Discard note" Command="{Binding CloseNoteSheetCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

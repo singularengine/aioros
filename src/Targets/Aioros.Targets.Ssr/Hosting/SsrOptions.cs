@@ -50,6 +50,24 @@ public sealed class SsrOptions
 
     public string HeadCss { get; set; } = string.Empty;
 
+    /// <summary>How long a page's kept state opens after the answer that wrote it, 8 hours unless set.</summary>
+    public static readonly TimeSpan DefaultKeptStateLifetime = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// How long the kept state an answer writes (<c>a:Web.Keep</c>, the <c>_k</c> field) opens, 8 hours by default: a post
+    /// carrying an older one is stale and the page loads anew, as after a server restart without a shared key ring. A
+    /// kept state also opens only on the path that wrote it and for the visitor it was written for.
+    /// </summary>
+    public TimeSpan KeptStateLifetime
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value, TimeSpan.Zero);
+            field = value;
+        }
+    } = DefaultKeptStateLifetime;
+
     /// <summary>The heartbeat of live streams when nothing else is sent, 15 seconds unless set.</summary>
     public static readonly TimeSpan DefaultLiveHeartbeat = TimeSpan.FromSeconds(15);
 

@@ -2587,3 +2587,57 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page in Chromium whose visitor is not signed in
 - **When** the visitor edits a field
 - **Then** the draft is kept per browser as SSR-279 says and offered to a visitor not signed in; when a user signs in on that browser, that older draft, which has no scope, is not offered to them.
+
+## Kept page state
+
+*Precedents: Livewire persists a component's public properties between requests in a snapshot it checksums and still treats as untrusted input; Blazor's `[PersistentState]` persists the members a component names, protected with Data Protection; ASP.NET Web Forms' view state travelled in a hidden field signed with a MAC. `a:Web.Keep` names the members in the XAML instead of on the view model, and leaves out those still at the loaders' values (design audit `docs/audits/2026-12-12-ui-state-across-posts.md`).*
+
+### SSR-501: Only the kept members a post changed travel
+
+- **Given** a page whose `a:Web.Keep` lists members of its model, served with the host's Data Protection seal
+- **When** the page is requested, then a button changing one kept member is pressed
+- **Then** the first answer writes no `_k` input, and the post's answer writes one `_k` input, sealed under a purpose naming the request's path, its visitor and the page's kept members, which only the host's seal for that purpose opens, to that purpose followed by the one changed member: the members still at the values the loaders gave a model created anew are left out.
+
+### SSR-502: A kept state the server did not write is refused
+
+- **Given** a page with kept members and a post's sealed `_k` from an earlier answer
+- **When** the post presses a button with its `_k` tampered, as plain text, sealed by the host for another path, sealed under this page's purpose with another path written before its values, sealed for this page with a value that does not parse as its member's type, a member index the page does not have or a JSON array, or longer than 65,536 characters
+- **Then** each is answered `303` back to the page, and the command does not run.
+
+### SSR-503: Kept state reaches a model created again after the command
+
+- **Given** a page whose model takes its loader's data and has no `Receive`, so the loaders run again after a command and the model is created again
+- **When** a post restores kept members and its command changes another one
+- **Then** the answer shows every kept member as the post left it, carried onto the model created again, while a member that is not kept shows the new model's value.
+
+### SSR-504: Kept state is restored before the fields and the command
+
+- **Given** a page whose kept member is read by its command and whose bound field writes another kept member
+- **When** a post carries both the sealed `_k` and the field
+- **Then** the command sees the kept value restored, and the field's posted value wins over the kept value of the member it is bound to.
+
+### SSR-505: A kept state opens only for the page and the visitor it was written for
+
+*Precedent: ASP.NET Web Forms' ViewState MAC with `ViewStateUserKey`, which binds a page's state to its user; Data Protection's purposes.*
+
+- **Given** a page `/kept/{id}` with kept members, a `_k` written for visitor A on `/kept/1`, and a `_k` written for the signed-in user Ada on `/kept/1`
+- **When** A posts its `_k` to `/kept/2`, visitor B (another `aioros-visitor` cookie) posts A's `_k` to `/kept/1`, and the signed-in user Bob posts Ada's `_k` to `/kept/1`
+- **Then** each is answered `303` back to its page and the command does not run, while A posting its own `_k` to `/kept/1` and Ada posting hers answer `200` with the kept values restored.
+
+### SSR-506: A kept state expires
+
+- **Given** a page with kept members, the option `KeptStateLifetime` at its default of 8 hours, and the server's clock a `FakeTimeProvider`
+- **When** a `_k` is posted 7 hours after it was written, and another one 8 hours and 1 second after it was written
+- **Then** the first is restored, and the second is answered `303` back to the page without running the command.
+
+### SSR-507: Without a seal nothing is kept
+
+- **Given** a web host whose `IStateSeal` registration was removed
+- **When** a page with kept members answers a post that changed one, and a post carries a plain `_k` naming a kept member
+- **Then** the answer writes no `_k`, and the post carrying one is answered `303` back to the page without running the command.
+
+### SSR-508: A kept state the app cannot take back is never a server error
+
+- **Given** a page whose kept member's setter throws for a value it was given before (a list that shrank), and a kept set that grew past 1,024 items
+- **When** a post's `_k` restores the value the setter now refuses, and a command fills the set past 1,024 items
+- **Then** the first post is answered `303` back to the page instead of `500`; the second answer writes `_k` without that set, logs a warning naming the member, and the next post from it answers `200`.

@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Inventory"
+             x:DataType="vm:InventoryViewModel">
+  <StackPanel Spacing="16" a:Web.Keep="Category, Level, Search, IsGrouped, Page, SelectedSku, CheckedSkus, Tab, IsEditorOpen, IsPhotoOpen, SupplierSearch, SupplierPage, RestockPage">
+    <TextBlock Classes="h1" Text="Inventory" FontSize="24" />
+    <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Text="Category" VerticalAlignment="Center" />
+      <ItemsControl ItemsSource="{Binding Categories}" a:Web.ItemKey="Key">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:Chip">
+            <Panel>
+              <Button Content="{Binding Label}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).SetCategoryCommand}" CommandParameter="{Binding Key}" IsVisible="{Binding !IsOn}" />
+              <TextBlock Text="{Binding Label}" FontWeight="Bold" IsVisible="{Binding IsOn}" VerticalAlignment="Center" Margin="8,0" />
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Text="Stock" VerticalAlignment="Center" />
+      <ItemsControl ItemsSource="{Binding Levels}" a:Web.ItemKey="Key">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:Chip">
+            <Panel>
+              <Button Content="{Binding Label}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).SetLevelCommand}" CommandParameter="{Binding Key}" IsVisible="{Binding !IsOn}" />
+              <TextBlock Text="{Binding Label}" FontWeight="Bold" IsVisible="{Binding IsOn}" VerticalAlignment="Center" Margin="8,0" />
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBox Text="{Binding Search}" PlaceholderText="Search parts" Width="240" />
+      <Button Content="Search parts" Command="{Binding ApplySearchCommand}" />
+      <Button Content="{Binding GroupingLabel}" Command="{Binding ToggleGroupingCommand}" />
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasChecked}">
+      <TextBlock Text="{Binding CheckedLabel}" VerticalAlignment="Center" />
+      <Button Content="Reorder checked" Command="{Binding ReorderCommand}" />
+      <Button Content="Clear checked" Command="{Binding ClearCheckedCommand}" />
+    </StackPanel>
+
+    <ItemsControl ItemsSource="{Binding Groups}" a:Web.ItemKey="Name" IsVisible="{Binding IsGrouped}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ItemGroup">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+            <ItemsControl ItemsSource="{Binding Rows}" a:Web.ItemKey="Sku">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ItemRow">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding Sku}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Sku}" />
+                    <Button Content="{Binding CheckText}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).ToggleCheckedCommand}" CommandParameter="{Binding Sku}" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Level}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <ItemsControl ItemsSource="{Binding Rows}" a:Web.ItemKey="Sku" IsVisible="{Binding IsFlat}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ItemRow">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{Binding Sku}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Sku}" />
+            <Button Content="{Binding CheckText}" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).ToggleCheckedCommand}" CommandParameter="{Binding Sku}" />
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Category}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Quantity}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Previous parts" Command="{Binding PreviousPageCommand}" />
+      <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
+      <Button Content="Next parts" Command="{Binding NextPageCommand}" />
+    </StackPanel>
+
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="12" IsVisible="{Binding HasSelection}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding SelectedTitle}" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Content="Details tab" Command="{Binding ShowTabCommand}" CommandParameter="Details" />
+          <Button Content="Stock tab" Command="{Binding ShowTabCommand}" CommandParameter="Stock" />
+          <Button Content="Supplier tab" Command="{Binding ShowTabCommand}" CommandParameter="Supplier" />
+        </StackPanel>
+        <TextBlock Text="{Binding SelectedDetails}" IsVisible="{Binding IsDetailsTab}" />
+        <TextBlock Text="{Binding SelectedStock}" IsVisible="{Binding IsStockTab}" />
+        <TextBlock Text="{Binding SelectedSupplier}" IsVisible="{Binding IsSupplierTab}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Edit name" Command="{Binding OpenEditorCommand}" />
+          <Button Content="View photo" Command="{Binding OpenPhotoCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsEditorOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Rename part" FontWeight="SemiBold" />
+        <TextBox Text="{Binding DraftName}" Width="240" HorizontalAlignment="Left" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save name" Command="{Binding SaveNameCommand}" />
+          <Button Content="Cancel rename" Command="{Binding CloseEditorCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Background="#202020" Padding="24" IsVisible="{Binding IsPhotoOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Photo of the selected part" Foreground="White" />
+        <TextBlock Text="{Binding SelectedTitle}" Foreground="White" />
+        <Button Content="Close photo" Command="{Binding ClosePhotoCommand}" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="Suppliers" FontWeight="SemiBold" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBox Text="{Binding SupplierSearch}" PlaceholderText="Search suppliers" Width="200" />
+        <Button Content="Search suppliers" Command="{Binding ApplySupplierSearchCommand}" />
+      </StackPanel>
+      <ItemsControl ItemsSource="{Binding Suppliers}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SupplierRow">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Name}" />
+              <TextBlock Text="{Binding Region}" />
+              <TextBlock Text="{Binding Lead}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Previous suppliers" Command="{Binding PreviousSupplierPageCommand}" />
+        <TextBlock Text="{Binding SupplierPageLabel}" VerticalAlignment="Center" />
+        <Button Content="Next suppliers" Command="{Binding NextSupplierPageCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="Restocks" FontWeight="SemiBold" />
+      <ItemsControl ItemsSource="{Binding Restocks}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RestockRow">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Sku}" />
+              <TextBlock Text="{Binding Due}" />
+              <TextBlock Text="{Binding Quantity}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Previous restocks" Command="{Binding PreviousRestockPageCommand}" />
+        <TextBlock Text="{Binding RestockPageLabel}" VerticalAlignment="Center" />
+        <Button Content="Next restocks" Command="{Binding NextRestockPageCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

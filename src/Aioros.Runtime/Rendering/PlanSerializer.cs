@@ -57,6 +57,7 @@ public static class PlanSerializer
             TreeNode tree => Tree(writer, tree),
             ShapeNode shape => Shape(writer, shape),
             ItemKeySuffixNode => Suffix(writer),
+            KeepNode => Keep(writer),
             BranchNode branch => Branch(writer, branch),
             DepthNode depth => Depth(writer, depth),
             LevelNode levels => Levels(writer, levels),
@@ -104,6 +105,12 @@ public static class PlanSerializer
     private static string? Suffix(Utf8JsonWriter writer)
     {
         writer.WriteString("t", "item-key");
+        return null;
+    }
+
+    private static string? Keep(Utf8JsonWriter writer)
+    {
+        writer.WriteString("t", "keep");
         return null;
     }
 

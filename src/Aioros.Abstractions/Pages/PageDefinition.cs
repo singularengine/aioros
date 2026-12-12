@@ -20,6 +20,12 @@ public sealed record PageDefinition(
     /// <summary>The page's loader, when it has one; its view model is then created from the loader's data.</summary>
     public LoaderDefinition? Loader { get; init; }
 
+    /// <summary>
+    /// The members of the layouts' and the page's models listed in <c>a:Web.Keep</c>, in document order, the layouts' first:
+    /// the web keeps those whose values differ from what the loaders give a model created anew across posts.
+    /// </summary>
+    public ImmutableArray<KeptMember> Kept { get; init; } = [];
+
     /// <summary>The page's design data when it binds a view contract, in design builds only.</summary>
     public PageDesign? Design { get; init; }
 

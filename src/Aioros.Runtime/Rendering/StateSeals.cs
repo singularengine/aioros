@@ -9,6 +9,12 @@ public interface IStateSeal
     string Seal(string value);
 
     bool TryOpen(string sealedValue, out string value);
+
+    /// <summary>
+    /// The seal for one purpose, which opens only what it sealed and only for <paramref name="lifetime"/> after it sealed
+    /// it; this seal itself unless the seal derives keys by purpose and limits their lifetime.
+    /// </summary>
+    IStateSeal For(string purpose, TimeSpan lifetime) => this;
 }
 
 /// <summary>

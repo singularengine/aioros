@@ -8,6 +8,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Themes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -20,7 +21,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
     /// <summary>
     /// Answers the post on <paramref name="held"/>, a live connection's models, or on models loaded for it, and returns the
-    /// models as the answer left them, after the loaders it ran again. Held models navigate with the navigator of the scope
+    /// models as the answer left them, after the loaders it ran again. The values of the page's kept members
+    /// (<c>a:Web.Keep</c>) the post carries are restored into loaded models first, and a post whose kept values this server
+    /// did not seal for the page is stale (SSR-502). Held models navigate with the navigator of the scope
     /// they come from, <paramref name="scope"/>, opened on the post's page first so an earlier post's navigation is not
     /// followed again (SSR-290).
     /// </summary>
@@ -42,28 +45,23 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         var models = loaded.Models;
+        using var kept = held is null ? Keep(http, page, models) : null;
+        if (Restored(kept, values, models) is not { } restored)
+        {
+            PageHandler.Stale(http);
+            return loaded;
+        }
+
+        values = restored;
+
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
         var (status, entry, shows, ran) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
         (models, loaded) = Ran(models, loaded, ran);
 
-        if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
+        if (await NotRenderedAsync(http, page, (status, entry), models, loaded, theme, modelsScope) || entry is null)
         {
-            PageRedirects.Redirect(http, StatusCodes.Status303SeeOther, location);
-            return loaded;
-        }
-
-        if (status == PostStatus.Stale)
-        {
-            PageHandler.Stale(http);
-            return loaded;
-        }
-
-        if (status != PostStatus.Rendered || entry is null)
-        {
-            http.Response.StatusCode = status == PostStatus.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
-            await writer.WriteAsync(http, page, theme, await handler.EntryAsync(http, page, models, theme), loaded);
             return loaded;
         }
 
@@ -76,6 +74,45 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return view is { } commanded
             ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes)
             : await AnswerPageAsync(http, page, entry, loaded, theme, values);
+    }
+
+    /// <summary>The kept members of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page that keeps none.</summary>
+    private KeptStates? Keep(HttpContext http, PageDefinition page, ImmutableArray<object?> models) =>
+        page.Kept.IsDefaultOrEmpty
+            ? null
+            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")));
+
+    /// <summary>The post's form with its kept values restored into the models and left out, or nothing when they are refused (SSR-502).</summary>
+    private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values, ImmutableArray<object?> models) =>
+        kept is null ? values : kept.Restore(values, models) ? values.Remove(KeptStates.Field) : null;
+
+    /// <summary>
+    /// Answers a post that did not render the page: one whose command asked for another page is redirected, a stale one
+    /// is sent back to the page, and a refused one answers its status with the page. Returns whether it answered.
+    /// </summary>
+    private async Task<bool> NotRenderedAsync(HttpContext http, PageDefinition page, (PostStatus Status, CachedPage? Entry) answer, ImmutableArray<object?> models, LoadedPage loaded, string theme, IServiceProvider modelsScope)
+    {
+        var status = answer.Status;
+        if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
+        {
+            PageRedirects.Redirect(http, StatusCodes.Status303SeeOther, location);
+            return true;
+        }
+
+        if (status == PostStatus.Stale)
+        {
+            PageHandler.Stale(http);
+            return true;
+        }
+
+        if (status == PostStatus.Rendered && answer.Entry is not null)
+        {
+            return false;
+        }
+
+        http.Response.StatusCode = status == PostStatus.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        await writer.WriteAsync(http, page, theme, await handler.EntryAsync(http, page, models, theme), loaded);
+        return true;
     }
 
     /// <summary>
@@ -127,6 +164,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private async Task<LoadedPage> RevalidateAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme)
     {
         var fresh = await PageLoader.RevalidateAsync(http.RequestServices, page, PageModels.Request(http), loaded, http.RequestAborted);
+        KeptStates.Current?.Carry(loaded.Models, fresh.Models);
         if (await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, fresh), StatusCodes.Status303SeeOther))
         {
             return fresh;
@@ -174,6 +212,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var request = PageModels.Request(http);
         var fresh = others.IsDefaultOrEmpty ? loaded : await PageLoader.RevalidateSlotsAsync(http.RequestServices, page, request, loaded, others, http.RequestAborted);
+        KeptStates.Current?.Carry(loaded.Models, fresh.Models);
         return item is null || fresh.Outcome is { Stops: true } ? fresh : await PageLoader.RevalidateItemAsync(http.RequestServices, page, request, fresh, view.Slot, item, http.RequestAborted);
     }
 

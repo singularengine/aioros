@@ -36,3 +36,8 @@ AIOROS036 | Aioros | Warning | Diagnostics
 AIOROS037 | Aioros | Warning | Diagnostics
 AIOROS038 | Aioros | Warning | Diagnostics
 AIOROS039 | Aioros | Error | Diagnostics
+AIOROS040 | Aioros | Error | Diagnostics
+AIOROS041 | Aioros | Error | Diagnostics
+AIOROS042 | Aioros | Error | Diagnostics
+AIOROS043 | Aioros | Error | Diagnostics
+AIOROS044 | Aioros | Warning | Diagnostics

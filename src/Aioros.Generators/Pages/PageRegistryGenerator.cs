@@ -45,6 +45,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             if (!only)
             {
                 Generate(output, pages, root, compilation, design.Scenarios, design.Enabled);
+                StateWorkarounds.Report(output, compilation, pages);
             }
         });
         context.RegisterSourceOutput(files.Combine(directory).Combine(embed), (output, source) =>
@@ -105,7 +106,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         NoteLocators(output, compilation);
 
-        var emitter = new RegistryEmitter(ApplicationType(compilation), directory, shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation) { Contracts = contracts };
+        var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, source => Of(source).Type);
         var platforms = PlatformDeclarations.Collect(output, sources);
         foreach (var route in map.Routes)
         {
@@ -134,6 +135,14 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         Emit(output, emitter, contracts, map.Routes.Select(route => route.Route));
         EmitAccessors(output, compilation, files);
     }
+
+    /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>
+    private static RegistryEmitter Emitter(SourceProductionContext output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model) =>
+        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation)
+        {
+            Contracts = app.Contracts,
+            Kept = KeptMembers.Cache(output, compilation, source => (sources[source].Path, sources[source].Text, model(source))),
+        };
 
     private static void Emit(SourceProductionContext output, RegistryEmitter emitter, ViewContracts contracts, IEnumerable<string> routes)
     {

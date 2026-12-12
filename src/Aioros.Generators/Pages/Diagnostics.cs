@@ -187,4 +187,44 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor StateForPageState = new(
+        "AIOROS040",
+        "Page state carried through a:Web.State",
+        "'a:Web.State' on {0} names '{1}', {2}; 'a:Web.State' is for a library control's own properties. To keep this page's state across web posts, list the view model's properties in 'a:Web.Keep' (for example a:Web.Keep=\"Category, Page, SelectedSku\"), then delete the hand-written state property, the attached property and their round-trip tests.",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnknownKeptMember = new(
+        "AIOROS041",
+        "A kept member does not exist",
+        "'a:Web.Keep' names '{0}', {1}",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ReadOnlyKeptMember = new(
+        "AIOROS042",
+        "A kept member cannot be set",
+        "'a:Web.Keep' names '{0}' of '{1}', which cannot be set: give it a public setter (not init), or keep a member that has one",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedKeptMember = new(
+        "AIOROS043",
+        "A kept member's type cannot be kept",
+        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, or an array, List<T>, HashSet<T> or ImmutableArray<T> of them",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnkeptCommandState = new(
+        "AIOROS044",
+        "A command sets state the page does not keep",
+        "'{0}' sets '{1}', which {2} shows, but the web creates its model again for every post, so the change is lost on the next post; add it to the page's 'a:Web.Keep' (a:Web.Keep=\"{1}\")",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

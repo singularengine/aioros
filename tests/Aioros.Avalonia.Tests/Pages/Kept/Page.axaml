@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:KeptTally">
+  <StackPanel a:Web.Keep="Count, IsOpen, Note, Shelf, Picked">
+    <TextBlock Text="{Binding Count, StringFormat='Count {0}'}" />
+    <TextBlock Text="{Binding IsOpen, StringFormat='Open {0}'}" />
+    <TextBlock Text="{Binding Generation, StringFormat='Generation {0}'}" />
+    <TextBox Text="{Binding Note}" />
+    <Button Content="Add" Command="{Binding AddCommand}" />
+    <Button Content="Open" Command="{Binding OpenCommand}" />
+    <Button Content="Check" Command="{Binding CheckCommand}" />
+    <Button Content="Shelve" Command="{Binding ShelveCommand}" />
+    <Button Content="Fill" Command="{Binding FillCommand}" />
+  </StackPanel>
+</UserControl>

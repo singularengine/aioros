@@ -1,0 +1,287 @@
+using System.Globalization;
+using Aioros.Pages;
+using Microsoft.CodeAnalysis;
+
+namespace Aioros.Generators.Tests.Pages;
+
+public sealed class KeptMemberGeneratorTests
+{
+    private const string Models = """
+        namespace App.Models;
+        public enum Mode { Board, List }
+        public sealed class Filters
+        {
+            public Mode? Status { get; set; }
+            public string Search { get; set; } = "";
+        }
+        public sealed class ShellModel
+        {
+            public bool IsMenuOpen { get; set; }
+        }
+        public sealed class BoardModel
+        {
+            public string Text { get; set; } = "a";
+            public string? Note { get; set; }
+            public sbyte Tiny { get; set; } = 1;
+            public byte Byte { get; set; } = 2;
+            public short Short { get; set; } = 3;
+            public ushort UShort { get; set; } = 4;
+            public int Page { get; set; } = 5;
+            public uint UInt { get; set; } = 6;
+            public long Long { get; set; } = 7;
+            public ulong ULong { get; set; } = 8;
+            public float Float { get; set; } = 1.5f;
+            public double Double { get; set; } = 0.1;
+            public decimal Money { get; set; } = 12.34m;
+            public bool Flag { get; set; } = true;
+            public Mode Mode { get; set; } = Mode.List;
+            public System.DateOnly Day { get; set; } = new(2026, 12, 13);
+            public System.DateTime At { get; set; } = new(2026, 12, 13, 10, 30, 15, System.DateTimeKind.Utc);
+            public System.DateTimeOffset Stamp { get; set; } = new(2026, 12, 13, 10, 30, 15, System.TimeSpan.FromHours(-5));
+            public System.TimeOnly Time { get; set; } = new(10, 30, 15);
+            public System.TimeSpan Span { get; set; } = System.TimeSpan.FromMinutes(90);
+            public System.Guid Id { get; set; } = System.Guid.Parse("8b0c3f5e-0000-4000-8000-000000000001");
+            public int? Selected { get; set; } = 3;
+            public Mode? Chosen { get; set; }
+            public string[] Tags { get; set; } = ["x", "y"];
+            public System.Collections.Generic.List<int> Marked { get; set; } = [1, 2];
+            public System.Collections.Generic.HashSet<System.Guid> Pinned { get; set; } = [System.Guid.Parse("8b0c3f5e-0000-4000-8000-000000000002")];
+            public System.Collections.Generic.HashSet<string> Checked { get; } = ["SKU-1"];
+            public System.Collections.Immutable.ImmutableArray<Mode> Modes { get; set; } = [Mode.Board];
+            public Filters Filters { get; set; } = new();
+        }
+        """;
+
+    private const string Members = "Text, Note, Tiny, Byte, Short, UShort, Page, UInt, Long, ULong, Float, Double, Money, Flag, Mode, Day, At, Stamp, Time, Span, Id, Selected, Chosen, Tags, Marked, Pinned, Checked, Modes";
+
+    [Fact]
+    [Trait("AC", "GENERATOR-412")]
+    public void KeptMembersAreResolvedAgainstTheDataType()
+    {
+        var result = new GeneratorHarness()
+            .Source(Models)
+            .Xaml("Pages/Layout.axaml", "<a:Outlet />", "ShellModel", " a:Web.Keep=\"IsMenuOpen\"")
+            .Xaml("Pages/board/Page.axaml", "<StackPanel DataContext=\"{Binding Filters}\" x:DataType=\"vm:Filters\" a:Web.Keep=\"Status, Search\" />", "BoardModel", $" a:Web.Keep=\"{Members}\"")
+            .Xaml("Pages/plain/Page.axaml", "<TextBlock />", "ShellModel")
+            .Run();
+        var pages = result.Pages(out var assembly);
+        var board = pages.Single(page => page.Route == "/board");
+        var model = assembly.GetType("App.Models.BoardModel")!;
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["0:IsMenuOpen"], pages.Single(page => page.Route == "/plain").Kept.Select(member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
+        Assert.Equal(
+            ["0:IsMenuOpen", .. Members.Split(", ").Select(member => "1:" + member), "1:Filters.Status", "1:Filters.Search"],
+            board.Kept.Select(member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
+        foreach (var member in board.Kept.Where(member => member.Slot == 1))
+        {
+            var source = Activator.CreateInstance(model)!;
+            var target = Activator.CreateInstance(model)!;
+            Assert.True(member.Write(target, member.Read(source)), member.Path);
+            Assert.Equal(member.Read(source), member.Read(target));
+        }
+
+        var kept = board.Kept.ToDictionary(member => member.Path);
+        var fresh = Activator.CreateInstance(model)!;
+        Assert.Equal("2026-12-13T10:30:15.0000000Z", kept["At"].Read(fresh));
+        Assert.Equal("List", kept["Mode"].Read(fresh));
+        Assert.Equal("[\"x\",\"y\"]", kept["Tags"].Read(fresh));
+        Assert.True(kept["Selected"].Write(fresh, null));
+        Assert.Null(kept["Selected"].Read(fresh));
+        Assert.True(kept["Modes"].Write(fresh, "[]"));
+        Assert.Equal("[]", kept["Modes"].Read(fresh));
+        Assert.True(kept["Checked"].Write(fresh, "[\"SKU-2\",\"SKU-3\"]"));
+        Assert.Equal("[\"SKU-2\",\"SKU-3\"]", kept["Checked"].Read(fresh));
+        Assert.False(kept["Page"].Write(fresh, "five"));
+        Assert.False(kept["Mode"].Write(fresh, "Grid"));
+        Assert.False(kept["Mode"].Write(fresh, "1"));
+        Assert.False(kept["Flag"].Write(fresh, "yes"));
+        Assert.False(kept["Marked"].Write(fresh, "[\"1\",\"x\"]"));
+        Assert.False(kept["Marked"].Write(fresh, KeptValues.Join(Enumerable.Range(0, KeptValues.MaxItems + 1).Select(item => item.ToString(CultureInfo.InvariantCulture)))));
+        Assert.True(kept["Marked"].Write(fresh, KeptValues.Join(Enumerable.Range(0, KeptValues.MaxItems).Select(item => item.ToString(CultureInfo.InvariantCulture)))));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-413")]
+    public void AnUnknownKeptMemberIsABuildError()
+    {
+        var result = new GeneratorHarness()
+            .Source(Models)
+            .Xaml("Pages/board/Page.axaml", """
+                <StackPanel>
+                    <ItemsControl><ItemsControl.ItemTemplate><DataTemplate><TextBlock a:Web.Keep="Text" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <StackPanel DataContext="{Binding $parent.Tag}" a:Web.Keep="Page" />
+                </StackPanel>
+                """, "BoardModel", " a:Web.Keep=\"Pages, Filters.Missing, Missing.Status\"")
+            .Run();
+        var errors = Errors(result, "AIOROS041");
+
+        Assert.Equal(5, errors.Count);
+        Assert.Contains(errors, error => error.Message.Contains("'Pages'", StringComparison.Ordinal) && error.Message.Contains("App.Models.BoardModel", StringComparison.Ordinal) && error.Line == 2);
+        Assert.Contains(errors, error => error.Message.Contains("'Filters.Missing'", StringComparison.Ordinal) && error.Message.Contains("App.Models.Filters", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("'Missing.Status'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("'Text'", StringComparison.Ordinal) && error.Message.Contains("template", StringComparison.Ordinal) && error.Line == 4);
+        Assert.Contains(errors, error => error.Message.Contains("'Page'", StringComparison.Ordinal) && error.Message.Contains("data context", StringComparison.Ordinal) && error.Line == 5);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-414")]
+    public void AReadOnlyKeptMemberIsABuildError()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                public sealed class BoardModel
+                {
+                    public int Count { get; } = 1;
+                    public string Name { get; init; } = "";
+                    public int[] Fixed { get; } = [];
+                }
+                """)
+            .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Count, Name, Fixed\"")
+            .Run();
+        var errors = Errors(result, "AIOROS042");
+
+        Assert.Equal(3, errors.Count);
+        Assert.All(errors, error => Assert.Contains("cannot be set", error.Message, StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Equal(2, error.Line));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-415")]
+    public void AKeptMemberOfAnUnsupportedTypeIsABuildError()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                public sealed record Row(string Name);
+                public sealed class BoardModel
+                {
+                    public Row Selected { get; set; } = new("a");
+                    public System.Collections.Generic.List<Row> Rows { get; set; } = [];
+                    public System.Collections.Generic.Dictionary<string, int> Counts { get; set; } = [];
+                }
+                """)
+            .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Selected, Rows, Counts\"")
+            .Run();
+        var errors = Errors(result, "AIOROS043");
+
+        Assert.Equal(3, errors.Count);
+        Assert.Contains(errors, error => error.Message.Contains("App.Models.Row'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("List<App.Models.Row>", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("Dictionary<string, int>", StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Contains("DateOnly", error.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-416")]
+    public void PageStateCarriedThroughWebStateIsABuildError()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                public sealed class BoardModel
+                {
+                    public string WebState { get; set; } = "";
+                    public string Name { get; set; } = "";
+                }
+                """)
+            .Source("""
+                namespace App.Shared;
+                public static class ViewState
+                {
+                    public static readonly object StateProperty = new();
+                }
+                """)
+            .Xaml("Pages/board/Page.axaml", """
+                <StackPanel xmlns:s="using:App.Shared">
+                    <StackPanel s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State" />
+                    <StackPanel s:ViewState.State="kept" a:Web.State="ViewState.State" />
+                    <TextBox Text="{Binding Name}" a:Web.State="CaretIndex" />
+                    <TextBox Text="{Binding Mode=TwoWay, Path=WebState}" a:Web.State="Text" />
+                    <TextBox Text="{ReflectionBinding WebState, Mode=TwoWay}" a:Web.State="Text" />
+                    <TextBox IsVisible="False" Text="{Binding WebState}" a:Web.State="Text" />
+                    <TextBox a:Web.State="Text">
+                        <TextBox.Text>
+                            <Binding Path="WebState" Mode="TwoWay" />
+                        </TextBox.Text>
+                    </TextBox>
+                    <StackPanel.Styles>
+                        <Style Selector="TextBox.kept">
+                            <Setter Property="a:Web.State" Value="Text" />
+                            <Setter Property="Text" Value="{Binding WebState}" />
+                        </Style>
+                    </StackPanel.Styles>
+                </StackPanel>
+                """, "BoardModel")
+            .Run();
+        var errors = Errors(result, "AIOROS040");
+
+        Assert.Equal([4, 5, 7, 8, 9, 10, 17], errors.Select(error => error.Line));
+        Assert.All(errors, error => Assert.Contains("a:Web.Keep=\"Category, Page, SelectedSku\"", error.Message, StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Contains("delete the hand-written state property, the attached property and their round-trip tests", error.Message, StringComparison.Ordinal));
+        Assert.All(errors.Where((_, index) => index != 1), error => Assert.Contains("a property it binds to its view model", error.Message, StringComparison.Ordinal));
+        Assert.Contains("an attached property of this app", errors[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-417")]
+    public void ACommandsStateThePageDoesNotKeepIsReported()
+    {
+        const string Toolkit = """
+            namespace CommunityToolkit.Mvvm.Input
+            {
+                [System.AttributeUsage(System.AttributeTargets.Method)]
+                public sealed class RelayCommandAttribute : System.Attribute { }
+            }
+            """;
+        const string Board = """
+            namespace App.Models
+            {
+            using CommunityToolkit.Mvvm.Input;
+            public sealed class BoardModel
+            {
+                public int Page { get; set; } = 1;
+                public bool IsSheetOpen { get; set; }
+                public string Query { get; set; } = "";
+                public bool Hidden { get; set; }
+                public string Message { get; set; } = "";
+                [RelayCommand] private void Next() => Page++;
+                [RelayCommand] private void OpenSheet() => IsSheetOpen = true;
+                [RelayCommand] private void Clear() => Query = "";
+                [RelayCommand] private void Hide() => Hidden = true;
+                [RelayCommand] private void Save() => Message = "Saved";
+            }
+            }
+            """;
+        const string Body = """
+            <StackPanel>
+                <TextBlock Text="{Binding Page}" /><Border IsVisible="{Binding IsSheetOpen}" /><TextBox Text="{Binding Query}" /><TextBlock Text="{Binding Message}" />
+                <Button Command="{Binding NextCommand}" /><Button Command="{Binding OpenSheetCommand}" /><Button Command="{Binding ClearCommand}" /><Button Command="{Binding HideCommand}" /><Button Command="{Binding SaveCommand}" />
+            </StackPanel>
+            """;
+        var result = new GeneratorHarness()
+            .Source(Toolkit)
+            .Source(Board, "Models/BoardModel.cs")
+            .Xaml("Pages/board/Page.axaml", Body, "BoardModel", " a:Web.Keep=\"IsSheetOpen\"")
+            .Run();
+        var compiled = new GeneratorHarness()
+            .Library("Models", Toolkit + "\n" + Board)
+            .Xaml("Pages/board/Page.axaml", Body, "BoardModel")
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS044").ToList();
+
+        var warning = Assert.Single(warnings);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("'Next' sets 'Page'", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("a:Web.Keep=\"Page\"", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal("/app/Models/BoardModel.cs", warning.Location.GetLineSpan().Path);
+        Assert.DoesNotContain(compiled.Diagnostics, diagnostic => diagnostic.Id == "AIOROS044");
+    }
+
+    private static List<(string Message, int Line)> Errors(GeneratorResult result, string id) =>
+        [.. result.Diagnostics.Where(diagnostic => diagnostic.Id == id)
+            .Select(diagnostic => (diagnostic.GetMessage(CultureInfo.InvariantCulture), diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1))
+            .OrderBy(error => error.Item2)];
+}

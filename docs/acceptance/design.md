@@ -70,6 +70,24 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
 - **When** the tool gets `/_aioros/design/engine-pages`
 - **Then** it lists each page the engine answers with its route, its reason and where in its XAML (`at`), each page whose posts diverge with the field and the difference, and each miss by route and answer with its count and last reason.
 
+### DESIGN-31: A route checked again with its plan unchanged is answered without the engine
+
+- **Given** a page whose plan the tool has checked, its posts verified through the engine
+- **When** the tool checks the route again and nothing has dropped the page's plan
+- **Then** it answers the same verdict (the same verified, diverging and proven fields) and the engine answers no post for it
+- **When** a reload drops the page's plans (a pushed or saved XAML) and the tool checks the route again
+- **Then** its posts are verified through the engine again.
+
+*Precedent: TypeScript's and Roslyn's incremental checks, which keep a file's diagnostics until its inputs change; the plan's identity is the input here (issue #170).*
+
+### DESIGN-32: A design check yields the engine to requests
+
+- **Given** a design check whose posts the engine verifies
+- **When** the tool checks a route
+- **Then** every engine post of the check runs as background work, so a page's render or a pushed text queued meanwhile runs before the check's next post, as the startup warm-up's do (ENGINE-280).
+
+*Precedent: React's scheduler, whose transitions yield to user input; the startup warm-up already runs as background work (issue #170).*
+
 ## Design requests
 
 ### DESIGN-09: A design request fixes the theme

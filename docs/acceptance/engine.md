@@ -1960,6 +1960,20 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: React Fast Refresh, which re-runs a changed module and mounts what it renders afresh rather than reusing elements a check produced.*
 
+### ENGINE-512: A pushed text is compiled once
+
+- **Given** a page whose text a design tool pushed, which loads and lays out
+- **When** the page is rendered again and again, and posted to, with the same text
+- **Then** each render and post builds the page from the type Avalonia's runtime loader emitted when the push compiled it, and the text is compiled no more; a push of another text compiles that text once, and its renders build from it.
+
+*Precedent: a compiled page's loads, which build from the type the build's XAML compiler emitted; Avalonia's runtime loader builds a text it compiled the same way (`__AvaloniaXamlIlBuild`, or `__AvaloniaXamlIlPopulate` through a class's populate override). Issue #170: each engine post of a design check compiled the pushed page again, about 50 ms of each post on the Gallery's `/controls/items`.*
+
+### ENGINE-513: A pushed page shows a control of its own, not the one its push laid out
+
+- **Given** a pushed page whose table's column header holds a check box (`<TableViewColumn.Header><CheckBox /></TableViewColumn.Header>`)
+- **When** the page is rendered right after the push, which laid the page out to validate it
+- **Then** it renders with the check box in its header, from a page built for the render: the page the push laid out is not shown again, since its header's presenter still held the check box, and showing it failed with "The control CheckBox already has a visual parent ContentPresenter (Host = TableViewColumnHeader)".
+
 ### ENGINE-449: A save read while it is written reports no failure
 
 - **Given** a saved `.axaml` file being reloaded (`SavedXaml.ReloadAsync`)

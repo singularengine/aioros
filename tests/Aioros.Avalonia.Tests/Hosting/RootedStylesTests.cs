@@ -80,4 +80,42 @@ public sealed class RootedStylesTests(EngineFixture fixture)
         Assert.False(check.Reusable);
         Assert.Contains("CheckBox.Padding", check.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-509")]
+    public async Task BoundFillsOfBoxShapesAreInlineBackgroundsAsync()
+    {
+        const string Xaml = """
+            <StackPanel>
+              <Ellipse Width="12" Height="12" Fill="{Binding Color}" />
+              <Rectangle Width="20" Height="10" Stroke="Black" StrokeThickness="1" Fill="{Binding Color}" />
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:LegendRow">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Ellipse Width="8" Height="8" Fill="{Binding Color}" />
+                      <TextBlock Text="{Binding Label}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        foreach (var (from, to) in new[] { (Legend.Warm, Legend.Cool), (Legend.Cool, Legend.Warm) })
+        {
+            var planned = await fixture.CompileAsync(Xaml, from);
+            var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+            var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, to), to);
+
+            Assert.True(planned.Reusable, planned.Failure);
+            Assert.Equal(expected, EngineFixture.Body(planned, to));
+            Assert.Equal(expected, EngineFixture.Body(saved, to));
+        }
+
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(await fixture.CompileAsync(Xaml, Legend.Warm), Legend.Cool), "style=\"background:#0090ff\""));
+        var drawn = await fixture.CompileAsync("""<Canvas Width="20" Height="20"><Ellipse Width="8" Height="8" Fill="{Binding Color}" /></Canvas>""", Legend.Warm);
+        Assert.False(drawn.Reusable);
+        Assert.Contains("Ellipse.Fill is bound", drawn.Failure, StringComparison.Ordinal);
+        Assert.Contains("an Ellipse or a Rectangle drawn as a box", drawn.Failure, StringComparison.Ordinal);
+    }
 }

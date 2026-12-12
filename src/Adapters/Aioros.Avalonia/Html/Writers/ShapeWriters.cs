@@ -61,7 +61,7 @@ internal static class ShapeWriters
             return;
         }
 
-        FailWhenBound(context, shape);
+        FailWhenBound(context, shape, fillFollows: FillsBox(shape));
         var style = context.Box(shape, parent);
         style.Append("flex-shrink:0;");
         var stroked = BoxPaint(style, shape);
@@ -131,13 +131,23 @@ internal static class ShapeWriters
     }
 
     /// <summary>Fails the plan when a property that shapes the geometry or its paint reads the model; <paramref name="pointsFollow"/> lets bound points through, written as a slot.</summary>
-    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false)
+    /// <summary>
+    /// Fails the plan on a geometric property bound to the model, which the shape's markup holds as a constant; a bound
+    /// fill names the form that follows it, a box shape's fill (<see cref="FillsBox"/>), which <paramref name="fillFollows"/>
+    /// says the shape is.
+    /// </summary>
+    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false)
     {
-        if (context.Plan.Planning && Geometric.FirstOrDefault(property => (!pointsFollow || (property != Polyline.PointsProperty && property != Polygon.PointsProperty)) && context.Plan.ReadsModel(control, property)) is { } bound)
+        if (context.Plan.Planning && Geometric.FirstOrDefault(property => (!pointsFollow || (property != Polyline.PointsProperty && property != Polygon.PointsProperty)) && (!fillFollows || property != Shape.FillProperty) && context.Plan.ReadsModel(control, property)) is { } bound)
         {
-            context.Plan.Fail($"{control.GetType().Name}.{bound.Name} is bound");
+            context.Plan.Fail(bound == Shape.FillProperty
+                ? $"{control.GetType().Name}.{bound.Name} is bound, and a shape drawn as SVG holds its fill as a constant: a bound fill is followed on an Ellipse or a Rectangle drawn as a box, outside a Canvas, without a gradient or dashes"
+                : $"{control.GetType().Name}.{bound.Name} is bound");
         }
     }
+
+    /// <summary>Whether a box shape's fill is its element's whole background, so a bound fill is written in its inline style as a bound background is; a gradient stroke shares the background with the fill.</summary>
+    public static bool FillsBox(Shape shape) => shape is Ellipse or Rectangle && !(shape.StrokeThickness > 0 && SvgPaints.IsGradient(shape.Stroke));
 
     private static Rect LayOut(Shape shape)
     {

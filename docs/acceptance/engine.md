@@ -629,6 +629,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is compiled
 - **Then** the plan is reusable and each render writes the model's value in the element's inline style (`background`, `padding` and `border-radius` in px), the same HTML as a page compiled with that model, also after the plans file; given a bound `Padding` on a control whose element is not its frame (a `CheckBox`, whose padding Avalonia puts between its box and its text), the plan is not reusable and its failure names `CheckBox.Padding`.
 
+### ENGINE-509: Bound fills of box shapes are inline backgrounds
+
+- **Given** an `Ellipse` and a `Rectangle` with a stroke whose `Fill` is bound to a color text of the model, and an `ItemsControl` whose item template holds an 8 px `Ellipse` whose `Fill` is bound to its row's color text beside the row's label
+- **When** the page is compiled with one model and rendered with another
+- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, the plan is not reusable and its failure names `Ellipse.Fill` and the form a bound fill is followed in, an `Ellipse` or a `Rectangle` drawn as a box ([#117](https://github.com/singularengine/aioros/issues/117)).
+
+*Precedent: `docs/controls.md` draws an `Ellipse` as a CSS box with `border-radius:50%` and a `Rectangle` as a box whose fill is its background, so a bound fill is that box's bound background.*
+
 ## Plan reach
 
 ### ENGINE-160: Hidden controls are not checked

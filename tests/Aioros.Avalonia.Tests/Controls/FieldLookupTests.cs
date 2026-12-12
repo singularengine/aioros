@@ -146,6 +146,25 @@ public sealed partial class FieldLookupTests(EngineFixture fixture)
         Assert.All(refused, Assert.Null);
     }
 
+
+    [Fact]
+    [Trait("AC", "ENGINE-517")]
+    public async Task APostToATableABindingHidesIsLeftToTheWriteAsync()
+    {
+        var body = Table(Cell).Replace("<TableView ItemsSource", "<Border IsVisible=\"{Binding ShowRows}\"><TableView ItemsSource", StringComparison.Ordinal)
+            .Replace("</TableView>", "</TableView></Border>", StringComparison.Ordinal);
+        var shown = await fixture.HtmlAsync(body, new PickTable());
+        var fields = Field().Matches(shown).Select(static match => match.Groups[1].Value).ToList();
+        var form = PostedForms.Of(shown).SetItem(fields[2], "on").SetItem(fields[3], "on");
+        var model = new PickTable { ShowRows = false };
+
+        var found = await LookUpPageAsync(body, new PickTable { ShowRows = false }, form);
+        await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(body, nameof(PickTable)), [model], form, [], "light", TestContext.Current.CancellationToken);
+
+        Assert.Null(found);
+        Assert.Equal([false, false, false], model.Rows.Select(static row => row.IsPicked));
+    }
+
     private async Task<(string Name, string Agreed, string Save)> NamesAsync(LookupForm model)
     {
         var html = await fixture.HtmlAsync(Body, model);

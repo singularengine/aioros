@@ -159,7 +159,7 @@ internal static class ListedFields
 
     /// <summary>
     /// Adds the fields of a header's or a cell's content in the order of its tree; false when it holds anything else a post
-    /// names (a button, a drop target, a list, a flyout) or a field the write might not write (one hidden); a template's parts are written by their control.
+    /// names (a button, a drop target, a list, a flyout) or a field the write might not write (one hidden there or by an ancestor up to the window); a template's parts are written by their control.
     /// </summary>
     private static bool Content(FormFields found, Control? content)
     {
@@ -167,7 +167,7 @@ internal static class ListedFields
         {
             var field = FieldBinders.Writes(control);
             if ((control is ICommandSource source && (!field || source.Command is not null)) || Drag.IsTarget(control) || control is ItemsControl { ItemsSource: not null } || Flyouts(control)
-                || (field && !Shown(control, content!)))
+                || (field && !Shown(control)))
             {
                 return false;
             }
@@ -181,18 +181,19 @@ internal static class ListedFields
         return true;
     }
 
-    private static bool Shown(Control control, Control content)
+    /// <summary>Whether the control and every visual ancestor up to its window are visible, as the write needs to write it; the window itself is never shown on the engine.</summary>
+    private static bool Shown(Control control)
     {
         for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
         {
+            if (visual is Window)
+            {
+                return true;
+            }
+
             if (!visual.IsVisible)
             {
                 return false;
-            }
-
-            if (ReferenceEquals(visual, content))
-            {
-                return true;
             }
         }
 

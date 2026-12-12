@@ -102,5 +102,8 @@ public sealed partial class PickTable : ObservableObject
     [ObservableProperty]
     public partial string Note { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial bool ShowRows { get; set; } = true;
+
     public System.Collections.ObjectModel.ObservableCollection<PickRow> Rows { get; } = [new("Ada"), new("Grace"), new("Linus")];
 }

@@ -2171,6 +2171,14 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** a post carries the mark of a page whose table held fewer rows, or the table's cells hold a button, or a field a binding hides, or a list before the table holds fields the write numbers first, or a grid beside it holds a check box column
 - **Then** the lookup names nothing and the page's write binds the post, so no post binds a field the write would not: the lookup stands only when the post's mark of the lists, including the number of the first field in them, is the one it computes.
 
+### ENGINE-517: A table a binding hides is left to the write
+
+- **Given** a page with a bound table whose cells hold check boxes, inside a container whose `IsVisible` is bound to the model and false, so the write writes none of its fields
+- **When** a post names two of its rows' check boxes, with the names and the lists' mark a render that showed the table wrote
+- **Then** the lookup names nothing, the page's write binds the post, and no row is picked: a field the lookup numbers in a table must be shown up to the window, as a field outside it must be (ENGINE-495), so a forged post cannot bind a field the visitor is not shown.
+
+*Precedent: ENGINE-495, a name the shown page does not hold is left to the write; the security delta audit of 2026-12-12 for 0.1.0-preview.13 found the table's walk checked visibility only up to a cell's content.*
+
 ## Pages mounted ahead
 
 *Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*

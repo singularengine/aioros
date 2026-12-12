@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- `aioros init-agents` also writes a "Web patterns in an Aioros app" section into the app's `AGENTS.md`: page state kept with `a:Web.Keep` rather than by hand through `a:Web.State`, list items identified by `a:Web.ItemKey` or an `Id`, framework-agnostic view models, shareable state in the URL, `INotifyDataErrorInfo`, `INavigator`, `search_docs` before inventing a pattern, and reading each `AIOROS` diagnostic's fix. Each section is appended on its own when its heading is missing, so an `AGENTS.md` written by an earlier version gains the new section on the next run (MCP-21, MCP-51).
+
 ## [0.1.0-preview.15] - 2026-12-13
 
 ### Breaking

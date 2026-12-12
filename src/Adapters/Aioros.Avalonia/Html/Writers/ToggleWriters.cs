@@ -31,8 +31,24 @@ internal static class ToggleWriters
         context.Root(toggle, CssValues.Join(look?.States ?? ToggleStates(context, toggle, "ToggleButton"), own is null ? null : context.Sheet.Rules(own.Rules.Select(static rule => (rule.Selector, string.Concat(rule.Rule.Select(static entry => $"{entry.Key}:{entry.Value};")))))), style, attributes: false);
         context.Plan.Literal(">");
         WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty);
-        context.Content(toggle.Content);
+        WriteContent(context, toggle, toggle.Content);
         context.Plan.Literal("</label>");
+    }
+
+    /// <summary>
+    /// A toggle's content, written in its presenter as an item's (<see cref="HtmlContext.WriteInItem"/>): a text that sets
+    /// no foreground of its own takes the toggle's color, so its checked look colors it as Avalonia's inherited foreground does.
+    /// </summary>
+    public static void WriteContent(HtmlContext context, Control owner, object? content)
+    {
+        if (content is Control control && ItemParts.Presenter(owner, "PART_ContentPresenter") is { } presenter)
+        {
+            context.WriteInItem(presenter, control, ParentKind.Row);
+        }
+        else
+        {
+            context.Content(content);
+        }
     }
 
     public static string ToggleStyle(TemplatedControl toggle, double minHeight)

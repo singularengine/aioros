@@ -199,15 +199,29 @@ public sealed class KeptMemberGeneratorTests
                     <StackPanel s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State" />
                     <StackPanel s:ViewState.State="kept" a:Web.State="ViewState.State" />
                     <TextBox Text="{Binding Name}" a:Web.State="CaretIndex" />
+                    <TextBox Text="{Binding Mode=TwoWay, Path=WebState}" a:Web.State="Text" />
+                    <TextBox Text="{ReflectionBinding WebState, Mode=TwoWay}" a:Web.State="Text" />
+                    <TextBox IsVisible="False" Text="{Binding WebState}" a:Web.State="Text" />
+                    <TextBox a:Web.State="Text">
+                        <TextBox.Text>
+                            <Binding Path="WebState" Mode="TwoWay" />
+                        </TextBox.Text>
+                    </TextBox>
+                    <StackPanel.Styles>
+                        <Style Selector="TextBox.kept">
+                            <Setter Property="a:Web.State" Value="Text" />
+                            <Setter Property="Text" Value="{Binding WebState}" />
+                        </Style>
+                    </StackPanel.Styles>
                 </StackPanel>
                 """, "BoardModel")
             .Run();
         var errors = Errors(result, "AIOROS040");
 
-        Assert.Equal([4, 5], errors.Select(error => error.Line));
+        Assert.Equal([4, 5, 7, 8, 9, 10, 17], errors.Select(error => error.Line));
         Assert.All(errors, error => Assert.Contains("a:Web.Keep=\"Category, Page, SelectedSku\"", error.Message, StringComparison.Ordinal));
         Assert.All(errors, error => Assert.Contains("delete the hand-written state property, the attached property and their round-trip tests", error.Message, StringComparison.Ordinal));
-        Assert.Contains("two way", errors[0].Message, StringComparison.Ordinal);
+        Assert.All(errors.Where((_, index) => index != 1), error => Assert.Contains("a property it binds to its view model", error.Message, StringComparison.Ordinal));
         Assert.Contains("an attached property of this app", errors[1].Message, StringComparison.Ordinal);
     }
 

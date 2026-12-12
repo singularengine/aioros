@@ -8,6 +8,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Themes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -44,7 +45,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         var models = loaded.Models;
-        using var kept = held is null ? KeptStates.Begin(page, models) : null;
+        using var kept = held is null ? Keep(http, page, models) : null;
         if (Restored(kept, values, models) is not { } restored)
         {
             PageHandler.Stale(http);
@@ -74,6 +75,12 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes)
             : await AnswerPageAsync(http, page, entry, loaded, theme, values);
     }
+
+    /// <summary>The kept members of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page that keeps none.</summary>
+    private KeptStates? Keep(HttpContext http, PageDefinition page, ImmutableArray<object?> models) =>
+        page.Kept.IsDefaultOrEmpty
+            ? null
+            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")));
 
     /// <summary>The post's form with its kept values restored into the models and left out, or nothing when they are refused (SSR-502).</summary>
     private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values, ImmutableArray<object?> models) =>

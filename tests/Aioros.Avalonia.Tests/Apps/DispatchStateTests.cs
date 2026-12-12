@@ -94,6 +94,7 @@ public sealed class DispatchStateTests(EngineFixture fixture)
         {
             using var content = new FormUrlEncodedContent(PressedForms.Press(html, press));
             using var answer = await client.PostAsync(route, content, TestContext.Current.CancellationToken);
+            PressedForms.Remember(answer, client);
             html = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.True(answer.StatusCode == HttpStatusCode.OK, $"{press}: {(int)answer.StatusCode}");
         }

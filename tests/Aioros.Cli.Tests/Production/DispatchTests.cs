@@ -32,7 +32,7 @@ public sealed partial class ProductionAppTests
             var log = Path.Combine(work.FullName, "offplan.log");
             using var server = Start(app, "Dispatch.dll", ("AIOROS_OFFPLAN_LOG", log));
             var origin = await ListeningAsync(server, cancellation);
-            using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(origin) };
             var answers = new List<(string Route, string Body)>();
             var firsts = new List<string>();
@@ -84,7 +84,14 @@ public sealed partial class ProductionAppTests
         fields["_btn"] = DispatchButtons().Matches(body).Select(static match => (Value: WebUtility.HtmlDecode(match.Groups["value"].Value), Text: WebUtility.HtmlDecode(DispatchTags().Replace(match.Groups["content"].Value, string.Empty)).Trim()))
             .First(button => button.Text == press).Value;
         using var form = new FormUrlEncodedContent(fields);
-        return await client.PostAsync(new Uri(route, UriKind.Relative), form, cancellationToken);
+        var answer = await client.PostAsync(new Uri(route, UriKind.Relative), form, cancellationToken);
+        if (answer.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Select(static cookie => DispatchVisitor().Match(cookie)).FirstOrDefault(static match => match.Success) is { } issued)
+        {
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add("Cookie", issued.Value);
+        }
+
+        return answer;
     }
 
     private static Dictionary<string, string> DispatchInputs(string body) =>
@@ -92,6 +99,9 @@ public sealed partial class ProductionAppTests
             .Where(static input => DispatchName().Match(input).Groups[1].Value is { Length: > 0 } name && name != "_btn" && !(input.Contains("type=\"checkbox\"", StringComparison.Ordinal) && !input.Contains(" checked", StringComparison.Ordinal)))
             .GroupBy(static input => DispatchName().Match(input).Groups[1].Value, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => WebUtility.HtmlDecode(DispatchValue().Match(group.First()).Groups[1].Value), StringComparer.Ordinal);
+
+    [GeneratedRegex("aioros-visitor=[0-9a-f]{32}")]
+    private static partial Regex DispatchVisitor();
 
     [GeneratedRegex("<input\\b[^>]*>")]
     private static partial Regex DispatchInput();

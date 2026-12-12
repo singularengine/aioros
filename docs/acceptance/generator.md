@@ -738,9 +738,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-416: Page state carried through a:Web.State is a build error
 
-- **Given** an app's XAML that names in `a:Web.State` an attached property the element binds to its model (`s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State"`), one whose owner type is the app's own without a binding, and, valid, a control's own property it does not bind (`a:Web.State="CaretIndex"` on a `TextBox`)
+- **Given** an app's XAML that names in `a:Web.State` a property the same element binds to its model, written in each way the workaround can take: `s:ViewState.State="{Binding WebState, Mode=TwoWay}"`, `{Binding Mode=TwoWay, Path=WebState}`, `{ReflectionBinding WebState, Mode=TwoWay}`, a property whose default binding mode is two way bound with no mode (`<TextBox Text="{Binding WebState}" a:Web.State="Text" />`), the binding in property-element syntax, and a style whose setters set `a:Web.State` and bind the named property; an attached property whose owner type is the app's own, set without a binding; and, valid, a control's own property it does not bind (`a:Web.State="CaretIndex"` on a `TextBox`)
 - **When** the page registry is generated
-- **Then** the first two are `error AIOROS040` at the attribute's line and column, whose message names `a:Web.Keep`, gives an example and says to delete the hand-written state property, the attached property and their round-trip tests; the third reports nothing.
+- **Then** each but the last is `error AIOROS040` at the `a:Web.State` attribute's (or setter's) line and column, whose message names `a:Web.Keep`, gives an example and says to delete the hand-written state property, the attached property and their round-trip tests; the last reports nothing.
 
 ### GENERATOR-417: A command's state the page does not keep is reported
 

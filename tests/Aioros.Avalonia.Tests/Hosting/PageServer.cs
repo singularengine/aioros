@@ -16,6 +16,10 @@ internal static class PageServer
 
     public static Task<WebApplication> StartAsync(EngineFixture fixture, params PageDefinition[] pages) => StartAsync(fixture, fixture.Engine, null, pages);
 
+    /// <summary>A server with services of the test's own and middleware it runs before the pages, such as one that signs a user in.</summary>
+    public static Task<WebApplication> StartWithAsync(EngineFixture fixture, Action<IServiceCollection> services, Action<WebApplication> before, params PageDefinition[] pages) =>
+        StartAsync(fixture, fixture.Engine, null, pages, services, before);
+
     /// <summary>A server whose posts the plan answers as an app's does, through the adapter's field resolver, beside <paramref name="engine"/>.</summary>
     public static Task<WebApplication> StartPlannedAsync(EngineFixture fixture, IPageEngine engine, params PageDefinition[] pages) => StartAsync(fixture, engine, new Plans.AdapterSlotResolver(), pages);
 
@@ -23,7 +27,7 @@ internal static class PageServer
     public static Task<WebApplication> StartAppAsync(EngineFixture fixture, IPageEngine engine, bool planned, Action<IServiceCollection> services, IEnumerable<PageDefinition> pages) =>
         StartAsync(fixture, engine, planned ? new Plans.AdapterSlotResolver() : null, [.. pages], services);
 
-    private static async Task<WebApplication> StartAsync(EngineFixture fixture, IPageEngine engine, IFieldResolver? fields, PageDefinition[] pages, Action<IServiceCollection>? services = null)
+    private static async Task<WebApplication> StartAsync(EngineFixture fixture, IPageEngine engine, IFieldResolver? fields, PageDefinition[] pages, Action<IServiceCollection>? services = null, Action<WebApplication>? before = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -39,6 +43,7 @@ internal static class PageServer
 
         var app = builder.Build();
         app.UseExceptionHandler(static errors => errors.Run(static http => http.RequestServices.GetRequiredService<PageHandler>().ErrorAsync(http)));
+        before?.Invoke(app);
         app.MapAiorosPages(pages);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;

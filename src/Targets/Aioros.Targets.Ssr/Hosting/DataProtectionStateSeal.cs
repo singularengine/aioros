@@ -17,17 +17,27 @@ public sealed class DataProtectionStateSeal : IStateSeal
     public const string Purpose = "Aioros.ControlState";
 
     private readonly IDataProtector _protector;
+    private readonly TimeProvider _time;
 
     public DataProtectionStateSeal(IDataProtectionProvider provider)
+        : this(provider, TimeProvider.System)
     {
-        ArgumentNullException.ThrowIfNull(provider);
-        _protector = provider.CreateProtector(Purpose);
     }
 
-    private DataProtectionStateSeal(IDataProtector protector) => _protector = protector;
+    public DataProtectionStateSeal(IDataProtectionProvider provider, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(time);
+        _protector = provider.CreateProtector(Purpose);
+        _time = time;
+    }
 
-    /// <summary>A seal whose keys are derived for <paramref name="purpose"/> as well, which opens nothing sealed for another purpose.</summary>
-    public IStateSeal For(string purpose) => new DataProtectionStateSeal(_protector.CreateProtector(purpose));
+    /// <summary>
+    /// A seal whose keys are derived for <paramref name="purpose"/> as well, which opens nothing sealed for another purpose,
+    /// and whose sealed values expire <paramref name="lifetime"/> after they were sealed (Data Protection's time-limited
+    /// protector, checked against the host's <see cref="TimeProvider"/> as well).
+    /// </summary>
+    public IStateSeal For(string purpose, TimeSpan lifetime) => new Expiring(_protector.CreateProtector(purpose).ToTimeLimitedDataProtector(), lifetime, _time);
 
     public string Seal(string value) => _protector.Protect(value);
 
@@ -50,10 +60,29 @@ public sealed class DataProtectionStateSeal : IStateSeal
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDataProtection();
-        services.AddSingleton<IStateSeal, DataProtectionStateSeal>();
+        services.AddSingleton<IStateSeal>(static provider => new DataProtectionStateSeal(provider.GetRequiredService<IDataProtectionProvider>(), provider.GetService<TimeProvider>() ?? TimeProvider.System));
         services.AddSingleton<Pages.DraftScopes>();
         services.AddTransient<IStartupFilter, SealFirst>();
         return services;
+    }
+
+    private sealed class Expiring(ITimeLimitedDataProtector protector, TimeSpan lifetime, TimeProvider time) : IStateSeal
+    {
+        public string Seal(string value) => protector.Protect(value, time.GetUtcNow() + lifetime);
+
+        public bool TryOpen(string sealedValue, out string value)
+        {
+            try
+            {
+                value = protector.Unprotect(sealedValue, out var expires);
+                return expires > time.GetUtcNow();
+            }
+            catch (CryptographicException)
+            {
+                value = string.Empty;
+                return false;
+            }
+        }
     }
 
     private sealed class SealFirst : IStartupFilter

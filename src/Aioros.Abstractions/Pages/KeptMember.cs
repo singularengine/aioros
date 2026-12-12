@@ -9,4 +9,8 @@ namespace Aioros.Pages;
 /// <param name="Path">The member's path from the model, dotted for a member of a member.</param>
 /// <param name="Read">Reads the member's value from the model as its invariant text, <see langword="null"/> for a null value.</param>
 /// <param name="Write">Writes a value read from its text into the model, or returns <see langword="false"/> when the text is not one of the member's values.</param>
-public sealed record KeptMember(int Slot, string Path, Func<object, string?> Read, Func<object, string?, bool> Write);
+public sealed record KeptMember(int Slot, string Path, Func<object, string?> Read, Func<object, string?, bool> Write)
+{
+    /// <summary>Whether the member is a collection, whose text is a list of at most <see cref="KeptValues.MaxItems"/> items.</summary>
+    public bool Collection { get; init; }
+}

@@ -20,6 +20,19 @@ internal static partial class PressedForms
         return form.SetItem(PlanForms.ButtonField, WebUtility.HtmlDecode(button.Groups["value"].Value));
     }
 
+    /// <summary>Keeps the visitor cookie an answer gives, so <paramref name="client"/>'s next posts carry it as a browser does.</summary>
+    public static void Remember(HttpResponseMessage answer, HttpClient client)
+    {
+        if (answer.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Select(static cookie => VisitorCookie().Match(cookie)).FirstOrDefault(static match => match.Success) is { } issued)
+        {
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add("Cookie", issued.Value);
+        }
+    }
+
+    [GeneratedRegex("aioros-visitor=[0-9a-f]{32}")]
+    private static partial Regex VisitorCookie();
+
     [GeneratedRegex("<input\\b[^>]*>")]
     private static partial Regex Inputs();
 

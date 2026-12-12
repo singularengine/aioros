@@ -168,7 +168,7 @@ internal static class KeptMembers
         var reach = between.Count == 0 ? "model is " + modelName + " o" : "model is " + modelName + " m && m." + string.Join("?.", between) + " is { } o";
         var read = "static model => " + reach + " ? (" + KeptCode.Read(type, "o." + last) + ") : null";
         var write = "static (model, text) => { if (!(" + reach + ")) return true; " + KeptCode.Write(type, "o." + last, settable) + " }";
-        return "new global::Aioros.Pages.KeptMember({SLOT}, " + SymbolDisplay.FormatLiteral(path, true) + ", " + read + ", " + write + ")";
+        return "new global::Aioros.Pages.KeptMember({SLOT}, " + SymbolDisplay.FormatLiteral(path, true) + ", " + read + ", " + write + ")" + (type.Shape == KeptCode.Shape.Scalar ? string.Empty : " { Collection = true }");
     }
 
     private static IPropertySymbol? Find(Compilation compilation, ITypeSymbol type, string name)

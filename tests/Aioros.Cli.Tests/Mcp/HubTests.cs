@@ -302,6 +302,28 @@ public sealed class HubTests
         Assert.Equal("2025-11-25", handshake.First(static request => request.Method == "tools/list").Header);
     }
 
+    [Fact]
+    [Trait("AC", "MCP-50")]
+    public async Task AHandshakeWhoseVersionIsNotAProtocolVersionIsRelayedWithoutOneAsync()
+    {
+        const string Forged = "2025-11-25\r\nX-Injected: yes";
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var toServer = new Pipe();
+        var toAgent = new Pipe();
+        var server = Task.Run(() => McpServe.RunAsync(new McpHost(app.App, "billing", null, hub.Handler, app.Tools()), toServer.Reader.AsStream(), toAgent.Writer.AsStream(), TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await using var agent = new AgentLine(toServer.Writer, toAgent.Reader);
+
+        await agent.AskAsync(1, "initialize", new JsonObject { ["protocolVersion"] = Forged, ["capabilities"] = new JsonObject(), ["clientInfo"] = new JsonObject { ["name"] = "agent", ["version"] = "1.0" } });
+        await toServer.Writer.CompleteAsync();
+        await server;
+
+        var handshake = hub.State.Requests.Single(static request => request.Method == "initialize");
+        Assert.Equal(("initialize", string.Empty, Forged), handshake);
+        Assert.DoesNotContain(hub.State.Requests, static request => request.Header.Contains("X-Injected", StringComparison.Ordinal));
+    }
+
     private sealed class AgentLine(PipeWriter toServer, PipeReader fromServer) : IAsyncDisposable
     {
         private readonly StreamWriter _writer = new(toServer.AsStream()) { AutoFlush = true };

@@ -250,6 +250,14 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 *Precedent: MCP 2025-11-25, basic/transports, "Protocol Version Header": the client sends the version negotiated at initialization "on all subsequent requests", so a header never contradicts the request it rides on, and the C# SDK's server refuses an `initialize` whose header differs from its `params.protocolVersion` with `400` (ModelContextProtocol.AspNetCore 2.4.1, `StreamableHttpHandler.ValidateProtocolVersionEnvelope`). The SDK's client gives up on its `server/discover` probe after `DiscoverProbeTimeout` and falls back to `initialize` (`McpClientImpl.ConnectAsync`), while its Streamable HTTP transport keeps the probe's version once the answer arrives and sends it on every later request without a version of its own (`StreamableHttpClientSessionTransport.SendHttpRequestAsync`, `_negotiatedProtocolVersion ??=`), so the bridge, which relays both on one transport, sets an `initialize`'s header from its body. mcp-proxy likewise relays each request with headers of its own, not with state learned from earlier answers.*
 
+### MCP-50: A handshake whose version is not a protocol version is relayed without one
+
+- **Given** a bridged session, and an agent that starts the handshake with `initialize` declaring `protocolVersion: "2025-11-25\r\nX-Injected: yes"`
+- **When** the bridge relays it to the hub
+- **Then** the request reaches the hub with no `MCP-Protocol-Version` taken from the body and no `X-Injected` header: the bridge sets the header only from a version of the form `YYYY-MM-DD`, through the header collection's validating `Add`, so no text the agent writes into a body can add a line to the hub's request; the hub then judges the handshake without the header.
+
+*Precedent: MCP 2025-11-25, "Versioning": protocol versions are string identifiers in the format `YYYY-MM-DD`. RFC 9110 §5.5 forbids CR, LF and NUL in a field value; .NET's `HttpHeaders.TryAddWithoutValidation` keeps them and `SocketsHttpHandler` writes them as they are (checked on .NET 11.0.1), while `Add` refuses a value it cannot parse. The security delta audit of #194 for 0.1.0-preview.14 found the header set from the body as it was (CWE-113).*
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`

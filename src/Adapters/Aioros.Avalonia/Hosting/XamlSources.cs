@@ -77,8 +77,10 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     /// Loads an edited source over the compiled one: a page, layout or view is loaded from it from now on, and
     /// <c>App.axaml</c> replaces the application's styles and resources. A page, layout or view is first attached to a
     /// window and laid out, so XAML that loads but fails there (a missing static resource, a control that throws while
-    /// measured) leaves the last valid text in place; why it failed, with its line and column, when it did. Without
-    /// <paramref name="laidOut"/> the page is only parsed, for a caller that lays it out where it shows it and calls
+    /// measured) leaves the last valid text in place; why it failed, with its line and column, when it did. The checked
+    /// control is not the one the page's next render takes: attached, it has already run what it does when it joins a
+    /// window (an entrance's transitions), so the render builds the text again. Without <paramref name="laidOut"/> the
+    /// page is only parsed and handed to the next render, for a caller that lays it out where it shows it and calls
     /// <see cref="Restore"/> when that fails.
     /// </summary>
     public XamlError? Reload(string source, string xaml, bool laidOut = true)
@@ -110,7 +112,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
         }
         else
         {
-            Override(source, xaml, parsed as Control);
+            Override(source, xaml, laidOut ? null : parsed as Control);
         }
 
         return null;

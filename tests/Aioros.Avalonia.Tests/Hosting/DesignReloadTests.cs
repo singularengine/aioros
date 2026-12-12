@@ -88,6 +88,20 @@ public sealed class DesignReloadTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-508")]
+    public async Task TheFirstAnswerAfterAReloadKeepsAControlsEntranceAsync()
+    {
+        const string Source = "Pages/Entrance/Page.axaml";
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <m:Entering Width=\"40\" Height=\"20\" Background=\"Red\" />\n"), TestContext.Current.CancellationToken));
+
+        var first = await fixture.RenderAsync(EngineFixture.Page("Entrance"), "light");
+        var again = await fixture.RenderAsync(EngineFixture.Page("Entrance"), "light");
+
+        Assert.Contains("@starting-style", first.Css, StringComparison.Ordinal);
+        Assert.Equal(again.Css, first.Css);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-449")]
     public async Task ASaveReadWhileItIsWrittenReportsNoFailureAsync()
     {

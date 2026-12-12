@@ -16,6 +16,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Changed
 
 - The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
+- In development, the first answer of a page after its XAML is reloaded keeps the entrance of a control that enters through a transition (`@starting-style`): the reload checks the text on a control of its own instead of handing that control, already attached and past its entrance, to the page's next render (ENGINE-508, [#134](https://github.com/singularengine/aioros/issues/134)).
 
 ## [0.1.0-preview.12] - 2026-12-12
 

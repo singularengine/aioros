@@ -34,7 +34,7 @@ public sealed class ServerTests
         Assert.All(["xaml_push", "xaml_patch", "xaml_revert", "preview_start"], tool => Assert.False(annotations[tool]?.DestructiveHint));
         var lines = mcp.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.NotEmpty(lines);
-        Assert.All(lines, line => Assert.Equal("2.0", JsonDocument.Parse(line).RootElement.GetProperty("jsonrpc").GetString()));
+        Assert.All(lines, line => Assert.Equal("2.0", JsonElement.Parse(line).GetProperty("jsonrpc").GetString()));
     }
 
     [Fact]

@@ -183,7 +183,7 @@ public sealed class DesignFeedTests(EngineFixture fixture)
             }, TestContext.Current.CancellationToken);
             using var reader = new StreamReader(context.Response.Body);
             var text = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-            return (context.Response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+            return (context.Response.StatusCode, text.Length == 0 ? default : JsonElement.Parse(text));
         }
 
         public async ValueTask DisposeAsync()

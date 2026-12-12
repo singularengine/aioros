@@ -4,6 +4,16 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- The packages target .NET 11 as well as .NET 10: every library carries `net11.0` and `net10.0`, and its generators and analyzers still load in a .NET 10 SDK. `dotnet new aioros` creates a .NET 11 app, and `--framework net10.0` creates one on .NET 10 (CLI-48).
+
+### Changed
+
+- The repository builds with the .NET 11 SDK (11.0.101) and tests on .NET 11; CI also builds everything on .NET 10 and runs its core suites there, and the dependency check covers the .NET 10 runtime (10.0.16) as well as the SDK.
+- The packages' .NET dependencies follow the runtime they are built for: `Microsoft.Extensions.*`, `System.IO.Hashing` and `System.Security.Cryptography.ProtectedData` are 11.0.1 for `net11.0` and stay 10.0.16 for `net10.0`, so a .NET 10 app keeps the versions of its own shared framework.
+- Every other dependency is on its latest stable version: Microsoft.Playwright 1.66.0, Microsoft.Extensions.TimeProvider.Testing 11.1.0, Npgsql 11.0.0 (bench), and the CI's actions (`actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2), Node 22.24.0 and Playwright's Chromium 1.66.0.
+
 ### Fixed
 
 - A post to a page whose bound table sits in a container its `IsVisible` binding hides no longer binds the table's fields: the field lookup numbered a table's header and cell fields after checking their visibility only up to the cell, so a forged post carrying the names and the lists' mark of a render that showed the table checked its rows' boxes. A table field must now be shown up to the window, as any other field the lookup names, and the page's write answers the post otherwise (ENGINE-517).
@@ -146,13 +156,6 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A live stream reads each view it names once: a stream naming the same view many times in its query ran the view's loader once per name on every invalidation.
 - The desktop renderer's control channel reads a client's first line, its token, up to 4,096 characters and for at most 10 seconds, then disconnects it. Any local process could make the renderer buffer an endless first line or hold a connection open before presenting a token.
 - `aioros mcp` bridges only to a hub whose endpoint is on the loopback address. A repository's `.aioros/hub.json` naming another address, or an absolute `mcp` path, sent the agent's session, the file's token and every tool call there.
-### Added
-
-- The packages target .NET 11 as well as .NET 10: every library carries `net11.0` and `net10.0`, and its generators and analyzers still load in a .NET 10 SDK. `dotnet new aioros` creates a .NET 11 app, and `--framework net10.0` creates one on .NET 10.
-
-### Changed
-
-- The repository builds with the .NET 11 SDK (11.0.101) and tests on .NET 11; CI also builds everything on .NET 10 and runs its core suites there, and the dependency check covers the .NET 10 runtime as well as the SDK.
 
 ## [0.1.0-preview.8] - 2026-12-09
 

@@ -30,7 +30,7 @@ jobs:
     steps:
       - name: Free disk space
         run: rm -rf /host/android/* /host/toolcache/* /host/ghc/*
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: The tag is on main
@@ -56,7 +56,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -q > /dev/null
           apt-get install -y -q libfontconfig1 libfreetype6 xz-utils > /dev/null
-          curl -fsSL https://nodejs.org/dist/v22.20.0/node-v22.20.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1
+          curl -fsSL https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1
           eng/install-scripts.sh
       - name: Build
         run: dotnet build Aioros.slnx -c Release
@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: GitHub release from the changelog
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,7 +130,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.libraries.outputs.tags) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/${{ matrix.repository }}
           ref: ${{ matrix.tag }}

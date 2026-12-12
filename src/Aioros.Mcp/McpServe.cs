@@ -39,7 +39,7 @@ public static class McpServe
         var services = new ServiceCollection();
         if (opening.Refusal is { } refusal)
         {
-            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: the hub refused the session '{host.Name}': {refusal.Code}: {refusal.Message}");
+            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: the hub refused the session '{host.Name}': {refusal.Code}: {refusal.Message}".AsMemory(), cancellationToken);
             HubRefused.AddTool(services, refusal);
         }
         else
@@ -60,7 +60,7 @@ public static class McpServe
 
         if (!hub.OnLoopback)
         {
-            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: {HubFile.Path} names {hub.Endpoint}, which is not a loopback address; it is not bridged.");
+            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: {HubFile.Path} names {hub.Endpoint}, which is not a loopback address; it is not bridged.".AsMemory(), cancellationToken);
             return HubOpening.None;
         }
 

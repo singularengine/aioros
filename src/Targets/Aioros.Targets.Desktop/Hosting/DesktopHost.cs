@@ -79,12 +79,6 @@ public static class DesktopHost
         }
     }
 
-    private static async Task SignInThroughTheBrowserAsync(Window window, Uri address, CancellationToken cancellationToken)
-    {
-        await Console.Error.WriteLineAsync($"Sign in through the browser: {address}".AsMemory(), cancellationToken);
-        _ = await window.Launcher.LaunchUriAsync(address);
-    }
-
     private static bool Development =>
         (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")) == "Development";
 
@@ -95,7 +89,7 @@ public static class DesktopHost
         var sources = new XamlSources(app.Assembly, app.ProjectDirectory);
         var navigator = new DesktopNavigator(window, sources, app.Services, app.Pages, app.NotFound, app.Error);
         navigator.Failed += (_, exception) => Console.Error.WriteLine($"Navigation failed: {exception}");
-        navigator.Browser = address => SignInThroughTheBrowserAsync(window, address, app.Stopping);
+        navigator.Browser = address => BrowserSignIn.OpenAsync(window, address, app.Stopping);
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
             lifetime.MainWindow = window;

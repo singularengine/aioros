@@ -49,6 +49,7 @@ public sealed class LocalDomainTests(EngineFixture fixture)
     {
         string[] pages =
         [
+            """<StackPanel Spacing="8"><CheckBox><TabControl><x:String>One</x:String><x:String>Two</x:String></TabControl></CheckBox></StackPanel>""",
             """<StackPanel><CheckBox Name="a" Content="Enable" /><CheckBox Content="Second" IsEnabled="{Binding #a.IsChecked}" /></StackPanel>""",
             """<StackPanel><ToggleSwitch Name="a" AutomationProperties.Name="Lock" /><TextBox Text="demo" Width="200" IsReadOnly="{Binding #a.IsChecked}" AutomationProperties.Name="T" /></StackPanel>""",
             """<StackPanel><CheckBox Name="a" Content="Show" /><ToggleButton Content="Bold" IsVisible="{Binding #a.IsChecked}" /></StackPanel>""",

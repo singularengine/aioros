@@ -1,5 +1,6 @@
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Targets.Ssr.Pages;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -68,8 +69,20 @@ public sealed class DesignReloadTests(EngineFixture fixture)
 
         return AppDomain.CurrentDomain.GetAssemblies()
             .Where(static assembly => assembly.IsDynamic)
-            .SelectMany(static assembly => assembly.GetTypes())
+            .SelectMany(Types)
             .Count(type => type.Name.StartsWith("Builder_", StringComparison.Ordinal) && type.Name.Contains("Pages_" + page + "_", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<Type> Types(System.Reflection.Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (System.Reflection.ReflectionTypeLoadException partial)
+        {
+            return partial.Types.OfType<Type>();
+        }
     }
 
     [Fact]
@@ -85,6 +98,63 @@ public sealed class DesignReloadTests(EngineFixture fixture)
         Assert.Contains(nameof(MeasureFails), throwing?.Message, StringComparison.Ordinal);
         Assert.Contains("valid", EngineFixture.Body(page), StringComparison.Ordinal);
         Assert.DoesNotContain("replaced", EngineFixture.Body(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-508")]
+    public async Task TheFirstAnswerAfterAReloadKeepsAControlsEntranceAsync()
+    {
+        const string Source = "Pages/Entrance/Page.axaml";
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <m:Entering Width=\"40\" Height=\"20\" Background=\"Red\" />\n"), TestContext.Current.CancellationToken));
+
+        var first = await fixture.RenderAsync(EngineFixture.Page("Entrance"), "light");
+        var again = await fixture.RenderAsync(EngineFixture.Page("Entrance"), "light");
+
+        Assert.Contains("@starting-style", first.Css, StringComparison.Ordinal);
+        Assert.Equal(again.Css, first.Css);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-512")]
+    public async Task APushedTextIsCompiledOnceAsync()
+    {
+        const string Source = "Pages/Built/Page.axaml";
+        var page = EngineFixture.Page("Built");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var before = fixture.Sources.Compiles;
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <TextBlock Text=\"first\" />\n    <TextBox Text=\"typed\" />\n"), cancellationToken));
+        var pushed = fixture.Sources.Compiles - before;
+        var renders = new List<string>();
+        for (var render = 0; render < 4; render++)
+        {
+            renders.Add(EngineFixture.Body(await fixture.RenderAsync(page, render % 2 == 0 ? "light" : "dark")));
+        }
+
+        var shown = renders[0];
+        await fixture.Engine.PostAsync(page, [null], PostedForms.Of(shown).SetItem(Controls.Names.Fields(shown)[0], "posted"), [], "light", cancellationToken);
+        var built = fixture.Sources.Compiles - before;
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <TextBlock Text=\"second\" />\n"), cancellationToken));
+        var second = EngineFixture.Body(await fixture.RenderAsync(page, "light"));
+        var again = EngineFixture.Body(await fixture.RenderAsync(page, "light"));
+
+        Assert.Equal((1, 1), (pushed, built));
+        Assert.All(renders, static body => Assert.Contains("first", body, StringComparison.Ordinal));
+        Assert.Equal(2, fixture.Sources.Compiles - before);
+        Assert.Contains("second", second, StringComparison.Ordinal);
+        Assert.Equal(second, again);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-513")]
+    public async Task APushedPageShowsAControlOfItsOwnNotTheOneItsPushLaidOutAsync()
+    {
+        const string Source = "Pages/Headed/Page.axaml";
+
+        Assert.Null(await fixture.Engine.ReloadAsync(Source, Page("    <TableView>\n      <TableView.Columns>\n        <TableViewColumn Width=\"48\">\n          <TableViewColumn.Header><CheckBox AutomationProperties.Name=\"Pick all\" /></TableViewColumn.Header>\n        </TableViewColumn>\n      </TableView.Columns>\n    </TableView>\n"), TestContext.Current.CancellationToken));
+        var page = await fixture.RenderAsync(EngineFixture.Page("Headed"), "light");
+
+        Assert.Contains("Pick all", EngineFixture.Body(page), StringComparison.Ordinal);
     }
 
     [Fact]

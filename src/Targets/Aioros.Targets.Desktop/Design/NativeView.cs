@@ -127,15 +127,17 @@ internal sealed class NativeView : IDisposable
         return Ring.Write(_pixels, _target.PixelSize.Width, _target.PixelSize.Height, _stride);
     }
 
-    /// <summary>The view's frame as a PNG, drawn now.</summary>
+    /// <summary>The view's frame as a PNG, drawn now and compressed for speed: the tool reads it once and keeps none.</summary>
     public byte[] Capture()
     {
         Window.UpdateLayout();
         _target.Render(Window);
         using var png = new MemoryStream();
-        _target.Save(png, PngBitmapEncoderOptions.Default);
+        _target.Save(png, Fast);
         return png.ToArray();
     }
+
+    private static readonly PngBitmapEncoderOptions Fast = new() { CompressionLevel = System.IO.Compression.CompressionLevel.Fastest };
 
     public void Theme(string name) => Window.RequestedThemeVariant = DesktopRequests.Variant(name, Window.ActualThemeVariant);
 

@@ -82,3 +82,25 @@ public sealed class AmbientProbe : global::Avalonia.Controls.Control
         Seen.Enqueue((System.Globalization.CultureInfo.CurrentUICulture.Name, Visitor.Value, Aioros.Runtime.Rendering.PostScope.Current is not null));
     }
 }
+
+public sealed partial class PickRow(string name) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    public partial bool IsPicked { get; set; }
+
+    [RelayCommand]
+    private void Drop() => IsPicked = false;
+}
+
+public sealed partial class PickTable : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool AllPicked { get; set; }
+
+    [ObservableProperty]
+    public partial string Note { get; set; } = string.Empty;
+
+    public System.Collections.ObjectModel.ObservableCollection<PickRow> Rows { get; } = [new("Ada"), new("Grace"), new("Linus")];
+}

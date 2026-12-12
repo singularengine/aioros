@@ -225,9 +225,10 @@ public static class PageComposer
     }
 
     /// <summary>
-    /// Disposes every binding of the subtree that writes into its model, so that tearing it down never changes a model.
-    /// The rest is left to the garbage collector with the detached controls. A styled property is looked at only when it is
-    /// set (<see cref="AvaloniaObject.IsSet"/>, true for a binding targeting it), a direct one always.
+    /// Disposes every binding of the subtree that writes into its model, so that tearing it down never changes a model, and
+    /// takes the styles off the controls it drew outside its logical tree (<see cref="DetachedStyles"/>). The rest is left
+    /// to the garbage collector with the detached controls. A styled property is looked at only when it is set
+    /// (<see cref="AvaloniaObject.IsSet"/>, true for a binding targeting it), a direct one always.
     /// </summary>
     public static void Release(Control root)
     {
@@ -243,6 +244,7 @@ public static class PageComposer
             }
 
             ReleaseBindings(control);
+            DetachedStyles.Remove(control);
             foreach (var child in control.GetVisualChildren())
             {
                 if (child is Control visual)

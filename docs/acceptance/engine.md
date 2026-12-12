@@ -1687,7 +1687,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 ### ENGINE-324: Inputs that follow one another render every value and pair as Avalonia does
 
 - **Given**
-  - Pages whose local inputs other controls follow through bindings to them under the Fluent theme (a check box enabling a check box, `IsEnabled="{Binding #a.IsChecked}"`; a switch making a text box read-only; a check box showing a toggle button; a text box echoed by a text block; a slider shown by a progress bar; three independent check boxes; a check box enabling a combo box; a check box disabling a slider, `{Binding !#a.IsChecked}`; a chain of three check boxes, each enabling the next; a check box hiding a list box written before a slider; a check box disabling another, `IsEnabled="{Binding !#a.IsChecked}"`, both changed in one post; a switch enabling a second switch and showing a slider written after it, both switches turned on in one post; a check box hiding a tab control and showing a toggle button written after it, found by the generators in [#43](https://github.com/singularengine/aioros/issues/43); a switch hiding a slider written before a numeric box and showing a second switch after it, found in [#83](https://github.com/singularengine/aioros/issues/83); a switch hiding a text box written before a second switch it enables, both turned on in one post, found in [#84](https://github.com/singularengine/aioros/issues/84))
+  - Pages whose local inputs other controls follow through bindings to them under the Fluent theme (a check box enabling a check box, `IsEnabled="{Binding #a.IsChecked}"`; a switch making a text box read-only; a check box showing a toggle button; a text box echoed by a text block; a slider shown by a progress bar; three independent check boxes; a check box enabling a combo box; a check box disabling a slider, `{Binding !#a.IsChecked}`; a chain of three check boxes, each enabling the next; a check box hiding a list box written before a slider; a check box disabling another, `IsEnabled="{Binding !#a.IsChecked}"`, both changed in one post; a switch enabling a second switch and showing a slider written after it, both switches turned on in one post; a check box hiding a tab control and showing a toggle button written after it, found by the generators in [#43](https://github.com/singularengine/aioros/issues/43); a switch hiding a slider written before a numeric box and showing a second switch after it, found in [#83](https://github.com/singularengine/aioros/issues/83); a switch hiding a text box written before a second switch it enables, both turned on in one post, found in [#84](https://github.com/singularengine/aioros/issues/84); a check box holding a tab control of two tabs, whose selected tab's line the plan placed at the tab's edges while Avalonia's render after a post placed it inset by the tab's padding, found in [#101](https://github.com/singularengine/aioros/issues/101) and closed by ENGINE-484)
 - **When** `LocalDomains` posts each value of each input's domain and each pair of values of each two inputs
 - **Then**
   - It reports nothing.
@@ -1952,6 +1952,28 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: React Fast Refresh, where a module with an error does not run and the app keeps the last working version until the error is fixed.*
 
+### ENGINE-508: The first answer after a reload keeps a control's entrance
+
+- **Given** a page source reloaded with XAML holding a control that sets its starting look and its transitions when it is built and moves to its settled look once attached (a border from opacity 0 and 95% scale, as an overlay enters)
+- **When** the page is answered right after the reload, as a save or a pushed edit is answered
+- **Then** its CSS has the control's entrance as `@starting-style`, as a full render of the same text has, since the reload checks the text on a control of its own and the page's render builds a new one, instead of being handed the checked control, already attached, whose transitions had ended ([#134](https://github.com/singularengine/aioros/issues/134)).
+
+*Precedent: React Fast Refresh, which re-runs a changed module and mounts what it renders afresh rather than reusing elements a check produced.*
+
+### ENGINE-512: A pushed text is compiled once
+
+- **Given** a page whose text a design tool pushed, which loads and lays out
+- **When** the page is rendered again and again, and posted to, with the same text
+- **Then** each render and post builds the page from the type Avalonia's runtime loader emitted when the push compiled it, and the text is compiled no more; a push of another text compiles that text once, and its renders build from it.
+
+*Precedent: a compiled page's loads, which build from the type the build's XAML compiler emitted; Avalonia's runtime loader builds a text it compiled the same way (`__AvaloniaXamlIlBuild`, or `__AvaloniaXamlIlPopulate` through a class's populate override). Issue #170: each engine post of a design check compiled the pushed page again, about 50 ms of each post on the Gallery's `/controls/items`.*
+
+### ENGINE-513: A pushed page shows a control of its own, not the one its push laid out
+
+- **Given** a pushed page whose table's column header holds a check box (`<TableViewColumn.Header><CheckBox /></TableViewColumn.Header>`)
+- **When** the page is rendered right after the push, which laid the page out to validate it
+- **Then** it renders with the check box in its header, from a page built for the render: the page the push laid out is not shown again, since its header's presenter still held the check box, and showing it failed with "The control CheckBox already has a visual parent ContentPresenter (Host = TableViewColumnHeader)".
+
 ### ENGINE-449: A save read while it is written reports no failure
 
 - **Given** a saved `.axaml` file being reloaded (`SavedXaml.ReloadAsync`)
@@ -2128,6 +2150,26 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the lookup checked against the page's write, and a lookup naming the hidden text box, which the write leaves out
 - **When** the two are compared
 - **Then** the check fails, naming the field and saying the write names nothing there.
+
+### ENGINE-514: A lookup checked against the page's write fails on a list the write numbers otherwise
+
+- **Given** a page with a bound table whose header and cells hold check boxes, the lookup checked against the page's write, and a lookup that numbers the header's check box as an item of a list
+- **When** the two are compared
+- **Then** the check fails, saying the field is in a list where the write's is not, that the lists' mark differs from the write's, and naming each field the write numbers in its lists that the lookup does not hold.
+
+### ENGINE-515: A post to a table is bound without writing the page
+
+- **Given** a page with a text box, a bound table, unkeyed, whose header holds a check box and whose rows hold a check box each, so the write numbers them in write order (`f0` the header's, then one per row) and marks the page's lists (`_shape`), a read-only grid of a text column and a template column showing a text, a list without fields, and a list box whose items show a text in a panel
+- **When** the browser posts the page's form with a row's box checked
+- **Then** the lookup finds the post's fields on the realized page: every field of the table, its header's first, then each row's, as the write numbers them, and the text box the post names, with the same mark of the lists; the post checks that row's item and no other.
+
+*Precedent: the router resolves only the path it is asked for (ENGINE-494); here the table's numbering follows `CollectionWriters` (headers, then each row's cells column by column), and the post's own `_shape` proves the lists are the ones the page wrote (issue #170).*
+
+### ENGINE-516: A table the lookup cannot number as the write does is left to the write
+
+- **Given** a page with a bound table
+- **When** a post carries the mark of a page whose table held fewer rows, or the table's cells hold a button, or a field a binding hides, or a list before the table holds fields the write numbers first, or a grid beside it holds a check box column
+- **Then** the lookup names nothing and the page's write binds the post, so no post binds a field the write would not: the lookup stands only when the post's mark of the lists, including the number of the first field in them, is the one it computes.
 
 ## Pages mounted ahead
 

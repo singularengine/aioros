@@ -16,7 +16,21 @@ public sealed class PlanCache
 
     private ImmutableDictionary<string, ImmutableHashSet<string>> _provenFields = ImmutableDictionary<string, ImmutableHashSet<string>>.Empty;
 
+    private ImmutableDictionary<string, WarmupOutcome> _checked = ImmutableDictionary<string, WarmupOutcome>.Empty.WithComparers(StringComparer.Ordinal);
+
     public int Count => _pages.Count;
+
+    /// <summary>
+    /// The design check's last verdict of a page for a user (<paramref name="key"/>), while the page's plans are the ones it
+    /// verified, compared by identity: a reload drops them, so the next check verifies again.
+    /// </summary>
+    public WarmupOutcome? Checked(string key, ImmutableArray<WarmedPage> plans) =>
+        _checked.TryGetValue(key, out var known) && known.Entries.Select(static warmed => warmed.Entry).SequenceEqual(plans.Select(static warmed => warmed.Entry), ReferenceEqualityComparer.Instance)
+            ? known
+            : null;
+
+    /// <summary>Keeps the design check's verdict of a page for a user, for the plans it verified.</summary>
+    public void Check(string key, WarmupOutcome outcome) => ImmutableInterlocked.AddOrUpdate(ref _checked, key, outcome, (_, _) => outcome);
 
     /// <summary>
     /// Leaves to the engine the posts that change these fields of the page, named as the browser posts them
@@ -137,6 +151,7 @@ public sealed class PlanCache
     {
         ImmutableInterlocked.Update(ref _pages, pages => pages.Clear());
         ImmutableInterlocked.Update(ref _unplanned, unplanned => unplanned.Clear());
+        ImmutableInterlocked.Update(ref _checked, known => known.Clear());
     }
 }
 

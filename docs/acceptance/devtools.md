@@ -87,9 +87,9 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 ### DEVTOOLS-08: The frame rate follows the target's state
 
 - **Given** a page connection
-- **When** its rate is set to live, then throttled, then parked, then parked again, then live
+- **When** its rate is set to live, then throttled, then live, then parked, then parked again, then live
 - **Then**
-  - live starts the screencast with `everyNthFrame` 1 and throttled restarts it with `everyNthFrame` 6, each with `maxFramesInFlight` 1, the screencast's last size and quality;
+  - live starts the screencast with `everyNthFrame` 1 and throttled with `everyNthFrame` 6, each with `maxFramesInFlight` 1, the screencast's last size and quality; moving a running screencast between live and throttled stops it (`Page.stopScreencast`) before starting it at the new rate, since Chromium refuses a `Page.startScreencast` while one is active ("Screencast is already active", [#129](https://github.com/singularengine/aioros/issues/129));
   - parked stops it (`Page.stopScreencast`), and a second park sends nothing;
   - setting the rate the screencast already has sends nothing.
 

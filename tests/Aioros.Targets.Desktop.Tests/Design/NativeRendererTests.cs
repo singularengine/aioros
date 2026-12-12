@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -10,7 +11,9 @@ using Aioros.Targets.Desktop.Tests.Navigation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aioros.Targets.Desktop.Tests.Design;
@@ -186,6 +189,81 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RENDERER-35")]
+    public async Task APushBuildsThePushedPageOnceInTheViewThatShowsItAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
+        var tag = "renderer-35-" + Guid.NewGuid().ToString("N");
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            var shown = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"pushed\" /><m:Joins Tag=\"" + tag + "\" /></StackPanel></UserControl>");
+            var joins = Joins.Tagged(tag);
+            var window = renderer.WindowOf("one")!;
+            return (shown, Texts: RendererHarness.Texts(window), Joined: joins?.Joined, InView: joins is not null && TopLevel.GetTopLevel(joins) == window);
+        });
+
+        Assert.Equal(RendererAnswer.Ok, result.shown);
+        Assert.Equal(["pushed"], result.Texts);
+        Assert.Equal((1, true), (result.Joined, result.InView));
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-33")]
+    public async Task APushedTextThatFailsInTheViewLeavesItOnTheLastTextThatLoadedAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("saved"));
+
+        var result = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            await renderer.ShowAsync(Source, RendererHarness.Text("pushed"));
+            var failed = await renderer.ShowAsync(Source, RendererHarness.Head + "><StackPanel><TextBlock Text=\"failing\" /><m:Throws /></StackPanel></UserControl>");
+            var window = renderer.WindowOf("one")!;
+            var overlays = OverlayLayer.GetOverlayLayer(window)?.Children.Count ?? 0;
+            var texts = RendererHarness.Texts(window);
+            var again = await renderer.ShowAsync(Source, RendererHarness.Text("again"));
+            return (failed, Texts: texts, overlays, again, Again: RendererHarness.Texts(window));
+        });
+
+        Assert.Null(result.failed.Refusal);
+        Assert.Equal("Throws was measured.", result.failed.Message);
+        Assert.Equal(["pushed"], result.Texts);
+        Assert.Equal(0, result.overlays);
+        Assert.Equal(RendererAnswer.Ok, result.again);
+        Assert.Equal(["again"], result.Again);
+    }
+
+    [Fact]
+    [Trait("AC", "RENDERER-34")]
+    public async Task ACaptureIsCompressedForSpeedAsync()
+    {
+        const string Source = "Pages/a/Page.axaml";
+        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
+        await harness.WriteAsync(Source, RendererHarness.Text("captured"));
+
+        var png = await fixture.OnUiAsync(async () =>
+        {
+            var renderer = harness.Renderer;
+            await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
+            return renderer.Capture("one")!;
+        });
+
+        var size = (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+        var data = png.AsSpan(png.AsSpan().IndexOf("IDAT"u8) + 4);
+        Assert.Equal((200, 100), size);
+        Assert.Equal(0x78, data[0]);
+        Assert.Equal(0, data[1] >> 6);
+    }
+
+    [Fact]
     [Trait("AC", "RENDERER-12")]
     public async Task AClosedViewRefusesCommandsAndStopsItsFramesAsync()
     {
@@ -274,30 +352,52 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
     public async Task APushedPageReleasesThePageItReplacedAsync()
     {
         const string Source = "Pages/a/Page.axaml";
-        await using var harness = new RendererHarness(fixture, [RendererHarness.Page("/a", Source, _ => null)]);
-        await harness.WriteAsync(Source, RendererHarness.Text("text 0"));
+        var page = new PageDefinition("/a", Source, static _ => null, [new LayoutDefinition("Pages/a/Layout.axaml", static _ => null)]);
+        await using var harness = new RendererHarness(fixture, [page]);
+        await harness.WriteAsync("Pages/a/Layout.axaml", RendererHarness.Head + " xmlns:a=\"https://aioros.dev\"><StackPanel><a:Outlet /></StackPanel></UserControl>");
+        await harness.WriteAsync(Source, Boxed("text 0"));
 
         var replaced = await fixture.OnUiAsync(async () =>
         {
             var renderer = harness.Renderer;
+            var shell = new Style(static selector => selector.Class("shell").Descendant().Is<Control>())
+            {
+                Setters = { new Setter(Control.TagProperty, "shell") },
+            };
+            Application.Current!.Styles.Add(shell);
             await renderer.OpenAsync(new ViewRequest("one", "/a", 200, 100));
             var built = new List<WeakReference>();
             for (var push = 1; push <= 3; push++)
             {
                 built.AddRange(Built(renderer.WindowOf("one")!));
-                await renderer.ShowAsync(Source, RendererHarness.Text("text " + push.ToString(CultureInfo.InvariantCulture)));
+                await renderer.ShowAsync(Source, Boxed("text " + push.ToString(CultureInfo.InvariantCulture)));
             }
 
-            return (built, Shown: RendererHarness.Texts(renderer.WindowOf("one")!));
+            var shown = RendererHarness.Texts(renderer.WindowOf("one")!);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            return (built, Shown: shown, Shell: shell);
         });
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
+        try
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
 
-        Assert.Equal(["text 3"], replaced.Shown);
-        Assert.NotEmpty(replaced.built);
-        Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
+            Assert.Equal(["text 3"], replaced.Shown);
+            Assert.NotEmpty(replaced.built);
+            Assert.DoesNotContain(replaced.built, static control => control.IsAlive);
+        }
+        finally
+        {
+            await fixture.OnUiAsync(() =>
+            {
+                return Task.FromResult(Application.Current!.Styles.Remove(replaced.Shell));
+            });
+        }
     }
+
+    private static string Boxed(string text) => RendererHarness.Head + "><Viewbox><TextBlock Text=\"" + text + "\" /></Viewbox></UserControl>";
 
     private static IEnumerable<WeakReference> Built(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static text => text.Text?.StartsWith("text ", StringComparison.Ordinal) == true).Select(static text => new WeakReference(text))];

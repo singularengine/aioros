@@ -350,6 +350,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: next-themes' `defaultTheme="system"`, the common default of a site that follows the device until the visitor chooses.*
 
+### SSR-496: The web starts in the theme the application asks for
+
+- **Given** an app whose `App.axaml` asks for `RequestedThemeVariant="Dark"` (`AiorosApp.RequestedTheme` `dark`, GENERATOR-411) and no `Aioros:Theme` setting
+- **When** the host is built and a visitor with no theme cookie requests a page
+- **Then** the default theme (`SsrOptions.Theme`) is `dark` and the page is rendered with the dark plan, as the desktop renders it; a visitor whose cookie chose `light` keeps light
+- **Given** the same app with `Aioros:Theme` set to `light`
+- **Then** the configured theme wins (`light`); an unknown setting value falls back to the application's theme, and an app that asks for none still defaults to `light`.
+
+*Precedent: Avalonia's `Application.RequestedThemeVariant`, which the desktop applies; next-themes' `defaultTheme`, which a visitor's own choice overrides (issue #122).*
+
 ## Form submit
 
 ### SSR-25: Forms are posted without reloading the page

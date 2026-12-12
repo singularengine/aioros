@@ -697,3 +697,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** the generators add none of the app's registries (`AiorosApplication`, `AiorosPages`, `AiorosFunctions`, `AiorosNavigators`, `AiorosAccessors`), so its code uses the app's own public `AiorosFunctions` and `AiorosNavigators` without `CS0436`
 - **When** a project that references an app and has its own `Pages`, or a project that references no app
 - **Then** they are generated as before.
+
+### GENERATOR-411: The application's requested theme is handed to the host
+
+- **Given** an app whose `App.axaml` is an `Application` with `RequestedThemeVariant="Dark"`
+- **When** it is built
+- **Then** the generated entry point hands the host the app with `RequestedTheme` `dark` (`light` for `Light`), so the web can start in the theme the desktop starts in
+- **Given** an `Application` whose `RequestedThemeVariant` is `Default`, a binding or absent, or an app with no `App.axaml`
+- **Then** `RequestedTheme` is null, and the web keeps its own default.
+
+*Precedent: Avalonia's `Application.RequestedThemeVariant`, the app-wide default theme the desktop applies; read from the XAML at build time, as the registry already finds the application type, since the engine's `Application` starts after the first request's theme is decided (issue #122).*

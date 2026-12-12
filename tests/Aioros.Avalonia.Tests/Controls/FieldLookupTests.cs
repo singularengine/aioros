@@ -165,6 +165,41 @@ public sealed partial class FieldLookupTests(EngineFixture fixture)
         Assert.Equal([false, false, false], model.Rows.Select(static row => row.IsPicked));
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-519")]
+    public async Task APostFoundWithoutWritingThePageBindsAListsSelectionIntoEveryItemAsync()
+    {
+        const string Rights = """<ListBox SelectionMode="Multiple"><ListBoxItem IsSelected="True">Read</ListBoxItem><ListBoxItem>Write</ListBoxItem><ListBoxItem IsSelected="True">Share</ListBoxItem></ListBox>""";
+        string[] bodies = [$$"""<StackPanel><TextBox Text="{Binding Note}" />{{Rights}}</StackPanel>""", Table(Cell, after: Rights)];
+        var answers = new List<(bool Found, bool Read, bool Share)>();
+        foreach (var body in bodies)
+        {
+            var html = await fixture.HtmlAsync(body, new PickTable());
+            var rights = Field().Matches(html).Select(static match => match.Groups[1].Value).Last();
+            var form = PostedForms.Of(html).SetItem(rights, "0").SetItem(PlanForms.ChangeField, rights[1..]);
+            var found = await LookUpPageAsync(body, new PickTable(), form);
+            var answer = await UnverifiedAsync(() => fixture.Engine.PostXamlAsync(ControlHarness.Xaml(body, nameof(PickTable)), [new PickTable()], form, [], "light", TestContext.Current.CancellationToken));
+            var written = EngineFixture.Body(answer.Page!, new PickTable());
+            answers.Add((found is not null, written.Contains($"name=\"{rights}\" value=\"0\" checked", StringComparison.Ordinal), written.Contains($"name=\"{rights}\" value=\"2\" checked", StringComparison.Ordinal)));
+        }
+
+        Assert.Equal([(true, true, false), (true, true, false)], answers);
+    }
+
+    /// <summary>Runs a post whose lookup is not checked against the page's write, as in production, where the write realizes the page first.</summary>
+    private static async Task<T> UnverifiedAsync<T>(Func<ValueTask<T>> post)
+    {
+        FieldLookup.Verifying = false;
+        try
+        {
+            return await post();
+        }
+        finally
+        {
+            FieldLookup.Verifying = true;
+        }
+    }
+
     private async Task<(string Name, string Agreed, string Save)> NamesAsync(LookupForm model)
     {
         var html = await fixture.HtmlAsync(Body, model);

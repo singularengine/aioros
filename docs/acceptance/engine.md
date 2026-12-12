@@ -2185,6 +2185,14 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 *Precedent: ENGINE-495, a name the shown page does not hold is left to the write; the security delta audit of 2026-12-12 for 0.1.0-preview.13 found the table's walk checked visibility only up to a cell's content.*
 
+### ENGINE-519: A post found without writing the page binds a list's selection into every item
+
+- **Given** a page with a multiple-selection list box whose items are written in the XAML, the first and the third selected, alone or after a bound table whose fields the post names in write order, and posts that are not checked against the page's write
+- **When** the browser posts the list box's field with only the first item
+- **Then** the lookup names the post's fields, and the answer shows the first item selected and the third not: the lookup realizes every item of the page's lists before binding, as the write does, so no item the panel had not realized keeps its own selection and selects itself again when the answer is written.
+
+*Precedent: the write realizes each list's containers before writing them (`ItemParts.Containers`); Avalonia's `SelectingItemsControl` takes a container's `IsSelected` into its selection when it prepares the container, so a selection set before the containers exist is overridden by them. The off-plan crawl of 0.1.0-preview.13 found the Gallery's `/controls/items` posts left to the engine, the local proof seeing the third item checked.*
+
 ## Pages mounted ahead
 
 *Precedent: a connection pool opens connections ahead of the requests that use them and bounds them by count (ADO.NET's `Max Pool Size`, Npgsql's `MaxPoolSize`); a page here is used once, as a pooled connection is reset before reuse, so nothing a visitor did reaches the next.*

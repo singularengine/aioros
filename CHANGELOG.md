@@ -4,20 +4,20 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.15] - 2026-12-13
+
 ### Breaking
 
-- `a:Web.State` in an app's own XAML is the build error `AIOROS040` when it names an attached property the app registers or a property the element, or a style's setters, bind to its view model, with any binding (`Binding`, `CompiledBinding`, `ReflectionBinding`, in attribute or property-element syntax) and in any mode: a view model's state serialized by hand, which `a:Web.Keep` now keeps. A control's own property it does not bind, such as `a:Web.State="CaretIndex"` on a `TextBox`, stays valid, and libraries keep using `a:Web.State` in their themes. **Migration:** list the view model's properties on the page's root (or the element whose data context holds them) in `a:Web.Keep`, for example `a:Web.Keep="Category, Page, SelectedSku"`, then delete the hand-written state property (`WebState`), the attached property that carried it and their round-trip tests. Kept state travels in a hidden `_k` field instead of `_s{n}`.
+- **Upgrading can fail the build with `AIOROS040`.** `a:Web.State` in an app's own XAML is now that error when it names an attached property the app registers or a property the element, or a style's setters, bind to its view model, with any binding (`Binding`, `CompiledBinding`, `ReflectionBinding`, in attribute or property-element syntax) and in any mode: a view model's state serialized by hand, which `a:Web.Keep` now keeps. A control's own property it does not bind, such as `a:Web.State="CaretIndex"` on a `TextBox`, stays valid, and libraries keep using `a:Web.State` in their themes. **Migration:** list the view model's properties on the page's root (or the element whose data context holds them) in `a:Web.Keep`, for example `a:Web.Keep="Category, Page, SelectedSku"`, then delete the hand-written state property (`WebState`), the attached property that carried it and their round-trip tests. Kept state travels in a hidden `_k` field instead of `_s{n}`.
 
 ### Added
 
 - `a:Web.Keep` keeps a page's view model state across web posts: the members it lists, resolved against the element's `x:DataType` at build time (strings, numbers, bools, enums, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and `ImmutableArray<T>` of them), travel sealed with the app's Data Protection when they differ from the loaders' values, are restored before the post's fields and command and reach a view model created again after it. A kept state opens only on the path and for the visitor (the signed-in user, or the anonymous `aioros-visitor` cookie) it was written for, and only for `SsrOptions.KeptStateLifetime` (8 hours by default); any other, one the model's setter throws for, and any on a host without a seal, is answered as stale. A member over 1,024 items, or one that would take the state past 64 KiB, is left out of the answer with a warning. Kept values are UI state, restored through the members' setters before the command: a command checks a kept id against the current user and data as it checks a posted field. An unknown, read-only or unsupported member is a build error (`AIOROS041`–`AIOROS043`), a command that sets state its page shows without keeping it is the warning `AIOROS044`, and the native targets ignore the list (GENERATOR-412 to GENERATOR-417, SSR-501 to SSR-508, ENGINE-520, ENGINE-521, PRODUCTION-38, DESKTOP-110). On a fixture app with the UI state of a real ~73k-line app, the six pages' hand-written state code went from 396 lines to none.
+
 ### Fixed
 
 - A post pressing a command of a view model kept in a project the app references is answered by the page's plan when its code touches no Avalonia, instead of always by the engine (`command-not-proven`): the build passes each referenced project's C# sources and compiler arguments to the generator, which binds them in a compilation of their own, as the project's compiler did, instead of judging the project's assembly as a whole because it references Avalonia. On a two-project fixture app with CommunityToolkit `[RelayCommand]` methods over `[ObservableProperty]` partial properties, five of its six command posts are now answered by the plan instead of none, and only the command that posts to Avalonia's dispatcher goes to the engine; a fixture app with the UI state of a real ~73k-line app keeps all 124 of its posts on the plan at about 1.8 ms, and the seven samples answer 718 of their 728 posts on the plan. `AiorosReferencedSources` set to `false` turns it off; static graph builds and builds without their references leave it out (GENERATOR-420, GENERATOR-421, GENERATOR-423, GENERATOR-425, PRODUCTION-40, PRODUCTION-41).
 - A command that sets a property is proven with the property's setter, with the `On<Name>Changing` and `On<Name>Changed` methods CommunityToolkit's generated setter calls, and with the model's change notification (the overrides of `OnPropertyChanged` and `OnPropertyChanging`); code that does not bind in the generator, other than the members CommunityToolkit generates, a change broadcast to recipients, a validation attribute or a model's own change handler that touches Avalonia or cannot be followed, and an assembly that reaches Avalonia through another reference now send the command to the engine, where the plan ran it before (GENERATOR-422, GENERATOR-424, GENERATOR-426); a validated change whose attributes are `System.ComponentModel.DataAnnotations`' or code that touches no Avalonia (a custom `ValidationAttribute`, a `[CustomValidation]` method), and a model whose `PropertyChanged` or `CollectionChanged` handlers touch no Avalonia, stay on the plan (GENERATOR-428, GENERATOR-429); a read of a property CommunityToolkit generates is bound again with its field, so it stays on the plan (GENERATOR-427).
-
-### Fixed
-
 - The native targets count an `a:Web.CountUp` text on the app's `TimeProvider`, one step every 16 ms, instead of on an Avalonia animation over the renderer's wall clock, which tests could not drive and which let the count's test fail under CPU load. The count still eases out from zero and ends on exactly its text; the web is unchanged (DESKTOP-102).
 
 ## [0.1.0-preview.14] - 2026-12-12
@@ -294,7 +294,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.14...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.15...HEAD
+[0.1.0-preview.15]: https://www.nuget.org/packages/Aioros/0.1.0-preview.15
 [0.1.0-preview.14]: https://www.nuget.org/packages/Aioros/0.1.0-preview.14
 [0.1.0-preview.13]: https://www.nuget.org/packages/Aioros/0.1.0-preview.13
 [0.1.0-preview.12]: https://www.nuget.org/packages/Aioros/0.1.0-preview.12

@@ -1018,4 +1018,13 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         Assert.False(unmade.Reusable);
         Assert.Contains("empty list", unmade.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-148")]
+    public async Task ADisabledListBoxWritesItsOptionsDisabledAsync()
+    {
+        var html = await fixture.OrdinalHtmlAsync("""<StackPanel IsEnabled="False"><ListBox><ListBoxItem>a</ListBoxItem><ListBoxItem>b</ListBoxItem><ListBoxItem>c</ListBoxItem></ListBox></StackPanel>""");
+
+        Assert.Equal(3, Regex.Count(html, "<input type=\"radio\" class=\"vh\" disabled name=\"f0\""));
+    }
 }

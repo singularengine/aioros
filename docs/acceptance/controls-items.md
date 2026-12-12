@@ -224,6 +224,12 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 
 *Precedent: ITEMS' `ListBox` with a bound `SelectedIndex` (`choice-index`); the HTML `<select>` posting its option's value.*
 
+### ITEMS-148: A disabled list box writes its options disabled
+
+- **Given** a `ListBox` of three items inside a disabled panel
+- **When** the page is rendered
+- **Then** each of its options is written `disabled`, so the browser takes no choice and posts none, as the desktop list takes no input (ENGINE-518).
+
 ## Hierarchy plan
 
 ### ITEMS-80: Menus of menus are learned per level and look

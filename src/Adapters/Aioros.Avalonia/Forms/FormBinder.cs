@@ -486,9 +486,14 @@ internal static class FormBinder
         return (PostStatus.Rendered, running);
     }
 
-    /// <summary>Whether a text, auto-complete or number box takes no input, disabled or read-only, so a post keeps its value whatever it carries (ENGINE-468).</summary>
-    private static bool Locked(Control control) =>
-        control is TextBox or AutoCompleteBox or NumericUpDown && (!control.IsEffectivelyEnabled || control is TextBox { IsReadOnly: true } or NumericUpDown { IsReadOnly: true });
+    /// <summary>
+    /// Whether a value input takes no input, a disabled or read-only text or number box, or a disabled input bound to write
+    /// back, so a post keeps its value whatever it carries (ENGINE-468, ENGINE-518); a radio group's binder takes only an
+    /// enabled radio itself.
+    /// </summary>
+    private static bool Locked(Control control) => control is TextBox or AutoCompleteBox or NumericUpDown
+        ? !control.IsEffectivelyEnabled || control is TextBox { IsReadOnly: true } or NumericUpDown { IsReadOnly: true }
+        : control is not RadioButton && !control.IsEffectivelyEnabled && FieldSpecs.WritesBack(control);
 
     private static async Task BindAsync(Window window, FormFields fields, ViewTarget target, PostedForm posted, Func<Control, bool> binds)
     {

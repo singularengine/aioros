@@ -58,6 +58,7 @@ public sealed class DevelopmentBuildTests
     {
         var http = new DefaultHttpContext();
         http.Connection.RemoteIpAddress = from;
+        http.Request.Host = new HostString("localhost");
         http.Request.Method = "POST";
         http.Request.ContentType = "application/json";
         http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));

@@ -831,4 +831,18 @@ public sealed class TextControlsTests(EngineFixture fixture)
         Assert.Contains("@font-face{font-family:\"Cosmo Emoji\";src:url(/_aioros/fonts/r/Aioros.Avalonia.Tests/Assets/Fonts/CosmoEmoji-Regular.ttf) format('truetype')", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("@font-face{font-family:\"Cosmo Symbols\"", page.Css, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "TEXT-61")]
+    public async Task AnInputTypeIsOneTheHtmlSpecificationDefinesAsync()
+    {
+        const string Body = """<TextBox a:Web.InputType="{Binding Value}" />""";
+
+        var email = await fixture.HtmlAsync(Body, new WebValue("email"));
+        var forged = await fixture.HtmlAsync(Body, new WebValue("x\" data-forged=\"1"));
+
+        Assert.StartsWith("<input type=\"email\" ", email, StringComparison.Ordinal);
+        Assert.StartsWith("<input type=\"text\" ", forged, StringComparison.Ordinal);
+        Assert.DoesNotContain("forged", forged, StringComparison.Ordinal);
+    }
 }

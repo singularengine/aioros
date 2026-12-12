@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -452,5 +453,19 @@ public sealed class MotionTests(EngineFixture fixture)
 
         Assert.Contains(">True<", html, StringComparison.Ordinal);
         Assert.False(Aioros.Markup.Web.IsWrittenProperty.GetDefaultValue(typeof(global::Avalonia.Controls.Window)));
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-37")]
+    public async Task AViewTransitionNameIsWrittenOnlyWhenItIsACssNameAsync()
+    {
+        const string Body = """<Border a:Web.TransitionName="{Binding Value}" Width="10" Height="10" />""";
+        var named = await fixture.CompileAsync(Body, new WebValue("card-42"));
+        var forged = await fixture.CompileAsync(Body, new WebValue("x\" data-forged=\"1</style><b>"));
+
+        Assert.Contains("vt-card-42", EngineFixture.Body(named, new WebValue("card-42")), StringComparison.Ordinal);
+        Assert.Contains(".vt-card-42{view-transition-name:card-42}", named.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("forged", EngineFixture.Body(forged, new WebValue("x")), StringComparison.Ordinal);
+        Assert.DoesNotContain("vt-", forged.Css, StringComparison.Ordinal);
     }
 }

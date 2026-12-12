@@ -32,6 +32,12 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** it is rendered
 - **Then** it is a `type="button"` that opens the target popover, is not a field, and a `MenuFlyout` is written as a popover menu of links.
 
+### BUTTONS-131: A popover target is written only when it is a name
+
+- **Given** buttons with a flyout whose `a:Web.Toggles` is `menu`, and one whose `a:Web.Toggles` holds a quote and an attribute
+- **When** the page is rendered
+- **Then** the first targets `menu` (`popovertarget="menu"`, `anchor-name:--menu`); the second targets a popover id of its own, as a button without the property does, and nothing of the value reaches its attributes (finding M3 of the 2026-12-12 full security audit).
+
 ### BUTTONS-05: Accent buttons have the accent look
 
 - **Given** a `Button` with `Classes="accent"`

@@ -189,13 +189,13 @@ internal static class ToggleWriters
 
     public static void BindRadio(RadioButton radio, string? value)
     {
-        if (!radio.IsEffectivelyEnabled || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
         {
             return;
         }
 
         var group = RadioGroup(radio);
-        if (index >= group.Count)
+        if (index >= group.Count || (group.Exists(Forms.FieldSpecs.WritesBack) ? !group[index].IsEffectivelyEnabled : !radio.IsEffectivelyEnabled))
         {
             return;
         }

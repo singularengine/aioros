@@ -69,6 +69,45 @@ public sealed class UploadTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-498")]
+    public async Task AnUploadIsKeptUnderANameTheFileSystemTakesAndAFailedCopyLeavesNothingBehindAsync()
+    {
+        var site = new Site();
+        var named = Multipart(("f1", new string('a', 300) + ".txt", "hello"));
+        var marker = Guid.NewGuid().ToString("N") + ".txt";
+        var failing = Site.Http();
+        failing.Request.Method = "POST";
+        failing.Request.ContentType = "multipart/form-data; boundary=aioros-boundary";
+        failing.Features.Set<Microsoft.AspNetCore.Http.Features.IFormFeature>(new Microsoft.AspNetCore.Http.Features.FormFeature(new FormCollection([], new FormFileCollection
+        {
+            new FormFile(new MemoryStream("kept"u8.ToArray()), 0, 4, "f1", marker) { Headers = new HeaderDictionary() },
+            new FormFile(new Unreadable(), 0, 4, "f2", "broken.txt") { Headers = new HeaderDictionary() },
+        })));
+
+        await site.Handler.PostAsync(named, Site.Page(() => new Model()));
+        await Assert.ThrowsAsync<IOException>(() => new Site().Handler.PostAsync(failing, Site.Page(() => new Model())));
+
+        var file = Assert.Single(site.Engine.Files);
+        Assert.Equal(StatusCodes.Status200OK, named.Response.StatusCode);
+        Assert.Equal(new string('a', 116) + ".txt", file.Name);
+        Assert.Equal(["hello"], site.Engine.Uploaded);
+        Assert.Empty(Copies(marker));
+    }
+
+    private static List<string> Copies(string name) =>
+        [.. Directory.EnumerateDirectories(Path.GetTempPath(), "aioros-upload-*")
+            .SelectMany(folder => Directory.EnumerateFiles(folder, name, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }))];
+
+    private sealed class Unreadable : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("The upload cannot be read.");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("The upload cannot be read.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => throw new IOException("The upload cannot be read.");
+    }
+
+    [Fact]
     [Trait("AC", "SSR-444")]
     public async Task APostThatIsNotAFormIsRefusedAsync()
     {

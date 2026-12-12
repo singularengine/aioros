@@ -195,6 +195,7 @@ public sealed class LibraryDesignTests(EngineFixture fixture)
                 http.Request.Headers[DevelopmentBuild.TokenHeader] = Token;
                 http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
                 http.Connection.RemoteIpAddress = IPAddress.Loopback;
+                http.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost");
             }, TestContext.Current.CancellationToken);
             using var reader = new StreamReader(context.Response.Body);
             var text = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);

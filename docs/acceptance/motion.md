@@ -261,3 +261,9 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Then** each frame of the parallax reads every layer's position before it writes any layer's shift, without clearing a shift to measure under it, so a frame costs one layout however many layers move (the shifts stay those of MOTION-34), and the layers are promoted for compositing (`will-change: translate`).
 
 *Precedent: the "read, then write" rule against layout thrashing (FastDOM, the browsers' own guidance).*
+
+### MOTION-37: A view transition name is written only when it is a CSS name
+
+- **Given** borders whose `a:Web.TransitionName` is bound to a model's text: `card-42`, and one holding a quote, `</style>` and markup
+- **When** the page is rendered
+- **Then** the first writes the class `vt-card-42` and its rule; the second writes neither, since a name that is not a CSS identifier names no transition, and nothing of it reaches the class attribute or the page's style sheet (finding M3 of the 2026-12-12 full security audit).

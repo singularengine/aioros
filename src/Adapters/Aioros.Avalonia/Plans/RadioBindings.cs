@@ -13,10 +13,11 @@ internal static class RadioBindings
 {
     public static FieldBinding Of(SlotSpec field, MemberPaths paths)
     {
-        var radios = RadioFields.Radios(field).Select(radio => Radio(radio, paths)).ToList();
+        var specs = RadioFields.Radios(field);
+        var radios = specs.Select(radio => Radio(radio, paths)).ToList();
         return (scope, value) =>
         {
-            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var chosen) || chosen >= radios.Count)
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var chosen) || chosen >= radios.Count || specs[chosen].Kind == PlanForms.LockedKind)
             {
                 return;
             }

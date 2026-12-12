@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using Aioros.Runtime.Rendering;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -47,13 +48,25 @@ internal sealed class PostedValues(ImmutableDictionary<string, string> values, I
         }
 
         var folder = Directory.CreateTempSubdirectory("aioros-upload-").FullName;
-        var files = ImmutableArray.CreateBuilder<PostedFile>(chosen.Count);
-        for (var index = 0; index < chosen.Count; index++)
+        var copied = false;
+        try
         {
-            files.Add(await CopyAsync(chosen[index], Path.Combine(folder, index.ToString(CultureInfo.InvariantCulture)), cancellationToken));
-        }
+            var files = ImmutableArray.CreateBuilder<PostedFile>(chosen.Count);
+            for (var index = 0; index < chosen.Count; index++)
+            {
+                files.Add(await CopyAsync(chosen[index], Path.Combine(folder, index.ToString(CultureInfo.InvariantCulture)), cancellationToken));
+            }
 
-        return new PostedValues(values, files.MoveToImmutable(), folder);
+            copied = true;
+            return new PostedValues(values, files.MoveToImmutable(), folder);
+        }
+        finally
+        {
+            if (!copied)
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
     }
 
     public void Dispose()
@@ -77,10 +90,39 @@ internal sealed class PostedValues(ImmutableDictionary<string, string> values, I
         return new PostedFile(file.Name, Path.GetFileName(path), string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType, file.Length, path);
     }
 
-    /// <summary>The uploaded name without any folder the browser sent, and with what a file name cannot hold replaced.</summary>
+    /// <summary>
+    /// The uploaded name without any folder the browser sent, with what a file name cannot hold replaced, and cut to
+    /// <see cref="LongestName"/> bytes with its extension kept, which every file system takes (SSR-498).
+    /// </summary>
     private static string Name(string uploaded)
     {
         var name = string.Concat(Path.GetFileName(uploaded.Replace('\\', '/')).Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim();
-        return name is "" or "." or ".." ? Unnamed : name;
+        return name is "" or "." or ".." ? Unnamed : Shortened(name);
+    }
+
+    private const int LongestName = 120;
+
+    private static string Shortened(string name)
+    {
+        if (Encoding.UTF8.GetByteCount(name) <= LongestName)
+        {
+            return name;
+        }
+
+        var extension = Path.GetExtension(name) is { Length: > 1 and <= 16 } kept ? kept : string.Empty;
+        var budget = LongestName - Encoding.UTF8.GetByteCount(extension);
+        var stem = new StringBuilder();
+        foreach (var rune in name[..^extension.Length].EnumerateRunes())
+        {
+            budget -= rune.Utf8SequenceLength;
+            if (budget < 0)
+            {
+                break;
+            }
+
+            stem.Append(rune.ToString());
+        }
+
+        return stem.Append(extension).ToString();
     }
 }

@@ -175,7 +175,8 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     /// <summary>
     /// Streams every frame (<see cref="ScreencastRate.Live"/>), every sixth (<see cref="ScreencastRate.Throttled"/>), or none
-    /// (<see cref="ScreencastRate.Parked"/>); a rate the screencast already has sends nothing.
+    /// (<see cref="ScreencastRate.Parked"/>); a rate the screencast already has sends nothing. A running screencast is
+    /// stopped before it starts at another rate, since Chromium refuses <c>Page.startScreencast</c> while one is active.
     /// </summary>
     public async Task SetRateAsync(ScreencastRate rate, CancellationToken cancellationToken)
     {
@@ -186,9 +187,13 @@ public sealed class DevToolsPage : IAsyncDisposable
         }
 
         Volatile.Write(ref _screencast, current with { Rate = rate });
-        if (rate == ScreencastRate.Parked)
+        if (current.Rate != ScreencastRate.Parked)
         {
             await SendAsync("Page.stopScreencast", null, cancellationToken);
+        }
+
+        if (rate == ScreencastRate.Parked)
+        {
             return;
         }
 

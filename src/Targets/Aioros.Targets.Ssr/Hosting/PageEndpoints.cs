@@ -84,10 +84,15 @@ public static class PageEndpoints
         }
     }
 
-    /// <summary>The plans' templates, each answered under the access rules of the pages it belongs to.</summary>
+    /// <summary>
+    /// The plans' templates, each answered under the access rules of the pages it belongs to: the routed pages and the
+    /// special ones (not found, error, the native-only stand-in), whose plans are cached under their own routes.
+    /// </summary>
     private static void MapTemplates(IEndpointRouteBuilder endpoints, List<PageDefinition> pages)
     {
-        var access = pages.Where(page => !page.NativeOnly).GroupBy(page => page.Route, StringComparer.Ordinal)
+        var options = endpoints.ServiceProvider.GetService<SsrOptions>();
+        PageDefinition?[] special = [options?.NotFound, options?.Error, options?.NativeOnly];
+        var access = pages.Where(page => !page.NativeOnly).Concat(special.OfType<PageDefinition>()).GroupBy(page => page.Route, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.SelectMany(page => page.Access).ToImmutableArray(), StringComparer.Ordinal);
         endpoints.MapGet(PageHandler.TemplatePath + "{fingerprint}", (HttpContext http, string fingerprint) =>
             PageHandler.TemplateAsync(http, http.RequestServices.GetRequiredService<PlanCache>(), fingerprint, access));

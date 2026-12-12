@@ -53,6 +53,7 @@ public sealed class DesignCheckTests(EngineFixture fixture)
         using var scope = app.Services.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         http.Connection.RemoteIpAddress = IPAddress.Loopback;
+        http.Request.Host = new HostString("localhost");
         http.Request.Method = "POST";
         http.Request.ContentType = "application/json";
         http.Request.Headers[DevelopmentBuild.TokenHeader] = Token;

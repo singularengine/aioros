@@ -185,6 +185,7 @@ public sealed class DesignEndpointTests
         {
             var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(options).BuildServiceProvider() };
             http.Connection.RemoteIpAddress = from;
+            http.Request.Host = new HostString("localhost");
             http.Request.Headers.Cookie = ThemeSwitch.Cookie + "=light";
             if (header is not null)
             {
@@ -226,6 +227,7 @@ public sealed class DesignEndpointTests
                 http.Request.Path = "/inbox";
                 http.Request.Headers.AcceptLanguage = "en-US";
                 http.Connection.RemoteIpAddress = from;
+                http.Request.Host = new HostString("localhost");
                 if (header is not null)
                 {
                     http.Request.Headers[DesignRequests.Header] = header;
@@ -316,6 +318,7 @@ public sealed class DesignEndpointTests
             RequestServices = services ?? new ServiceCollection().AddSingleton(options).AddSingleton(feed).BuildServiceProvider(),
         };
         http.Connection.RemoteIpAddress = from;
+        http.Request.Host = new HostString("localhost");
         http.Request.Method = body.Length == 0 ? "GET" : "POST";
         http.Request.ContentType = "application/json";
         http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));

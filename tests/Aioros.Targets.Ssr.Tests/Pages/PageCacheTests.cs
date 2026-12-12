@@ -397,6 +397,7 @@ public sealed partial class PageCacheTests
             {
                 http.RequestServices = new ServiceCollection().AddSingleton(Options).BuildServiceProvider();
                 http.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+                http.Request.Host = new HostString("localhost");
                 http.Request.Headers[Aioros.Targets.Ssr.Development.DesignRequests.Header] = design;
             }
 

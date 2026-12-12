@@ -551,7 +551,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             classes = CssValues.Join(classes, Sheet.HideBelow(below));
         }
 
-        if (Web.GetTransitionName(control) is { } transition)
+        if (CssValues.Name(Web.GetTransitionName(control)) is { } transition)
         {
             var name = "vt-" + transition;
             Sheet.AddRule(name, $".{name}{{view-transition-name:{transition}}}\n");

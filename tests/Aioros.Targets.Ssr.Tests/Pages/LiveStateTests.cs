@@ -41,24 +41,27 @@ public sealed partial class LiveStateTests
         return (site, page, models);
     }
 
-    private static async Task<(Stream Stream, string Name)> OpenAsync(Site site, PageDefinition page, string? user = null)
+    private const string Browser = "0123456789abcdef0123456789abcdef";
+
+    private static Task<(Stream Stream, string Name)> OpenAsync(Site site, PageDefinition page, string? user = null) => OpenAsync(site, page, user, Browser);
+
+    private static async Task<(Stream Stream, string Name)> OpenAsync(Site site, PageDefinition page, string? user, string? visitor, string scheme = "test")
     {
         var body = new SignalStream();
         var abort = new CancellationTokenSource();
         var http = Site.Http(body: body);
         http.RequestAborted = abort.Token;
         http.Request.Path = "/inbox/live";
-        if (user is not null)
-        {
-            http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, user)], "test"));
-        }
+        Sign(http, user, visitor, scheme);
 
         var live = LiveUpdates.StreamAsync(http, page, site.Handler);
         var opening = await body.Writes.ReadAsync(TestContext.Current.CancellationToken);
         return (new Stream(body, abort, live), Named().Match(opening).Groups[1].Value);
     }
 
-    private static async Task<HttpContext> PostAsync(Site site, PageDefinition page, string? name, string? user = null)
+    private static Task<HttpContext> PostAsync(Site site, PageDefinition page, string? name, string? user = null) => PostAsync(site, page, name, user, Browser);
+
+    private static async Task<HttpContext> PostAsync(Site site, PageDefinition page, string? name, string? user, string? visitor, string scheme = "test")
     {
         var http = Site.Http();
         http.Request.Method = "POST";
@@ -69,13 +72,66 @@ public sealed partial class LiveStateTests
             http.Request.Headers[LiveStates.Header] = name;
         }
 
-        if (user is not null)
-        {
-            http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, user)], "test"));
-        }
-
+        Sign(http, user, visitor, scheme);
         await site.Handler.PostAsync(http, page);
         return http;
+    }
+
+    private static void Sign(HttpContext http, string? user, string? visitor, string scheme)
+    {
+        if (user is not null)
+        {
+            http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, user)], scheme));
+        }
+        else if (visitor is not null)
+        {
+            http.Request.Headers.Cookie = "aioros-visitor=" + visitor;
+        }
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-500")]
+    public async Task APostReachesALiveConnectionOnlyFromTheVisitorWhoOpenedItAsync()
+    {
+        var (site, page, models) = Live();
+        var (anonymous, name) = await OpenAsync(site, page, null, Browser);
+        await using var anonymousStream = anonymous;
+        var (signed, signedName) = await OpenAsync(site, page, "ada", null);
+        await using var signedStream = signed;
+
+        var answers = new List<HttpContext>
+        {
+            await PostAsync(site, page, name, null, null),
+            await PostAsync(site, page, name, null, "fedcba9876543210fedcba9876543210"),
+            await PostAsync(site, page, signedName, "ada", null, "other"),
+        };
+        var refused = models.Take(2).Select(static model => model.Title).ToList();
+        var own = await PostAsync(site, page, name, null, Browser);
+        var pushed = await anonymous.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Start", "Start"], refused);
+        Assert.All(answers, static answer => Assert.False(answer.Response.Headers.ContainsKey(LiveStates.KeptHeader)));
+        Assert.Equal("0", own.Response.Headers[LiveStates.KeptHeader].ToString());
+        Assert.Equal("Pressed", models[0].Title);
+        Assert.Contains("<p>Pressed</p>", pushed, StringComparison.Ordinal);
+        Assert.False(signed.Body.Writes.TryRead(out _));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-499")]
+    public async Task ACarriageReturnInALiveEventsDataStaysDataAsync()
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+
+        LiveUpdates.Event(buffer, "<p>a\revent: connection\r\nb\rleft</p>"u8, LiveUpdates.ViewsEvent);
+
+        var events = new List<(string Type, string Data)>();
+        await foreach (var item in System.Net.ServerSentEvents.SseParser.Create(new MemoryStream(buffer.WrittenSpan.ToArray())).EnumerateAsync(TestContext.Current.CancellationToken))
+        {
+            events.Add((item.EventType, item.Data));
+        }
+
+        Assert.Equal([(LiveUpdates.ViewsEvent, "<p>a\nevent: connection\nb\nleft</p>")], events);
     }
 
     [Fact(Timeout = 60_000)]
@@ -214,6 +270,7 @@ public sealed partial class LiveStateTests
         var stream = Site.Http(body: body, navigator: true);
         stream.RequestAborted = abort.Token;
         stream.Request.Path = "/inbox/live";
+        stream.Request.Headers.Cookie = "aioros-visitor=" + Browser;
         var live = LiveUpdates.StreamAsync(stream, page, site.Handler);
         var name = Named().Match(await body.Writes.ReadAsync(TestContext.Current.CancellationToken)).Groups[1].Value;
         async Task<HttpContext> PostOnAsync()
@@ -223,6 +280,7 @@ public sealed partial class LiveStateTests
             http.Request.ContentType = "application/x-www-form-urlencoded";
             http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("_btn=0%7C"));
             http.Request.Headers[LiveStates.Header] = name;
+            http.Request.Headers.Cookie = "aioros-visitor=" + Browser;
             await site.Handler.PostAsync(http, page);
             return http;
         }

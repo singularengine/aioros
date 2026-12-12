@@ -78,6 +78,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** a post carries a complete value, a partial one, one the mask refuses, an empty one, the formatted text, or leaves the field out
 - **Then** the plan binds it without the engine, the bound property receiving what the engine's `MaskedTextProvider` makes of it from the text the box held, as Avalonia's `MaskedTextBox` coerces its text; the box with a `PasswordChar` stays undescribed, since its displayed text is not its value, and its posts go to the engine.
 
+### TEXT-61: An input type is one the HTML specification defines
+
+- **Given** text boxes whose `a:Web.InputType` is bound to a model's text: `email`, and one holding a quote and an attribute
+- **When** the page is rendered
+- **Then** the first is `type="email"`, and the second `type="text"`, the type an input of an unknown type falls back to in the browser (finding M3 of the 2026-12-12 full security audit).
+
 ### TEXT-12: Numeric up downs are number inputs
 
 - **Given** a `NumericUpDown`

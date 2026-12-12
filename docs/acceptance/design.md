@@ -178,6 +178,14 @@ What the app answers in development to the tool that started it (`aioros mcp`, o
 - **When** the page is requested from the loopback address with the valid design header and `X-Aioros-Design-User: ada; editor`
 - **Then** it is challenged as a signed-out visitor.
 
+### DESIGN-33: Tool requests are honoured only under a loopback host name
+
+- **Given** the app in development with a development token, and a page with a design user's rules (DESIGN-22)
+- **When** a design request with the valid token and a capture with it (whose check the design endpoints and the build post share) come from the loopback address with `Host: rebind.attacker.example`, then with `localhost`, `app.localhost`, `127.0.0.1` and `[::1]`
+- **Then** the first two are answered as requests without the token (the design user ignored, the capture `403`), and the others are honoured; a page another site rebinds to the loopback address never reaches the tool's surfaces, whoever learned the token (finding L4 of the 2026-12-12 full security audit).
+
+*Precedent: Vite after CVE-2025-24010 and webpack-dev-server's `allowedHosts`, which accept a development request only when its `Host` is `localhost`, a `.localhost` name or an IP address.*
+
 ## Controls from referenced projects
 
 A `UserControl` with an `x:Class` that lives in a class library the app references is a source a tool pushes too. It is named as every source is, by its path relative to the app's project folder (`../Library/Panel.axaml`), and it is live when that path lies inside the folder of a project the app references, directly or through another reference.

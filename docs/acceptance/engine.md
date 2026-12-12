@@ -550,6 +550,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** a forged post presses each, then a post checks the box and presses the button, then the menu item
 - **Then** the first three are answered `409` (`Conflict`) and no command runs, as the browser sends no disabled button and the desktop control takes no click; the last two run their command (`Rendered`), the control being enabled once the post is bound; a command that cannot execute still runs nothing, as before (SSR-491; finding M1 of the 2026-12-12 security delta audit).
 
+### ENGINE-518: The engine keeps disabled choice, range, date and color inputs as they are
+
+- **Given** a page whose `ComboBox`, `ListBox`, `Slider`, `CalendarDatePicker` and `ColorPicker` are each bound two way and disabled (`IsEnabled` bound to the model's false `CanEdit`, or inside a panel that is), and a radio group bound two way whose second radio is disabled while the first is not
+- **When** a forged post carries a value for each, and for the group the disabled radio's
+- **Then** the engine binds none of them and the model keeps every value, as the browser never sends a disabled input and the desktop control takes no input; the group still takes a post of its enabled radio (finding M1 of the 2026-12-12 full security audit, which extends ENGINE-468 beyond text boxes).
+
 ## Element binding
 
 ### ENGINE-96: Unbound element properties are written as rendered

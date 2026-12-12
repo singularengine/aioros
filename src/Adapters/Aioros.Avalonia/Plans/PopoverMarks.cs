@@ -14,4 +14,7 @@ internal static class PopoverMarks
     public const char Close = '\u0003';
 
     public static string Of(int number) => Open + number.ToString(CultureInfo.InvariantCulture) + Close;
+
+    /// <summary>Whether the text is a popover's mark (<see cref="Of"/>), which a themed picker hands its button as the popover it opens.</summary>
+    public static bool Is(string text) => text.Length > 2 && text[0] == Open && text[^1] == Close && text.AsSpan(1, text.Length - 2).IndexOfAnyExceptInRange('0', '9') < 0;
 }

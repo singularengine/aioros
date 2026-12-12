@@ -342,7 +342,7 @@ internal static class ButtonWriters
     private static void WriteToggleButton(HtmlContext context, Button button, Look look, StringBuilder style, Control? parts)
     {
         style.Append("display:inline-flex;align-items:center;gap:8px;text-align:start;");
-        var target = Web.GetToggles(button) ?? context.NextPopover();
+        var target = Web.GetToggles(button) is { } toggles && (CssValues.Name(toggles) is not null || Plans.PopoverMarks.Is(toggles)) ? toggles : context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"{Hover(button)}{HotKeys.Attributes(button)}");
         context.Root(button, context.Sheet.States(look), style, button.Flyout is not null ? $"anchor-name:--{target}" : null);
         context.Plan.Literal(">");

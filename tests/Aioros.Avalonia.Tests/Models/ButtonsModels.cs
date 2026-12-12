@@ -150,3 +150,32 @@ public sealed partial class Gated : ObservableObject
     [RelayCommand]
     private void Delete(string what) => Deleted = Deleted.Add(what);
 }
+
+public sealed partial class LockedChoices : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool CanEdit { get; set; }
+
+    [ObservableProperty]
+    public partial int Index { get; set; }
+
+    [ObservableProperty]
+    public partial int Pick { get; set; }
+
+    [ObservableProperty]
+    public partial double Amount { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial DateTime? Day { get; set; } = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+
+    [ObservableProperty]
+    public partial global::Avalonia.Media.Color Tint { get; set; } = global::Avalonia.Media.Colors.Blue;
+
+    [ObservableProperty]
+    public partial bool First { get; set; }
+
+    [ObservableProperty]
+    public partial bool Second { get; set; }
+
+    public string State => string.Join('|', Index, Pick, Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), Day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), Tint, First, Second);
+}

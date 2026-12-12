@@ -18,7 +18,7 @@ public sealed record DesignRequest(string? Theme, string? Culture, string? Scena
 
 /// <summary>
 /// Design requests: a tool shows the same page in several themes and languages side by side by sending
-/// <c>X-Aioros-Design: token=…; theme=dark; culture=fr-FR; source=mock:empty</c>, honoured only from the loopback address with the app's
+/// <c>X-Aioros-Design: token=…; theme=dark; culture=fr-FR; source=mock:empty</c>, honoured only from the loopback address under a loopback host name with the app's
 /// development token, and never in an app that has none, so no request from elsewhere can change how a page is answered.
 /// </summary>
 public static class DesignRequests
@@ -30,7 +30,7 @@ public static class DesignRequests
         ArgumentNullException.ThrowIfNull(http);
         if (http.Request.Headers[Header].ToString() is not { Length: > 0 } header
             || http.RequestServices?.GetService<SsrOptions>()?.DevelopmentToken is not { Length: > 0 } token
-            || http.Connection.RemoteIpAddress is not { } from || !IPAddress.IsLoopback(from))
+            || !ToolRequests.Local(http))
         {
             return null;
         }

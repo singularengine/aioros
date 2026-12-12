@@ -66,3 +66,8 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 
 *Precedent: ACCESS-06 and ACCESS-07, a template answered under the rules of the page it belongs to and the not-found page under its own.*
 
+### ACCESS-09: The sitemap leaves out pages behind access rules
+
+- **Given** a public page, a page with access rules of its own, and a page a folder convention protects (`AuthorizeFolder`)
+- **When** `/sitemap.xml` is requested
+- **Then** it lists the public page alone, so a crawler is never sent to a page it would be refused and the sitemap names no protected route (finding L3 of the 2026-12-12 full security audit).

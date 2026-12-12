@@ -629,6 +629,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is compiled
 - **Then** the plan is reusable and each render writes the model's value in the element's inline style (`background`, `padding` and `border-radius` in px), the same HTML as a page compiled with that model, also after the plans file; given a bound `Padding` on a control whose element is not its frame (a `CheckBox`, whose padding Avalonia puts between its box and its text), the plan is not reusable and its failure names `CheckBox.Padding`.
 
+### ENGINE-509: Bound fills of box shapes are inline backgrounds
+
+- **Given** an `Ellipse` and a `Rectangle` with a stroke whose `Fill` is bound to a color text of the model, and an `ItemsControl` whose item template holds an 8 px `Ellipse` whose `Fill` is bound to its row's color text beside the row's label
+- **When** the page is compiled with one model and rendered with another
+- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, the plan is not reusable and its failure names `Ellipse.Fill` and the form a bound fill is followed in, an `Ellipse` or a `Rectangle` drawn as a box ([#117](https://github.com/singularengine/aioros/issues/117)).
+
+*Precedent: `docs/controls.md` draws an `Ellipse` as a CSS box with `border-radius:50%` and a `Rectangle` as a box whose fill is its background, so a bound fill is that box's bound background.*
+
 ## Plan reach
 
 ### ENGINE-160: Hidden controls are not checked
@@ -1920,6 +1928,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is compiled with the dialog open and the description set, or null, and rendered, also after the plans file, for other descriptions and for a null one
 - **Then** the plan is reusable and each render writes Avalonia's: the dialog is `aria-labelledby` its title and `aria-describedby` its description, whose text carries `id="dlg1-description"` though the header's presenters were rebuilt to trace other values (ENGINE-444), since a text a presenter builds is named by its presenter; a null description writes neither the description nor `aria-describedby`, which the plan writes while the description is set.
 
+### ENGINE-511: A dialog header under a data context of its own is planned in its scope
+
+- **Given** a library's dialog marked for the browser whose surface holds a panel with a data context of its own (`DataContext="{Binding Author}"`), and in it a library header (`Heading`, shaped as Aioros.Cosmo's `c:DialogHeader`) whose `Title` and `Description` are bound to that context's texts, as Aioros.Cosmo's Gallery's `dashboard-01` drawer does
+- **When** the page is compiled with the dialog open and the context set, or null, and rendered for another context
+- **Then** the plan is reusable: the dialog's labels do not read the header's bound texts while the plan is still in the dialog's scope, which failed the plan with `Heading.Description: the data context is not the current scope`, and the header's texts are slots of their own scope. With the context set when the page is compiled, each render, also after the plans file, writes Avalonia's. With it null, the header's texts are written for a later context, and the dialog's `aria-labelledby` and `aria-describedby` are left out, since the header held no text to name (ENGINE-489 plans them for a header in the dialog's own scope).
+
 ## Design reload
 
 ### ENGINE-447: A reload that does not load names its line and column
@@ -1949,6 +1963,15 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Then** the failure is reported.
 
 *Precedent: chokidar's `awaitWriteFinish`, which Vite's watcher offers, holds a change until the file stops changing; here no timer is involved: the failure is only reported for the text the file still holds.*
+
+### ENGINE-507: Reloaded XAML does not keep every compiled type alive
+
+- **Given** a page source reloaded 96 times, each time with a different text, as a design session pushes it
+- **When** the reloads are done and the garbage collector has run
+- **Then** the page renders the last text, and the types the run-time XAML compiler built for the source's older texts are freed: at most one loader's worth of them (32 compiles) stays alive, where every one of the 96 stayed before (Avalonia's run-time loader adds each compile's types to one dynamic module it keeps for the life of the process)
+- **And** the loader is replaced after every 32 compiles, so a design host's memory stays bounded however many texts it is pushed (issue #175).
+
+*Precedent: .NET's collectible assemblies (`AssemblyBuilderAccess.RunAndCollect`, which the loader already uses), freed once nothing references the assembly or its types; HotAvalonia and Visual Studio's XAML Hot Reload restart the compiler's state rather than keep every edit's types.*
 
 ### ENGINE-450: A reloaded page resolves the types of the app's referenced assemblies
 

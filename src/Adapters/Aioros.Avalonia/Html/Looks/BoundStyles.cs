@@ -1,10 +1,12 @@
 using System.Text;
 using Aioros.Avalonia.Controls;
+using Aioros.Avalonia.Html.Writers;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -13,8 +15,8 @@ namespace Aioros.Avalonia.Html.Looks;
 /// <summary>
 /// Bound values written as the element's inline style, so each render writes the model's value: the size, the margin,
 /// the opacity, a single rotate, scale, translate, skew or matrix transform or a bound render transform, a frame's
-/// background, padding and corner radius, a border's shadow, and the text color and size of text and of controls with
-/// text content. Only elements whose writer opens them with <see cref="HtmlContext.Root"/> (containers, text, icons and
+/// background, padding and corner radius, a box shape's fill (its background), a border's shadow, and the text color
+/// and size of text and of controls with text content. Only elements whose writer opens them with <see cref="HtmlContext.Root"/> (containers, text, icons and
 /// the rooted control writers) take them, and their class leaves those declarations out; elsewhere the value stays in
 /// the class and the plan reports the binding it does not follow.
 /// </summary>
@@ -163,6 +165,7 @@ internal static class BoundStyles
     {
         Border => Border.BackgroundProperty,
         Panel => Panel.BackgroundProperty,
+        Shape shape when ShapeWriters.FillsBox(shape) => Shape.FillProperty,
         TemplatedControl when Frames(control) => TemplatedControl.BackgroundProperty,
         _ => null,
     };

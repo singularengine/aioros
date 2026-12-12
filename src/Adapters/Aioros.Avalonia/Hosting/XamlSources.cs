@@ -45,10 +45,10 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     public Control Parse(string xaml, string? source = null) => (Control)ParseAny(xaml, source);
 
     public object ParseAny(string xaml, string? source = null) =>
-        AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(source is null ? null : Address(source), ForRuntime(xaml)) { Document = File(source) }, Configuration);
+        RuntimeCompiler.Load(new RuntimeXamlLoaderDocument(source is null ? null : Address(source), ForRuntime(xaml)) { Document = File(source) }, Configuration);
 
     public void Populate(string xaml, object root) =>
-        AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(null, root, ForRuntime(xaml)), Configuration);
+        RuntimeCompiler.Load(new RuntimeXamlLoaderDocument(null, root, ForRuntime(xaml)), Configuration);
 
     private RuntimeXamlLoaderConfiguration Configuration => field ??= new() { LocalAssembly = Assembly, CreateSourceInfo = true };
 
@@ -195,7 +195,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     private void PopulateControl(string source, string xaml, Control control)
     {
         var type = control.GetType();
-        AvaloniaRuntimeXamlLoader.Load(
+        RuntimeCompiler.Load(
             new RuntimeXamlLoaderDocument(new Uri($"avares://{type.Assembly.GetName().Name}/{Resource(source)}"), control, ForRuntime(xaml)) { Document = File(source) },
             new RuntimeXamlLoaderConfiguration { LocalAssembly = type.Assembly, CreateSourceInfo = true });
         NamedElements.Refresh(control);

@@ -87,6 +87,8 @@ Most interfaces are now written by agents, so Aioros treats them as first-class 
 
 The agent can then start the preview, list the routes, look up controls and docs, and scaffold pages. When it pushes a XAML source, the running app shows it at once, from memory. The answer carries any error with its line and column, and a frame of the result, taken in a browser when a Chromium is available, and with `--native` the desktop frame as well. Nothing is written to disk until the agent commits, and it can revert instead. The tools are listed in [docs/acceptance/mcp.md](docs/acceptance/mcp.md).
 
+Run `aioros init-agents` once in the app's folder, and its `AGENTS.md` tells agents both how to work through `aioros mcp` and the web patterns to follow from the start, such as listing the page state that survives a post in `a:Web.Keep` instead of serializing it by hand.
+
 ## How it works
 
 The first time a page is compiled, Aioros traces how the real XAML renders and turns the result into a **render plan**: the static HTML and CSS, with slots for what the view model binds. Serving a request then fills the slots, without running the UI framework. Plans are verified against the real render, and a plan never freezes a bound value. See [Traced Render Compilation](docs/trc.md).

@@ -7,6 +7,7 @@ public static class AgentsFile
 
     public const string Heading = "## Building the interface with aioros mcp";
 
+
     public const string Section = Heading + """
 
 
@@ -23,18 +24,38 @@ public static class AgentsFile
 
         """;
 
-    /// <summary>Appends the section after what <c>AGENTS.md</c> holds, or creates it; whether the file changed.</summary>
+    public const string WebPatternsHeading = "## Web patterns in an Aioros app";
+
+    public const string WebPatterns = WebPatternsHeading + """
+
+
+        - State the page's view model holds between posts (an open sheet, a selected row, a page number) is listed in the
+          XAML, on the page's root or the element whose data context holds it: `a:Web.Keep="IsSheetOpen, SelectedSku, Page"`.
+          Never serialize it by hand through `a:Web.State` (error `AIOROS040`).
+        - A list whose items hold fields or buttons gives them an identity: `a:Web.ItemKey` on the list, or an `Id` on the item.
+        - View models stay framework-agnostic: no Aioros attribute and no base class; web behavior is declared in the XAML.
+        - State that should be shareable lives in the URL.
+        - Validation is `INotifyDataErrorInfo`; a command navigates through an `INavigator` taken in the constructor.
+        - Before inventing a pattern, ask `search_docs`.
+        - Read every `AIOROS` diagnostic's message: it says what to change.
+
+        """;
+
+    /// <summary>Appends the sections <c>AGENTS.md</c> lacks after what it holds, or creates it; whether the file changed.</summary>
     public static async Task<bool> WriteAsync(string folder, CancellationToken cancellationToken)
     {
         var path = Path.Combine(folder, Name);
         var text = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : string.Empty;
-        if (text.Contains(Heading, StringComparison.Ordinal))
+        var missing = string.Join('\n', new[] { (Heading: Heading, Text: Section), (Heading: WebPatternsHeading, Text: WebPatterns) }
+            .Where(section => !text.Contains(section.Heading, StringComparison.Ordinal))
+            .Select(section => section.Text));
+        if (missing.Length == 0)
         {
             return false;
         }
 
         var separator = text.Length == 0 ? string.Empty : text.EndsWith("\n\n", StringComparison.Ordinal) ? string.Empty : text.EndsWith('\n') ? "\n" : "\n\n";
-        await File.WriteAllTextAsync(path, text + separator + Section, cancellationToken);
+        await File.WriteAllTextAsync(path, text + separator + missing, cancellationToken);
         return true;
     }
 }

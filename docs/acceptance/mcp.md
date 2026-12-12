@@ -262,7 +262,13 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** an app folder with or without an `AGENTS.md`
 - **When** `aioros init-agents` runs, then again
-- **Then** `AGENTS.md` holds one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates), appended after what it held, and the second run changes nothing.
+- **Then** `AGENTS.md` holds, appended after what it held, one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates) and one on the web patterns (page state kept with `a:Web.Keep`, never by hand through `a:Web.State`; list items identified by `a:Web.ItemKey` or an `Id`; view models without Aioros attributes or base classes; shareable state in the URL; `INotifyDataErrorInfo`; `INavigator`; `search_docs` before inventing a pattern; the fix an `AIOROS` diagnostic's message gives), and the second run changes nothing.
+
+### MCP-51: An app's earlier agents' instructions gain the sections they lack
+
+- **Given** an app whose `AGENTS.md` holds only the `aioros mcp` section, as `aioros init-agents` wrote it before the web patterns
+- **When** `aioros init-agents` runs
+- **Then** the web patterns section is appended after what the file held, the `aioros mcp` section is not written again, and the run reports that the file changed.
 
 ### MCP-30: A push answers the native target's frame
 

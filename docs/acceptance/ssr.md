@@ -192,6 +192,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a live page streams
 - **Then** the stream is gzip-compressed with one window for the whole connection and every event is flushed whole, so each update arrives at once and nearly identical bodies cost a fraction of their size; a connection cancelled in the middle of a flush still ends with a valid stream, with no event sent twice.
 
+### SSR-499: A carriage return in a live event's data stays data
+
+- **Given** an event's data holding a lone carriage return, a carriage return and line feed, and text after them that reads as an SSE field (`event: connection`)
+- **When** a live stream writes it (`LiveUpdates.Event`)
+- **Then** a parser of the HTML specification's event stream reads one event of the given type whose data is the text with each line ending as a line feed, as the specification ends a line at a carriage return as well as at a line feed (finding L1 of the 2026-12-12 full security audit).
+
+*Precedent: .NET's `SseFormatter`, which writes each line of an item's data, split at `\r\n`, `\r` and `\n`, as a `data:` line of its own.*
+
 ### SSR-21: Reusable pages link hashed stylesheets
 
 - **Given** external stylesheets enabled (production)
@@ -1221,6 +1229,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a multipart post carries a file larger than the limit
 - **Then** it is answered 413 and the engine is not called, while a file at the limit is passed (Blazor's `OpenReadStream(maxAllowedSize)`, ASP.NET Core's `MultipartBodyLengthLimit` per section); a cross-site multipart post is answered 403 before its body is read.
 
+### SSR-498: An upload is kept under a name the file system takes, and a failed copy leaves nothing behind
+
+- **Given** a page
+- **When** a multipart post carries a file whose name is 300 characters long, and another post carries a readable file followed by one whose content cannot be read
+- **Then** the first is answered as any upload, the engine receiving the file under its name cut to 120 bytes of UTF-8 with its extension kept, and the second fails without keeping the first file's copy: the post's temporary folder is removed whatever stops the copy, so a post that fails can never leave the visitor's files on the server's disk (finding M2 of the 2026-12-12 full security audit).
+
+*Precedent: ASP.NET Core's form reader deletes the temporary files of a request when it ends, whether it succeeded or not (`FileBufferingReadStream`, `RegisterForDispose`).*
+
 ### SSR-444: A post that is not a form is refused
 
 - **Given** a page
@@ -1954,6 +1970,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Phoenix LiveView's events reaching the socket's own process; Blazor Server's circuit.*
 
+### SSR-500: A post reaches a live connection only from the visitor who opened it
+
+- **Given** a live page streamed to an anonymous browser, which the stream gives an `aioros-visitor` cookie, and to a signed-in user
+- **When** posts name the anonymous connection without a cookie, with another browser's cookie and with that browser's own cookie, and name the signed-in one's from another user of the same name signed in by another scheme
+- **Then** only the post with the opening browser's cookie runs on its connection; the others load models of their own (SSR-260), as live prompts do (SSR-494) (finding L2 of the 2026-12-12 full security audit).
+
 ### SSR-260: A post naming no connection of its own loads its models anew
 
 - **Given** the same live page streamed to one connection
@@ -2047,6 +2069,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** the page of ENGINE-505, planned for `CanEdit` false and true, which records each button's field written disabled under a kind that runs nothing (`disabled-command`)
 - **When** the same posts are applied through the plan
 - **Then** the plan gives the engine's answers: `409` for the three disabled presses with no command run, and the button and the menu item run once the posted check box enables them, the plan binding the post and looking at its render again before it refuses; a disabled button whose command cannot execute is left to the engine.
+
+### SSR-497: The plan keeps disabled choice, range, date and color inputs as they are
+
+- **Given** the page of ENGINE-518 planned for `CanEdit` false, whose fields the plan records locked, and the same controls with `IsEnabled` bound to a check box of the page
+- **When** the same forged posts are applied through the plan
+- **Then** the plan answers them and the model keeps every value, a post of the group's enabled radio still binding; the controls whose enabled state follows another input are left to the engine, which locks them as the post leaves them (SSR-473).
 
 ### SSR-474: A post carrying a file is answered by the engine
 

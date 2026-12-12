@@ -498,6 +498,7 @@ public sealed class PageHandlerTests
     {
         var http = Site.Http();
         http.Connection.RemoteIpAddress = from ?? System.Net.IPAddress.Loopback;
+        http.Request.Host = new HostString("localhost");
         http.Request.QueryString = new QueryString(query);
         if (token is not null)
         {

@@ -27,23 +27,26 @@ public sealed class LiveStates
     /// <summary>How many connections are open.</summary>
     public int Count => Volatile.Read(ref _open).Count;
 
-    /// <summary>Names a connection of <paramref name="page"/> for the stream's user, open until <see cref="Close"/>.</summary>
+    /// <summary>
+    /// Names a connection of <paramref name="page"/> for the stream's visitor, the signed-in user or the browser's
+    /// <c>aioros-visitor</c> cookie, given to it when it has none (<see cref="Pages.PostVisitors"/>), open until <see cref="Close"/>.
+    /// </summary>
     internal string Open(HttpContext http, PageDefinition page, LiveConnection connection)
     {
         var name = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-        ImmutableInterlocked.TryAdd(ref _open, name, new Held(page, http.User.Identity?.Name, connection));
+        ImmutableInterlocked.TryAdd(ref _open, name, new Held(page, Pages.PostVisitors.Of(http), connection));
         return name;
     }
 
     /// <summary>Lets the connection go once its stream ended.</summary>
     public void Close(string name) => ImmutableInterlocked.TryRemove(ref _open, name, out _);
 
-    /// <summary>The open connection a post names, when it is of the same page and the same user; nothing for any other request.</summary>
+    /// <summary>The open connection a post names, when it is of the same page and the same visitor; nothing for any other request (SSR-500).</summary>
     internal LiveConnection? Of(HttpContext http, PageDefinition page) =>
         HttpMethods.IsPost(http.Request.Method) && http.Request.Headers[Header].ToString() is { Length: > 0 } name
-        && Volatile.Read(ref _open).TryGetValue(name, out var held) && ReferenceEquals(held.Page, page) && held.User == http.User.Identity?.Name
+        && Volatile.Read(ref _open).TryGetValue(name, out var held) && ReferenceEquals(held.Page, page) && Pages.PostVisitors.Known(http) is { } visitor && held.Visitor == visitor
             ? held.Connection
             : null;
 
-    private sealed record Held(PageDefinition Page, string? User, LiveConnection Connection);
+    private sealed record Held(PageDefinition Page, string Visitor, LiveConnection Connection);
 }

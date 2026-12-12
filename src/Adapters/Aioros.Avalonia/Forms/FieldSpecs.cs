@@ -16,7 +16,23 @@ namespace Aioros.Avalonia.Forms;
 
 internal static class FieldSpecs
 {
-    public static SlotSpec? Of(PlanRecorder plan, Control control) => plan.Planning ? Pressable(control, Describe(plan, control)) : null;
+    public static SlotSpec? Of(PlanRecorder plan, Control control) => plan.Planning ? Pressable(control, Lockable(plan, control, Describe(plan, control))) : null;
+
+    /// <summary>
+    /// A choice, range, date, time or color input's field bound to the model: locked when the control is written disabled, so
+    /// the plan keeps it whatever a post carries, in the variant written disabled when its enabled state follows the model; left to the engine
+    /// when its enabled state follows another input, which only the engine settles as the post leaves it (SSR-497).
+    /// </summary>
+    private static SlotSpec? Lockable(PlanRecorder plan, Control control, SlotSpec? spec) =>
+        spec?.Kind is not ("color" or "slider" or "date" or "date-offset" or "time" or "choice-index" or "choice-item" or "choice-indexes" or "combo" or "page") || !Model(spec) ? spec
+        : FollowsInput(plan, control) ? null
+        : control.IsEffectivelyEnabled ? spec : new SlotSpec(PlanForms.LockedKind);
+
+    /// <summary>Whether the control's enabled state, its own or an ancestor's, is bound to an input of the page or to something the plan does not follow.</summary>
+    private static bool FollowsInput(PlanRecorder plan, Control control) =>
+        global::Avalonia.VisualTree.VisualExtensions.GetSelfAndVisualAncestors(control).OfType<Control>().Any(element =>
+            LocalBindings.Of(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not null
+            && (plan.BoundPath(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not { } path || LocalPaths.TryRead(path, out _)));
 
     /// <summary>A button's, menu item's or drop target's field, under the kind that runs nothing when the control is written disabled (SSR-491).</summary>
     private static SlotSpec? Pressable(Control control, SlotSpec? spec) =>
@@ -57,8 +73,9 @@ internal static class FieldSpecs
     /// </summary>
     private static SlotSpec? Radios(PlanRecorder plan, RadioButton radio)
     {
+        var group = Html.Writers.ToggleWriters.RadioGroup(radio);
         var radios = new List<SlotSpec>();
-        foreach (var member in Html.Writers.ToggleWriters.RadioGroup(radio))
+        foreach (var member in group)
         {
             if (Radio(plan, member) is not { } spec)
             {
@@ -68,8 +85,18 @@ internal static class FieldSpecs
             radios.Add(spec);
         }
 
-        return RadioFields.Spec(radios);
+        if (!radios.Exists(Model))
+        {
+            return RadioFields.Spec(radios);
+        }
+
+        return group.Exists(member => FollowsInput(plan, member))
+            ? null
+            : RadioFields.Spec([.. radios.Select((spec, index) => group[index].IsEffectivelyEnabled ? spec : new SlotSpec(PlanForms.LockedKind))]);
     }
+
+    /// <summary>Whether a field writes into the model, not into the page's own state (<see cref="LocalPaths"/>).</summary>
+    private static bool Model(SlotSpec spec) => spec.Path is { } path && !LocalPaths.TryRead(path, out _);
 
     private static SlotSpec? Radio(PlanRecorder plan, RadioButton radio)
     {
@@ -258,6 +285,23 @@ internal static class FieldSpecs
         TimePicker picker => Unwritten(picker, TimePicker.SelectedTimeProperty),
         ColorPicker picker => Unwritten(picker, ColorView.ColorProperty),
         _ => false,
+    };
+
+    /// <summary>
+    /// Whether a post into a value input reaches the model: one of its value properties is bound to write back, or the input
+    /// is of a kind whose value the framework does not know, so a disabled one is kept as it is (ENGINE-518).
+    /// </summary>
+    public static bool WritesBack(Control control) => control switch
+    {
+        ToggleButton toggle => !Unwritten(toggle, ToggleButton.IsCheckedProperty),
+        Slider slider => !Unwritten(slider, RangeBase.ValueProperty),
+        CalendarDatePicker picker => !Unwritten(picker, CalendarDatePicker.SelectedDateProperty),
+        DatePicker picker => !Unwritten(picker, DatePicker.SelectedDateProperty),
+        TimePicker picker => !Unwritten(picker, TimePicker.SelectedTimeProperty),
+        ColorPicker picker => !Unwritten(picker, ColorView.ColorProperty),
+        ListBox list => !Unwritten(list, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty, ListBox.SelectedItemsProperty),
+        SelectingItemsControl list => !Unwritten(list, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty),
+        _ => true,
     };
 
     private static bool Unwritten(Control control, params AvaloniaProperty[] properties) =>

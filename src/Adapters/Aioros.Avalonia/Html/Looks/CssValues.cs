@@ -96,6 +96,16 @@ internal static class CssValues
 
     private const int Samples = 40;
 
+    /// <summary>
+    /// The text when it is a name a class, an id reference or a <c>--</c> custom name carries as it is (an ASCII letter or
+    /// <c>_</c>, then letters, digits, <c>-</c> and <c>_</c>); nothing for any other text, which names nothing on the page.
+    /// </summary>
+    public static string? Name(string? text) =>
+        text is { Length: > 0 } && (char.IsAsciiLetter(text[0]) || text[0] == '_') && text.AsSpan().IndexOfAnyExcept(NameCharacters) < 0 ? text : null;
+
+    private static readonly System.Buffers.SearchValues<char> NameCharacters =
+        System.Buffers.SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
+
     public static string Encode(string? text)
     {
         if (string.IsNullOrEmpty(text) || text.AsSpan().IndexOfAny("&<>\"") < 0)

@@ -93,14 +93,43 @@ public sealed class DesignUserPageTests
         Assert.Null(model.Request);
     }
 
+    [Fact]
+    [Trait("AC", "DESIGN-33")]
+    public async Task ToolRequestsAreHonouredOnlyUnderALoopbackHostNameAsync()
+    {
+        var model = new Model();
+        await using var app = await StartAsync(development: true, model);
+        var capture = new FakeCapture();
+        PageDefinition[] pages = [new("/editor", "Pages/editor/Page.axaml", _ => new Model(), [])];
+        var options = new SsrOptions { Development = true, DevelopmentToken = Token };
+        string[] hosts = ["rebind.attacker.example:5000", "localhost:5000", "app.localhost:5000", "127.0.0.1:5000", "[::1]:5000"];
+        var answers = new List<(string? Location, int Status, int Captured)>();
+        foreach (var host in hosts)
+        {
+            var designed = await RequestAsync(app, $"token={Token}", "ada; editor", IPAddress.Loopback, host);
+            var captured = Site.Http();
+            captured.Connection.RemoteIpAddress = IPAddress.Loopback;
+            captured.Request.Host = new HostString(host);
+            captured.Request.QueryString = new QueryString("?path=/editor");
+            captured.Request.Headers[DevelopmentBuild.TokenHeader] = Token;
+
+            await CaptureEndpoint.HandleAsync(captured, pages, capture, options);
+
+            answers.Add((Location(designed), designed.Response.StatusCode, captured.Response.StatusCode));
+        }
+
+        Assert.Equal([("/login", StatusCodes.Status302Found, StatusCodes.Status403Forbidden), .. Enumerable.Repeat(((string?)null, StatusCodes.Status200OK, StatusCodes.Status200OK), 4)], answers);
+    }
+
     private static string? Location(HttpContext answer) =>
         answer.Response.Headers.Location.ToString() is { Length: > 0 } location ? new Uri(new Uri("http://localhost"), location).AbsolutePath : null;
 
-    private static Task<HttpContext> RequestAsync(WebApplication app, string? design, string? user, IPAddress from) =>
+    private static Task<HttpContext> RequestAsync(WebApplication app, string? design, string? user, IPAddress from, string host = "localhost") =>
         app.GetTestServer().SendAsync(http =>
         {
             http.Request.Method = HttpMethods.Get;
             http.Request.Path = "/editor";
+            http.Request.Host = new HostString(host);
             http.Connection.RemoteIpAddress = from;
             if (design is not null)
             {

@@ -25,12 +25,16 @@ internal static class TextInputWriters
 
     private const string NoSpin = "nsp";
 
+    /// <summary>The input types of the HTML specification a text box may take (<c>a:Web.InputType</c>); any other is written <c>text</c>, as the browser reads an unknown type (TEXT-61).</summary>
+    private static readonly System.Collections.Frozen.FrozenSet<string> TextTypes =
+        System.Collections.Frozen.FrozenSet.Create(StringComparer.Ordinal, "text", "search", "email", "tel", "url", "password", "number", "date", "time", "datetime-local", "month", "week");
+
     public static void WriteTextBox(HtmlContext context, TextBox box, ParentKind parent)
     {
         var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}\n")
             : double.IsNaN(box.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}\n") : null;
         var classes = FieldLooks.Classes(context, box, parent, box, null, area);
-        var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) ?? "text";
+        var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
         Open(context, box, box.AcceptsReturn ? "<textarea" : $"<input type=\"{type}\"", classes);
         Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
         if (!box.AcceptsReturn)

@@ -72,7 +72,9 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish
-        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   github-release:
     if: github.event_name == 'push'
@@ -103,6 +105,7 @@ jobs:
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -eu
           found="[]"
@@ -110,7 +113,7 @@ jobs:
             repository="${pair%%:*}"
             package="$(echo "${pair#*:}" | tr '[:upper:]' '[:lower:]')"
             published="$(curl -fsS "https://api.nuget.org/v3-flatcontainer/$package/index.json" | jq -r '.versions[]')"
-            for tag in $(gh api "repos/${{ github.repository_owner }}/$repository/tags" --paginate --jq '.[].name | select(startswith("v"))'); do
+            for tag in $(gh api "repos/$OWNER/$repository/tags" --paginate --jq '.[].name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$"))'); do
               grep -qxF "${tag#v}" <<< "$published" || found="$(jq -c --arg r "$repository" --arg t "$tag" '. + [{repository: $r, tag: $t}]' <<< "$found")"
             done
           done
@@ -129,14 +132,21 @@ jobs:
       max-parallel: 1
       matrix:
         include: ${{ fromJSON(needs.libraries.outputs.tags) }}
+    env:
+      TAG: ${{ matrix.tag }}
+      REPOSITORY: ${{ matrix.repository }}
     steps:
+      - name: The tag is a version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::the tag is not a version"; exit 1; }
+          case "$REPOSITORY" in aioros-cosmo|aioros-pictor|aioros-graphs) ;; *) echo "::error::the repository is not a library"; exit 1 ;; esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/${{ matrix.repository }}
           ref: ${{ matrix.tag }}
           fetch-depth: 0
       - name: The tag is on main
-        run: git merge-base --is-ancestor HEAD origin/main || { echo "::error::${{ matrix.tag }} is not on ${{ matrix.repository }}'s main"; exit 1; }
+        run: git merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG is not on $REPOSITORY's main"; exit 1; }
       - name: sdk
         run: |
           eng/install-sdk.sh
@@ -149,7 +159,7 @@ jobs:
         run: |
           set -eu
           eng/pack.sh
-          tag="${{ matrix.tag }}"
+          tag="$TAG"
           for package in artifacts/packages/*.nupkg; do
             case "$package" in *".${tag#v}.nupkg") ;; *) echo "::error::$package is not version ${tag#v}"; exit 1 ;; esac
           done
@@ -159,4 +169,6 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish
-        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

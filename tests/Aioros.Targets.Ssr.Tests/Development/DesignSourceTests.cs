@@ -148,6 +148,7 @@ public sealed class DesignSourceTests : IAsyncLifetime
             http.Request.Method = HttpMethods.Get;
             http.Request.Path = path;
             http.Connection.RemoteIpAddress = IPAddress.Loopback;
+            http.Request.Host = new HostString("localhost");
             http.Request.Headers[DesignRequests.Header] = design;
         }, TestContext.Current.CancellationToken);
 

@@ -16,18 +16,24 @@ internal static class PostVisitors
 
     public static string Of(HttpContext http)
     {
-        if (http.User.Identity is { IsAuthenticated: true } identity && (http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? identity.Name) is { Length: > 0 } user)
+        if (Known(http) is { } known)
         {
-            return "user:" + identity.AuthenticationType + ":" + user;
-        }
-
-        if (http.Request.Cookies.TryGetValue(Cookie, out var browser) && browser is { Length: 32 } && browser.All(char.IsAsciiHexDigitLower))
-        {
-            return "browser:" + browser;
+            return known;
         }
 
         var issued = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         http.Response.Cookies.Append(Cookie, issued, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true });
         return "browser:" + issued;
+    }
+
+    /// <summary>The post's visitor when it names one, a signed-in user or a browser's cookie, without giving the browser one.</summary>
+    public static string? Known(HttpContext http)
+    {
+        if (http.User.Identity is { IsAuthenticated: true } identity && (http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? identity.Name) is { Length: > 0 } user)
+        {
+            return "user:" + identity.AuthenticationType + ":" + user;
+        }
+
+        return http.Request.Cookies.TryGetValue(Cookie, out var browser) && browser is { Length: 32 } && browser.All(char.IsAsciiHexDigitLower) ? "browser:" + browser : null;
     }
 }

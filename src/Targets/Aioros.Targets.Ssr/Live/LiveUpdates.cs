@@ -104,6 +104,10 @@ public static class LiveUpdates
         return writer.WrittenMemory;
     }
 
+    /// <summary>
+    /// Writes an event: its name, then each line of its data as a <c>data:</c> line of its own, a line ending at a carriage
+    /// return as well as a line feed, as the event stream's parser reads one, so no text in the data reads as a field (SSR-499).
+    /// </summary>
     public static void Event(IBufferWriter<byte> writer, ReadOnlySpan<byte> data, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -115,11 +119,19 @@ public static class LiveUpdates
             writer.Write("\n"u8);
         }
 
-        foreach (var line in data.Split((byte)'\n'))
+        var rest = data;
+        while (true)
         {
+            var end = rest.IndexOfAny((byte)'\r', (byte)'\n');
             writer.Write(DataPrefix);
-            writer.Write(data[line]);
+            writer.Write(end < 0 ? rest : rest[..end]);
             writer.Write("\n"u8);
+            if (end < 0)
+            {
+                break;
+            }
+
+            rest = rest[(end + (rest[end] == '\r' && end + 1 < rest.Length && rest[end + 1] == '\n' ? 2 : 1))..];
         }
 
         writer.Write("\n"u8);

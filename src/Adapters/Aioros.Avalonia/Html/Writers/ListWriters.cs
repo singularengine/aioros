@@ -27,7 +27,7 @@ internal static class ListWriters
         style.Append(double.IsNaN(list.Height) && double.IsInfinity(list.MaxHeight) ? string.Empty : "overflow-y:auto;");
         context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, "c", style)}\">");
         var item = containers.Count > 0 ? ItemClass(context, list, containers[0]) : string.Empty;
-        var input = ItemParts.Input(context, multiple);
+        var input = ItemParts.Input(context, multiple) + (list.IsEffectivelyEnabled ? string.Empty : " disabled");
         var markup = new ChoiceMarkup($"<label class=\"{item}\">", $"<label class=\"{item}\">", input, "</label>");
         var positions = PositionClasses(context, list, ref containers);
         WriteChoices(context, list, containers, markup, container =>

@@ -28,3 +28,8 @@ public sealed partial class Palette : ObservableObject
     [ObservableProperty]
     public partial global::Avalonia.Media.Color Accent { get; set; } = global::Avalonia.Media.Color.FromRgb(0x33, 0x66, 0x99);
 }
+
+public sealed class WebValue(string value)
+{
+    public string Value { get; } = value;
+}

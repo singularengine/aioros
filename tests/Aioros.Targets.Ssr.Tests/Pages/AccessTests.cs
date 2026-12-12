@@ -93,6 +93,24 @@ public sealed class AccessTests
     }
 
     [Fact]
+    [Trait("AC", "ACCESS-09")]
+    public async Task TheSitemapLeavesOutPagesBehindAccessRulesAsync()
+    {
+        static PageDefinition Page(string route) => new(route, "Pages" + route + "/Page.axaml", _ => new Model(), []);
+        await using var app = await StartAsync(
+            new PageConventions().AuthorizeFolder("/account"),
+            Page("/pricing"),
+            Page("/vault") with { Access = [new PageAccess(null, "owner")] },
+            Page("/account/settings"));
+        var client = app.GetTestClient();
+
+        var sitemap = await client.GetStringAsync(new Uri("/sitemap.xml", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        System.Xml.Linq.XNamespace urls = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        Assert.Equal(["http://localhost/pricing"], System.Xml.Linq.XDocument.Parse(sitemap).Descendants(urls + "loc").Select(static location => location.Value));
+    }
+
+    [Fact]
     [Trait("AC", "ACCESS-06")]
     public async Task AProtectedPagesTemplateKeepsItsAccessRulesAsync()
     {

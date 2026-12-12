@@ -18,7 +18,7 @@ public static class SearchEndpoints
     {
         var origin = Origin(http);
         var locations = pages
-            .Where(page => !page.NativeOnly && !page.Route.Contains('{', StringComparison.Ordinal) && !page.Route.StartsWith("/_", StringComparison.Ordinal))
+            .Where(page => !page.NativeOnly && page.Access.IsEmpty && !page.Route.Contains('{', StringComparison.Ordinal) && !page.Route.StartsWith("/_", StringComparison.Ordinal))
             .Select(page => origin + page.Route)
             .ToList();
         foreach (var source in http.RequestServices.GetServices<ISitemapSource>())

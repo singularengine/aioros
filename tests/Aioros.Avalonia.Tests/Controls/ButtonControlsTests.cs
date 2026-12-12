@@ -116,6 +116,24 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "BUTTONS-131")]
+    public async Task APopoverTargetIsWrittenOnlyWhenItIsANameAsync()
+    {
+        const string Body = """
+            <Button a:Web.Toggles="{Binding Value}" Content="Account">
+              <Button.Flyout><MenuFlyout><MenuItem Header="Profile" /></MenuFlyout></Button.Flyout>
+            </Button>
+            """;
+
+        var named = await fixture.HtmlAsync(Body, new WebValue("menu"));
+        var forged = await fixture.HtmlAsync(Body, new WebValue("x\" data-forged=\"1"));
+
+        Assert.Matches("<button type=\"button\" popovertarget=\"menu\" class=\"[^\"]+\" style=\"anchor-name:--menu\">Account</button>", named);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Account</button>", forged);
+        Assert.DoesNotContain("forged", forged, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-05")]
     public async Task AccentButtonsHaveTheAccentLookAsync()
     {
@@ -877,6 +895,67 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         }
 
         Assert.Equal(GatedAnswers, answers);
+    }
+
+    private const string LockedBody = """
+        <StackPanel>
+          <ComboBox IsEnabled="{Binding CanEdit}" SelectedIndex="{Binding Index}"><ComboBoxItem>a</ComboBoxItem><ComboBoxItem>b</ComboBoxItem><ComboBoxItem>c</ComboBoxItem></ComboBox>
+          <StackPanel IsEnabled="{Binding CanEdit}">
+            <ListBox SelectedIndex="{Binding Pick}"><ListBoxItem>a</ListBoxItem><ListBoxItem>b</ListBoxItem><ListBoxItem>c</ListBoxItem></ListBox>
+            <Slider Minimum="0" Maximum="100" Value="{Binding Amount}" />
+          </StackPanel>
+          <CalendarDatePicker IsEnabled="{Binding CanEdit}" SelectedDate="{Binding Day}" />
+          <ColorPicker IsEnabled="{Binding CanEdit}" Color="{Binding Tint}" />
+          <RadioButton GroupName="g" IsChecked="{Binding First}" Content="A" />
+          <RadioButton GroupName="g" IsEnabled="{Binding CanEdit}" IsChecked="{Binding Second}" Content="B" />
+        </StackPanel>
+        """;
+
+    private static readonly (string Field, string Value)[] ForgedChoices = [("f0", "2"), ("f1", "2"), ("f2", "99"), ("f3", "2030-01-02"), ("f4", "#ff0000"), ("f5", "1"), ("f5", "0")];
+
+    private static readonly string[] KeptChoices = [.. Enumerable.Repeat("0|0|1|2020-01-01|Blue|False|False", 6), "0|0|1|2020-01-01|Blue|True|False"];
+
+    [Fact]
+    [Trait("AC", "ENGINE-518")]
+    public async Task TheEngineKeepsDisabledChoiceRangeDateAndColorInputsAsTheyAreAsync()
+    {
+        var shown = await fixture.HtmlAsync(LockedBody, new LockedChoices { CanEdit = true });
+        var kept = new List<string>();
+        foreach (var forged in ForgedChoices)
+        {
+            var model = new LockedChoices();
+
+            await fixture.PostShownAsync(LockedBody, model, shown, forged);
+
+            kept.Add(model.State);
+        }
+
+        Assert.Equal(KeptChoices, kept);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-497")]
+    public async Task ThePlanKeepsDisabledChoiceRangeDateAndColorInputsAsTheyAreAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(LockedBody, new LockedChoices(), new LockedChoices { CanEdit = true });
+        var shown = await fixture.HtmlAsync(LockedBody, new LockedChoices { CanEdit = true });
+        var kept = new List<(string State, PostStatus? Status)>();
+        foreach (var forged in ForgedChoices)
+        {
+            var model = new LockedChoices();
+
+            var status = await PlanForms.ApplyAsync(page.Plan, [model], Names.Form(shown, forged), new Plans.AdapterSlotResolver());
+
+            kept.Add((model.State, status));
+        }
+
+        const string Following = """<StackPanel><CheckBox Name="edit" Content="Edit" /><ComboBox IsEnabled="{Binding #edit.IsChecked}" SelectedIndex="{Binding Index}"><ComboBoxItem>a</ComboBoxItem><ComboBoxItem>b</ComboBoxItem></ComboBox></StackPanel>""";
+        var follows = new LockedChoices();
+        var following = await fixture.CompileAsync(Following, follows);
+        var left = await PlanForms.ApplyAsync(following.Plan, [follows], Names.On(following, follows, ("f1", "1")), new Plans.AdapterSlotResolver());
+
+        Assert.Equal([.. KeptChoices.Select(static state => (state, (PostStatus?)PostStatus.Rendered))], kept);
+        Assert.Null(left);
     }
 
     private static System.Collections.Immutable.ImmutableDictionary<string, string> GatedForm(string html, string pressed, bool edits) =>

@@ -4,6 +4,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.14] - 2026-12-12
+
 ### Fixed
 
 - `aioros mcp` relays an agent's `initialize` to a hub with the `MCP-Protocol-Version` its own body declares. An agent whose `server/discover` probe timed out before the hub's answer came back, and which then started the handshake with `initialize`, had that request sent with the probe's version (`2026-07-28`) against its body's (`2025-11-25`), which the hub refused with `400`; it happened on slow machines only (MCP-49). Fixes [#187](https://github.com/singularengine/aioros/issues/187).
@@ -276,7 +278,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.13...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.14...HEAD
+[0.1.0-preview.14]: https://www.nuget.org/packages/Aioros/0.1.0-preview.14
 [0.1.0-preview.13]: https://www.nuget.org/packages/Aioros/0.1.0-preview.13
 [0.1.0-preview.12]: https://www.nuget.org/packages/Aioros/0.1.0-preview.12
 [0.1.0-preview.11]: https://www.nuget.org/packages/Aioros/0.1.0-preview.11

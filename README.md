@@ -45,7 +45,7 @@ Aioros is compatible with Avalonia's XAML, so the same app also runs natively on
 Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download). Apps target .NET 11 by default; `dotnet new aioros --framework net10.0` creates one on .NET 10, the long-term support release, which the packages also carry.
 
 ```bash
-dotnet new install Aioros.Templates@0.1.0-preview.13
+dotnet new install Aioros.Templates@0.1.0-preview.14
 dotnet new aioros -n MyApp
 cd MyApp
 dotnet watch --project MyApp

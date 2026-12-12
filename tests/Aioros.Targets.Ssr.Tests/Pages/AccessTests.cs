@@ -160,6 +160,53 @@ public sealed class AccessTests
         Assert.True(runs > 0);
     }
 
+    [Fact]
+    [Trait("AC", "ACCESS-08")]
+    public async Task TheSpecialPagesTemplatesAreAnsweredUnderTheirOwnAccessRulesAsync()
+    {
+        var site = new Site(new SsrOptions
+        {
+            NotFound = new PageDefinition(Aioros.Routing.Files.FileRoutes.NotFoundRoute, "Pages/NotFound.axaml", _ => new Model(), []) { Access = [new PageAccess(null, null), new PageAccess("owners", null)] },
+            Error = new PageDefinition(Aioros.Routing.Files.FileRoutes.ErrorRoute, "Pages/Error.axaml", _ => new Model(), []),
+            NativeOnly = new PageDefinition(Aioros.Routing.Files.FileRoutes.NativeOnlyRoute, "Pages/NativeOnly.axaml", _ => new Model(), []),
+        });
+        await using var app = await StartAsync(
+            site,
+            null,
+            new PageDefinition("/boom", "Pages/boom/Page.axaml", _ => throw new InvalidOperationException("boom"), []),
+            new PageDefinition("/files", "Pages/files/Page.axaml", _ => new Model(), []) { Platforms = PagePlatforms.Desktop });
+        var client = app.GetTestClient();
+        async Task<string> PlanAsync(string text, string url)
+        {
+            site.Engine.Plan = new RenderPlan([], [new LiteralNode(text)], []);
+            using var page = await client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
+            var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Contains($"<meta name=\"aioros-plan\" content=\"{site.Engine.Plan.Template.Fingerprint}\">", html, StringComparison.Ordinal);
+            return site.Engine.Plan.Template.Fingerprint;
+        }
+
+        var notFound = await PlanAsync("<p>Not found</p>", "/nope?as=owner");
+        var error = await PlanAsync("<p>Failed</p>", "/boom");
+        var standIn = await PlanAsync("<p>Get the app</p>", "/files");
+        Task<HttpResponseMessage> TemplateAsync(string fingerprint, string query = "") =>
+            client.GetAsync(new Uri(PageHandler.TemplatePath + fingerprint + query, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        var anonymous = await TemplateAsync(notFound);
+        var owner = await TemplateAsync(notFound, "?as=owner");
+        var failed = await TemplateAsync(error);
+        var shown = await TemplateAsync(standIn);
+        var unknown = await TemplateAsync("ffffffffffffffff");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal((HttpStatusCode.OK, "private, max-age=31536000, immutable"), (owner.StatusCode, owner.Headers.NonValidated["Cache-Control"].ToString()));
+        Assert.Contains("Not found", await owner.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.OK, "public, max-age=31536000, immutable"), (failed.StatusCode, failed.Headers.NonValidated["Cache-Control"].ToString()));
+        Assert.Contains("Failed", await failed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.OK, "public, max-age=31536000, immutable"), (shown.StatusCode, shown.Headers.NonValidated["Cache-Control"].ToString()));
+        Assert.Contains("Get the app", await shown.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
     private static Task<WebApplication> StartAsync() =>
         StartAsync(
             null,
@@ -181,6 +228,7 @@ public sealed class AccessTests
         }).AddScheme<AuthenticationSchemeOptions, QueryUser>("query", null);
         builder.Services.AddAuthorizationBuilder().AddPolicy("owners", policy => policy.RequireRole("owner"));
         var app = builder.Build();
+        app.UseExceptionHandler(static errors => errors.Run(static http => http.RequestServices.GetRequiredService<PageHandler>().ErrorAsync(http)));
         app.MapAiorosPages(pages, conventions);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;

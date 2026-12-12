@@ -16,8 +16,9 @@ internal sealed partial class AnywhereCommands
 
     /// <summary>
     /// Whether a delegate is one the body creates, whose code is judged as the command's own: a lambda, a local function
-    /// or a method group, a local the body gives only such delegates, or the model's own change event, whose handlers
-    /// the model's chain subscribes (<see cref="Quiet"/>).
+    /// or a method group, a local the body gives only such delegates, a parameter every call in sight gives only such
+    /// delegates (<see cref="Handoffs.Parameter"/>), or the model's own change event, whose handlers the model's chain
+    /// subscribes (<see cref="Quiet"/>).
     /// </summary>
     private bool Created(IOperation? value) => Handoffs.Unwrapped(value) switch
     {
@@ -25,10 +26,11 @@ internal sealed partial class AnywhereCommands
         IOperation operation when Handoffs.Handler(operation) is not null || Handoffs.Empty(operation) => true,
         IEventReferenceOperation reference => InApp(reference.Event) && Subscriptions.Contains(reference.Event.Name, StringComparer.Ordinal),
         IOperation operation when Handoffs.Local(operation, out var values) is { } local => Holds(local, values),
+        IOperation operation when Handoffs.Parameter(operation, app, out var arguments, cancellationToken) is { } parameter => Holds(parameter, arguments),
         _ => false,
     };
 
-    /// <summary>Whether every value the body gives a local is a delegate it creates, each lambda's and method group's code judged as the command's own; a local being followed already is judged where it is first reached.</summary>
+    /// <summary>Whether every value a local or a parameter is given is a delegate created where it is given, each lambda's and method group's code judged as the command's own; one being followed already is judged where it is first reached.</summary>
     private bool Holds(ISymbol local, IEnumerable<IOperation> values)
     {
         if (_holding.ContainsKey(local))

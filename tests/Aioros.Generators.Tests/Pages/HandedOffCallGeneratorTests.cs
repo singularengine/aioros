@@ -13,6 +13,8 @@ public sealed class HandedOffCallGeneratorTests
             {
                 private readonly Action _close = close;
 
+                private readonly System.Collections.Generic.List<Action> _actions = [];
+
                 public event PropertyChangedEventHandler? PropertyChanged;
 
                 public event EventHandler? Closed;
@@ -91,6 +93,20 @@ public sealed class HandedOffCallGeneratorTests
 
                 public CommunityToolkit.Mvvm.Input.RelayCommand Relayed() => new(Reset);
 
+                public void Applied() => Apply(() => Page = 0);
+
+                public void Forwarded() => Run(ShowDialog!);
+
+                public void Performed() => Perform(() => Page = 0);
+
+                public void Listed()
+                {
+                    Call(() => Page = 0);
+                    _actions.ForEach(Call);
+                }
+
+                public void Perform(Action action) => action();
+
                 public void Raised()
                 {
                     Page++;
@@ -98,6 +114,20 @@ public sealed class HandedOffCallGeneratorTests
                 }
 
                 private void Reset() => Page = 0;
+
+                private void Apply(Action change) => Repeat(change, 2);
+
+                private static void Repeat(Action change, int times)
+                {
+                    for (var index = 0; index < times; index++)
+                    {
+                        change();
+                    }
+                }
+
+                private static void Run(Action action) => action();
+
+                private static void Call(Action action) => action();
 
                 private void Swap(out Action action) => action = ShowDialog!;
 
@@ -117,6 +147,56 @@ public sealed class HandedOffCallGeneratorTests
                 public int Page { get; set; }
 
                 public void Next() => Page++;
+            }
+        }
+        """;
+
+    private const string Counters = """
+        using System;
+
+        namespace App.Models
+        {
+            public interface IShifter
+            {
+                int Twice(Func<int, int> change);
+            }
+
+            public abstract class Stepper
+            {
+                public virtual int Step(Func<int, int> change) => change(4);
+            }
+
+            public sealed class Counter : Stepper, IShifter
+            {
+                public int Twice(Func<int, int> change) => change(change(3));
+
+                public int Update(Func<int, int> change) => change(1);
+
+                public int Shift(Func<int, int> change) => change(2);
+            }
+
+            public sealed class Ledger
+            {
+                public int Update(int value) => value;
+            }
+
+            public sealed class TallyModel
+            {
+                public int Total => new Ledger().Update(Page);
+
+                private readonly Counter _counter = new();
+
+                private readonly Func<int, int> _shift = value => value * 2;
+
+                public int Page { get; set; }
+
+                public void Bump() => Page = _counter.Update(value => value + 1);
+
+                public void Shifted() => Page = _counter.Shift(_shift);
+
+                public void Doubled() => Page = _counter.Twice(value => value + 1);
+
+                public void Stepped() => Page = _counter.Step(value => value + 1);
             }
         }
         """;
@@ -222,11 +302,13 @@ public sealed class HandedOffCallGeneratorTests
     [Trait("AC", "GENERATOR-430")]
     public void ACommandThatInvokesADelegateItDoesNotCreateIsNotListed()
     {
-        var page = Referenced(Delegates, "DialogModel", ["Property", "Field", "Event", "Copied", "Dynamic", "Handed", "Grouped", "Swapped", "Declared", "Reassigned", "Grouping", "Deconstructed", "Lambda", "Group", "Relayed", "Raised"]);
+        var page = Referenced(Delegates, "DialogModel", ["Property", "Field", "Event", "Copied", "Dynamic", "Handed", "Grouped", "Swapped", "Declared", "Reassigned", "Grouping", "Deconstructed", "Applied", "Forwarded", "Performed", "Listed", "Lambda", "Group", "Relayed", "Raised"]);
         var painted = Referenced(Delegates, "PaintModel", ["Next"]);
+        var tally = Assert.Single(new GeneratorHarness().Source(Counters).Xaml("Pages/tally/Page.axaml", Buttons(["Bump", "Shifted", "Doubled", "Stepped"]), "TallyModel").Run().Pages(out _));
 
-        Assert.Equal(["Group()", "Lambda()", "Raised()", "Relayed()"], page.AnywhereCommands);
+        Assert.Equal(["Applied()", "Group()", "Lambda()", "Raised()", "Relayed()"], page.AnywhereCommands);
         Assert.Empty(painted.AnywhereCommands);
+        Assert.Equal(["Bump()"], tally.AnywhereCommands);
     }
 
     [Fact]

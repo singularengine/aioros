@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace Aioros.Generators.Pages;
@@ -110,6 +112,63 @@ internal static class Handoffs
     {
         values = operation is ILocalReferenceOperation reference ? Assignments(reference) : [];
         return (operation as ILocalReferenceOperation)?.Local;
+    }
+
+    /// <summary>
+    /// The parameter a delegate value reads, with the arguments the calls of its method give it, where every call is in
+    /// sight: a private method or a method of the app itself (no other assembly calls into the app) that cannot be
+    /// overridden or called through an interface, only ever invoked directly by its name; none when its method is referenced another way
+    /// (a method group, <c>nameof</c>, a name that does not bind) or can be called from code out of sight.
+    /// </summary>
+    public static ISymbol? Parameter(IOperation operation, Compilation app, out IEnumerable<IOperation> values, CancellationToken cancellationToken)
+    {
+        values = [];
+        if (operation is not IParameterReferenceOperation { Parameter: { ContainingSymbol: IMethodSymbol method } parameter })
+        {
+            return null;
+        }
+
+        if (Scope(method.OriginalDefinition, app, cancellationToken) is { } scope && method.ContainingAssembly is ISourceAssemblySymbol source
+            && Arguments(method.OriginalDefinition, parameter.OriginalDefinition, scope, source.Compilation, cancellationToken) is { } arguments)
+        {
+            values = arguments;
+        }
+
+        return parameter;
+    }
+
+    private static IEnumerable<SyntaxNode>? Scope(IMethodSymbol method, Compilation app, CancellationToken cancellationToken) => method switch
+    {
+        { MethodKind: not MethodKind.Ordinary } or { IsVirtual: true } or { IsOverride: true } or { IsAbstract: true } => null,
+        _ when !method.ExplicitInterfaceImplementations.IsEmpty || method.ContainingType.AllInterfaces.Any(contract => contract.GetMembers(method.Name).Any(member => SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(member), method))) => null,
+        { DeclaredAccessibility: Accessibility.Private } => method.ContainingType.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax(cancellationToken)),
+        _ when SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, app.Assembly) => app.SyntaxTrees.Select(tree => tree.GetRoot(cancellationToken)),
+        _ => null,
+    };
+
+    private static List<IOperation>? Arguments(IMethodSymbol method, IParameterSymbol parameter, IEnumerable<SyntaxNode> scope, Compilation compilation, CancellationToken cancellationToken)
+    {
+        var values = new List<IOperation>();
+        foreach (var name in scope.SelectMany(node => node.DescendantNodes().OfType<SimpleNameSyntax>()).Where(name => name.Identifier.ValueText == method.Name))
+        {
+            var model = compilation.GetSemanticModel(name.SyntaxTree);
+            if (model.GetSymbolInfo(name, cancellationToken).Symbol is { } bound && !SymbolEqualityComparer.Default.Equals(bound.OriginalDefinition, method))
+            {
+                continue;
+            }
+
+            var call = name.Parent is MemberAccessExpressionSyntax access && access.Name == name ? access.Parent : name.Parent;
+            if (call is not InvocationExpressionSyntax invocation || (invocation.Expression != name && invocation.Expression != name.Parent)
+                || model.GetOperation(invocation, cancellationToken) is not IInvocationOperation called
+                || called.Arguments.FirstOrDefault(argument => SymbolEqualityComparer.Default.Equals(argument.Parameter?.OriginalDefinition, parameter)) is not { } supplied)
+            {
+                return null;
+            }
+
+            values.Add(supplied.Value);
+        }
+
+        return values;
     }
 
     private static List<IOperation> Assignments(ILocalReferenceOperation reference)

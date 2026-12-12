@@ -2253,3 +2253,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the six rows of a pairwise covering array over a page mounted ahead (off, on), a post in a scope of its own (off, on), the page (a form; a list of check boxes beside a text box; a toggle switch and an expander), the post (fields changed; a button pressed) and the theme (light, dark), with every field lookup checked against the page's write
 - **When** each row's post is answered by an engine on those paths and by one mounting a page for it with neither
 - **Then** both write the same page and leave the same models, and the rows with a page mounted ahead took one.
+
+## UI state across posts
+
+*The fixture app `tests/Apps/Dispatch` reproduces how a real app of about 73,000 lines carries its pages' UI state (open sheets and dialogs, a lightbox, filters, grouping, search, three paged lists, a selected row, a set of checked ids, an inspector tab) across stateless posts: each view model serializes that state by hand into a `k=v&...` string, bound two way to an attached property of the app's own that `a:Web.State` names on the page's root panel. Its data come from in-memory fakes of the app's data-source interfaces.*
+
+### ENGINE-520: A module's hand-written state survives stateless engine posts
+
+- **Given** each of the fixture app's six pages (overview, inventory, orders, an order, technicians, reports), its view model created anew from the fakes' data for every request, as a server does
+- **When** a visitor presses a sequence of the page's buttons (filters, grouping, next pages, a row's select and check buttons, a tab, a sheet's or a dialog's open button), each pressed in the last answer the engine wrote and posted with that answer's inputs
+- **Then** every post is rendered and the last answer shows the state every earlier press set (the filter, the page numbers of each list, the checked set, the selected row's inspector on its tab, the open sheet or dialog), the state written in the hidden input `_s0`.
+
+### ENGINE-521: A module's hand-written state survives stateless planned posts
+
+- **Given** the same pages and presses, each page's plan traced from a view model in its default state
+- **When** each press is bound and run through the plan (`PlanForms.ApplyAsync`) on a view model created anew, and the next press is taken from the plan's answer for it
+- **Then** the plan is reusable, every post is rendered, and the last answer shows the same state as the engine's.

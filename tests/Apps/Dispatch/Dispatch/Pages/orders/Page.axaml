@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:s="using:Dispatch.Shared" xmlns:vm="using:Dispatch.Modules.Orders"
+             x:DataType="vm:OrdersViewModel">
+  <StackPanel Spacing="16" s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State">
+    <TextBlock Text="Orders" FontSize="24" />
+    <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
+    <ItemsControl ItemsSource="{Binding Statuses}" a:Web.ItemKey="Key">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:StatusChip">
+          <Panel>
+            <Button Content="{Binding Label}" Command="{Binding $parent[UserControl].((vm:OrdersViewModel)DataContext).SetStatusCommand}" CommandParameter="{Binding Key}" IsVisible="{Binding !IsOn}" />
+            <TextBlock Text="{Binding Label}" FontWeight="Bold" IsVisible="{Binding IsOn}" Margin="8,0" VerticalAlignment="Center" />
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBox Text="{Binding Search}" PlaceholderText="Customer" Width="200" />
+      <Button Content="Search orders" Command="{Binding ApplySearchCommand}" />
+      <Button Content="Raise priority" Command="{Binding RaisePriorityCommand}" />
+      <TextBlock Text="{Binding PriorityLabel}" VerticalAlignment="Center" />
+      <Button Content="Placed this week" Command="{Binding PlacedThisWeekCommand}" />
+      <TextBlock Text="{Binding PlacedLabel}" VerticalAlignment="Center" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasMarked}">
+      <TextBlock Text="{Binding MarkedLabel}" VerticalAlignment="Center" />
+      <Button Content="Cancel marked" Command="{Binding AskCancelCommand}" />
+    </StackPanel>
+    <ItemsControl ItemsSource="{Binding Rows}" a:Web.ItemKey="Number">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:OrderRow">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{Binding Title}" Command="{Binding $parent[UserControl].((vm:OrdersViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Number}" />
+            <Button Content="{Binding CheckText}" Command="{Binding $parent[UserControl].((vm:OrdersViewModel)DataContext).MarkCommand}" CommandParameter="{Binding Number}" />
+            <TextBlock Text="{Binding Customer}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Priority}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Placed}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Total}" VerticalAlignment="Center" />
+            <Border a:Web.Href="{Binding Href}"><TextBlock Text="Open page" /></Border>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Previous orders" Command="{Binding PreviousPageCommand}" />
+      <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
+      <Button Content="Next orders" Command="{Binding NextPageCommand}" />
+    </StackPanel>
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsDetailOpen}">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding DetailTitle}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding DetailAddress}" />
+        <TextBlock Text="{Binding DetailTechnician}" />
+        <Button Content="Close order" Command="{Binding CloseDetailCommand}" />
+      </StackPanel>
+    </Border>
+    <Border BorderThickness="1" BorderBrush="Red" Padding="16" IsVisible="{Binding IsConfirmOpen}">
+      <StackPanel Spacing="6">
+        <TextBlock Text="Cancel the marked orders?" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Yes, cancel them" Command="{Binding CancelMarkedCommand}" />
+          <Button Content="Keep them" Command="{Binding KeepOrdersCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

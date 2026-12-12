@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\Targets\Aioros.Targets.Ssr\Aioros.Targets.Ssr.csproj" />
     <ProjectReference Include="..\..\src\Aioros.Testing\Aioros.Testing.csproj" />
     <ProjectReference Include="..\Aioros.Markup.Library\Aioros.Markup.Library.csproj" />
+    <ProjectReference Include="..\Apps\Dispatch\Dispatch.Modules\Dispatch.Modules.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Aioros.Targets.Ssr.Tests\Pages\RecordedLogs.cs" Link="Hosting\RecordedLogs.cs" />
@@ -24,8 +25,10 @@
     <Compile Include="../../samples/Showcase/Showcase/Board/*.cs" Link="Samples/Board/%(Filename)%(Extension)" />
     <Compile Include="../../samples/Showcase/Showcase/Models/KanbanModel.cs" Link="Samples/Models/KanbanModel.cs" />
     <None Include="../../samples/Showcase/Showcase/Pages/kanban/Page.axaml" Link="Samples/kanban.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <DispatchPage Include="../Apps/Dispatch/Dispatch/Pages/**/*.axaml" />
   </ItemGroup>
   <Target Name="CopyPageSources" AfterTargets="Build">
     <Copy SourceFiles="@(PageSource)" DestinationFiles="@(PageSource->'$(OutDir)%(RelativeDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DispatchPage)" DestinationFiles="@(DispatchPage->'$(OutDir)Dispatch/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

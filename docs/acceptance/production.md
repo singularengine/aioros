@@ -184,6 +184,15 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 *Precedent: EF Core's `EF.IsDesignTime`, which an app reads to skip what a design-time run does not need; ASP.NET Core's `IHostEnvironment` for the environment itself.*
 
+### PRODUCTION-38: A fixture app's hand-written page state survives posts in production
+
+- **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, every one of its six pages carrying its state in a hand-written string bound to an attached property of the app that `a:Web.State` names, and the off-plan log on (`AIOROS_OFFPLAN_LOG`)
+- **When** a browser without the script walks each page, pressing a sequence of buttons and posting each answer's inputs back, and then posts the reports page once with its state's hidden input `_s0` tampered and once with it replaced by the plain state text
+- **Then**
+  - The precompilation plans the six pages, every post answers 200, and each page's last answer shows every choice its walk made.
+  - `_s0` is sealed, never the plain state text, and both the tampered and the plain post answer `303` back to the page without running the command.
+  - The off-plan log records each of those posts as answered by the plan or the engine.
+
 ## Repeated view engine
 
 ### PRODUCTION-30: Answers are rendered without compiling a plan

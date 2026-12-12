@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:s="using:Dispatch.Shared" xmlns:vm="using:Dispatch.Modules.Reports"
+             x:DataType="vm:ReportsViewModel">
+  <StackPanel Spacing="16" s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State">
+    <TextBlock Text="Reports" FontSize="24" />
+    <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button Content="Week report" Command="{Binding SetPeriodCommand}" CommandParameter="Week" />
+      <Button Content="Month report" Command="{Binding SetPeriodCommand}" CommandParameter="Month" />
+      <Button Content="Quarter report" Command="{Binding SetPeriodCommand}" CommandParameter="Quarter" />
+      <TextBlock Text="{Binding PeriodLabel}" VerticalAlignment="Center" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="{Binding GroupingLabel}" Command="{Binding ToggleGroupingCommand}" />
+      <Button Content="{Binding WeekendLabel}" Command="{Binding ToggleWeekendsCommand}" />
+      <Button Content="Pick a day" Command="{Binding PickFirstDayCommand}" />
+      <Button Content="Every day" Command="{Binding ClearDayCommand}" />
+      <TextBlock Text="{Binding DayLabel}" VerticalAlignment="Center" />
+    </StackPanel>
+    <Border Width="200" Height="130">
+      <Rectangle HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="40" Height="{Binding BarHeight}" Fill="{Binding BarColor}" />
+    </Border>
+    <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ReportLine">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding Label}" />
+            <TextBlock Text="{Binding Jobs}" />
+            <TextBlock Text="{Binding Revenue}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Previous lines" Command="{Binding PreviousPageCommand}" />
+      <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
+      <Button Content="Next lines" Command="{Binding NextPageCommand}" />
+    </StackPanel>
+    <Button Content="Export report" Command="{Binding OpenExportCommand}" />
+    <Border BorderThickness="1" BorderBrush="Gray" Padding="16" IsVisible="{Binding IsExportOpen}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding FormatLabel}" />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Content="CSV" Command="{Binding SetFormatCommand}" CommandParameter="Csv" />
+          <Button Content="PDF" Command="{Binding SetFormatCommand}" CommandParameter="Pdf" />
+          <Button Content="Excel" Command="{Binding SetFormatCommand}" CommandParameter="Xlsx" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Export now" Command="{Binding ExportCommand}" />
+          <Button Content="Close export" Command="{Binding CloseExportCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

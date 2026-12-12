@@ -82,7 +82,7 @@ public sealed class RootedStylesTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-507")]
+    [Trait("AC", "ENGINE-509")]
     public async Task BoundFillsOfBoxShapesAreInlineBackgroundsAsync()
     {
         const string Xaml = """

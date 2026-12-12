@@ -162,7 +162,7 @@ internal static class PromptWriters
             {
                 TextBlock text when text.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(text.Text) => new Label(text, text, text.GetVisualParent(), text.FontWeight, null),
                 ContentPresenter { Child: null } presenter when context.Plan.Planning && presenter.GetVisualParent() is { IsEffectivelyVisible: true }
-                    && PresentedTexts.Shown(context.Plan, presenter) is { } shown => new Label(presenter, null, presenter, presenter.FontWeight, shown.Path),
+                    && Presented(context, presenter) is { } shown => new Label(presenter, null, presenter, presenter.FontWeight, shown.Path),
                 _ => default,
             })
             .Where(label => label.Part is not null)
@@ -182,9 +182,13 @@ internal static class PromptWriters
 
         context.Ids.Name(part, prefix + "-description");
         var described = $" aria-describedby=\"{prefix}-description\"";
-        var slot = description.Path ?? (context.Plan.Planning && description.Text is { } shown && LabelIds.Presenter(shown) is { } presenter && PresentedTexts.Shown(context.Plan, presenter) is { } bound ? bound.Path : null);
+        var slot = description.Path ?? (context.Plan.Planning && description.Text is { } shown && LabelIds.Presenter(shown) is { } presenter && Presented(context, presenter) is { } bound ? bound.Path : null);
         return slot is null ? new(labels + described, null) : new(labels, new(new SlotSpec("test", slot, "set"), described));
     }
+
+    /// <summary>The bound text a library's presenter shows, read only when its control is in the plan's scope: a header under a data context of its own is planned in that scope, past the dialog's labels.</summary>
+    private static (Control Owner, AvaloniaProperty Property, string Path)? Presented(HtmlContext context, ContentPresenter presenter) =>
+        presenter.TemplatedParent is Control owner && context.Plan.InScope(owner) ? PresentedTexts.Shown(context.Plan, presenter) : null;
 
     /// <summary>A text that may label the dialog: shown by a text block, or by a presenter of a bound text that holds none yet, with the part beside the title it sits in.</summary>
     private readonly record struct Label(Control Part, TextBlock? Text, Visual? Holder, FontWeight Weight, string? Path);

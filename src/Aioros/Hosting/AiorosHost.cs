@@ -51,7 +51,7 @@ public static partial class AiorosHost
     /// <summary>Whether a prompt left open with its command waiting keeps its page live on the engine for its next post (<c>true</c>; off unless set).</summary>
     public const string LivePromptsSetting = "Aioros:LivePrompts";
 
-    /// <summary>The theme a visitor who has chosen none gets: <c>light</c> (the default), <c>dark</c> or <c>system</c>.</summary>
+    /// <summary>The theme a visitor who has chosen none gets: <c>light</c>, <c>dark</c> or <c>system</c>; unset, the theme the app's <c>App.axaml</c> asks for (<see cref="AiorosApp.RequestedTheme"/>), else <c>light</c>.</summary>
     public const string ThemeSetting = "Aioros:Theme";
 
     /// <summary>
@@ -107,7 +107,7 @@ public static partial class AiorosHost
         options.LiveHeartbeat = TimeSpan.FromSeconds(Bytes(builder.Configuration[LiveHeartbeatSetting], (long)SsrOptions.DefaultLiveHeartbeat.TotalSeconds));
         options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
-        options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "dark" or "system" ? theme : "light";
+        options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "light" or "dark" or "system" ? theme : app.RequestedTheme ?? "light";
         options.LivePrompts = string.Equals(builder.Configuration[LivePromptsSetting], "true", StringComparison.OrdinalIgnoreCase);
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         options.ProjectDirectory = development ? app.ProjectDirectory : null;

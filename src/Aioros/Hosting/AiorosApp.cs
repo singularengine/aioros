@@ -41,6 +41,12 @@ public sealed record AiorosApp(ImmutableArray<PageDefinition> Pages, Func<Type>?
     /// <summary>The server origin baked in at build time (<c>AiorosServer</c>, set by <c>aioros build --server</c>), which the installed app works against.</summary>
     public string? Server { get; init; }
 
+    /// <summary>
+    /// The theme the app's <c>App.axaml</c> asks for in <c>RequestedThemeVariant</c>, <c>light</c> or <c>dark</c>, read when it is built: the web's
+    /// default theme when <c>Aioros:Theme</c> is not set, so both targets start in the same theme; null when it asks for none.
+    /// </summary>
+    public string? RequestedTheme { get; init; }
+
     /// <summary>The app's stand-in for native-only pages on the web (<c>Pages/NativeOnly.axaml</c>), when it has one.</summary>
     public PageDefinition? NativeOnly { get; init; }
 

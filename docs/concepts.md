@@ -138,7 +138,7 @@ Styles are Avalonia styles: selectors, classes, control themes, `:pointerover`, 
 </Style>
 ```
 
-Light and dark themes come from your theme's resources. A link to `/theme/toggle` switches them. The setting `Aioros:Theme` chooses the default: `light`, `dark` or `system`.
+Light and dark themes come from your theme's resources. A link to `/theme/toggle` switches them. The setting `Aioros:Theme` chooses the default: `light`, `dark` or `system`. Without it, the web starts in the theme `App.axaml` asks for with `RequestedThemeVariant` (`Dark` or `Light`), as the desktop does, and in `light` when it asks for none.
 
 For a full design system, [Aioros.Cosmo](https://github.com/singularengine/aioros-cosmo) provides components and themes, and [Aioros.Pictor](https://github.com/singularengine/aioros-pictor) provides charts.
 

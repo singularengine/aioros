@@ -40,6 +40,39 @@ public sealed class DesignReloadTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-507")]
+    public async Task ReloadedXamlDoesNotKeepEveryCompiledTypeAliveAsync()
+    {
+        const string Source = "Pages/Recycled/Page.axaml";
+        const int Pushes = 96;
+        for (var push = 0; push < Pushes; push++)
+        {
+            Assert.Null(await fixture.Engine.ReloadAsync(Source, Page($"    <TextBlock Text=\"push {push}\" />\n"), TestContext.Current.CancellationToken));
+        }
+
+        var page = await fixture.RenderAsync(EngineFixture.Page("Recycled"), "light");
+        var retained = RetainedBuilders("Recycled");
+
+        Assert.Contains("push 95", EngineFixture.Body(page), StringComparison.Ordinal);
+        Assert.InRange(retained, 1, 32);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "S1215", Justification = "Whether the older texts' types can be collected is what the criterion checks, so the test collects.")]
+    private static int RetainedBuilders(string page)
+    {
+        for (var collection = 0; collection < 8; collection++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        return AppDomain.CurrentDomain.GetAssemblies()
+            .Where(static assembly => assembly.IsDynamic)
+            .SelectMany(static assembly => assembly.GetTypes())
+            .Count(type => type.Name.StartsWith("Builder_", StringComparison.Ordinal) && type.Name.Contains("Pages_" + page + "_", StringComparison.Ordinal));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-448")]
     public async Task AReloadThatFailsWhenLaidOutKeepsTheLastValidXamlAsync()
     {

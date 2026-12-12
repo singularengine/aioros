@@ -1956,6 +1956,15 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: chokidar's `awaitWriteFinish`, which Vite's watcher offers, holds a change until the file stops changing; here no timer is involved: the failure is only reported for the text the file still holds.*
 
+### ENGINE-507: Reloaded XAML does not keep every compiled type alive
+
+- **Given** a page source reloaded 96 times, each time with a different text, as a design session pushes it
+- **When** the reloads are done and the garbage collector has run
+- **Then** the page renders the last text, and the types the run-time XAML compiler built for the source's older texts are freed: at most one loader's worth of them (32 compiles) stays alive, where every one of the 96 stayed before (Avalonia's run-time loader adds each compile's types to one dynamic module it keeps for the life of the process)
+- **And** the loader is replaced after every 32 compiles, so a design host's memory stays bounded however many texts it is pushed (issue #175).
+
+*Precedent: .NET's collectible assemblies (`AssemblyBuilderAccess.RunAndCollect`, which the loader already uses), freed once nothing references the assembly or its types; HotAvalonia and Visual Studio's XAML Hot Reload restart the compiler's state rather than keep every edit's types.*
+
 ### ENGINE-450: A reloaded page resolves the types of the app's referenced assemblies
 
 - **Given** an app whose page names its view model and its view through `using:` namespaces of the class libraries the app references, one of them a namespace the app's own assembly also defines types in (as its generated sources do)

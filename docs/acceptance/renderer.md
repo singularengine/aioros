@@ -76,6 +76,24 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 - **When** the tool shows a new text for that source, then a text that does not parse
 - **Then** the first answers no error and both views show the new text; the second answers its error with line and column, no fault overlay is added, and both views keep the last text that parsed; reverting reloads the file's text.
 
+### RENDERER-33: A pushed text that fails in the view leaves it on the last text that loaded
+
+- **Given** a view showing a pushed text
+- **When** the tool shows a text that parses but holds a control that throws while it is measured
+- **Then** the answer is that control's error, no fault overlay is added, and the view shows the last text that loaded again, as a text that does not parse leaves it ([#154](https://github.com/singularengine/aioros/issues/154)).
+
+### RENDERER-34: A capture is compressed for speed
+
+- **Given** a view open on a page
+- **When** the tool asks for its capture
+- **Then** the answer is a PNG of the view's size whose image data is compressed at zlib's fastest level, since the tool reads it once and keeps none, instead of the default level, which took most of a capture's time on a large page ([#154](https://github.com/singularengine/aioros/issues/154)).
+
+### RENDERER-35: A push builds the pushed page once, in the view that shows it
+
+- **Given** a view showing a page whose pushed text holds a control that counts how often it joins a window
+- **When** the tool shows that text
+- **Then** the answer is no error, the view shows the pushed text, and the control joined a window once, the view's, instead of a window of its own first to check it ([#154](https://github.com/singularengine/aioros/issues/154)).
+
 ### RENDERER-20: Opening and pushing answer on a page that never settles
 
 - **Given** a page that changes on every frame, as a running animation does
@@ -84,9 +102,9 @@ Precedents: Avalonia's headless platform (`HeadlessWindowExtensions`, `UseHeadle
 
 ### RENDERER-22: A pushed page releases the page it replaced
 
-- **Given** an open view showing a page
+- **Given** an open view showing a page in a layout whose style reaches every control below it, the controls a control draws without holding them as its content too (a `Viewbox`'s container)
 - **When** the tool shows three new texts for the page's source, one after another
-- **Then** after a full collection none of the controls the earlier texts built is still alive, so a renderer's memory does not grow with the number of pushes.
+- **Then** once the view's window has taken its next compositor frame (sixty times a second in a renderer), after a full collection none of the controls the earlier texts built is still alive, so a renderer's memory does not grow with the number of pushes; until that frame the window's compositor still lists the replaced controls among those it has to update.
 
 ### RENDERER-12: A closed view refuses commands and stops its frames
 

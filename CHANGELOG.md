@@ -13,6 +13,9 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A dialog whose library header (Aioros.Cosmo's `c:DialogHeader`) sits under a data context of its own, as in Aioros.Cosmo's Gallery `dashboard-01` drawer, is planned again instead of failing with "the data context is not the current scope" (ENGINE-511; singularengine/aioros-cosmo#7).
 - `DevToolsPage.SetRateAsync` moves a running screencast between `Live` and `Throttled`: it stops the screencast before starting it at the new rate, instead of sending `Page.startScreencast` again, which Chromium refused with "Screencast is already active" (DEVTOOLS-08, [#129](https://github.com/singularengine/aioros/issues/129)).
 - A check box holding a tab control renders the same from the plan as from Avalonia after a post: the selected tab's line is placed as Avalonia lays the tab out since ENGINE-484, and ENGINE-324 now walks that page ([#101](https://github.com/singularengine/aioros/issues/101)).
+### Changed
+
+- The native renderer builds a pushed page once, in the views that show it, instead of first in a window of its own to check it: a text that loads but fails there (a missing resource, a control that throws while measured) still answers its error with line and column and puts the views back on the last text that loaded. A torn-down page takes the styles off the controls it drew outside its logical tree (a `Viewbox`'s container), whose selectors otherwise kept listening to a layout's classes and kept the page alive, and a capture's PNG is compressed for speed ([#154](https://github.com/singularengine/aioros/issues/154)).
 
 ## [0.1.0-preview.12] - 2026-12-12
 

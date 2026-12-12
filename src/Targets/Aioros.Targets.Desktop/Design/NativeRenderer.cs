@@ -199,20 +199,45 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
     {
         ArgumentException.ThrowIfNullOrEmpty(source);
         ArgumentNullException.ThrowIfNull(xaml);
-        if (app.Sources.Reload(source, xaml) is { } failure)
+        var previous = app.Sources.TextOf(source);
+        var failure = app.Sources.Reload(source, xaml, laidOut: false);
+        if (failure is null)
         {
-            return new RendererAnswer(Message: failure.Message, Line: failure.Line, Column: failure.Column);
+            var shows = XamlSources.Restyles(xaml) || app.Sources.IsLibrary(source) ? null : source;
+            var views = _views.Values.ToList();
+            failure = Remount(views, shows, xaml);
+            if (failure is not null)
+            {
+                app.Sources.Restore(source, previous);
+                Remount(views, shows, previous ?? xaml);
+            }
+
+            await Task.WhenAll(views.Select(ShownAsync));
         }
 
-        var whole = XamlSources.Restyles(xaml) || app.Sources.IsLibrary(source);
-        var views = _views.Values.ToList();
+        return failure is null ? RendererAnswer.Ok : new RendererAnswer(Message: failure.Message, Line: failure.Line, Column: failure.Column);
+    }
+
+    /// <summary>Loads the views again from an edited source and lays each out where it shows, the one place the edit is built; the first error, when one fails there.</summary>
+    private static XamlError? Remount(List<NativeView> views, string? source, string xaml)
+    {
+        XamlError? failure = null;
         foreach (var view in views)
         {
-            view.Navigator.Reload(whole ? null : source);
+            try
+            {
+                view.Navigator.Reload(source);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                failure ??= XamlSources.Failure(error, xaml);
+                continue;
+            }
+
+            failure ??= XamlSources.LayOut(view.Window, xaml);
         }
 
-        await Task.WhenAll(views.Select(ShownAsync));
-        return RendererAnswer.Ok;
+        return failure;
     }
 
     /// <summary>Builds every open view's page again, in the window it has, as an applied C# edit needs.</summary>

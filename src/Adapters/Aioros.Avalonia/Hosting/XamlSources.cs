@@ -77,9 +77,11 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     /// Loads an edited source over the compiled one: a page, layout or view is loaded from it from now on, and
     /// <c>App.axaml</c> replaces the application's styles and resources. A page, layout or view is first attached to a
     /// window and laid out, so XAML that loads but fails there (a missing static resource, a control that throws while
-    /// measured) leaves the last valid text in place; why it failed, with its line and column, when it did.
+    /// measured) leaves the last valid text in place; why it failed, with its line and column, when it did. Without
+    /// <paramref name="laidOut"/> the page is only parsed, for a caller that lays it out where it shows it and calls
+    /// <see cref="Restore"/> when that fails.
     /// </summary>
-    public XamlError? Reload(string source, string xaml)
+    public XamlError? Reload(string source, string xaml, bool laidOut = true)
     {
         if (IsLibrary(source))
         {
@@ -90,7 +92,7 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
         try
         {
             parsed = ParseAny(xaml, source);
-            if (parsed is Control control)
+            if (laidOut && parsed is Control control)
             {
                 LaidOut(control);
             }
@@ -133,6 +135,37 @@ public sealed class XamlSources(Assembly assembly, string? projectDirectory = nu
     /// <summary>Whether an edited source changes the looks other XAML takes: the application, or a style or a control theme.</summary>
     public static bool Restyles(string xaml) =>
         xaml.Contains("<Application", StringComparison.Ordinal) || xaml.Contains("<Style", StringComparison.Ordinal) || xaml.Contains("ControlTheme", StringComparison.Ordinal);
+
+    /// <summary>Puts a source back to the text an edit loaded before, or to the compiled one when <paramref name="xaml"/> is null.</summary>
+    public void Restore(string source, string? xaml)
+    {
+        ImmutableInterlocked.TryRemove(ref _prepared, source, out _);
+        if (xaml is null)
+        {
+            ImmutableInterlocked.TryRemove(ref _overrides, source, out _);
+        }
+        else
+        {
+            Reload(source, xaml, laidOut: false);
+        }
+    }
+
+    /// <summary>Lays out a window that shows edited XAML, as <see cref="Reload"/> lays out a page before taking it; why it failed, when it did.</summary>
+    public static XamlError? LayOut(Window window, string xaml)
+    {
+        try
+        {
+            window.UpdateLayout();
+            return null;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return Failure(error, xaml);
+        }
+    }
+
+    /// <summary>Why edited XAML failed, with its line and column when the error names them.</summary>
+    public static XamlError Failure(Exception error, string xaml) => XamlErrors.Of(error, xaml);
 
     public bool IsCurrent(string source, string xaml) => _overrides.TryGetValue(source, out var current) && current == xaml;
 

@@ -3,6 +3,7 @@ using Aioros.Avalonia.Hosting;
 using Aioros.Pages;
 using Aioros.Targets.Desktop.Design;
 using Aioros.Targets.Desktop.Tests.Navigation;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -20,6 +21,32 @@ public sealed class Counter
 }
 
 public sealed record Titled(string Title);
+
+/// <summary>A control that counts how often it joins a window, each instance kept by its tag.</summary>
+public sealed class Joins : Control
+{
+    private static ImmutableDictionary<string, Joins> s_made = ImmutableDictionary<string, Joins>.Empty;
+
+    public int Joined { get; private set; }
+
+    public static Joins? Tagged(string tag) => s_made.GetValueOrDefault(tag);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Joined++;
+        if (Tag is string tag)
+        {
+            ImmutableInterlocked.AddOrUpdate(ref s_made, tag, this, (_, _) => this);
+        }
+    }
+}
+
+/// <summary>A control that throws when it is measured.</summary>
+public sealed class Throws : Control
+{
+    protected override Size MeasureOverride(Size availableSize) => throw new InvalidOperationException("Throws was measured.");
+}
 
 /// <summary>A renderer over pages written in a project folder of their own, its frames in a folder of their own, moving a frame each time it is asked, after yielding the UI thread.</summary>
 internal sealed class RendererHarness : IAsyncDisposable

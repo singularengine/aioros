@@ -173,6 +173,35 @@
     "source": "bench/regression.sh v0.1.0-preview.11, 2026-12-12, host load 2 rising to 15",
     "verdict": "no change, load 2–15"
    }
+  },
+  {
+   "version": "0.1.0-preview.13",
+   "date": "2026-12-12",
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 12.2,
+    "clientP95Ms": 137.9,
+    "errors": 0,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 401
+    },
+    "planPercent": 98.6,
+    "meanMs": 11.0,
+    "p95Ms": 125.3,
+    "meanEngineMs": 95.1,
+    "engine": 10,
+    "measured": "2026-12-12",
+    "commit": "1e4106d",
+    "note": "0.1.0-preview.12's samples run on .NET 10, this version's on .NET 11."
+   },
+   "regression": {
+    "geomean": -0.08,
+    "base": "0.1.0-preview.12",
+    "source": "bench/regression.sh v0.1.0-preview.12, 2026-12-12, on 2b7b070, host load 3 rising to 16; 0.1.0-preview.12 on .NET 10, this version on .NET 11",
+    "verdict": "passes, load 3–16",
+    "note": "/issues reaches a lower peak on .NET 11 (−23%; the same tree on net10.0 +1.8%, geomean −0.1%), with much lower latency below its peak (p50/p99 1.0/7.4 ms against 120/185 ms at 90% of each version's maximum); to be investigated."
+   }
   }
  ]
 }

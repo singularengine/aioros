@@ -193,6 +193,24 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
   - A page's first answer writes no `_k`; later answers write it sealed, never as plain text, and both the tampered and the plain post answer `303` back to the page without running the command.
   - The off-plan log records each of those posts as answered by the plan or the engine.
 
+### PRODUCTION-40: View models of a referenced project post on the plan
+
+- **Given** an app whose pages' view models live in a project it references, which references Avalonia and CommunityToolkit.Mvvm and defines a symbol of its own (`NATIVE`), with `[RelayCommand]` methods over `[ObservableProperty]` partial properties (a plain one, an async one awaiting the project's service, one with a command parameter from a template, one with a `CanExecute` method, and one that posts to Avalonia's dispatcher under `#if NATIVE`), published with its plans file and served in production with the off-plan log on (`AIOROS_OFFPLAN_LOG`)
+- **When** a post presses each of those buttons
+- **Then**
+  - Every post answers 200 with its command's effect; the log records the `#if NATIVE` command as `engine` with `command-not-proven` and every other one as `plan`.
+  - The build passes the referenced project's C# sources, its generated global usings among them, to the generator (`AdditionalFiles` with `AiorosReferencedSource` set to the project's path), and the project's compiler arguments in a file marked `AiorosReferencedProject`, its `NATIVE` symbol among them; none of the framework's own projects the app references by path from this repository, and nothing with `AiorosReferencedSources` set to `false`.
+
+*Precedent: the SDK's `ResolveProjectReferences`, whose `MSBuild` call the build repeats with the same global properties; Visual Studio's design-time build, which reads a project's compiler arguments from `CoreCompile` with `SkipCompilerExecution` and `ProvideCommandLineArgs`.*
+
+### PRODUCTION-41: Builds that cannot read a referenced project's sources leave them out
+
+- **Given** the app of PRODUCTION-40
+- **When** it is built as an isolated static graph (`dotnet build -graph -isolate`), and evaluated with `BuildProjectReferences` set to `false` (a build of the app alone, as an IDE's build of one project)
+- **Then** the graph build succeeds and neither passes a referenced source or compiler arguments to the generator: a graph build forbids calls to referenced projects it did not plan, and a build without its references may read sources newer than the assemblies it copies, so their commands go to the engine.
+
+*Precedent: MSBuild's static graph protocol (`ProjectReferenceTargets`) and the SDK's own `BuildProjectReferences` guard in `ResolveProjectReferences`.*
+
 ## Repeated view engine
 
 ### PRODUCTION-30: Answers are rendered without compiling a plan

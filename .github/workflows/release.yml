@@ -22,7 +22,7 @@ jobs:
       contents: read
       id-token: write
     container:
-      image: mcr.microsoft.com/dotnet/sdk:11.0
+      image: mcr.microsoft.com/dotnet/sdk:10.0-noble
       volumes:
         - /usr/local/lib/android:/host/android
         - /opt/hostedtoolcache:/host/toolcache

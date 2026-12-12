@@ -10,7 +10,7 @@ on:
 jobs:
   advisories:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/dotnet/sdk:11.0
+    container: mcr.microsoft.com/dotnet/sdk:10.0-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: sdk

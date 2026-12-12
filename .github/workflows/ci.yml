@@ -16,7 +16,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/dotnet/sdk:11.0
+      image: mcr.microsoft.com/dotnet/sdk:10.0-noble
       volumes:
         - /usr/local/lib/android:/host/android
         - /opt/hostedtoolcache:/host/toolcache
@@ -49,7 +49,7 @@ jobs:
   net10:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/dotnet/sdk:11.0
+      image: mcr.microsoft.com/dotnet/sdk:10.0-noble
       volumes:
         - /usr/local/lib/android:/host/android
         - /opt/hostedtoolcache:/host/toolcache
@@ -81,7 +81,7 @@ jobs:
 
   compat:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/dotnet/sdk:11.0
+    container: mcr.microsoft.com/dotnet/sdk:10.0-noble
     needs: build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

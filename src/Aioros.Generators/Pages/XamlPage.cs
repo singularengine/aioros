@@ -50,7 +50,33 @@ internal sealed class XamlPage
 
     public string? Error { get; }
 
-    public static XamlPage Parse(string text)
+    /// <summary>The theme an <c>Application</c> file asks for in <c>RequestedThemeVariant</c>: <c>dark</c>, <c>light</c>, or null for any other file or value.</summary>
+    public static string? RequestedTheme(string text)
+    {
+        if (text.IndexOf("RequestedThemeVariant", StringComparison.Ordinal) < 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var root = XDocument.Parse(text).Root;
+            return root?.Name.LocalName == "Application" && root.Name.NamespaceName == AvaloniaNamespace
+                ? root.Attribute("RequestedThemeVariant")?.Value.Trim() switch
+                {
+                    "Dark" => "dark",
+                    "Light" => "light",
+                    _ => null,
+                }
+                : null;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+        public static XamlPage Parse(string text)
     {
         XElement root;
         try

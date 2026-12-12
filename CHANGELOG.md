@@ -7,6 +7,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A design host no longer grows with every XAML push: Avalonia's run-time XAML loader kept every compile's types in one dynamic module for the life of the process, so each push added memory that was never freed. The loader's state is now replaced after every 32 compiles, and the older module and its types are freed once nothing shows them. Over 300 pushes of a 450-control page, the host's resident memory stays at about 370 MB instead of growing from 334 to 644 MB (ENGINE-507; [#175](https://github.com/singularengine/aioros/issues/175)).
+- The web starts in the theme the app's `App.axaml` asks for with `RequestedThemeVariant` (`Dark` or `Light`) when `Aioros:Theme` is not set, as the desktop does; a configured `Aioros:Theme` and a visitor's own choice still win. The generated entry point hands the host `AiorosApp.RequestedTheme`, read from the XAML at build time (GENERATOR-411, SSR-496; [#122](https://github.com/singularengine/aioros/issues/122)).
+- A dialog whose library header (Aioros.Cosmo's `c:DialogHeader`) sits under a data context of its own, as in Aioros.Cosmo's Gallery `dashboard-01` drawer, is planned again instead of failing with "the data context is not the current scope" (ENGINE-511; singularengine/aioros-cosmo#7).
 
 ## [0.1.0-preview.12] - 2026-12-12
 

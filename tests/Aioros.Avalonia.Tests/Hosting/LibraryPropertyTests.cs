@@ -55,6 +55,21 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-511")]
+    public async Task ADialogHeaderUnderADataContextOfItsOwnIsPlannedInItsScopeAsync()
+    {
+        var body = Themed("""<m:PromptHost Height="400" /><m:MarkedModal IsOpen="{Binding Open, Mode=OneWay}"><StackPanel DataContext="{Binding Author}" x:DataType="m:Byline"><m:Heading Title="{Binding Name}" Description="{Binding Initials}" /></StackPanel></m:MarkedModal>""");
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(body, new Bulletin("item.log", Open: true, Author: new Byline("Ada", "AL")), new Bulletin("other.log", Open: true, Author: new Byline("Grace", "GH")));
+        var nullAtCompile = await fixture.CompileAsync(body, new Bulletin("empty.log", Open: true));
+
+        Assert.True(nullAtCompile.Reusable, nullAtCompile.Failure);
+
+        Assert.Contains(">Grace<", EngineFixture.Body(planned, new Bulletin("other.log", Open: true, Author: new Byline("Grace", "GH"))), StringComparison.Ordinal);
+        Assert.Contains(">GH<", EngineFixture.Body(nullAtCompile, new Bulletin("other.log", Open: true, Author: new Byline("Grace", "GH"))), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-219")]
     public async Task LibraryPropertiesInListItemsAreSlotsAsync()
     {

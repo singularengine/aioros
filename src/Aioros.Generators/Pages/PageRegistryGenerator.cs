@@ -30,11 +30,13 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 Scheme: options.GlobalOptions.TryGetValue("build_property.AiorosScheme", out var scheme) && scheme.Length > 0 ? scheme : null));
         var onlyReferences = AppProjects.OnlyReferencesAnApp(context);
         var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context));
-        context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences), (output, source) =>
+        var requestedTheme = files.Select(static (texts, _) => RequestedTheme(texts));
+        context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences).Combine(requestedTheme), (output, source) =>
         {
-            if (!source.Right)
+            var (((compilation, baked), only), theme) = source;
+            if (!only)
             {
-                EmitApplication(output, source.Left.Left, source.Left.Right.Server, source.Left.Right.Scheme);
+                EmitApplication(output, compilation, baked.Server, baked.Scheme, theme);
             }
         });
         context.RegisterSourceOutput(input, (output, source) =>
@@ -197,7 +199,14 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         }
     }
 
-    private static void EmitApplication(SourceProductionContext output, Compilation compilation, string? server, string? scheme)
+    /// <summary>
+    /// The theme the app's <c>Application</c> asks for in <c>RequestedThemeVariant</c>, <c>light</c> or <c>dark</c>; null for
+    /// <c>Default</c>, a markup extension or none, which leave the web's own default.
+    /// </summary>
+    internal static string? RequestedTheme(ImmutableArray<(string Path, string Text)> files) =>
+        files.Select(static file => XamlPage.RequestedTheme(file.Text)).FirstOrDefault(static theme => theme is not null);
+
+    private static void EmitApplication(SourceProductionContext output, Compilation compilation, string? server, string? scheme, string? theme)
     {
         var host = compilation.GetTypeByMetadataName("Aioros.Hosting.AiorosHost");
         var create = host?.GetMembers("CreateBuilder").OfType<IMethodSymbol>().FirstOrDefault();
@@ -220,6 +229,11 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             if (scheme is not null && app?.GetMembers("Scheme").Any() == true)
             {
                 generated += "\n                        Scheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(scheme, true) + ",";
+            }
+
+            if (theme is not null && app?.GetMembers("RequestedTheme").Any() == true)
+            {
+                generated += "\n                        RequestedTheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(theme, true) + ",";
             }
 
             var builder = add?.Parameters[0].Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

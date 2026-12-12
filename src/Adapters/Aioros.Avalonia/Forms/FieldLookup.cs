@@ -41,14 +41,15 @@ internal static class FieldLookup
             return null;
         }
 
-        if (Names(posted.Values) is not { } names)
-        {
-            return ListedFields.Realize(window) && PageTree.Of(window) is { } listed ? ListedFields.Of(listed, posted.Values) : null;
-        }
-
+        ListedFields.Realize(window);
         if (PageTree.Of(window) is not { } tree)
         {
             return null;
+        }
+
+        if (Names(posted.Values) is not { } names)
+        {
+            return ListedFields.Of(tree, posted.Values);
         }
 
         var found = new FormFields();

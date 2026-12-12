@@ -29,15 +29,17 @@ internal static class ListedFields
 {
     private static readonly string Shape = PlanForms.ShapeName(ViewTarget.Page);
 
-    /// <summary>Realizes every item of the page's bound tables and list boxes, as their writes do (<see cref="ItemParts.Containers"/>); always true.</summary>
-    public static bool Realize(Window window)
+    /// <summary>
+    /// Realizes every item of the page's tables and list boxes, bound or written in the XAML, as their writes do
+    /// (<see cref="ItemParts.Containers"/>), so a post binds their selection into realized items: an item a virtualizing
+    /// panel has not realized keeps its own <c>IsSelected</c>, which selects it again once the write realizes it.
+    /// </summary>
+    public static void Realize(Window window)
     {
-        foreach (var list in window.GetVisualDescendants().OfType<ItemsControl>().Where(static list => list is TableView or ListBox && list.ItemsSource is not null).ToList())
+        foreach (var list in window.GetVisualDescendants().OfType<ItemsControl>().Where(static list => list is TableView or ListBox).ToList())
         {
             ItemParts.Containers(list);
         }
-
-        return true;
     }
 
     public static FormFields? Of(PageTree tree, ImmutableDictionary<string, string> form)

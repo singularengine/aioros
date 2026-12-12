@@ -45,6 +45,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A pushed page whose table has a check box in a column header (the Gallery's `/controls/items`) renders and checks right after its push. The page the push laid out to validate it was shown as the page's first load, its header's presenter still holding the check box, and it failed with "The control CheckBox already has a visual parent" (ENGINE-513).
+- A post the engine binds without writing the page sets a multiple-selection list box written in the XAML to the posted items only: an item its panel had not realized kept its own `IsSelected` and selected itself again when the answer was written, so the Gallery's `/controls/items` answered a post that cleared "Share" with "Share" still checked, and its plan was refused and its posts left to the engine (ENGINE-519).
 
 ## [0.1.0-preview.12] - 2026-12-12
 

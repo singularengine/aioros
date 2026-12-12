@@ -627,9 +627,9 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 ### DESKTOP-102: Numbers count up to their text
 
-- **Given** a native window with a text `85,620` marked `a:Web.CountUp`
-- **When** its page opens with the text in view
-- **Then** the text counts up through values in its own format (grouped with commas, below 85,620) and ends on exactly `85,620`, as the web counts it (MOTION-28).
+- **Given** a native window with a text `85,620` marked `a:Web.CountUp="0.2"` and an app whose `TimeProvider` is a fake clock
+- **When** its page opens with the text in view and frames are drawn, first with the clock standing still, then with it moving 16 ms per frame
+- **Then** the count reads its time from the app's `TimeProvider`, not the renderer's wall clock: while the clock stands still the text shows `0`; as it moves the text counts up through values in its own format (grouped with commas, below 85,620), and once 0.2 seconds have passed it ends on exactly `85,620`, as the web counts it (MOTION-28).
 
 ## Marquee
 

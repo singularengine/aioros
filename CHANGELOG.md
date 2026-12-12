@@ -12,6 +12,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - `a:Web.Keep` keeps a page's view model state across web posts: the members it lists, resolved against the element's `x:DataType` at build time (strings, numbers, bools, enums, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and `ImmutableArray<T>` of them), travel sealed with the app's Data Protection when they differ from the loaders' values, are restored before the post's fields and command and reach a view model created again after it. A kept state opens only on the path and for the visitor (the signed-in user, or the anonymous `aioros-visitor` cookie) it was written for, and only for `SsrOptions.KeptStateLifetime` (8 hours by default); any other, one the model's setter throws for, and any on a host without a seal, is answered as stale. A member over 1,024 items, or one that would take the state past 64 KiB, is left out of the answer with a warning. Kept values are UI state, restored through the members' setters before the command: a command checks a kept id against the current user and data as it checks a posted field. An unknown, read-only or unsupported member is a build error (`AIOROS041`–`AIOROS043`), a command that sets state its page shows without keeping it is the warning `AIOROS044`, and the native targets ignore the list (GENERATOR-412 to GENERATOR-417, SSR-501 to SSR-508, ENGINE-520, ENGINE-521, PRODUCTION-38, DESKTOP-110). On a fixture app with the UI state of a real ~73k-line app, the six pages' hand-written state code went from 396 lines to none.
 
+### Fixed
+
+- The native targets count an `a:Web.CountUp` text on the app's `TimeProvider`, one step every 16 ms, instead of on an Avalonia animation over the renderer's wall clock, which tests could not drive and which let the count's test fail under CPU load. The count still eases out from zero and ends on exactly its text; the web is unchanged (DESKTOP-102).
+
 ## [0.1.0-preview.14] - 2026-12-12
 
 ### Fixed

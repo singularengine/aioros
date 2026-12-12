@@ -60,7 +60,7 @@ public sealed class DesktopNavigator
         LinkClicks.Attach(window, this);
         Motion.Reveals.Attach(window);
         Motion.Sweeps.Attach(window);
-        Motion.Counts.Attach(window);
+        Motion.Counts.Attach(window, services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
         Motion.Marquees.Attach(window);
         Motion.Spotlights.Attach(window);
         Motion.Parallaxes.Attach(window);

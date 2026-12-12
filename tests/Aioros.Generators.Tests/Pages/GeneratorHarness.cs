@@ -18,7 +18,9 @@ internal sealed class GeneratorHarness
     private readonly List<(string Code, string Path)> _sources = [];
     private readonly List<string> _generated = [];
     private readonly List<byte[]> _libraries = [];
-    private readonly HashSet<string> _referenced = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _referenced = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _projects = new(StringComparer.Ordinal);
+    private readonly List<string> _names = [];
     private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal) { ["build_property.MSBuildProjectDirectory"] = Directory };
 
     public GeneratorHarness Property(string name, string value)
@@ -52,13 +54,35 @@ internal sealed class GeneratorHarness
         return this;
     }
 
-    /// <summary>A source file of a project the app references, which the build passes to the generators as an additional file marked <c>AiorosReferencedSource</c>.</summary>
-    public GeneratorHarness ReferencedSource(string path, string code)
+    /// <summary>A source file of a project the app references, which the build passes to the generators as an additional file marked <c>AiorosReferencedSource</c> with the project's path.</summary>
+    public GeneratorHarness ReferencedSource(string path, string code, string project = "Shop.Modules")
     {
-        var full = $"/library/{path}";
+        var full = $"/library/{project}/{path}";
         _files.Add(new InMemoryText(full, code));
-        _referenced.Add(full);
+        _referenced[full] = $"/library/{project}/{project}.csproj";
+        Referenced(project);
         return this;
+    }
+
+    /// <summary>
+    /// The compiler arguments of a project the app references, which the build passes as an additional file marked
+    /// <c>AiorosReferencedProject</c>: its assembly, the references it compiles against (the harness's other libraries and
+    /// the framework) and these arguments.
+    /// </summary>
+    public GeneratorHarness ReferencedProject(string project, params string[] arguments)
+    {
+        Referenced(project).AddRange(arguments);
+        return this;
+    }
+
+    private List<string> Referenced(string project)
+    {
+        if (!_projects.TryGetValue(project, out var arguments))
+        {
+            _projects[project] = arguments = [$"/out:obj/Debug/{project}.dll", "/nullable:enable", "/langversion:preview"];
+        }
+
+        return arguments;
     }
 
     /// <summary>Code another source generator adds, which the generators under test cannot see but the app compiles with.</summary>
@@ -69,11 +93,14 @@ internal sealed class GeneratorHarness
     }
 
     /// <summary>An assembly the app references, compiled from this code, whose types the generators see only as metadata.</summary>
-    public GeneratorHarness Library(string name, string code, Libraries references = Libraries.All)
+    public GeneratorHarness Library(string name, string code, Libraries references = Libraries.All) => Library(name, [code], references);
+
+    /// <summary>An assembly the app references, compiled from these files.</summary>
+    public GeneratorHarness Library(string name, string[] files, Libraries references)
     {
         var library = CSharpCompilation.Create(
             name,
-            [CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)],
+            files.Select(code => CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)),
             references switch
             {
                 Libraries.Framework => Framework(),
@@ -86,6 +113,7 @@ internal sealed class GeneratorHarness
         var emitted = library.Emit(stream, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
         _libraries.Add(stream.ToArray());
+        _names.Add(name);
         return this;
     }
 
@@ -96,10 +124,20 @@ internal sealed class GeneratorHarness
             _sources.Select(source => CSharpSyntaxTree.ParseText(source.Code, path: source.Path, cancellationToken: TestContext.Current.CancellationToken)),
             References().Concat(_libraries.Select(image => MetadataReference.CreateFromImage(image))),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        var projects = _projects.Select(project => (Path: $"/library/{project.Key}/obj/aioros.rsp", Project: $"/library/{project.Key}/{project.Key}.csproj", Text: string.Join("\n", project.Value
+            .Concat(_names.Where(name => name != project.Key).Select(name => $"/reference:/refs/{name}.dll"))
+            .Concat(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(path => "/reference:" + path))
+            .Append($"/library/{project.Key}/Model.cs")))).ToList();
+        var metadata = projects.ToDictionary(project => project.Path, project => ("AiorosReferencedProject", project.Project), StringComparer.Ordinal);
+        foreach (var source in _referenced)
+        {
+            metadata[source.Key] = ("AiorosReferencedSource", source.Value);
+        }
+
         var driver = CSharpGeneratorDriver.Create(
             [new PageRegistryGenerator().AsSourceGenerator(), new Aioros.Generators.Functions.ServerFunctionGenerator().AsSourceGenerator(), new Aioros.Generators.Navigation.NavigationGenerator().AsSourceGenerator()],
-            _files,
-            optionsProvider: new Options(_properties, _referenced));
+            _files.Concat(projects.Select(project => new InMemoryText(project.Path, project.Text))),
+            optionsProvider: new Options(_properties, metadata));
         driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics, TestContext.Current.CancellationToken);
         output = output.AddSyntaxTrees(_generated.Select(code => CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)));
         return new GeneratorResult(output, diagnostics, _libraries);
@@ -113,7 +151,7 @@ internal sealed class GeneratorHarness
             References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         return await compilation
-            .WithAnalyzers([new Aioros.Generators.SharedState.SharedStateAnalyzer()], new AnalyzerOptions([.. _files], new Options(_properties, _referenced)))
+            .WithAnalyzers([new Aioros.Generators.SharedState.SharedStateAnalyzer()], new AnalyzerOptions([.. _files], new Options(_properties, [])))
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 
@@ -136,15 +174,16 @@ internal sealed class GeneratorHarness
         public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text);
     }
 
-    private sealed class Options(Dictionary<string, string> properties, HashSet<string> referenced) : AnalyzerConfigOptionsProvider
+    private sealed class Options(Dictionary<string, string> properties, Dictionary<string, (string Name, string Value)> metadata) : AnalyzerConfigOptionsProvider
     {
-        private readonly Values _referenced = new(new Dictionary<string, string>(properties, StringComparer.Ordinal) { ["build_metadata.AdditionalFiles.AiorosReferencedSource"] = "true" });
-
         public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(properties);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => referenced.Contains(textFile.Path) ? _referenced : GlobalOptions;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) =>
+            metadata.TryGetValue(textFile.Path, out var marked)
+                ? new Values(new Dictionary<string, string>(properties, StringComparer.Ordinal) { ["build_metadata.AdditionalFiles." + marked.Name] = marked.Value })
+                : GlobalOptions;
     }
 
     private sealed class Values(Dictionary<string, string> properties) : AnalyzerConfigOptions

@@ -5,7 +5,9 @@ namespace Aioros.Cli.Tests.Production;
 
 public sealed partial class ProductionAppTests
 {
-    private static readonly string[] Effects = ["Saved", "Added 1", "Page 2", "Opened Lamp", "Opened Desk"];
+    private static readonly string[] Marks = ["AiorosReferencedSource", "AiorosReferencedProject"];
+
+    private static readonly string[] Effects = ["Saved", "Added 1", "Page 2", "Native", "Opened Lamp", "Opened Desk"];
 
     [Fact]
     [Trait("AC", "PRODUCTION-40")]
@@ -43,12 +45,16 @@ public sealed partial class ProductionAppTests
             await StopAsync(server);
             var lines = (await File.ReadAllLinesAsync(log, cancellation)).Select(line => line.Split('\t')).Where(line => line[1] == "POST" && line[5] == "200").ToList();
 
-            Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK], answers.Select(answer => answer.Status));
+            Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.Status));
             Assert.Equal(Effects, answers.Select((answer, index) => answer.Body.Contains(Effects[index], StringComparison.Ordinal) ? Effects[index] : answer.Body));
-            Assert.Equal(["plan", "plan", "plan", "plan", "plan"], lines.Select(line => line[2] + (line[3] == "-" ? string.Empty : " " + line[3])));
-            Assert.Contains(passed, path => path.EndsWith(Path.Combine("ToolkitModels.Modules", "ShopModel.cs"), StringComparison.Ordinal));
-            Assert.Contains(passed, path => path.EndsWith("ToolkitModels.Modules.GlobalUsings.g.cs", StringComparison.Ordinal));
-            Assert.DoesNotContain(passed, path => path.StartsWith(Path.Combine(repository, "src") + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+            Assert.Equal(["plan", "plan", "plan", "engine command-not-proven", "plan", "plan"], lines.Select(line => line[2] + (line[3] == "-" ? string.Empty : " " + line[3])));
+            Assert.Contains(passed, item => item.Kind == "AiorosReferencedSource" && item.Path.EndsWith(Path.Combine("ToolkitModels.Modules", "ShopModel.cs"), StringComparison.Ordinal) && item.Project.EndsWith("ToolkitModels.Modules.csproj", StringComparison.Ordinal));
+            Assert.Contains(passed, item => item.Kind == "AiorosReferencedSource" && item.Path.EndsWith("ToolkitModels.Modules.GlobalUsings.g.cs", StringComparison.Ordinal));
+            var arguments = Assert.Single(passed, item => item.Kind == "AiorosReferencedProject" && item.Project.EndsWith("ToolkitModels.Modules.csproj", StringComparison.Ordinal));
+            var argumentLines = await File.ReadAllLinesAsync(arguments.Path, cancellation);
+            Assert.Contains(argumentLines, line => line.StartsWith("/define:", StringComparison.Ordinal) && line["/define:".Length..].Split(';').Contains("NATIVE"));
+            Assert.Contains(argumentLines, line => line.StartsWith("/reference:", StringComparison.Ordinal) && line.EndsWith("CommunityToolkit.Mvvm.dll", StringComparison.Ordinal));
+            Assert.DoesNotContain(passed, item => item.Project.StartsWith(Path.Combine(repository, "src") + Path.DirectorySeparatorChar, StringComparison.Ordinal));
             Assert.Empty(withheld);
         }
         finally
@@ -57,14 +63,33 @@ public sealed partial class ProductionAppTests
         }
     }
 
-    private static async Task<List<string>> ReferencedSourcesAsync(string repository, string project, string passes)
+    [Fact]
+    [Trait("AC", "PRODUCTION-41")]
+    public async Task BuildsThatCannotReadAReferencedProjectsSourcesLeaveThemOutAsync()
     {
-        var items = await DotnetAsync(repository, "msbuild", project, "-t:AiorosReferencedSources", "-getItem:AdditionalFiles", "-p:Configuration=Release", "-p:AiorosReferencedSources=" + passes, "-nologo");
+        var repository = Root(AppContext.BaseDirectory);
+        var project = Path.Combine(repository, "tests", "Apps", "ToolkitModels", "ToolkitModels", "ToolkitModels.csproj");
+        var restored = await DotnetAsync(repository, "restore", project, "-nologo");
+        Assert.True(restored.Exit == 0, restored.Output);
+
+        var graph = await DotnetAsync(repository, "build", project, "-graph", "-isolate", "--no-restore", "-c", "Release", "-nologo", "--disable-build-servers");
+        var alone = await ReferencedSourcesAsync(repository, project, "true", "-p:BuildProjectReferences=false");
+        var graphed = await ReferencedSourcesAsync(repository, project, "true", "-p:IsGraphBuild=true");
+
+        Assert.True(graph.Exit == 0, graph.Output);
+        Assert.Empty(alone);
+        Assert.Empty(graphed);
+    }
+
+    private static async Task<List<(string Kind, string Path, string Project)>> ReferencedSourcesAsync(string repository, string project, string passes, params string[] properties)
+    {
+        var items = await DotnetAsync(repository, [], ["msbuild", project, "-t:AiorosReferencedSources", "-getItem:AdditionalFiles", "-p:Configuration=Release", "-p:AiorosReferencedSources=" + passes, "-nologo", .. properties]);
         Assert.True(items.Exit == 0, items.Output);
         using var json = JsonDocument.Parse(items.Output[items.Output.IndexOf('{', StringComparison.Ordinal)..]);
         return [.. json.RootElement.GetProperty("Items").GetProperty("AdditionalFiles").EnumerateArray()
-            .Where(item => item.TryGetProperty("AiorosReferencedSource", out var marked) && marked.GetString() == "true")
-            .Select(item => item.GetProperty("FullPath").GetString()!)];
+            .SelectMany(item => Marks
+                .Where(kind => item.TryGetProperty(kind, out var marked) && marked.GetString() is { Length: > 0 })
+                .Select(kind => (kind, item.GetProperty("FullPath").GetString()!, item.GetProperty(kind).GetString()!)))];
     }
 
     private static async Task StopAsync(System.Diagnostics.Process server)

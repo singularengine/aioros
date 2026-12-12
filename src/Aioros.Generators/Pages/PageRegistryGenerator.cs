@@ -29,7 +29,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 Server: options.GlobalOptions.TryGetValue("build_property.AiorosServer", out var value) && value.Length > 0 ? value : null,
                 Scheme: options.GlobalOptions.TryGetValue("build_property.AiorosScheme", out var scheme) && scheme.Length > 0 ? scheme : null));
         var onlyReferences = AppProjects.OnlyReferencesAnApp(context);
-        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context)).Combine(ReferencedSources(context));
+        var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context)).Combine(ReferencedProjects.Provider(context));
         var requestedTheme = files.Select(static (texts, _) => RequestedTheme(texts));
         context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences).Combine(requestedTheme), (output, source) =>
         {
@@ -57,14 +57,6 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         });
     }
 
-    /// <summary>The C# sources of the projects the app references, which the build marks <c>AiorosReferencedSource</c> (<see cref="ReferencedCode"/>).</summary>
-    private static IncrementalValueProvider<ImmutableArray<(string Path, string Text)>> ReferencedSources(IncrementalGeneratorInitializationContext context) =>
-        context.AdditionalTextsProvider
-            .Combine(context.AnalyzerConfigOptionsProvider)
-            .Where(static pair => pair.Left.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && pair.Right.GetOptions(pair.Left).TryGetValue(ReferencedCode.Metadata, out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
-            .Select(static (pair, cancellationToken) => (Path: pair.Left.Path, Text: pair.Left.GetText(cancellationToken)?.ToString() ?? string.Empty))
-            .Collect();
-
     /// <summary>The design build's inputs: the scenarios files, and whether <c>AiorosDesign</c> is on.</summary>
     private static IncrementalValueProvider<DesignInput> DesignInputs(IncrementalGeneratorInitializationContext context) =>
         context.AdditionalTextsProvider
@@ -75,7 +67,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 options.GlobalOptions.TryGetValue("build_property.AiorosDesign", out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)))
             .Select((pair, _) => new DesignInput(pair.Left, pair.Right));
 
-    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation, ImmutableArray<(string Path, string Text)> scenarios, bool design, ImmutableArray<(string Path, string Text)> referenced)
+    private static void Generate(SourceProductionContext output, ImmutableArray<(string Path, string Text)> files, string directory, Compilation compilation, ImmutableArray<(string Path, string Text)> scenarios, bool design, ReferencedProjects referenced)
     {
         var sources = files
             .GroupBy(file => Relative(file.Path, directory), StringComparer.Ordinal)
@@ -138,15 +130,18 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             emitter.SetError(error, Of(error.Source), [.. error.Layouts.Select(layout => (layout, Of(layout)))], Placed(error));
         }
 
-        PageLoaders.Check(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (At(sources[model.Key].Path), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
+        CheckLoaders(output, compilation, models, loaders, source => At(sources[source].Path));
 
         Emit(output, emitter, contracts, map.Routes.Select(route => route.Route));
         EmitAccessors(output, compilation, files);
     }
 
+    private static void CheckLoaders(SourceProductionContext output, Compilation compilation, Dictionary<string, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> models, IReadOnlyDictionary<string, PageLoader> loaders, Func<string, Location> at) =>
+        PageLoaders.Check(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (at(model.Key), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
+
     /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>
-    private static RegistryEmitter Emitter(SourceProductionContext output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ImmutableArray<(string Path, string Text)> referenced) =>
-        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced)
+    private static RegistryEmitter Emitter(SourceProductionContext output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ReferencedProjects referenced) =>
+        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced, output.CancellationToken)
         {
             Contracts = app.Contracts,
             Kept = KeptMembers.Cache(output, compilation, source => (sources[source].Path, sources[source].Text, model(source))),

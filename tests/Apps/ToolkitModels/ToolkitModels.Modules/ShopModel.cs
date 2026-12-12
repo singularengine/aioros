@@ -60,4 +60,13 @@ public sealed partial class ShopModel(ICart cart) : ObservableObject
     }
 
     private bool CanNext() => Page < 3;
+
+    [RelayCommand]
+    private void Native()
+    {
+#if NATIVE
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { });
+#endif
+        Message = "Native";
+    }
 }

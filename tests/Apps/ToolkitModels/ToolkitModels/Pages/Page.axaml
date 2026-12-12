@@ -6,6 +6,7 @@
     <Button Content="Save" Command="{Binding SaveCommand}" />
     <Button Content="Add" Command="{Binding AddCommand}" />
     <Button Content="Next" Command="{Binding NextCommand}" />
+    <Button Content="Native" Command="{Binding NativeCommand}" />
     <ItemsControl ItemsSource="{Binding Items}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:Item">

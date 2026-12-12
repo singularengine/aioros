@@ -28,24 +28,51 @@
     <CompilerVisibleProperty Include="AiorosDesign" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Aioros.txt" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosReferencedSource" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosReferencedProject" />
   </ItemGroup>
 
-  <Target Name="AiorosReferencedSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" DependsOnTargets="ResolveProjectReferences" Condition="'$(AiorosReferencedSources)' != 'false'">
+  <Target Name="AiorosReferencedSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" DependsOnTargets="ResolveProjectReferences"
+          Condition="'$(AiorosReferencedSources)' != 'false' and '$(BuildProjectReferences)' != 'false' and '$(IsGraphBuild)' != 'true'">
     <PropertyGroup>
-      <_AiorosFrameworkProjects>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</_AiorosFrameworkProjects>
+      <_AiorosFrameworkProjects>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)../../').ToLowerInvariant())</_AiorosFrameworkProjects>
+      <_AiorosReferencedProperties>SkipCompilerExecution=true;ProvideCommandLineArgs=true;NonExistentFile=__NonExistentSubDir__\__NonExistentFile__;BuildProjectReferences=false;TargetsTriggeredByCompilation=;AiorosReferencedSources=false</_AiorosReferencedProperties>
     </PropertyGroup>
     <ItemGroup>
-      <_AiorosReferencedProject Include="@(_MSBuildProjectReferenceExistent)" Condition="'%(_MSBuildProjectReferenceExistent.ReferenceOutputAssembly)' != 'false' and '%(_MSBuildProjectReferenceExistent.OutputItemType)' == '' and !$([System.String]::Copy('%(_MSBuildProjectReferenceExistent.FullPath)').StartsWith('$(_AiorosFrameworkProjects)'))" />
+      <_AiorosReferencedProject Include="@(_MSBuildProjectReferenceExistent)" Condition="'%(_MSBuildProjectReferenceExistent.ReferenceOutputAssembly)' != 'false' and '%(_MSBuildProjectReferenceExistent.OutputItemType)' == '' and !$([System.String]::Copy('%(_MSBuildProjectReferenceExistent.FullPath)').ToLowerInvariant().StartsWith('$(_AiorosFrameworkProjects)'))" />
     </ItemGroup>
-    <MSBuild Projects="@(_AiorosReferencedProject)" Targets="GenerateGlobalUsings;SourceFilesProjectOutputGroup" BuildInParallel="$(BuildInParallel)" SkipNonexistentTargets="true" Condition="'@(_AiorosReferencedProject)' != ''"
-             Properties="%(_AiorosReferencedProject.SetConfiguration); %(_AiorosReferencedProject.SetPlatform); %(_AiorosReferencedProject.SetTargetFramework)"
+    <MSBuild Projects="@(_AiorosReferencedProject)" Targets="ResolveReferences;FindReferenceAssembliesForReferences" BuildInParallel="$(BuildInParallel)" SkipNonexistentTargets="true" Condition="'@(_AiorosReferencedProject)' != ''"
+             Properties="%(_AiorosReferencedProject.SetConfiguration); %(_AiorosReferencedProject.SetPlatform); %(_AiorosReferencedProject.SetTargetFramework); $(_AiorosReferencedProperties)"
+             RemoveProperties="%(_AiorosReferencedProject.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+    </MSBuild>
+    <MSBuild Projects="@(_AiorosReferencedProject)" Targets="CoreCompile" BuildInParallel="$(BuildInParallel)" SkipNonexistentTargets="true" Condition="'@(_AiorosReferencedProject)' != ''"
+             Properties="%(_AiorosReferencedProject.SetConfiguration); %(_AiorosReferencedProject.SetPlatform); %(_AiorosReferencedProject.SetTargetFramework); $(_AiorosReferencedProperties)"
+             RemoveProperties="%(_AiorosReferencedProject.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AiorosCompilerArgument" />
+    </MSBuild>
+    <MSBuild Projects="@(_AiorosReferencedProject)" Targets="SourceFilesProjectOutputGroup" BuildInParallel="$(BuildInParallel)" SkipNonexistentTargets="true" Condition="'@(_AiorosReferencedProject)' != ''"
+             Properties="%(_AiorosReferencedProject.SetConfiguration); %(_AiorosReferencedProject.SetPlatform); %(_AiorosReferencedProject.SetTargetFramework); $(_AiorosReferencedProperties)"
              RemoveProperties="%(_AiorosReferencedProject.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
       <Output TaskParameter="TargetOutputs" ItemName="_AiorosReferencedSource" />
     </MSBuild>
     <ItemGroup>
-      <AdditionalFiles Include="@(_AiorosReferencedSource)" Condition="'%(_AiorosReferencedSource.Extension)' == '.cs'" AiorosReferencedSource="true" />
+      <_AiorosCompilerArgument>
+        <AiorosProject>$([System.IO.Path]::GetFullPath('%(MSBuildSourceProjectFile)'))</AiorosProject>
+        <AiorosFile>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)aioros/referenced/$([System.IO.Path]::GetFileNameWithoutExtension('%(MSBuildSourceProjectFile)')).$([MSBuild]::StableStringHash('%(MSBuildSourceProjectFile)')).rsp', '$(MSBuildProjectDirectory)'))</AiorosFile>
+      </_AiorosCompilerArgument>
+      <_AiorosReferencedSource>
+        <AiorosProject>$([System.IO.Path]::GetFullPath('%(MSBuildSourceProjectFile)'))</AiorosProject>
+      </_AiorosReferencedSource>
+    </ItemGroup>
+    <WriteLinesToFile File="%(_AiorosCompilerArgument.AiorosFile)" Lines="@(_AiorosCompilerArgument)" Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_AiorosCompilerArgument)' != ''" />
+    <ItemGroup>
+      <_AiorosArgumentsFile Include="@(_AiorosCompilerArgument->'%(AiorosFile)'->Distinct())" />
+      <AdditionalFiles Include="@(_AiorosArgumentsFile)" AiorosReferencedProject="%(_AiorosArgumentsFile.AiorosProject)" />
+      <AdditionalFiles Include="@(_AiorosReferencedSource)" Condition="'%(_AiorosReferencedSource.Extension)' == '.cs'" AiorosReferencedSource="%(_AiorosReferencedSource.AiorosProject)" />
+      <FileWrites Include="@(_AiorosArgumentsFile)" />
       <_AiorosReferencedProject Remove="@(_AiorosReferencedProject)" />
       <_AiorosReferencedSource Remove="@(_AiorosReferencedSource)" />
+      <_AiorosCompilerArgument Remove="@(_AiorosCompilerArgument)" />
+      <_AiorosArgumentsFile Remove="@(_AiorosArgumentsFile)" />
     </ItemGroup>
   </Target>
 

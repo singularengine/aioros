@@ -268,10 +268,20 @@ public sealed class ToolkitCommandGeneratorTests
 
                     public sealed record Status(string Name);
 
+                    public sealed class LoudAttribute : System.ComponentModel.DataAnnotations.ValidationAttribute
+                    {
+                        public override bool IsValid(object? value)
+                        {
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() => { });
+                            return true;
+                        }
+                    }
+
                     public sealed partial class SettingsModel : ObservableObject
                     {
                         [ObservableProperty]
                         [NotifyDataErrorInfo]
+                        [Loud]
                         private string _name = "";
 
                         [ObservableProperty]

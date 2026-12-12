@@ -2,7 +2,7 @@ namespace Aioros.Generators.Tests.Pages;
 
 public sealed class ReferencedProjectGeneratorTests
 {
-    private static readonly string[] Models = ["Form", "Recipient", "Validated", "Watched", "Plain"];
+    private static readonly string[] Models = ["Form", "Recipient", "Plain"];
 
     private const string Symbols = """
         using CommunityToolkit.Mvvm.ComponentModel;
@@ -190,27 +190,6 @@ public sealed class ReferencedProjectGeneratorTests
                 private void Next() => Page++;
             }
 
-            public sealed partial class ValidatedModel : ObservableObject
-            {
-                [ObservableProperty]
-                [NotifyDataErrorInfo]
-                public partial int Page { get; set; }
-
-                [RelayCommand]
-                private void Next() => Page++;
-            }
-
-            public sealed partial class WatchedModel : ObservableObject
-            {
-                public WatchedModel() => PropertyChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { });
-
-                [ObservableProperty]
-                public partial int Page { get; set; }
-
-                [RelayCommand]
-                private void Next() => Page++;
-            }
-
             public sealed partial class ListModel : ObservableObject
             {
                 public ListModel() => Items.CollectionChanged += (_, _) => Count++;
@@ -358,6 +337,7 @@ public sealed class ReferencedProjectGeneratorTests
         var pages = harness.Xaml("Pages/list/Page.axaml", """<Button Command="{Binding AddCommand}" />""", "ListModel").Run().Pages(out _);
 
         Assert.Equal(["NextCommand", "RaiseCommand"], Assert.Single(pages, page => page.Route == "/plain").AnywhereCommands);
-        Assert.All(pages.Where(page => page.Route != "/plain"), page => Assert.Empty(page.AnywhereCommands));
+        Assert.Equal(["AddCommand"], Assert.Single(pages, page => page.Route == "/list").AnywhereCommands);
+        Assert.All(pages.Where(page => page.Route is not ("/plain" or "/list")), page => Assert.Empty(page.AnywhereCommands));
     }
 }

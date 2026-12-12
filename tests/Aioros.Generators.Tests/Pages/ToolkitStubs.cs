@@ -57,6 +57,12 @@ internal static class ToolkitStubs
                     return true;
                 }
             }
+
+            public abstract class ObservableValidator : ObservableObject
+            {
+                protected void ValidateAllProperties() { }
+                protected void ValidateProperty(object? value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null) { }
+            }
         }
 
         namespace CommunityToolkit.Mvvm.Input

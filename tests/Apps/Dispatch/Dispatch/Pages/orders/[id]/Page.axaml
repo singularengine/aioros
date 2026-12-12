@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:a="https://aioros.dev" xmlns:s="using:Dispatch.Shared" xmlns:vm="using:Dispatch.Modules.Orders"
+             xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Orders"
              x:DataType="vm:OrderDetailViewModel">
-  <StackPanel Spacing="16" s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State">
+  <StackPanel Spacing="16" a:Web.Keep="Tab, IsNoteSheetOpen, TimelinePage, NewestFirst">
     <TextBlock Text="{Binding Title}" FontSize="24" />
     <TextBlock Text="{Binding Customer}" />
     <StackPanel Orientation="Horizontal" Spacing="4">

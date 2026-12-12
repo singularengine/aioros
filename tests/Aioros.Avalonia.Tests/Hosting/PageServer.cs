@@ -19,7 +19,11 @@ internal static class PageServer
     /// <summary>A server whose posts the plan answers as an app's does, through the adapter's field resolver, beside <paramref name="engine"/>.</summary>
     public static Task<WebApplication> StartPlannedAsync(EngineFixture fixture, IPageEngine engine, params PageDefinition[] pages) => StartAsync(fixture, engine, new Plans.AdapterSlotResolver(), pages);
 
-    private static async Task<WebApplication> StartAsync(EngineFixture fixture, IPageEngine engine, IFieldResolver? fields, PageDefinition[] pages)
+    /// <summary>A server for an app's generated pages, with the app's services, whose posts the plan answers through the adapter's field resolver when <paramref name="planned"/>.</summary>
+    public static Task<WebApplication> StartAppAsync(EngineFixture fixture, IPageEngine engine, bool planned, Action<IServiceCollection> services, IEnumerable<PageDefinition> pages) =>
+        StartAsync(fixture, engine, planned ? new Plans.AdapterSlotResolver() : null, [.. pages], services);
+
+    private static async Task<WebApplication> StartAsync(EngineFixture fixture, IPageEngine engine, IFieldResolver? fields, PageDefinition[] pages, Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -30,6 +34,8 @@ internal static class PageServer
         {
             builder.Services.AddSingleton(fields);
         }
+
+        services?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.UseExceptionHandler(static errors => errors.Run(static http => http.RequestServices.GetRequiredService<PageHandler>().ErrorAsync(http)));

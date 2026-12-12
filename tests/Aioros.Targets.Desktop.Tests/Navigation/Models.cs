@@ -309,3 +309,13 @@ public sealed class Reloaded
 {
     public string Name { get; set; } = "Ada";
 }
+
+/// <summary>A page's model whose count its page keeps across web posts (<c>a:Web.Keep</c>), which the desktop keeps in memory.</summary>
+public sealed partial class Tallying : ObservableObject
+{
+    [ObservableProperty]
+    public partial int Count { get; set; }
+
+    [RelayCommand]
+    private void Add() => Count++;
+}

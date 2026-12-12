@@ -654,3 +654,12 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a native window with a layer marked `a:Web.Parallax="0.5"` in a scroll viewer
 - **When** the viewer scrolls
 - **Then** the layer is shifted by half its distance from the viewport's middle, against the scroll, as the web shifts it (MOTION-34).
+
+## Kept page state on the desktop
+
+### DESKTOP-110: The desktop ignores a:Web.Keep
+
+- **Given** a page whose XAML lists members in `a:Web.Keep`
+- **When** the desktop target shows it and a button changes a kept member
+- **Then** the page renders as it does without the attribute, the model keeps its state in memory, and nothing is read or written for the kept members.
+

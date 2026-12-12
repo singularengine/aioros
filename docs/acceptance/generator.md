@@ -707,3 +707,43 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** `RequestedTheme` is null, and the web keeps its own default.
 
 *Precedent: Avalonia's `Application.RequestedThemeVariant`, the app-wide default theme the desktop applies; read from the XAML at build time, as the registry already finds the application type, since the engine's `Application` starts after the first request's theme is decided (issue #122).*
+
+## Kept page state
+
+*Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*
+
+### GENERATOR-412: Kept members are resolved against the data type
+
+- **Given** a layout and a page whose XAML set `a:Web.Keep` on their roots and on an inner element whose data context is a member of the model (`DataContext="{Binding Filters}" x:DataType="vm:Filters"`), naming members of every supported type: `string`, the integer and floating-point types, `decimal`, `bool`, an enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and get-only `HashSet<T>` of them
+- **When** the page registry is generated
+- **Then** the page's definition lists each member with the slot of the model it belongs to (the layout's, the page's) and its path from it (`Filters.Status`), and each member's generated writer and reader round-trip its value through invariant text, a null and an empty collection included, and refuse a text that does not parse, an enum value that is not defined or written as a number, and a collection longer than 1,024 items; a page whose own XAML has no `a:Web.Keep` lists its layouts' members only.
+
+### GENERATOR-413: An unknown kept member is a build error
+
+- **Given** `a:Web.Keep` naming a member the data type does not have, a path through a member that does not exist, and an element whose data type is not known (in a template, or under a data context that is not a member path)
+- **When** the page registry is generated
+- **Then** each is `error AIOROS041` at the attribute's line and column, naming the member and the data type.
+
+### GENERATOR-414: A read-only kept member is a build error
+
+- **Given** `a:Web.Keep` naming a property with no setter or an `init` one, whose type is not a collection the framework can refill
+- **When** the page registry is generated
+- **Then** it is `error AIOROS042` at the attribute's line and column, saying the member cannot be set.
+
+### GENERATOR-415: A kept member of an unsupported type is a build error
+
+- **Given** `a:Web.Keep` naming a property of a record type, a list of records and a dictionary
+- **When** the page registry is generated
+- **Then** each is `error AIOROS043` at the attribute's line and column, naming its type and the supported types.
+
+### GENERATOR-416: Page state carried through a:Web.State is a build error
+
+- **Given** an app's XAML that names in `a:Web.State` an attached property the element binds to its model (`s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State"`), one whose owner type is the app's own without a binding, and, valid, a control's own property it does not bind (`a:Web.State="CaretIndex"` on a `TextBox`)
+- **When** the page registry is generated
+- **Then** the first two are `error AIOROS040` at the attribute's line and column, whose message names `a:Web.Keep`, gives an example and says to delete the hand-written state property, the attached property and their round-trip tests; the third reports nothing.
+
+### GENERATOR-417: A command's state the page does not keep is reported
+
+- **Given** a page whose model's source is in the app, with commands its buttons bind that step an `int` the page shows, set a `bool` the page shows and keeps, clear a string bound to a text box, set a `bool` the page does not show and set a string message the page shows; and the same page with its model compiled in another assembly
+- **When** the page registry is generated
+- **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.

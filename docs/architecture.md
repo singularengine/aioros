@@ -80,6 +80,8 @@ Fields and buttons are named in the page, so a post can only name something the 
 
 What a control keeps only in the browser, such as the step of a wizard, travels in a hidden field sealed with ASP.NET Core Data Protection. It is opened only under the name it was written for, so it cannot be forged or moved to another control.
 
+The state of a page that lives in its view model, such as an open sheet, a filter or a page number, travels the same way when the page lists it in `a:Web.Keep`. Each answer writes one sealed `_k` field with the kept members whose values differ from those the loaders give a view model created anew, and the next post restores them into its new view model before its fields are bound and its command runs. A view model created again after the command gets them too.
+
 The answer is usually a list of changed slots in JSON. When the plan cannot describe a change, the answer is an HTML fragment, and the script applies it by morphing the DOM.
 
 ## Live pages and hot reload
@@ -166,6 +168,8 @@ The choices that shape the system, and the reasons for them.
 **File-based routes.** Routes follow the Next.js App Router, so a route needs no registration and a developer coming from the web already knows them.
 
 **Stateless by default.** A request carries what it needs, so a server can restart or scale out without losing visitors. The exception is explicit: a live page holds a connection.
+
+**A page names the state it keeps, in its XAML.** `a:Web.Keep="IsSheetOpen, Filter, Paging.Page"` on a page's or a layout's element lists members of its `x:DataType`. The generator resolves them at build time and emits code that reads and writes each one as text, so an unknown member, one that cannot be set or one of a type the web cannot keep is a build error at the attribute (`AIOROS041`–`AIOROS043`), and no reflection runs on the request path. The web writes the kept members whose values differ from the loaders' in one hidden `_k` field, sealed with Data Protection under a purpose naming the route and its kept members. A post restores them after its loaders built its view model and before its fields and its command; one with a `_k` the server did not seal for that page, or with a value that does not parse, is stale and sent back to the page. The view model stays plain C#, with no attribute and no base class, and the native targets, which keep the view model in memory, ignore the list. Livewire keeps a component's public properties the same way, in a checksummed snapshot it still treats as untrusted input, and Blazor names what it persists with `[PersistentState]` and protects it with Data Protection; ASP.NET Web Forms' view state was the warning about size and forgery, and its MAC became mandatory ("Farewell, EnableViewStateMac"). Before this, apps (and the agents writing them) serialized such state by hand into a string bound to an attached property of their own named in `a:Web.State`; that is now `AIOROS040`, and a command that sets state its page shows without keeping it is `AIOROS044`. Keeping everything by default and keeping state on the server were weighed and set aside in the [design audit](audits/2026-12-12-ui-state-across-posts.md).
 
 **Streaming, never locks.** Each piece of state has one owner, and readers get immutable snapshots. This keeps the request path free of contention and rules out a class of deadlocks.
 

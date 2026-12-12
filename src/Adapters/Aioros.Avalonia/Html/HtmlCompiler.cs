@@ -5,6 +5,7 @@ using Aioros.Avalonia.Html.Writers;
 using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Styling;
 
 namespace Aioros.Avalonia.Html;
@@ -55,6 +56,11 @@ internal static class HtmlCompiler
         writer.Context.Modals.Prepare(window, root);
         writer.Write(root, ParentKind.Single);
         Forms.ControlStates.Write(writer.Context, root);
+        if (Keeps(root))
+        {
+            recorder.Add(KeepNode.Instance);
+        }
+
         writer.Context.WriteShape();
         PromptWriters.Write(writer.Context, writer.Context.Overlays, writer.WriteLeftOut);
         if (planning)
@@ -78,4 +84,8 @@ internal static class HtmlCompiler
         };
         return (page, writer.Fields);
     }
+
+    /// <summary>Whether the page lists kept members (<c>a:Web.Keep</c>) on one of its elements, so it writes the post's kept values (<see cref="KeepNode"/>).</summary>
+    private static bool Keeps(Control root) =>
+        root.GetLogicalDescendants().Prepend(root).OfType<Control>().Any(static control => Aioros.Markup.Web.GetKeep(control) is { Length: > 0 });
 }

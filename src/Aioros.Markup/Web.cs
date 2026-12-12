@@ -68,17 +68,6 @@ public sealed partial class Web : AvaloniaObject
         AvaloniaProperty.RegisterAttached<Web, Panel, string?>("Flag");
 
     /// <summary>
-    /// Set by a library on a control of its own, usually in its theme: the names of the control's own properties, comma
-    /// separated, that hold where its visitor is in it (Aioros.Cosmo's questionnaire's <c>CurrentIndex</c>). The web writes
-    /// each value in a hidden input and restores it before the next post is bound and its button looked for, as a tab
-    /// control's selected index travels (decided with the user on 2026-10-19); an <c>int</c>, a <c>double</c>, a
-    /// <c>bool</c> (or <c>bool?</c>), an enum or a <c>string</c>, in its invariant text. The native targets keep the
-    /// control itself, so they ignore it.
-    /// </summary>
-    public static readonly AttachedProperty<string?> StateProperty =
-        AvaloniaProperty.RegisterAttached<Web, Control, string?>("State");
-
-    /// <summary>
     /// Set by a library on a list of its own that shows its choice through its template (Aioros.Cosmo's
     /// <c>c:Combobox</c>): the name of its <c>int</c> property holding the chosen item's index, <c>-1</c> for none
     /// (<c>SelectedIndex</c>). On the web the buttons inside it marked with <see cref="ChoosesProperty"/> choose in the
@@ -355,16 +344,6 @@ public sealed partial class Web : AvaloniaObject
 
     /// <summary>Sets <see cref="FlagCookieProperty"/>.</summary>
     public static void SetFlagCookie(Panel panel, string? value) => panel.SetValue(FlagCookieProperty, value);
-
-    /// <summary>Gets <see cref="StateProperty"/>.</summary>
-    /// <param name="control">The library's control.</param>
-    /// <returns>The names of its properties that travel across posts.</returns>
-    public static string? GetState(Control control) => control.GetValue(StateProperty);
-
-    /// <summary>Sets <see cref="StateProperty"/>.</summary>
-    /// <param name="control">The library's control.</param>
-    /// <param name="value">The names of its properties that travel across posts, comma separated.</param>
-    public static void SetState(Control control, string? value) => control.SetValue(StateProperty, value);
 
     /// <summary>Gets <see cref="ChoiceProperty"/>.</summary>
     /// <param name="control">The library's list.</param>

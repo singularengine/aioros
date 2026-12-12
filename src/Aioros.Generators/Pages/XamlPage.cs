@@ -491,7 +491,7 @@ internal sealed class XamlPage
         return space is null ? null : space + "." + dataType.Substring(colon + 1);
     }
 
-    private static string? Clr(string? space)
+    internal static string? Clr(string? space)
     {
         if (space is null)
         {

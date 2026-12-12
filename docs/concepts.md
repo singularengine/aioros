@@ -106,6 +106,7 @@ sequenceDiagram
 A few things follow from this model:
 
 - **Each request gets a fresh view model.** After a command succeeds, the loaders run again and the page is rendered from the new data. State that is neither a posted field nor loader data does not survive, including the state of the view models it holds, such as a list item's `IsFormOpen` set by that item's command. To keep it, add a public `void Receive(TData data)` to the view model: it is then kept across the command, with its items, and receives the new data. Warning `AIOROS017` points at a view model that would lose such state. State that should be shareable can live in the URL instead.
+- **A page keeps the state it lists.** State the page's own view model holds between posts, such as an open sheet, a selected row or a page number, is listed in the XAML, on the page's root or the element whose data context holds it: `a:Web.Keep="IsSheetOpen, SelectedSku, Page"`. The build checks every name against the `x:DataType`. Each answer carries the listed values that differ from the loaders' in one sealed hidden field, and the next post restores them into its new view model before its fields are bound and its command runs. The view model needs no attribute and no base class, and the desktop ignores the list. Warning `AIOROS044` points at a command that sets state the page shows without keeping it.
 - **Two-way fields travel with the next post.** A `TextBox` bound two way sends its value when a button is pressed. A selection bound two way, such as a `ComboBox`, a `ListBox` or a `TabControl`, posts as soon as it changes. To post a text box as the user types, set `Delay` on its binding, or `a:Web.Delay` to do that only on the web.
 - **Validation is `INotifyDataErrorInfo`.** A command that leaves errors on the model is treated as failed: the loaders do not run again, and the fields show their messages.
 - **A command navigates through `INavigator`.** See [Navigation](#navigation).
@@ -193,5 +194,8 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS014` | A process-wide messenger or service locator |
 | `AIOROS024` | `[Cached]` on a loader that reads the user or the cookies |
 | `AIOROS033` | A list with fields in its items and no identity |
+| `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps |
+| `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
+| `AIOROS044` | A command that sets state its page shows without keeping it |
 
 For how all of this works underneath, read the [architecture](architecture.md).

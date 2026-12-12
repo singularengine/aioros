@@ -1,6 +1,6 @@
 # UI state across posts: design audit
 
-Date: 2026-12-12. Status: proposal, waiting for a decision. Nothing in this audit is implemented yet; the branch holds only the reproduction.
+Date: 2026-12-12. Status: decided and implemented on 2026-12-13. Option A was chosen, with the precise form of the break (see [Outcome](#outcome)).
 
 ## The problem
 
@@ -119,3 +119,14 @@ Why not B: in a real app, B's "every settable property" includes the data the lo
 ## Measuring the migration
 
 Once a direction is chosen, the fixture is migrated and the same walks prove it: each page's state through the engine and the plan, defaults not written, a tampered snapshot refused, unknown, read-only and unsupported members failing the build, the old workaround failing the build with the message above, the desktop ignoring the attribute, and the hand-written lines removed (396 today).
+
+## Outcome
+
+Option A is implemented as recommended, with these differences:
+
+- **The break follows the precise rule.** `AIOROS040` is reported only when `a:Web.State` in the app's own XAML names an attached property the app registers or a property the element binds two way to its view model. `a:Web.State="CaretIndex"` on a `TextBox` stays valid.
+- **Defaults are the loaders' values.** A member's default is its value on a view model the loaders just created for the same request, read before the post's kept values are restored. This works whatever assembly the view model is in, and it holds for values computed from the loaders' data.
+- **The seal's purpose names the route and the kept members** (`Aioros.Keep <route> <slot>:<path>,...`). A snapshot from another page, or from a build that keeps other members, does not open. A post's `_k` is limited to 65,536 characters and a collection to 1,024 items.
+- **The parity warning (`AIOROS044`) is narrower than proposed.** It covers commands its buttons bind (methods with `[RelayCommand]` and plain methods) that assign or step a property the page binds one way. It leaves out strings, which a command mostly sets as a message for its own answer, properties bound to an input, which travel as fields, and live pages. On the repository's samples it found two real losses, both fixed with `a:Web.Keep`: the Gallery's repeat-button counter and the Showcase's bought flag.
+
+Migrating the fixture removed the 396 hand-written lines. Each page's state is now one `a:Web.Keep` attribute on its root, which replaces the `s:ViewState.State` and `a:Web.State` attributes there. The walks pass through the engine and through the plan in process (ENGINE-520, ENGINE-521) and in production (PRODUCTION-38): 6 of 6 pages precompiled, no `_k` on a first answer, and a tampered or plain-text `_k` answered `303`. Before the migration, the old pages failed the build with `AIOROS040` at the attribute.

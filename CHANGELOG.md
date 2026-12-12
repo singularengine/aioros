@@ -4,6 +4,14 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Breaking
+
+- `a:Web.State` in an app's own XAML is the build error `AIOROS040` when it names an attached property the app registers or a property the element binds two way to its view model: a view model's state serialized by hand, which `a:Web.Keep` now keeps. A control's own property it does not bind two way, such as `a:Web.State="CaretIndex"` on a `TextBox`, stays valid, and libraries keep using `a:Web.State` in their themes. **Migration:** list the view model's properties on the page's root (or the element whose data context holds them) in `a:Web.Keep`, for example `a:Web.Keep="Category, Page, SelectedSku"`, then delete the hand-written state property (`WebState`), the attached property that carried it and their round-trip tests. Kept state travels in a hidden `_k` field instead of `_s{n}`.
+
+### Added
+
+- `a:Web.Keep` keeps a page's view model state across web posts: the members it lists, resolved against the element's `x:DataType` at build time (strings, numbers, bools, enums, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and `ImmutableArray<T>` of them), travel sealed with the app's Data Protection when they differ from the loaders' values, are restored before the post's fields and command and reach a view model created again after it. An unknown, read-only or unsupported member is a build error (`AIOROS041`–`AIOROS043`), a command that sets state its page shows without keeping it is the warning `AIOROS044`, and the native targets ignore the list (GENERATOR-412 to GENERATOR-417, SSR-501 to SSR-504, ENGINE-520, ENGINE-521, PRODUCTION-38, DESKTOP-110). On a fixture app with the UI state of a real ~73k-line app, the six pages' hand-written state code went from 396 lines to none.
+
 ## [0.1.0-preview.14] - 2026-12-12
 
 ### Fixed

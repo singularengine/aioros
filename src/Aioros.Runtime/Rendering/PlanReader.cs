@@ -31,6 +31,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "same-id" => new SameIdNode(element.TryGetProperty("k", out var same) ? same.GetString() : null),
         "pop" => new PopoverNode(element.GetProperty("k").GetString()!, element.GetProperty("r").GetBoolean()),
         "shape" or "item-key" => ListMark(element.GetProperty("t").GetString()),
+        "keep" => KeepNode.Instance,
         "tree" => new TreeNode(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b"))) { ItemKey = Spec(element, "k"), ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null, Listed = Listed(element), Source = Spec(element, "s") },
         "branch" => new BranchNode(resolver.Getter(Spec(element, "s")!)) { Source = Spec(element, "s") },
         "learn" => new LearnedNode(

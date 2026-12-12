@@ -12,11 +12,22 @@ namespace Aioros.Targets.Ssr.Hosting;
 /// ASP.NET Web Forms signed its view state, so a post cannot choose a state the server did not write; the host keeps and
 /// rotates the keys, as it does for antiforgery tokens (decision "Sealed control state").
 /// </summary>
-public sealed class DataProtectionStateSeal(IDataProtectionProvider provider) : IStateSeal
+public sealed class DataProtectionStateSeal : IStateSeal
 {
     public const string Purpose = "Aioros.ControlState";
 
-    private readonly IDataProtector _protector = provider.CreateProtector(Purpose);
+    private readonly IDataProtector _protector;
+
+    public DataProtectionStateSeal(IDataProtectionProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        _protector = provider.CreateProtector(Purpose);
+    }
+
+    private DataProtectionStateSeal(IDataProtector protector) => _protector = protector;
+
+    /// <summary>A seal whose keys are derived for <paramref name="purpose"/> as well, which opens nothing sealed for another purpose.</summary>
+    public IStateSeal For(string purpose) => new DataProtectionStateSeal(_protector.CreateProtector(purpose));
 
     public string Seal(string value) => _protector.Protect(value);
 

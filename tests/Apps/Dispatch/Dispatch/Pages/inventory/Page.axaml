@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:a="https://aioros.dev" xmlns:s="using:Dispatch.Shared" xmlns:vm="using:Dispatch.Modules.Inventory"
+             xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Inventory"
              x:DataType="vm:InventoryViewModel">
-  <StackPanel Spacing="16" s:ViewState.State="{Binding WebState, Mode=TwoWay}" a:Web.State="ViewState.State">
+  <StackPanel Spacing="16" a:Web.Keep="Category, Level, Search, IsGrouped, Page, SelectedSku, CheckedSkus, Tab, IsEditorOpen, IsPhotoOpen, SupplierSearch, SupplierPage, RestockPage">
     <TextBlock Classes="h1" Text="Inventory" FontSize="24" />
     <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
 

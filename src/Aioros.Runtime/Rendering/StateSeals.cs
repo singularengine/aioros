@@ -9,6 +9,9 @@ public interface IStateSeal
     string Seal(string value);
 
     bool TryOpen(string sealedValue, out string value);
+
+    /// <summary>The seal for one purpose, which opens only what it sealed; this seal itself unless the seal derives keys by purpose.</summary>
+    IStateSeal For(string purpose) => this;
 }
 
 /// <summary>

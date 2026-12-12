@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:a="https://aioros.dev" xmlns:m="using:Gallery.Models" xmlns:s="using:Avalonia.Platform.Storage" x:DataType="m:ButtonsModel" a:Page.Title="Buttons">
+             xmlns:a="https://aioros.dev" xmlns:m="using:Gallery.Models" xmlns:s="using:Avalonia.Platform.Storage" x:DataType="m:ButtonsModel" a:Page.Title="Buttons" a:Web.Keep="Count">
   <StackPanel Spacing="20">
     <TextBlock Classes="h1" Text="Buttons" />
     <Border Classes="card">

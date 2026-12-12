@@ -2587,3 +2587,31 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page in Chromium whose visitor is not signed in
 - **When** the visitor edits a field
 - **Then** the draft is kept per browser as SSR-279 says and offered to a visitor not signed in; when a user signs in on that browser, that older draft, which has no scope, is not offered to them.
+
+## Kept page state
+
+*Precedents: Livewire persists a component's public properties between requests in a snapshot it checksums and still treats as untrusted input; Blazor's `[PersistentState]` persists the members a component names, protected with Data Protection; ASP.NET Web Forms' view state travelled in a hidden field signed with a MAC. `a:Web.Keep` names the members in the XAML instead of on the view model, and leaves out those still at the loaders' values (design audit `docs/audits/2026-12-12-ui-state-across-posts.md`).*
+
+### SSR-501: Only the kept members a post changed travel
+
+- **Given** a page whose `a:Web.Keep` lists members of its model, served with the host's Data Protection seal
+- **When** the page is requested, then a button changing one kept member is pressed
+- **Then** the first answer writes no `_k` input, and the post's answer writes one `_k` input, sealed under a purpose naming the page's route and its kept members, which only the host's seal for that purpose opens, to that purpose followed by the one changed member: the members still at the values the loaders gave a model created anew are left out.
+
+### SSR-502: A kept state the server did not write is refused
+
+- **Given** a page with kept members and a post's sealed `_k` from an earlier answer
+- **When** the post presses a button with its `_k` tampered, as plain text, sealed by the host for another route, sealed under this page's purpose with another route written before its values, sealed for this page with a value that does not parse as its member's type, a member index the page does not have or a JSON array, or longer than 65,536 characters
+- **Then** each is answered `303` back to the page, and the command does not run.
+
+### SSR-503: Kept state reaches a model created again after the command
+
+- **Given** a page whose model takes its loader's data and has no `Receive`, so the loaders run again after a command and the model is created again
+- **When** a post restores kept members and its command changes another one
+- **Then** the answer shows every kept member as the post left it, carried onto the model created again, while a member that is not kept shows the new model's value.
+
+### SSR-504: Kept state is restored before the fields and the command
+
+- **Given** a page whose kept member is read by its command and whose bound field writes another kept member
+- **When** a post carries both the sealed `_k` and the field
+- **Then** the command sees the kept value restored, and the field's posted value wins over the kept value of the member it is bound to.

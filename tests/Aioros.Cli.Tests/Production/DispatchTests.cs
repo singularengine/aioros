@@ -17,7 +17,7 @@ public sealed partial class ProductionAppTests
 
     [Fact]
     [Trait("AC", "PRODUCTION-38")]
-    public async Task AFixtureAppsHandWrittenStateSurvivesPostsInProductionAsync()
+    public async Task AFixtureAppsKeptPageStateSurvivesPostsInProductionAsync()
     {
         var cancellation = TestContext.Current.CancellationToken;
         var work = Directory.CreateTempSubdirectory("aioros-dispatch-");
@@ -35,9 +35,11 @@ public sealed partial class ProductionAppTests
             using var handler = new HttpClientHandler { AllowAutoRedirect = false };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(origin) };
             var answers = new List<(string Route, string Body)>();
+            var firsts = new List<string>();
             foreach (var (route, presses, _) in DispatchWalks)
             {
                 var body = await client.GetStringAsync(new Uri(route, UriKind.Relative), cancellation);
+                firsts.Add(body);
                 foreach (var press in presses)
                 {
                     using var answer = await DispatchPressAsync(client, route, body, press, null, cancellation);
@@ -49,15 +51,17 @@ public sealed partial class ProductionAppTests
             }
 
             var reports = answers[^1].Body;
-            var sealedState = DispatchInputs(reports)["_s0"];
+            var sealedState = DispatchInputs(reports)["_k"];
             using var tampered = await DispatchPressAsync(client, "/reports", reports, "Export now", sealedState[..^4] + "AAAA", cancellation);
-            using var plain = await DispatchPressAsync(client, "/reports", reports, "Export now", "pe=Quarter&x=1", cancellation);
+            using var plain = await DispatchPressAsync(client, "/reports", reports, "Export now", "{\"0\":\"Quarter\"}", cancellation);
             server.Kill(entireProcessTree: true);
             await server.WaitForExitAsync(cancellation);
 
             Assert.Contains("Precompiled 6 of 6 pages", precompiled.Output, StringComparison.Ordinal);
             Assert.All(answers, answer => Assert.All(DispatchWalks.Single(walk => walk.Route == answer.Route).Shows, shown => Assert.Contains(shown, answer.Body, StringComparison.Ordinal)));
-            Assert.DoesNotContain("pe=", sealedState, StringComparison.Ordinal);
+            Assert.All(firsts, static first => Assert.DoesNotContain("name=\"_k\"", first, StringComparison.Ordinal));
+            Assert.All(answers, static answer => Assert.DoesNotContain("name=\"_s0\"", answer.Body, StringComparison.Ordinal));
+            Assert.DoesNotContain("Quarter", sealedState, StringComparison.Ordinal);
             Assert.Equal((HttpStatusCode.SeeOther, HttpStatusCode.SeeOther), (tampered.StatusCode, plain.StatusCode));
             var posts = (await File.ReadAllLinesAsync(log, cancellation)).Select(static line => line.Split('\t')).Where(static line => line[1] == "POST" && line[^1] != "409").ToList();
             Assert.Equal(DispatchWalks.Sum(static walk => walk.Presses.Length) + 2, posts.Count);
@@ -74,7 +78,7 @@ public sealed partial class ProductionAppTests
         var fields = DispatchInputs(body);
         if (state is not null)
         {
-            fields["_s0"] = state;
+            fields["_k"] = state;
         }
 
         fields["_btn"] = DispatchButtons().Matches(body).Select(static match => (Value: WebUtility.HtmlDecode(match.Groups["value"].Value), Text: WebUtility.HtmlDecode(DispatchTags().Replace(match.Groups["content"].Value, string.Empty)).Trim()))

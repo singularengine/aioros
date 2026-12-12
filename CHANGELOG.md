@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `aioros mcp` relays an agent's `initialize` to a hub with the `MCP-Protocol-Version` its own body declares. An agent whose `server/discover` probe timed out before the hub's answer came back, and which then started the handshake with `initialize`, had that request sent with the probe's version (`2026-07-28`) against its body's (`2025-11-25`), which the hub refused with `400`; it happened on slow machines only (MCP-49). Fixes [#187](https://github.com/singularengine/aioros/issues/187).
+
 ## [0.1.0-preview.13] - 2026-12-12
 
 ### Added

@@ -56,7 +56,7 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 - **Given**
   - `[Authorize(Roles = "m")]` on a page loader's `Load` method, on a layout loader's `LoadAsync` implementing `ILoader<T>`, and on a view loader's `Load`, under loader classes with or without their own `[Authorize]`;
   - `[AllowAnonymous]` on the `Load` of a page under a protected layout;
-  - access attributes on a loader's other method and property, on a page model's method and property, on a server function implementation's method that implements no function and its property, and on a property of a function's interface
+  - access attributes on a loader's other method and property, on a page model's method and property, on a server function implementation's method that implements no function and its property, on a property of a function's interface, and on a local function or a lambda inside a loader's `Load` or a function's implementation
 - **When** the project is built
 - **Then**
   - The page, every page under the layout, and the view list the method's rule after the class's, as ASP.NET Core combines a controller's and an action's attributes; the page under `[AllowAnonymous]` allows anonymous visitors.

@@ -92,11 +92,42 @@ internal static class AccessAttributes
         var honored = new HashSet<ISymbol>(read.SelectMany(method => Overridden(method)), SymbolEqualityComparer.Default);
         for (var current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.TypeKind == TypeKind.Class ? current.BaseType : null)
         {
-            foreach (var member in current.GetMembers().Where(member => !member.IsImplicitlyDeclared && member is not INamedTypeSymbol && !honored.Contains(member)))
+            foreach (var member in current.GetMembers().Where(member => !member.IsImplicitlyDeclared && member is not INamedTypeSymbol))
             {
-                foreach (var rule in member.GetAttributes().Select(data => Read(data, member, 0, compilation)).OfType<AccessRule>())
+                var symbols = honored.Contains(member) ? Nested(member, compilation) : Nested(member, compilation).Prepend(member);
+                foreach (var rule in symbols.SelectMany(symbol => symbol.GetAttributes().Select(data => Read(data, symbol, 0, compilation))).OfType<AccessRule>())
                 {
                     yield return rule;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The local functions and lambdas declared in a member's body, whose attributes nothing reads either: only a route
+    /// handler of ASP.NET Core's minimal APIs reads <c>[Authorize]</c> on a lambda.
+    /// </summary>
+    private static IEnumerable<ISymbol> Nested(ISymbol member, Compilation? compilation)
+    {
+        if (compilation is null)
+        {
+            yield break;
+        }
+
+        foreach (var reference in member.DeclaringSyntaxReferences)
+        {
+            var model = compilation.GetSemanticModel(reference.SyntaxTree);
+            foreach (var node in reference.GetSyntax().DescendantNodes())
+            {
+                var symbol = node switch
+                {
+                    LocalFunctionStatementSyntax { AttributeLists.Count: > 0 } local => model.GetDeclaredSymbol(local),
+                    LambdaExpressionSyntax { AttributeLists.Count: > 0 } lambda => model.GetSymbolInfo(lambda).Symbol,
+                    _ => null,
+                };
+                if (symbol is not null)
+                {
+                    yield return symbol;
                 }
             }
         }
@@ -109,10 +140,18 @@ internal static class AccessAttributes
         foreach (var rule in rules.Where(rule => reported.Add(rule.Data)))
         {
             var name = rule.Data.AttributeClass!.Name;
-            var owner = rule.Owner.ContainingType is { } containing ? containing.ToDisplayString() + "." + rule.Owner.Name : rule.Owner.ToDisplayString();
+            var owner = rule.Owner switch
+            {
+                IMethodSymbol { MethodKind: MethodKind.AnonymousFunction } lambda => "a lambda in " + Display(lambda.ContainingSymbol),
+                IMethodSymbol { MethodKind: MethodKind.LocalFunction } local => Display(local.ContainingSymbol) + "." + local.Name,
+                _ => Display(rule.Owner),
+            };
             output.ReportDiagnostic(Diagnostic.Create(Pages.Diagnostics.StrayAccessRule, rule.Location, name.EndsWith("Attribute", System.StringComparison.Ordinal) ? name.Substring(0, name.Length - 9) : name, owner));
         }
     }
+
+    private static string Display(ISymbol symbol) =>
+        symbol.ContainingType is { } containing ? containing.ToDisplayString() + "." + symbol.Name : symbol.ToDisplayString();
 
     private static IEnumerable<IMethodSymbol> Overridden(IMethodSymbol method)
     {

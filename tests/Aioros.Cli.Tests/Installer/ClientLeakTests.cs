@@ -16,9 +16,44 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
         Assert.Contains("warning AIOROS050: 'ClientSplit.Backend' is referenced with Aioros=\"Server\", but the client reference 'ClientSplit.Helpers' depends on it (ClientSplit.Helpers > ClientSplit.Backend)", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("AC", "CLIENT-15")]
+    public void AClientInstallerThatWouldCarryAServerReferenceFails()
+    {
+        var (code, output) = leaky.Published;
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("error AIOROS051: 'ClientSplit.Backend' is in the client installer (", output, StringComparison.Ordinal);
+        Assert.Contains("but it is server-only (declared in ClientSplit.Backend, referenced with Aioros=\"Server\"): the client reference 'ClientSplit.Helpers' brings it (ClientSplit.Helpers > ClientSplit.Backend). Mark 'ClientSplit.Helpers' Aioros=\"Server\" too, or remove its dependency on 'ClientSplit.Backend'", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-16")]
+    public void AClientInstallerWithATypeCompiledFromAServerFileFails()
+    {
+        var (code, output) = leaky.Published;
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("error AIOROS051: 'ClientSplit.Server.Leak', compiled from the server file Server/Leak.cs, is in the client installer's ClientSplit.dll", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-20")]
+    public void AClientInstallerCarryingAPackageOnlyAServerReferenceBringsFails()
+    {
+        var (code, output) = leaky.Gap;
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("error AIOROS051: 'Microsoft.Data.Sqlite.Core' is in the client installer (", output, StringComparison.Ordinal);
+        Assert.Contains("(from Microsoft.Data.Sqlite.Core, which only ClientSplit.Backend brings, referenced with Aioros=\"Server\")", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: 'Dapper' is in the client installer (", output, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// The fixture app, taking Aioros from its packed packages, with a client file that uses the server-marked backend
-    /// and a client project reference that references the backend, built normally.
+    /// and a client project reference that references the backend, built normally, then published as a client installer
+    /// without that file and with a step that adds a server file back; and the fixture app published as a client installer with the step that
+    /// keeps the server references' packages out of its publish taken away, as a packaging gap would.
     /// </summary>
     public sealed class Leaky(PackedFramework framework) : IAsyncLifetime
     {
@@ -29,7 +64,7 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
 
             public static class Format
             {
-                public static string Title(string text) => text.ToUpperInvariant();
+                public static string Title(string text) => text.ToUpperInvariant() + new ClientSplit.Backend.Stock().Count(text);
             }
             """;
 
@@ -41,9 +76,26 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
             }
             """;
 
+        private const string Leak = "namespace ClientSplit.Server;\n\npublic static class Leak\n{\n    public static string Name => \"LEAK_218\";\n}\n";
+
+        private const string AddsLeak = """
+              <Target Name="LeakServerFile" AfterTargets="AiorosServerSources" Condition="'$(AiorosClientBuild)' == 'true'">
+                <ItemGroup>
+                  <Compile Include="Server/Leak.cs" />
+                </ItemGroup>
+              </Target>
+            </Project>
+            """;
+
+        private const string Gapped = """<Project><Target Name="AiorosServerPackages" /></Project>""";
+
         private readonly DirectoryInfo _work = Directory.CreateTempSubdirectory("aioros-client-leak-");
 
         public (int Code, string Output) Built { get; private set; }
+
+        public (int Code, string Output) Published { get; private set; }
+
+        public (int Code, string Output) Gap { get; private set; }
 
         private string Cache => Path.Combine(_work.FullName, "packages");
 
@@ -54,12 +106,25 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
             await File.WriteAllTextAsync(Path.Combine(app, "ClientSplit.Helpers", "ClientSplit.Helpers.csproj"), Helpers);
             await File.WriteAllTextAsync(Path.Combine(app, "ClientSplit.Helpers", "Format.cs"), Format);
             await File.WriteAllTextAsync(Path.Combine(app, "ClientSplit", "Models", "Leaky.cs"), LeakyModel);
+            await File.WriteAllTextAsync(Path.Combine(app, "ClientSplit", "Server", "Leak.cs"), Leak);
             var project = Path.Combine(app, "ClientSplit", "ClientSplit.csproj");
             await File.WriteAllTextAsync(project, (await File.ReadAllTextAsync(project)).Replace(
                 "<PackageReference Include=\"Aioros\" />",
                 "<PackageReference Include=\"Aioros\" />\n    <ProjectReference Include=\"../ClientSplit.Helpers/ClientSplit.Helpers.csproj\" />",
-                StringComparison.Ordinal));
-            Built = framework.Packed.Exit == 0 ? await DotnetAsync("build", project, "-c", "Release") : framework.Packed;
+                StringComparison.Ordinal).Replace("</Project>", AddsLeak, StringComparison.Ordinal));
+            var gap = await CopyAsync(Path.Combine(_work.FullName, "gap"));
+            await File.WriteAllTextAsync(Path.Combine(gap, "Directory.Build.targets"), Gapped);
+            if (framework.Packed.Exit != 0)
+            {
+                Built = Published = Gap = framework.Packed;
+                return;
+            }
+
+            string[] client = ["-c", "Release", "-p:AiorosInstalled=true", "-p:AiorosServer=https://shop.example"];
+            Built = await DotnetAsync("build", project, "-c", "Release");
+            File.Delete(Path.Combine(app, "ClientSplit", "Models", "Leaky.cs"));
+            Published = await DotnetAsync(["publish", project, "-o", Path.Combine(_work.FullName, "client"), .. client]);
+            Gap = await DotnetAsync(["publish", Path.Combine(gap, "ClientSplit", "ClientSplit.csproj"), "-o", Path.Combine(_work.FullName, "gap-client"), .. client]);
         }
 
         public ValueTask DisposeAsync()

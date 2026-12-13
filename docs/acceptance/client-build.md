@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-17 criteria. Each has an identifier and exactly one test.
+20 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -20,6 +20,7 @@ The generators read the left-out files as an analysis-only compilation, so the c
   - The app's assembly defines no type declared in a server file and holds no string written only in one, and references neither the backend nor the server package.
   - The publish folder holds neither the backend's assembly, nor the server package's, nor any package the backend brings with it, transitive ones included (`Microsoft.Data.Sqlite`, `SQLitePCLRaw`, the native `e_sqlite3` of every runtime), and its `deps.json` names none of them: marking the reference is enough, though NuGet restores those packages, since a package's build files never take part in a restore.
   - The app's assembly keeps the generated client of the function and the page's loader stub.
+  - The installer's leak check (`AIOROS051`) passes.
 - **When** it is published as an installer without a server (the app with its server in process)
 - **Then** all of them are published, as before.
 
@@ -131,6 +132,28 @@ Client code is every file of the app but its server files, and it compiles in th
 - **Given** the app of CLIENT-01, a client file `Models/Leaky.cs` that uses the backend's `Stock`, and a client project reference `ClientSplit.Helpers` that references the backend
 - **When** it is built normally, not as a client
 - **Then** the build succeeds and reports `AIOROS049` at `Models/Leaky.cs` and the line of the use, and `AIOROS050` naming `ClientSplit.Backend` and `ClientSplit.Helpers`, as warnings.
+
+## Leak check
+
+After a client publish, the build reads the published assemblies with System.Reflection.Metadata and fails with `AIOROS051` when the server's code reached them. There is no list of server-only framework assemblies: EF Core, SQLite and ASP.NET Core are legitimately used by installed clients (a local database, the generic host), so a server assembly is one the app marks `Aioros="Server"`.
+
+### CLIENT-15: A client installer that would carry a server reference fails
+
+- **Given** the app of CLIENT-14, whose client project `ClientSplit.Helpers` uses the backend, without `Models/Leaky.cs`
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` saying that `ClientSplit.Backend`, referenced with `Aioros="Server"`, is in the installer, that `ClientSplit.Helpers` references it, and to mark the client reference `Aioros="Server"` or remove its dependency.
+
+### CLIENT-16: A client installer with a type compiled from a server file fails
+
+- **Given** the app of CLIENT-15 with a build step that adds `Server/Leak.cs` back to the compilation after the client build left it out
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming the type `ClientSplit.Server.Leak` and its server file `Server/Leak.cs`.
+
+### CLIENT-20: A client installer carrying a package only a server reference brings fails
+
+- **Given** the app of CLIENT-01, taking Aioros from its packed packages, with the build step that keeps the server references' packages out of the publish (`AiorosServerPackages`) taken away, as a packaging gap would
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming `Microsoft.Data.Sqlite.Core`, which only `ClientSplit.Backend` brings, and `Dapper`, referenced with `Aioros="Server"`.
 
 ## Contracts
 

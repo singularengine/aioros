@@ -21,10 +21,12 @@
   <ItemGroup>
     <ProjectReference Include="..\Aioros.Generators\Aioros.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="..\Aioros.CodeFixes\Aioros.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Aioros.BuildTasks\Aioros.BuildTasks.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="build\Aioros.targets" Pack="true" PackagePath="build;buildTransitive" />
     <None Include="build\BannedSymbols.Aioros.txt" Pack="true" PackagePath="build;buildTransitive" />
     <PackageReference Update="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="none" />
     <None Include="..\Aioros.Generators\bin\$(Configuration)\netstandard2.0\Aioros.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="..\Aioros.CodeFixes\bin\$(Configuration)\netstandard2.0\Aioros.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="..\Aioros.BuildTasks\bin\$(Configuration)\netstandard2.0\Aioros.BuildTasks.dll" Pack="true" PackagePath="build;buildTransitive" Visible="false" />
   </ItemGroup>
 </Project>

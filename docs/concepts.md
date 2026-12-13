@@ -241,6 +241,8 @@ The editor tells you where client code crosses that line, in every build and not
 
 A server function's contract crosses the network, so what it takes and returns must be client code: a type from a server file or a server-only assembly is reported at the method (`AIOROS052`), as is an interface declared in a server file, and an entity your server's `DbContext` maps with a `DbSet<T>`, which would send every column it maps, whether returned itself or held by a DTO's properties, wherever the DTO is declared; return a DTO with what the client needs. Mark a shared contracts project `Aioros="Contract"` to require every server function's interface to live there (`AIOROS053`).
 
+After a client installer's publish, the build reads what it published and fails with `AIOROS051` if the server's code got in anyway: a library only your server references bring, listed in the installer's `.deps.json` or published as an assembly, or a type compiled from a server file. It names the library and the client reference that brings it, or the type and its file. There is no fixed list of server-only packages: a database package is server-only because you marked the reference that brings it `Aioros="Server"`, not because of its name.
+
 Where the right behavior depends on the platform and on your app, such as a real file path or a very large file, the framework does not guess. It gives you `OnPlatform` to branch.
 
 ## What the build checks
@@ -264,6 +266,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS048` | A registration of the server (`AddServerFunction`, `builder.Server(...)`) written in client code, which the installed client would carry. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
 | `AIOROS049` | Client code that uses a type or member declared only in a server file, or a type of an assembly only a reference marked `Aioros="Server"` brings: it does not exist in the installed client. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
 | `AIOROS050` | A client reference that depends on a reference marked `Aioros="Server"`, so the installed client still carries it. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
+| `AIOROS051` | A client installer's publish that holds a library only the references marked `Aioros="Server"` bring, or a type compiled from a server file |
 | `AIOROS052` | A server function whose interface is declared in server code, or which takes or returns a server-only type or an entity a server `DbContext` maps. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
 | `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`, once one is |
 

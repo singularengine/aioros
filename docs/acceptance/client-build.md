@@ -2,13 +2,13 @@
 
 An installer published for the Client role (`aioros build --installer --server=...`, which sets `AiorosInstalled` and `AiorosServer`, so `AiorosClientBuild`) runs on every user's machine against a remote server, and .NET assemblies decompile readily. The client build compiles the same project without its server part, marked by files and references, never by code stripped inside a file:
 
-- **Server files:** `*.Loader.cs` but client loaders (`*.Client.Loader.cs`), `*.Server.cs` and everything under the project's top-level `Server/` folder.
+- **Server files:** `*.Loader.cs` but client loaders (`*.Client.Loader.cs`), `*.Server.cs` and everything under the project's top-level `Server/` folder, C# or not (content, data, resources), whatever their case.
 - **Server references:** a `ProjectReference` or `PackageReference` with `Aioros="Server"`.
 - **The server entry point:** the generated `AiorosApplication` declares `static partial void Server(WebApplicationBuilder builder)` and `static partial void Server(WebApplication app)`, which the app implements in a server file, so that without the file C# removes the calls.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-26 criteria. Each has an identifier and exactly one test.
+30 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -104,7 +104,7 @@ Client code is every file of the app but its server files, and it compiles in th
   - Each use is a warning, `AIOROS049`, at its line: `'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).`, once per line and server file or reference, and `Catalog.Load` likewise.
   - Using `Catalog` itself, declared in client code, is not reported.
   - With `<AiorosClient>true</AiorosClient>`, they are errors.
-- **When** the same code is in `Server/`, a `*.Server.cs` or a `*.Loader.cs` file
+- **When** the same code is in `Server/`, a `*.Server.cs` or a `*.Loader.cs` file, in any case (`server/`, `*.server.cs`)
 - **Then** nothing is reported.
 
 ### CLIENT-12: Client code that uses a server reference's types is reported
@@ -154,6 +154,34 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Given** the app of CLIENT-01, taking Aioros from its packed packages, with the build step that keeps the server references' packages out of the publish (`AiorosServerPackages`) taken away, as a packaging gap would
 - **When** it is published as a client installer
 - **Then** the publish fails with `AIOROS051` naming `Microsoft.Data.Sqlite.Core`, which only `ClientSplit.Backend` brings, and `Dapper`, referenced with `Aioros="Server"`.
+
+### CLIENT-27: A client installer carries no file of the Server folder
+
+- **Given** the app of CLIENT-01 with `Server/service-account.json` holding a private key, `Server/data/seed.json`, and `Server/Strings.resx` with its Spanish satellite `Server/Strings.es.resx`
+- **When** it is published as a client installer
+- **Then** the publish folder holds neither JSON file nor a satellite assembly, the app's assembly embeds no resource of the `Server/` folder, no published file holds any of their strings, and the leak check passes.
+- **When** it is published as an installer with its server in process
+- **Then** both files, the resource and its satellite are published, as before.
+
+### CLIENT-28: A client installer carrying a server file fails
+
+- **Given** the app of CLIENT-27 with build steps that add `Server/data/seed.json` to the client installer's publish under its own path and `Server/service-account.json` as `credentials/service-account.json`, after the client build left them out
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming `Server/data/seed.json`, a file of the `Server/` folder in the publish folder, and `credentials/service-account.json` with its source `Server/service-account.json`, and with `AIOROS047` saying `credentials/service-account.json` holds a value that looks like a private key at `private_key`, without the value.
+
+### CLIENT-29: A client installer carrying a resource of the Server folder fails
+
+- **Given** the app of CLIENT-27 with a build step that embeds `Server/Strings.resx` and `Server/Strings.es.resx` again after the client build left them out
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming the resource `ClientSplit.Server.Strings.resources` and its server file in `ClientSplit.dll`, and `ClientSplit.Server.Strings.es.resources` in the satellite `es/ClientSplit.resources.dll`; a resource whose name starts with the root namespace and `.Server.` fails likewise when its item is unknown.
+
+### CLIENT-30: The server-file conventions ignore case
+
+- **Given** the app of CLIENT-27 with `server/Lower.cs`, `Models/Pricing.server.cs` and `Pages/Extra.loader.cs`, each returning a marker, and its client loader renamed `Pages/machine/Page.CLIENT.loader.cs`
+- **When** it is published as a client installer
+- **Then** the app's assembly holds none of the three markers and keeps the client loader `ClientSplit.Pages.MachineLoader` with its strings; published with its server in process, it holds all three.
+- **When** a build step adds `server/Lower.cs` back to the client compilation
+- **Then** the publish fails with `AIOROS051` naming `ClientSplit.Lower.LowerProbe` and its server file `server/Lower.cs`: the build, the analyzer and the leak check classify files the same way, since a file system that ignores case (Windows, macOS) shows nothing wrong with `server/`.
 
 ## Contracts
 

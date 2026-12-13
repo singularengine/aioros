@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 
 namespace Aioros.Cli.Tests.Installer;
 
@@ -64,6 +65,21 @@ public sealed class ClientBuildTests
                 """{ "Cloud": { "Id": "AKIAIOSFODNN7EXAMPLE" } }""",
                 """{ "Chat": { "Hook": "xoxb-0123456789-abcdefghij" } }""",
                 """{ "Maps": { "Id": "AIzaSyA0123456789abcdefghijklmnopqrstuv" } }""",
+                """{ "Stripe": { "Key": "x" } }""",
+                """{ "Stripe:Key": "x" }""",
+                """{ "Pass\u0077ord": "x" }""",
+                """{ "Db": { "Conn": "Server=db;Pass\u0077ord=x" } }""",
+                """{ "Jwt": { "SigningKey": "c2lnbmluZy1rZXktMDEyMzQ1Njc4OQ==" } }""",
+                """{ "Smtp": { "Credentials": "user:x" } }""",
+                """{ "Db": { "Pwd": "x" } }""",
+                """{ "Auth": { "PrivateKey": "x" } }""",
+                """{ "Auth": { "ClientSecret": "x" } }""",
+                """{ "Shop": { "Pay": "sk_test_0123456789abcdefABCDEF" } }""",
+                """{ "Shop": { "Pay": "rk_test_0123456789abcdefABCDEF" } }""",
+                """{ "Shop": { "Hook": "whsec_0123456789abcdefABCDEF012345" } }""",
+                """{ "Shop": { "Pem": "-----BEGIN\u0020PRIVATE KEY-----" } }""",
+                """{ "Shop": { "Session": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U" } }""",
+                """{ "Shop": [ { "Login": { "Password": "x" } } ] }""",
             ];
             var outcomes = new List<(int Code, string Output)>();
             foreach (var (settings, index) in refused.Select((settings, index) => (settings, index)))
@@ -71,10 +87,12 @@ public sealed class ClientBuildTests
                 outcomes.Add(await CheckAsync(project, Path.Combine(work.FullName, "refused" + index), ("appsettings.Client.json", settings)));
             }
 
+            var pem = await CheckAsync(project, Path.Combine(work.FullName, "pem"), (Path.Combine("keys", "signing.pem"), "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEE\n-----END EC PRIVATE KEY-----\n"));
+            var yaml = await CheckAsync(project, Path.Combine(work.FullName, "yaml"), (Path.Combine("config", "app.yaml"), "feed:\n  url: https://example.com\n  token: ghp_0123456789abcdefghijABCDEFGHIJ012345\n"));
             var stale = await CheckAsync(project, Path.Combine(work.FullName, "stale"), ("appsettings.json", "{}"), ("appsettings.Client.json", "{}"));
             var secrets = await CheckAsync(project, Path.Combine(work.FullName, "secrets"), ("secrets.json", "{}"));
             var symbols = await CheckAsync(project, Path.Combine(work.FullName, "symbols"), (Path.Combine("runtimes", "Shop.pdb"), "pdb"));
-            var clean = await CheckAsync(project, Path.Combine(work.FullName, "clean"), ("appsettings.Client.json", """{ "Shop": { "Banner": "Welcome", "Theme": "dark" } }"""), ("Shop.deps.json", """{ "ConnectionStrings": 1 }"""));
+            var clean = await CheckAsync(project, Path.Combine(work.FullName, "clean"), ("appsettings.Client.json", """{ "Shop": { "Banner": "Welcome", "Theme": "dark" }, "Hotkeys": { "Search": "Ctrl+K" }, "Turkey": { "Keyboard": "tr" } }"""), ("Shop.deps.json", """{ "ConnectionStrings": 1, "Password=": "Password=x" }"""), ("Shop.dll", "dll"), ("Shop.xml", "<doc>Password=example AKIAIOSFODNN7EXAMPLE</doc>"));
             var empty = await CheckAsync(project, Path.Combine(work.FullName, "empty"));
 
             Assert.All(outcomes, outcome => Assert.True(outcome.Code != 0, outcome.Output));
@@ -82,7 +100,20 @@ public sealed class ClientBuildTests
             Assert.Contains("appsettings.Client.json(1,", outcomes[0].Output, StringComparison.Ordinal);
             Assert.Contains("'ConnectionStrings'", outcomes[0].Output, StringComparison.Ordinal);
             Assert.Contains("appsettings.Client.json(3,", outcomes[1].Output, StringComparison.Ordinal);
-            Assert.Contains("'StripeApiKey'", outcomes[1].Output, StringComparison.Ordinal);
+            Assert.Contains("'Payments:StripeApiKey'", outcomes[1].Output, StringComparison.Ordinal);
+            Assert.Contains("'Stripe:Key'", outcomes[13].Output, StringComparison.Ordinal);
+            Assert.Contains("'Stripe:Key'", outcomes[14].Output, StringComparison.Ordinal);
+            Assert.Contains("'Password'", outcomes[15].Output, StringComparison.Ordinal);
+            Assert.Contains("a connection string's password at 'Db:Conn'", outcomes[16].Output, StringComparison.Ordinal);
+            Assert.Contains("'Jwt:SigningKey'", outcomes[17].Output, StringComparison.Ordinal);
+            Assert.Contains("'Smtp:Credentials'", outcomes[18].Output, StringComparison.Ordinal);
+            Assert.Contains("a Stripe key at 'Shop:Pay'", outcomes[22].Output, StringComparison.Ordinal);
+            Assert.Contains("a private key at 'Shop:Pem'", outcomes[25].Output, StringComparison.Ordinal);
+            Assert.Contains("'Shop:Login:Password'", outcomes[27].Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("sk_test_0123456789abcdefABCDEF", outcomes[22].Output, StringComparison.Ordinal);
+            Assert.True(pem.Code != 0 && pem.Output.Contains("signing.pem(1,1): error AIOROS047: 'keys/signing.pem' holds a value that looks like a private key", StringComparison.Ordinal), pem.Output);
+            Assert.True(yaml.Code != 0 && yaml.Output.Contains("app.yaml(3,10): error AIOROS047: 'config/app.yaml' holds a value that looks like a GitHub token", StringComparison.Ordinal), yaml.Output);
+            Assert.DoesNotContain("ghp_0123456789abcdefghijABCDEFGHIJ012345", yaml.Output, StringComparison.Ordinal);
             Assert.Contains("server function", outcomes[1].Output, StringComparison.Ordinal);
             Assert.DoesNotContain("hunter2", outcomes[6].Output, StringComparison.Ordinal);
             Assert.DoesNotContain("sk_live_0123456789abcdefABCDEF", outcomes[9].Output, StringComparison.Ordinal);
@@ -91,6 +122,29 @@ public sealed class ClientBuildTests
             Assert.True(symbols.Code != 0 && symbols.Output.Contains("Shop.pdb : error AIOROS047", StringComparison.Ordinal), symbols.Output);
             Assert.True(clean.Code == 0, clean.Output);
             Assert.True(empty.Code == 0, empty.Output);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "INSTALL-25")]
+    public async Task AClientInstallerIsNotPublishedAsASingleFileAsync()
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-single-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName);
+
+            var single = await DotnetAsync(["msbuild", project, "-t:AiorosClientPublish", "-restore:false", "-nologo", Installed, Server, "-p:PublishSingleFile=true"]);
+            var separate = await DotnetAsync(["msbuild", project, "-t:AiorosClientPublish", "-restore:false", "-nologo", Installed, Server]);
+
+            Assert.True(single.Code != 0, single.Output);
+            Assert.Contains("error AIOROS051: A client installer is not published as a single file: its leak check reads every published assembly", single.Output, StringComparison.Ordinal);
+            Assert.Contains("without PublishSingleFile", single.Output, StringComparison.Ordinal);
+            Assert.True(separate.Code == 0, separate.Output);
         }
         finally
         {
@@ -130,7 +184,10 @@ public sealed class ClientBuildTests
     }
 
     private static Task<(int Code, string Output)> PublishAsync(string project, string output, params string[] properties) =>
-        DotnetAsync(["publish", project, "-c", "Release", "-o", output, "-nologo", .. properties]);
+        DotnetAsync(["publish", project, "-c", "Release", "-o", output, "-nologo", Tasks, .. properties]);
+
+    private static string Tasks =>
+        "-p:AiorosBuildTasks=" + Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros.BuildTasks", "bin", typeof(ClientBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration, "netstandard2.0", "Aioros.BuildTasks.dll");
 
     private static async Task<(int Code, string Output)> CheckAsync(string project, string publish, params (string Name, string Text)[] files)
     {
@@ -142,7 +199,7 @@ public sealed class ClientBuildTests
             await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
         }
 
-        return await DotnetAsync(["msbuild", project, "-t:AiorosClientCheck", "-restore:false", "-nologo", Installed, Server, "-p:PublishDir=" + publish + Path.DirectorySeparatorChar]);
+        return await DotnetAsync(["msbuild", project, "-t:AiorosClientCheck", "-restore:false", "-nologo", Installed, Server, Tasks, "-p:PublishDir=" + publish + Path.DirectorySeparatorChar]);
     }
 
     private static async Task<(int Code, string Output)> DotnetAsync(string[] arguments)

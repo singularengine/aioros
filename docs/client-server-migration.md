@@ -12,8 +12,9 @@ From this release, an installed client (`aioros build --installer --server=https
 | Change | Where | Effect |
 | --- | --- | --- |
 | The client build leaves out `*.Loader.cs` (except `*.Client.Loader.cs`), `*.Server.cs`, the `Server/` folder and the references marked `Aioros="Server"` | Client installer | Breaks: a client file that names a type declared there no longer compiles |
+| Every file under `Server/` stays out of the client, not only C#: content such as JSON, embedded `.resx` resources and their satellites; and the names match in any case (`server/`, `*.server.cs`, `*.loader.cs`) | Client installer | Breaks: a client that read such a file or resource no longer finds it; move what the client needs out of `Server/` |
 | The client installer ships only `appsettings.Client.json`, and keeps its `.pdb` files in `.aioros/installer/symbols` | Client installer | Breaks: settings the client read from `appsettings.json` are gone until you copy them to `appsettings.Client.json` |
-| The publish fails on a server settings file, a `.pdb` or a secret in `appsettings.Client.json` (`AIOROS047`), and on server code that reached the installer (`AIOROS051`) | Client installer | Breaks the publish until it is fixed |
+| The publish fails on a server settings file, a `.pdb`, a secret named in `appsettings.Client.json` or a secret-looking value in any published text file (`AIOROS047`), and on server code, a `Server/` file or resource that reached the installer, or a single-file publish (`AIOROS051`) | Client installer | Breaks the publish until it is fixed |
 | The host registers each server function's HTTP client in the installed client, and `ServerFunctionGroup.InProcess` is null there | Client installer | Breaks only an app that registered the clients itself: remove those registrations |
 | A client build refuses to start in process or as the website | Client build | Breaks running it without a server: set `Aioros:Server` in `Development` |
 | A loader beside a page the web also renders named `Page.Client.Loader.cs` (`AIOROS054`), or two loaders on a desktop-only page (`AIOROS055`) | Every build | Errors, for files that did not exist before this release |
@@ -76,7 +77,7 @@ The step most apps hit first. A record a server function returns, or a page bind
 
 ### 6. Write the client's settings
 
-Create `appsettings.Client.json` with the settings the installed client needs, and nothing else: every user can read it. A connection string, or a key named like `Secret`, `Password`, `ApiKey` or `Token`, fails the publish with `AIOROS047`; keep it on the server and reach it through a server function.
+Create `appsettings.Client.json` with the settings the installed client needs, and nothing else: every user can read it. A connection string, or a key named like `Secret`, `Password`, `Credentials`, `ApiKey`, `SigningKey`, `Key` or `Token` at any depth, fails the publish with `AIOROS047`, and so does a value that looks like a private key, a provider's key or a token in any text file the client ships; keep it on the server and reach it through a server function.
 
 ### 7. Check file paths
 

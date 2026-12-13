@@ -74,10 +74,23 @@
 
   <Target Name="AiorosServerSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" Condition="'$(AiorosClientBuild)' == 'true'">
     <ItemGroup>
-      <_AiorosServerSource Include="@(Compile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Compile.Identity)', '^(Server[\\/].*\.cs|.*\.Server\.cs|(?!.*\.Client\.Loader\.cs$).*\.Loader\.cs)$'))" />
+      <_AiorosServerSource Include="@(Compile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Compile.Identity)', '(?i)^(Server[\\/].*\.cs|.*\.Server\.cs|(?!.*\.Client\.Loader\.cs$).*\.Loader\.cs)$'))" />
       <Compile Remove="@(_AiorosServerSource)" />
       <AdditionalFiles Include="@(_AiorosServerSource)" AiorosServerSource="true" />
       <_AiorosServerSource Remove="@(_AiorosServerSource)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="AiorosServerFiles" BeforeTargets="AssignTargetPaths;PrepareResourceNames" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <_AiorosServerItem Include="@(Content);@(None);@(EmbeddedResource);@(AdditionalFiles);@(AvaloniaResource);@(AvaloniaXaml)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(FullPath)')), '(?i)^Server[\\/]'))" />
+      <Content Remove="@(_AiorosServerItem)" />
+      <None Remove="@(_AiorosServerItem)" />
+      <EmbeddedResource Remove="@(_AiorosServerItem)" />
+      <AdditionalFiles Remove="@(_AiorosServerItem)" />
+      <AvaloniaResource Remove="@(_AiorosServerItem)" />
+      <AvaloniaXaml Remove="@(_AiorosServerItem)" />
+      <_AiorosServerItem Remove="@(_AiorosServerItem)" />
     </ItemGroup>
   </Target>
 
@@ -197,9 +210,14 @@ Libraries = Projects
   <Target Name="AiorosClientFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(AiorosClientBuild)' == 'true'">
     <ItemGroup>
       <_AiorosServerFile Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)(^|[\\/])(appsettings[^\\/]*\.json|secrets\.json)$')) and '%(ResolvedFileToPublish.RelativePath)' != 'appsettings.Client.json'" />
+      <_AiorosServerFile Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)^Server[\\/]')) or $([System.Text.RegularExpressions.Regex]::IsMatch($([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(ResolvedFileToPublish.FullPath)')), '(?i)^Server[\\/]'))" />
       <ResolvedFileToPublish Remove="@(_AiorosServerFile)" />
       <_AiorosServerFile Remove="@(_AiorosServerFile)" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="AiorosClientPublish" BeforeTargets="PrepareForPublish" Condition="'$(AiorosClientBuild)' == 'true'">
+    <Error Code="AIOROS051" Condition="'$(PublishSingleFile)' == 'true'" Text="A client installer is not published as a single file: its leak check reads every published assembly, which a single-file bundle hides. Publish it without PublishSingleFile, as aioros build --installer does." />
   </Target>
 
   <Target Name="AiorosClientSymbols" AfterTargets="Publish" Condition="'$(AiorosClientBuild)' == 'true'">
@@ -214,69 +232,22 @@ Libraries = Projects
     <Message Importance="high" Text="Symbols kept out of the client installer: $(AiorosSymbolsDir)" Condition="'@(_AiorosSymbol)' != ''" />
   </Target>
 
-  <UsingTask TaskName="AiorosClientSecrets" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
-    <ParameterGroup>
-      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
-    </ParameterGroup>
-    <Task>
-      <Using Namespace="System.Text.RegularExpressions" />
-      <Code Type="Fragment" Language="cs"><![CDATA[
-var timeout = TimeSpan.FromSeconds(5);
-var key = new Regex("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:", RegexOptions.CultureInvariant, timeout);
-var named = new Regex("connectionstring|secret|password|api[-_]?key|token", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, timeout);
-var values = new[]
-{
-    ("a connection string's password", new Regex("(?i)\\b(password|pwd)\\s*=", RegexOptions.CultureInvariant, timeout)),
-    ("a private key", new Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----", RegexOptions.CultureInvariant, timeout)),
-    ("a GitHub token", new Regex("\\b(gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{20,})", RegexOptions.CultureInvariant, timeout)),
-    ("a Stripe live key", new Regex("\\b[rs]k_live_[0-9A-Za-z]{10,}", RegexOptions.CultureInvariant, timeout)),
-    ("a Slack token", new Regex("\\bxox[abposr]-[0-9A-Za-z-]{10,}", RegexOptions.CultureInvariant, timeout)),
-    ("an AWS access key", new Regex("\\b(AKIA|ASIA)[0-9A-Z]{16}\\b", RegexOptions.CultureInvariant, timeout)),
-    ("a Google API key", new Regex("\\bAIza[0-9A-Za-z_-]{35}", RegexOptions.CultureInvariant, timeout)),
-};
-const string remedy = "everything in the client installer reaches every user of the installed app, so keep it on the server (its appsettings.json, user secrets or environment) and reach it through a server function";
-foreach (var file in Files)
-{
-    var path = file.GetMetadata("FullPath");
-    var text = File.ReadAllText(path);
-    Func<int, int> line = index => text.Substring(0, index).Split('\n').Length;
-    Func<int, int> column = index => index - text.LastIndexOf('\n', Math.Max(index - 1, 0));
-    foreach (Match match in key.Matches(text))
-    {
-        if (named.IsMatch(match.Groups[1].Value))
-        {
-            Log.LogError(null, "AIOROS047", null, path, line(match.Index), column(match.Index), 0, 0, "'{0}' names '{1}', which looks like a secret or a connection string; {2}.", Path.GetFileName(path), match.Groups[1].Value, remedy);
-        }
-    }
-
-    foreach (var (kind, pattern) in values)
-    {
-        var found = pattern.Match(text);
-        if (found.Success)
-        {
-            Log.LogError(null, "AIOROS047", null, path, line(found.Index), column(found.Index), 0, 0, "'{0}' holds a value that looks like {1}; {2}.", Path.GetFileName(path), kind, remedy);
-        }
-    }
-}
-]]></Code>
-    </Task>
-  </UsingTask>
-
-  <Target Name="AiorosClientCheck" AfterTargets="AiorosClientSymbols" Condition="'$(AiorosClientBuild)' == 'true'">
-    <ItemGroup>
-      <_AiorosServerOutput Include="$(PublishDir)**/appsettings*.json;$(PublishDir)**/secrets.json;$(PublishDir)**/*.pdb" Exclude="$(PublishDir)appsettings.Client.json" />
-      <_AiorosClientSettings Include="$(PublishDir)appsettings.Client.json" Condition="Exists('$(PublishDir)appsettings.Client.json')" />
-    </ItemGroup>
-    <Error Code="AIOROS047" File="%(_AiorosServerOutput.FullPath)" Condition="'@(_AiorosServerOutput)' != ''"
-           Text="'%(_AiorosServerOutput.Filename)%(_AiorosServerOutput.Extension)' is in the client installer's output, which every user of the installed app can read: a client ships only appsettings.Client.json, and its symbols go beside the publish folder. Delete it from the publish folder (an earlier publish may have left it) and keep server settings on the server." />
-    <AiorosClientSecrets Files="@(_AiorosClientSettings)" Condition="'@(_AiorosClientSettings)' != ''" />
-  </Target>
-
   <PropertyGroup>
     <AiorosBuildTasks Condition="'$(AiorosBuildTasks)' == '' and Exists('$(MSBuildThisFileDirectory)Aioros.BuildTasks.dll')">$(MSBuildThisFileDirectory)Aioros.BuildTasks.dll</AiorosBuildTasks>
     <AiorosBuildTasks Condition="'$(AiorosBuildTasks)' == ''">$(MSBuildThisFileDirectory)../../Aioros.BuildTasks/bin/$(Configuration)/netstandard2.0/Aioros.BuildTasks.dll</AiorosBuildTasks>
   </PropertyGroup>
   <UsingTask TaskName="Aioros.BuildTasks.ClientLeaks.ClientLeakCheck" AssemblyFile="$(AiorosBuildTasks)" TaskFactory="TaskHostFactory" />
+  <UsingTask TaskName="Aioros.BuildTasks.ClientSecrets.ClientSecretCheck" AssemblyFile="$(AiorosBuildTasks)" TaskFactory="TaskHostFactory" />
+
+  <Target Name="AiorosClientCheck" AfterTargets="AiorosClientSymbols" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <_AiorosServerOutput Include="$(PublishDir)**/appsettings*.json;$(PublishDir)**/secrets.json;$(PublishDir)**/*.pdb" Exclude="$(PublishDir)appsettings.Client.json" />
+    </ItemGroup>
+    <Error Code="AIOROS047" File="%(_AiorosServerOutput.FullPath)" Condition="'@(_AiorosServerOutput)' != ''" ContinueOnError="ErrorAndContinue"
+           Text="'%(_AiorosServerOutput.Filename)%(_AiorosServerOutput.Extension)' is in the client installer's output, which every user of the installed app can read: a client ships only appsettings.Client.json, and its symbols go beside the publish folder. Delete it from the publish folder (an earlier publish may have left it) and keep server settings on the server." />
+    <Error Code="AIOROS047" Condition="!Exists('$(AiorosBuildTasks)')" Text="The client installer's secret check cannot run: its task, $(AiorosBuildTasks), is missing. Build Aioros.BuildTasks, or restore the Aioros package." />
+    <ClientSecretCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" ContinueOnError="ErrorAndContinue" />
+  </Target>
 
   <Target Name="AiorosClientLeaks" AfterTargets="Publish" DependsOnTargets="AiorosClientCheck" Condition="'$(AiorosClientBuild)' == 'true'">
     <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)" ProjectAssetsFile="$(ProjectAssetsFile)" ProjectLanguage="$(Language)" TargetFramework="$(TargetFramework)" ContinueOnError="true" Condition="Exists('$(ProjectAssetsFile)')">
@@ -290,7 +261,7 @@ foreach (var file in Files)
     </ItemGroup>
     <Error Code="AIOROS051" Condition="!Exists('$(AiorosBuildTasks)')" Text="The client installer's leak check cannot run: its task, $(AiorosBuildTasks), is missing. Build Aioros.BuildTasks, or restore the Aioros package." />
     <ClientLeakCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" AppAssembly="$([System.IO.Path]::GetFullPath('$(PublishDir)$(TargetFileName)', '$(MSBuildProjectDirectory)'))" Symbols="@(_DebugSymbolsIntermediatePath->'%(FullPath)')"
-                     ProjectDirectory="$(MSBuildProjectDirectory)" Compiled="@(Compile)" Boundary="@(_AiorosLeakLine)" />
+                     ProjectDirectory="$(MSBuildProjectDirectory)" Compiled="@(Compile)" Boundary="@(_AiorosLeakLine)" Published="@(ResolvedFileToPublish)" Resources="@(EmbeddedResource)" RootNamespace="$(RootNamespace)" />
     <ItemGroup>
       <_AiorosLeakLine Remove="@(_AiorosLeakLine)" />
       <_AiorosPackageDependency Remove="@(_AiorosPackageDependency)" />

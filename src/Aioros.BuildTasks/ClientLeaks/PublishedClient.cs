@@ -12,15 +12,16 @@ namespace Aioros.BuildTasks.ClientLeaks;
 
 /// <summary>
 /// What of the server reached a published client: a library only the server references bring, listed in its
-/// <c>*.deps.json</c> or published as an assembly, and a type compiled from a server file into the app's assembly, read
-/// from its portable PDB's sequence points with System.Reflection.Metadata, or a server file among those it compiled.
+/// <c>*.deps.json</c> or published as an assembly; a type compiled from a server file into the app's assembly, read
+/// from its portable PDB's sequence points with System.Reflection.Metadata, or a server file among those it compiled; a
+/// file of the <c>Server/</c> folder in the publish folder; and a resource built from one in any published assembly.
 /// </summary>
 internal static class PublishedClient
 {
     private static readonly Regex Library = new("\"(?<name>[^\"/]+)/[^\"]+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"(project|package|reference)\"", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     /// <summary>The leaks found, one message each, in a stable order.</summary>
-    public static IReadOnlyList<string> Leaks(string publish, string app, string? symbols, IReadOnlyCollection<string> compiled, string project, ServerClosure closure)
+    public static IReadOnlyList<string> Leaks(string publish, string app, string? symbols, IReadOnlyCollection<string> compiled, string project, ServerClosure closure, ServerItems items)
     {
         var found = new SortedDictionary<string, SortedSet<string>>(StringComparer.OrdinalIgnoreCase);
         void Add(string library, string evidence)
@@ -61,6 +62,8 @@ internal static class PublishedClient
         var leaks = closure.Leaks.ToDictionary(leak => leak.Server, leak => leak.Path, StringComparer.OrdinalIgnoreCase);
         var messages = found.Select(pair => Message(pair.Key, string.Join(", ", pair.Value), closure.Libraries[pair.Key], leaks.TryGetValue(pair.Key, out var path) ? path : null)).ToList();
         messages.AddRange(ServerTypes(app, symbols, compiled, project));
+        messages.AddRange(ServerContent(publish, project, items));
+        messages.AddRange(ServerResources(publish, project, items));
         return messages;
     }
 
@@ -126,6 +129,56 @@ internal static class PublishedClient
             .Concat(compiled.Select(file => Relative(file, project)).Where(file => ServerFiles.Contains(file, string.Empty) && !files.Contains(file)).OrderBy(file => file, StringComparer.Ordinal)
                 .Select(file => $"The server file {file} was compiled into the client installer's {assembly}; a client build leaves server files out, so remove what adds it back to the compilation, or move what the client needs into client code."))
             .ToList();
+    }
+
+    private static IEnumerable<string> ServerContent(string publish, string project, ServerItems items)
+    {
+        var published = Directory.GetFiles(publish, "*", SearchOption.AllDirectories).Select(file => Relative(file, publish)).Where(ServerFiles.InFolder).OrderBy(file => file, StringComparer.Ordinal).ToList();
+        var shown = new HashSet<string>(published, StringComparer.OrdinalIgnoreCase);
+        return published.Select(file => $"The server file {file} is in the client installer; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/.")
+            .Concat(items.Published.Select(item => (Source: Relative(item.Source, project), item.Target)).Where(item => ServerFiles.InFolder(item.Source) && !shown.Contains(item.Target)).OrderBy(item => item.Target, StringComparer.Ordinal)
+                .Select(item => $"'{item.Target}' in the client installer is the server file {item.Source}; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/."));
+    }
+
+    private static IEnumerable<string> ServerResources(string publish, string project, ServerItems items)
+    {
+        var sources = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (source, names) in items.Resources.Select(item => (Source: Relative(item.Source, project), item.Names)).Where(item => ServerFiles.InFolder(item.Source)))
+        {
+            foreach (var name in names)
+            {
+                sources[name] = source;
+            }
+        }
+
+        var prefix = items.RootNamespace.Length > 0 ? items.RootNamespace + ".Server." : null;
+        foreach (var file in Directory.GetFiles(publish, "*.dll", SearchOption.AllDirectories).OrderBy(file => file, StringComparer.Ordinal))
+        {
+            foreach (var resource in Resources(file))
+            {
+                if (sources.TryGetValue(resource, out var source))
+                {
+                    yield return $"'{resource}', a resource built from the server file {source}, is in the client installer's {Relative(file, publish)}; a client build leaves everything under the Server/ folder out, so remove what embeds it, or move what the client needs out of Server/.";
+                }
+                else if (prefix is not null && resource.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return $"'{resource}', a resource of the Server/ folder, is in the client installer's {Relative(file, publish)}; a client build leaves everything under the Server/ folder out, so remove what embeds it, or move what the client needs out of Server/.";
+                }
+            }
+        }
+    }
+
+    private static List<string> Resources(string file)
+    {
+        using var stream = File.OpenRead(file);
+        using var image = new PEReader(stream);
+        if (!image.HasMetadata)
+        {
+            return [];
+        }
+
+        var reader = image.GetMetadataReader();
+        return [.. reader.ManifestResources.Select(handle => reader.GetString(reader.GetManifestResource(handle).Name))];
     }
 
     private static IEnumerable<DocumentHandle> Documents(MetadataReader metadata, MetadataReader pdb, TypeDefinitionHandle type) =>

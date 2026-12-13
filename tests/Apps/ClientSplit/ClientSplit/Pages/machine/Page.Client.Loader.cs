@@ -1,7 +1,7 @@
 using Aioros.Pages;
 using ClientSplit.Models;
 
-namespace ClientSplit.Pages.Machine;
+namespace ClientSplit.Pages;
 
 /// <summary>The machine page's loader, which reads the user's machine in the installed app.</summary>
 public sealed class MachineLoader

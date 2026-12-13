@@ -48,7 +48,7 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
         Assert.True(published.Outputs.All(output => output.Code == 0), string.Join("\n", published.Outputs.Select(output => output.Output)));
         var client = Assembly(published.Client);
 
-        Assert.Contains("ClientSplit.Pages.Machine.MachineLoader", client.Types);
+        Assert.Contains("ClientSplit.Pages.MachineLoader", client.Types);
         Assert.Contains(client.Strings, text => text.Contains("CLIENT_LOADER_LOCAL_222", StringComparison.Ordinal));
         Assert.DoesNotContain("ClientSplit.Pages.HomeLoader", client.Types);
     }

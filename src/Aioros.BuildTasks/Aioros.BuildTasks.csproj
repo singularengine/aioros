@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Utilities.Core" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="System.Reflection.Metadata" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Text.Json" PrivateAssets="all" ExcludeAssets="runtime" />
     <Compile Include="..\Aioros.Generators\ClientBuild\ServerClosure.cs" Link="Linked\ServerClosure.cs" />
     <Compile Include="..\Aioros.Generators\ClientBuild\ServerFiles.cs" Link="Linked\ServerFiles.cs" />
   </ItemGroup>

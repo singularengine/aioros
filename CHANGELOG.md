@@ -16,6 +16,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - In a folder with several apps and no `--project`, `aioros mcp` no longer starts a hub or serves tools that answer `not-running`: when no hub answers, its only tool is `app_ambiguous`, answering `app-ambiguous` with the candidate projects and how to choose one, and it writes the same to standard error (MCP-61).
 - A `mock:<scenario>` source that a slot it names cannot take, because the slot has no contract mock and no loader that reads data, or its shown text binds a type the running build has no mock for, is refused with `400` and `{ "code": "no-mock", "source", "scenario", "slots", "dataType"? }` (`DesignSources.NoMock`, `DesignOutcome.Slots` and `DataType`), and the native renderer refuses it with `no-mock`, where both silently rendered the real model before (CONTRACT-22, CONTRACT-24).
 
+### Fixed
+
+- A soft navigation or a post answer that replaced the whole page while a flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar) was open removed the dialog's `open` attribute without closing it, which hid it but left it in the top layer and the page inert, with no `close` event and a stale `aria-expanded` on its trigger. The morph now keeps a sheet's `open`, so leaving the page closes it and a post answer leaves it open (SSR-509, SSR-510, #215).
+
 ### Security
 
 - `aioros mcp` refuses an agent's request whose id is still in flight with an invalid request error (`-32600`), never relaying it: an agent that reused one id for two calls could have the person allow the first and the bridge send the second. A hub should bind a grant to the permission request it answered and its route, never to the capability alone (MCP-57).

@@ -281,6 +281,60 @@ public sealed class FlagScriptTests
         Assert.False(await page.EvaluateAsync<bool>("() => document.querySelector('dialog').open"));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-509")]
+    public async Task AFlagsSheetLeavesTheTopLayerWhenAnAnswerReplacesTheWholePageAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <style>@media (max-width:599.98px){dialog.sh600{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent}dialog.sh600:not([open]){display:none}dialog.sh600::backdrop{background:transparent}}</style>
+            <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-aioros-breakpoint="600"><input type="checkbox" hidden name="f0" checked>
+              <dialog data-aioros-sheet class="sh600"><nav><a id="link" href="/flags?f=a">Other</a></nav></dialog>
+              <button type="button" id="t" data-aioros-flips="IsOpen" aria-expanded="true">T</button>
+            </div>
+            """, 390);
+        var page = stage.Page;
+        await page.EvaluateAsync("() => { window.closes = 0; document.querySelector('dialog').addEventListener('close', () => window.closes++); }");
+        const string Left = "() => { const s = document.querySelector('dialog'), t = document.getElementById('t'), r = t.getBoundingClientRect(); return [s.open, s.matches(':modal'), document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === t].join() }";
+
+        await page.ClickAsync("#t");
+        var opened = await page.EvaluateAsync<string>(Left);
+        await page.ClickAsync("#link");
+        await page.WaitForFunctionAsync("() => location.search === '?f=a'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var left = await page.EvaluateAsync<string>(Left);
+
+        Assert.Equal("true,true,false", opened);
+        Assert.Equal("false,false,true", left);
+        await page.WaitForFunctionAsync("() => window.closes === 1 && document.getElementById('t').getAttribute('aria-expanded') === 'false'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        await page.ClickAsync("#t");
+        Assert.True(await page.EvaluateAsync<bool>("() => document.querySelector('dialog').matches(':modal') && window.closes === 1"));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-510")]
+    public async Task AFlagsSheetStaysOpenWhenAPostAnswersItsPageAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <style>@media (max-width:599.98px){dialog.sh600{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent}dialog.sh600:not([open]){display:none}}</style>
+            <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-aioros-breakpoint="600"><input type="checkbox" hidden name="f0" checked>
+              <dialog data-aioros-sheet class="sh600"><nav><button id="post">Post</button></nav></dialog>
+              <button type="button" id="t" data-aioros-flips="IsOpen" aria-expanded="true">T</button>
+            </div>
+            """, 390);
+        var page = stage.Page;
+        await page.EvaluateAsync("() => { window.closes = 0; document.querySelector('dialog').addEventListener('close', () => window.closes++); }");
+        const string Sheet = "() => { const s = document.querySelector('dialog'); return [s.open, s.matches(':modal'), window.closes, document.getElementById('t').getAttribute('aria-expanded')].join() }";
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#post");
+        await page.WaitForFunctionAsync("() => document.getElementById('step').dataset.n === '1'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var answered = await page.EvaluateAsync<string>(Sheet);
+
+        Assert.Equal("true,true,0,true", answered);
+        await page.Keyboard.PressAsync("Escape");
+        await page.WaitForFunctionAsync("() => window.closes === 1", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("false,false,1,false", await page.EvaluateAsync<string>(Sheet));
+    }
+
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, Steps steps) : IAsyncDisposable
     {
         public IPage Page => page;

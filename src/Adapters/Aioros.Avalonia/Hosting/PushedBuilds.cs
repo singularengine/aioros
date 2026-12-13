@@ -13,9 +13,6 @@ namespace Aioros.Avalonia.Hosting;
 /// </summary>
 internal sealed class PushedBuilds
 {
-    [SuppressMessage("Security", "S3011", Justification = "Development only: Avalonia's runtime loader keeps the assembly it emits pushed texts into in a private field, and offers no build of a text it compiled.")]
-    private static readonly FieldInfo? Emitted = Type.GetType("Avalonia.Markup.Xaml.XamlIl.AvaloniaXamlIlRuntimeCompiler, Avalonia.Markup.Xaml.Loader")?.GetField("_sreAsm", BindingFlags.NonPublic | BindingFlags.Static);
-
     private ImmutableDictionary<string, (string Xaml, Func<object> Build)> _builds = ImmutableDictionary<string, (string Xaml, Func<object> Build)>.Empty.WithComparers(StringComparer.Ordinal);
 
     /// <summary>How many texts were compiled, each load of a text not kept.</summary>
@@ -47,7 +44,7 @@ internal sealed class PushedBuilds
     }
 
     private static HashSet<Type> Builders() =>
-        Emitted?.GetValue(null) is Assembly assembly ? Types(assembly).Where(static type => type.Name.StartsWith("Builder_", StringComparison.Ordinal)).ToHashSet() : [];
+        RuntimeCompiler.Module is { } assembly ? Types(assembly).Where(static type => type.Name.StartsWith("Builder_", StringComparison.Ordinal)).ToHashSet() : [];
 
     /// <summary>The types an emitted assembly holds, those a failed compile left unfinished left out.</summary>
     private static IEnumerable<Type> Types(Assembly assembly)
@@ -71,6 +68,7 @@ internal sealed class PushedBuilds
         }
 
         var root = target.ParameterType;
+        var module = builder.Assembly;
         if (root.GetField("!XamlIlPopulateOverride", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic) is { } populated)
         {
             return () =>
@@ -79,7 +77,7 @@ internal sealed class PushedBuilds
                 populated.SetValue(null, (Action<object>)(instance => populate.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [services, instance], null)));
                 try
                 {
-                    return Activator.CreateInstance(root)!;
+                    return RuntimeCompiler.Keep(Activator.CreateInstance(root)!, module);
                 }
                 finally
                 {
@@ -89,7 +87,7 @@ internal sealed class PushedBuilds
         }
 
         return builder.GetMethod("__AvaloniaXamlIlBuild") is { } build
-            ? () => build.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [XamlIlRuntimeHelpers.CreateRootServiceProviderV3(null)], null)!
+            ? () => RuntimeCompiler.Keep(build.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [XamlIlRuntimeHelpers.CreateRootServiceProviderV3(null)], null)!, module)
             : null;
     }
 }

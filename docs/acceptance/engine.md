@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-236 criteria. Each has an identifier and exactly one test.
+237 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -2000,6 +2000,15 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **And** the loader is replaced after every 32 compiles, so a design host's memory stays bounded however many texts it is pushed (issue #175).
 
 *Precedent: .NET's collectible assemblies (`AssemblyBuilderAccess.RunAndCollect`, which the loader already uses), freed once nothing references the assembly or its types; HotAvalonia and Visual Studio's XAML Hot Reload restart the compiler's state rather than keep every edit's types.*
+
+### ENGINE-522: A template built before the loader is replaced still builds
+
+- **Given** a pushed page whose `ItemsControl` has a `DataTemplate`, loaded and still held (as a page the engine keeps between design answers, and updates in place on the next push)
+- **When** 32 more texts are compiled, so the run-time loader is replaced, and the garbage collector has run
+- **Then** the module that compiled the page stays alive while the page does, and its template still builds its item
+- **And** a held template never calls the freed code of a replaced loader, which ended the design host with `SIGSEGV` after about 33 pushes of a page with a template.
+
+*Precedent: Avalonia's loader builds a template's content through a function pointer (`XamlIlRuntimeHelpers.PointerDeferredContent`, a `delegate*`), and .NET keeps a collectible assembly alive only through managed references (its `Assembly`, its types, their instances, delegates), never through a function pointer; a `ConditionalWeakTable` ties the module's lifetime to the root every such template holds, as .NET ties a value's lifetime to its key.*
 
 ### ENGINE-450: A reloaded page resolves the types of the app's referenced assemblies
 

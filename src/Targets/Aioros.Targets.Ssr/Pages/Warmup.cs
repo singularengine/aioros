@@ -238,7 +238,7 @@ public static class Warmup
         var answer = PageLoader.Answer(services, loaded);
         if (!answer.Renders)
         {
-            return (default, default, new WarmupOutcome(page.Route, [], answer.RedirectTo is { } location ? "its model redirects to " + location : "its model is not found") { Skipped = true });
+            return (default, default, new WarmupOutcome(page.Route, [], answer.RedirectTo is { } location ? "its model redirects to " + location : "its model is not found") { Skipped = true, At = new SourcePosition(page.Source, 1, 1) });
         }
 
         foreach (var theme in (string[])[ThemeSwitch.Light, ThemeSwitch.Dark])

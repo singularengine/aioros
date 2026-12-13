@@ -189,6 +189,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | Diagnostic | What it reports |
 | --- | --- |
 | `AIOROS010` | A page that cannot become a render plan, with the reason and the XAML element |
+| `AIOROS045` | A page the precompilation could not compile because its model redirected or was not found at build time: its first request compiles it, and the engine renders every request of it if its plan cannot be kept. A warning, or an error with `<AiorosPlanFallback>error</AiorosPlanFallback>` in the project |
 | `AIOROS012` | A page view model registered as a singleton, which would be shared between users |
 | `AIOROS013` | Static mutable state in a view model |
 | `AIOROS014` | A process-wide messenger or service locator |

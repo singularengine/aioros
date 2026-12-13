@@ -6,6 +6,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- The precompilation follows each page it skipped, because its model redirected or was not found at build time, with `warning AIOROS045` led by the page's XAML file: its first request compiles it, and the engine renders every request of it if its plan cannot be kept. `<AiorosPlanFallback>error</AiorosPlanFallback>` in the project makes it an error that stops the build (PRODUCTION-43, #219).
+- At run time, the first compile that cannot keep a page's plan logs a warning (`PlanUnkept`, category `Aioros.Pages.PlanMisses`) with the place in the XAML, the route and the reason, once per page (SSR-513, #219).
+- A plan rejected because it does not reproduce Avalonia's render names the element where they part, so `AIOROS010` and the log lead with its line and column (ENGINE-524, #219).
+
 - A design build lists the mock of every view contract, bound by a page or not, in `AiorosApp.Contracts`, and a design request's `mock:<scenario>` source reads a page's contract from the text it shows now (`IDesignFeed.ShownText`, a tool's draft included), so a drafted page bound to a contract its file does not yet bind renders on that contract's mock without a rebuild (CONTRACT-20, CONTRACT-21).
 - The engine's capture (`/_aioros/capture`) takes the design source a page request takes: `X-Aioros-Design`'s `source`, or `source` in the query, with the same refusals; it still needs the development token (CONTRACT-23).
 - A desktop app names its window class: `builder.DesktopWindowClass("shop")`, or the setting `Aioros:WindowClass`, sets the window's X11 `WM_CLASS` and Wayland `app_id`, so a tiling window manager's rules (Hyprland, sway, i3) match the app; unset, it is the app's assembly name, as before. `Aioros.Platform` adds `AppBuilder.UseWindowClass(string)` for any Avalonia app (DESKTOP-111, PLATFORM-04).
@@ -13,6 +17,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
+- `PlanCache.Unplan` returns whether the page was not remembered as unplanned yet (SSR-513).
 - In a folder with several apps and no `--project`, `aioros mcp` no longer starts a hub or serves tools that answer `not-running`: when no hub answers, its only tool is `app_ambiguous`, answering `app-ambiguous` with the candidate projects and how to choose one, and it writes the same to standard error (MCP-61).
 - A `mock:<scenario>` source that a slot it names cannot take, because the slot has no contract mock and no loader that reads data, or its shown text binds a type the running build has no mock for, is refused with `400` and `{ "code": "no-mock", "source", "scenario", "slots", "dataType"? }` (`DesignSources.NoMock`, `DesignOutcome.Slots` and `DataType`), and the native renderer refuses it with `no-mock`, where both silently rendered the real model before (CONTRACT-22, CONTRACT-24).
 

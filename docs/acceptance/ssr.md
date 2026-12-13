@@ -2677,3 +2677,11 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the pointing sends one fetch marked `X-Aioros-Prefetch: 1`, answered `204`, and the click sends an unmarked navigation fetch whose answer is shown in place (the document is not reloaded and the address is the linked page's), instead of the script taking the empty prefetch for the answer and reloading the document.
 
 *Precedent: SSR-511; Next.js's router falls back to a fetch on navigation when a prefetch holds no page.*
+
+### SSR-513: A page that cannot keep its plan is a warning in the log, once
+
+- **Given** a page not precompiled whose compile cannot keep its plan, with the place in the XAML that kept it known, and a page whose plan is kept
+- **When** each is requested three times
+- **Then** the first request of the first page logs one warning (`PlanUnkept`, category `Aioros.Pages.PlanMisses`) with its place, its route and the reason (`Pages/lab/Page.axaml(12,6): /lab cannot keep a plan, so the engine renders every request of it: …`), and the later requests log no other; the second page logs none.
+
+*Precedent: Next.js names a page that opts out of static rendering and why (`Dynamic server usage` with its cause); the warm-up's own `WarmupPageUnplanned` warning, which a page compiled on its first request never met; found in [#219](https://github.com/singularengine/aioros/issues/219).*

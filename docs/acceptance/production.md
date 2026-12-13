@@ -96,6 +96,17 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 *Precedent: Next.js static export fails on a dynamic route without `generateStaticParams`.*
 
+### PRODUCTION-43: A page the precompilation could not compile is a warning, or an error when the project says so
+
+- **Given** the outcomes of precompiling an app's pages, one of them skipped because its model redirects at build time (a page behind a sign-in, `/account` redirecting to `/login`) and one because its model is not found, and the project's `AiorosPlanFallback` unset, then set to `error`
+- **When** the report is written
+- **Then**
+  - Each skipped page keeps its `skipped` line and is followed by a `warning AIOROS045` line led by its XAML file as MSBuild and the IDEs read a diagnostic (`Pages/account/Page.axaml(1,1): warning AIOROS045: /account: not precompiled: its model redirects to /login; …`), saying that its first request compiles it and that the engine renders every request of it if its plan cannot be kept; the report does not fail, and its header says how many pages it warns of.
+  - With `AiorosPlanFallback` set to `error`, the same lines are `error AIOROS045` and the report fails, so the build stops; any other value is refused as an `error AIOROS045` naming the values it takes (`warning`, `error`).
+  - The build passes the property to the app as the runtime option `Aioros.PlanFallback`, which the precompilation reads.
+
+*Precedent: Next.js's build output marks each route it could not prerender (`ƒ (Dynamic) server-rendered on demand`) without failing, and fails a route set to `dynamic = 'error'`; Roslyn and MSBuild let a project raise a warning's severity (`dotnet_diagnostic.<id>.severity`, `WarningsAsErrors`); found in [#219](https://github.com/singularengine/aioros/issues/219), where a page skipped at build time went to the engine on every request with nothing in the build's output but its `skipped` line.*
+
 ### PRODUCTION-14: Pages must render the same bytes with generated accessors and runtime delegates
 
 - **Given** the precompiled pages of an app and the models each was loaded with

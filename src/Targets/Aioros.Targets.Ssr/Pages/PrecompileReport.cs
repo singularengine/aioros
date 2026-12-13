@@ -11,23 +11,36 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
 {
     public const string Code = "AIOROS010";
 
+    /// <summary>A page the precompilation could not compile, its model redirecting or not found at build time, which compiles on its first request instead.</summary>
+    public const string FallbackCode = "AIOROS045";
+
+    /// <summary>The runtime option the build writes from the project's <c>AiorosPlanFallback</c>: <c>warning</c>, the default, or <c>error</c>.</summary>
+    public const string FallbackOption = "Aioros.PlanFallback";
+
     private const string Advice = "Every page must compile to a plan: change what the reason names, and list a sample URL for a route with parameters in an IPrecompileSource (like Next.js generateStaticParams).";
 
     private ImmutableArray<string> Planned { get; init; } = [];
 
     private int Total { get; init; }
 
+    private int Warned { get; init; }
+
     private string Body { get; init; } = string.Empty;
 
     public bool Failed => !Errors.IsEmpty;
 
-    public static PrecompileReport Of(IReadOnlyList<WarmupOutcome> outcomes, IEnumerable<PlansFileSkip> skipped)
+    public static PrecompileReport Of(IReadOnlyList<WarmupOutcome> outcomes, IEnumerable<PlansFileSkip> skipped, string? fallback = null)
     {
         ArgumentNullException.ThrowIfNull(outcomes);
         var unsaved = skipped.ToLookup(skip => skip.Route, StringComparer.Ordinal);
         var lines = new List<string>();
         var errors = ImmutableArray.CreateBuilder<string>();
         var planned = ImmutableArray.CreateBuilder<string>();
+        var (severity, refused) = Severity(fallback);
+        errors.AddRange(refused);
+        lines.AddRange(refused.Select(static error => "  " + error));
+        var warned = outcomes.Count(static outcome => outcome.Skipped);
+        errors.AddRange(severity == "error" ? outcomes.Where(static outcome => outcome.Skipped).Select(outcome => Unprecompiled(outcome, severity)) : []);
         foreach (var outcome in outcomes)
         {
             var reason = outcome switch
@@ -40,7 +53,7 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
             };
             if (outcome.Skipped)
             {
-                lines.Add($"  skipped      {outcome.Route}  ({outcome.Reason})");
+                lines.AddRange([$"  skipped      {outcome.Route}  ({outcome.Reason})", "  " + Unprecompiled(outcome, severity)]);
             }
             else if (reason is null)
             {
@@ -58,7 +71,7 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
 
         var cultures = outcomes.SelectMany(static outcome => outcome.Entries.IsDefault ? [] : outcome.Entries).Select(static entry => entry.Culture).Where(static culture => culture.Length > 0).Distinct(StringComparer.Ordinal).ToList();
         var body = (cultures.Count == 0 ? string.Empty : "Cultures: " + string.Join(", ", cultures) + "\n") + string.Join('\n', lines) + "\n" + (errors.Count == 0 ? string.Empty : Advice + "\n");
-        return new PrecompileReport(Header(planned.Count, outcomes.Count) + body, errors.ToImmutable()) { Planned = planned.ToImmutable(), Total = outcomes.Count, Body = body };
+        return new PrecompileReport(Header(planned.Count, outcomes.Count, warned) + body, errors.ToImmutable()) { Planned = planned.ToImmutable(), Total = outcomes.Count, Warned = warned, Body = body };
     }
 
     /// <summary>The fields of a verified page whose posts the engine answers, since the plan answered them otherwise (<see cref="PlanParity"/>), or nothing.</summary>
@@ -98,7 +111,7 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
         var same = checks.Count - differences.Length;
         var planned = Planned.Count(route => differing.All(check => !string.Equals(check.Route, route, StringComparison.Ordinal)));
         var runtime = coverage.Runtime.IsEmpty ? string.Empty : "; read at run time: " + string.Join(", ", coverage.Runtime);
-        var text = Header(planned, Total) + Body
+        var text = Header(planned, Total, Warned) + Body
             + $"Identical output: {same} of {checks.Count} pages and themes render the same bytes with generated accessors and with runtime delegates\n"
             + string.Concat(differences.Select(error => "  " + error + "\n"))
             + $"Fresh models: {checks.Count - misses.Length} of {checks.Count} pages and themes render from their saved plan for models loaded anew\n"
@@ -114,7 +127,19 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
         return this with { Text = Text + check.Text, Errors = Errors.AddRange(check.Errors) };
     }
 
-    private static string Header(int planned, int total) => $"Precompiled {planned} of {total} pages\n";
+    private static string Unprecompiled(WarmupOutcome outcome, string severity) =>
+        $"{outcome.Located}{severity} {FallbackCode}: {outcome.Route}: not precompiled: {outcome.Reason}; its first request compiles it, and the engine renders every request of it if its plan cannot be kept";
+
+    /// <summary>The severity of a page that is not precompiled (<see cref="FallbackCode"/>), and the error refusing a value it does not take.</summary>
+    private static (string Severity, ImmutableArray<string> Refused) Severity(string? fallback) => fallback switch
+    {
+        null or "warning" => ("warning", []),
+        "error" => ("error", []),
+        _ => ("error", [$"error {FallbackCode}: AiorosPlanFallback is '{fallback}', but it takes warning or error"]),
+    };
+
+    private static string Header(int planned, int total, int warned) =>
+        $"Precompiled {planned} of {total} pages" + (warned == 0 ? string.Empty : $", {warned} with warning {FallbackCode}") + "\n";
 
     /// <summary>The innermost exception's type and message, past the wrappers that say nothing of their own.</summary>
     private static string Describe(Exception error)

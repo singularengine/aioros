@@ -88,6 +88,18 @@ public static class PlanMisses
     private static readonly Action<ILogger, string, string, string, string, Exception?> Left =
         LoggerMessage.Define<string, string, string, string>(LogLevel.Debug, new EventId(2, "LeftThePlan"), "{Route} is answered by the engine ({Answer}, {Reason}): {Detail}");
 
+    private static readonly Action<ILogger, string, string, string?, Exception?> Unkeeping =
+        LoggerMessage.Define<string, string, string?>(LogLevel.Warning, new EventId(3, "PlanUnkept"), "{At}{Route} cannot keep a plan, so the engine renders every request of it: {Reason}");
+
+    /// <summary>Logs, once per page, that its compile could not keep a plan, led by the place in the XAML that kept it when it is known.</summary>
+    internal static void Unkept(HttpContext http, PageDefinition page, CompiledPage compiled)
+    {
+        if (http.RequestServices.GetService<ILoggerFactory>() is { } logs)
+        {
+            Unkeeping(logs.CreateLogger("Aioros.Pages.PlanMisses"), compiled.FailureAt is { } at ? at + ": " : string.Empty, page.Route, compiled.Failure, null);
+        }
+    }
+
     internal static IServiceCollection Add(IServiceCollection services, SsrOptions options)
     {
         services.AddMetrics();

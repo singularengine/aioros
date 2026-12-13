@@ -1196,6 +1196,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: the class's own documentation (only the look of each control is kept from the other value's trace); found in [#219](https://github.com/singularengine/aioros/issues/219), where the miss sent every request of the page to the engine.*
 
+### ENGINE-524: A plan that does not reproduce Avalonia's render names the element where they part
+
+- **Given** a page in the app's XAML whose render reads a value that changes on every read (a model property counting its reads) in a `TextBlock` after a static one
+- **When** the page is compiled
+- **Then** the plan is rejected with `the compiled plan does not reproduce the Avalonia render: the body differs at byte …`, and its failure's place is that `TextBlock`'s line and column in the page's XAML, the element whose output holds the first differing byte, found from the marks of a design render (`data-aioros-src`, ENGINE-306), so the build and the log lead with it.
+
+*Precedent: ENGINE-306, which places the other plan failures; Astro's dev toolbar maps an element back to its source (`data-astro-source-loc`); found in [#219](https://github.com/singularengine/aioros/issues/219), where the rejection named no element.*
+
 ## Overlay theme
 
 ### ENGINE-230: Item template buttons in a flyout run their command

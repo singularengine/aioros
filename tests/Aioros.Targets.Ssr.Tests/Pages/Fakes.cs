@@ -37,6 +37,9 @@ internal sealed class FakeEngine : IPageEngine
 
     public string? Failure { get; set; }
 
+    /// <summary>The place in the XAML a compile's failure names, when it fails.</summary>
+    public SourcePosition? FailureAt { get; set; }
+
     public RenderPlan? Plan { get; set; }
 
     public Func<PageDefinition, RenderPlan>? PlanFor { get; set; }
@@ -100,7 +103,7 @@ internal sealed class FakeEngine : IPageEngine
         Renders.Add((theme, models));
         Cultures.Add(Culture());
         var plan = PlanFor?.Invoke(page) ?? Plan;
-        var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads };
+        var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads, FailureAt = Reusable ? null : FailureAt };
         return Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled;
     }
 

@@ -101,3 +101,11 @@ public sealed class Topics(params Topic[] topics)
 {
     public ImmutableArray<Topic> Items { get; } = [.. topics];
 }
+
+/// <summary>A model whose <see cref="Tick"/> counts its reads, so two renders of it never agree.</summary>
+public sealed class Ticking
+{
+    private int _reads;
+
+    public string Tick => (++_reads).ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

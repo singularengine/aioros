@@ -20,6 +20,9 @@
   <ItemGroup Condition="'$(AiorosInstalled)' == 'true'">
     <RuntimeHostConfigurationOption Include="Aioros.Installed" Value="true" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AiorosPlanFallback)' != ''">
+    <RuntimeHostConfigurationOption Include="Aioros.PlanFallback" Value="$(AiorosPlanFallback)" />
+  </ItemGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <CompilerVisibleProperty Include="AiorosEmbedSources" />

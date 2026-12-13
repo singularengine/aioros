@@ -91,6 +91,30 @@ public sealed class PlanMissTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-513")]
+    public async Task APageThatCannotKeepItsPlanIsAWarningInTheLogOnceAsync()
+    {
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var unkept = new Site { Engine = { Reusable = false, Failure = "the plan's style sheet lacks \".k1{}\"", FailureAt = new SourcePosition("Pages/lab/Page.axaml", 12, 6) } };
+        var kept = new Site();
+        foreach (var site in (Site[])[unkept, kept])
+        {
+            for (var round = 0; round < 3; round++)
+            {
+                var http = Site.Http();
+                http.RequestServices = services;
+                await site.Handler.GetAsync(http, Site.Page(() => new Model()));
+            }
+        }
+
+        var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Equal("Pages/lab/Page.axaml(12,6): /inbox cannot keep a plan, so the engine renders every request of it: the plan's style sheet lacks \".k1{}\"", warning.Message);
+        Assert.Equal(3, unkept.Engine.Renders.Count);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-480")]
     public async Task EveryRequestTheEngineAnswersRecordsWhyItLeftThePlanAsync()
     {

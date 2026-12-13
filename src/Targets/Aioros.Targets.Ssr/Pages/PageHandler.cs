@@ -329,7 +329,13 @@ public sealed class PageHandler
                 PlanMisses.Record(http, page, "page", _cache.Unplanned(page.Route, theme, out var failure) ? PlanMisses.NoPlan : PlanMisses.NotPrecompiled, failure);
             }
 
-            return await EntryAsync(page, models, theme, http.RequestAborted);
+            var (entry, unkept) = await CompiledEntryAsync(page, models, theme, http.RequestAborted);
+            if (unkept)
+            {
+                PlanMisses.Unkept(http, page, entry.Page);
+            }
+
+            return entry;
         }
 
         PlanMisses.Record(http, page, "page", PlanMisses.Reloaded);
@@ -339,16 +345,20 @@ public sealed class PageHandler
         return answered;
     }
 
-    public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+    public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
+        (await CompiledEntryAsync(page, models, theme, cancellationToken)).Entry;
+
+    /// <summary>The page's entry, and whether this compile is the one that found it cannot keep a plan.</summary>
+    private async ValueTask<(CachedPage Entry, bool Unkept)> CompiledEntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
         if (_cache.TryGet(page.Route, theme, out var cached))
         {
-            return cached;
+            return (cached, false);
         }
 
         if (_cache.Unplanned(page.Route, theme, out var failure))
         {
-            return _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources);
+            return (_cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources), false);
         }
 
         var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);
@@ -356,13 +366,10 @@ public sealed class PageHandler
         if (compiled.Reusable)
         {
             _cache.Store(page.Route, theme, entry);
-        }
-        else
-        {
-            _cache.Unplan(page.Route, theme, compiled.Failure);
+            return (entry, false);
         }
 
-        return entry;
+        return (entry, _cache.Unplan(page.Route, theme, compiled.Failure));
     }
 
     public const string PlanHeader = "X-Aioros-Plan";

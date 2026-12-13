@@ -14,11 +14,11 @@ The generators read the left-out files as an analysis-only compilation, so the c
 
 ### CLIENT-01: A client installer carries no server code
 
-- **Given** an app with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/`, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
+- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/`, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
 - **When** it is published as a client installer
 - **Then**
   - The app's assembly defines no type declared in a server file and holds no string written only in one, and references neither the backend nor the server package.
-  - The publish folder holds neither the backend's assembly, nor the server package's, nor `Microsoft.Data.Sqlite`.
+  - The publish folder holds neither the backend's assembly, nor the server package's, nor any package the backend brings with it, transitive ones included (`Microsoft.Data.Sqlite`, `SQLitePCLRaw`, the native `e_sqlite3` of every runtime), and its `deps.json` names none of them: marking the reference is enough, though NuGet restores those packages, since a package's build files never take part in a restore.
   - The app's assembly keeps the generated client of the function and the page's loader stub.
 - **When** it is published as an installer without a server (the app with its server in process)
 - **Then** all of them are published, as before.

@@ -177,7 +177,22 @@ static partial class AiorosApplication
 }
 ```
 
-The host calls `Server(builder)` at the end of `CreateBuilder` and `Server(app)` in `MapAioros`, on the website and in the desktop app that runs its server in process, never in the installed client.
+The host calls `Server(builder)` at the end of `CreateBuilder` and `Server(app)` in `MapAioros`, on the website and in the desktop app that runs its server in process, never in the installed client. A partial method that may be left out must return `void`, so `Server(app)` cannot be awaited: asynchronous startup work, such as migrating or seeding a database, goes in a hosted service registered in `Server(builder)`, whose `StartAsync` the host awaits before the server takes requests:
+
+```csharp
+builder.Services.AddHostedService<SeedOnStart>();
+
+sealed class SeedOnStart(IServiceScopeFactory scopes) : IHostedService
+{
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<Seeder>().SeedAsync(cancellationToken);
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+```
 
 On the web it is called in process. In an installed desktop app, the same interface is implemented by a generated HTTP client, so the view models do not change.
 
@@ -211,6 +226,13 @@ The installed client is also compiled without your server code, so the installer
 ```xml
 <ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
 <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Aioros="Server" />
+```
+
+Mark the backend project and let it bring its own packages: everything a server-marked project or package brings, its transitive packages included (Entity Framework, a database driver and its native libraries), stays out of the client, unless client code references the same package itself. A type the client needs cannot live in a server-marked project, though: when the client build fails because a page or a model names a backend type, move the data records and the function interfaces into client code, or into a contracts project that both the app and the backend reference without the mark.
+
+```xml
+<ProjectReference Include="../Shop.Contracts/Shop.Contracts.csproj" />
+<ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
 ```
 
 The generators still read those files, so the client gets each loader's stub and each function's client with the same contracts as the server's; it reads its data from the server's `/_data` and calls its functions over `/_sf`, and registers their clients itself. Everything else is client code and must compile without them: a loader's data record and a function's interface live beside the model, and `Program.cs` holds only what every host runs. A registration of the server written in client code (`AddServerFunction`, `builder.Server(...)`) is warned about (`AIOROS048`); with `<AiorosClient>true</AiorosClient>` in the project, which says the app ships a client installer, it is an error. A client build refuses to start without its server: in `Development`, set `Aioros:Server`.

@@ -16,8 +16,10 @@
     <AdditionalFiles Include="**/*.scenarios.json" Exclude="$(BaseOutputPath)**;$(BaseIntermediateOutputPath)**" />
   </ItemGroup>
   <ItemGroup Condition="'$(AiorosClientBuild)' == 'true'">
-    <ProjectReference Remove="@(ProjectReference->WithMetadataValue('Aioros', 'Server'))" />
-    <PackageReference Remove="@(PackageReference->WithMetadataValue('Aioros', 'Server'))" />
+    <_AiorosServerProject Include="@(ProjectReference->WithMetadataValue('Aioros', 'Server'))" />
+    <_AiorosServerPackage Include="@(PackageReference->WithMetadataValue('Aioros', 'Server'))" />
+    <ProjectReference Remove="@(_AiorosServerProject)" />
+    <PackageReference Remove="@(_AiorosServerPackage)" />
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(AiorosEngineInNativeAot)' != 'true'">
     <RuntimeHostConfigurationOption Include="Aioros.Avalonia.IsSupported" Value="false" Trim="true" />
@@ -124,6 +126,43 @@
       <AdditionalFiles Remove="$(_AiorosBannedList)" />
       <AdditionalFiles Include="$(_AiorosBannedListFiltered)" />
       <FileWrites Include="$(_AiorosBannedListFiltered)" />
+    </ItemGroup>
+  </Target>
+
+  <UsingTask TaskName="AiorosServerLibraries" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <AssetsFile ParameterType="System.String" Required="true" />
+      <ProjectDirectory ParameterType="System.String" Required="true" />
+      <Projects ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Libraries ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var library = new Regex("\"([^\"/]+)/[^\"]*\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"project\"\\s*,\\s*\"path\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+var text = File.Exists(AssetsFile) ? File.ReadAllText(AssetsFile) : string.Empty;
+var restored = library.Matches(text).Cast<Match>().Select(match => (Name: match.Groups[1].Value, Path: Path.GetFullPath(Path.Combine(ProjectDirectory, match.Groups[2].Value.Replace('/', Path.DirectorySeparatorChar))))).ToList();
+Libraries = Projects
+    .Select(project => restored.FirstOrDefault(entry => string.Equals(entry.Path, project.GetMetadata("FullPath"), StringComparison.OrdinalIgnoreCase)).Name ?? project.GetMetadata("Filename"))
+    .Select(name => (Microsoft.Build.Framework.ITaskItem)new Microsoft.Build.Utilities.TaskItem(name))
+    .ToArray();
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AiorosServerPackages" BeforeTargets="_ComputePackageReferencePublish" Condition="'$(AiorosClientBuild)' == 'true'">
+    <AiorosServerLibraries AssetsFile="$(ProjectAssetsFile)" ProjectDirectory="$(MSBuildProjectDirectory)" Projects="@(_AiorosServerProject)" Condition="'@(_AiorosServerProject)' != ''">
+      <Output TaskParameter="Libraries" ItemName="_AiorosServerLibrary" />
+    </AiorosServerLibraries>
+    <ItemGroup>
+      <_AiorosServerLibrary Include="@(_AiorosServerPackage->'%(Identity)')" />
+      <PackageReference Include="@(_AiorosServerLibrary)" Publish="false" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="AiorosServerRuntimeTargets" AfterTargets="ResolvePackageAssets" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.CopyToPublishDirectory)' == 'false'" />
     </ItemGroup>
   </Target>
 

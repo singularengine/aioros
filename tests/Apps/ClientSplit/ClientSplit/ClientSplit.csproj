@@ -5,8 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="../ClientSplit.Backend/ClientSplit.Backend.csproj" Aioros="Server" />
     <PackageReference Include="Dapper" Aioros="Server" />
-    <ProjectReference Include="$(AiorosRoot)src/Aioros/Aioros.csproj" />
-    <ProjectReference Include="$(AiorosRoot)src/Aioros.Generators/Aioros.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Aioros" />
   </ItemGroup>
-  <Import Project="$(AiorosRoot)src/Aioros/build/Aioros.targets" />
 </Project>

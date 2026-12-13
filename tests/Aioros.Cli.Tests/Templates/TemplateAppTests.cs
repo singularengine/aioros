@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Aioros.Cli.Tests.Packaging;
 
 namespace Aioros.Cli.Tests.Templates;
 
+[Collection(PackedFramework.Collection)]
 public sealed partial class TemplateAppTests(TemplateFeed feed) : IClassFixture<TemplateFeed>
 {
     [Fact]

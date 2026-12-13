@@ -42,8 +42,10 @@ public static class AgentsFile
         - Server code lives in server files, which the installed client is built without: loaders in `Page.Loader.cs`,
           server function implementations and their services in `*.Server.cs` or the `Server/` folder, and their
           registrations in `AiorosApplication.Server(builder)` in `Program.Server.cs`, never in `Program.cs` (warning
-          `AIOROS048`). A loader's data record and a function's interface stay in client code, beside the model. Mark a
-          backend project or package `Aioros="Server"` in the project file.
+          `AIOROS048`). A loader's data record and a function's interface stay in client code, beside the model, or in a
+          contracts project referenced without a mark. Mark a backend project or package `Aioros="Server"` in the project
+          file: the packages it brings stay out of the client with it. `Server(app)` cannot be awaited, so asynchronous
+          startup work (a migration, a seed) goes in a hosted service registered in `Server(builder)`.
         - The installed client's settings live in `appsettings.Client.json`, the only settings file it ships: every user
           can read it, so never put a secret, a connection string or a key there (error `AIOROS047`).
         - Before inventing a pattern, ask `search_docs`.

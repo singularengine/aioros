@@ -3,12 +3,16 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Text.RegularExpressions;
+using Aioros.Cli.Tests.Packaging;
 
 namespace Aioros.Cli.Tests.Installer;
 
+[Collection(PackedFramework.Collection)]
 public sealed partial class ClientSplitTests(ClientSplitTests.Published published) : IClassFixture<ClientSplitTests.Published>
 {
     private static readonly string[] ServerAssemblies = ["ClientSplit.Backend", "Dapper", "Microsoft.Data.Sqlite", "SQLitePCLRaw.core"];
+
+    private static readonly string[] ServerPackages = ["ClientSplit.Backend/", "Dapper/", "Microsoft.Data.Sqlite", "SQLitePCLRaw.", "\"SQLite/"];
 
     private static readonly string[] ServerTypes = ["ClientSplit.Server.Orders", "ClientSplit.Pages.HomeLoader"];
 
@@ -16,17 +20,19 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
 
     [Fact]
     [Trait("AC", "CLIENT-01")]
-    public void AClientInstallerCarriesNoServerCode()
+    public async Task AClientInstallerCarriesNoServerCodeAsync()
     {
+        Assert.True(published.Outputs.All(output => output.Code == 0), string.Join("\n", published.Outputs.Select(output => output.Output)));
         var client = Assembly(published.Client);
         var inProcess = Assembly(published.InProcess);
 
-        Assert.True(published.Outputs.All(output => output.Code == 0), string.Join("\n", published.Outputs.Select(output => output.Output)));
         Assert.Empty(client.Types.Intersect(ServerTypes, StringComparer.Ordinal));
         Assert.DoesNotContain(client.Strings, text => ServerStrings.Any(secret => text.Contains(secret, StringComparison.Ordinal)));
         Assert.Empty(client.References.Intersect(ServerAssemblies, StringComparer.Ordinal));
         Assert.DoesNotContain("Server", client.ApplicationMethods);
-        Assert.DoesNotContain(Files(published.Client), file => ServerAssemblies.Any(name => file == name + ".dll") || file.StartsWith("libe_sqlite3", StringComparison.Ordinal));
+        Assert.DoesNotContain(Files(published.Client), file => ServerAssemblies.Any(name => file == name + ".dll") || file.Contains("e_sqlite3", StringComparison.Ordinal));
+        var dependencies = await File.ReadAllTextAsync(Path.Combine(published.Client, "ClientSplit.deps.json"), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(ServerPackages, package => dependencies.Contains(package, StringComparison.Ordinal));
         Assert.Contains("ClientSplit.Models.OrdersClient", client.Types);
         Assert.Contains("Aioros.Generated.AiorosPages", client.Types);
         Assert.All(ServerTypes, type => Assert.Contains(type, inProcess.Types));
@@ -140,8 +146,11 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
     [GeneratedRegex(@"Request finished HTTP/1\.1 (GET|POST) http://[^/]+(?<path>/_(data|sf)/\S*) - 200")]
     private static partial Regex Answered();
 
-    /// <summary>The fixture app published as the website, as an installer with its server in process, and as a client installer.</summary>
-    public sealed class Published : IAsyncLifetime
+    /// <summary>
+    /// The fixture app, taking Aioros from its packed packages as a NuGet consumer does, published as the website, as an
+    /// installer with its server in process, and as a client installer.
+    /// </summary>
+    public sealed class Published(PackedFramework framework) : IAsyncLifetime
     {
         private readonly DirectoryInfo _work = Directory.CreateTempSubdirectory("aioros-client-split-");
 
@@ -150,6 +159,8 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
         public string InProcess => Path.Combine(_work.FullName, "in-process");
 
         public string Client => Path.Combine(_work.FullName, "installer", "publish");
+
+        private string Cache => Path.Combine(_work.FullName, "packages");
 
         public List<(int Code, string Output)> Outputs { get; } = [];
 
@@ -167,11 +178,13 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
 
         public async ValueTask InitializeAsync()
         {
-            var repository = Root(AppContext.BaseDirectory);
+            var repository = framework.Repository;
             var app = Path.Combine(_work.FullName, "ClientSplit");
+            Outputs.Add(framework.Packed);
             Copy(Path.Combine(repository, "tests", "Apps", "ClientSplit"), app);
+            await File.WriteAllTextAsync(Path.Combine(_work.FullName, "NuGet.config"), framework.Config(Cache));
             await File.WriteAllTextAsync(Path.Combine(_work.FullName, "Directory.Build.props"), $"""<Project><Import Project="{Path.Combine(repository, "tests", "Apps", "Directory.Build.props")}" /></Project>""");
-            await File.WriteAllTextAsync(Path.Combine(_work.FullName, "Directory.Packages.props"), $"""<Project><Import Project="{Path.Combine(repository, "Directory.Packages.props")}" /></Project>""");
+            await File.WriteAllTextAsync(Path.Combine(_work.FullName, "Directory.Packages.props"), $"""<Project><Import Project="{Path.Combine(repository, "Directory.Packages.props")}" /><ItemGroup><PackageVersion Include="Aioros" Version="{framework.Version}" /></ItemGroup></Project>""");
             var project = Path.Combine(app, "ClientSplit", "ClientSplit.csproj");
             Outputs.Add(await PublishAsync(project, Server));
             Outputs.Add(await PublishAsync(project, InProcess, "-p:AiorosInstalled=true"));
@@ -200,7 +213,7 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
             }
         }
 
-        private static async Task<(int Code, string Output)> PublishAsync(string project, string output, params string[] properties)
+        private async Task<(int Code, string Output)> PublishAsync(string project, string output, params string[] properties)
         {
             var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (var argument in (string[])["publish", project, "-c", "Release", "-o", output, "-nologo", "--disable-build-servers", .. properties])
@@ -209,14 +222,12 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
             }
 
             Clean(start);
+            start.Environment["NUGET_PACKAGES"] = Cache;
             using var process = Process.Start(start) ?? throw new InvalidOperationException("dotnet did not start.");
             var standard = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             return (process.ExitCode, await standard + await error);
         }
-
-        private static string Root(string directory) =>
-            File.Exists(Path.Combine(directory, "Aioros.slnx")) ? directory : Root(Path.GetDirectoryName(directory) ?? throw new InvalidOperationException("The repository root was not found."));
     }
 }

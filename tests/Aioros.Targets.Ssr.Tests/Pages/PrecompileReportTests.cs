@@ -52,6 +52,7 @@ public sealed class PrecompileReportTests
         Assert.Contains("  Pages/orders/[id]/Page.axaml(1,1): warning AIOROS045: /orders/{id}: not precompiled: its model is not found;", warned.Text, StringComparison.Ordinal);
         Assert.True(stopped.Failed);
         Assert.Equal(2, stopped.Errors.Length);
+        Assert.StartsWith("Precompiled 1 of 3 pages, 2 with error AIOROS045\n", stopped.Text, StringComparison.Ordinal);
         Assert.StartsWith("Pages/account/Page.axaml(1,1): error AIOROS045: /account: not precompiled", stopped.Errors[0], StringComparison.Ordinal);
         Assert.True(refused.Failed);
         Assert.Contains("error AIOROS045: AiorosPlanFallback is 'fatal', but it takes warning or error", refused.Errors);

@@ -78,18 +78,27 @@ public static partial class AiorosHost
         return configuration[WindowClassSetting] is { } configured && !string.IsNullOrWhiteSpace(configured) ? configured : app.Assembly.GetName().Name;
     }
 
-    /// <summary>Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>).</summary>
+    /// <summary>
+    /// Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>). An app published as an
+    /// installer takes its folder as its content root, where its settings files are, whatever directory it was started
+    /// from, as <c>UseWindowsService</c> and <c>UseSystemd</c> do for a service.
+    /// </summary>
     public static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
         var firstRun = AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme);
-        return Add(WebApplication.CreateBuilder(AiorosMode.Settings(args)), args, app, firstRun);
+        return CreateBuilder(args, app, AiorosMode.IsInstalled ? AppContext.BaseDirectory : null, firstRun);
     }
+
+    internal static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app, string? installedFolder, bool firstRun = false) =>
+        Add(WebApplication.CreateBuilder(new WebApplicationOptions { Args = AiorosMode.Settings(args), ContentRootPath = installedFolder }), args, app, firstRun);
 
     /// <summary>
     /// Adds Aioros to a builder the app created itself, with its own configuration sources and services, as
     /// <see cref="CreateBuilder"/> adds it to the builder it creates: <paramref name="args"/> are the app's arguments, which
-    /// say whether it runs on the desktop or precompiles (<c>--desktop</c>, <c>--precompile=</c>).
+    /// say whether it runs on the desktop or precompiles (<c>--desktop</c>, <c>--precompile=</c>). An installed app that
+    /// creates its own builder sets its content root to <see cref="AppContext.BaseDirectory"/> itself, as
+    /// <see cref="CreateBuilder(string[], AiorosApp)"/> does, to find its settings files whatever directory it starts in.
     /// </summary>
     public static WebApplicationBuilder AddAioros(WebApplicationBuilder builder, string[] args, AiorosApp app)
     {

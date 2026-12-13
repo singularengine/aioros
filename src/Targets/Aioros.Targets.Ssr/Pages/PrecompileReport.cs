@@ -25,6 +25,8 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
 
     private int Warned { get; init; }
 
+    private string WarnedAs { get; init; } = "warning";
+
     private string Body { get; init; } = string.Empty;
 
     public bool Failed => !Errors.IsEmpty;
@@ -71,7 +73,7 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
 
         var cultures = outcomes.SelectMany(static outcome => outcome.Entries.IsDefault ? [] : outcome.Entries).Select(static entry => entry.Culture).Where(static culture => culture.Length > 0).Distinct(StringComparer.Ordinal).ToList();
         var body = (cultures.Count == 0 ? string.Empty : "Cultures: " + string.Join(", ", cultures) + "\n") + string.Join('\n', lines) + "\n" + (errors.Count == 0 ? string.Empty : Advice + "\n");
-        return new PrecompileReport(Header(planned.Count, outcomes.Count, warned) + body, errors.ToImmutable()) { Planned = planned.ToImmutable(), Total = outcomes.Count, Warned = warned, Body = body };
+        return new PrecompileReport(Header(planned.Count, outcomes.Count, warned, severity) + body, errors.ToImmutable()) { Planned = planned.ToImmutable(), Total = outcomes.Count, Warned = warned, WarnedAs = severity, Body = body };
     }
 
     /// <summary>The fields of a verified page whose posts the engine answers, since the plan answered them otherwise (<see cref="PlanParity"/>), or nothing.</summary>
@@ -111,7 +113,7 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
         var same = checks.Count - differences.Length;
         var planned = Planned.Count(route => differing.All(check => !string.Equals(check.Route, route, StringComparison.Ordinal)));
         var runtime = coverage.Runtime.IsEmpty ? string.Empty : "; read at run time: " + string.Join(", ", coverage.Runtime);
-        var text = Header(planned, Total, Warned) + Body
+        var text = Header(planned, Total, Warned, WarnedAs) + Body
             + $"Identical output: {same} of {checks.Count} pages and themes render the same bytes with generated accessors and with runtime delegates\n"
             + string.Concat(differences.Select(error => "  " + error + "\n"))
             + $"Fresh models: {checks.Count - misses.Length} of {checks.Count} pages and themes render from their saved plan for models loaded anew\n"
@@ -138,8 +140,8 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
         _ => ("error", [$"error {FallbackCode}: AiorosPlanFallback is '{fallback}', but it takes warning or error"]),
     };
 
-    private static string Header(int planned, int total, int warned) =>
-        $"Precompiled {planned} of {total} pages" + (warned == 0 ? string.Empty : $", {warned} with warning {FallbackCode}") + "\n";
+    private static string Header(int planned, int total, int warned, string severity) =>
+        $"Precompiled {planned} of {total} pages" + (warned == 0 ? string.Empty : $", {warned} with {severity} {FallbackCode}") + "\n";
 
     /// <summary>The innermost exception's type and message, past the wrappers that say nothing of their own.</summary>
     private static string Describe(Exception error)

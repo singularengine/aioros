@@ -16,16 +16,41 @@ public static partial class Docs
 
     public static ImmutableArray<Control> AllControls { get; } = [.. Controls(Text("controls"))];
 
-    /// <summary>The sections holding the most of the query's words first, at most <paramref name="limit"/>.</summary>
+    /// <summary>
+    /// The sections holding the most of the query's words first, at most <paramref name="limit"/>; among those, the ones
+    /// holding the whole query, then a table row led by one of its words, then its words in their heading, then the most of its words for their length.
+    /// </summary>
     public static IEnumerable<Section> Search(string query, int limit)
     {
         var words = Words().Matches(query ?? string.Empty).Select(static match => match.Value.ToLowerInvariant()).Where(static word => word.Length > 1).Distinct().ToList();
+        var phrase = (query ?? string.Empty).Trim().ToLowerInvariant();
         return Sections
-            .Select(section => (Section: section, Score: words.Count(word => section.Lower.Contains(word, StringComparison.Ordinal))))
+            .Select(section => (
+                Section: section,
+                Score: words.Count(word => section.Lower.Contains(word, StringComparison.Ordinal)),
+                Phrase: words.Count > 1 && section.Lower.Contains(phrase, StringComparison.Ordinal),
+                Defines: words.Any(word => section.Lower.Contains("\n| `" + word + "`", StringComparison.Ordinal)),
+                Heading: words.Count(word => section.Heading.Contains(word, StringComparison.OrdinalIgnoreCase)),
+                Density: words.Sum(word => Occurrences(section.Lower, word)) / (double)section.Lower.Length))
             .Where(static scored => scored.Score > 0)
             .OrderByDescending(static scored => scored.Score)
+            .ThenByDescending(static scored => scored.Phrase)
+            .ThenByDescending(static scored => scored.Defines)
+            .ThenByDescending(static scored => scored.Heading)
+            .ThenByDescending(static scored => scored.Density)
             .Take(Math.Max(1, limit))
             .Select(static scored => scored.Section);
+    }
+
+    private static int Occurrences(string text, string word)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + word.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
     }
 
     /// <summary>The excerpt of a section around the first of the query's words it holds.</summary>

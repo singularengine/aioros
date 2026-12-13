@@ -5,7 +5,8 @@ Everything you need to use Aioros or work on it. If you are new, read the first 
 ## Start here
 
 - [Getting started](getting-started.md): from nothing to a page running on the web and on the desktop.
-- [Concepts](concepts.md): pages, routes, view models, loaders, styles and how a button press reaches your code.
+- [Concepts](concepts.md): pages, routes, view models, loaders, styles, how a button press reaches your code, and which code runs on the server.
+- [Moving an app to the client and server split](client-server-migration.md): the steps for an app that ships a client installer.
 
 ## How it works
 

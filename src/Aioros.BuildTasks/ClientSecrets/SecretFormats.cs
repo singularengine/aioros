@@ -37,7 +37,7 @@ internal static class SecretFormats
         "(?:^|;)[ \\t]*(?:server|host|data ?source|address|addr|network address|user ?id|uid|user ?name|user|database|initial catalog|port|dsn|provider)[ \\t]*=",
         Options | RegexOptions.IgnoreCase | RegexOptions.Multiline, Timeout);
 
-    private static readonly Regex Runs = new("(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/_-]{32,}", Options, Timeout);
+    private static readonly byte[] Digits = Alphabet();
 
     /// <summary>The value formats, in the order they are reported, each with the check its candidates must pass.</summary>
     public static readonly IReadOnlyList<Format> Values =
@@ -67,13 +67,70 @@ internal static class SecretFormats
     /// </summary>
     public static IEnumerable<(int Index, string Text)> Decoded(string text, int from, int limit)
     {
-        for (var match = Runs.Match(text, from); match.Success && match.Index < limit; match = match.NextMatch())
+        var start = from;
+        while (start > 0 && start < text.Length && IsDigit(text[start - 1]))
         {
-            if (Printable(text.Substring(match.Index, 32)) is not null && Printable(text.Substring(match.Index, Math.Min(match.Length, 65536))) is { } decoded)
+            start++;
+        }
+
+        var index = start;
+        while (index < limit)
+        {
+            if (!IsDigit(text[index]))
             {
-                yield return (match.Index, decoded);
+                index++;
+                continue;
+            }
+
+            var end = index;
+            while (end < text.Length && IsDigit(text[end]))
+            {
+                end++;
+            }
+
+            if (end - index >= 32 && Prefix(text, index) && Printable(text.Substring(index, Math.Min(end - index, 65536))) is { } decoded)
+            {
+                yield return (index, decoded);
+            }
+
+            index = end;
+        }
+    }
+
+    private static bool IsDigit(char character) => character < 128 && Digits[character] != 0xFF;
+
+    /// <summary>Whether the first 32 characters of a run decode to at least 90% printable bytes, read without allocating.</summary>
+    private static bool Prefix(string text, int index)
+    {
+        var refused = 0;
+        for (var quartet = 0; quartet < 8; quartet++)
+        {
+            var at = index + (quartet * 4);
+            var bits = (Digits[text[at]] << 18) | (Digits[text[at + 1]] << 12) | (Digits[text[at + 2]] << 6) | Digits[text[at + 3]];
+            refused += (Unprintable(bits >> 16) ? 1 : 0) + (Unprintable((bits >> 8) & 0xFF) ? 1 : 0) + (Unprintable(bits & 0xFF) ? 1 : 0);
+            if (refused > 2)
+            {
+                return false;
             }
         }
+
+        return true;
+    }
+
+    private static bool Unprintable(int value) => value is not (>= 32 and < 127 or '\t' or '\r' or '\n');
+
+    private static byte[] Alphabet()
+    {
+        var digits = Enumerable.Repeat((byte)0xFF, 128).ToArray();
+        const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        for (var index = 0; index < Letters.Length; index++)
+        {
+            digits[Letters[index]] = (byte)index;
+        }
+
+        digits['+'] = digits['-'] = 62;
+        digits['/'] = digits['_'] = 63;
+        return digits;
     }
 
     private static string? Printable(string run)

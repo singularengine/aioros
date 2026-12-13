@@ -144,7 +144,7 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Given** registered functions whose rule comes from the implementation's base class (`[Authorize(Roles = "admin")]`), from a method the implementation overrides, from an attribute deriving from `AuthorizeAttribute` on the interface's method (`[Auditors("lead")]`, which passes the policy `audit` to its base and assigns its argument to `Roles`), and from an attribute deriving from `AllowAnonymousAttribute`, and one whose base class carries an authorization attribute that is not `Inherited`
 - **When** the project is built
 - **Then**
-  - The routes carry `ServerFunctionAccess(null, "admin")`, the overridden method's rule and `ServerFunctionAccess("audit", "lead")`, the in-process caller checks them, and none of them is reported as `AIOROS046`.
+  - The routes carry `ServerFunctionAccess(null, "admin")`, the overridden method's rule and `ServerFunctionAccess("audit", "lead")`, and none of them is reported as `AIOROS046`.
   - The route under the derived `[AllowAnonymous]` is `Anonymous`.
   - The function whose only attribute is not inherited is open and reported as `AIOROS046`.
 

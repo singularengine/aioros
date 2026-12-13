@@ -13,8 +13,9 @@ namespace Aioros.BuildTasks.ClientSecrets;
 /// names exactly, as gitleaks' <c>.gitleaksignore</c> allows one finding by its fingerprint and GitHub's push protection
 /// lets one detected secret through at a time: a <c>Key</c> allows the finding of that name, never a value format found
 /// at it; a <c>Pattern</c> allows a name's or a generic secret's value it matches whole; a <c>Sha256</c> allows the value
-/// it hashes, the only way to allow a provider's key; and nothing allows a private key. It remembers which entries
-/// allowed something, so a stale one is reported.
+/// it hashes, the only way to allow a provider's key; and nothing allows a private key. An entry allows exactly one
+/// finding: one that matches two different values fails the publish. It remembers which entries allowed something, so
+/// a stale one is reported.
 /// </summary>
 internal sealed class SecretAllowances
 {
@@ -30,6 +31,9 @@ internal sealed class SecretAllowances
 
     /// <summary>The entries that cannot be used, by the file they name.</summary>
     public IReadOnlyList<string> Problems { get; }
+
+    /// <summary>The files of the entries that matched more than one finding, which allow none of them.</summary>
+    public IEnumerable<string> Broad => _entries.Where(entry => entry.Values.Count > 1).Select(entry => entry.File).Distinct(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The files of the entries that allowed nothing.</summary>
     public IEnumerable<string> Unused => _entries.Where(entry => !entry.Used).Select(entry => entry.File).Distinct(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +84,7 @@ internal sealed class SecretAllowances
                 && (entry.Sha256 is null || entry.Sha256 == (hash ??= Hash(value))))
             {
                 entry.Used = true;
+                entry.Values.Add((key ?? string.Empty) + "\n" + value);
                 allowed = true;
             }
         }
@@ -117,5 +122,7 @@ internal sealed class SecretAllowances
         public string? Sha256 { get; } = sha256;
 
         public bool Used { get; set; }
+
+        public HashSet<string> Values { get; } = new(StringComparer.Ordinal);
     }
 }

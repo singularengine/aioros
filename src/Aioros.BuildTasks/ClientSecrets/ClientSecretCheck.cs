@@ -43,6 +43,11 @@ public sealed class ClientSecretCheck : Microsoft.Build.Utilities.Task
             Log.LogError(null, "AIOROS047", null, Path.Combine(PublishDirectory, found.File), found.Line, found.Column, 0, 0, message);
         }
 
+        foreach (var file in allowances.Broad)
+        {
+            Log.LogError(null, "AIOROS047", null, null, 0, 0, 0, 0, $"The AiorosSecretScanAllow entry for '{file}' matches more than one finding, so the client installer is not published: an entry allows exactly one, so give each finding its own entry, with its Key, a Pattern only its value matches, or its Sha256.");
+        }
+
         foreach (var file in allowances.Unused)
         {
             Log.LogWarning(null, "AIOROS047", null, null, 0, 0, 0, 0, $"The AiorosSecretScanAllow entry for '{file}' allows nothing; remove it, so it cannot hide a secret added later.");

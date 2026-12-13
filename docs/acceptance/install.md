@@ -194,6 +194,8 @@ An installer published for the Client role (`aioros build --installer --server=.
   - with `Pattern`, a password in a connection string, a URL or a `NAME=value` line, or a key's value, that the pattern matches whole, never a provider's format;
   - with `Sha256`, the value whose SHA-256 (hexadecimal, in any case) it gives, the only way to allow a provider's format (a GitHub, Stripe, Slack, AWS or Google key, a JSON Web Token), each finding naming the SHA-256 to allow it with;
   - and never a private key, which no entry allows.
+- **When** an entry matches two findings with different values (`Pattern="demo-.*"` over the passwords `demo-only` and `demo-two`)
+- **Then** the publish fails with `AIOROS047` saying the entry matches more than one finding and each needs its own entry: an entry allows exactly one finding.
 - **When** an entry names none of `Key`, `Pattern` and `Sha256`, its pattern is not a regular expression that runs in linear time (a backreference or a lookaround), or it matches the empty value
 - **Then** the publish fails with `AIOROS047` saying what the entry must name.
 - **When** an entry allows nothing

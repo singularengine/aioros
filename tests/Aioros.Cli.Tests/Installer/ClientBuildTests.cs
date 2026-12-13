@@ -297,6 +297,7 @@ public sealed class ClientBuildTests
                 refused.Add(await ProjectAsync(Path.Combine(work.FullName, "refused" + index), $"""<AiorosSecretScanAllow Include="docs/sample.txt" {metadata}/>"""));
             }
 
+            var broad = await CheckAsync(await ProjectAsync(Path.Combine(work.FullName, "broad"), """<AiorosSecretScanAllow Include="docs/two.txt" Pattern="demo-.*" />"""), Path.Combine(work.FullName, "broad-publish"), (Path.Combine("docs", "two.txt"), "a Server=demo;User Id=sa;Password=demo-only\nb Server=demo;User Id=sa;Password=demo-two\n"));
             var stale = await ProjectAsync(Path.Combine(work.FullName, "stale"), """<AiorosSecretScanAllow Include="docs/gone.txt" Key="Old:Token" />""");
             (string, string)[] files =
             [
@@ -329,6 +330,8 @@ public sealed class ClientBuildTests
             Assert.DoesNotContain("Analytics:Key", narrowed.Output, StringComparison.Ordinal);
             Assert.DoesNotContain(Stripe, narrowed.Output, StringComparison.Ordinal);
             Assert.Contains("error AIOROS047: 'other/sample.txt' holds a value that looks like a GitHub token", everything.Output, StringComparison.Ordinal);
+            Assert.True(broad.Code != 0, broad.Output);
+            Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/two.txt' matches more than one finding", broad.Output, StringComparison.Ordinal);
             Assert.True(notWhole.Code != 0, notWhole.Output);
             Assert.Contains("sample.txt(1,28): error AIOROS047: 'docs/sample.txt' holds a value that looks like a connection string's password", notWhole.Output, StringComparison.Ordinal);
             Assert.All(outcomes, outcome => Assert.True(outcome.Code != 0, outcome.Output));

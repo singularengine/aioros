@@ -120,12 +120,13 @@ public sealed class OfflineFormScriptTests
         Assert.Equal("beforeunload", unload.Type);
     }
 
-    [Fact]
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-303")]
     public async Task LinksToTheirOwnPageFragmentAreTheBrowsersAsync()
     {
         await using var stage = await Stage.StartAsync("""<a href="#" id="top">Top</a><a href="#end" id="down">Down</a><div style="height:3000px"></div><p id="end">End</p>""");
         var page = stage.Page;
+        await stage.Planned.WaitAsync(TestContext.Current.CancellationToken);
         var fetched = 0;
         var urls = new List<string>();
         page.Request += (_, request) => { if (request.ResourceType is "fetch" or "document") { fetched++; urls.Add(request.Url); } };
@@ -246,9 +247,11 @@ public sealed class OfflineFormScriptTests
         Assert.DoesNotContain("hunter2", kept, StringComparison.Ordinal);
     }
 
-    private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, ConcurrentQueue<string> posts, Site site) : IAsyncDisposable
+    private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, ConcurrentQueue<string> posts, Site site, Task planned) : IAsyncDisposable
     {
         public IPage Page => page;
+
+        public Task Planned => planned;
 
         public FakeEngine Engine => site.Engine;
 
@@ -263,9 +266,11 @@ public sealed class OfflineFormScriptTests
             var playwright = await Playwright.CreateAsync();
             var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
             var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+            var planned = new TaskCompletionSource();
+            page.Response += (_, response) => { if (response.Url.Contains("/_aioros/plan/", StringComparison.Ordinal)) planned.TrySetResult(); };
             await page.GotoAsync(Address(app) + "/offline");
             await page.WaitForFunctionAsync("() => !!window.aioros", null, new() { PollingInterval = 20 });
-            return new Stage(app, playwright, browser, page, posts, site);
+            return new Stage(app, playwright, browser, page, posts, site, planned.Task);
         }
 
         private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();

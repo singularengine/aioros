@@ -11,6 +11,7 @@ public static class ProjectMaps
         ["Aioros.Runtime"] = ProjectRole.Runtime,
         ["Aioros.Generators"] = ProjectRole.Generator,
         ["Aioros.CodeFixes"] = ProjectRole.Generator,
+        ["Aioros.BuildTasks"] = ProjectRole.Generator,
         ["Aioros.Avalonia"] = ProjectRole.Adapter,
         ["Aioros.ReactiveUI"] = ProjectRole.MvvmAdapter,
         ["Aioros.ReactiveUI.Generators"] = ProjectRole.Generator,

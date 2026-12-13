@@ -50,7 +50,8 @@ public static class AgentsFile
           `AIOROS049`): reach the server through a server function. A client project never references a server-marked
           one (warning `AIOROS050`). A server function takes and returns only client types: DTO records in client code or
           in a project marked `Aioros="Contract"`, never a type from the server or an entity of its `DbContext` (warning
-          `AIOROS052`).
+          `AIOROS052`). A client installer whose publish still holds server code fails (error `AIOROS051`): read which
+          reference brings it.
         - The installed client's settings live in `appsettings.Client.json`, the only settings file it ships: every user
           can read it, so never put a secret, a connection string or a key there (error `AIOROS047`).
         - Before inventing a pattern, ask `search_docs`.

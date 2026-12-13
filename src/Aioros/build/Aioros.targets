@@ -272,6 +272,31 @@ foreach (var file in Files)
     <AiorosClientSecrets Files="@(_AiorosClientSettings)" Condition="'@(_AiorosClientSettings)' != ''" />
   </Target>
 
+  <PropertyGroup>
+    <AiorosBuildTasks Condition="'$(AiorosBuildTasks)' == '' and Exists('$(MSBuildThisFileDirectory)Aioros.BuildTasks.dll')">$(MSBuildThisFileDirectory)Aioros.BuildTasks.dll</AiorosBuildTasks>
+    <AiorosBuildTasks Condition="'$(AiorosBuildTasks)' == ''">$(MSBuildThisFileDirectory)../../Aioros.BuildTasks/bin/$(Configuration)/netstandard2.0/Aioros.BuildTasks.dll</AiorosBuildTasks>
+  </PropertyGroup>
+  <UsingTask TaskName="Aioros.BuildTasks.ClientLeaks.ClientLeakCheck" AssemblyFile="$(AiorosBuildTasks)" TaskFactory="TaskHostFactory" />
+
+  <Target Name="AiorosClientLeaks" AfterTargets="AiorosClientCheck" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)" ProjectAssetsFile="$(ProjectAssetsFile)" ProjectLanguage="$(Language)" TargetFramework="$(TargetFramework)" ContinueOnError="true" Condition="Exists('$(ProjectAssetsFile)')">
+      <Output TaskParameter="PackageDependencies" ItemName="_AiorosPackageDependency" />
+    </ResolvePackageDependencies>
+    <ItemGroup>
+      <_AiorosLeakLine Include="@(_AiorosServerLibrary->'server|%(Identity)')" />
+      <_AiorosLeakLine Include="@(_AiorosServerProject->'server|%(Filename)')" />
+      <_AiorosLeakLine Include="@(_AiorosServerPackage->'server|%(Identity)')" />
+      <_AiorosLeakLine Include="@(_AiorosPackageDependency->'edge|%(ParentPackage)|%(Identity)')" Condition="'%(_AiorosPackageDependency.ParentTarget)' == '$(TargetFramework)' or $([System.String]::Copy('%(_AiorosPackageDependency.ParentTarget)').StartsWith('$(TargetFramework)/'))" />
+    </ItemGroup>
+    <Error Code="AIOROS051" Condition="!Exists('$(AiorosBuildTasks)')" Text="The client installer's leak check cannot run: its task, $(AiorosBuildTasks), is missing. Build Aioros.BuildTasks, or restore the Aioros package." />
+    <ClientLeakCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" AppAssembly="$([System.IO.Path]::GetFullPath('$(PublishDir)$(TargetFileName)', '$(MSBuildProjectDirectory)'))" Symbols="@(_DebugSymbolsIntermediatePath->'%(FullPath)')"
+                     ProjectDirectory="$(MSBuildProjectDirectory)" Compiled="@(Compile)" Boundary="@(_AiorosLeakLine)" />
+    <ItemGroup>
+      <_AiorosLeakLine Remove="@(_AiorosLeakLine)" />
+      <_AiorosPackageDependency Remove="@(_AiorosPackageDependency)" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="AiorosMacBundle" AfterTargets="Publish" Condition="'$(AiorosScheme)' != '' and $(RuntimeIdentifier.StartsWith('osx'))">
     <PropertyGroup>
       <_AiorosBundleId Condition="'$(AiorosBundleId)' != ''">$(AiorosBundleId)</_AiorosBundleId>

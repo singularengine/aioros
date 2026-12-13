@@ -6,6 +6,7 @@
     <Project Path="src/Aioros.Mcp/Aioros.Mcp.csproj" />
     <Project Path="src/Aioros.Generators/Aioros.Generators.csproj" />
     <Project Path="src/Aioros.CodeFixes/Aioros.CodeFixes.csproj" />
+    <Project Path="src/Aioros.BuildTasks/Aioros.BuildTasks.csproj" />
     <Project Path="src/Aioros.Markup/Aioros.Markup.csproj" />
     <Project Path="src/Aioros.Routing/Aioros.Routing.csproj" />
     <Project Path="src/Aioros.Runtime/Aioros.Runtime.csproj" />

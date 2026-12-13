@@ -31,6 +31,16 @@ internal sealed class Wire : IAsyncDisposable
         return written;
     }
 
+    /// <summary>The next command the connection queues, as JSON.</summary>
+    public async Task<JsonElement> NextAsync()
+    {
+        var message = await Connection.Outgoing.ReadAsync(Browsers.Cancel);
+        return JsonDocument.Parse(message.Buffer.AsMemory(0, message.Length)).RootElement.Clone();
+    }
+
+    public void Fail(JsonElement command) =>
+        Send($$$"""{"id":{{{command.GetProperty("id").GetInt32()}}},"error":{"code":-32000,"message":"The command failed."}}""");
+
     public void Send(string json) => Connection.Receive(Encoding.UTF8.GetBytes(json));
 
     public void Answer(JsonElement command, string result = "{}") =>

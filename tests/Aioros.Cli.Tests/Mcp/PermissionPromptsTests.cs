@@ -25,6 +25,13 @@ public sealed class PermissionPromptsTests
         Params = new JsonObject { ["name"] = "hub_guarded", ["arguments"] = new JsonObject { ["text"] = "call " + id } },
     };
 
+    private static JsonRpcRequest Call(long id, string route) => new()
+    {
+        Id = new RequestId(id),
+        Method = RequestMethods.ToolsCall,
+        Params = new JsonObject { ["name"] = "hub_guarded", ["arguments"] = new JsonObject { ["route"] = route } },
+    };
+
     private static JsonRpcResponse Refused(RequestId id, string request) => new()
     {
         Id = id,
@@ -118,6 +125,86 @@ public sealed class PermissionPromptsTests
         Assert.Equal(new RequestId(2), sentAgain.Id);
         Assert.False(hub.TryNext(out _));
         Assert.False(agent.TryNext(out _));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-57")]
+    public async Task ARequestIdStillInFlightFromTheAgentIsRefusedAsync()
+    {
+        var agent = new Side();
+        var hub = new Side();
+        var prompts = new PermissionPrompts(agent, hub);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var asking = prompts.RunAsync(stop.Token);
+        await prompts.FromAgentAsync(Initialize(), Cancel);
+
+        var inboxTaken = await prompts.FromAgentAsync(Call(1, "/inbox"), Cancel);
+        var billingTaken = await prompts.FromAgentAsync(Call(1, "/billing"), Cancel);
+        var billingRefused = Assert.IsType<JsonRpcError>(await agent.NextAsync());
+        prompts.FromHub(Refused(new RequestId(1), "r-1"));
+        var elicit = Assert.IsType<JsonRpcRequest>(await agent.NextAsync());
+        var listTaken = await prompts.FromAgentAsync(new JsonRpcRequest { Id = new RequestId(1), Method = RequestMethods.ToolsList }, Cancel);
+        var listRefused = Assert.IsType<JsonRpcError>(await agent.NextAsync());
+        await prompts.FromAgentAsync(Accept(elicit.Id, HubPermissions.Once), Cancel);
+        var answer = Assert.IsType<JsonRpcRequest>(await hub.NextAsync());
+        prompts.FromHub(Done(answer.Id));
+        var sentAgain = Assert.IsType<JsonRpcRequest>(await hub.NextAsync());
+        var done = Done(new RequestId(1));
+        var relayed = prompts.FromHub(done);
+        var reusedTaken = await prompts.FromAgentAsync(Call(1, "/billing"), Cancel);
+        await stop.CancelAsync();
+        await asking.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+
+        Assert.False(inboxTaken);
+        Assert.True(billingTaken);
+        Assert.True(listTaken);
+        foreach (var refused in (JsonRpcError[])[billingRefused, listRefused])
+        {
+            Assert.Equal((new RequestId(1), (int)McpErrorCode.InvalidRequest), (refused.Id, refused.Error.Code));
+        }
+
+        Assert.Equal(("r-1", HubPermissions.Once), Answer(answer));
+        Assert.Equal((new RequestId(1), "/inbox"), (sentAgain.Id, sentAgain.Params?["arguments"]?["route"]?.GetValue<string>()));
+        Assert.Same(done, relayed);
+        Assert.False(reusedTaken);
+        Assert.False(hub.TryNext(out _));
+        Assert.False(agent.TryNext(out _));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-58")]
+    public async Task AToolsCallNotificationFromTheAgentIsDroppedAsync()
+    {
+        var agent = new Side();
+        var hub = new Side();
+        var prompts = new PermissionPrompts(agent, hub);
+        await prompts.FromAgentAsync(Initialize(), Cancel);
+
+        var answerTaken = await prompts.FromAgentAsync(new JsonRpcNotification { Method = RequestMethods.ToolsCall, Params = new JsonObject { ["name"] = HubPermissions.AnswerTool, ["arguments"] = new JsonObject { ["request"] = "r-1", ["decision"] = HubPermissions.Session } } }, Cancel);
+        var guardedTaken = await prompts.FromAgentAsync(new JsonRpcNotification { Method = RequestMethods.ToolsCall, Params = Call(1).Params }, Cancel);
+
+        Assert.True(answerTaken);
+        Assert.True(guardedTaken);
+        Assert.False(hub.TryNext(out _));
+        Assert.False(agent.TryNext(out _));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-59")]
+    public async Task OnlyTheHubsReplyToTheAgentsToolListIsTakenAsThatListAsync()
+    {
+        var agent = new Side();
+        var hub = new Side();
+        var prompts = new PermissionPrompts(agent, hub);
+        await prompts.FromAgentAsync(new JsonRpcRequest { Id = new RequestId(7), Method = RequestMethods.ToolsList }, Cancel);
+        var ping = new JsonRpcRequest { Id = new RequestId(7), Method = RequestMethods.Ping };
+        var listed = new JsonRpcResponse { Id = new RequestId(7), Result = JsonNode.Parse($$"""{ "tools": [ { "name": "hub_guarded" }, { "name": "{{HubPermissions.AnswerTool}}" } ] }""") };
+
+        var pingRelayed = prompts.FromHub(ping);
+        var listRelayed = Assert.IsType<JsonRpcResponse>(prompts.FromHub(listed));
+
+        Assert.Same(ping, pingRelayed);
+        Assert.Equal(["hub_guarded"], listRelayed.Result!["tools"]!.AsArray().Select(static tool => tool!["name"]!.GetValue<string>()));
     }
 
     private sealed class Side : ITransport

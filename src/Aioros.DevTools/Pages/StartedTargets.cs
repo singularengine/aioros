@@ -6,7 +6,7 @@ namespace Aioros.DevTools.Pages;
 /// <summary>
 /// The targets Chromium attaches while they wait to start: those a restricted page started (its out-of-process iframes
 /// and dedicated workers, the popups it opened, the service and shared workers of its browser context) keep the page's allowed origins, with
-/// <c>Fetch</c> enabled on their session before they run; any other target waiting to start is resumed, and detached once it runs, since Chromium does not resume a target detached first. A
+/// <c>Fetch</c> enabled on their session before they run, and one whose <c>Fetch</c> cannot be enabled is closed, never resumed; any other target waiting to start is resumed, and detached once it runs, since Chromium does not resume a target detached first. A
 /// target attached without waiting, such as one this connection attached itself, is left as it is.
 /// </summary>
 internal static class StartedTargets
@@ -28,14 +28,7 @@ internal static class StartedTargets
         };
         if (owner is { Restricted: true } && type is "page" or "iframe" or "worker" or "service_worker" or "shared_worker")
         {
-            var child = connection.Attach(session, owner, target, context);
-            connection.Post(child.Session, "Fetch.enable", DevToolsPage.FetchEverything);
-            if (type is "page" or "iframe")
-            {
-                connection.Post(child.Session, "Target.setAutoAttach", DevToolsPage.AutoAttach);
-            }
-
-            connection.Post(child.Session, "Runtime.runIfWaitingForDebugger", null);
+            _ = RestrictAsync(connection, connection.Attach(session, owner, target, context), type is "page" or "iframe");
             return;
         }
 
@@ -43,6 +36,26 @@ internal static class StartedTargets
         {
             _ = ResumeAsync(connection, connection.Attach(session), parent?.Session);
         }
+    }
+
+    private static async Task RestrictAsync(DevToolsConnection connection, DevToolsPage child, bool attachesItsTargets)
+    {
+        try
+        {
+            await child.SendAsync("Fetch.enable", DevToolsPage.FetchEverything, CancellationToken.None);
+        }
+        catch (DevToolsException)
+        {
+            connection.Post((string?)null, "Target.closeTarget", json => json.WriteString("targetId"u8, child.Target));
+            return;
+        }
+
+        if (attachesItsTargets)
+        {
+            connection.Post(child.Session, "Target.setAutoAttach", DevToolsPage.AutoAttach);
+        }
+
+        connection.Post(child.Session, "Runtime.runIfWaitingForDebugger", null);
     }
 
     private static async Task ResumeAsync(DevToolsConnection connection, DevToolsPage started, string? parent)

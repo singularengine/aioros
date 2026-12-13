@@ -12,7 +12,8 @@ namespace Aioros.Mcp.Hub;
 /// the hub's permission requests out of the stream, asks them one at a time, and relays each answer. The answer tool is the
 /// bridge's alone: the agent never sees it listed and its own calls to it are refused here. A reply to one of the bridge's
 /// requests counts only from the side it was sent to, under an id neither side can predict, and a call the agent cancelled
-/// while the person was asked is dropped.
+/// while the person was asked is dropped. A request whose id is still in flight from the agent is refused, so the call the
+/// bridge sends again is the one the person was asked about.
 /// </summary>
 internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
 {
@@ -28,6 +29,8 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
 
     private ImmutableHashSet<RequestId> _lists = [];
 
+    private ImmutableHashSet<RequestId> _inFlight = [];
+
     private ImmutableDictionary<RequestId, TaskCompletionSource<JsonRpcMessage>> _agentReplies = ImmutableDictionary<RequestId, TaskCompletionSource<JsonRpcMessage>>.Empty;
 
     private ImmutableDictionary<RequestId, TaskCompletionSource<JsonRpcMessage>> _hubReplies = ImmutableDictionary<RequestId, TaskCompletionSource<JsonRpcMessage>>.Empty;
@@ -36,17 +39,27 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
 
     /// <summary>
     /// Reads a message from the agent; answers whether it goes no further: a reply to the bridge's own request to the
-    /// agent, or a call of the answer tool, which the bridge refuses itself.
+    /// agent, a request whose id is still in flight or a call of the answer tool, which the bridge refuses itself, or a
+    /// tool call sent as a notification, which it drops.
     /// </summary>
     public async ValueTask<bool> FromAgentAsync(JsonRpcMessage message, CancellationToken cancellationToken)
     {
+        if (message is JsonRpcRequest request && !ImmutableInterlocked.Update(ref _inFlight, static (ids, id) => ids.Add(id), request.Id))
+        {
+            await agent.SendMessageAsync(InFlight(request.Id), cancellationToken);
+            return true;
+        }
+
         switch (message)
         {
             case JsonRpcRequest { Method: RequestMethods.Initialize } initialize:
                 Volatile.Write(ref _elicits, Elicits(initialize.Params) ? 1 : 0);
                 return false;
             case JsonRpcRequest { Method: RequestMethods.ToolsCall } call when Text(call.Params?["name"]) == HubPermissions.AnswerTool:
+                Settle(call.Id);
                 await agent.SendMessageAsync(Refusal(call.Id), cancellationToken);
+                return true;
+            case JsonRpcNotification { Method: RequestMethods.ToolsCall }:
                 return true;
             case JsonRpcRequest { Method: RequestMethods.ToolsCall } call when Volatile.Read(ref _elicits) == 1:
                 ImmutableInterlocked.Update(ref _calls, static (calls, call) => calls.SetItem(call.Id, call), call);
@@ -73,7 +86,21 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
             return null;
         }
 
-        if (message is JsonRpcMessageWithId { Id: var id } && ImmutableInterlocked.Update(ref _lists, static (lists, id) => lists.Remove(id), id))
+        var relayed = Relayed(message);
+        if (relayed is JsonRpcResponse or JsonRpcError && relayed is JsonRpcMessageWithId { Id: var answered })
+        {
+            Settle(answered);
+        }
+
+        return relayed;
+    }
+
+    /// <summary>Frees the id of the agent's request once its answer goes on to the agent, or nothing more answers it.</summary>
+    public void Settle(RequestId id) => ImmutableInterlocked.Update(ref _inFlight, static (ids, id) => ids.Remove(id), id);
+
+    private JsonRpcMessage? Relayed(JsonRpcMessage message)
+    {
+        if (message is JsonRpcResponse or JsonRpcError && message is JsonRpcMessageWithId { Id: var id } && ImmutableInterlocked.Update(ref _lists, static (lists, id) => lists.Remove(id), id))
         {
             return message is JsonRpcResponse { Result: JsonObject result } listed ? WithoutAnswerTool(listed, result) : message;
         }
@@ -143,7 +170,7 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
 
         if (!allowed)
         {
-            await agent.SendMessageAsync(refused, cancellationToken);
+            await RefuseAsync(refused, cancellationToken);
             return;
         }
 
@@ -153,11 +180,26 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
         }
         catch (Exception failure) when (failure is HttpRequestException or McpException or IOException)
         {
-            await agent.SendMessageAsync(refused, cancellationToken);
+            await RefuseAsync(refused, cancellationToken);
         }
     }
 
-    private bool Cancelled(RequestId call) => Volatile.Read(ref _cancelled).Contains(call);
+    private async Task RefuseAsync(JsonRpcResponse refused, CancellationToken cancellationToken)
+    {
+        Settle(refused.Id);
+        await agent.SendMessageAsync(refused, cancellationToken);
+    }
+
+    private bool Cancelled(RequestId call)
+    {
+        if (!Volatile.Read(ref _cancelled).Contains(call))
+        {
+            return false;
+        }
+
+        Settle(call);
+        return true;
+    }
 
     private void Cancel(JsonNode? parameters)
     {
@@ -178,6 +220,16 @@ internal sealed class PermissionPrompts(ITransport agent, ITransport hub)
         {
             Code = (int)McpErrorCode.InvalidParams,
             Message = $"The tool '{HubPermissions.AnswerTool}' belongs to aioros mcp, which reports the person's answer to a permission request itself; an agent cannot call it.",
+        },
+    };
+
+    private static JsonRpcError InFlight(RequestId id) => new()
+    {
+        Id = id,
+        Error = new JsonRpcErrorDetail
+        {
+            Code = (int)McpErrorCode.InvalidRequest,
+            Message = $"The request id {id} is already in flight: aioros mcp relays one request per id, so each request needs an id of its own.",
         },
     };
 

@@ -47,3 +47,5 @@ AIOROS049 | Aioros | Warning | BoundaryAnalyzer
 AIOROS050 | Aioros | Warning | BoundaryAnalyzer
 AIOROS052 | Aioros | Warning | ContractAnalyzer
 AIOROS053 | Aioros | Error | ContractAnalyzer
+AIOROS054 | Aioros | Error | Diagnostics
+AIOROS055 | Aioros | Error | Diagnostics

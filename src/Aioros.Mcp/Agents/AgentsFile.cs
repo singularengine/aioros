@@ -46,6 +46,11 @@ public static class AgentsFile
           contracts project referenced without a mark. Mark a backend project or package `Aioros="Server"` in the project
           file: the packages it brings stay out of the client with it. `Server(app)` cannot be awaited, so asynchronous
           startup work (a migration, a seed) goes in a hosted service registered in `Server(builder)`.
+        - A page only the desktop shows (`a:Page.Platforms="Desktop"`) that reads the user's machine (a keychain, local
+          files or repositories, a local CLI) names its loader `Page.Client.Loader.cs`: client code that runs in the app's
+          own process in every desktop role, never on the server. It never uses server code (warning `AIOROS049`) and
+          calls a server function for what the server holds. Only a page the web never renders has one (error
+          `AIOROS054`), and never beside a `Page.Loader.cs` (error `AIOROS055`). Every other loader is `Page.Loader.cs`.
         - Client code (every other file) never names a server file's type or a server-marked assembly's type (warning
           `AIOROS049`): reach the server through a server function. A client project never references a server-marked
           one (warning `AIOROS050`). A server function takes and returns only client types: DTO records in client code or

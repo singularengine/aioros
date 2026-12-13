@@ -478,7 +478,7 @@ public static class PageLoader
         var navigator = Navigator(services);
         navigator?.Open(request.Path);
         var load = PageLoad.For(services);
-        var (loaded, keys) = await LoaderRuns.LoadAsync(services, page, request, load, cancellationToken);
+        var (loaded, keys) = await LoaderRuns.LoadAsync(services, page, request, load, cancellationToken, serving: true);
         var results = Padded(loaded, page);
         var outcome = Merge(results, page, request.Path);
         if (outcome.RedirectTo is null && navigator?.Requested is { } requested)

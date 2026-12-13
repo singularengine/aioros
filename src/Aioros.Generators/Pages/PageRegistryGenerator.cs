@@ -112,6 +112,8 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, source => Of(source).Type, referenced, clientBuild);
         var platforms = PlatformDeclarations.Collect(output, sources);
+        var pages = map.Routes.Concat(new[] { map.NativeOnly, map.NotFound, map.Error }.OfType<FileRoute>()).ToList();
+        PageLoaders.CheckClientLoaders(output, loaders, source => pages.Exists(page => page.Source == source) ? platforms[source] ?? string.Empty : null, pages.SelectMany(route => route.Layouts));
         foreach (var route in map.Routes)
         {
             var placed = Placed(route);

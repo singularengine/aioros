@@ -44,6 +44,22 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor ClientLoaderOnTheWeb = new(
+        "AIOROS054",
+        "A client loader is not beside a page the web never renders",
+        "'{0}' is a client loader, but {1}, and a client loader runs on the user's machine only; {2}",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ClientAndServerLoader = new(
+        "AIOROS055",
+        "A page has a client loader and a server loader",
+        "'{0}' has the client loader '{1}' and the server loader '{2}'; a page the web never renders loads its data once, so keep Page.Client.Loader.cs and call a server function for what the server holds, or keep Page.Loader.cs alone",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor DeferredData = new(
         "AIOROS007",
         "Loader data is not materialized",

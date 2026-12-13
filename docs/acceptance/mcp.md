@@ -4,7 +4,7 @@
 
 Every tool answers structured content; a refusal is a result with `isError: true` and `{ "error": { "code", "message", … } }`. A **source** is a path relative to the app's project folder, with forward slashes.
 
-38 criteria. Each has an identifier and exactly one test.
+47 criteria. Each has an identifier and exactly one test.
 
 ## The server
 
@@ -177,6 +177,33 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** a `.aioros/hub.json` whose hub does not answer, or none
 - **When** `aioros mcp` starts
 - **Then** when `AIOROS_HUB` names a command that starts a hub, it runs that command in the folder and bridges once the hub's file names a hub that answers; without one, or when the started hub never answers before the command exits, it serves the tools itself.
+
+### MCP-60: A started hub is told the app's project
+
+- **Given** a folder whose app is `Shop/Shop.csproj`, found as the one project with `Pages` or chosen with `--project`, no hub answering, and `AIOROS_HUB` naming a command with arguments of its own (`sh hub.sh first`)
+- **When** `aioros mcp` starts
+- **Then**
+  - it runs the command in the folder with its own arguments unchanged (`first`) and `AIOROS_PROJECT` set to the project's full path (`<folder>/Shop/Shop.csproj`), so the hub serves that app;
+  - without a project found, `AIOROS_PROJECT` is unset in the command's environment, even when `aioros mcp`'s own environment has it.
+
+### MCP-61: An ambiguous app is refused with its candidates
+
+- **Given** a folder with two apps, `Admin/Admin.csproj` and `Shop/Shop.csproj`, none chosen with `--project`, and no hub answering
+- **When** `aioros mcp` starts, with `AIOROS_HUB` naming a command or without it, and an agent lists and calls its tools
+- **Then**
+  - it does not start the hub and does not serve the tools alone;
+  - its only tool is `app_ambiguous`, which answers an error with the code `app-ambiguous`, a message naming both projects and `--project`, and `candidates: ["Admin/Admin.csproj", "Shop/Shop.csproj"]`;
+  - it writes the same message to standard error.
+
+*Precedent: `dotnet run` and `dotnet watch`, which refuse a folder with several projects ("Specify which project file to use") and take `--project`.*
+
+### MCP-62: --project chooses the app
+
+- **Given** a folder with two apps, `Admin/Admin.csproj` and `Shop/Shop.csproj`
+- **When** `aioros mcp --project Admin/Admin.csproj` resolves its app, and then `aioros mcp --project Missing/Missing.csproj`
+- **Then**
+  - the first works on `Admin/Admin.csproj`, as a path relative to the folder, with no candidates left;
+  - the second refuses before serving anything, exiting with 1 and writing to standard error that `--project` names no project file, with the path it looked for.
 
 ### MCP-47: A hub file naming an address off the loopback is not bridged
 

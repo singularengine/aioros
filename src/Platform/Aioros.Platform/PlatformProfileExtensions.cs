@@ -22,4 +22,17 @@ public static class PlatformProfileExtensions
 
         return builder;
     }
+
+    /// <summary>
+    /// Names the app's windows to the window manager: their <c>WM_CLASS</c> on X11 and their <c>app_id</c> on Wayland,
+    /// which tiling window managers' rules match on. Avalonia names them after the entry assembly when this is not called.
+    /// </summary>
+    public static AppBuilder UseWindowClass(this AppBuilder builder, string windowClass)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(windowClass);
+        return builder
+            .With(new X11PlatformOptions { WmClass = windowClass })
+            .With(new WaylandPlatformOptions { AppId = windowClass });
+    }
 }

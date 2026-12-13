@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Aioros.Mcp;
 
 /// <summary>
@@ -6,6 +8,12 @@ namespace Aioros.Mcp;
 /// </summary>
 public sealed record McpApp(string Folder, string? Project, string Version)
 {
+    /// <summary>The apps found when the folder holds several and none was chosen (<c>--project</c>): the session then answers only <c>app_ambiguous</c>.</summary>
+    public ImmutableArray<string> Candidates { get; init; } = [];
+
+    /// <summary>Whether the folder holds several apps and none was chosen.</summary>
+    public bool Ambiguous => Project is null && Candidates.Length > 1;
+
     /// <summary>The app's own folder, where its <c>Pages</c> are and its sources are relative to.</summary>
     public string Root => Path.GetFullPath(Path.Combine(Folder, Path.GetDirectoryName(Project) ?? string.Empty));
 

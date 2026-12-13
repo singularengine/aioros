@@ -6,6 +6,7 @@ using Aioros.Mcp.Hub;
 using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace Aioros.Cli.Tests.Mcp;
 
@@ -18,8 +19,8 @@ public sealed class HubTests
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
-    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null, HubUser? user = null, McpClientOptions? options = null) =>
-        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time, user), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken), options);
+    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null, HubUser? user = null, McpClientOptions? options = null, McpApp? on = null) =>
+        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(on ?? app.App, name, command, hub.Handler, app.Tools(), log, time, user), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken), options);
 
     private static List<(string Request, string Decision)> Answered(FakeHub hub) =>
         [.. hub.Calls.Where(static call => call.Tool == "permission_answer").Select(static call => (call.Arguments!["request"]!.GetValue<string>(), call.Arguments["decision"]!.GetValue<string>()))];
@@ -154,6 +155,73 @@ public sealed class HubTests
         Assert.True(File.Exists(Path.Combine(app.Folder.FullName, "started")));
         Assert.Contains("session-limit", log.ToString(), StringComparison.Ordinal);
         Assert.Contains("three sessions", log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-60")]
+    public async Task AStartedHubIsToldTheAppsProjectAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, "hub.next.json", FakeHub.HubToken);
+        var told = Path.Combine(app.Folder.FullName, "told");
+        await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, "hub.sh"), "echo \"$@:${AIOROS_PROJECT-unset}\" > told\ncp hub.next.json .aioros/hub.json\n", TestContext.Current.CancellationToken);
+
+        await using (var mcp = await StartAsync(app, hub, "sh hub.sh first"))
+        {
+            await ToolsAsync(mcp);
+        }
+
+        var project = await File.ReadAllTextAsync(told, TestContext.Current.CancellationToken);
+        File.Delete(Path.Combine(app.Folder.FullName, ".aioros", "hub.json"));
+        Environment.SetEnvironmentVariable(McpServe.ProjectVariable, "inherited");
+        try
+        {
+            await using var mcp = await StartAsync(app, hub, "sh hub.sh first", on: app.App with { Project = null });
+            await ToolsAsync(mcp);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(McpServe.ProjectVariable, null);
+        }
+
+        Assert.Equal($"first:{Path.Combine(app.Folder.FullName, "Shop", "Shop.csproj")}", project.Trim());
+        Assert.Equal("first:unset", (await File.ReadAllTextAsync(told, TestContext.Current.CancellationToken)).Trim());
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-61")]
+    public async Task AnAmbiguousAppIsRefusedWithItsCandidatesAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        string[] candidates = [Path.Combine("Admin", "Admin.csproj"), Path.Combine("Shop", "Shop.csproj")];
+        var ambiguous = new McpApp(app.Folder.FullName, null, "1.2.3") { Candidates = [.. candidates] };
+        using var log = new StringWriter();
+        List<string> started, alone;
+        CallToolResult result;
+        JsonElement answer;
+        await using (var mcp = await StartAsync(app, hub, "touch started", log: log, on: ambiguous))
+        {
+            started = await ToolsAsync(mcp);
+            (result, answer) = await mcp.CallAsync("app_ambiguous");
+        }
+
+        await using (var mcp = await StartAsync(app, hub, null, on: ambiguous))
+        {
+            alone = await ToolsAsync(mcp);
+        }
+
+        var error = answer.GetProperty("error");
+        Assert.Equal(["app_ambiguous"], started);
+        Assert.Equal(["app_ambiguous"], alone);
+        Assert.False(File.Exists(Path.Combine(app.Folder.FullName, "started")));
+        Assert.True(result.IsError);
+        Assert.Equal("app-ambiguous", error.GetProperty("code").GetString());
+        Assert.Equal(candidates, error.GetProperty("candidates").EnumerateArray().Select(static candidate => candidate.GetString()!));
+        Assert.All([.. candidates, "--project"], word => Assert.Contains(word, error.GetProperty("message").GetString(), StringComparison.Ordinal));
+        Assert.Contains(error.GetProperty("message").GetString()!, log.ToString(), StringComparison.Ordinal);
+        Assert.Empty(hub.Calls);
     }
 
     [Fact]

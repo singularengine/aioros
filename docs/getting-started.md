@@ -119,6 +119,8 @@ The same app runs as a native window, with the same pages, view models and servi
 dotnet run --project MyApp -- --desktop
 ```
 
+On Linux, the window's class (X11 `WM_CLASS`, Wayland `app_id`) is the app's assembly name, which window manager rules match on. To choose another, call `builder.DesktopWindowClass("my-app")` in `Program.cs`, or set `Aioros:WindowClass`.
+
 ## Build for production
 
 The command line tool wraps the common tasks:

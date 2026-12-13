@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Threading.Channels;
 using Aioros.Mcp.Hub;
 using Aioros.Mcp.Preview;
+using Aioros.Mcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Mcp;
@@ -15,32 +16,43 @@ public sealed record McpHost(McpApp App, string Name, string? HubCommand, HttpMe
 
 /// <summary>
 /// <c>aioros mcp</c>: a bridge to the repository's hub when one answers or can be started, the tools served alone when none
-/// answers, and only the hub's refusal when it answers with one, never the tools around it.
+/// answers, and only the hub's refusal when it answers with one, never the tools around it; in a folder with several apps
+/// and none chosen, only that ambiguity, and no hub started.
 /// </summary>
 public static class McpServe
 {
     public const string HubVariable = "AIOROS_HUB";
 
+    /// <summary>The variable a started hub finds the app's project in, its full path; unset when the folder has no app.</summary>
+    public const string ProjectVariable = "AIOROS_PROJECT";
+
     public static async Task RunAsync(McpHost host, Stream input, Stream output, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
+        var log = host.Log ?? TextWriter.Null;
         var opening = await OpenAsync(host, cancellationToken);
-        if (opening == HubOpening.None && host.HubCommand is { Length: > 0 } command)
+        var ambiguous = opening == HubOpening.None && host.App.Ambiguous;
+        if (opening == HubOpening.None && !ambiguous && host.HubCommand is { Length: > 0 } command)
         {
             opening = await StartAsync(host, command, cancellationToken);
         }
 
         if (opening.Session is { } session)
         {
-            await HubBridge.RunAsync(session, host.Name, host.Hub, input, output, host.Log ?? TextWriter.Null, host.Time ?? TimeProvider.System, cancellationToken);
+            await HubBridge.RunAsync(session, host.Name, host.Hub, input, output, log, host.Time ?? TimeProvider.System, cancellationToken);
             return;
         }
 
         var services = new ServiceCollection();
         if (opening.Refusal is { } refusal)
         {
-            await (host.Log ?? TextWriter.Null).WriteLineAsync($"aioros mcp: the hub refused the session '{host.Name}': {refusal.Code}: {refusal.Message}".AsMemory(), cancellationToken);
+            await log.WriteLineAsync($"aioros mcp: the hub refused the session '{host.Name}': {refusal.Code}: {refusal.Message}".AsMemory(), cancellationToken);
             HubRefused.AddTool(services, refusal);
+        }
+        else if (ambiguous)
+        {
+            await log.WriteLineAsync($"aioros mcp: {AppAmbiguous.Message(host.App)}".AsMemory(), cancellationToken);
+            AppAmbiguous.AddTool(services, host.App);
         }
         else
         {
@@ -68,7 +80,8 @@ public static class McpServe
     }
 
     /// <summary>
-    /// Runs the command that starts a hub in the app's folder and opens a session once the hub's file names a hub that
+    /// Runs the command that starts a hub in the app's folder, with the app's project in <see cref="ProjectVariable"/> when
+    /// there is one, and opens a session once the hub's file names a hub that
     /// answers, watching the file rather than polling it; what that hub answered, or none when the command exits first.
     /// </summary>
     private static async Task<HubOpening> StartAsync(McpHost host, string command, CancellationToken cancellationToken)
@@ -86,6 +99,12 @@ public static class McpServe
         foreach (var part in parts.Skip(1))
         {
             start.ArgumentList.Add(part);
+        }
+
+        start.Environment.Remove(ProjectVariable);
+        if (host.App.Project is not null)
+        {
+            start.Environment[ProjectVariable] = Path.Combine(host.App.Folder, host.App.Project);
         }
 
         var hub = AppProcess.Start(start);

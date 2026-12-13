@@ -42,13 +42,26 @@ public static class DesktopHost
         }
         else
         {
-            builder = builder.UsePlatformProfile();
-            if (Development)
-            {
-                Console.Error.WriteLine(PlatformProfile.Current.Describe());
-            }
+            builder = UsePlatform(builder, app);
         }
         return builder.StartWithClassicDesktopLifetime(args, renderer is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown);
+    }
+
+    /// <summary>The platform where the app runs, with its profile and the window class the app names.</summary>
+    private static AppBuilder UsePlatform(AppBuilder builder, DesktopApp app)
+    {
+        builder = builder.UsePlatformProfile();
+        if (app.WindowClass is { } windowClass)
+        {
+            builder = builder.UseWindowClass(windowClass);
+        }
+
+        if (Development)
+        {
+            Console.Error.WriteLine(PlatformProfile.Current.Describe());
+        }
+
+        return builder;
     }
 
     /// <summary>

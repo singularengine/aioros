@@ -55,6 +55,7 @@ internal static class AvaloniaEngine
                 Updates = AiorosMode.UpdateFeed(app.Configuration[UpdatesSetting], mode.Server),
                 FirstRun = mode.FirstRun,
                 ProjectDirectory = aioros.ProjectDirectory,
+                WindowClass = AiorosHost.WindowClass(app.Configuration, aioros),
             },
             mode.Arguments);
     }

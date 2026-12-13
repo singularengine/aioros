@@ -26,6 +26,9 @@ public sealed record AppFolder(string? Project, IReadOnlyList<string> Files)
 {
     public string? Problem { get; init; }
 
+    /// <summary>The apps found when the folder holds several, none of which is chosen.</summary>
+    public IReadOnlyList<string> Candidates { get; init; } = [];
+
     /// <summary>The port of the project's launch profile, which <c>aioros dev</c> listens on unless it is told another.</summary>
     public int? Port { get; init; }
 
@@ -65,7 +68,7 @@ public sealed record AppFolder(string? Project, IReadOnlyList<string> Files)
         {
             [var app] => new AppFolder(app, []),
             [] => new AppFolder(null, []) { Problem = "No Aioros app found: no project here or one folder down has a Pages folder.\n" },
-            _ => new AppFolder(null, []) { Problem = "Several Aioros apps found; run the command in one of their folders:\n" + string.Concat(apps.Select(app => $"  {app}\n")) },
+            _ => new AppFolder(null, []) { Candidates = apps, Problem = "Several Aioros apps found; run the command in one of their folders:\n" + string.Concat(apps.Select(app => $"  {app}\n")) },
         };
     }
 }

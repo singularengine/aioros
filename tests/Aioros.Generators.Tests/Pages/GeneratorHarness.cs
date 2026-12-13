@@ -22,6 +22,7 @@ internal sealed class GeneratorHarness
     private readonly Dictionary<string, List<string>> _projects = new(StringComparer.Ordinal);
     private readonly List<string> _names = [];
     private readonly List<string> _server = [];
+    private readonly List<string> _boundary = [];
     private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal) { ["build_property.MSBuildProjectDirectory"] = Directory };
 
     public GeneratorHarness Property(string name, string value)
@@ -66,6 +67,18 @@ internal sealed class GeneratorHarness
         _files.Add(new InMemoryText(full, code));
         _server.Add(full);
         return Property("AiorosClientBuild", "true");
+    }
+
+    /// <summary>
+    /// The description of the app's references MSBuild writes for the boundary analyzer, as an additional file marked
+    /// <c>AiorosBoundary</c>: <c>reference|assembly|library|marker</c>, <c>edge|parent|child</c> and <c>server|library</c> lines.
+    /// </summary>
+    public GeneratorHarness Boundary(params string[] lines)
+    {
+        var full = $"{Directory}/obj/aioros/boundary.txt";
+        _files.Add(new InMemoryText(full, string.Join("\n", lines)));
+        _boundary.Add(full);
+        return this;
     }
 
     /// <summary>A source file of a project the app references, which the build passes to the generators as an additional file marked <c>AiorosReferencedSource</c> with the project's path.</summary>
@@ -142,16 +155,7 @@ internal sealed class GeneratorHarness
             .Concat(_names.Where(name => name != project.Key).Select(name => $"/reference:/refs/{name}.dll"))
             .Concat(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(path => "/reference:" + path))
             .Append($"/library/{project.Key}/Model.cs")))).ToList();
-        var metadata = projects.ToDictionary(project => project.Path, project => ("AiorosReferencedProject", project.Project), StringComparer.Ordinal);
-        foreach (var source in _referenced)
-        {
-            metadata[source.Key] = ("AiorosReferencedSource", source.Value);
-        }
-
-        foreach (var server in _server)
-        {
-            metadata[server] = ("AiorosServerSource", "true");
-        }
+        var metadata = Metadata(projects.ToDictionary(project => project.Path, project => ("AiorosReferencedProject", project.Project), StringComparer.Ordinal));
 
         var driver = CSharpGeneratorDriver.Create(
             [new PageRegistryGenerator().AsSourceGenerator(), new Aioros.Generators.Functions.ServerFunctionGenerator().AsSourceGenerator(), new Aioros.Generators.Navigation.NavigationGenerator().AsSourceGenerator()],
@@ -162,6 +166,26 @@ internal sealed class GeneratorHarness
         return new GeneratorResult(output, diagnostics, _libraries);
     }
 
+    private Dictionary<string, (string Name, string Value)> Metadata(Dictionary<string, (string Name, string Value)> metadata)
+    {
+        foreach (var source in _referenced)
+        {
+            metadata[source.Key] = ("AiorosReferencedSource", source.Value);
+        }
+
+        foreach (var server in _server)
+        {
+            metadata[server] = ("AiorosServerSource", "true");
+        }
+
+        foreach (var boundary in _boundary)
+        {
+            metadata[boundary] = ("AiorosBoundary", "true");
+        }
+
+        return metadata;
+    }
+
     public Task<ImmutableArray<Diagnostic>> AnalyzeAsync() => AnalyzeAsync(new Aioros.Generators.SharedState.SharedStateAnalyzer());
 
     public async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(DiagnosticAnalyzer analyzer)
@@ -169,10 +193,10 @@ internal sealed class GeneratorHarness
         var compilation = CSharpCompilation.Create(
             "App",
             _sources.Select(source => CSharpSyntaxTree.ParseText(source.Code, path: source.Path, cancellationToken: TestContext.Current.CancellationToken)),
-            References(),
+            References().Concat(_libraries.Select(image => MetadataReference.CreateFromImage(image))),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         return await compilation
-            .WithAnalyzers([analyzer], new AnalyzerOptions([.. _files], new Options(_properties, [])))
+            .WithAnalyzers([analyzer], new AnalyzerOptions([.. _files], new Options(_properties, Metadata(new Dictionary<string, (string Name, string Value)>(StringComparer.Ordinal)))))
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 

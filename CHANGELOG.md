@@ -11,6 +11,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- The boundary analyzer reports client code that uses a type or member declared only in a server file, or a type of an assembly only a server-marked reference brings, at its line (`AIOROS049`), and a client reference that brings a server-marked one (`AIOROS050`), in every build, so the editor shows them while the code is written. MSBuild describes the references and their package graph to the analyzer in `obj/.../aioros/boundary.txt`; a package a client reference also brings stays client code. Both are errors with `<AiorosClient>true</AiorosClient>` (CLIENT-11 to CLIENT-14, #218).
+- A server function whose interface is declared in server code, or which takes or returns a server-only type or an entity a server `DbContext` maps through a `DbSet<T>`, is reported (`AIOROS052`), and a reference marked `Aioros="Contract"` requires every server function's interface to live there (`AIOROS053`) (CLIENT-17 to CLIENT-19, #218).
 - `AIOROS048` warns about a server registration written in client code, an error with `<AiorosClient>true</AiorosClient>`, and a client build refuses to start in process or as the website (CLIENT-07, CLIENT-10).
 - The generated `AiorosApplication` is partial and declares the server entry point, which the host calls at the end of `CreateBuilder` and in `MapAioros` on the website and the desktop with its server in process, never in the installed client (`AiorosApp.ServerServices`, `ServerPipeline`, `ClientBuild`) (CLIENT-08).
 - `aioros mcp`'s `scaffold` writes a loader's data record in the model's file, and the agents' guide tells where server code goes (MCP-18).

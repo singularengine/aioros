@@ -43,3 +43,7 @@ AIOROS043 | Aioros | Error | Diagnostics
 AIOROS044 | Aioros | Warning | Diagnostics
 AIOROS046 | Aioros | Warning | ServerFunctionGenerator
 AIOROS048 | Aioros | Warning | ServerRegistrationAnalyzer
+AIOROS049 | Aioros | Warning | BoundaryAnalyzer
+AIOROS050 | Aioros | Warning | BoundaryAnalyzer
+AIOROS052 | Aioros | Warning | ContractAnalyzer
+AIOROS053 | Aioros | Error | ContractAnalyzer

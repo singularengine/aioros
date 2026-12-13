@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-10 criteria. Each has an identifier and exactly one test.
+17 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -90,3 +90,76 @@ The generators read the left-out files as an analysis-only compilation, so the c
 - **Given** an app built as a client (`AiorosClientBuild`)
 - **When** it starts with no server (in `Development`, where the baked server is ignored, without `Aioros:Server`) or as the website
 - **Then** `CreateBuilder` throws `InvalidOperationException` saying the build has no server code, that it runs only as the installed client, and to set `Aioros:Server` or to build without `AiorosServer` for an app with its server in process.
+
+## Boundary
+
+Client code is every file of the app but its server files, and it compiles in the client build without them and without the server references. An analyzer reports, in every build and so in the editor while the code is written, client code that would not exist in the installed client. A warning, and an error once the app declares that it ships a client installer (`<AiorosClient>true</AiorosClient>`). MSBuild describes the references to the analyzer in an additional file, as Roslyn's banned and public API analyzers read theirs.
+
+### CLIENT-11: Client code that uses a server file's code is reported
+
+- **Given** `Orders` declared in `Server/Orders.cs`, and a partial `Catalog` declared in `Models/Catalog.cs` whose method `Load` is declared in `Models/Catalog.Server.cs`
+- **When** `OrdersModel`, in `Models/OrdersModel.cs`, holds an `Orders`, calls `Orders.Count()` and calls `Catalog.Load()`, and the project is analyzed
+- **Then**
+  - Each use is a warning, `AIOROS049`, at its line: `'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).`, once per line and server file or reference, and `Catalog.Load` likewise.
+  - Using `Catalog` itself, declared in client code, is not reported.
+  - With `<AiorosClient>true</AiorosClient>`, they are errors.
+- **When** the same code is in `Server/`, a `*.Server.cs` or a `*.Loader.cs` file
+- **Then** nothing is reported.
+
+### CLIENT-12: Client code that uses a server reference's types is reported
+
+- **Given** a reference to `Backend` marked `Aioros="Server"`, which declares `AppDbContext` and depends on the package `Microsoft.EntityFrameworkCore`, and the app's own package `Microsoft.Data.Sqlite`, which `Backend` also depends on
+- **When** `UsersModel`, in client code, takes an `AppDbContext`, a `DbContext` and a `SqliteConnection`, and the project is analyzed
+- **Then**
+  - `AppDbContext` is `AIOROS049`: `'UsersModel' uses 'AppDbContext', which is server-only (declared in Backend, referenced with Aioros="Server"); ...`.
+  - `DbContext` is `AIOROS049`, naming the reference that brings it: `(from Microsoft.EntityFrameworkCore, which only Backend brings, referenced with Aioros="Server")`.
+  - `SqliteConnection` is not reported: a client reference brings it, as the desktop's local database does.
+- **When** the app has no server reference
+- **Then** nothing is reported.
+
+### CLIENT-13: A client reference that brings a server reference is reported
+
+- **Given** `Backend` marked `Aioros="Server"` and `Helpers`, a client project reference, which references `Backend`
+- **When** the project is analyzed
+- **Then**
+  - It is a warning, `AIOROS050`: `'Backend' is referenced with Aioros="Server", but the client reference 'Helpers' depends on it (Helpers > Backend), so the installed client still carries it; mark 'Helpers' Aioros="Server" too, or remove its dependency on 'Backend'`.
+  - Client code that uses `Backend`'s types is still `AIOROS049`.
+  - With `<AiorosClient>true</AiorosClient>`, it is an error.
+
+### CLIENT-14: The build describes the server references to the analyzer
+
+- **Given** the app of CLIENT-01, a client file `Models/Leaky.cs` that uses the backend's `Stock`, and a client project reference `ClientSplit.Helpers` that references the backend
+- **When** it is built normally, not as a client
+- **Then** the build succeeds and reports `AIOROS049` at `Models/Leaky.cs` and the line of the use, and `AIOROS050` naming `ClientSplit.Backend` and `ClientSplit.Helpers`, as warnings.
+
+## Contracts
+
+Everything a server function takes or returns crosses the network to the installed client, so it must exist there.
+
+### CLIENT-17: A server function exchanges only client types
+
+- **Given** `[ServerFunctions] IOrders` in client code, `Order` declared in `Server/Order.cs` and `AppDbContext` declared in `Backend`, marked `Aioros="Server"`
+- **When** `IOrders` returns `Task<IReadOnlyList<Order>>`, takes an `AppDbContext` and returns a client record, and the project is analyzed
+- **Then**
+  - The first two are `AIOROS052` at their method: `'IOrders.Latest' returns 'Order', which is server-only (declared in Server/Order.cs, a server file); everything a server function takes or returns reaches the installed client, so use a contract type: a DTO in client code or in a project marked Aioros="Contract"`, and `takes` for the parameter; `AIOROS049` is not reported again for them.
+  - The client record is not reported.
+  - An interface registered with `AddServerFunction<IStock, Stock>()` without `[ServerFunctions]` is reported at its method when it is declared in the project, and at the registration when it comes from a referenced assembly.
+  - A server function's interface declared in a server file is `AIOROS052`: `'IAudit' is a server function's interface, but it is declared in Server/IAudit.cs, a server file; the installed client calls it, so declare it in client code`.
+  - With `<AiorosClient>true</AiorosClient>`, they are errors.
+
+### CLIENT-18: A server function never exchanges an entity the server's database maps
+
+- **Given** `ShopDb : DbContext` in `Server/ShopDb.cs` with a `DbSet<Customer>`, `Customer` declared in client code, and a client record `CustomerPage` holding a `List<Customer>`
+- **When** a server function returns `Task<Customer>` and another returns `Task<CustomerPage>`
+- **Then** both are `AIOROS052`: `'ICustomers.Find' returns 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs`, and for the record `returns 'CustomerPage', which holds 'Customer' ...`; a type no `DbSet` maps is not reported.
+- **Given** `Shop.Contracts`, a referenced project, declaring `Order`, a record `OrderEnvelope(Order Item, int Count)` and a class `OrderBox` with an `Order?` property, and `Shop.Backend`, referenced with `Aioros="Server"`, whose `DbContext` `OrdersDb` maps `DbSet<Order>`
+- **When** server functions return `Task<OrderEnvelope>`, `Task<OrderBox>` and `Task<List<OrderBox>>`
+- **Then** each is `AIOROS052`: `returns 'OrderEnvelope', which holds 'Order', an entity that 'OrdersDb' maps (DbSet<Order>) ...`, and the same with `'OrderBox'` for the other two.
+
+### CLIENT-19: A contract project holds every server-function interface
+
+- **Given** a project reference marked `Aioros="Contract"`, `Shop.Contracts`
+- **When** a server function's interface is declared in the app instead
+- **Then** it is an error, `AIOROS053`: `'IOrders' is a server function's interface outside the contract project; the app marks Shop.Contracts Aioros="Contract", which then holds every server function's interface, so move it there`.
+- **When** the interface is in `Shop.Contracts`, or no reference is marked `Aioros="Contract"`
+- **Then** nothing is reported.

@@ -46,6 +46,11 @@ public static class AgentsFile
           contracts project referenced without a mark. Mark a backend project or package `Aioros="Server"` in the project
           file: the packages it brings stay out of the client with it. `Server(app)` cannot be awaited, so asynchronous
           startup work (a migration, a seed) goes in a hosted service registered in `Server(builder)`.
+        - Client code (every other file) never names a server file's type or a server-marked assembly's type (warning
+          `AIOROS049`): reach the server through a server function. A client project never references a server-marked
+          one (warning `AIOROS050`). A server function takes and returns only client types: DTO records in client code or
+          in a project marked `Aioros="Contract"`, never a type from the server or an entity of its `DbContext` (warning
+          `AIOROS052`).
         - The installed client's settings live in `appsettings.Client.json`, the only settings file it ships: every user
           can read it, so never put a secret, a connection string or a key there (error `AIOROS047`).
         - Before inventing a pattern, ask `search_docs`.

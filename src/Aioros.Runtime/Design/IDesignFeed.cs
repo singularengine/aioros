@@ -14,6 +14,9 @@ public interface IDesignFeed
 
     /// <summary>Whether <paramref name="xaml"/> parses, with the failure and its position when it does not.</summary>
     ValueTask<DesignError?> ParseAsync(string xaml, CancellationToken cancellationToken);
+
+    /// <summary>The text <paramref name="source"/> shows now, a tool's draft or its file's text fed over the build, or <see langword="null"/> when the build's text stands.</summary>
+    string? ShownText(string source) => null;
 }
 
 /// <summary>Why a source could not be shown at all, before its text was tried.</summary>

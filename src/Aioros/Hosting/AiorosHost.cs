@@ -163,6 +163,7 @@ public static partial class AiorosHost
         NotFound = app.NotFound,
         Error = app.Error,
         AppScheme = app.Scheme,
+        Contracts = development ? app.Contracts : System.Collections.Immutable.ImmutableDictionary<string, Pages.PageDesign>.Empty,
         PageCacheBytes = Bytes(pageCacheBytes, Targets.Ssr.Caching.PageCache.DefaultMaxBytes),
     };
 

@@ -46,17 +46,24 @@ public static class DesignRequests
     }
 
     /// <summary>
-    /// The page a design request in development renders: its data source applied (<c>source=real|mock:&lt;scenario&gt;|fake:&lt;Type&gt;</c>),
-    /// or none once a source it cannot apply is refused with <c>400</c> and its code.
+    /// The page a design request in development renders: its data source applied (<c>source=real|mock:&lt;scenario&gt;|fake:&lt;Type&gt;</c>,
+    /// the header's unless <paramref name="source"/> names one), a page's contract read from its shown text, or none once a
+    /// source it cannot apply is refused with <c>400</c> and its code.
     /// </summary>
-    internal static async Task<PageDefinition?> PageAsync(HttpContext http, PageDefinition page, SsrOptions options)
+    internal static async Task<PageDefinition?> PageAsync(HttpContext http, PageDefinition page, SsrOptions options, string? source = null)
     {
-        if (!options.Development || Of(http)?.Source is not { } source)
+        if (!options.Development || (source ?? Of(http)?.Source) is not { } applied)
         {
             return page;
         }
 
-        var outcome = await DesignSources.ApplyAsync(page, source, options.ProjectDirectory, http.RequestAborted);
+        var scope = new DesignScope(options.ProjectDirectory) { Contracts = options.Contracts };
+        if (http.RequestServices?.GetService<IDesignFeed>() is { } feed)
+        {
+            scope = scope with { ShownText = feed.ShownText };
+        }
+
+        var outcome = await DesignSources.ApplyAsync(page, applied, scope, http.RequestAborted);
         if (outcome.Page is not null)
         {
             return outcome.Page;
@@ -69,23 +76,37 @@ public static class DesignRequests
         json.WriteString("code", outcome.Code);
         if (outcome.Code == DesignSources.UnknownFake)
         {
-            json.WriteStartArray("fakes");
-            foreach (var fake in outcome.Fakes)
-            {
-                json.WriteStringValue(fake);
-            }
-
-            json.WriteEndArray();
+            Strings(json, "fakes", outcome.Fakes);
         }
-        else if (outcome.Code == DesignSources.UnknownScenario)
+        else if (outcome.Code is DesignSources.UnknownScenario or DesignSources.NoMock)
         {
             json.WriteString("source", page.Source);
             json.WriteString("scenario", outcome.Scenario);
         }
 
+        if (outcome.Code == DesignSources.NoMock)
+        {
+            Strings(json, "slots", outcome.Slots);
+            if (outcome.DataType is { } type)
+            {
+                json.WriteString("dataType", type);
+            }
+        }
+
         json.WriteEndObject();
         await json.FlushAsync(http.RequestAborted);
         return null;
+    }
+
+    private static void Strings(Utf8JsonWriter json, string name, IEnumerable<string> values)
+    {
+        json.WriteStartArray(name);
+        foreach (var value in values)
+        {
+            json.WriteStringValue(value);
+        }
+
+        json.WriteEndArray();
     }
 }
 

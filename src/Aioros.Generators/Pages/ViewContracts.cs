@@ -131,7 +131,26 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
             + (fakes.Count == 0 ? string.Empty : " { Fakes = global::System.Collections.Immutable.ImmutableDictionary.CreateRange(global::System.StringComparer.Ordinal, new[] { " + string.Join(", ", fakes) + " }) }");
     }
 
-    /// <summary>The design source: the mocks and the command they share, or none when no page binds a contract in a design build.</summary>
+    /// <summary>
+    /// The mock of every view contract of the app in a design build, bound by a page or not, by the contract's full name, so
+    /// a page whose shown text binds a contract its file does not yet bind finds its mock (CONTRACT-20); empty otherwise.
+    /// </summary>
+    public string Registry()
+    {
+        const string Empty = "global::System.Collections.Immutable.ImmutableDictionary<string, global::Aioros.Pages.PageDesign>.Empty";
+        if (!design)
+        {
+            return Empty;
+        }
+
+        var entries = PageLoaders.Types(compilation.Assembly.GlobalNamespace).Where(type => type.Arity == 0 && Is(type)).Select(contract => (Name: contract.ToDisplayString(), Mock: Mock(contract))).Where(entry => entry.Mock is not null)
+            .OrderBy(entry => entry.Name, StringComparer.Ordinal)
+            .Select(entry => "new global::System.Collections.Generic.KeyValuePair<string, global::Aioros.Pages.PageDesign>(\"" + entry.Name + "\", new global::Aioros.Pages.PageDesign(\"" + entry.Name + "\", global::" + Namespace + "." + entry.Mock + ".Read))")
+            .ToList();
+        return entries.Count == 0 ? Empty : "global::System.Collections.Immutable.ImmutableDictionary.CreateRange(global::System.StringComparer.Ordinal, new[] { " + string.Join(", ", entries) + " })";
+    }
+
+    /// <summary>The design source: the mocks and the command they share, or none when no contract has a mock in a design build.</summary>
     public string? Emit()
     {
         var mocks = _mocks.Values.Where(mock => mock is not null).Select(mock => mock!.Value).OrderBy(mock => mock.Name, StringComparer.Ordinal).ToList();

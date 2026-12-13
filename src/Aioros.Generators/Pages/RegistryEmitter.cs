@@ -268,6 +268,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             + "    public static global::Aioros.Pages.PageDefinition? NotFound { get; } = " + _notFound + ";\n\n"
             + "    public static global::Aioros.Pages.PageDefinition? Error { get; } = " + _error + ";\n\n"
             + "    public static global::Aioros.Pages.PageDefinition? NativeOnly { get; } = " + _nativeOnly + ";\n\n"
+            + "    public static global::System.Collections.Immutable.ImmutableDictionary<string, global::Aioros.Pages.PageDesign> Contracts { get; } = " + (Contracts?.Registry() ?? "global::System.Collections.Immutable.ImmutableDictionary<string, global::Aioros.Pages.PageDesign>.Empty") + ";\n\n"
             + "    private static T Require<T>(" + Provider + " services) where T : class =>\n"
             + "        services.GetService(typeof(T)) as T ?? throw new global::System.InvalidOperationException($\"{typeof(T)} is not registered.\");\n"
             + _factories

@@ -4,6 +4,15 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- A design build lists the mock of every view contract, bound by a page or not, in `AiorosApp.Contracts`, and a design request's `mock:<scenario>` source reads a page's contract from the text it shows now (`IDesignFeed.ShownText`, a tool's draft included), so a drafted page bound to a contract its file does not yet bind renders on that contract's mock without a rebuild (CONTRACT-20, CONTRACT-21).
+- The engine's capture (`/_aioros/capture`) takes the design source a page request takes: `X-Aioros-Design`'s `source`, or `source` in the query, with the same refusals; it still needs the development token (CONTRACT-23).
+
+### Changed
+
+- A `mock:<scenario>` source that a slot it names cannot take, because the slot has no contract mock and no loader that reads data, or its shown text binds a type the running build has no mock for, is refused with `400` and `{ "code": "no-mock", "source", "scenario", "slots", "dataType"? }` (`DesignSources.NoMock`, `DesignOutcome.Slots` and `DataType`), and the native renderer refuses it with `no-mock`, where both silently rendered the real model before (CONTRACT-22, CONTRACT-24).
+
 ### Security
 
 - `aioros mcp` refuses an agent's request whose id is still in flight with an invalid request error (`-32600`), never relaying it: an agent that reused one id for two calls could have the person allow the first and the bridge send the second. A hub should bind a grant to the permission request it answered and its route, never to the capability alone (MCP-57).

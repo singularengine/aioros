@@ -19,6 +19,11 @@ public sealed class DesignFeed(Func<ValueTask<AvaloniaPageEngine>> engine, IEven
 
     private Task<ImmutableArray<ReferencedProject>>? _references;
 
+    /// <summary>The sources the engine reads its shown texts from, which <see cref="ShownText"/> answers from.</summary>
+    public XamlSources? Sources { get; init; }
+
+    public string? ShownText(string source) => Sources?.TextOf(ProjectSources.Normalize(source));
+
     public async ValueTask<DesignShown> ShowAsync(string source, string xaml, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(xaml);

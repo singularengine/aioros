@@ -531,6 +531,22 @@ public sealed class NativeRendererTests(DesktopFixture fixture)
         Assert.Equal(1, runs);
     }
 
+    [Fact]
+    [Trait("AC", "CONTRACT-24")]
+    public async Task TheNativeRendererRefusesAMockSourceNoSlotCanTakeAsync()
+    {
+        await using var harness = new RendererHarness(fixture, [new PageDefinition("/n", "Pages/n/Page.axaml", static _ => new Titled("real"), [])]);
+        await harness.WriteAsync("Pages/n/Page.axaml", RendererHarness.Head + " x:DataType=\"m:Titled\"><TextBlock Text=\"{Binding Title}\" /></UserControl>");
+        await harness.WriteFileAsync("Pages/n/Page.scenarios.json", """{ "scenarios": { "default": { "page": { "title": "x" } } } }""");
+
+        var (opened, views) = await fixture.OnUiAsync(async () => (await harness.Renderer.OpenAsync(new ViewRequest("n", "/n", 200, 100, Source: "mock:default")), harness.Renderer.Views.Count));
+
+        Assert.Equal("no-mock", opened.Refusal);
+        Assert.Contains("'Pages/n/Page.axaml'", opened.Message, StringComparison.Ordinal);
+        Assert.Contains("page", opened.Message, StringComparison.Ordinal);
+        Assert.Equal(0, views);
+    }
+
     private static PageDefinition SourcedPage(Func<int> run) => new("/c", "Pages/c/Page.axaml", static _ => null, [])
     {
         Loader = new LoaderDefinition((_, _, _) => ValueTask.FromResult(new LoaderOutcome(new Titled("real " + run()))), static (_, data) => data),

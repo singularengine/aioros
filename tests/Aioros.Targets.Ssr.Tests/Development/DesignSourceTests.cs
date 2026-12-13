@@ -30,6 +30,11 @@ public sealed class DesignSourceTests : IAsyncLifetime
     {
         Directory.CreateDirectory(Path.Combine(_project, "Pages", "inbox"));
         await File.WriteAllTextAsync(Path.Combine(_project, "Pages", "inbox", "Page.scenarios.json"), Scenarios, TestContext.Current.CancellationToken);
+        foreach (var page in (string[])["drafted", "plain"])
+        {
+            Directory.CreateDirectory(Path.Combine(_project, "Pages", page));
+            await File.WriteAllTextAsync(Path.Combine(_project, "Pages", page, "Page.scenarios.json"), """{ "scenarios": { "default": { "page": { "title": "Drafted" } } } }""", TestContext.Current.CancellationToken);
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -130,6 +135,95 @@ public sealed class DesignSourceTests : IAsyncLifetime
         Assert.Equal(0, _fakes);
     }
 
+    [Fact]
+    [Trait("AC", "CONTRACT-21")]
+    public async Task AMockSourceFollowsTheContractTheShownTextBindsAsync()
+    {
+        var feed = new ShownFeed();
+        var (app, site) = await StartAsync(development: true, feed);
+        await using var running = app;
+
+        feed.Show("Pages/drafted/Page.axaml", Bound("p:IInboxModel"));
+        var contract = await RequestAsync(app, $"token={Token}; source=mock:default", "/drafted");
+        var mocked = Single(site);
+        feed.Show("Pages/drafted/Page.axaml", Bound("p:InboxModel"));
+        var direct = await RequestAsync(app, $"token={Token}; source=mock:default", "/drafted");
+
+        Assert.Equal(StatusCodes.Status200OK, contract.Response.StatusCode);
+        Assert.Equal(new Mock("Drafted"), mocked);
+        Assert.Equal(StatusCodes.Status400BadRequest, direct.Response.StatusCode);
+        Assert.Equal("""{"code":"no-mock","source":"Pages/drafted/Page.axaml","scenario":"default","slots":["page"],"dataType":"App.InboxModel"}""", await BodyAsync(direct));
+        Assert.Single(site.Engine.Renders);
+    }
+
+    [Fact]
+    [Trait("AC", "CONTRACT-22")]
+    public async Task AMockSourceNoSlotOfThePageCanTakeIsRefusedAsync()
+    {
+        var feed = new ShownFeed();
+        var (app, site) = await StartAsync(development: true, feed);
+        await using var running = app;
+
+        var plain = await RequestAsync(app, $"token={Token}; source=mock:default", "/plain");
+        feed.Show("Pages/plain/Page.axaml", Bound("p:INewModel"));
+        var unbuilt = await RequestAsync(app, $"token={Token}; source=mock:default", "/plain");
+
+        Assert.Equal((StatusCodes.Status400BadRequest, StatusCodes.Status400BadRequest), (plain.Response.StatusCode, unbuilt.Response.StatusCode));
+        Assert.Equal("""{"code":"no-mock","source":"Pages/plain/Page.axaml","scenario":"default","slots":["page"]}""", await BodyAsync(plain));
+        Assert.Equal("""{"code":"no-mock","source":"Pages/plain/Page.axaml","scenario":"default","slots":["page"],"dataType":"App.INewModel"}""", await BodyAsync(unbuilt));
+        Assert.Empty(site.Engine.Renders);
+    }
+
+    [Fact]
+    [Trait("AC", "CONTRACT-23")]
+    public async Task TheEnginesCaptureTakesTheDesignSourceAsync()
+    {
+        var (app, _) = await StartAsync(development: true);
+        await using var running = app;
+        var capture = app.Services.GetRequiredService<FakeCapture>();
+
+        var headed = await CaptureAsync(app, "", $"token={Token}; source=mock:empty");
+        var headedModel = capture.Last?.Models.Last();
+        var queried = await CaptureAsync(app, "&source=mock:empty", null);
+        var queriedModel = capture.Last?.Models.Last();
+        var loadsAfterMocks = _loads;
+        var fake = await CaptureAsync(app, "&source=fake:Missing", null);
+        var real = await CaptureAsync(app, "", null);
+        var realModel = capture.Last?.Models.Last();
+        var untokened = await CaptureAsync(app, "&source=mock:empty", null, token: null);
+
+        Assert.Equal(("image/png", "image/png"), (headed.Response.ContentType, queried.Response.ContentType));
+        Assert.Equal((new Mock("Nothing yet"), new Mock("Nothing yet")), (headedModel, queriedModel));
+        Assert.Equal(0, loadsAfterMocks);
+        Assert.Equal(StatusCodes.Status400BadRequest, fake.Response.StatusCode);
+        Assert.Equal("""{"code":"unknown-fake","fakes":["InboxFake"]}""", await BodyAsync(fake));
+        Assert.Equal(new Real("loaded"), realModel);
+        Assert.Equal(StatusCodes.Status200OK, real.Response.StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, untokened.Response.StatusCode);
+    }
+
+    private static string Bound(string type) =>
+        $"""<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="using:App" x:DataType="{type}" />""";
+
+    private static Task<HttpContext> CaptureAsync(WebApplication app, string query, string? design, string? token = Token) =>
+        app.GetTestServer().SendAsync(http =>
+        {
+            http.Request.Method = HttpMethods.Get;
+            http.Request.Path = CaptureEndpoint.Path;
+            http.Request.QueryString = new QueryString("?path=%2Finbox" + query);
+            http.Connection.RemoteIpAddress = IPAddress.Loopback;
+            http.Request.Host = new HostString("localhost");
+            if (token is not null)
+            {
+                http.Request.Headers[DevelopmentBuild.TokenHeader] = token;
+            }
+
+            if (design is not null)
+            {
+                http.Request.Headers[DesignRequests.Header] = design;
+            }
+        }, TestContext.Current.CancellationToken);
+
     private static object? Single(Site site) => Assert.Single(site.Engine.Renders).Models.Last();
 
     private static async Task<string> BodyAsync(HttpContext answer)
@@ -169,23 +263,46 @@ public sealed class DesignSourceTests : IAsyncLifetime
         },
         static (_, data) => new Real((string)data!));
 
-    private async Task<(WebApplication App, Site Site)> StartAsync(bool development)
+    private async Task<(WebApplication App, Site Site)> StartAsync(bool development, ShownFeed? feed = null)
     {
-        var site = new Site(new SsrOptions { Development = development, DevelopmentToken = Token, ProjectDirectory = _project });
+        var site = new Site(new SsrOptions { Development = development, DevelopmentToken = Token, ProjectDirectory = _project, Contracts = System.Collections.Immutable.ImmutableDictionary<string, PageDesign>.Empty.Add("App.IInboxModel", Design()) });
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddSingleton(new Clock("Clock"));
+        builder.Services.AddSingleton<FakeCapture>().AddSingleton<Aioros.Runtime.Rendering.IPageCapture>(static services => services.GetRequiredService<FakeCapture>());
+        if (feed is not null)
+        {
+            builder.Services.AddSingleton<Aioros.Runtime.Design.IDesignFeed>(feed);
+        }
+
         var app = builder.Build();
         app.MapAiorosPages(
         [
             new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => null, []) { Loader = Loader(), Design = Design() },
             new PageDefinition("/bare", "Pages/bare/Page.axaml", static _ => null, []) { Loader = Loader(), Design = Design() },
+            new PageDefinition("/drafted", "Pages/drafted/Page.axaml", static _ => new Real("model"), []),
+            new PageDefinition("/plain", "Pages/plain/Page.axaml", static _ => new Real("model"), []),
         ]);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return (app, site);
     }
 
     private sealed record Clock(string Name);
+
+    private sealed class ShownFeed : Aioros.Runtime.Design.IDesignFeed
+    {
+        private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
+
+        public void Show(string source, string xaml) => _texts[source] = xaml;
+
+        public ValueTask<Aioros.Runtime.Design.DesignShown> ShowAsync(string source, string xaml, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Aioros.Runtime.Design.DesignShown> RevertAsync(string source, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Aioros.Runtime.Design.DesignError?> ParseAsync(string xaml, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public string? ShownText(string source) => _texts.GetValueOrDefault(source);
+    }
 
     private sealed record Mock(string Title);
 

@@ -141,6 +141,8 @@ Run these from the app's folder:
 
 `aioros build` compiles every page to a render plan, so production serves them without starting the XAML engine. If a page cannot become a plan, the build fails and names the XAML element responsible.
 
+`aioros build --installer` builds the desktop app's installer. With `--server=https://your.site`, it builds an installed client that works against your website and is compiled without your server code: read [client and server code](concepts.md#client-and-server-code) before you ship one.
+
 To export its plans, the build starts the published app once in `Production`. On a machine without production settings, such as a CI runner, pick another environment with `aioros build --environment=Staging`, or skip a production-only check while the plans are exported:
 
 ```csharp

@@ -16,6 +16,7 @@ The handful of ideas you need to build an app with Aioros. It assumes you know s
 - [Services and server functions](#services-and-server-functions)
 - [Live pages](#live-pages)
 - [The desktop](#the-desktop)
+- [Client and server code](#client-and-server-code)
 - [What the build checks](#what-the-build-checks)
 
 ## Pages and routes
@@ -63,7 +64,7 @@ A page names its view model with `x:DataType`. A source generator builds it, wit
 
 ## Loaders
 
-When a page needs data, add a loader beside it: `Page.Loader.cs` next to `Page.axaml`. It runs on the server; a page only the desktop shows can read the user's machine instead, through `Page.Client.Loader.cs` (see [the desktop](#the-desktop)). A loader is a class whose services come through its constructor. Its route parameters arrive as arguments:
+When a page needs data, add a loader beside it: `Page.Loader.cs` next to `Page.axaml`. It runs on the server; a page only the desktop shows can read the user's machine instead, through `Page.Client.Loader.cs` (see [desktop-only pages](#desktop-only-pages)). A loader is a class whose services come through its constructor. Its route parameters arrive as arguments:
 
 ```csharp
 using Aioros.Pages;
@@ -162,39 +163,7 @@ When the behavior must differ by platform, `OnPlatform` accepts a `Web` value.
 
 Services are registered on `builder.Services`, as in any ASP.NET Core app. A page's view models live in one scope per request on the web and one per page on the desktop.
 
-A service that must always run on the server, because it touches the database or holds a secret, is declared as a server function. Its registration, like everything only the server runs, goes in the generated server entry point, which you implement in `Program.Server.cs`:
-
-```csharp
-static partial class AiorosApplication
-{
-    static partial void Server(WebApplicationBuilder builder)
-    {
-        builder.AddServerFunction<IIssueFunctions, IssueFunctions>();
-        builder.Services.AddDbContext<IssuesDb>();
-    }
-
-    static partial void Server(WebApplication app) => app.MapGet("/export.json", ExportAsync);
-}
-```
-
-The host calls `Server(builder)` at the end of `CreateBuilder` and `Server(app)` in `MapAioros`, on the website and in the desktop app that runs its server in process, never in the installed client. A partial method that may be left out must return `void`, so `Server(app)` cannot be awaited: asynchronous startup work, such as migrating or seeding a database, goes in a hosted service registered in `Server(builder)`, whose `StartAsync` the host awaits before the server takes requests:
-
-```csharp
-builder.Services.AddHostedService<SeedOnStart>();
-
-sealed class SeedOnStart(IServiceScopeFactory scopes) : IHostedService
-{
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<Seeder>().SeedAsync(cancellationToken);
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-}
-```
-
-On the web it is called in process. In an installed desktop app, the same interface is implemented by a generated HTTP client, so the view models do not change.
+A service that must always run on the server, because it touches the database or holds a secret, is a server function: an interface the view models take in their constructor, and an implementation registered with `builder.AddServerFunction<IOrderFunctions, OrderFunctions>("orders")`. On the website and in the desktop app with its server in process, the interface calls the implementation directly. In the installed client, a generated HTTP client implements the same interface, so the view models do not change. Where the interface, the implementation and its registration go is the subject of [client and server code](#client-and-server-code).
 
 Every server function is a public HTTP endpoint (`POST /_sf/{group}/{function}`): the installed app needs it, so anyone who finds the route can call it. Who may call each function is `[Authorize]` on its implementation, as on a controller action, or `[AllowAnonymous]` when anyone may, signed in or not:
 
@@ -203,13 +172,13 @@ Every server function is a public HTTP endpoint (`POST /_sf/{group}/{function}`)
 public sealed class IssueFunctions(Store store) : IIssueFunctions
 {
     [AllowAnonymous]
-    public Task<Issue[]> ListAsync() => store.ListAsync();
+    public Task<IssueRow[]> ListAsync() => store.ListAsync();
 
     public Task SaveAsync(IssueChanges changes) => store.SaveAsync(changes);
 }
 ```
 
-A function with neither is open to anyone and the build warns about it (`AIOROS046`, whose code fix adds `[Authorize]`); it will be an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, as it guards an ASP.NET Core endpoint without one, and never one with `[AllowAnonymous]`; the build cannot see it, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions.
+The attribute can sit on the method, its class or its interface. A function with neither is open to anyone, and the build warns about it (`AIOROS046`, whose code fix adds `[Authorize]`); it becomes an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, answering `401` or `403`, as it guards an ASP.NET Core endpoint without one, and never a function with `[AllowAnonymous]`; the build cannot see the policy, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions. A page loader is reached over HTTP too (`/_data`), so one without `[Authorize]` serves its data to anyone.
 
 ## Live pages
 
@@ -219,38 +188,231 @@ Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sen
 
 `dotnet run -- --desktop` opens the same app in a native window. The XAML runs natively, with no browser and no translation, and the pages, view models and services are the ones the web uses.
 
-An installed client, built with `aioros build --installer --server=https://your.site`, works against your server and runs on every user's machine, where anyone can read its files. So it ships one settings file, `appsettings.Client.json`, which it reads from its own folder, whatever directory it was started from, over `appsettings.json` and under the environment and the command line. Your other `appsettings*.json` files and the symbols (`.pdb`) stay out of it; the symbols are kept in `.aioros/installer/symbols` to read crash reports. The publish fails with `AIOROS047` if the client's output holds another settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret: a connection string, a key named like `Secret`, `Password`, `ApiKey` or `Token`, or a value in a known secret format. Keep those on the server and reach them through a server function. An installer built without `--server` runs your server in process, so it ships your configuration as before.
+`aioros build --installer` builds an installer for it in one of two shapes. Without `--server`, the desktop app runs your server in process, as `dotnet run -- --desktop` does, and ships your configuration. With `--server=https://your.site`, it builds the installed client, which works against your website and is compiled without your server code: see [client and server code](#client-and-server-code).
 
-The installed client is also compiled without your server code, so the installer holds no query, loader body or backend package to decompile. The build leaves out the server files: every `*.Loader.cs` but client loaders, every `*.Server.cs` and everything under the project's `Server/` folder, along with each `ProjectReference` or `PackageReference` marked `Aioros="Server"`:
-
-```xml
-<ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
-<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Aioros="Server" />
-```
-
-Mark the backend project and let it bring its own packages: everything a server-marked project or package brings, its transitive packages included (Entity Framework, a database driver and its native libraries), stays out of the client, unless client code references the same package itself. A type the client needs cannot live in a server-marked project, though: when the client build fails because a page or a model names a backend type, move the data records and the function interfaces into client code, or into a contracts project that both the app and the backend reference without the mark.
-
-```xml
-<ProjectReference Include="../Shop.Contracts/Shop.Contracts.csproj" />
-<ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
-```
-
-The generators still read those files, so the client gets each loader's stub and each function's client with the same contracts as the server's; it reads its data from the server's `/_data` and calls its functions over `/_sf`, and registers their clients itself. Everything else is client code and must compile without them: a loader's data record and a function's interface live beside the model, and `Program.cs` holds only what every host runs. A registration of the server written in client code (`AddServerFunction`, `builder.Server(...)`) is warned about (`AIOROS048`); with `<AiorosClient>true</AiorosClient>` in the project, which says the app ships a client installer, it is an error. A client build refuses to start without its server: in `Development`, set `Aioros:Server`.
-
-The editor tells you where client code crosses that line, in every build and not only when you build the installer. A client file that uses a type or a member declared only in a server file, or a type of an assembly only your server references bring, is warned about at its line (`AIOROS049`): it would not exist in the installed client, so call it through a server function or move the code into a server file. A package your backend uses is server-only only if no client reference brings it too, so the desktop's own local SQLite or EF Core stays client code. A client project that references a server-marked one is warned about too (`AIOROS050`): the installed client would still carry the server's assembly through it, or at least the packages it brings, even when the compiler drops a reference nothing uses. Both are errors with `<AiorosClient>true</AiorosClient>`.
-
-A page that only the desktop shows (`a:Page.Platforms="Desktop"`) often reads the user's own machine: a keychain, local repositories, a local CLI. The server cannot see any of that, so name its loader `Page.Client.Loader.cs` instead of `Page.Loader.cs`. A client loader is client code: it compiles into the installed client and runs in the app's own process in every desktop role, so the installed client never asks `/_data` for it and the server never runs it. It may use whatever the machine offers, but not server code (`AIOROS049`); for what the server holds, it calls a server function. Every other loader stays on the server, so the secure choice is the default. Only a page the web never renders can have one: a client loader beside a page the web also renders, a layout or a view, which web pages can share, is an error (`AIOROS054`), and a desktop-only page with both a client and a server loader is an error too (`AIOROS055`): its data comes from one place.
-
-```
-Pages/repos/Page.axaml              a:Page.Platforms="Desktop"
-Pages/repos/Page.Client.Loader.cs   reads the local repositories, runs on the user's machine
-```
-
-A server function's contract crosses the network, so what it takes and returns must be client code: a type from a server file or a server-only assembly is reported at the method (`AIOROS052`), as is an interface declared in a server file, and an entity your server's `DbContext` maps with a `DbSet<T>`, which would send every column it maps, whether returned itself or held by a DTO's properties, wherever the DTO is declared; return a DTO with what the client needs. Mark a shared contracts project `Aioros="Contract"` to require every server function's interface to live there (`AIOROS053`).
-
-After a client installer's publish, the build reads what it published and fails with `AIOROS051` if the server's code got in anyway: a library only your server references bring, listed in the installer's `.deps.json` or published as an assembly, or a type compiled from a server file. It names the library and the client reference that brings it, or the type and its file. There is no fixed list of server-only packages: a database package is server-only because you marked the reference that brings it `Aioros="Server"`, not because of its name.
+Every installed app takes its own folder (`AppContext.BaseDirectory`) as its content root, whatever directory it was started from, so a desktop launcher, a terminal in another folder or an AppImage finds the settings files beside it.
 
 Where the right behavior depends on the platform and on your app, such as a real file path or a very large file, the framework does not guess. It gives you `OnPlatform` to branch.
+
+## Client and server code
+
+One project holds your app, and the same view models run on the website and on the desktop. The installed client, though, runs on every user's machine, where anyone can read and decompile its files, so it is built without your server code. The build tells the two apart by file names and project references, never by code inside a file.
+
+### What runs where
+
+| | Website | Desktop with its server in process | Installed client |
+| --- | --- | --- | --- |
+| Started by | `dotnet run`, `aioros start` | `dotnet run -- --desktop`, `aioros build --installer` | `aioros build --installer --server=https://your.site` |
+| Role (`AiorosRole`) | `Server` | `InProcess` | `Client` |
+| Server code | Compiled, runs | Compiled, runs | Not compiled |
+| `Page.Loader.cs` | Runs on the server | Runs in the app | Runs on the server, through `/_data` |
+| Server functions | Called in process | Called in process | Called on the server, through `/_sf` |
+| `Page.Client.Loader.cs` | Never runs | Runs in the app | Runs in the app, on the user's machine |
+| Settings it ships | Every `appsettings*.json` | Every `appsettings*.json` | `appsettings.Client.json` only |
+
+The website and the desktop with its server in process compile every file, so an app that never builds a client installer is not affected by the split, apart from the warnings below. A client build refuses to start in process or as the website, since it holds no server code: to run it in `Development`, set `Aioros:Server` to your website's address.
+
+### Three kinds of code
+
+- **Contracts** are the public API between the two: each server function's interface and the records it takes and returns, and each loader's data record. They compile into both, and every `/_sf` route they describe is public HTTP. Keep them beside the model, or in a contracts project that both the app and the backend reference without the server mark.
+- **Client code** is every file that is not a server file: pages, view models, `Program.cs`, client loaders. It runs on the user's machine and reaches the server only through a server function or a loader's data. It never names a `DbContext`, an entity or another backend type.
+- **Server code** is the server files and the server references, which the client build leaves out:
+  - every `*.Loader.cs` except `*.Client.Loader.cs`;
+  - every `*.Server.cs`, and everything under the project's `Server/` folder;
+  - `Program.Server.cs`, which implements the generated server entry point;
+  - every `ProjectReference` or `PackageReference` marked `Aioros="Server"`, with every package it brings, its transitive ones included, unless client code references the same package itself.
+
+What only the server registers (`AddServerFunction`, the `DbContext`, authentication, server-only endpoints) goes in the generated server entry point, the partial methods `AiorosApplication.Server(WebApplicationBuilder builder)` and `Server(WebApplication app)`, which you implement in `Program.Server.cs`. The host calls `Server(builder)` at the end of `CreateBuilder` and `Server(app)` in `MapAioros`, on the website and in the desktop app with its server in process, never in the installed client, which registers each function's HTTP client itself. `Program.cs` keeps only what every host runs.
+
+Mark the backend project and let it bring its own packages: marking only the backend is enough, and Entity Framework, a database driver and its native libraries stay out of the client with it. A package is server-only because the reference that brings it is marked, not because of its name, so the desktop's own local SQLite or EF Core stays client code.
+
+### An example
+
+A shop whose orders live in a database. Its solution has three projects:
+
+```
+Shop.Contracts/Orders.cs                  IOrderFunctions, OrderRow: the public API
+Shop.Data/ShopDb.cs                       the DbContext and its entities (EF Core)
+Shop/Shop.csproj                          references both
+Shop/Program.cs                           what every host runs
+Shop/Program.Server.cs                    what only the server registers
+Shop/Server/OrderFunctions.cs             the functions' implementation
+Shop/Server/MigrateOnStart.cs             asynchronous startup work
+Shop/Models/OrdersModel.cs                the view model
+Shop/Pages/orders/Page.axaml              a page the web and the desktop show
+Shop/Pages/orders/Page.Loader.cs          its loader, on the server
+Shop/Pages/workstation/Page.axaml         a page only the desktop shows
+Shop/Pages/workstation/Page.Client.Loader.cs  its loader, on the user's machine
+```
+
+The app references the contracts plainly and the backend with the server mark. `<AiorosClient>true</AiorosClient>` says the app ships a client installer, which turns the boundary's warnings into errors:
+
+```xml
+<PropertyGroup>
+  <AiorosClient>true</AiorosClient>
+</PropertyGroup>
+<ItemGroup>
+  <ProjectReference Include="../Shop.Contracts/Shop.Contracts.csproj" Aioros="Contract" />
+  <ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
+</ItemGroup>
+```
+
+`Aioros="Contract"` is optional: it requires every server function's interface to live in that project. The contracts are plain C#, with records holding only what the client needs:
+
+```csharp
+namespace Shop.Contracts;
+
+public sealed record OrderRow(int Id, string Customer, decimal Total);
+
+public interface IOrderFunctions
+{
+    Task<OrderRow[]> ListAsync();
+
+    Task CancelAsync(int id);
+}
+```
+
+The implementation is server code, so it may use the `DbContext`. It maps each entity to the record and states who may call it:
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Shop.Contracts;
+using Shop.Data;
+
+namespace Shop.Server;
+
+[Authorize]
+public sealed class OrderFunctions(ShopDb db) : IOrderFunctions
+{
+    public Task<OrderRow[]> ListAsync() =>
+        db.Orders.Select(order => new OrderRow(order.Id, order.Customer.Name, order.Total)).ToArrayAsync();
+
+    [Authorize(Roles = "admin")]
+    public async Task CancelAsync(int id) => await db.Orders.Where(order => order.Id == id).ExecuteDeleteAsync();
+}
+```
+
+`Program.Server.cs` registers the server's side:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Shop.Contracts;
+using Shop.Data;
+using Shop.Server;
+
+static partial class AiorosApplication
+{
+    static partial void Server(WebApplicationBuilder builder)
+    {
+        builder.Services.AddDbContext<ShopDb>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Shop")));
+        builder.Services.AddHostedService<MigrateOnStart>();
+        builder.AddServerFunction<IOrderFunctions, OrderFunctions>("orders");
+    }
+
+    static partial void Server(WebApplication app) => app.MapGet("/health/db", (ShopDb db) => db.Database.CanConnectAsync());
+}
+```
+
+A partial method that may be left out must return `void`, so `Server(app)` cannot be awaited. Asynchronous startup work, such as migrating or seeding a database, goes in a hosted service registered in `Server(builder)`, whose `StartAsync` the host awaits before the server takes requests:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Shop.Data;
+
+namespace Shop.Server;
+
+public sealed class MigrateOnStart(IServiceScopeFactory scopes) : IHostedService
+{
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ShopDb>().Database.MigrateAsync(cancellationToken);
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+```
+
+The loader is server code too. Its data record is a contract, so it lives beside the model, where the client can compile it:
+
+```csharp
+using Aioros.Pages;
+using Microsoft.AspNetCore.Authorization;
+using Shop.Contracts;
+using Shop.Models;
+
+namespace Shop.Pages.Orders;
+
+[Authorize]
+public sealed class OrdersLoader(IOrderFunctions orders)
+{
+    public async Task<LoaderResult<OrdersData>> LoadAsync() => LoaderResult.With(new OrdersData(await orders.ListAsync()), "Orders");
+}
+```
+
+The view model is client code. It knows only the contracts, so it runs unchanged on the website, where the call stays in process, and in the installed client, where it goes over `/_sf`:
+
+```csharp
+using CommunityToolkit.Mvvm.Input;
+using Shop.Contracts;
+
+namespace Shop.Models;
+
+public sealed record OrdersData(OrderRow[] Rows);
+
+public sealed partial class OrdersModel(OrdersData data, IOrderFunctions orders)
+{
+    public OrderRow[] Rows { get; } = data.Rows;
+
+    [RelayCommand]
+    private Task CancelAsync(int id) => orders.CancelAsync(id);
+}
+```
+
+### Desktop-only pages
+
+A page that only the desktop shows (`a:Page.Platforms="Desktop"`) often reads the user's own machine: a keychain, local repositories, a local CLI. The server cannot see any of that, so name its loader `Page.Client.Loader.cs` instead of `Page.Loader.cs`. A client loader is client code: it compiles into the installed client and runs in the app's own process in every desktop role, so the installed client never asks `/_data` for it and the server never runs it. It may use whatever the machine offers, but not server code; for what the server holds, it calls a server function.
+
+```csharp
+using Aioros.Pages;
+using Shop.Models;
+
+namespace Shop.Pages.Workstation;
+
+public sealed class WorkstationLoader
+{
+    public LoaderResult<Workstation> Load() => LoaderResult.With(new Workstation(Environment.MachineName, Environment.UserName), "This computer");
+}
+```
+
+Every other loader stays on the server, so the secure choice is the default. A client loader sits only beside a page the web never renders: not beside a page the web also renders, nor a layout or a view, which web pages share (`AIOROS054`). And a desktop-only page has one loader, a client or a server one, not both (`AIOROS055`). `aioros mcp`'s `scaffold` writes one with `desktop: true` and `loader: true`.
+
+### The client's settings and files
+
+The installed client ships one settings file, `appsettings.Client.json`, read from the app's folder, with the environment's variables and the command line above it. Every user can read it, so it holds only what is safe to publish, such as a feature flag or a public endpoint. Your other `appsettings*.json` files and `secrets.json` stay out of the installer, and the symbols (`.pdb`) are kept in `.aioros/installer/symbols`, to read crash reports. Connection strings, keys and passwords stay on the server, reached through a server function.
+
+A relative path resolves against the process's working directory, not against the content root, and the working directory of an installed app is wherever it was started from. A relative SQLite `Data Source=app.db` therefore opens a different file from a launcher than from a terminal. Build file paths from `builder.Environment.ContentRootPath`, or, for data the app writes, from a per-user folder such as `Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)`, since the install folder may be read-only.
+
+### What the build checks on the boundary
+
+The analyzers report where client code crosses the line in every build, so the editor shows it while the code is written, not only when the installer is built. A client installer's build then checks what it published.
+
+| Diagnostic | What it means | What to do |
+| --- | --- | --- |
+| `AIOROS045` | A page the precompilation could not compile, because its model redirected or was not found at build time: its first request compiles it, and the engine renders every request if its plan cannot be kept. A warning, or an error with `<AiorosPlanFallback>error</AiorosPlanFallback>` | Make its model build without a signed-in user or a missing record, or accept the first-request compile |
+| `AIOROS046` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP. A warning until the beta, then an error | Add `[Authorize]` (the code fix), or `[AllowAnonymous]` when anyone may call it |
+| `AIOROS047` | A client installer's output holds a server settings file, `secrets.json` or a `.pdb`, or `appsettings.Client.json` holds what looks like a secret. An error | Move the secret to the server's settings and reach it through a server function; remove what adds the file back to the output |
+| `AIOROS048` | A server registration (`AddServerFunction`, `builder.Server(...)`) in client code, which the installed client would carry. An error with `<AiorosClient>true</AiorosClient>` | Move it into `AiorosApplication.Server(builder)` or `Server(app)` in `Program.Server.cs` |
+| `AIOROS049` | Client code uses a type or member declared only in a server file, or a type of an assembly only a server reference brings: it does not exist in the installed client. An error with `<AiorosClient>true</AiorosClient>` | Call it through a server function, or move the code into a server file |
+| `AIOROS050` | A client reference depends on a reference marked `Aioros="Server"`, so the installed client would still carry it. An error with `<AiorosClient>true</AiorosClient>` | Mark that reference `Aioros="Server"` too, or remove its dependency on the server project |
+| `AIOROS051` | A client installer's publish holds a library only the server references bring, or a type compiled from a server file. An error | Read the reference or the file it names, and remove what brings the server's code into the client |
+| `AIOROS052` | A server function whose interface is declared in server code, or which takes or returns a server-only type, or an entity a server `DbContext` maps (itself or inside a record). An error with `<AiorosClient>true</AiorosClient>` | Move the interface to client code or the contracts project, and return a record with only what the client needs |
+| `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`. An error | Move the interface into the contracts project |
+| `AIOROS054` | A client loader beside a page the web also renders, a layout or a view. An error | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) to load on the server |
+| `AIOROS055` | A page the web never renders with both a client loader and a server loader. An error | Keep `Page.Client.Loader.cs` and call a server function for what the server holds, or keep `Page.Loader.cs` alone |
+
+Every warning in that table is a warning so that an app moving to the split can build while it moves. An app that ships a client installer sets `<AiorosClient>true</AiorosClient>`. To move an existing app, follow [Moving an app to the client and server split](client-server-migration.md).
 
 ## What the build checks
 
@@ -259,7 +421,6 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | Diagnostic | What it reports |
 | --- | --- |
 | `AIOROS010` | A page that cannot become a render plan, with the reason and the XAML element |
-| `AIOROS045` | A page the precompilation could not compile because its model redirected or was not found at build time: its first request compiles it, and the engine renders every request of it if its plan cannot be kept. A warning, or an error with `<AiorosPlanFallback>error</AiorosPlanFallback>` in the project |
 | `AIOROS012` | A page view model registered as a singleton, which would be shared between users |
 | `AIOROS013` | Static mutable state in a view model |
 | `AIOROS014` | A process-wide messenger or service locator |
@@ -268,15 +429,6 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |
-| `AIOROS046` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP without signing in. A warning until the beta, then an error |
-| `AIOROS047` | A client installer's output that holds a server settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret |
-| `AIOROS048` | A registration of the server (`AddServerFunction`, `builder.Server(...)`) written in client code, which the installed client would carry. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
-| `AIOROS049` | Client code that uses a type or member declared only in a server file, or a type of an assembly only a reference marked `Aioros="Server"` brings: it does not exist in the installed client. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
-| `AIOROS050` | A client reference that depends on a reference marked `Aioros="Server"`, so the installed client still carries it. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
-| `AIOROS051` | A client installer's publish that holds a library only the references marked `Aioros="Server"` bring, or a type compiled from a server file |
-| `AIOROS052` | A server function whose interface is declared in server code, or which takes or returns a server-only type or an entity a server `DbContext` maps. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
-| `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`, once one is |
-| `AIOROS054` | A client loader (`Page.Client.Loader.cs`) beside a page the web also renders, a layout or a view: it runs on the user's machine only |
-| `AIOROS055` | A page the web never renders with both a client loader and a server loader |
+| `AIOROS045`–`AIOROS055` | Plan fallbacks, access rules and the client and server boundary: see [their table](#what-the-build-checks-on-the-boundary) |
 
 For how all of this works underneath, read the [architecture](architecture.md).

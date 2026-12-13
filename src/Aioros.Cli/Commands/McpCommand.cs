@@ -24,7 +24,7 @@ public static class McpCommand
         if (args[0] == "init-agents")
         {
             var written = await AgentsFile.WriteAsync(app.Root, CancellationToken.None);
-            await Console.Out.WriteLineAsync(written ? $"Wrote the aioros mcp and web patterns sections {AgentsFile.Name} lacked." : $"{AgentsFile.Name} already has the aioros mcp and web patterns sections.");
+            await Console.Out.WriteLineAsync(written ? $"Wrote the sections {AgentsFile.Name} lacked: aioros mcp, web patterns, client and server code." : $"{AgentsFile.Name} already has the aioros mcp, web patterns and client and server code sections.");
             return 0;
         }
 

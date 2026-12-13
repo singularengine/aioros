@@ -44,6 +44,23 @@ public sealed class GuideTests
         Assert.Equal(("concepts", "aioros://docs/concepts#loaders"), (loaders.GetProperty("doc").GetString(), loaders.GetProperty("address").GetString()));
         Assert.Contains("loader", loaders.GetProperty("excerpt").GetString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(0, nothing.GetProperty("hits").GetArrayLength());
+
+        foreach (var (query, section) in new[]
+        {
+            ("server function authorize", "concepts#services-and-server-functions"),
+            ("Program.Server.cs", "concepts#an-example"),
+            ("client loader", "concepts#desktop-only-pages"),
+            ("AIOROS049", "concepts#what-the-build-checks-on-the-boundary"),
+            ("appsettings.Client.json", "concepts#the-clients-settings-and-files"),
+            ("migrate client installer", "client-server-migration#moving-an-app-to-the-client-and-server-split"),
+        })
+        {
+            var (_, answer) = await mcp.CallAsync("search_docs", new() { ["query"] = query, ["limit"] = 3 });
+            Assert.Contains("aioros://docs/" + section, answer.GetProperty("hits").EnumerateArray().Select(static hit => hit.GetProperty("address").GetString()));
+        }
+
+        var (_, code) = await mcp.CallAsync("search_docs", new() { ["query"] = "AIOROS054", ["limit"] = 1 });
+        Assert.Equal("aioros://docs/concepts#what-the-build-checks-on-the-boundary", code.GetProperty("hits")[0].GetProperty("address").GetString());
     }
 
     [Fact]

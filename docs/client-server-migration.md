@@ -1,0 +1,95 @@
+# Moving an app to the client and server split
+
+From this release, an installed client (`aioros build --installer --server=https://your.site`) is built without your server code and ships no server settings. This guide shows how to migrate an existing app. [Client and server code](concepts.md#client-and-server-code) explains the model; this page is the checklist.
+
+## Who needs it
+
+- **An app that ships a client installer** follows every step below. Its installer build changes, and some of those changes stop it from compiling or starting until the app is moved.
+- **Every other app**, a website alone or a desktop app that runs its server in process, compiles every file as before. It sees warnings (`AIOROS046`, `AIOROS048`) and one behavior change, the `FallbackPolicy` of [step 2](#2-state-who-may-call-each-server-function), and nothing else breaks.
+
+## What breaks and what only warns
+
+| Change | Where | Effect |
+| --- | --- | --- |
+| The client build leaves out `*.Loader.cs` (except `*.Client.Loader.cs`), `*.Server.cs`, the `Server/` folder and the references marked `Aioros="Server"` | Client installer | Breaks: a client file that names a type declared there no longer compiles |
+| The client installer ships only `appsettings.Client.json`, and keeps its `.pdb` files in `.aioros/installer/symbols` | Client installer | Breaks: settings the client read from `appsettings.json` are gone until you copy them to `appsettings.Client.json` |
+| The publish fails on a server settings file, a `.pdb` or a secret in `appsettings.Client.json` (`AIOROS047`), and on server code that reached the installer (`AIOROS051`) | Client installer | Breaks the publish until it is fixed |
+| The host registers each server function's HTTP client in the installed client, and `ServerFunctionGroup.InProcess` is null there | Client installer | Breaks only an app that registered the clients itself: remove those registrations |
+| A client build refuses to start in process or as the website | Client build | Breaks running it without a server: set `Aioros:Server` in `Development` |
+| A loader beside a page the web also renders named `Page.Client.Loader.cs` (`AIOROS054`), or two loaders on a desktop-only page (`AIOROS055`) | Every build | Errors, for files that did not exist before this release |
+| `Aioros="Contract"` on a reference requires every server function's interface to live there (`AIOROS053`) | Every build | An error you opt into |
+| The app-wide `FallbackPolicy` guards each server function without a rule, answering `401` or `403`, instead of redirecting every anonymous `/_sf` call to the sign-in page | Every build | Behavior: `[AllowAnonymous]` functions are now reachable anonymously, as they say |
+| An installed app takes its own folder as its content root, whatever directory it was started from | Installed apps | Behavior: paths built from the content root now point at the install folder |
+| A server function without `[Authorize]` or `[AllowAnonymous]` (`AIOROS046`) | Every build | Warning, an error at the beta |
+| A server registration in client code (`AIOROS048`), client code that uses server code (`AIOROS049`), a client reference that brings a server one (`AIOROS050`), a server function's contract that holds server types or entities (`AIOROS052`) | Every build | Warnings, errors with `<AiorosClient>true</AiorosClient>` |
+
+## Steps
+
+Update the `Aioros` packages, build, and keep the list of warnings: each step below clears some of them.
+
+### 1. Move the server's registrations into Program.Server.cs
+
+Create `Program.Server.cs` beside `Program.cs` and implement the generated server entry point. Move into it every line only the server runs: `AddServerFunction`, the `DbContext`, authentication, server-only endpoints, and the body of any `builder.Server(...)`. `AIOROS048` points at each one left in `Program.cs`.
+
+```csharp
+static partial class AiorosApplication
+{
+    static partial void Server(WebApplicationBuilder builder)
+    {
+        builder.Services.AddDbContext<ShopDb>();
+        builder.AddServerFunction<IOrderFunctions, OrderFunctions>("orders");
+    }
+
+    static partial void Server(WebApplication app) => app.MapGet("/health/db", (ShopDb db) => db.Database.CanConnectAsync());
+}
+```
+
+`Server(app)` returns `void` and cannot be awaited. Startup work you awaited in `Program.cs`, such as `await db.Database.MigrateAsync()` or a seed, moves into a hosted service registered in `Server(builder)` with `builder.Services.AddHostedService<SeedOnStart>()`; the host awaits its `StartAsync` before the server takes requests. Blocking on the task instead (`.Wait()`, `.Result`) holds a thread through startup. The [example](concepts.md#an-example) shows the hosted service.
+
+### 2. State who may call each server function
+
+Give every implementation `[Authorize]`, or `[AllowAnonymous]` when anyone may call it, signed in or not. `AIOROS046` lists each one, and its code fix adds `[Authorize]`. If the app relied on a `FallbackPolicy` to protect `/_sf`, it still protects each function without a rule, but now answers `401` or `403` instead of a sign-in redirect, and no longer covers a function marked `[AllowAnonymous]`.
+
+### 3. Move the implementations into server files
+
+Move each server function's implementation, and the services only it uses, into the `Server/` folder or a `*.Server.cs` file. Loaders are already server files when they are named `Page.Loader.cs`. Keep each function's interface and each loader's data record in client code, beside the model: a record declared inside `Page.Loader.cs` must move out of it, or the client will not compile.
+
+### 4. Mark the backend
+
+Mark the project that holds the database and the server's logic:
+
+```xml
+<ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
+```
+
+Marking only the backend is enough. Every package it brings, Entity Framework, the database driver and its native libraries included, stays out of the client with it; you do not need to add or mark a `PackageReference` for them in the app. Mark a package the app references directly only when the server alone uses it. If another client project references the backend, `AIOROS050` names the chain: mark that project too, or remove its dependency.
+
+### 5. Move the contracts out of the backend
+
+The step most apps hit first. A record a server function returns, or a page binds, often lives in the backend next to the entities. Once the backend is marked, the client cannot compile it, and `AIOROS049` and `AIOROS052` point at each use. Create a contracts project for the server function interfaces and the records they take and return, referenced by the app without the server mark (and by the backend, if it builds those records):
+
+```xml
+<ProjectReference Include="../Shop.Contracts/Shop.Contracts.csproj" Aioros="Contract" />
+```
+
+`Aioros="Contract"` is optional; it makes the build require every server function's interface to live there (`AIOROS053`). Update the XAML namespaces of the pages that bind those records (`xmlns:c="using:Shop.Contracts"`). Where a function returned an entity of the `DbContext`, return a record with only what the client needs: an entity sends every column it maps, a password hash included.
+
+### 6. Write the client's settings
+
+Create `appsettings.Client.json` with the settings the installed client needs, and nothing else: every user can read it. A connection string, or a key named like `Secret`, `Password`, `ApiKey` or `Token`, fails the publish with `AIOROS047`; keep it on the server and reach it through a server function.
+
+### 7. Check file paths
+
+An installed app's content root is now its own folder. A relative path, however, still resolves against the process's working directory, which is wherever the app was started from, so a relative SQLite `Data Source=app.db` opens a different file from a launcher than from a terminal. Build such paths from `builder.Environment.ContentRootPath`, or from a per-user folder (`Environment.SpecialFolder.LocalApplicationData`) for data the app writes.
+
+### 8. Load desktop-only data on the user's machine
+
+A page marked `a:Page.Platforms="Desktop"` whose loader reads the user's machine (a keychain, local files, a local CLI) ran that loader on the remote server in the installed client. Rename it `Page.Client.Loader.cs`, so it runs in the app. For anything the server holds, it calls a server function. See [desktop-only pages](concepts.md#desktop-only-pages).
+
+### 9. Make the boundary an error
+
+Once the build has no warnings, add `<AiorosClient>true</AiorosClient>` to the app's project, so `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` fail the build from now on.
+
+### 10. Build the installer
+
+Build it with `aioros build --installer --server=https://your.site`. The publish ends with `Leak check: the client installer in … holds no server reference and no server file.`, or fails with `AIOROS051` naming the library and the reference that brings it, or the type and its file. To run the client build locally in `Development`, set `Aioros:Server` to your website's address.

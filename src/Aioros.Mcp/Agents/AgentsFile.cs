@@ -1,6 +1,6 @@
 namespace Aioros.Mcp.Agents;
 
-/// <summary>The app's <c>AGENTS.md</c>, where <c>aioros init-agents</c> writes how agents build the interface with <c>aioros mcp</c>.</summary>
+/// <summary>The app's <c>AGENTS.md</c>, where <c>aioros init-agents</c> writes how agents build the interface with <c>aioros mcp</c>, the web patterns and where client and server code go.</summary>
 public static class AgentsFile
 {
     public const string Name = "AGENTS.md";
@@ -36,31 +36,62 @@ public static class AgentsFile
         - View models stay framework-agnostic: no Aioros attribute and no base class; web behavior is declared in the XAML.
         - State that should be shareable lives in the URL.
         - Validation is `INotifyDataErrorInfo`; a command navigates through an `INavigator` taken in the constructor.
-        - Every server function is a public HTTP endpoint (`/_sf/...`): give each implementation `[Authorize]`, or
-          `[AllowAnonymous]` only when anyone may call it, signed in or not (warning `AIOROS046` otherwise). A page loader
-          without `[Authorize]` serves its data to anyone too.
-        - Server code lives in server files, which the installed client is built without: loaders in `Page.Loader.cs`,
-          server function implementations and their services in `*.Server.cs` or the `Server/` folder, and their
-          registrations in `AiorosApplication.Server(builder)` in `Program.Server.cs`, never in `Program.cs` (warning
-          `AIOROS048`). A loader's data record and a function's interface stay in client code, beside the model, or in a
-          contracts project referenced without a mark. Mark a backend project or package `Aioros="Server"` in the project
-          file: the packages it brings stay out of the client with it. `Server(app)` cannot be awaited, so asynchronous
-          startup work (a migration, a seed) goes in a hosted service registered in `Server(builder)`.
-        - A page only the desktop shows (`a:Page.Platforms="Desktop"`) that reads the user's machine (a keychain, local
-          files or repositories, a local CLI) names its loader `Page.Client.Loader.cs`: client code that runs in the app's
-          own process in every desktop role, never on the server. It never uses server code (warning `AIOROS049`) and
-          calls a server function for what the server holds. Only a page the web never renders has one (error
-          `AIOROS054`), and never beside a `Page.Loader.cs` (error `AIOROS055`). Every other loader is `Page.Loader.cs`.
-        - Client code (every other file) never names a server file's type or a server-marked assembly's type (warning
-          `AIOROS049`): reach the server through a server function. A client project never references a server-marked
-          one (warning `AIOROS050`). A server function takes and returns only client types: DTO records in client code or
-          in a project marked `Aioros="Contract"`, never a type from the server or an entity of its `DbContext` (warning
-          `AIOROS052`). A client installer whose publish still holds server code fails (error `AIOROS051`): read which
-          reference brings it.
-        - The installed client's settings live in `appsettings.Client.json`, the only settings file it ships: every user
-          can read it, so never put a secret, a connection string or a key there (error `AIOROS047`).
+        - Where each kind of code goes and what runs where: the section "Client and server code in an Aioros app".
         - Before inventing a pattern, ask `search_docs`.
         - Read every `AIOROS` diagnostic's message: it says what to change.
+
+        """;
+
+    public const string ClientServerHeading = "## Client and server code in an Aioros app";
+
+    public const string ClientServer = ClientServerHeading + """
+
+
+        The installed client runs on every user's machine, where anyone can decompile it, and every server function is a
+        public HTTP route (`POST /_sf/{group}/{function}`). Follow these rules in order:
+
+        1. **Contracts**, the public API: a server function's interface, the DTO records it takes and returns, and a
+           loader's data record. Put them beside the model, or in a contracts project the app references without
+           `Aioros="Server"` (optionally `Aioros="Contract"`, which then holds every interface).
+        2. **Client code**, every file that is not a server file: pages, view models, `Program.cs`, client loaders. It
+           reaches the server only through a server function's interface or a loader's data. Never use a `DbContext`,
+           an entity or any other backend type in a view model.
+        3. **Server code**, which the installed client is built without: `Page.Loader.cs`, `*.Server.cs`, the `Server/`
+           folder, and `Program.Server.cs`. Function implementations, the `DbContext`, secrets and server-only services
+           go there.
+        4. **Registrations.** `AddServerFunction`, the `DbContext`, authentication and server-only endpoints go in
+           `static partial void Server(WebApplicationBuilder builder)` and `Server(WebApplication app)` on
+           `static partial class AiorosApplication`, in `Program.Server.cs`. `Program.cs` holds only what every host runs.
+        5. **Async startup.** `Server(app)` cannot be awaited: a migration or a seed is an `IHostedService` registered in
+           `Server(builder)` with `builder.Services.AddHostedService<T>()`.
+        6. **Backend projects.** Mark the backend `<ProjectReference ... Aioros="Server" />`. That is enough: its packages
+           stay out of the client with it. No client project references it.
+        7. **Access.** Every server function implementation has `[Authorize]`, or `[AllowAnonymous]` only when anyone may
+           call it, signed in or not. A loader without `[Authorize]` serves its data to anyone.
+        8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
+           a `DbContext` or a type from server code.
+        9. **Client settings.** The installed client ships only `appsettings.Client.json`: no secret, connection string,
+           password, key or token. Build file paths from `builder.Environment.ContentRootPath` or a per-user folder,
+           never relative to the working directory.
+        10. **Client loaders.** `Page.Client.Loader.cs` only beside a page marked `a:Page.Platforms="Desktop"` that reads
+            the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
+            holds it calls a server function. Every other loader is `Page.Loader.cs`.
+
+        | Diagnostic | Do |
+        | --- | --- |
+        | `AIOROS045` | The page compiles on its first request: make its model build without a signed-in user or a missing record, or accept it |
+        | `AIOROS046` | Add `[Authorize]` to the function, or `[AllowAnonymous]` when anyone may call it (rule 7) |
+        | `AIOROS047` | Remove the secret from `appsettings.Client.json` and read it on the server (rule 9) |
+        | `AIOROS048` | Move the registration into `Server(builder)` or `Server(app)` in `Program.Server.cs` (rule 4) |
+        | `AIOROS049` | Call the server type through a server function, or move the code into a server file (rule 2) |
+        | `AIOROS050` | Mark the named client reference `Aioros="Server"` too, or drop its dependency on the server project (rule 6) |
+        | `AIOROS051` | Remove what brings the named library or server file into the client installer |
+        | `AIOROS052` | Move the interface into client code or the contracts project, and return a DTO (rules 1 and 8) |
+        | `AIOROS053` | Move the interface into the project marked `Aioros="Contract"` |
+        | `AIOROS054` | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) |
+        | `AIOROS055` | Keep `Page.Client.Loader.cs` and call a server function, or keep `Page.Loader.cs` alone |
+
+        Ask `search_docs` for "client and server code" for the full example.
 
         """;
 
@@ -69,7 +100,7 @@ public static class AgentsFile
     {
         var path = Path.Combine(folder, Name);
         var text = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : string.Empty;
-        var missing = string.Join('\n', new[] { (Heading: Heading, Text: Section), (Heading: WebPatternsHeading, Text: WebPatterns) }
+        var missing = string.Join('\n', new[] { (Heading: Heading, Text: Section), (Heading: WebPatternsHeading, Text: WebPatterns), (Heading: ClientServerHeading, Text: ClientServer) }
             .Where(section => !text.Contains(section.Heading, StringComparison.Ordinal))
             .Select(section => section.Text));
         if (missing.Length == 0)

@@ -150,7 +150,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** Aioros's documentation at the tool's version
 - **When** the agent calls `search_docs { query, limit }`
-- **Then** it answers at most `limit` hits, the sections with the most of the query's words first, each with its `doc`, `heading`, an `excerpt` and its `aioros://docs/…` address; a query that matches nothing answers no hits.
+- **Then** it answers at most `limit` hits, the sections with the most of the query's words first and, among those, the ones holding the whole query, then a table row led by one of its words (a diagnostic's row for `AIOROS049`), then its words in their heading, then the most of its words for their length, each with its `doc`, `heading`, an `excerpt` and its `aioros://docs/…` address; a query that matches nothing answers no hits.
 
 ### MCP-18: Pages are scaffolded by convention
 
@@ -372,13 +372,13 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 - **Given** an app folder with or without an `AGENTS.md`
 - **When** `aioros init-agents` runs, then again
-- **Then** `AGENTS.md` holds, appended after what it held, one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates) and one on the web patterns (page state kept with `a:Web.Keep`, never by hand through `a:Web.State`; list items identified by `a:Web.ItemKey` or an `Id`; view models without Aioros attributes or base classes; shareable state in the URL; `INotifyDataErrorInfo`; `INavigator`; `search_docs` before inventing a pattern; the fix an `AIOROS` diagnostic's message gives), and the second run changes nothing.
+- **Then** `AGENTS.md` holds, appended after what it held, one section on working with `aioros mcp` (push, look, commit; claim a file before editing it with other tools when a hub coordinates) and one on the web patterns (page state kept with `a:Web.Keep`, never by hand through `a:Web.State`; list items identified by `a:Web.ItemKey` or an `Id`; view models without Aioros attributes or base classes; shareable state in the URL; `INotifyDataErrorInfo`; `INavigator`; `search_docs` before inventing a pattern; the fix an `AIOROS` diagnostic's message gives), and one on client and server code, as ordered rules (contracts, client code and server code and where each goes; registrations in `Program.Server.cs`; asynchronous startup in a hosted service; the backend marked `Aioros="Server"`; `[Authorize]` or `[AllowAnonymous]` on every server function; DTOs rather than entities; no `DbContext` in a view model; client settings in `appsettings.Client.json` without secrets; `Page.Client.Loader.cs` only for desktop-only pages) followed by what to do for each diagnostic from `AIOROS045` to `AIOROS055`, and the second run changes nothing.
 
 ### MCP-51: An app's earlier agents' instructions gain the sections they lack
 
-- **Given** an app whose `AGENTS.md` holds only the `aioros mcp` section, as `aioros init-agents` wrote it before the web patterns
-- **When** `aioros init-agents` runs
-- **Then** the web patterns section is appended after what the file held, the `aioros mcp` section is not written again, and the run reports that the file changed.
+- **Given** an app whose `AGENTS.md` holds only the `aioros mcp` section, as `aioros init-agents` wrote it before the web patterns, and another whose `AGENTS.md` holds the `aioros mcp` and web patterns sections, as it wrote them before the client and server code
+- **When** `aioros init-agents` runs in each
+- **Then** the first gains the web patterns and the client and server code sections, the second gains the client and server code section, each appended after what the file held, no section is written twice, and each run reports that the file changed.
 
 ### MCP-30: A push answers the native target's frame
 

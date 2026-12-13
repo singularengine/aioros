@@ -119,7 +119,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             var placed = Placed(route);
             emitter.Add(route, Of(route.Source), [.. route.Layouts.Select(layout => (layout, Of(layout)))], placed, platforms[route.Source], sources);
             contracts.Check(route.Source, At(sources[route.Source].Path), Of(route.Source).Type is not null);
-            PageLoaders.CheckOpenLoader(output, compilation, route.Source, platforms[route.Source], Of(route.Source).Loader, route.Layouts.SelectMany(layout => new[] { Of(layout).Type, Of(layout).Loader?.Type }).Append(Of(route.Source).Type));
+            PageLoaders.CheckOpenLoader(output, compilation, route.Source, platforms[route.Source], Of(route.Source).Loader, Guards(route.Layouts.Select(Of)).Append(Of(route.Source).Type));
         }
 
         if (map.NativeOnly is { } nativeOnly)
@@ -143,10 +143,15 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         EmitAccessors(output, compilation, files);
     }
 
+    private static IEnumerable<ISymbol?> Guards(IEnumerable<(INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> layouts) =>
+        layouts.SelectMany(layout => new ISymbol?[] { layout.Type, layout.Loader?.Type }.Concat(layout.Loader?.Entries ?? []));
+
     private static void CheckLoaders(GeneratorOutput output, Compilation compilation, Dictionary<string, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> models, IReadOnlyDictionary<string, PageLoader> loaders, Func<string, Location> at)
     {
         PageLoaders.Check(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (at(model.Key), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
-        Access.AccessAttributes.Report(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).SelectMany(model => new ISymbol?[] { model.Value.Loader?.Type, model.Value.Type }));
+        var ordered = models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => model.Value).ToList();
+        Access.AccessAttributes.Report(output, compilation, ordered.SelectMany(model => new ISymbol?[] { model.Loader?.Type, model.Type }.Concat(model.Loader?.Entries ?? [])));
+        Access.AccessAttributes.ReportStray(output, ordered.SelectMany(model => Access.AccessAttributes.Stray(model.Loader?.Type, model.Loader?.Entries ?? [], compilation).Concat(Access.AccessAttributes.Stray(model.Type, [], compilation))));
     }
 
     /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>

@@ -282,7 +282,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
     {
         var rules = Access(method);
         return rules.Count == 0 ? null : "[" + string.Join(", ", rules.Select(rule =>
-            "new " + Runtime + "ServerFunctionAccess(" + Optional(rule.Policy) + ", " + Optional(rule.Roles) + ")")) + "]";
+            "new " + Runtime + "ServerFunctionAccess(" + Optional(rule.Policy) + ", " + Optional(rule.Roles) + ")" + Members(rule))) + "]";
     }
 
     private List<AccessRule> Access(IMethodSymbol method)
@@ -293,6 +293,27 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
 
     /// <summary>Every access rule of the group's functions, wherever it is declared or inherited from.</summary>
     public IEnumerable<AccessRule> AccessRules() => methods.SelectMany(Declared);
+
+    /// <summary>The access attributes on the group's interface and implementations that no function reads.</summary>
+    public IEnumerable<AccessRule> StrayRules() =>
+        AccessAttributes.Stray(type, methods, compilation).Concat(implementations.SelectMany(implementation =>
+            AccessAttributes.Stray(implementation, methods.Select(method => implementation.FindImplementationForInterfaceMember(method)).OfType<IMethodSymbol>(), compilation)));
+
+    private static string Members(AccessRule rule)
+    {
+        var members = new List<string>();
+        if (rule.Schemes is not null)
+        {
+            members.Add("AuthenticationSchemes = " + Optional(rule.Schemes));
+        }
+
+        if (rule.Problem is not null)
+        {
+            members.Add("Unreadable = " + Optional(rule.Problem));
+        }
+
+        return members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }";
+    }
 
     /// <summary>
     /// Every function with neither <c>[Authorize]</c> nor <c>[AllowAnonymous]</c> on the interface, the method, the

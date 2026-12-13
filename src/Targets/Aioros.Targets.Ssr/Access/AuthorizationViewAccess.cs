@@ -18,7 +18,17 @@ public sealed class AuthorizationViewAccess : IViewAccess
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(user);
-        if (user.Identity?.IsAuthenticated != true)
+        if (rules.Any(static rule => rule.Unreadable is not null))
+        {
+            return false;
+        }
+
+        if (services.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext is { } http && ReferenceEquals(http.User, user))
+        {
+            return await AccessRules.RefusedAsync(http, rules) is null;
+        }
+
+        if (user.Identity?.IsAuthenticated != true || rules.Any(static rule => rule.AuthenticationSchemes is not null))
         {
             return false;
         }
@@ -28,7 +38,7 @@ public sealed class AuthorizationViewAccess : IViewAccess
             return ViewAccess.Holds(user, rules);
         }
 
-        var policy = await AuthorizationPolicy.CombineAsync(policies, rules.Select(rule => new AuthorizeAttribute { Policy = rule.Policy, Roles = rule.Roles }));
+        var policy = await AuthorizationPolicy.CombineAsync(policies, rules.Select(static rule => AccessRules.Authorize(rule.Policy, rule.Roles, null)));
         return policy is null || (await authorization.AuthorizeAsync(user, policy)).Succeeded;
     }
 }

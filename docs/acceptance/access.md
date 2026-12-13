@@ -2,7 +2,7 @@
 
 Pages and whole route segments that only signed-in users may open. The rule is written once, as ASP.NET Core's `[Authorize]` on the page's or a layout's loader, or as a folder convention in the composition (`app.MapAioros(pages => pages.AuthorizeFolder("/account"))`), and is enforced by ASP.NET Core's authorization on the page's endpoints, so the app's authentication scheme decides what an anonymous visitor gets (the cookie scheme of ASP.NET Core Identity redirects to its login path with `ReturnUrl`). View models stay free of it (principle 15); `[Authorize]` on a view model is still read, deprecated, until step 1.9. Precedents: Razor Pages (`[Authorize]` on a `PageModel`, `AuthorizeFolder`, `AuthorizePage`, `AllowAnonymousToPage` conventions), Next.js and React Router (a check in a parent layout or loader protects every child route).
 
-12 criteria. Each has an identifier and exactly one test.
+16 criteria. Each has an identifier and exactly one test.
 
 ## Open model
 
@@ -43,9 +43,50 @@ Pages and whole route segments that only signed-in users may open. The rule is w
   - one whose constructor computes its roles;
   - one implementing `IAuthorizeData` itself, without deriving from `AuthorizeAttribute`
 - **When** the project is built
-- **Then** each is error `AIOROS058` at the attribute, once: `'Computed' on 'App.Pages.ReportLoader' is an access rule the build cannot read, because the constructor of 'App.ComputedAttribute' does more than assign constants to Policy and Roles, and a rule the build cannot read is never taken for no rule; set its policy and roles with constants, in its constructor or where it is applied, or use [Authorize] itself`, so the app does not build with the page or the function open.
+- **Then**
+  - Each is error `AIOROS058` at the attribute, once: `'Computed' on 'App.Loaders.ReportLoader' is an access rule the build cannot read, because the constructor of 'App.ComputedAttribute' does more than assign constants to Policy, Roles and AuthenticationSchemes, and a rule the build cannot read is never taken for no rule; set its policy and roles with constants, in its constructor or where it is applied, or use [Authorize] itself`, so the app does not build with the page or the function open; the one from another assembly says how to apply it so it is read (`name Policy, Roles and AuthenticationSchemes where it is applied, null for those it does not use, and they are read`).
+  - The rule is still written into the registry, marked `Unreadable` with that reason, so suppressing the error never weakens it (ACCESS-16).
+- **When** the attribute from another assembly is applied with `Policy`, `Roles` and `AuthenticationSchemes` named
+- **Then** nothing is reported, and the rule holds what they name, since the named arguments are set after its constructor runs.
 
 *Precedent: Rust's `#[server]` and Leptos refuse at compile time what they cannot generate rather than generating it open; ASP.NET Core reads such an attribute at run time, which a build-time registry cannot.*
+
+### ACCESS-13: A loader's load method carries rules, and an access attribute anywhere else is an error
+
+- **Given**
+  - `[Authorize(Roles = "m")]` on a page loader's `Load` method, on a layout loader's `LoadAsync` implementing `ILoader<T>`, and on a view loader's `Load`, under loader classes with or without their own `[Authorize]`;
+  - `[AllowAnonymous]` on the `Load` of a page under a protected layout;
+  - access attributes on a loader's other method and property, on a page model's method and property, on a server function implementation's method that implements no function and its property, and on a property of a function's interface
+- **When** the project is built
+- **Then**
+  - The page, every page under the layout, and the view list the method's rule after the class's, as ASP.NET Core combines a controller's and an action's attributes; the page under `[AllowAnonymous]` allows anonymous visitors.
+  - Each attribute that nothing reads is error `AIOROS059` at the attribute: `'Authorize' on 'App.Loaders.ReportLoader.Helper' is never applied, so it protects nothing: access rules are read on a loader's class and its load method, a page model's class, and a server function's implementation, its interface and their methods; move it to one of those`.
+
+*Precedent: MVC's `AuthorizationApplicationModelProvider` combines a controller's and an action's authorization attributes into the action's endpoint metadata; Razor Pages never applies attributes on page handler methods, and ASP.NET Core's analyzer MVC1001 reports filters placed there.*
+
+### ACCESS-14: Authentication schemes are carried with each rule
+
+- **Given** `[Authorize(AuthenticationSchemes = "Bearer")]` on a page loader and a server function's implementation, and an attribute deriving from `AuthorizeAttribute` that sets `AuthenticationSchemes = "Bearer"` and `Roles = "api"` in its constructor
+- **When** the project is built
+- **Then** the page lists `PageAccess(null, null) { AuthenticationSchemes = "Bearer" }`, the derived attribute's page `PageAccess(null, "api") { AuthenticationSchemes = "Bearer" }`, and the function's route `ServerFunctionAccess(null, null) { AuthenticationSchemes = "Bearer" }`.
+
+*Precedent: `AuthorizeAttribute.AuthenticationSchemes`, which ASP.NET Core's policy evaluator authenticates with before it judges the policy.*
+
+### ACCESS-15: A rule's authentication schemes decide who is authenticated for it
+
+- **Given** an app with a cookie scheme by default and a `Bearer` scheme, a page whose rule names `Bearer`, and a server function whose rule names `Bearer`
+- **When** a user signed in with the cookie asks for the page, its `/_data` and the function, then a caller authenticated by the `Bearer` scheme does
+- **Then** the cookie user is refused: the page answers the `Bearer` scheme's challenge (`401`), `/_data` and the function `401`; the bearer caller gets the page, its data and the function's result, as ASP.NET Core's policy evaluator authenticates with the rule's schemes alone.
+
+### ACCESS-16: A rule the build could not read never admits anyone
+
+- **Given** a page, a view and a server function whose rule is marked `Unreadable` (`AIOROS058` suppressed)
+- **When** the website maps its pages and its functions
+- **Then** it refuses to start with `InvalidOperationException`: `The website cannot serve '/reports': one of its access rules could not be read when the app was built, because … (AIOROS058). Serving it would admit callers that rule may refuse, so set the rule's policy, roles and authentication schemes with constants, or use [Authorize] itself, and build again.`, naming the function's route for a function.
+- **When** such a rule is checked for a request anyway (a host that maps pages its own way)
+- **Then** it is refused with `403`, signed in or not.
+
+*Precedent: CLIENT-32, the website refusing to start rather than run what a suppressed error reports.*
 
 ### ACCESS-12: A website refuses anonymous callers whose rule is inherited or derived
 

@@ -61,7 +61,8 @@ public sealed class ServerFunctionGeneratorTests
 
     internal static readonly string Inheritable = Hosting
         .Replace("public sealed class AuthorizeAttribute : System.Attribute", "public class AuthorizeAttribute : System.Attribute, IAuthorizeData", StringComparison.Ordinal)
-        .Replace("public sealed class AllowAnonymousAttribute : System.Attribute { }", "public class AllowAnonymousAttribute : System.Attribute, IAllowAnonymous { }\n    public interface IAuthorizeData { string? Policy { get; set; } string? Roles { get; set; } }\n    public interface IAllowAnonymous { }", StringComparison.Ordinal);
+        .Replace("public string? Roles { get; set; }", "public string? Roles { get; set; }\n        public string? AuthenticationSchemes { get; set; }", StringComparison.Ordinal)
+        .Replace("public sealed class AllowAnonymousAttribute : System.Attribute { }", "public class AllowAnonymousAttribute : System.Attribute, IAllowAnonymous { }\n    public interface IAuthorizeData { string? Policy { get; set; } string? Roles { get; set; } string? AuthenticationSchemes { get; set; } }\n    public interface IAllowAnonymous { }", StringComparison.Ordinal);
 
     private const string Orders = """
         using System.Collections.Generic;

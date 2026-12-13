@@ -29,8 +29,8 @@ public sealed class AgentsTests
             Assert.Equal(1, once.Split("## Building the interface with aioros mcp").Length - 1);
             Assert.Equal(1, once.Split("## Web patterns in an Aioros app").Length - 1);
             Assert.Equal(1, once.Split("## Client and server code in an Aioros app").Length - 1);
-            Assert.All(["Program.Server.cs", "Server/", "*.Server.cs", "Page.Loader.cs", "Aioros=\"Server\"", "Aioros=\"Contract\"", "IHostedService", "[Authorize]", "[AllowAnonymous]", "DbContext", "DTO", "appsettings.Client.json", "Page.Client.Loader.cs", "a:Page.Platforms=\"Desktop\"", "C# or not", "in any case", "PublishSingleFile", "deriving from `AuthorizeAttribute`", "AiorosSecretScanAllow"], word => Assert.Contains(word, once, StringComparison.Ordinal));
-            Assert.All(Enumerable.Range(45, 14), code => Assert.Contains($"| `AIOROS0{code}` |", once, StringComparison.Ordinal));
+            Assert.All(["Program.Server.cs", "Server/", "*.Server.cs", "Page.Loader.cs", "Aioros=\"Server\"", "Aioros=\"Contract\"", "IHostedService", "[Authorize]", "[AllowAnonymous]", "DbContext", "DTO", "appsettings.Client.json", "Page.Client.Loader.cs", "a:Page.Platforms=\"Desktop\"", "C# or not", "in any case", "PublishSingleFile", "deriving from `AuthorizeAttribute`", "a page model's class", "AiorosSecretScanAllow"], word => Assert.Contains(word, once, StringComparison.Ordinal));
+            Assert.All(Enumerable.Range(45, 15), code => Assert.Contains($"| `AIOROS0{code}` |", once, StringComparison.Ordinal));
             Assert.True(once.IndexOf("1. **Contracts**", StringComparison.Ordinal) < once.IndexOf("10. **Client loaders.**", StringComparison.Ordinal));
             Assert.Contains("xaml_push", await File.ReadAllTextAsync(Path.Combine(empty.FullName, AgentsFile.Name), TestContext.Current.CancellationToken), StringComparison.Ordinal);
         }

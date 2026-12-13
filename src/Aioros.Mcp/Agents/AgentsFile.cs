@@ -69,7 +69,8 @@ public static class AgentsFile
         7. **Access.** Every server function implementation has `[Authorize]`, or `[AllowAnonymous]` only when anyone may
            call it, signed in or not, and never on a class or interface over a method's `[Authorize]`, or beside it, which it cancels.
            An inherited `[Authorize]` or a custom attribute deriving from `AuthorizeAttribute` counts when its roles and policy
-           are constants. Every loader
+           are constants. Put access attributes only on a loader's class or its load method, a page model's class, or a server
+           function's implementation, class or interface and their methods: anywhere else they protect nothing. Every loader
            is a public HTTP endpoint on `/_data`: one without `[Authorize]` serves its data to anyone, a desktop-only page's included.
         8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
            a `DbContext` or a type from server code.
@@ -98,6 +99,7 @@ public static class AgentsFile
         | `AIOROS056` | Move the `[AllowAnonymous]` off the class or interface onto the methods anyone may call (rule 7) |
         | `AIOROS057` | Add `[Authorize]` to the desktop-only page's loader, or `[AllowAnonymous]` if anyone may read it (rule 7) |
         | `AIOROS058` | Give the access attribute constant roles and policy, or use `[Authorize]` itself (rule 7) |
+        | `AIOROS059` | Move the access attribute to the loader's class or load method, the page model's class, or the function (rule 7) |
 
         Ask `search_docs` for "client and server code" for the full example.
 

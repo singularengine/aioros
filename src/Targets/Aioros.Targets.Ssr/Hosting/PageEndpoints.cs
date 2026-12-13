@@ -21,6 +21,7 @@ public static class PageEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
         ClientLoaderRefusal.Check(applied);
+        UnreadableAccessRefusal.Check(applied);
         foreach (var page in applied)
         {
             if (page.NativeOnly)
@@ -81,7 +82,7 @@ public static class PageEndpoints
     {
         if (!page.Access.IsEmpty)
         {
-            endpoint.RequireAuthorization([.. page.Access.Select(access => new AuthorizeAttribute { Policy = access.Policy, Roles = access.Roles })]);
+            endpoint.RequireAuthorization([.. page.Access.Select(static access => Access.AccessRules.Authorize(access.Policy, access.Roles, access.AuthenticationSchemes))]);
         }
     }
 

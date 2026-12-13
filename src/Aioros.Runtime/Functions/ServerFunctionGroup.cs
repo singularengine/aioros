@@ -28,7 +28,14 @@ public sealed record ServerFunctionRoute(string Name, ServerFunctionInvoke Invok
 }
 
 /// <summary>One <c>[Authorize]</c> rule of a server function: signed in, and the policy and roles when they are set.</summary>
-public sealed record ServerFunctionAccess(string? Policy, string? Roles);
+public sealed record ServerFunctionAccess(string? Policy, string? Roles)
+{
+    /// <summary>The schemes the caller is authenticated with for this rule, comma-separated, as <c>AuthorizeAttribute.AuthenticationSchemes</c>; the default scheme's user when none.</summary>
+    public string? AuthenticationSchemes { get; init; }
+
+    /// <summary>Why the build could not read the rule (<c>AIOROS058</c>, suppressed); such a rule never admits anyone, and the website refuses to start with it.</summary>
+    public string? Unreadable { get; init; }
+}
 
 /// <summary>A generated description of an interface registered as server functions.</summary>
 public sealed record ServerFunctionGroup(Type Interface, string Group, string Contract, ImmutableArray<ServerFunctionRoute> Routes, Func<HttpClient, object> Client)

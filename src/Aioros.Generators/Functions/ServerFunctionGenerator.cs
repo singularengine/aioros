@@ -175,6 +175,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             }
 
             Access.AccessAttributes.Report(output, emitter.AccessRules());
+            Access.AccessAttributes.ReportStray(output, emitter.StrayRules());
             if (problems.Count > 0 || keys.Count > 0)
             {
                 continue;

@@ -241,10 +241,14 @@ const reportFault = r => {
     if (r.fault && window.aiorosFault) aiorosFault(JSON.parse(r.text));
     return r;
   },
-  fetchPage = (address, anew) => fetch(address, {
-    headers: navigationHeaders(anew)
+  fetchPage = (address, anew, ahead) => fetch(address, {
+    headers: ahead ? {
+      ...navigationHeaders(anew),
+      "X-Aioros-Prefetch": "1"
+    } : navigationHeaders(anew)
   }).then(async x => ({
     ok: x.ok,
+    left: x.status === 204,
     ct: x.headers.get("content-type") || "",
     url: x.url,
     part: x.headers.get("X-Aioros-Partial") === "1",
@@ -255,7 +259,7 @@ const reportFault = r => {
 function prefetch(url) {
   if (!prefetched.has(url)) prefetched.set(url, {
     t: Date.now(),
-    p: fetchPage(url).catch(() => null)
+    p: fetchPage(url, 0, 1).catch(() => null)
   });
 }
 function scrollToTop() {
@@ -267,7 +271,7 @@ async function go(url, push, keep, z, d) {
   const hit = prefetched.get(url);
   prefetched.delete(url);
   let r = hit && Date.now() - hit.t < 3e4 ? await hit.p : null;
-  if (!r) {
+  if (!r || r.left) {
     try {
       r = await fetchPage(url, z);
     } catch {
@@ -646,7 +650,7 @@ document.addEventListener("submit", async e => {
   if (s && s.name[0] === "f" && s.hasAttribute("data-change")) data.set("_chg", s.name.slice(1));
   const r = await send(form, data);
   if (r && r.left) return;
-  if (!r) {
+  if (!r || r.left) {
     markSync(form, "unsaved");
     markBusy(form);
     return;
@@ -745,7 +749,7 @@ async function postPendingFields() {
     data.set("_chg", n.slice(1));
     const r = await send(form, data);
     if (r && r.left) return;
-    if (!r) {
+    if (!r || r.left) {
       pendingFields.includes(n) || pendingFields.unshift(n);
       markSync(form, "offline");
       scheduleRetry();

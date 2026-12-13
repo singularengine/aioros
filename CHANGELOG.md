@@ -19,6 +19,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A library panel flagged in the browser (`a:Web.Flag`, Aioros.Cosmo's `c:Collapsible`) inside a list's item template could not be planned when its items held different values and a control's look changed with the flag (the collapsible's chevron): the trace of each item's other value added its look's rule to Avalonia's render, which no element named, and the plan was rejected for lacking it, so every request of the page went to the engine. The trace now keeps the looks without adding their rules (ENGINE-523, #219).
+- Pointing at a link prefetched the page, and a page without a plan was rendered by the engine for every link pointed at, each queued on the engine's one thread ahead of the click that followed. The script now marks its prefetch (`X-Aioros-Prefetch: 1`), a page without a plan answers it `204 No Content` before its loaders run, and the click fetches the page, so it costs one engine render (SSR-511, SSR-512, #219).
 - A soft navigation or a post answer that replaced the whole page while a flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar) was open removed the dialog's `open` attribute without closing it, which hid it but left it in the top layer and the page inert, with no `close` event and a stale `aria-expanded` on its trigger. The morph now keeps a sheet's `open`, so leaving the page closes it and a post answer leaves it open (SSR-509, SSR-510, #215).
 
 ### Security

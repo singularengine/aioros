@@ -95,6 +95,13 @@ public sealed class PageHandler
             freshness = freshness with { Store = new Caching.PageStore(key, cachedPages.Versions.Clock, kept) };
         }
 
+        if (Prefetches(http, page, theme))
+        {
+            http.Response.StatusCode = StatusCodes.Status204NoContent;
+            http.Response.Headers.CacheControl = "no-store";
+            return;
+        }
+
         if (await Development.DesignRequests.PageAsync(http, page, _options) is not { } designed)
         {
             return;
@@ -110,6 +117,14 @@ public sealed class PageHandler
         var entry = await EntryAsync(http, page, loaded.Models, theme);
         await _writer.WriteAsync(http, page, theme, entry, loaded, freshness);
     }
+
+    /// <summary>
+    /// Whether the request is the script's prefetch of a page without a plan, which only the engine could answer: it is
+    /// left to the click, so pointing at links never queues engine renders ahead of it, as Next.js prefetches a dynamic
+    /// route only down to its loading boundary.
+    /// </summary>
+    private bool Prefetches(HttpContext http, PageDefinition page, string theme) =>
+        http.Request.Headers[PrefetchHeader] == "1" && !_cache.TryGet(page.Route, theme, out _);
 
     internal async ValueTask<bool> AnsweredAsync(HttpContext http, PageAnswer answer, int redirect)
     {
@@ -351,6 +366,9 @@ public sealed class PageHandler
     }
 
     public const string PlanHeader = "X-Aioros-Plan";
+
+    /// <summary>Marks the script's fetch of a page ahead of a click on its link, answered <c>204</c> when the page has no plan.</summary>
+    public const string PrefetchHeader = "X-Aioros-Prefetch";
 
     public const string LayoutHeader = "X-Aioros-Layout";
 

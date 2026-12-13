@@ -4,6 +4,13 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Security
+
+- `aioros mcp` refuses an agent's request whose id is still in flight with an invalid request error (`-32600`), never relaying it: an agent that reused one id for two calls could have the person allow the first and the bridge send the second. A hub should bind a grant to the permission request it answered and its route, never to the capability alone (MCP-57).
+- A `tools/call` the agent sends as a notification is dropped instead of relayed, so neither `permission_answer` nor a guarded tool reaches the hub outside a request the bridge can ask about (MCP-58).
+- A hub's request carrying the id of the agent's pending `tools/list` no longer lets the list that follows through with `permission_answer`: only the hub's reply counts as that list (MCP-59).
+- A popup, iframe, shared or service worker that a restricted DevTools target starts is resumed only once `Fetch` is enabled on its session; when enabling it fails, the target is closed instead of running unrestricted. A dedicated worker, whose requests Chromium pauses on its frame's session, is resumed as before (DEVTOOLS-23). A browser-wide auto-attach that failed is sent again by the next call instead of being taken as done (DEVTOOLS-24).
+
 ## [0.1.0-preview.16] - 2026-12-13
 
 ### Security
@@ -40,10 +47,6 @@ Hardening of the permission prompts and the allowed origins added in this releas
 - A reply to the bridge's own requests counts only from the side it asked: the hub can no longer answer the person's prompt, nor the agent the bridge's `permission_answer` call, and the bridge's request ids are random instead of a counter (MCP-55).
 - The person's prompt shows, besides the hub's message, the capability, session and route asked for, written by the bridge (MCP-52).
 - A call the agent cancelled while the person was asked is neither reported nor sent again (MCP-56).
-- `aioros mcp` refuses an agent's request whose id is still in flight with an invalid request error (`-32600`), never relaying it: an agent that reused one id for two calls could have the person allow the first and the bridge send the second. A hub should bind a grant to the permission request it answered and its route, never to the capability alone (MCP-57).
-- A `tools/call` the agent sends as a notification is dropped instead of relayed, so neither `permission_answer` nor a guarded tool reaches the hub outside a request the bridge can ask about (MCP-58).
-- A hub's request carrying the id of the agent's pending `tools/list` no longer lets the list that follows through with `permission_answer`: only the hub's reply counts as that list (MCP-59).
-- A popup, iframe or worker that a restricted DevTools target starts is resumed only once `Fetch` is enabled on its session; when enabling it fails, the target is closed instead of running unrestricted (DEVTOOLS-23). A browser-wide auto-attach that failed is sent again by the next call instead of being taken as done (DEVTOOLS-24).
 - The popups (`window.open`, `target=_blank`), out-of-process iframes, dedicated, shared and service workers that a restricted DevTools target starts keep its allowed origins from their first request, their refusals reported on the opening page's `Blocked`; before, only the page's own requests were checked. WebSocket connections stay outside the guard, and so do the popups and service and shared workers of a page connected through its own endpoint (DEVTOOLS-22).
 
 ## [0.1.0-preview.15] - 2026-12-13

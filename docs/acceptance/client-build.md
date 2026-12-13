@@ -14,7 +14,7 @@ The generators read the left-out files as an analysis-only compilation, so the c
 
 ### CLIENT-01: A client installer carries no server code
 
-- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/` whose method has `[Authorize]` with a role and a policy named by a constant declared there, a page loader with `[Authorize]` and a role, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
+- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/` whose method has `[Authorize]` with a role and a policy named by a constant declared there, a page loader inheriting `[Authorize]` with a role from its base class in `Server/`, a page loader with an attribute of `Server/` deriving from `AuthorizeAttribute` that sets another role, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
 - **When** it is published as a client installer
 - **Then**
   - The app's assembly defines no type declared in a server file and holds no string written only in one, not even a role, a policy or a constant's value from an `[Authorize]` there, no published file holds one either, and it references neither the backend nor the server package.
@@ -250,8 +250,8 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 
 - **Given** a page with `a:Page.Platforms="Desktop"` whose loader is in `Pages/Page.Loader.cs`, without `[Authorize]` or `[AllowAnonymous]` on it, its page's model or its layouts' loaders and models
 - **When** the project is built
-- **Then** it is a warning, `AIOROS057`, at the loader: `'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data`: the web shows a stand-in, but `/_data` serves the installed client, and anyone else, as it serves every loader.
-- **When** the loader has `[Authorize]` or `[AllowAnonymous]`, a layout's loader has `[Authorize]`, the page is also rendered on the web (no `a:Page.Platforms`, or `"Web, Desktop"`), or the client build leaves the loader out as a server source
+- **Then** it is a warning, `AIOROS057`, at the loader: `'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data (a folder convention in MapAioros protects it too, but the build cannot see one, so state the rule on the loader)`: the web shows a stand-in, but `/_data` serves the installed client, and anyone else, as it serves every loader. A folder convention (`AuthorizeFolder`) is composed at run time, where the build cannot read it, so the message says so instead of passing over it.
+- **When** the loader has `[Authorize]` or `[AllowAnonymous]`, or inherits one from its base class, a layout's loader has `[Authorize]`, the page is also rendered on the web (no `a:Page.Platforms`, or `"Web, Desktop"`), or the client build leaves the loader out as a server source
 - **Then** nothing is reported.
 
 *Precedent: `AIOROS046` for a server function without an access rule; Next.js and TanStack Start document every server entry point as public.*

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
+using Aioros.Generators.Access;
 using Aioros.Routing.Files;
 using Microsoft.CodeAnalysis;
 
@@ -256,21 +257,13 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         return name;
     }
 
-    private static bool Allows(INamedTypeSymbol? type) =>
-        type?.GetAttributes().Any(data => data.AttributeClass?.ToDisplayString() == "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute") == true;
+    private bool Allows(INamedTypeSymbol? type) => AccessAttributes.Of(type, compilation).Any(rule => rule.Anonymous);
 
-    private static List<string> Access(IEnumerable<(INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> segments) =>
+    private List<string> Access(IEnumerable<(INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> segments) =>
         [.. segments.SelectMany(segment => new[] { segment.Loader?.Type, segment.Type })
-            .Where(type => type is not null).SelectMany(type => type!.GetAttributes())
-            .Where(data => data.AttributeClass?.ToDisplayString() == "Microsoft.AspNetCore.Authorization.AuthorizeAttribute")
-            .Select(data =>
-            {
-                var policy = data.ConstructorArguments.FirstOrDefault().Value as string ?? Named(data, "Policy");
-                return $"new global::Aioros.Pages.PageAccess({Optional(policy)}, {Optional(Named(data, "Roles"))})";
-            })];
-
-    private static string? Named(AttributeData data, string name) =>
-        data.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
+            .SelectMany(type => AccessAttributes.Of(type, compilation))
+            .Where(rule => !rule.Anonymous)
+            .Select(rule => $"new global::Aioros.Pages.PageAccess({Optional(rule.Policy)}, {Optional(rule.Roles)})")];
 
     private static string Optional(string? text) => text is null ? "null" : Literal(text);
 

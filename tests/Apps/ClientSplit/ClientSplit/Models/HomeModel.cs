@@ -11,6 +11,9 @@ public interface IOrders
 
     /// <summary>Audits the orders, for auditors only.</summary>
     Task<string> AuditAsync();
+
+    /// <summary>The staff's shift, for the staff only.</summary>
+    Task<string> ShiftAsync();
 }
 
 /// <summary>The home page's model, which reports what it got from the server.</summary>

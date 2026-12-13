@@ -62,8 +62,8 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
 
     private static readonly DiagnosticDescriptor Overridden = new(
         "AIOROS056",
-        "[Authorize] overridden by [AllowAnonymous] from farther away",
-        "[Authorize] on '{0}' is overridden by [AllowAnonymous] on '{1}', which is farther away, so anyone can call '{2}' (/_sf/{3}/{4}) without signing in; remove that [AllowAnonymous] and put it on the methods anyone may call, or remove this [Authorize] if the function is meant to be open",
+        "[Authorize] overridden by [AllowAnonymous] beside it or farther away",
+        "[Authorize] on '{0}' is overridden by [AllowAnonymous] {1}, so anyone can call '{2}' (/_sf/{3}/{4}) without signing in; remove that [AllowAnonymous] and put it on the methods anyone may call, or remove this [Authorize] if the function is meant to be open",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -150,7 +150,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
 
             groups[group] = type;
             var methods = type.GetMembers().OfType<IMethodSymbol>().Where(method => method.MethodKind == MethodKind.Ordinary).ToList();
-            var emitter = new FunctionEmitter(type, group, methods, [.. all.Select(declaration => declaration.Implementation!).Where(implementation => implementation is not null).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)], shapes, inProcess: !clientBuild);
+            var emitter = new FunctionEmitter(type, group, methods, [.. all.Select(declaration => declaration.Implementation!).Where(implementation => implementation is not null).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)], shapes, inProcess: !clientBuild, compilation: compilation);
             var problems = emitter.Problems().ToList();
             foreach (var (method, data, problem) in problems)
             {
@@ -174,6 +174,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
                 output.ReportDiagnostic(Diagnostic.Create(Overridden, authorize.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : all[0].Location, guarded, anonymous, name, group, route));
             }
 
+            Access.AccessAttributes.Report(output, emitter.AccessRules());
             if (problems.Count > 0 || keys.Count > 0)
             {
                 continue;

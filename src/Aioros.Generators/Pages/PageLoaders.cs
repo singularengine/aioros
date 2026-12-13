@@ -115,13 +115,13 @@ internal static class PageLoaders
 
     /// <summary>
     /// Reports <c>AIOROS057</c> at the server loader of a page the web never renders when neither it, the page's model nor
-    /// its layouts' loaders and models say who may read it: the web shows a stand-in, but <c>/_data</c> still runs the
+    /// its layouts' loaders and models say who may read it, inherited and derived attributes included: the web shows a stand-in, but <c>/_data</c> still runs the
     /// loader for the installed client, and for anyone else, as <c>AIOROS046</c> reports for a server function.
     /// </summary>
-    public static void CheckOpenLoader(GeneratorOutput output, string page, string? platforms, PageLoader? loader, IEnumerable<INamedTypeSymbol?> guards)
+    public static void CheckOpenLoader(GeneratorOutput output, Compilation compilation, string page, string? platforms, PageLoader? loader, IEnumerable<INamedTypeSymbol?> guards)
     {
         if (platforms is { Length: > 0 } && !platforms.Contains("PagePlatforms.Web") && loader is { Local: false }
-            && !guards.Append(loader.Type).Any(type => type?.GetAttributes().Any(data => data.AttributeClass?.ToDisplayString() is "Microsoft.AspNetCore.Authorization.AuthorizeAttribute" or "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute") == true))
+            && !guards.Append(loader.Type).Any(type => Access.AccessAttributes.Any(type, compilation)))
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.OpenNativeLoader, loader.Type.Locations.FirstOrDefault(place => place.IsInSource), loader.Type.ToDisplayString(), page));
         }

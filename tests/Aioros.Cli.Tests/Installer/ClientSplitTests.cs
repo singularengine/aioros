@@ -18,7 +18,7 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
 
     private static readonly string[] ServerStrings = ["LOADER_SECRET_FILTER_218", "FUNCTION_SECRET_QUERY_218"];
 
-    private static readonly string[] AuthorizationNames = ["PROBE_ROLE_218", "PROBE_CONST_POLICY_VALUE_218", "PROBE_LOADER_ROLE_218"];
+    private static readonly string[] AuthorizationNames = ["PROBE_ROLE_218", "PROBE_CONST_POLICY_VALUE_218", "PROBE_LOADER_ROLE_218", "PROBE_DERIVED_ROLE_218"];
 
     [Fact]
     [Trait("AC", "CLIENT-01")]
@@ -102,6 +102,59 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
             {
                 client.Kill(entireProcessTree: true);
             }
+        }
+        finally
+        {
+            server.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 120_000)]
+    [Trait("AC", "ACCESS-12")]
+    public async Task AWebsiteRefusesAnonymousCallersWhoseRuleIsInheritedOrDerivedAsync()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.True(published.Outputs.All(output => output.Code == 0), string.Join("\n", published.Outputs.Select(output => output.Output)));
+        using var server = Start(published.Server, "--urls", "http://127.0.0.1:0");
+        try
+        {
+            var origin = await LineAsync(server, line => Listening().Match(line) is { Success: true } match ? match.Groups["origin"].Value : null, cancellation);
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+            using var http = new HttpClient(handler) { BaseAddress = new Uri(origin) };
+            async Task<HttpResponseMessage> AskAsync(HttpMethod method, string path, Dictionary<string, string> headers)
+            {
+                using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = method == HttpMethod.Post ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json") : null };
+                foreach (var (name, value) in headers)
+                {
+                    request.Headers.Add(name, value);
+                }
+
+                var response = await http.SendAsync(request, cancellation);
+                if (response.StatusCode != System.Net.HttpStatusCode.UpgradeRequired)
+                {
+                    return response;
+                }
+
+                using (response)
+                {
+                    return await AskAsync(method, path, new Dictionary<string, string>(headers) { ["X-Aioros-Contract"] = response.Headers.GetValues("X-Aioros-Contract").Single() });
+                }
+            }
+
+            Dictionary<string, string> function = new() { ["X-Aioros-Fn"] = "1" };
+            using var staff = await AskAsync(HttpMethod.Get, "/staff", []);
+            using var lead = await AskAsync(HttpMethod.Get, "/lead", []);
+            using var staffData = await AskAsync(HttpMethod.Get, "/_data/staff", []);
+            using var leadData = await AskAsync(HttpMethod.Get, "/_data/lead", []);
+            using var shift = await AskAsync(HttpMethod.Post, "/_sf/orders/shift", function);
+            using var latest = await AskAsync(HttpMethod.Post, "/_sf/orders/latest", function);
+
+            Assert.Equal((System.Net.HttpStatusCode.Redirect, "/Account/Login"), (staff.StatusCode, staff.Headers.Location?.AbsolutePath));
+            Assert.Equal((System.Net.HttpStatusCode.Redirect, "/Account/Login"), (lead.StatusCode, lead.Headers.Location?.AbsolutePath));
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, staffData.StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, leadData.StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, shift.StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.OK, latest.StatusCode);
         }
         finally
         {

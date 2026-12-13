@@ -163,6 +163,7 @@ public sealed class ClientLoaderTests
         {
             Page(ServerLoader.Replace("public sealed class ServerLoader", Guard, StringComparison.Ordinal)),
             Page(ServerLoader.Replace("public sealed class ServerLoader", "[Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class ServerLoader", StringComparison.Ordinal)),
+            Page(ServerLoader.Replace("public sealed class ServerLoader", "[Microsoft.AspNetCore.Authorization.Authorize] public abstract class Guarded { } public sealed class ServerLoader : Guarded", StringComparison.Ordinal)),
             Page(ServerLoader, " a:Page.Platforms=\"Web, Desktop\""),
             Page(ServerLoader, string.Empty),
             new GeneratorHarness()
@@ -181,7 +182,7 @@ public sealed class ClientLoaderTests
         var warned = Assert.Single(open.Diagnostics);
         Assert.Equal(("AIOROS057", DiagnosticSeverity.Warning, "/app/Pages/Page.Loader.cs"), (warned.Id, warned.Severity, warned.Location.SourceTree!.FilePath));
         Assert.Equal(
-            "'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data",
+            "'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data (a folder convention in MapAioros protects it too, but the build cannot see one, so state the rule on the loader)",
             warned.GetMessage(CultureInfo.InvariantCulture));
         Assert.All(guarded, result => Assert.Empty(result.Diagnostics));
     }

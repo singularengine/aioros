@@ -55,9 +55,17 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor OpenNativeLoader = new(
         "AIOROS057",
         "A desktop-only page's server loader has no access rule",
-        "'{0}' loads the data of '{1}', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data",
+        "'{0}' loads the data of '{1}', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data (a folder convention in MapAioros protects it too, but the build cannot see one, so state the rule on the loader)",
         "Aioros",
         DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnreadableAccessRule = new(
+        "AIOROS058",
+        "An access rule the build cannot read",
+        "'{0}' on '{1}' is an access rule the build cannot read, because {2}, and a rule the build cannot read is never taken for no rule; set its policy and roles with constants, in its constructor or where it is applied, or use [Authorize] itself",
+        "Aioros",
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor ClientAndServerLoader = new(

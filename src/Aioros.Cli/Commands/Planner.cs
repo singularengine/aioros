@@ -115,7 +115,8 @@ public static class Planner
         "init-agents" => """
             aioros init-agents
 
-            Writes how agents build the interface with aioros mcp into the app's AGENTS.md, once.
+            Writes into the app's AGENTS.md how agents build the interface with aioros mcp, the web
+            patterns, and where client and server code go. A section the file already has is kept.
 
             """,
         _ => null,

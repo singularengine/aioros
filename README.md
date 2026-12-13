@@ -36,7 +36,7 @@ Aioros is compatible with Avalonia's XAML, so the same app also runs natively on
 - **Server-driven interactivity.** Commands post with `fetch` and are answered in place, with live updates and partial navigation.
 - **Checked at build time.** Every page compiles to a render plan or the build fails, and analyzers catch what a server would wrongly share between users. In a crawl of seven sample apps the plans answer 98.6% of form posts, and every request they leave to the XAML engine is logged with its reason.
 - **Built for agents.** `aioros mcp` gives coding agents the tools to build the interface: push XAML into the running app, see its web and native frames, and commit only what works.
-- **Sign-in and access rules** for pages and server functions, checked the same way on the website and in the installed app.
+- **Sign-in and access rules** for pages and server functions, checked the same way on the website and in the installed app, and an installed client built without your server code: see [client and server code](docs/concepts.md#client-and-server-code).
 - **Forms that survive** a dropped connection, with drafts kept per signed-in user.
 - **Fits an existing ASP.NET Core app.** Add it to your own builder with `builder.AddAioros(args)`, serve it under a sub-path, and keep your own endpoints and fallbacks beside it.
 
@@ -87,7 +87,7 @@ Most interfaces are now written by agents, so Aioros treats them as first-class 
 
 The agent can then start the preview, list the routes, look up controls and docs, and scaffold pages. When it pushes a XAML source, the running app shows it at once, from memory. The answer carries any error with its line and column, and a frame of the result, taken in a browser when a Chromium is available, and with `--native` the desktop frame as well. Nothing is written to disk until the agent commits, and it can revert instead. The tools are listed in [docs/acceptance/mcp.md](docs/acceptance/mcp.md).
 
-Run `aioros init-agents` once in the app's folder, and its `AGENTS.md` tells agents both how to work through `aioros mcp` and the web patterns to follow from the start, such as listing the page state that survives a post in `a:Web.Keep` instead of serializing it by hand.
+Run `aioros init-agents` once in the app's folder, and its `AGENTS.md` tells agents how to work through `aioros mcp`, the web patterns to follow from the start, such as listing the page state that survives a post in `a:Web.Keep` instead of serializing it by hand, and where client and server code go.
 
 ## How it works
 
@@ -161,7 +161,7 @@ The repository pins its SDK in `global.json`, and `eng/install-sdk.sh` installs 
 | Document | What it holds |
 |---|---|
 | [Getting started](docs/getting-started.md) | From nothing to a running page |
-| [Concepts](docs/concepts.md) | Pages, loaders, commands and styles |
+| [Concepts](docs/concepts.md) | Pages, loaders, commands, styles, and client and server code |
 | [Principles](docs/principles.md) | The rules every decision follows |
 | [Architecture](docs/architecture.md) | The system, its decisions and their precedents |
 | [Traced Render Compilation](docs/trc.md) | How pages compile to plans |

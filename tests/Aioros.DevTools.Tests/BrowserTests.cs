@@ -214,6 +214,48 @@ public sealed class BrowserTests
     }
 
     [Fact]
+    [Trait("AC", "DEVTOOLS-21")]
+    public async Task ATargetWithAllowedOriginsBlocksEveryOtherOriginAndReportsItAsync()
+    {
+        const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"></svg>";
+        const string Load = "url => new Promise(done => { const image = new Image(); image.onload = () => done('loaded'); image.onerror = () => done('failed'); image.src = url; })";
+        await using var app = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Blank });
+        await using var allowed = await PageServer.StartAsync(new Dictionary<string, string> { ["/image.svg"] = Svg });
+        await using var other = await PageServer.StartAsync(new Dictionary<string, string> { ["/image.svg"] = Svg });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var page = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(app["/"], 400, 300, AllowedOrigins: [allowed.Address]), Browsers.Cancel)).Page;
+
+        var allowedImage = await page.EvaluateAsync($"({Load})('{allowed["/image.svg"]}')", Browsers.Cancel);
+        var otherImage = await page.EvaluateAsync($"({Load})('{other["/image.svg"]}')", Browsers.Cancel);
+        var otherFetch = await page.EvaluateAsync($"fetch('{other["/image.svg"]}', {{ mode: 'no-cors' }}).then(() => 'fetched', () => 'failed')", Browsers.Cancel);
+        var navigation = await Assert.ThrowsAsync<DevToolsException>(() => page.NavigateAsync(other["/"], Browsers.Cancel));
+        var blocked = new List<BlockedRequest>();
+        while (page.Blocked.TryRead(out var request))
+        {
+            blocked.Add(request);
+        }
+
+        var otherBefore = other.Requests.Count;
+        await page.NavigateAsync(app["/"], Browsers.Cancel);
+        await page.AllowEveryOriginAsync(Browsers.Cancel);
+        var lifted = await page.EvaluateAsync($"({Load})('{other["/image.svg"]}')", Browsers.Cancel);
+        var free = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(app["/"], 400, 300), Browsers.Cancel)).Page;
+        var freeImage = await free.EvaluateAsync($"({Load})('{other["/image.svg"]}')", Browsers.Cancel);
+
+        Assert.Equal(("loaded", "failed", "failed"), (allowedImage.GetString(), otherImage.GetString(), otherFetch.GetString()));
+        Assert.Contains("net::ERR_BLOCKED_BY_CLIENT", navigation.Message, StringComparison.Ordinal);
+        Assert.Equal(0, otherBefore);
+        var origin = other.Address.GetLeftPart(UriPartial.Authority);
+        Assert.Equal(
+            [(other["/image.svg"].AbsoluteUri, origin, "Image"), (other["/image.svg"].AbsoluteUri, origin, "XHR"), (other["/"].AbsoluteUri, origin, "Document")],
+            blocked.Select(static request => (request.Url, request.Origin, request.ResourceType)));
+        Assert.Equal(("loaded", "loaded"), (lifted.GetString(), freeImage.GetString()));
+        Assert.False(free.Blocked.TryRead(out _));
+        Assert.False(page.Blocked.TryRead(out _));
+    }
+
+    [Fact]
     [Trait("AC", "DEVTOOLS-05")]
     public async Task AScreencastStreamsJpegFramesAtTheTargetsSizeAsync()
     {

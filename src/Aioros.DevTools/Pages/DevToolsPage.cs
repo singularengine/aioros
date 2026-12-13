@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using Aioros.DevTools.Protocol;
 
 namespace Aioros.DevTools.Pages;
@@ -25,7 +26,11 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     private TaskCompletionSource? _load;
 
+    private readonly Channel<BlockedRequest> _blocked = Channel.CreateBounded<BlockedRequest>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.DropOldest });
+
     private string? _userAgent;
+
+    private ImmutableHashSet<string>? _allowed;
 
     private int _gone;
 
@@ -118,6 +123,38 @@ public sealed class DevToolsPage : IAsyncDisposable
             await SendAsync("Emulation.setUserAgentOverride", json => json.WriteString("userAgent"u8, device.UserAgent ?? string.Empty), cancellationToken);
             Volatile.Write(ref _userAgent, device.UserAgent);
         }
+    }
+
+    /// <summary>The requests the page's allowed origins refused, in order; the oldest are dropped past 256 unread.</summary>
+    public ChannelReader<BlockedRequest> Blocked => _blocked.Reader;
+
+    /// <summary>
+    /// Lets the page reach <paramref name="origins"/> only: every <c>http</c> or <c>https</c> request to another origin, a
+    /// navigation as much as a subresource, fails with <c>net::ERR_BLOCKED_BY_CLIENT</c> and is reported on
+    /// <see cref="Blocked"/>. The app's own origin is allowed only when it is listed; a target opened with
+    /// <see cref="Browser.TargetOptions.AllowedOrigins"/> lists it itself. WebSocket connections and the requests of workers,
+    /// which are targets of their own, are not paused by the page's session.
+    /// </summary>
+    public async Task AllowOriginsAsync(IEnumerable<Uri> origins, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(origins);
+        Volatile.Write(ref _allowed, origins.Select(Origin).ToImmutableHashSet(StringComparer.Ordinal));
+        await SendAsync("Fetch.enable", static json =>
+        {
+            json.WriteStartArray("patterns"u8);
+            json.WriteStartObject();
+            json.WriteString("urlPattern"u8, "*");
+            json.WriteString("requestStage"u8, "Request");
+            json.WriteEndObject();
+            json.WriteEndArray();
+        }, cancellationToken);
+    }
+
+    /// <summary>Lets the page reach every origin again, as a page that was never restricted.</summary>
+    public async Task AllowEveryOriginAsync(CancellationToken cancellationToken)
+    {
+        Volatile.Write(ref _allowed, null);
+        await SendAsync("Fetch.disable", null, cancellationToken);
     }
 
     /// <summary>Emulates <c>prefers-color-scheme</c>: <c>light</c> or <c>dark</c>.</summary>
@@ -361,6 +398,29 @@ public sealed class DevToolsPage : IAsyncDisposable
         _connection.Acknowledge(SessionUtf8, frame);
     }
 
+    internal void OnRequestPaused(ReadOnlySpan<byte> parameters)
+    {
+        using var paused = JsonDocument.Parse(parameters.ToArray());
+        var root = paused.RootElement;
+        var id = root.GetProperty("requestId").GetString();
+        var url = root.GetProperty("request").GetProperty("url").GetString() ?? string.Empty;
+        var allowed = Volatile.Read(ref _allowed);
+        var parsed = Uri.TryCreate(url, UriKind.Absolute, out var uri);
+        if (allowed is null || parsed && (uri!.Scheme is not ("http" or "https") || allowed.Contains(Origin(uri))))
+        {
+            _connection.Post(this, "Fetch.continueRequest", json => json.WriteString("requestId"u8, id));
+            return;
+        }
+
+        var type = root.TryGetProperty("resourceType", out var named) ? named.GetString() ?? "Other" : "Other";
+        _blocked.Writer.TryWrite(new BlockedRequest(url, parsed ? Origin(uri!) : string.Empty, type));
+        _connection.Post(this, "Fetch.failRequest", json =>
+        {
+            json.WriteString("requestId"u8, id);
+            json.WriteString("errorReason"u8, "BlockedByClient");
+        });
+    }
+
     internal void Loaded() => Volatile.Read(ref _load)?.TrySetResult();
 
     internal void Lose()
@@ -382,6 +442,8 @@ public sealed class DevToolsPage : IAsyncDisposable
             json.WriteNumber("deviceScaleFactor"u8, scale);
             json.WriteBoolean("mobile"u8, mobile);
         }, cancellationToken);
+
+    private static string Origin(Uri uri) => uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
 
     private sealed record ScreencastState(ScreencastOptions Options, IScreencastSink? Sink, ScreencastRate Rate);
 }

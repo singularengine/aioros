@@ -244,6 +244,16 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         }
     }
 
+    /// <summary>Queues <paramref name="method"/> on <paramref name="page"/>'s session without waiting: its answer is dropped.</summary>
+    public void Post(DevToolsPage page, string method, Action<Utf8JsonWriter> parameters)
+    {
+        var command = Command(Interlocked.Increment(ref _next), method, page.Session, parameters);
+        if (!_outgoing.Writer.TryWrite(command))
+        {
+            ArrayPool<byte>.Shared.Return(command.Buffer);
+        }
+    }
+
     /// <summary>Ends the connection: every pending command fails, every page is gone, nothing more is written.</summary>
     public void Close()
     {
@@ -352,6 +362,10 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         else if (envelope.Method.SequenceEqual("Page.loadEventFired"u8))
         {
             PageOf(envelope.Session)?.Loaded();
+        }
+        else if (envelope.Method.SequenceEqual("Fetch.requestPaused"u8))
+        {
+            PageOf(envelope.Session)?.OnRequestPaused(envelope.Params);
         }
     }
 

@@ -30,8 +30,8 @@ public static class Scaffolder
         {
             "page" => [
                 (folder + FileRoutes.PageFile, Page(app, name, model)),
-                .. loader ? [(folder + "Page.Loader.cs", Loader(app, name, parameters))] : Array.Empty<(string, string)>(),
-                .. model is not null ? [("Models/" + model + ".cs", Model(app, name, model, loader))] : Array.Empty<(string, string)>(),
+                .. loader ? [(folder + "Page.Loader.cs", Loader(app, name, parameters, model is not null))] : Array.Empty<(string, string)>(),
+                .. model is not null ? [("Models/" + model + ".cs", Model(app, name, model, loader, parameters))] : Array.Empty<(string, string)>(),
             ],
             "layout" => [(folder + FileRoutes.LayoutFile, Layout(name))],
             "not-found" => [(folder + FileRoutes.NotFoundFile, Message("Not found", "This page does not exist."))],
@@ -82,19 +82,17 @@ public static class Scaffolder
 
             """;
 
-    private static string Loader(McpApp app, string name, IReadOnlyList<string> parameters)
+    private static string Loader(McpApp app, string name, IReadOnlyList<string> parameters, bool modelled)
     {
         var arguments = string.Join(", ", parameters.Select(static parameter => "string " + parameter));
-        var fields = string.Join(", ", parameters.Select(static parameter => "string " + char.ToUpperInvariant(parameter[0]) + parameter[1..]));
         var values = string.Join(", ", parameters);
+        var usings = modelled ? $"using Aioros.Pages;\nusing {app.Namespace}.Models;\n" : "using Aioros.Pages;\n";
+        var data = modelled ? string.Empty : Data(name, parameters) + "\n\n";
         return $$"""
-            using Aioros.Pages;
-
+            {{usings}}
             namespace {{app.Namespace}}.Pages;
 
-            public sealed record {{name}}Data({{fields}});
-
-            public sealed class {{name}}Loader
+            {{data}}public sealed class {{name}}Loader
             {
                 public LoaderResult<{{name}}Data> Load({{arguments}}) => LoaderResult.With(new {{name}}Data({{values}}), "{{name}}");
             }
@@ -102,11 +100,15 @@ public static class Scaffolder
             """;
     }
 
-    private static string Model(McpApp app, string name, string model, bool loader) => loader
-        ? $$"""
-            using {{app.Namespace}}.Pages;
+    /// <summary>The loader's data, which its model takes: client code, kept out of <c>Page.Loader.cs</c>, which a client build leaves out.</summary>
+    private static string Data(string name, IReadOnlyList<string> parameters) =>
+        $"public sealed record {name}Data({string.Join(", ", parameters.Select(static parameter => "string " + char.ToUpperInvariant(parameter[0]) + parameter[1..]))});";
 
+    private static string Model(McpApp app, string name, string model, bool loader, IReadOnlyList<string> parameters) => loader
+        ? $$"""
             namespace {{app.Namespace}}.Models;
+
+            {{Data(name, parameters)}}
 
             public sealed partial class {{model}}({{name}}Data data)
             {

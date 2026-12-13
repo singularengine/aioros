@@ -13,7 +13,7 @@ namespace Showcase.Games;
 [Authorize]
 public sealed class GameStore(IDbContextFactory<GamesDb> factory, IHttpContextAccessor http, SeedProgress seed, TimeProvider time) : IGameStore
 {
-    public const int PageSize = 24;
+    public const int PageSize = GameCatalog.PageSize;
 
     private string? User => http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
 

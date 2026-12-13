@@ -42,13 +42,13 @@ internal sealed class PlacedView(string key, int segment, int parent, string sou
 internal sealed class ViewPlacements
 {
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
-    private readonly SourceProductionContext _output;
+    private readonly GeneratorOutput _output;
     private readonly Dictionary<string, (string Path, string Text)> _sources;
     private readonly Compilation _compilation;
     private readonly Dictionary<string, XamlPage> _parsed;
     private readonly Dictionary<string, string> _classes;
 
-    public ViewPlacements(SourceProductionContext output, Dictionary<string, (string Path, string Text)> sources, Compilation compilation)
+    public ViewPlacements(GeneratorOutput output, Dictionary<string, (string Path, string Text)> sources, Compilation compilation)
     {
         _output = output;
         _sources = sources;

@@ -23,7 +23,9 @@ public static class AiorosHostRole
         /// <summary>
         /// Registers what only the server runs: databases, seeders, background work. The website and the desktop
         /// running in process register it; the installed client skips it, since its loaders and server functions run
-        /// on the remote server. Registrations outside this call run on every host.
+        /// on the remote server. Registrations outside this call run on every host. The callback compiles into the file
+        /// that holds it, so write it in the server entry point, <c>AiorosApplication.Server(builder)</c> in a server file,
+        /// which the installed client is built without (<c>AIOROS048</c> in client code).
         /// </summary>
         /// <param name="configure">Adds the server's services.</param>
         public WebApplicationBuilder Server(Action<IServiceCollection> configure)

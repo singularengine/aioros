@@ -5,14 +5,6 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Lumen.Data;
 
-/// <summary>The dashboard at one moment: what every visitor sees, the same for all.</summary>
-public sealed record DashboardData(Kpi Revenue, Kpi Orders, Kpi Users, Kpi Conversion, Bar[] Bars, Order[] RecentOrders, double[] Traffic, string TrafficNow, string Updated);
-
-public interface IDashboardFunctions
-{
-    Task<DashboardData> SnapshotAsync();
-}
-
 /// <summary>
 /// The dashboard's numbers read from the server's simulated sales. One read is shared by every visitor between two
 /// ticks: the feed invalidates <c>sales</c> on each tick, which evicts the read and reruns the dashboard's loader for

@@ -23,6 +23,7 @@
     <PageSource Include="Pages/**/*.axaml" />
     <AvaloniaResource Include="Assets/**" />
     <Compile Include="../../samples/Showcase/Showcase/Board/*.cs" Link="Samples/Board/%(Filename)%(Extension)" />
+    <Compile Include="../../samples/Showcase/Showcase/Server/BoardFunctions.cs" Link="Samples/Board/BoardFunctions.cs" />
     <Compile Include="../../samples/Showcase/Showcase/Models/KanbanModel.cs" Link="Samples/Models/KanbanModel.cs" />
     <None Include="../../samples/Showcase/Showcase/Pages/kanban/Page.axaml" Link="Samples/kanban.axaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

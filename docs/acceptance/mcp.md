@@ -157,7 +157,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** an app folder
 - **When** the agent calls `scaffold { kind, route, model, loader }`
 - **Then**
-  - a page is written at the route's folder under `Pages` (`/inbox/{id}` at `Pages/inbox/[id]/Page.axaml`), with `Page.Loader.cs` beside it when asked, and a layout, a not-found or an error page at `Layout.axaml`, `NotFound.axaml` or `Error.axaml`, and it answers what it wrote;
+  - a page is written at the route's folder under `Pages` (`/inbox/{id}` at `Pages/inbox/[id]/Page.axaml`), with `Page.Loader.cs` beside it when asked (its data record in the model's file when there is a model, since a client build leaves `Page.Loader.cs` out), and a layout, a not-found or an error page at `Layout.axaml`, `NotFound.axaml` or `Error.axaml`, and it answers what it wrote;
   - `dryRun` answers the files and writes none;
   - an existing file refuses with `exists` and writes nothing, and a route that leaves `Pages` refuses with `outside-project`.
 

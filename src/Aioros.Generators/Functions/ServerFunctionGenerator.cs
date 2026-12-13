@@ -61,7 +61,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         isEnabledByDefault: true);
 
     /// <summary>Reports a <c>[Memo]</c> or <c>[Cached]</c> result a loader could change and a shared cached result that could depend on the user.</summary>
-    private static void ReportShared(SourceProductionContext output, INamedTypeSymbol type, FunctionEmitter emitter, Location fallback)
+    private static void ReportShared(GeneratorOutput output, INamedTypeSymbol type, FunctionEmitter emitter, Location fallback)
     {
         foreach (var (method, location, problem) in emitter.MemoProblems())
         {
@@ -93,11 +93,29 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             static (node, _) => FunctionDeclaration.IsCandidate(node),
             static (syntax, cancellationToken) => FunctionDeclaration.Read(syntax, cancellationToken))
             .Where(static declaration => declaration is not null).Collect();
-        context.RegisterSourceOutput(registered.Combine(marked).Combine(context.CompilationProvider).Combine(Pages.AppProjects.OnlyReferencesAnApp(context)), static (output, input) =>
-            Generate(output, [.. input.Left.Left.Left.Select(declaration => declaration!), .. input.Left.Left.Right], input.Left.Right, input.Right));
+        context.RegisterSourceOutput(registered.Combine(marked).Combine(context.CompilationProvider).Combine(Pages.AppProjects.OnlyReferencesAnApp(context)).Combine(ClientBuild.ServerSources.Provider(context)), static (context, input) =>
+        {
+            var ((((found, attributed), compilation), onlyReferencesAnApp), server) = input;
+            var augmented = server.Augment(compilation);
+            ImmutableArray<FunctionDeclaration> declarations = ReferenceEquals(augmented, compilation)
+                ? [.. found.Select(declaration => declaration!), .. attributed]
+                : [.. Registered(augmented, context.CancellationToken), .. attributed.Select(declaration => declaration.Rebind(augmented, context.CancellationToken))];
+            Generate(ClientBuild.ServerSources.Output(context, compilation, augmented), declarations, augmented, onlyReferencesAnApp, server.ClientBuild);
+        });
     }
 
-    private static void Generate(SourceProductionContext output, ImmutableArray<FunctionDeclaration> declarations, Compilation compilation, bool onlyReferencesAnApp)
+    /// <summary>
+    /// Every registration of a client build, read again from its analysis compilation, which adds the server files it
+    /// leaves out, so that the interfaces registered in client and server files are the same symbols.
+    /// </summary>
+    private static IEnumerable<FunctionDeclaration> Registered(Compilation augmented, System.Threading.CancellationToken cancellationToken) =>
+        augmented.SyntaxTrees
+            .SelectMany(tree => tree.GetRoot(cancellationToken).DescendantNodes().Where(FunctionDeclaration.IsCandidate)
+                .Select(node => FunctionDeclaration.Read((Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax)node, augmented.GetSemanticModel(tree), cancellationToken)))
+            .Where(declaration => declaration is not null)
+            .Select(declaration => declaration!);
+
+    private static void Generate(GeneratorOutput output, ImmutableArray<FunctionDeclaration> declarations, Compilation compilation, bool onlyReferencesAnApp, bool clientBuild)
     {
         var runtime = !onlyReferencesAnApp && compilation.GetTypeByMetadataName("Aioros.Runtime.Functions.ServerFunctionGroup") is not null;
         var shapes = new DataShapes(compilation);
@@ -124,7 +142,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
 
             groups[group] = type;
             var methods = type.GetMembers().OfType<IMethodSymbol>().Where(method => method.MethodKind == MethodKind.Ordinary).ToList();
-            var emitter = new FunctionEmitter(type, group, methods, [.. all.Select(declaration => declaration.Implementation!).Where(implementation => implementation is not null).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)], shapes);
+            var emitter = new FunctionEmitter(type, group, methods, [.. all.Select(declaration => declaration.Implementation!).Where(implementation => implementation is not null).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)], shapes, inProcess: !clientBuild);
             var problems = emitter.Problems().ToList();
             foreach (var (method, data, problem) in problems)
             {
@@ -164,7 +182,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         }
     }
 
-    private static bool Usable(SourceProductionContext output, INamedTypeSymbol type, List<FunctionDeclaration> declarations)
+    private static bool Usable(GeneratorOutput output, INamedTypeSymbol type, List<FunctionDeclaration> declarations)
     {
         var generic = type.GetMembers().OfType<IMethodSymbol>().FirstOrDefault(method => method.MethodKind == MethodKind.Ordinary && method.IsGenericMethod);
         var reason = type.TypeKind != TypeKind.Interface ? "it is not an interface; register the interface its implementation is called through"
@@ -182,7 +200,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         return invalid.Count == 0;
     }
 
-    private static string? Group(SourceProductionContext output, INamedTypeSymbol type, List<FunctionDeclaration> declarations)
+    private static string? Group(GeneratorOutput output, INamedTypeSymbol type, List<FunctionDeclaration> declarations)
     {
         var given = declarations.Where(declaration => !declaration.Marked && declaration.Group is not null).ToList();
         var conflict = given.FirstOrDefault(declaration => declaration.Group != given[0].Group);
@@ -203,7 +221,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         return char.ToLowerInvariant(name[0]) + name.Substring(1);
     }
 
-    private static bool Report(SourceProductionContext output, FunctionDeclaration declaration, string? problem)
+    private static bool Report(GeneratorOutput output, FunctionDeclaration declaration, string? problem)
     {
         if (problem is not null)
         {

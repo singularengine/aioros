@@ -21,6 +21,7 @@ internal sealed class GeneratorHarness
     private readonly Dictionary<string, string> _referenced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _projects = new(StringComparer.Ordinal);
     private readonly List<string> _names = [];
+    private readonly List<string> _server = [];
     private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal) { ["build_property.MSBuildProjectDirectory"] = Directory };
 
     public GeneratorHarness Property(string name, string value)
@@ -52,6 +53,19 @@ internal sealed class GeneratorHarness
     {
         _sources.Add((code, path.Length == 0 ? string.Empty : $"{Directory}/{path}"));
         return this;
+    }
+
+    /// <summary>
+    /// A server file a client build leaves out of the compilation (<c>*.Loader.cs</c>, <c>*.Server.cs</c>, <c>Server/</c>),
+    /// which the build passes to the generators as an additional file marked <c>AiorosServerSource</c>; with the
+    /// <c>AiorosClientBuild</c> property the harness sets.
+    /// </summary>
+    public GeneratorHarness ServerSource(string path, string code)
+    {
+        var full = $"{Directory}/{path}";
+        _files.Add(new InMemoryText(full, code));
+        _server.Add(full);
+        return Property("AiorosClientBuild", "true");
     }
 
     /// <summary>A source file of a project the app references, which the build passes to the generators as an additional file marked <c>AiorosReferencedSource</c> with the project's path.</summary>
@@ -134,6 +148,11 @@ internal sealed class GeneratorHarness
             metadata[source.Key] = ("AiorosReferencedSource", source.Value);
         }
 
+        foreach (var server in _server)
+        {
+            metadata[server] = ("AiorosServerSource", "true");
+        }
+
         var driver = CSharpGeneratorDriver.Create(
             [new PageRegistryGenerator().AsSourceGenerator(), new Aioros.Generators.Functions.ServerFunctionGenerator().AsSourceGenerator(), new Aioros.Generators.Navigation.NavigationGenerator().AsSourceGenerator()],
             _files.Concat(projects.Select(project => new InMemoryText(project.Path, project.Text))),
@@ -143,7 +162,9 @@ internal sealed class GeneratorHarness
         return new GeneratorResult(output, diagnostics, _libraries);
     }
 
-    public async Task<ImmutableArray<Diagnostic>> AnalyzeAsync()
+    public Task<ImmutableArray<Diagnostic>> AnalyzeAsync() => AnalyzeAsync(new Aioros.Generators.SharedState.SharedStateAnalyzer());
+
+    public async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(DiagnosticAnalyzer analyzer)
     {
         var compilation = CSharpCompilation.Create(
             "App",
@@ -151,7 +172,7 @@ internal sealed class GeneratorHarness
             References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         return await compilation
-            .WithAnalyzers([new Aioros.Generators.SharedState.SharedStateAnalyzer()], new AnalyzerOptions([.. _files], new Options(_properties, [])))
+            .WithAnalyzers([analyzer], new AnalyzerOptions([.. _files], new Options(_properties, [])))
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 

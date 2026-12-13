@@ -27,7 +27,7 @@ internal static class KeptMembers
     /// The kept members of a file, as code with <c>{SLOT}</c> where the model's slot goes, each with its path from the
     /// model; the file's errors are reported.
     /// </summary>
-    public static List<(string Path, string Code)> Resolve(SourceProductionContext output, Compilation compilation, string file, string text, INamedTypeSymbol? model)
+    public static List<(string Path, string Code)> Resolve(GeneratorOutput output, Compilation compilation, string file, string text, INamedTypeSymbol? model)
     {
         var found = new List<(string Path, string Code)>();
         XElement root;
@@ -67,7 +67,7 @@ internal static class KeptMembers
     /// The kept members of each file, resolved once, its errors and the state its commands set and it does not keep
     /// (<see cref="UnkeptState"/>) reported once, however many pages it is a layout of.
     /// </summary>
-    public static Func<string, IReadOnlyList<(string Path, string Code)>> Cache(SourceProductionContext output, Compilation compilation, Func<string, (string Path, string Text, INamedTypeSymbol? Model)> file)
+    public static Func<string, IReadOnlyList<(string Path, string Code)>> Cache(GeneratorOutput output, Compilation compilation, Func<string, (string Path, string Text, INamedTypeSymbol? Model)> file)
     {
         var resolved = new Dictionary<string, IReadOnlyList<(string Path, string Code)>>(StringComparer.Ordinal);
         return source =>
@@ -123,7 +123,7 @@ internal static class KeptMembers
         return string.Join(".", segments);
     }
 
-    private static string? Member(SourceProductionContext output, Compilation compilation, Location at, INamedTypeSymbol model, string path, string name)
+    private static string? Member(GeneratorOutput output, Compilation compilation, Location at, INamedTypeSymbol model, string path, string name)
     {
         var segments = path.Split('.');
         ITypeSymbol owner = model;

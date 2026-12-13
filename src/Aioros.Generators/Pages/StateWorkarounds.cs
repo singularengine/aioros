@@ -19,7 +19,7 @@ internal static class StateWorkarounds
 {
     private const string WebState = "Web.State";
 
-    public static void Report(SourceProductionContext output, Compilation compilation, ImmutableArray<(string Path, string Text)> files)
+    public static void Report(GeneratorOutput output, Compilation compilation, ImmutableArray<(string Path, string Text)> files)
     {
         foreach (var file in files)
         {

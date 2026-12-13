@@ -6,6 +6,12 @@ namespace Showcase.Games;
 /// <summary>Makes up the store's games, players and reviews from a seed, so every run builds the same store.</summary>
 public static class GameCatalog
 {
+    /// <summary>How many games the store has.</summary>
+    public const int GameCount = 8_000;
+
+    /// <summary>How many games a page of the store lists.</summary>
+    public const int PageSize = 24;
+
     public static readonly ImmutableArray<string> Genres = ["Action", "Adventure", "RPG", "Strategy", "Simulation", "Racing", "Puzzle", "Horror", "Shooter", "Survival", "Sports", "Indie"];
 
     private static readonly string[] Tags = ["Open World", "Co-op", "Multiplayer", "Roguelike", "Pixel Graphics", "Story Rich", "Sci-fi", "Fantasy", "Atmospheric", "Difficult", "Relaxing", "Sandbox", "Base Building", "Turn-Based", "Platformer", "Metroidvania", "Crafting", "Space", "Cyberpunk", "Exploration", "Physics", "Stealth", "Tactical", "Cozy"];

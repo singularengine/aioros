@@ -14,7 +14,7 @@ namespace Aioros.Generators.Pages;
 /// read from scenario JSON by the codecs <see cref="DataCodecs"/> writes, and the contract's <c>[DesignData]</c> fakes, the
 /// way Avalonia's <c>Design.DataContext</c> and WPF's <c>d:DesignInstance</c> give a view data that never ships.
 /// </summary>
-internal sealed class ViewContracts(SourceProductionContext output, Compilation compilation, DataShapes shapes, bool design, IReadOnlyDictionary<string, (string Path, string Text)> scenarios)
+internal sealed class ViewContracts(GeneratorOutput output, Compilation compilation, DataShapes shapes, bool design, IReadOnlyDictionary<string, (string Path, string Text)> scenarios)
 {
     public const string Namespace = "Aioros.Generated.Design";
     public const string Suffix = ".scenarios.json";
@@ -39,7 +39,7 @@ internal sealed class ViewContracts(SourceProductionContext output, Compilation 
     public const string DesignFile = ".Design.cs";
 
     /// <summary>The app's view contracts, once every <c>[DesignData]</c> class declared outside a <c>*.Design.cs</c> file is refused (<c>AIOROS039</c>).</summary>
-    public static ViewContracts Create(SourceProductionContext output, Compilation compilation, DataShapes shapes, bool design, IEnumerable<(string Path, string Text)> scenarios, string directory)
+    public static ViewContracts Create(GeneratorOutput output, Compilation compilation, DataShapes shapes, bool design, IEnumerable<(string Path, string Text)> scenarios, string directory)
     {
         var contracts = new ViewContracts(output, compilation, shapes, design, scenarios.GroupBy(file => PageRegistryGenerator.Relative(file.Path, directory), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal));
         foreach (var fake in contracts.Types().Where(type => type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == FakeAttribute)))

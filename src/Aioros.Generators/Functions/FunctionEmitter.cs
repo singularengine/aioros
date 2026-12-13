@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Functions;
 
-internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IReadOnlyList<IMethodSymbol> methods, IReadOnlyList<INamedTypeSymbol> implementations, DataShapes shapes)
+internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IReadOnlyList<IMethodSymbol> methods, IReadOnlyList<INamedTypeSymbol> implementations, DataShapes shapes, bool inProcess = true)
 {
     private const string Authorize = "Microsoft.AspNetCore.Authorization.AuthorizeAttribute";
     private const string AllowAnonymous = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
@@ -76,7 +76,11 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         }
 
         code.Append("}\n\n");
-        InProcess(code, access, interfaceName);
+        if (inProcess)
+        {
+            InProcess(code, access, interfaceName);
+        }
+
         code.Append("/// <summary>The server functions of <see cref=\"").Append(type.Name).Append("\"/> for the dispatcher and the registry.</summary>\n");
         code.Append(access).Append(" static class ").Append(_name).Append("Functions\n{\n");
         code.Append("    public static ").Append(Runtime).Append("ServerFunctionGroup Group { get; } = new(\n");
@@ -86,8 +90,8 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
             Route(code, method, interfaceName);
         }
 
-        code.Append("        ],\n        static http => new ").Append(_name).Append("Client(http))\n    {\n");
-        code.Append("        InProcess = static implementation => new ").Append(_name).Append("InProcess((").Append(interfaceName).Append(")implementation),\n    };\n}\n");
+        code.Append("        ],\n        static http => new ").Append(_name).Append("Client(http))");
+        code.Append(inProcess ? "\n    {\n        InProcess = static implementation => new " + _name + "InProcess((" + interfaceName + ")implementation),\n    };\n}\n" : ";\n}\n");
         return code.ToString();
     }
 

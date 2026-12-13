@@ -41,6 +41,22 @@ public sealed record AiorosApp(ImmutableArray<PageDefinition> Pages, Func<Type>?
     /// <summary>The icons of the icon sets the app and its libraries declare, registered for the <c>Icon</c> control when the host starts.</summary>
     public ImmutableArray<KeyValuePair<string, string>> Icons { get; init; } = [];
 
+    /// <summary>
+    /// The app's <c>AiorosApplication.Server(builder)</c>, which registers what only the server runs: the host calls it
+    /// for the website and the desktop app with its server in process, never for the installed client, and a client build,
+    /// compiled without the server file that implements it, hands an empty one.
+    /// </summary>
+    public Action<Microsoft.AspNetCore.Builder.WebApplicationBuilder>? ServerServices { get; init; }
+
+    /// <summary>The app's <c>AiorosApplication.Server(app)</c>, which adds the server's own endpoints and middleware: <c>MapAioros</c> calls it where the server runs.</summary>
+    public Action<Microsoft.AspNetCore.Builder.WebApplication>? ServerPipeline { get; init; }
+
+    /// <summary>
+    /// Whether the app was built as a client of a remote server (<c>AiorosClientBuild</c>), without its server files and
+    /// references: it runs only as the installed client, so the host refuses to start it in process or as the website.
+    /// </summary>
+    public bool ClientBuild { get; init; }
+
     /// <summary>The server origin baked in at build time (<c>AiorosServer</c>, set by <c>aioros build --server</c>), which the installed app works against.</summary>
     public string? Server { get; init; }
 

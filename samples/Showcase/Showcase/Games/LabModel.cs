@@ -134,16 +134,3 @@ public sealed partial class LabModel : ObservableObject
     private Task SetPlayersAsync(string? count) =>
         _lab.SetPlayersAsync(int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out var players) ? players : 0);
 }
-
-/// <summary>Invalidates <c>lab</c> twice a second, so every live lab page reruns its loader and reads a fresh snapshot.</summary>
-public sealed class LabFeed(IDataKeys keys, TimeProvider time) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            keys.Invalidate("lab");
-        }
-    }
-}

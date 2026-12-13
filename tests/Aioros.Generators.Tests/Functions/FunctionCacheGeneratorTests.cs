@@ -29,7 +29,7 @@ public sealed class FunctionCacheGeneratorTests
             Task<IReadOnlyList<Summary>> ListAsync();
         }
 
-        public sealed class Issues : IIssues
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Issues : IIssues
         {
             public int Calls { get; private set; }
 
@@ -83,6 +83,7 @@ public sealed class FunctionCacheGeneratorTests
                 return Task.FromResult("secret");
             }
 
+            [AllowAnonymous]
             public Task<string> OpenAsync()
             {
                 Calls++;
@@ -331,7 +332,7 @@ public sealed class FunctionCacheGeneratorTests
             Task<{{result}}> GetAsync();
         }
 
-        public sealed class Flagged({{parameters}}) : IFlagged
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Flagged({{parameters}}) : IFlagged
         {
             {{attribute}}
             public Task<{{result}}> GetAsync() => Task.FromResult<{{result}}>({{value}});

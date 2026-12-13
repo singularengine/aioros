@@ -77,7 +77,7 @@ public sealed class ServerFunctionGeneratorTests
 
         public sealed record Total(string Product, int Quantity);
 
-        public sealed class Orders : IOrders
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Orders : IOrders
         {
             public List<string> Log { get; } = [];
 
@@ -154,6 +154,7 @@ public sealed class ServerFunctionGeneratorTests
     {
         var marked = Orders
             .Replace("public interface IOrders", "[ServerFunctions(\"orders\")]\npublic interface IOrders", StringComparison.Ordinal)
+            .Replace("    Task<Total> CreateAsync(string product, int quantity, CancellationToken cancellationToken);", "    [Microsoft.AspNetCore.Authorization.AllowAnonymous]\n    Task<Total> CreateAsync(string product, int quantity, CancellationToken cancellationToken);", StringComparison.Ordinal)
             .Replace("[ServerFunction(\"wipe\")]", "[ServerFunction(\"wipe\")]\n    [Microsoft.AspNetCore.Authorization.Authorize(\"admins\")]", StringComparison.Ordinal);
         var attributed = Build(marked);
         var legacy = Group(attributed.Load(), "Shop.OrdersFunctions");
@@ -177,11 +178,11 @@ public sealed class ServerFunctionGeneratorTests
             using Microsoft.AspNetCore.Builder;
             namespace Board;
             public interface IBoardFunctions { Task<int> MoveAsync(string item); }
-            public sealed class BoardFunctions : IBoardFunctions { public Task<int> MoveAsync(string item) => Task.FromResult(item.Length); }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class BoardFunctions : IBoardFunctions { public Task<int> MoveAsync(string item) => Task.FromResult(item.Length); }
             public interface IOrderBook { Task OpenAsync(); }
-            public sealed class OrderBook : IOrderBook { public Task OpenAsync() => Task.CompletedTask; }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class OrderBook : IOrderBook { public Task OpenAsync() => Task.CompletedTask; }
             public interface INotRegistered { Task OpenAsync(); }
-            public sealed class NotRegistered : INotRegistered { public Task OpenAsync() => Task.CompletedTask; }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class NotRegistered : INotRegistered { public Task OpenAsync() => Task.CompletedTask; }
             public static class Other { public static void AddServerFunction<TInterface, TImplementation>(this string text) { } }
             public static class BoardSetup
             {
@@ -248,12 +249,98 @@ public sealed class ServerFunctionGeneratorTests
         var store = Group(assembly, "Shop.StoreFunctions").Routes.ToDictionary(route => route.Name, route => route.Access);
         var open = Group(assembly, "Shop.PublicStoreFunctions").Routes.ToDictionary(route => route.Name, route => route.Access);
 
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["AIOROS045"], result.Diagnostics.Select(diagnostic => diagnostic.Id));
         Assert.Empty(store["browse"]);
         Assert.Equal([new ServerFunctionAccess("admins", "owner")], store["buy"]);
         Assert.Equal([new ServerFunctionAccess(null, null)], store["refund"]);
         Assert.Empty(open["browse"]);
         Assert.Equal([new ServerFunctionAccess(null, null), new ServerFunctionAccess(null, "buyer")], open["buy"]);
+        var anonymous = Group(assembly, "Shop.PublicStoreFunctions").Routes.Concat(Group(assembly, "Shop.StoreFunctions").Routes).Where(route => route.Anonymous);
+        Assert.Equal(["browse"], anonymous.Select(route => route.Name));
+        Assert.False(Group(assembly, "Shop.StoreFunctions").Routes.Single(route => route.Name == "browse").Anonymous);
+    }
+
+    [Fact]
+    [Trait("AC", "FUNCTIONS-29")]
+    public void FunctionsWithoutAnAccessRuleAreReported()
+    {
+        const string open = """
+            using System.Threading.Tasks;
+            using Microsoft.AspNetCore.Authorization;
+            namespace Shop;
+            public interface IStore { Task BrowseAsync(); [ServerFunction("pay")] Task BuyAsync(int id); }
+            public sealed class Store : IStore
+            {
+                public Task BrowseAsync() => Task.CompletedTask;
+                public Task BuyAsync(int id) => Task.CompletedTask;
+            }
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder, "store");
+            }
+            """;
+        var opened = Build("using Aioros.Functions;\n" + open);
+        var guarded = new[]
+        {
+            open.Replace("public interface IStore", "[Authorize] public interface IStore", StringComparison.Ordinal),
+            open.Replace("Task BrowseAsync(); [ServerFunction(\"pay\")]", "[AllowAnonymous] Task BrowseAsync(); [Authorize] [ServerFunction(\"pay\")]", StringComparison.Ordinal),
+            open.Replace("public sealed class Store", "[AllowAnonymous] public sealed class Store", StringComparison.Ordinal),
+            open.Replace("public Task BrowseAsync() =>", "[Authorize] public Task BrowseAsync() =>", StringComparison.Ordinal).Replace("public Task BuyAsync(int id) =>", "[AllowAnonymous] public Task BuyAsync(int id) =>", StringComparison.Ordinal),
+        }.Select(source => Build("using Aioros.Functions;\n" + source)).ToList();
+        var legacy = Build("""
+            using System.Threading.Tasks;
+            using Aioros.Functions;
+            namespace Shop;
+            [ServerFunctions("legacy")]
+            public interface ILegacy { Task RunAsync(); }
+            """);
+
+        var warnings = opened.Diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).ToList();
+        Assert.Equal(["AIOROS045", "AIOROS045"], warnings.Select(diagnostic => diagnostic.Id));
+        Assert.All(warnings, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Equal(
+            "'Shop.Store.BrowseAsync' is a public HTTP endpoint (/_sf/store/browse) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it",
+            warnings[0].GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains("(/_sf/store/pay)", warnings[1].GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal(["BrowseAsync", "BuyAsync"], warnings.Select(diagnostic => diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan)));
+        Assert.Equal(2, Group(opened.Load(), "Shop.StoreFunctions").Routes.Length);
+        Assert.All(guarded, result => Assert.Empty(result.Diagnostics));
+        var unregistered = Assert.Single(legacy.Diagnostics);
+        Assert.Equal(("AIOROS045", "RunAsync"), (unregistered.Id, unregistered.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(unregistered.Location.SourceSpan)));
+        Assert.StartsWith("'Shop.ILegacy.RunAsync' is a public HTTP endpoint (/_sf/legacy/run)", unregistered.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "FUNCTIONS-30")]
+    public async Task TheFixAddsAuthorizeToTheImplementationAsync()
+    {
+        const string open = """
+            using System.Threading.Tasks;
+            namespace Shop;
+            public interface IStore { Task BrowseAsync(); Task BuyAsync(int id); }
+            public sealed class Store : IStore
+            {
+                public Task BrowseAsync() => Task.CompletedTask;
+                public Task BuyAsync(int id) => Task.CompletedTask;
+            }
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder);
+            }
+            """;
+        var fix = new Aioros.CodeFixes.Access.AuthorizeFix();
+        var warning = Build(open).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS045");
+        var withUsing = "using Microsoft.AspNetCore.Authorization;\n" + open;
+
+        var fixedSource = await CodeFixRunner.ApplyAsync(fix, warning);
+        var fixedWithUsing = await CodeFixRunner.ApplyAsync(fix, Build(withUsing).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS045"));
+
+        Assert.Equal(Aioros.CodeFixes.Access.AuthorizeFix.Id, Assert.Single(fix.FixableDiagnosticIds));
+        Assert.Contains("using Microsoft.AspNetCore.Authorization;", fixedSource, StringComparison.Ordinal);
+        Assert.Contains("[Authorize]\npublic sealed class Store : IStore", fixedSource.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Empty(Build(fixedSource).Diagnostics);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(fixedWithUsing, "using Microsoft\\.AspNetCore\\.Authorization;"));
+        Assert.Empty(Build(fixedWithUsing).Diagnostics);
     }
 
     [Fact]
@@ -266,9 +353,9 @@ public sealed class ServerFunctionGeneratorTests
             namespace Shop;
             public class Plain { public Task RunAsync() => Task.CompletedTask; }
             public interface IRepository<T> { Task<T> FindAsync(int id); }
-            public sealed class Repository : IRepository<int> { public Task<int> FindAsync(int id) => Task.FromResult(id); }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Repository : IRepository<int> { public Task<int> FindAsync(int id) => Task.FromResult(id); }
             public interface IConverter { Task<T> ConvertAsync<T>(string text); }
-            public sealed class Converter : IConverter { public Task<T> ConvertAsync<T>(string text) => Task.FromResult(default(T)!); }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Converter : IConverter { public Task<T> ConvertAsync<T>(string text) => Task.FromResult(default(T)!); }
             public static class Setup
             {
                 public static void Compose(Aioros.Hosting.Builder builder)
@@ -298,11 +385,11 @@ public sealed class ServerFunctionGeneratorTests
             using Microsoft.AspNetCore.Builder;
             namespace Shop;
             public interface IOrders { Task RunAsync(); }
-            public sealed class Orders : IOrders { public Task RunAsync() => Task.CompletedTask; }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Orders : IOrders { public Task RunAsync() => Task.CompletedTask; }
             public interface ICarts { Task RunAsync(); }
-            public sealed class Carts : ICarts { public Task RunAsync() => Task.CompletedTask; }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Carts : ICarts { public Task RunAsync() => Task.CompletedTask; }
             public interface IStock { Task RunAsync(); }
-            public sealed class Stock : IStock { public Task RunAsync() => Task.CompletedTask; }
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Stock : IStock { public Task RunAsync() => Task.CompletedTask; }
             public static class Setup
             {
                 public static void Compose(Aioros.Hosting.Builder builder, string name)
@@ -338,7 +425,7 @@ public sealed class ServerFunctionGeneratorTests
             Task<string> OpenAsync(string kind);
             Task CloseAsync(string kind, CancellationToken cancellationToken);
         }
-        public sealed class Accounts : IAccounts
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Accounts : IAccounts
         {
             public Task<string> OpenAsync(string kind) => kind switch
             {
@@ -382,7 +469,7 @@ public sealed class ServerFunctionGeneratorTests
             Task<Product?> FindAsync(string name);
             Task<int> CountAsync(int[] values);
         }
-        public sealed class Catalog : ICatalog
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Catalog : ICatalog
         {
             public Task<Basket> FillAsync(Basket basket, Size size, int? limit, string? coupon) =>
                 Task.FromResult(basket with { Items = [.. basket.Items, new Ink("blue", limit ?? 30)], Size = size, Note = coupon ?? "none" });
@@ -475,7 +562,7 @@ public sealed class ServerFunctionGeneratorTests
             public abstract record Shape(string Name);
             public sealed record Drawing(Shape Shape);
             public interface IDrawings { Task<Drawing> DrawAsync(string name); Task SaveAsync(object drawing); Task<int> CountAsync(); }
-            public sealed class Drawings : IDrawings
+            [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Drawings : IDrawings
             {
                 public Task<Drawing> DrawAsync(string name) => Task.FromResult(new Drawing(null!));
                 public Task SaveAsync(object drawing) => Task.CompletedTask;

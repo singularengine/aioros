@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Showcase.Models;
 
+[AllowAnonymous]
 public sealed class CustomerFunctions(CustomerStore store) : ICustomerFunctions
 {
     public Task SaveAsync(Customer customer)

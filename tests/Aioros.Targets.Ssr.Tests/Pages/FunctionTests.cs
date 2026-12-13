@@ -5,6 +5,9 @@ using System.Text.Json;
 using Aioros.Runtime.Functions;
 using Aioros.Targets.Ssr.CrossSite;
 using Aioros.Targets.Ssr.Functions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -255,6 +258,45 @@ public sealed class FunctionTests
     }
 
     [Fact]
+    [Trait("AC", "FUNCTIONS-31")]
+    public async Task TheFallbackPolicyGuardsFunctionsWithoutARuleAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options => options.ForwardAuthenticate = "query")
+            .AddScheme<AuthenticationSchemeOptions, QueryUser>("query", null);
+        builder.Services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole("member").Build());
+        builder.Services.AddLogging().AddSingleton<ICounter>(new Counter());
+        await using var app = builder.Build();
+        var group = Group with
+        {
+            Routes =
+            [
+                new ServerFunctionRoute("open", (_, _, _) => Task.FromResult<object?>("ran")) { Write = Text },
+                new ServerFunctionRoute("public", (_, _, _) => Task.FromResult<object?>("ran")) { Anonymous = true, Write = Text },
+                new ServerFunctionRoute("guarded", (_, _, _) => Task.FromResult<object?>("ran")) { Access = [new ServerFunctionAccess(null, null)], Write = Text },
+            ],
+        };
+        app.MapServerFunctions([group]);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        var client = app.GetTestClient();
+
+        async Task<int> CallAsync(string name, string? role = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, ServerFunctionGroup.Path("counter", name) + (role is null ? string.Empty : "?as=" + role)) { Content = new StringContent("{}") };
+            request.Headers.Add(ServerFunctionGroup.FunctionHeader, "1");
+            request.Headers.Add(ServerFunctionGroup.ContractHeader, "c1");
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            return (int)response.StatusCode;
+        }
+
+        Assert.Equal((401, 200, 401), (await CallAsync("open"), await CallAsync("public"), await CallAsync("guarded")));
+        Assert.Equal((200, 200, 200), (await CallAsync("open", "member"), await CallAsync("public", "member"), await CallAsync("guarded", "member")));
+        Assert.Equal((403, 200, 200), (await CallAsync("open", "guest"), await CallAsync("public", "guest"), await CallAsync("guarded", "guest")));
+    }
+
+    [Fact]
     [Trait("AC", "FUNCTIONS-06")]
     public void InterfacesResolveToTheImplementationOrTheClient()
     {
@@ -340,6 +382,15 @@ public sealed class FunctionTests
         http.User = user ?? new ClaimsPrincipal(new ClaimsIdentity());
         await ServerFunctionEndpoints.DispatchAsync(http, [Group], "counter", name, protection);
         return http;
+    }
+
+    private sealed class QueryUser(Microsoft.Extensions.Options.IOptionsMonitor<AuthenticationSchemeOptions> options, Microsoft.Extensions.Logging.ILoggerFactory logger, System.Text.Encodings.Web.UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
+            Task.FromResult(Request.Query["as"].ToString() is { Length: > 0 } role
+                ? AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, role), new Claim(ClaimTypes.Role, role)], "query")), "query"))
+                : AuthenticateResult.NoResult());
     }
 
     private static string Body(HttpContext http) => Encoding.UTF8.GetString(((MemoryStream)http.Response.Body).ToArray());

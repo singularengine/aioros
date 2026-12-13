@@ -2,6 +2,7 @@ using System.Globalization;
 using Aioros.Generated;
 using Aioros.Functions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Showcase.Models;
 
@@ -36,6 +37,7 @@ public interface IFinanceFunctions
 }
 
 /// <summary>The market read by the finance page: one read shared by every visitor between two ticks of the feed.</summary>
+[AllowAnonymous]
 public sealed class FinanceFunctions(Market market) : IFinanceFunctions
 {
     [Cached(1, Shared = true)]

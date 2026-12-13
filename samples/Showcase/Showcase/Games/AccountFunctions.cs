@@ -9,12 +9,13 @@ namespace Showcase.Games;
 /// ASP.NET Core Identity behind the account functions; on the web the sign-in cookie goes with the page's answer. The
 /// installed apps signed in as the player are their sessions on the server, revoked one by one.
 /// </summary>
-[AllowAnonymous]
 public sealed class AccountFunctions(SignInManager<IdentityUser> signIn, InstalledAppSessions sessions, IHttpContextAccessor http) : IAccountFunctions
 {
+    [AllowAnonymous]
     public async Task<bool> SignInAsync(string userName, string password) =>
         (await signIn.PasswordSignInAsync(userName, password, isPersistent: true, lockoutOnFailure: false)).Succeeded;
 
+    [AllowAnonymous]
     public Task SignOutAsync() => signIn.SignOutAsync();
 
     [Authorize]

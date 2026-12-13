@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using Aioros.Functions;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Lumen.Data;
 
+[AllowAnonymous]
 public sealed class IssueFunctions(Store store) : IIssueFunctions
 {
     [Cached(60, Shared = true)]
@@ -32,6 +34,7 @@ public sealed class IssueFunctions(Store store) : IIssueFunctions
     }
 }
 
+[AllowAnonymous]
 public sealed class ProfileFunctions(Store store) : IProfileFunctions
 {
     [Invalidates("profile")]
@@ -49,6 +52,7 @@ public sealed class ProfileFunctions(Store store) : IProfileFunctions
     }
 }
 
+[AllowAnonymous]
 public sealed class RecentFunctions(Store store) : IRecentFunctions
 {
     [Reads("issues")]

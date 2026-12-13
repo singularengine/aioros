@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using AdvancedToDoList.Helper;
 using AdvancedToDoList.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace AdvancedToDoList.Services;
 
@@ -9,6 +10,7 @@ namespace AdvancedToDoList.Services;
 /// Provides abstraction layer between ViewModels and the Category model's database operations.
 /// Implements repository pattern for better testability and separation of concerns.
 /// </summary>
+[AllowAnonymous]
 public class CategoryService(DatabaseHelper database) : ICategoryService
 {
     public async Task<Category[]> GetCategoriesAsync() => (await database.GetCategoriesAsync()).ToArray();

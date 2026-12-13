@@ -60,6 +60,11 @@ public static class AccessRules
             return StatusCodes.Status403Forbidden;
         }
 
+        if (http.User.Identity?.IsAuthenticated != true && rules.TrueForAll(static rule => string.IsNullOrEmpty(rule.Rule.AuthenticationSchemes)))
+        {
+            return StatusCodes.Status401Unauthorized;
+        }
+
         var policy = await AuthorizationPolicy.CombineAsync(http.RequestServices.GetRequiredService<IAuthorizationPolicyProvider>(), rules.Select(static rule => rule.Rule));
         if (policy is null)
         {

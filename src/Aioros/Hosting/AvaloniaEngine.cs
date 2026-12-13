@@ -87,7 +87,7 @@ internal static class AvaloniaEngine
             async () => (AvaloniaPageEngine)await provider.GetRequiredService<DeferredPageEngine>().Engine,
             provider.GetRequiredService<Events.IEventBus>(),
             LiveSources(app),
-            app.ProjectDirectory));
+            app.ProjectDirectory) { Sources = sources });
         if (watch)
         {
             services.AddHostedService<Development.XamlWatcher>();

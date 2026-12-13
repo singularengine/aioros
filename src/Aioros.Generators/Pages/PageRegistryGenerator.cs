@@ -236,6 +236,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 ("SlotWriters", "AiorosSlotWriters.All", Plans.SlotWriterCode.Emits(compilation)),
                 ("Icons", "AiorosIcons.All", Plans.IconSetCode.Emits(compilation)),
                 ("NativeOnly", "AiorosPages.NativeOnly", true),
+                ("Contracts", "AiorosPages.Contracts", true),
             }.Where(entry => entry.Item3 && app?.GetMembers(entry.Item1).Any() == true)
                 .Aggregate(string.Empty, (code, entry) => code + "\n                        " + entry.Item1 + " = global::Aioros.Generated." + entry.Item2 + ",");
             if (scheme is not null && app?.GetMembers("Scheme").Any() == true)

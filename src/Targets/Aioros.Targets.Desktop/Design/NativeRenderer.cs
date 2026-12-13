@@ -105,6 +105,7 @@ public sealed class NativeRenderer(RendererApp app, IFrameClock clock)
             {
                 DesignSources.UnknownFake => RendererAnswer.Refuse(DesignSources.UnknownFake, $"'{routed.Source}' has no fake '{source[DesignSources.FakePrefix.Length..]}'; its fakes: {(refused.Fakes.IsEmpty ? "none" : string.Join(", ", refused.Fakes))}."),
                 DesignSources.UnknownScenario => RendererAnswer.Refuse(DesignSources.UnknownScenario, $"'{routed.Source}' has no scenario '{refused.Scenario}'."),
+                DesignSources.NoMock => RendererAnswer.Refuse(DesignSources.NoMock, $"'{routed.Source}' cannot take scenario '{refused.Scenario}' in {string.Join(", ", refused.Slots)}: no contract mock and no loader that reads data{(refused.DataType is { } type ? $"; its text binds {type}, which the running build has no mock for" : string.Empty)}."),
                 _ => UnknownSource(source),
             });
         }

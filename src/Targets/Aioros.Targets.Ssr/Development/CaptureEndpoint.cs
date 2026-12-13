@@ -14,6 +14,8 @@ namespace Aioros.Targets.Ssr.Development;
 /// <summary>
 /// <c>GET /_aioros/capture</c>: the engine's capture of the page at a path, as a PNG or with its laid-out texts, for the tool
 /// that started the app in development (<see cref="ToolRequests"/>), since it runs the page's loaders without its access rules.
+/// The page's data comes from the design source a page request takes (<c>X-Aioros-Design</c>'s <c>source</c>, or
+/// <c>source</c> in the query), refused as a page request refuses it.
 /// </summary>
 public static class CaptureEndpoint
 {
@@ -48,7 +50,11 @@ public static class CaptureEndpoint
             return;
         }
 
-        var page = pages.First(candidate => candidate.Route == match.Template);
+        if (await DesignRequests.PageAsync(http, pages.First(candidate => candidate.Route == match.Template), options, query["source"].ToString() is { Length: > 0 } source ? source : null) is not { } page)
+        {
+            return;
+        }
+
         var request = new PageRequest(path, match.Values.All, ImmutableDictionary<string, string>.Empty) { User = http.User };
         ImmutableArray<object?> models;
         try

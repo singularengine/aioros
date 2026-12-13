@@ -12,6 +12,9 @@ public sealed record AiorosApp(ImmutableArray<PageDefinition> Pages, Func<Type>?
 {
     public ImmutableArray<Aioros.Runtime.Functions.ServerFunctionGroup> Functions { get; init; } = [];
 
+    /// <summary>The mock of every view contract, by the contract's full name, written in design builds only (CONTRACT-20); empty otherwise.</summary>
+    public ImmutableDictionary<string, PageDesign> Contracts { get; init; } = ImmutableDictionary<string, PageDesign>.Empty;
+
     public ImmutableArray<Aioros.Runtime.Pages.NavigationInterface> Navigators { get; init; } = [];
 
     /// <summary>The typed getters and setters generated for the members the app's plans read.</summary>

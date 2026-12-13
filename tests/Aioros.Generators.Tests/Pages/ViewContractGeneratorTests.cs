@@ -226,6 +226,45 @@ public sealed class ViewContractGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "CONTRACT-20")]
+    public void ADesignBuildWritesAMockOfEveryContractBoundByAPageOrNot()
+    {
+        const string Draft = """
+            using Aioros.Pages;
+            namespace App.Models;
+            [ViewContract]
+            public interface IDraftModel
+            {
+                string Title { get; }
+            }
+            """;
+        var design = new GeneratorHarness()
+            .Property("AiorosDesign", "true")
+            .Source(Contract).Source(Implementation).Source(Draft)
+            .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
+            .Run();
+        var release = new GeneratorHarness()
+            .Source(Contract).Source(Implementation).Source(Draft)
+            .Xaml("Pages/Page.axaml", Bound, "IInboxModel")
+            .Run();
+        var contracts = Contracts(design);
+        using var data = JsonDocument.Parse("""{ "title": "Drafted" }""");
+
+        var mock = contracts["App.Models.IDraftModel"].Mock(data.RootElement)!;
+
+        Assert.Empty(design.Diagnostics);
+        Assert.Equal(["App.Models.IDraftModel", "App.Models.IInboxModel"], contracts.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("Drafted", mock.GetType().GetProperty("Title")!.GetValue(mock));
+        Assert.Empty(Contracts(release));
+    }
+
+    private static ImmutableDictionary<string, PageDesign> Contracts(GeneratorResult result)
+    {
+        result.Pages(out var assembly);
+        return (ImmutableDictionary<string, PageDesign>)assembly.GetType("Aioros.Generated.AiorosPages")!.GetProperty("Contracts")!.GetValue(null)!;
+    }
+
+    [Fact]
     [Trait("AC", "CONTRACT-08")]
     public void AReleaseBuildHasNoMockAndNoFake()
     {

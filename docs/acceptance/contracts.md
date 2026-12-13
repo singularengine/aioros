@@ -9,8 +9,10 @@ Precedents:
 - .NET MAUI's multi-targeting by file name and folder (`*.Android.cs`, `Platforms/Android/**`): an MSBuild item rule keeps code out of builds it does not belong to.
 - Storybook's args and mocked modules: named data for a component, chosen per story.
 - MSW's request handlers: one app answered by real or mocked data per request, with no change to its code.
+- MSW's `onUnhandledRequest: "error"`: a request no handler mocks fails loudly instead of reaching the real network, as a mock source no slot can take is refused instead of rendering the real model.
+- Storybook's stories and React's Fast Refresh read the component's current text, not its last build; Storybook's mocks are module-level, available to every story, as every contract's mock is here.
 
-19 criteria. Each has an identifier and exactly one test.
+24 criteria. Each has an identifier and exactly one test.
 
 ## The page's model
 
@@ -74,6 +76,15 @@ Precedents:
 - **Then**
   - the page's design lists the fake under `InboxFake`;
   - the fake is built from the services.
+
+### CONTRACT-20: A design build writes a mock of every contract, bound by a page or not
+
+- **Given** a design build with a page bound to `IInboxModel` and a second contract `IDraftModel` that no page binds yet
+- **When** the app is generated
+- **Then**
+  - the app's `Contracts` names both contracts by their full names, each with a mock that reads scenario JSON;
+  - the mock of `IDraftModel` holds the JSON's values;
+  - in a Release build `Contracts` is empty.
 
 ### CONTRACT-08: A Release build has no mock and no fake
 
@@ -173,3 +184,41 @@ Precedents:
 - **Then**
   - the view's model is the mock built from `default`'s `page` data;
   - the page's loader does not run.
+
+### CONTRACT-21: A mock source follows the contract the shown text binds
+
+- **Given** an app in development whose built page has no design data (its file on disk binds its view model directly, and it has no loader), the app's contracts including `App.IInboxModel`, and a `default` scenario with `page` data
+- **When** the page's shown text (a draft the tool pushed) binds `p:IInboxModel` through `xmlns:p="using:App"`, and the tool requests it with `source=mock:default`
+- **Then**
+  - the page is rendered on `IInboxModel`'s mock built from `default`'s `page` data, not on the real model;
+  - when the shown text binds the view model directly again, the same request is refused as CONTRACT-22 says.
+
+### CONTRACT-22: A mock source no slot of the page can take is refused
+
+- **Given** an app in development and a page whose scenario names `page` data
+- **When** the tool requests it with `source=mock:default` and:
+  - the page has neither a contract with a mock nor a loader that reads data;
+  - its shown text binds a contract the running build has no mock for (`App.INewModel`, written after the build);
+- **Then**
+  - each answers `400` with `{ "code": "no-mock", "source": "Pages/inbox/Page.axaml", "scenario": "default", "slots": ["page"] }`, the second also naming `"contract": "App.INewModel"`, so the tool can say the page needs a contract or a rebuild;
+  - nothing is rendered, and the real model is never shown for a mock source.
+
+### CONTRACT-24: The native renderer refuses a mock source no slot can take
+
+- **Given** a page with neither a contract mock nor a loader that reads data, and a `default` scenario with `page` data
+- **When** the native renderer opens it with the source `mock:default`
+- **Then** it refuses with `no-mock`, naming the page and the slot, and opens no view.
+
+### CONTRACT-23: The engine's capture takes the design source
+
+- **Given** an app in development with a contract page whose design has a mock, and its `Page.scenarios.json`
+- **When** the tool captures the page through `/_aioros/capture` with its development token:
+  - with `X-Aioros-Design: token=…; source=mock:empty`;
+  - with `source=mock:empty` in the query;
+  - with `source=fake:Missing`;
+  - with no source;
+- **Then**
+  - the first two capture the page on the mock built from `empty`'s `page` data, and its loader does not run;
+  - the third answers `400` with `{ "code": "unknown-fake", "fakes": [...] }`, as a page request does, and captures nothing;
+  - the last captures the real model;
+  - without the development token the capture is refused with `403` whatever its source.

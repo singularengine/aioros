@@ -12,6 +12,9 @@ public sealed class SsrOptions
     /// <summary>The app's project folder in development, where design requests read a page's scenarios; none in production.</summary>
     public string? ProjectDirectory { get; set; }
 
+    /// <summary>The mock of every view contract the build knows, by the contract's full name, which a design request's mock source takes for a page whose shown text binds one; none in production.</summary>
+    public System.Collections.Immutable.ImmutableDictionary<string, Aioros.Pages.PageDesign> Contracts { get; set; } = System.Collections.Immutable.ImmutableDictionary<string, Aioros.Pages.PageDesign>.Empty;
+
     /// <summary>The process id of the tool that started the app (<c>Aioros:DevelopmentTool</c>), so the app stops when it is gone; none in production.</summary>
     public int? DevelopmentTool { get; set; }
 

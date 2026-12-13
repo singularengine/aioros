@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Aioros.Mcp;
 using Aioros.Mcp.Hub;
 using Microsoft.Extensions.Time.Testing;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 
 namespace Aioros.Cli.Tests.Mcp;
@@ -388,7 +389,7 @@ public sealed class HubTests
         Assert.Equal("hub: two", session.GetProperty("guarded").GetString());
         Assert.Equal(2, agent.Asked.Count);
         var prompt = agent.Asked.First();
-        Assert.Equal("Allow billing to take a screenshot on /inbox?", prompt["message"]!.GetValue<string>());
+        Assert.Equal("Allow billing to take a screenshot on /inbox?\n\nCapability: screenshot\nSession: billing\nRoute: /inbox", prompt["message"]!.GetValue<string>());
         var schema = prompt["requestedSchema"]!;
         var decision = schema["properties"]!["decision"]!;
         Assert.Equal(["decision"], schema["required"]!.AsArray().Select(static name => name!.GetValue<string>()));
@@ -448,5 +449,32 @@ public sealed class HubTests
             Assert.Equal([("r-1", "once")], Answered(stubbornHub));
             Assert.Equal(2, stubbornHub.Calls.Count(static call => call.Tool == "hub_guarded"));
         }
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-54")]
+    public async Task TheAgentCannotAnswerAPermissionRequestItselfAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        await using var mcp = await StartAsync(app, hub, null);
+
+        var tools = await ToolsAsync(mcp);
+        var early = await Assert.ThrowsAsync<McpProtocolException>(() => mcp.CallAsync("permission_answer", new() { ["request"] = "r-1", ["decision"] = "session" }));
+        var (first, refused) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "one" });
+        var late = await Assert.ThrowsAsync<McpProtocolException>(() => mcp.CallAsync("permission_answer", new() { ["request"] = "r-1", ["decision"] = "session" }));
+        var (second, still) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "two" });
+        await mcp.EndAsync();
+
+        Assert.Contains("hub_guarded", tools);
+        Assert.DoesNotContain("permission_answer", tools);
+        Assert.Equal((McpErrorCode.InvalidParams, McpErrorCode.InvalidParams), (early.ErrorCode, late.ErrorCode));
+        Assert.Contains("permission_answer", late.Message, StringComparison.Ordinal);
+        Assert.True(first.IsError);
+        Assert.True(second.IsError);
+        AssertPermissionRequest(refused, "r-1");
+        AssertPermissionRequest(still, "r-2");
+        Assert.Empty(Answered(hub));
     }
 }

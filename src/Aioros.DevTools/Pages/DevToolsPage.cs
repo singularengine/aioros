@@ -34,11 +34,14 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     private int _gone;
 
-    internal DevToolsPage(DevToolsConnection connection, string? session)
+    internal DevToolsPage(DevToolsConnection connection, string? session, DevToolsPage? owner = null, string? target = null, string? context = null)
     {
         _connection = connection;
         Session = session;
         SessionUtf8 = session is null ? [] : Encoding.UTF8.GetBytes(session);
+        Owner = owner ?? this;
+        Target = target;
+        Context = context;
     }
 
     /// <summary>The session's id on a browser's connection; none on the page's own endpoint.</summary>
@@ -54,6 +57,15 @@ public sealed class DevToolsPage : IAsyncDisposable
     public int FramesDropped { get; private set; }
 
     internal byte[] SessionUtf8 { get; }
+
+    /// <summary>The page whose allowed origins this session keeps: itself, or the page that opened or embeds its target.</summary>
+    internal DevToolsPage Owner { get; }
+
+    internal string? Target { get; }
+
+    internal string? Context { get; }
+
+    internal bool Restricted => Volatile.Read(ref _allowed) is not null;
 
     /// <summary>Opens a page's own DevTools endpoint, as a tool in another process attaches to a target it was handed.</summary>
     public static async Task<DevToolsPage> ConnectAsync(Uri endpoint, CancellationToken cancellationToken)
@@ -132,22 +144,42 @@ public sealed class DevToolsPage : IAsyncDisposable
     /// Lets the page reach <paramref name="origins"/> only: every <c>http</c> or <c>https</c> request to another origin, a
     /// navigation as much as a subresource, fails with <c>net::ERR_BLOCKED_BY_CLIENT</c> and is reported on
     /// <see cref="Blocked"/>. The app's own origin is allowed only when it is listed; a target opened with
-    /// <see cref="Browser.TargetOptions.AllowedOrigins"/> lists it itself. WebSocket connections and the requests of workers,
-    /// which are targets of their own, are not paused by the page's session.
+    /// <see cref="Browser.TargetOptions.AllowedOrigins"/> lists it itself. The targets the page starts keep the same list
+    /// from their first request: its out-of-process iframes and dedicated workers, and, on a browser's connection, the
+    /// popups it opens (<c>window.open</c>, <c>target=_blank</c>) and the service and shared workers of its browser context, their
+    /// refusals reported on this page's <see cref="Blocked"/>. WebSocket connections are not paused, since Chromium does not
+    /// send them through <c>Fetch</c>, and a page connected through its own endpoint (<see cref="ConnectAsync"/>) cannot see
+    /// its popups or its service and shared workers, which only a browser's connection attaches.
     /// </summary>
     public async Task AllowOriginsAsync(IEnumerable<Uri> origins, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(origins);
         Volatile.Write(ref _allowed, origins.Select(Origin).ToImmutableHashSet(StringComparer.Ordinal));
-        await SendAsync("Fetch.enable", static json =>
+        await SendAsync("Fetch.enable", FetchEverything, cancellationToken);
+        await SendAsync("Target.setAutoAttach", AutoAttach, cancellationToken);
+        if (Session is not null)
         {
-            json.WriteStartArray("patterns"u8);
-            json.WriteStartObject();
-            json.WriteString("urlPattern"u8, "*");
-            json.WriteString("requestStage"u8, "Request");
-            json.WriteEndObject();
-            json.WriteEndArray();
-        }, cancellationToken);
+            await _connection.AttachEveryTargetAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Pauses every request at the request stage, so <see cref="OnRequestPaused"/> decides on each.</summary>
+    internal static void FetchEverything(Utf8JsonWriter json)
+    {
+        json.WriteStartArray("patterns"u8);
+        json.WriteStartObject();
+        json.WriteString("urlPattern"u8, "*");
+        json.WriteString("requestStage"u8, "Request");
+        json.WriteEndObject();
+        json.WriteEndArray();
+    }
+
+    /// <summary>Attaches the targets a session starts as flattened sessions, each paused until it is resumed.</summary>
+    internal static void AutoAttach(Utf8JsonWriter json)
+    {
+        json.WriteBoolean("autoAttach"u8, true);
+        json.WriteBoolean("waitForDebuggerOnStart"u8, true);
+        json.WriteBoolean("flatten"u8, true);
     }
 
     /// <summary>Lets the page reach every origin again, as a page that was never restricted.</summary>
@@ -404,7 +436,7 @@ public sealed class DevToolsPage : IAsyncDisposable
         var root = paused.RootElement;
         var id = root.GetProperty("requestId").GetString();
         var url = root.GetProperty("request").GetProperty("url").GetString() ?? string.Empty;
-        var allowed = Volatile.Read(ref _allowed);
+        var allowed = Volatile.Read(ref Owner._allowed);
         var parsed = Uri.TryCreate(url, UriKind.Absolute, out var uri);
         if (allowed is null || parsed && (uri!.Scheme is not ("http" or "https") || allowed.Contains(Origin(uri))))
         {
@@ -413,7 +445,7 @@ public sealed class DevToolsPage : IAsyncDisposable
         }
 
         var type = root.TryGetProperty("resourceType", out var named) ? named.GetString() ?? "Other" : "Other";
-        _blocked.Writer.TryWrite(new BlockedRequest(url, parsed ? Origin(uri!) : string.Empty, type));
+        Owner._blocked.Writer.TryWrite(new BlockedRequest(url, parsed ? Origin(uri!) : string.Empty, type));
         _connection.Post(this, "Fetch.failRequest", json =>
         {
             json.WriteString("requestId"u8, id);

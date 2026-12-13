@@ -111,7 +111,7 @@ public static class HubBridge
     {
         await foreach (var message in agent.MessageReader.ReadAllAsync(cancellationToken))
         {
-            if (prompts.FromAgent(message))
+            if (await prompts.FromAgentAsync(message, cancellationToken))
             {
                 continue;
             }
@@ -133,12 +133,10 @@ public static class HubBridge
     {
         await foreach (var message in from.MessageReader.ReadAllAsync(cancellationToken))
         {
-            if (prompts.FromHub(message))
+            if (prompts.FromHub(message) is { } relayed)
             {
-                continue;
+                await to.SendMessageAsync(relayed, cancellationToken);
             }
-
-            await to.SendMessageAsync(message, cancellationToken);
         }
     }
 }

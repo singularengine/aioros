@@ -76,7 +76,7 @@ public sealed class DevToolsBrowser : IAsyncDisposable
             json.WriteString("targetId"u8, id);
             json.WriteBoolean("flatten"u8, true);
         }, cancellationToken);
-        var page = _connection.Attach(attached.GetProperty("sessionId").GetString()!);
+        var page = _connection.Attach(attached.GetProperty("sessionId").GetString()!, target: id, context: context);
         await page.SendAsync("Page.enable", null, cancellationToken);
         await page.EmulateAsync(new DeviceEmulation(options.Width, options.Height, options.Scale, options.Mobile, options.Touch, options.UserAgent), cancellationToken);
         await page.SetColorSchemeAsync(options.ColorScheme, cancellationToken);

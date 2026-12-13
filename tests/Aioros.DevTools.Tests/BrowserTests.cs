@@ -256,6 +256,76 @@ public sealed class BrowserTests
     }
 
     [Fact]
+    [Trait("AC", "DEVTOOLS-22")]
+    public async Task ThePopupsIframesAndWorkersARestrictedTargetStartsKeepItsAllowedOriginsAsync()
+    {
+        const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"></svg>";
+        const string Load = "const load = url => new Promise(done => { const image = new Image(); image.onload = () => done('loaded'); image.onerror = () => done('failed'); image.src = url; });";
+        await using var other = await PageServer.StartAsync(new Dictionary<string, string> { ["/image.svg"] = Svg });
+        var otherImage = other["/image.svg"].AbsoluteUri;
+        await using var allowed = await PageServer.StartAsync(new Dictionary<string, string>
+        {
+            ["/image.svg"] = Svg,
+            ["/frame"] = $"<!doctype html><script>{Load} Promise.all([load('/image.svg'), load('{otherImage}')]).then(results => parent.postMessage('frame ' + results.join('|'), '*'));</script>",
+        });
+        var allowedOrigin = new UriBuilder(allowed.Address) { Host = "localhost" }.Uri;
+        var allowedImage = new Uri(allowedOrigin, "/image.svg").AbsoluteUri;
+        const string Main = """
+            <!doctype html><html><body style="margin:0">
+            <button style="position:absolute;left:0;top:0;width:100px;height:40px" onclick="window.open('/popup#open')">open</button>
+            <a href="/popup#blank" target="_blank" style="position:absolute;left:0;top:50px;width:100px;height:40px;display:block">blank</a>
+            <script>
+            const seen = []; let wake = null;
+            const hear = data => { if (wake) { const woken = wake; wake = null; woken(data); } else { seen.push(data); } };
+            new BroadcastChannel('guard').onmessage = event => hear(event.data);
+            addEventListener('message', event => hear(event.data));
+            window.take = () => seen.length ? Promise.resolve(seen.shift()) : new Promise(done => wake = done);
+            </script></body></html>
+            """;
+        await using var app = await PageServer.StartAsync(new Dictionary<string, string>
+        {
+            ["/"] = Main,
+            ["/popup"] = $"<!doctype html><script>{Load} Promise.all([load('{allowedImage}'), load('{otherImage}')]).then(results => new BroadcastChannel('guard').postMessage(location.hash.slice(1) + ' ' + results.join('|')));</script>",
+            ["/worker.js"] = $"fetch('{otherImage}', {{ mode: 'no-cors' }}).then(() => postMessage('fetched'), () => postMessage('failed'));",
+            ["/shared.js"] = $"onconnect = event => fetch('{otherImage}', {{ mode: 'no-cors' }}).then(() => event.ports[0].postMessage('fetched'), () => event.ports[0].postMessage('failed'));",
+            ["/sw.js"] = $"self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', event => event.waitUntil(self.clients.claim())); self.addEventListener('fetch', event => {{ if (new URL(event.request.url).pathname === '/proxied') event.respondWith(fetch('{otherImage}', {{ mode: 'no-cors' }}).then(() => new Response('fetched'), () => new Response('failed'))); }});",
+        });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var page = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(app["/"], 400, 300, AllowedOrigins: [allowedOrigin]), Browsers.Cancel)).Page;
+
+        await page.ClickAsync(50, 20, Browsers.Cancel);
+        var opened = await page.EvaluateAsync("take()", Browsers.Cancel);
+        await page.ClickAsync(50, 70, Browsers.Cancel);
+        var blank = await page.EvaluateAsync("take()", Browsers.Cancel);
+        await page.EvaluateAsync($"document.body.appendChild(Object.assign(document.createElement('iframe'), {{ src: '{new Uri(allowedOrigin, "/frame").AbsoluteUri}' }})) && true", Browsers.Cancel);
+        var frame = await page.EvaluateAsync("take()", Browsers.Cancel);
+        var dedicated = await page.EvaluateAsync("new Promise(done => new Worker('/worker.js').onmessage = event => done(event.data))", Browsers.Cancel);
+        const string Shared = "new Promise(done => new SharedWorker('/shared.js').port.onmessage = event => done(event.data))";
+        var shared = await page.EvaluateAsync(Shared, Browsers.Cancel);
+        var worker = await page.EvaluateAsync("navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.controller || new Promise(done => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }))).then(() => fetch('/proxied')).then(answer => answer.text())", Browsers.Cancel);
+        var blocked = new List<BlockedRequest>();
+        while (page.Blocked.TryRead(out var request))
+        {
+            blocked.Add(request);
+        }
+
+        var otherBefore = other.Requests.Count;
+        var free = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(app["/"], 400, 300), Browsers.Cancel)).Page;
+        var freeShared = await free.EvaluateAsync(Shared, Browsers.Cancel);
+
+        Assert.Equal(("open loaded|failed", "blank loaded|failed", "frame loaded|failed"), (opened.GetString(), blank.GetString(), frame.GetString()));
+        Assert.Equal(("failed", "failed", "failed"), (dedicated.GetString(), shared.GetString(), worker.GetString()));
+        Assert.Equal(0, otherBefore);
+        Assert.Equal("fetched", freeShared.GetString());
+        Assert.False(free.Blocked.TryRead(out _));
+        var origin = other.Address.GetLeftPart(UriPartial.Authority);
+        Assert.Equal(
+            [(otherImage, origin, "Image"), (otherImage, origin, "Image"), (otherImage, origin, "Image"), (otherImage, origin, "XHR"), (otherImage, origin, "XHR"), (otherImage, origin, "XHR")],
+            blocked.Select(static request => (request.Url, request.Origin, request.ResourceType)));
+    }
+
+    [Fact]
     [Trait("AC", "DEVTOOLS-05")]
     public async Task AScreencastStreamsJpegFramesAtTheTargetsSizeAsync()
     {

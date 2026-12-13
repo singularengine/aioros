@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Aioros.DevTools.Tests;
 
-/// <summary>A page server on the loopback address: each path answers its HTML, or its SVG image for a path ending in <c>.svg</c>, and every request's path and headers are kept.</summary>
+/// <summary>A page server on the loopback address: each path answers its HTML, its SVG image for a path ending in <c>.svg</c> or its script for one ending in <c>.js</c>, and every request's path and headers are kept.</summary>
 internal sealed class PageServer : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -42,7 +42,8 @@ internal sealed class PageServer : IAsyncDisposable
                 return;
             }
 
-            http.Response.ContentType = http.Request.Path.Value!.EndsWith(".svg", StringComparison.Ordinal) ? "image/svg+xml" : "text/html; charset=utf-8";
+            var path = http.Request.Path.Value!;
+            http.Response.ContentType = path.EndsWith(".svg", StringComparison.Ordinal) ? "image/svg+xml" : path.EndsWith(".js", StringComparison.Ordinal) ? "text/javascript" : "text/html; charset=utf-8";
             await http.Response.WriteAsync(html, http.RequestAborted);
         });
         await app.StartAsync(TestContext.Current.CancellationToken);

@@ -38,7 +38,7 @@ public static class PageDataEndpoints
             endpoints.MapGet(RemoteLoaderResults.Prefix + page.Route, (HttpContext http) => ServeAsync(http, page, notFound));
         }
 
-        endpoints.MapGet(RemoteLoaderResults.Prefix + "/{**path}", (HttpContext http) => NotFoundAsync(http, notFound));
+        endpoints.MapGet(RemoteLoaderResults.Prefix + "/{**path}", (HttpContext http) => UnknownAsync(http, notFound));
         return endpoints;
     }
 
@@ -126,10 +126,27 @@ public static class PageDataEndpoints
         }
     }
 
+    /// <summary>
+    /// A path no page answers: the not-found page's data under its own rules, its layouts' included, refused as its HTML
+    /// fallback is (<c>401</c> or <c>403</c>) before any of its loaders runs.
+    /// </summary>
+    private static async Task UnknownAsync(HttpContext http, PageDefinition? notFound)
+    {
+        if (notFound is { Access.IsEmpty: false } && await AccessRules.RefusedAsync(http, notFound.Access) is { } refused)
+        {
+            http.Response.Headers.CacheControl = NoStore;
+            http.Response.StatusCode = refused;
+            return;
+        }
+
+        await NotFoundAsync(http, notFound);
+    }
+
+    /// <summary>The <c>404</c> answer, with the not-found page's data only when its rules admit the user.</summary>
     private static async Task NotFoundAsync(HttpContext http, PageDefinition? notFound)
     {
         PageResults? results = null;
-        if (notFound is not null)
+        if (notFound is not null && await AccessRules.AdmitsAsync(http, notFound))
         {
             try
             {

@@ -2,7 +2,7 @@
 
 Pages and whole route segments that only signed-in users may open. The rule is written once, as ASP.NET Core's `[Authorize]` on the page's or a layout's loader, or as a folder convention in the composition (`app.MapAioros(pages => pages.AuthorizeFolder("/account"))`), and is enforced by ASP.NET Core's authorization on the page's endpoints, so the app's authentication scheme decides what an anonymous visitor gets (the cookie scheme of ASP.NET Core Identity redirects to its login path with `ReturnUrl`). View models stay free of it (principle 15); `[Authorize]` on a view model is still read, deprecated, until step 1.9. Precedents: Razor Pages (`[Authorize]` on a `PageModel`, `AuthorizeFolder`, `AuthorizePage`, `AllowAnonymousToPage` conventions), Next.js and React Router (a check in a parent layout or loader protects every child route).
 
-16 criteria. Each has an identifier and exactly one test.
+18 criteria. Each has an identifier and exactly one test.
 
 ## Open model
 
@@ -80,13 +80,33 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 
 ### ACCESS-16: A rule the build could not read never admits anyone
 
-- **Given** a page, a view and a server function whose rule is marked `Unreadable` (`AIOROS058` suppressed)
+- **Given** a page, a view, a server function, and each special page (the not-found page, the error page, the native-only stand-in) whose rule is marked `Unreadable` (`AIOROS058` suppressed)
 - **When** the website maps its pages and its functions
-- **Then** it refuses to start with `InvalidOperationException`: `The website cannot serve '/reports': one of its access rules could not be read when the app was built, because … (AIOROS058). Serving it would admit callers that rule may refuse, so set the rule's policy, roles and authentication schemes with constants, or use [Authorize] itself, and build again.`, naming the function's route for a function.
+- **Then** it refuses to start with `InvalidOperationException`: `The website cannot serve '/reports': one of its access rules could not be read when the app was built, because … (AIOROS058). Serving it would admit callers that rule may refuse, so set the rule's policy, roles and authentication schemes with constants, or use [Authorize] itself, and build again.`, naming the function's route for a function and the special page's route (`/_not-found`, `/_error`, `/_native-only`) for a special page.
 - **When** such a rule is checked for a request anyway (a host that maps pages its own way)
 - **Then** it is refused with `403`, signed in or not.
 
 *Precedent: CLIENT-32, the website refusing to start rather than run what a suppressed error reports.*
+
+### ACCESS-17: The not-found page's data is answered only under its rules
+
+- **Given** a not-found page under a root layout whose loader returns `DATA_rootlayout`, with its own loader returning `DATA_notfound`, and the rule role `admin` (its layout's or its own), and a page whose loader answers not found
+- **When** an anonymous caller, then a signed-in user without the role, asks `/_data/nothing-here`, then `/_data/gone`
+- **Then** `/_data/nothing-here` is refused as the not-found page's HTML fallback is, `401` then `403`, with no body; `/_data/gone` answers `404` with `{"type":"notFound"}` and no segments; and none of the not-found page's loaders runs.
+- **When** a user with the role asks the same
+- **Then** both answer `404` with the not-found page's segments, its layout's data included.
+
+*Precedent: ACCESS-07, the not-found page under its layouts' rules on its HTML fallback; ASP.NET Core's `UseStatusCodePagesWithReExecute`, which re-executes the status page through the pipeline, so its endpoint's authorization applies.*
+
+### ACCESS-18: A special page that an answer falls back on is shown only under its rules
+
+- **Given** a not-found page, an error page and a native-only stand-in, each with the rule role `admin` and a model that records each creation; a page whose loader answers not found, a page whose model throws, and a desktop-only page
+- **When** an anonymous visitor asks the first and the third, and a signed-in user without the role the second
+- **Then** the answers are `404`, `500` and the built-in stand-in with `200`, none redirecting and none creating the special page's model, as the answer a request reaches is never the place to sign in.
+- **When** a user with the role asks the same
+- **Then** each special page is rendered, with the same statuses.
+
+*Precedent: ACCESS-17 on the HTML side; ASP.NET Core's exception handler and status code pages, which run the error or status page as its own request under its own endpoint's metadata.*
 
 ### ACCESS-12: A website refuses anonymous callers whose rule is inherited or derived
 

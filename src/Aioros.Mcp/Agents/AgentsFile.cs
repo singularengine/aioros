@@ -72,8 +72,10 @@ public static class AgentsFile
         8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
            a `DbContext` or a type from server code.
         9. **Client settings.** The installed client ships only `appsettings.Client.json`: no secret, connection string,
-           password, credential, key or token, at any depth; no published text file holds one either. Build file paths from `builder.Environment.ContentRootPath` or a per-user folder,
-           never relative to the working directory.
+           password, credential, key or token, at any depth; no published text file holds one either, whatever its name.
+           A flagged value that is not a secret gets its own `AiorosSecretScanAllow` item (the published file and its
+           `Key` or a `Pattern`), never a whole file. Build file paths from `builder.Environment.ContentRootPath` or a
+           per-user folder, never relative to the working directory.
         10. **Client loaders.** `Page.Client.Loader.cs` only beside a page marked `a:Page.Platforms="Desktop"` that reads
             the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
             holds it calls a server function. Every other loader is `Page.Loader.cs`.
@@ -82,11 +84,11 @@ public static class AgentsFile
         | --- | --- |
         | `AIOROS045` | The page compiles on its first request: make its model build without a signed-in user or a missing record, or accept it |
         | `AIOROS046` | Add `[Authorize]` to the function, or `[AllowAnonymous]` when anyone may call it (rule 7) |
-        | `AIOROS047` | Remove the secret from `appsettings.Client.json` or the named file and read it on the server (rule 9) |
+        | `AIOROS047` | Remove the secret from `appsettings.Client.json` or the named file and read it on the server (rule 9); allow a value that is not a secret with an `AiorosSecretScanAllow` item, and remove an entry that allows nothing |
         | `AIOROS048` | Move the registration into `Server(builder)` or `Server(app)` in `Program.Server.cs` (rule 4) |
         | `AIOROS049` | Call the server type through a server function, or move the code into a server file (rule 2) |
         | `AIOROS050` | Mark the named client reference `Aioros="Server"` too, or drop its dependency on the server project (rule 6) |
-        | `AIOROS051` | Remove what brings the named library, server file or `Server/` resource into the client installer; publish without `PublishSingleFile` |
+        | `AIOROS051` | Remove what brings the named library, server file, its copy or link, or `Server/` resource into the client installer; publish without `PublishSingleFile` |
         | `AIOROS052` | Move the interface into client code or the contracts project, and return a DTO (rules 1 and 8) |
         | `AIOROS053` | Move the interface into the project marked `Aioros="Contract"` |
         | `AIOROS054` | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) |

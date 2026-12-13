@@ -23,7 +23,7 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
         var inProcess = Read(Path.Combine(probed.InProcessFolder, "ClientSplit.dll"));
 
         Assert.DoesNotContain(Files(probed.ClientFolder), file => file.EndsWith("service-account.json", StringComparison.Ordinal) || file.EndsWith("seed.json", StringComparison.Ordinal) || file.EndsWith(".resources.dll", StringComparison.Ordinal));
-        Assert.DoesNotContain(client.Resources, resource => resource.Contains(".Server.", StringComparison.Ordinal));
+        Assert.DoesNotContain(client.Resources, resource => resource.StartsWith("ClientSplit.Server.Strings", StringComparison.Ordinal));
         foreach (var marker in ServerMarkers)
         {
             Assert.False(await HoldsAsync(probed.ClientFolder, marker), marker);
@@ -59,6 +59,22 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
         Assert.NotEqual(0, code);
         Assert.Contains("error AIOROS051: 'ClientSplit.Server.Strings.resources', a resource built from the server file Server/Strings.resx, is in the client installer's ClientSplit.dll;", output, StringComparison.Ordinal);
         Assert.Contains("error AIOROS051: 'ClientSplit.Server.Strings.es.resources', a resource built from the server file Server/Strings.es.resx, is in the client installer's es/ClientSplit.resources.dll;", output, StringComparison.Ordinal);
+        Assert.True(probed.Client.Code == 0, probed.Client.Output);
+        Assert.Contains("ClientSplit.Server.resources", Read(Path.Combine(probed.ClientFolder, "ClientSplit.dll")).Resources);
+        Assert.DoesNotContain("'ClientSplit.Server.resources'", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-33")]
+    public void ServerContentThatLeavesTheServerFolderUnderAnotherNameFails()
+    {
+        var (code, output) = probed.Readded;
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("error AIOROS051: 'Config/linked.json' in the client installer has the content of the server file Server/linked-source.json;", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: 'Data/rows.json' in the client installer has the content of the server file Server/datadir/rows.json;", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: 'copied.json' in the client installer has the content of the server file Server/copy-source.json;", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("'Config/tiny.json' in the client installer has the content", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -148,6 +164,9 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
                   <ResolvedFileToPublish Include="Server/service-account.json" RelativePath="credentials/service-account.json" CopyToPublishDirectory="PreserveNewest" />
                 </ItemGroup>
               </Target>
+              <Target Name="ProbeServerCopy" AfterTargets="CopyFilesToPublishDirectory" Condition="'$(AiorosClientBuild)' == 'true'">
+                <Copy SourceFiles="Server/copy-source.json" DestinationFiles="$(PublishDir)copied.json" />
+              </Target>
             </Project>
             """;
 
@@ -159,6 +178,7 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
             ("Server/Strings.es.resx", Resx.Replace("{0}", "PROBE_RESX_SATELLITE_218", StringComparison.Ordinal)),
             ("server/Lower.cs", "namespace ClientSplit.Lower;\n\npublic static class LowerProbe\n{\n    public static string Marker() => \"PROBE_LOWER_FOLDER_218\";\n}\n"),
             ("Models/Pricing.server.cs", "namespace ClientSplit.Models;\n\npublic static class PricingProbe\n{\n    public static string Marker() => \"PROBE_LOWER_SERVER_218\";\n}\n"),
+            ("Server.resx", Resx.Replace("{0}", "CLIENT_SERVER_STATUS_222", StringComparison.Ordinal)),
             ("Pages/Extra.loader.cs", "namespace ClientSplit.Pages;\n\npublic static class ExtraProbe\n{\n    public static string Marker() => \"PROBE_LOWER_LOADER_218\";\n}\n"),
         ];
 
@@ -181,6 +201,7 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
             var app = await CopyAsync(Path.Combine(_work.FullName, "probed"));
             var readded = await CopyAsync(Path.Combine(_work.FullName, "readded"));
             var project = Path.Combine(readded, "ClientSplit", "ClientSplit.csproj");
+            await LinkAsync(Path.Combine(readded, "ClientSplit"));
             await File.WriteAllTextAsync(project, (await File.ReadAllTextAsync(project)).Replace("</Project>", AddsBack, StringComparison.Ordinal));
             if (framework.Packed.Exit != 0)
             {
@@ -199,6 +220,24 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
         {
             _work.Delete(recursive: true);
             return ValueTask.CompletedTask;
+        }
+
+        private static async Task LinkAsync(string app)
+        {
+            foreach (var (path, text) in ((string, string)[])[
+                ("Server/linked-source.json", "{ \"Linked\": \"PROBE_LINKED_218\" }\n"),
+                ("Server/datadir/rows.json", "{ \"Rows\": \"PROBE_ROWS_218\" }\n"),
+                ("Server/copy-source.json", "{ \"Copied\": \"PROBE_COPIED_218\" }\n"),
+                ("Server/tiny.json", "{}\n"),
+                ("Config/tiny.json", "{}\n")])
+            {
+                var target = Path.Combine(app, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                await File.WriteAllTextAsync(target, text);
+            }
+
+            File.CreateSymbolicLink(Path.Combine(app, "Config", "linked.json"), Path.Combine("..", "Server", "linked-source.json"));
+            Directory.CreateSymbolicLink(Path.Combine(app, "Data"), Path.Combine("Server", "datadir"));
         }
 
         private async Task<string> CopyAsync(string folder)

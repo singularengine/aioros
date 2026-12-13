@@ -246,7 +246,7 @@ Libraries = Projects
     <Error Code="AIOROS047" File="%(_AiorosServerOutput.FullPath)" Condition="'@(_AiorosServerOutput)' != ''" ContinueOnError="ErrorAndContinue"
            Text="'%(_AiorosServerOutput.Filename)%(_AiorosServerOutput.Extension)' is in the client installer's output, which every user of the installed app can read: a client ships only appsettings.Client.json, and its symbols go beside the publish folder. Delete it from the publish folder (an earlier publish may have left it) and keep server settings on the server." />
     <Error Code="AIOROS047" Condition="!Exists('$(AiorosBuildTasks)')" Text="The client installer's secret check cannot run: its task, $(AiorosBuildTasks), is missing. Build Aioros.BuildTasks, or restore the Aioros package." />
-    <ClientSecretCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" ContinueOnError="ErrorAndContinue" />
+    <ClientSecretCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" Allow="@(AiorosSecretScanAllow)" ContinueOnError="ErrorAndContinue" />
   </Target>
 
   <Target Name="AiorosClientLeaks" AfterTargets="Publish" DependsOnTargets="AiorosClientCheck" Condition="'$(AiorosClientBuild)' == 'true'">

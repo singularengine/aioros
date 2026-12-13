@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-32 criteria. Each has an identifier and exactly one test.
+33 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -174,6 +174,8 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Given** the app of CLIENT-27 with a build step that embeds `Server/Strings.resx` and `Server/Strings.es.resx` again after the client build left them out
 - **When** it is published as a client installer
 - **Then** the publish fails with `AIOROS051` naming the resource `ClientSplit.Server.Strings.resources` and its server file in `ClientSplit.dll`, and `ClientSplit.Server.Strings.es.resources` in the satellite `es/ClientSplit.resources.dll`; a resource whose name starts with the root namespace and `.Server.` fails likewise when its item is unknown.
+- **When** the app has a client resource `Server.resx` at the project's root, embedded as `ClientSplit.Server.resources`
+- **Then** the client installer keeps it and the leak check passes: the name rule covers only resources whose item is unknown, and this one's item is outside `Server/`.
 
 ### CLIENT-30: The server-file conventions ignore case
 
@@ -182,6 +184,14 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Then** the app's assembly holds none of the three markers and keeps the client loader `ClientSplit.Pages.MachineLoader` with its strings; published with its server in process, it holds all three.
 - **When** a build step adds `server/Lower.cs` back to the client compilation
 - **Then** the publish fails with `AIOROS051` naming `ClientSplit.Lower.LowerProbe` and its server file `server/Lower.cs`: the build, the analyzer and the leak check classify files the same way, since a file system that ignores case (Windows, macOS) shows nothing wrong with `server/`.
+
+### CLIENT-33: Server content that leaves the Server folder under another name fails
+
+- **Given** the app of CLIENT-27 with `Config/linked.json`, a symbolic link to `Server/linked-source.json`; `Data`, a symbolic link to the folder `Server/datadir` holding `rows.json`; and a build step that copies `Server/copy-source.json` into the publish folder as `copied.json` without telling the publish
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming `Config/linked.json`, `Data/rows.json` and `copied.json`, each with the server file whose content it holds: the leak check compares the content of every published file with every file under `Server/` (links followed), so a file fails however it got there; a file under `Server/` smaller than 16 bytes, which holds nothing worth keeping from the client and would match every blank or trivial file, is left to the path checks.
+
+*Precedent: Git and content-addressed stores identify a file by the hash of its content, not by its name.*
 
 ## Contracts
 

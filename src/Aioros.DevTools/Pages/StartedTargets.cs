@@ -6,7 +6,9 @@ namespace Aioros.DevTools.Pages;
 /// <summary>
 /// The targets Chromium attaches while they wait to start: those a restricted page started (its out-of-process iframes
 /// and dedicated workers, the popups it opened, the service and shared workers of its browser context) keep the page's allowed origins, with
-/// <c>Fetch</c> enabled on their session before they run, and one whose <c>Fetch</c> cannot be enabled is closed, never resumed; any other target waiting to start is resumed, and detached once it runs, since Chromium does not resume a target detached first. A
+/// <c>Fetch</c> enabled on their session before they run, and one whose <c>Fetch</c> cannot be enabled is closed, never resumed;
+/// a dedicated worker has no <c>Fetch</c> of its own, since Chromium pauses its requests on the session of the frame that
+/// started it, which is restricted already; any other target waiting to start is resumed, and detached once it runs, since Chromium does not resume a target detached first. A
 /// target attached without waiting, such as one this connection attached itself, is left as it is.
 /// </summary>
 internal static class StartedTargets
@@ -28,7 +30,7 @@ internal static class StartedTargets
         };
         if (owner is { Restricted: true } && type is "page" or "iframe" or "worker" or "service_worker" or "shared_worker")
         {
-            _ = RestrictAsync(connection, connection.Attach(session, owner, target, context), type is "page" or "iframe");
+            _ = RestrictAsync(connection, connection.Attach(session, owner, target, context), type);
             return;
         }
 
@@ -38,11 +40,14 @@ internal static class StartedTargets
         }
     }
 
-    private static async Task RestrictAsync(DevToolsConnection connection, DevToolsPage child, bool attachesItsTargets)
+    private static async Task RestrictAsync(DevToolsConnection connection, DevToolsPage child, string? type)
     {
         try
         {
-            await child.SendAsync("Fetch.enable", DevToolsPage.FetchEverything, CancellationToken.None);
+            if (type is not "worker")
+            {
+                await child.SendAsync("Fetch.enable", DevToolsPage.FetchEverything, CancellationToken.None);
+            }
         }
         catch (DevToolsException)
         {
@@ -50,7 +55,7 @@ internal static class StartedTargets
             return;
         }
 
-        if (attachesItsTargets)
+        if (type is "page" or "iframe")
         {
             connection.Post(child.Session, "Target.setAutoAttach", DevToolsPage.AutoAttach);
         }

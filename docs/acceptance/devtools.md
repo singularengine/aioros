@@ -101,11 +101,12 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 ### DEVTOOLS-23: A target a restricted page started runs only once its Fetch is enabled
 
 - **Given** a browser's connection and a page whose allowed origins are set
-- **When** Chromium attaches an iframe of the page that waits to start, and answers the `Fetch.enable` sent on the iframe's session with a protocol error; then it attaches a second iframe and answers its `Fetch.enable` with success
+- **When** Chromium attaches an iframe of the page that waits to start, and answers the `Fetch.enable` sent on the iframe's session with a protocol error; then it attaches a second iframe and answers its `Fetch.enable` with success; then it attaches a dedicated worker of the page that waits to start
 - **Then**
   - nothing else is sent on either iframe's session until its `Fetch.enable` is answered;
   - the first iframe is never resumed: no `Runtime.runIfWaitingForDebugger` is sent on its session, and `Target.closeTarget` with its target id is sent on the browser's session;
-  - the second iframe gets `Target.setAutoAttach` and then `Runtime.runIfWaitingForDebugger` on its session, and nothing is closed.
+  - the second iframe gets `Target.setAutoAttach` and then `Runtime.runIfWaitingForDebugger` on its session, and nothing is closed;
+  - the dedicated worker gets only `Runtime.runIfWaitingForDebugger`: Chromium has no `Fetch` domain on a dedicated worker's session and pauses its requests on the session of the frame that started it, which is restricted already (DEVTOOLS-22).
 
 *Precedent: Chromium handles one session's commands in order but runs each whatever the previous one answered, so a resume queued with `Fetch.enable` would start a target whose requests are not paused; the guard waits for the answer as `AllowOriginsAsync` waits for the page's own `Fetch.enable`, and a target it cannot guard is closed rather than run.*
 

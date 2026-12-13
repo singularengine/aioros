@@ -26,8 +26,8 @@ public sealed class StartedTargetTests
         return page;
     }
 
-    private static string Iframe(string session, string target) =>
-        $$"""{"method":"Target.attachedToTarget","params":{"sessionId":"{{session}}","targetInfo":{"targetId":"{{target}}","type":"iframe","browserContextId":"X"},"waitingForDebugger":true},"sessionId":"P"}""";
+    private static string Started(string session, string target, string type = "iframe") =>
+        $$"""{"method":"Target.attachedToTarget","params":{"sessionId":"{{session}}","targetInfo":{"targetId":"{{target}}","type":"{{type}}","browserContextId":"X"},"waitingForDebugger":true},"sessionId":"P"}""";
 
     [Fact]
     [Trait("AC", "DEVTOOLS-23")]
@@ -36,17 +36,19 @@ public sealed class StartedTargetTests
         await using var wire = Wire.Browser();
         await RestrictedAsync(wire);
 
-        wire.Send(Iframe("C1", "T1"));
+        wire.Send(Started("C1", "T1"));
         var firstEnable = await wire.NextAsync();
         var queuedBeforeFirst = wire.Written();
         wire.Fail(firstEnable);
         var close = await wire.NextAsync();
-        wire.Send(Iframe("C2", "T2"));
+        wire.Send(Started("C2", "T2"));
         var secondEnable = await wire.NextAsync();
         var queuedBeforeSecond = wire.Written();
         wire.Answer(secondEnable);
         var autoAttach = await wire.NextAsync();
         var resume = await wire.NextAsync();
+        wire.Send(Started("C3", "T3", "worker"));
+        var workerResume = await wire.NextAsync();
 
         Assert.Equal(("Fetch.enable", "C1"), (Method(firstEnable), Session(firstEnable)));
         Assert.Empty(queuedBeforeFirst);
@@ -55,6 +57,7 @@ public sealed class StartedTargetTests
         Assert.Empty(queuedBeforeSecond);
         Assert.Equal(("Target.setAutoAttach", "C2"), (Method(autoAttach), Session(autoAttach)));
         Assert.Equal(("Runtime.runIfWaitingForDebugger", "C2"), (Method(resume), Session(resume)));
+        Assert.Equal(("Runtime.runIfWaitingForDebugger", "C3"), (Method(workerResume), Session(workerResume)));
         Assert.Empty(wire.Written());
     }
 

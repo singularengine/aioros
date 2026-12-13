@@ -129,16 +129,8 @@ internal sealed partial class AnywhereCommands
     private bool Handles(AssignmentExpressionSyntax subscription) =>
         Readable(subscription.SyntaxTree)
         && Model(subscription.SyntaxTree).GetOperation(subscription, cancellationToken) is IEventAssignmentOperation { Adds: true } assignment
-        && Handler(assignment.HandlerValue) is { } handler
+        && Handoffs.Handler(assignment.HandlerValue) is { } handler
         && !Touches(handler);
-
-    private static IOperation? Handler(IOperation operation) => operation switch
-    {
-        IDelegateCreationOperation creation => Handler(creation.Target),
-        IConversionOperation conversion => Handler(conversion.Operand),
-        IAnonymousFunctionOperation or IMethodReferenceOperation => operation,
-        _ => null,
-    };
 
     private static string Name(ExpressionSyntax expression) => expression switch
     {
@@ -212,7 +204,7 @@ internal sealed partial class AnywhereCommands
         Enclosing(expression) is { } owner
         && GeneratedReads.Bind(Model(expression.SyntaxTree), expression, name => Field(owner, name), cancellationToken) switch
         {
-            IMethodSymbol { MethodKind: MethodKind.DelegateInvoke } => false,
+            IMethodSymbol method when Handoffs.Dispatches(method) || Handoffs.Delegated(method) => false,
             IMethodSymbol { MethodKind: MethodKind.Constructor } constructor => Free(constructor.ContainingType) && Calls(constructor),
             IMethodSymbol method => Calls(method.ReducedFrom ?? method) && Free(method.ReturnType),
             IPropertySymbol property => Through(property.GetMethod, property),

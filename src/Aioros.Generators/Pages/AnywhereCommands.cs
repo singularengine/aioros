@@ -278,7 +278,7 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
             IInvalidOperation invalid => !Unbound(invalid),
             _ => false,
         };
-        return found || operation.ChildOperations.Any(Touches);
+        return found || HandsOff(operation) || operation.ChildOperations.Any(Touches);
     }
 
     /// <summary>

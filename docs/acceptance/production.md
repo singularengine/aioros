@@ -184,6 +184,16 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 *Precedent: EF Core's `EF.IsDesignTime`, which an app reads to skip what a design-time run does not need; ASP.NET Core's `IHostEnvironment` for the environment itself.*
 
+### PRODUCTION-42: A precompilation exports the plans once the app has started
+
+- **Given** an app whose hosted service, registered after Aioros, is still starting (its `StartAsync` awaits a signal and honors its cancellation token, as one seeding a database does)
+- **When** it is started with `--precompile=<plans file>`
+- **Then**
+  - The plan export logs `The precompilation waits for the app's hosted services to start` and has written no plans file while that service is starting.
+  - Once the service finishes starting, the host's start completes without cancelling its token (no `TaskCanceledException`), the plans file is written and the export stops the app.
+
+*Precedent: the generic host's `IHostApplicationLifetime.ApplicationStarted`, triggered once every hosted service's `StartAsync` has completed, the point after which ASP.NET Core's server answers requests; `Host.StartAsync` links its start token to `ApplicationStopping`, so a stop requested during start cancels the services still starting.*
+
 ### PRODUCTION-38: A fixture app's kept page state survives posts in production
 
 - **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, every one of its six pages listing its UI state in `a:Web.Keep`, and the off-plan log on (`AIOROS_OFFPLAN_LOG`)

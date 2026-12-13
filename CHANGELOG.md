@@ -22,6 +22,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A precompilation (`--precompile`) exports the plans only once every hosted service of the app has started, as production serves requests only then: it ran beside services still starting, checked an app they had not seeded yet, and its stop cancelled their start, ending with an unhandled `TaskCanceledException` (PRODUCTION-42).
 - A design host no longer ends with `SIGSEGV` after about 33 XAML pushes of a page with a template (an `ItemsControl`'s `DataTemplate`, a control template). The run-time loader is replaced after every 32 compiles to bound memory, and a template it built calls its module's code through a function pointer, which keeps no module alive, so a page the engine kept between design answers could build its template from freed code. Every object a compile builds now keeps the module that built it alive, and the older module is still freed once nothing built from it is (ENGINE-522).
 
 ## [0.1.0-preview.16] - 2026-12-13

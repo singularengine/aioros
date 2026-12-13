@@ -5,10 +5,11 @@ using Aioros.Runtime.Slots;
 using Aioros.Targets.Ssr.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Hosting;
 
-internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider services, PageHandler handler, IHostApplicationLifetime lifetime) : BackgroundService
+internal sealed partial class PlanExport(string target, AiorosApp app, IServiceProvider services, PageHandler handler, IHostApplicationLifetime lifetime, ILogger<PlanExport> log) : BackgroundService
 {
     public static ImmutableArray<PageDefinition> Pages(AiorosApp app) => Warmup.Planned(app.Pages, app.NotFound, app.Error, app.NativeOnly);
 
@@ -59,6 +60,7 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
     {
         try
         {
+            await StartedAsync(stoppingToken);
             await using var scope = services.CreateAsyncScope();
             var models = await ProductionModels.CheckAsync(Pages(app), scope.ServiceProvider, services.GetRequiredService<IPageEngine>(), AvaloniaEngine.HoldsAvalonia, stoppingToken);
             if (models.Failed)
@@ -88,4 +90,15 @@ internal sealed class PlanExport(string target, AiorosApp app, IServiceProvider 
             lifetime.StopApplication();
         }
     }
+
+    private async Task StartedAsync(CancellationToken stoppingToken)
+    {
+        WaitingForStart(log);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var registration = lifetime.ApplicationStarted.Register(() => started.TrySetResult());
+        await started.Task.WaitAsync(stoppingToken);
+    }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The precompilation waits for the app's hosted services to start")]
+    private static partial void WaitingForStart(ILogger log);
 }

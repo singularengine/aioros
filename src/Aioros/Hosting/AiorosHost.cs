@@ -224,7 +224,7 @@ public static partial class AiorosHost
         {
             services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer, NoServer>();
             AvaloniaEngine.AddPrecompiling(services, app);
-            services.AddHostedService(provider => new PlanExport(target, provider.GetRequiredService<AiorosApp>(), provider, provider.GetRequiredService<PageHandler>(), provider.GetRequiredService<IHostApplicationLifetime>()));
+            services.AddHostedService(provider => new PlanExport(target, provider.GetRequiredService<AiorosApp>(), provider, provider.GetRequiredService<PageHandler>(), provider.GetRequiredService<IHostApplicationLifetime>(), provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PlanExport>>()));
             return;
         }
 

@@ -1,6 +1,7 @@
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Targets.Ssr.Pages;
+using Avalonia.Controls;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -58,19 +59,43 @@ public sealed class DesignReloadTests(EngineFixture fixture)
         Assert.InRange(retained, 1, 32);
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "S1215", Justification = "Whether the older texts' types can be collected is what the criterion checks, so the test collects.")]
+    [Fact]
+    [Trait("AC", "ENGINE-522")]
+    public async Task ATemplateBuiltBeforeTheLoaderIsReplacedStillBuildsAsync()
+    {
+        const string Source = "Pages/Templated/Page.axaml";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (held, module) = await fixture.Engine.DispatchAsync(() => (fixture.Sources.Parse(Page("    <ItemsControl>\n      <ItemsControl.ItemTemplate>\n        <DataTemplate>\n          <TextBlock Text=\"templated\" />\n        </DataTemplate>\n      </ItemsControl.ItemTemplate>\n    </ItemsControl>\n"), Source), new WeakReference<System.Reflection.Assembly>(RuntimeCompiler.Module!)), cancellationToken);
+        for (var compile = 0; compile < RuntimeCompiler.Limit; compile++)
+        {
+            await fixture.Engine.DispatchAsync(() => fixture.Sources.Parse(Page($"    <TextBlock Text=\"compile {compile}\" />\n"), Source), cancellationToken);
+        }
+
+        Collect();
+        Assert.True(module.TryGetTarget(out _));
+        var built = await fixture.Engine.DispatchAsync(() => held is UserControl { Content: StackPanel { Children: [ItemsControl { ItemTemplate: { } template }, ..] } } && template.Build("item") is TextBlock text ? text.Text : null, cancellationToken);
+
+        Assert.Equal("templated", built);
+        GC.KeepAlive(held);
+    }
+
     private static int RetainedBuilders(string page)
+    {
+        Collect();
+        return AppDomain.CurrentDomain.GetAssemblies()
+            .Where(static assembly => assembly.IsDynamic)
+            .SelectMany(Types)
+            .Count(type => type.Name.StartsWith("Builder_", StringComparison.Ordinal) && type.Name.Contains("Pages_" + page + "_", StringComparison.Ordinal));
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "S1215", Justification = "Whether a compiled module is freed or kept is what the criteria check, so the tests collect.")]
+    private static void Collect()
     {
         for (var collection = 0; collection < 8; collection++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
-
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .Where(static assembly => assembly.IsDynamic)
-            .SelectMany(Types)
-            .Count(type => type.Name.StartsWith("Builder_", StringComparison.Ordinal) && type.Name.Contains("Pages_" + page + "_", StringComparison.Ordinal));
     }
 
     private static IEnumerable<Type> Types(System.Reflection.Assembly assembly)

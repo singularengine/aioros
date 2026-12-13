@@ -11,6 +11,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - A hub's request carrying the id of the agent's pending `tools/list` no longer lets the list that follows through with `permission_answer`: only the hub's reply counts as that list (MCP-59).
 - A popup, iframe, shared or service worker that a restricted DevTools target starts is resumed only once `Fetch` is enabled on its session; when enabling it fails, the target is closed instead of running unrestricted. A dedicated worker, whose requests Chromium pauses on its frame's session, is resumed as before (DEVTOOLS-23). A browser-wide auto-attach that failed is sent again by the next call instead of being taken as done (DEVTOOLS-24).
 
+### Fixed
+
+- A design host no longer ends with `SIGSEGV` after about 33 XAML pushes of a page with a template (an `ItemsControl`'s `DataTemplate`, a control template). The run-time loader is replaced after every 32 compiles to bound memory, and a template it built calls its module's code through a function pointer, which keeps no module alive, so a page the engine kept between design answers could build its template from freed code. Every object a compile builds now keeps the module that built it alive, and the older module is still freed once nothing built from it is (ENGINE-522).
+
 ## [0.1.0-preview.16] - 2026-12-13
 
 ### Security

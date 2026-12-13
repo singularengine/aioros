@@ -69,6 +69,61 @@ public sealed class HostRoleTests
     }
 
     [Fact]
+    [Trait("AC", "DESKTOP-112")]
+    public async Task TheInstalledClientReadsTheClientSettingsAsync()
+    {
+        var root = Directory.CreateTempSubdirectory("aioros-client-settings-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "appsettings.json"), """{ "Shop": { "Banner": "server" } }""", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, AiorosHost.ClientSettingsFile), """{ "Shop": { "Banner": "client", "Theme": "dark" } }""", TestContext.Current.CancellationToken);
+            var contentRoot = "--contentRoot=" + root.FullName;
+
+            var client = AiorosHost.CreateBuilder([contentRoot, Remote, AiorosMode.DesktopFlag], App());
+            var overridden = AiorosHost.CreateBuilder([contentRoot, Remote, AiorosMode.DesktopFlag, "--Shop:Banner=argument"], App());
+            var inProcess = AiorosHost.CreateBuilder([contentRoot, AiorosMode.DesktopFlag], App());
+            var website = AiorosHost.CreateBuilder([contentRoot], App());
+            var launched = AiorosHost.CreateBuilder([Remote, AiorosMode.DesktopFlag], App(), installedFolder: root.FullName);
+
+            Assert.Equal(("client", "dark"), (client.Configuration["Shop:Banner"], client.Configuration["Shop:Theme"]));
+            Assert.Equal("argument", overridden.Configuration["Shop:Banner"]);
+            Assert.Equal(("server", null), (inProcess.Configuration["Shop:Banner"], inProcess.Configuration["Shop:Theme"]));
+            Assert.Equal(("server", null), (website.Configuration["Shop:Banner"], website.Configuration["Shop:Theme"]));
+            Assert.Equal(("client", "dark"), (launched.Configuration["Shop:Banner"], launched.Configuration["Shop:Theme"]));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "DESKTOP-113")]
+    public async Task AnInstalledAppsContentRootIsItsFolderAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory("aioros-installed-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"), """{ "Shop": { "Banner": "installed" } }""", TestContext.Current.CancellationToken);
+
+            var inProcess = AiorosHost.CreateBuilder([AiorosMode.DesktopFlag], App(), installedFolder: folder.FullName);
+            var client = AiorosHost.CreateBuilder([Remote, AiorosMode.DesktopFlag], App(), installedFolder: folder.FullName);
+            var developed = AiorosHost.CreateBuilder([AiorosMode.DesktopFlag], App());
+
+            Assert.Equal(AiorosRole.InProcess, inProcess.Role);
+            Assert.Equal(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(inProcess.Environment.ContentRootPath));
+            Assert.Equal(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(client.Environment.ContentRootPath));
+            Assert.Equal(("installed", "installed"), (inProcess.Configuration["Shop:Banner"], client.Configuration["Shop:Banner"]));
+            Assert.Equal(Path.TrimEndingDirectorySeparator(Directory.GetCurrentDirectory()), Path.TrimEndingDirectorySeparator(developed.Environment.ContentRootPath));
+            Assert.NotEqual("installed", developed.Configuration["Shop:Banner"]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "DESKTOP-43")]
     public async Task HostedServicesOutsideTheServerRunInTheClientAsync()
     {

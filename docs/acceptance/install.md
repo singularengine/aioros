@@ -2,7 +2,7 @@
 
 The website opens the installed desktop app on the same page through a deep link, and the installed app keeps itself up to date. An app becomes installable by naming its URL scheme, the MSBuild property `AiorosScheme`. A deep link carries only a navigation path, checked against the app's routes, never a token (`<scheme>://open?path=/orders/42`, RFC 8252 section 8.1: any app can invoke or claim a scheme). Windows and Linux start a new process with the URL, so the app is single-instance and forwards its arguments to the running instance over a named pipe, as VS Code and Tauri's single-instance plugin do; macOS delivers the URL to the running app through Avalonia's `IActivatableLifetime`. The scheme is registered at run time on Windows (`HKCU\Software\Classes`, as Tauri's deep-link plugin does) and Linux (a `.desktop` file with `x-scheme-handler`, as Tauri does), and at build time on macOS (`CFBundleURLTypes`). Installers and updates come from Velopack.
 
-22 criteria. Each has an identifier and exactly one test.
+24 criteria. Each has an identifier and exactly one test.
 
 ## Deep link
 
@@ -137,6 +137,30 @@ Given, on Linux or macOS, the socket file a killed instance left behind (bound, 
 - **Given** the installed app's configuration
 - **When** its update feed is chosen
 - **Then** it is `Aioros:Updates` when set, otherwise the server's `/updates/` (`https://shop.example/updates/` for `Aioros:Server` `https://shop.example`), and none without a server.
+
+## Client build
+
+An installer published for the Client role (`aioros build --installer --server=...`, which sets `AiorosInstalled` and `AiorosServer`) runs on every user's machine, so everything in its folder is readable by anyone who has it.
+
+### INSTALL-23: A client installer ships no server configuration and no symbols
+
+- **Given** a project on the Web SDK with `appsettings.json`, `appsettings.Development.json`, `appsettings.Production.json` and `appsettings.Client.json`
+- **When** it is published with `AiorosInstalled=true` and `AiorosServer` set (a client installer)
+- **Then**
+  - The publish folder holds `appsettings.Client.json` and no other `appsettings*.json`, and no `.pdb` file.
+  - The app's and its references' symbols are in the `symbols` folder beside the publish folder (`.aioros/installer/symbols` beside `.aioros/installer/releases`), with the same relative paths, to symbolicate a crash report.
+- **When** it is published as an installer without `AiorosServer` (the app with its server in process) or as the website
+- **Then** every `appsettings*.json` and the app's `.pdb` are published, as before.
+
+*Precedent: Blazor WebAssembly publishes its `wwwroot/appsettings.json` to the browser and documents that it must hold no secret, and .NET's user secrets keep development secrets outside the project so they never reach a build; Apple's dSYM files, Android's mapping files and Sentry's symbol uploads keep symbols beside a release instead of inside it.*
+
+### INSTALL-24: A client publish fails on server configuration or a secret in its output
+
+- **Given** a client installer's publish folder
+- **When** it holds `appsettings.Client.json` naming a `ConnectionStrings` section or a key whose name contains `Secret`, `Password`, `ApiKey` (or `api_key`, `api-key`) or `Token`, in any case and at any depth; or a value in a known secret format (a connection string's `Password=`, a private key block, a GitHub, Stripe live, Slack, AWS access key or Google API key token, as GitHub's secret scanning recognizes them); or another `appsettings*.json`, a `secrets.json` or a `.pdb` (left there by an earlier publish)
+- **Then** the publish fails with `error AIOROS047` led by the file, and by the line for a key or a value, naming the key (never the value) and saying where the setting belongs: on the server, in its configuration, user secrets or environment, reached through a server function.
+- **When** `appsettings.Client.json` holds only client settings, or is absent
+- **Then** the publish succeeds.
 
 ## Return path
 

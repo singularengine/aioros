@@ -23,6 +23,12 @@ public static partial class AiorosHost
 {
     public const string FontsPath = "/_aioros/fonts";
 
+    /// <summary>
+    /// The only settings file an installed client ships and reads, layered over <c>appsettings.json</c> and under the
+    /// environment and the command line. Everything in it reaches every user of the installed app, so it holds no secret.
+    /// </summary>
+    public const string ClientSettingsFile = "appsettings.Client.json";
+
     /// <summary>The configuration key of the page cache's size in bytes; 0 turns the page cache off.</summary>
     public const string PageCacheSetting = "Aioros:PageCacheBytes";
 
@@ -72,18 +78,27 @@ public static partial class AiorosHost
         return configuration[WindowClassSetting] is { } configured && !string.IsNullOrWhiteSpace(configured) ? configured : app.Assembly.GetName().Name;
     }
 
-    /// <summary>Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>).</summary>
+    /// <summary>
+    /// Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>). An app published as an
+    /// installer takes its folder as its content root, where its settings files are, whatever directory it was started
+    /// from, as <c>UseWindowsService</c> and <c>UseSystemd</c> do for a service.
+    /// </summary>
     public static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
         var firstRun = AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme);
-        return Add(WebApplication.CreateBuilder(AiorosMode.Settings(args)), args, app, firstRun);
+        return CreateBuilder(args, app, AiorosMode.IsInstalled ? AppContext.BaseDirectory : null, firstRun);
     }
+
+    internal static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app, string? installedFolder, bool firstRun = false) =>
+        Add(WebApplication.CreateBuilder(new WebApplicationOptions { Args = AiorosMode.Settings(args), ContentRootPath = installedFolder }), args, app, firstRun);
 
     /// <summary>
     /// Adds Aioros to a builder the app created itself, with its own configuration sources and services, as
     /// <see cref="CreateBuilder"/> adds it to the builder it creates: <paramref name="args"/> are the app's arguments, which
-    /// say whether it runs on the desktop or precompiles (<c>--desktop</c>, <c>--precompile=</c>).
+    /// say whether it runs on the desktop or precompiles (<c>--desktop</c>, <c>--precompile=</c>). An installed app that
+    /// creates its own builder sets its content root to <see cref="AppContext.BaseDirectory"/> itself, as
+    /// <see cref="CreateBuilder(string[], AiorosApp)"/> does, to find its settings files whatever directory it starts in.
     /// </summary>
     public static WebApplicationBuilder AddAioros(WebApplicationBuilder builder, string[] args, AiorosApp app)
     {
@@ -97,6 +112,7 @@ public static partial class AiorosHost
     {
         var development = builder.Environment.IsDevelopment();
         var mode = AiorosMode.From(args, builder.Configuration, app.Server, development, AiorosMode.IsInstalled) with { FirstRun = firstRun };
+        ClientSettings.Add(builder, mode);
         var services = builder.Services;
         services.AddSingleton(app);
         services.AddSingleton(mode);

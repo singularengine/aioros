@@ -193,6 +193,8 @@ Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sen
 
 `dotnet run -- --desktop` opens the same app in a native window. The XAML runs natively, with no browser and no translation, and the pages, view models and services are the ones the web uses.
 
+An installed client, built with `aioros build --installer --server=https://your.site`, works against your server and runs on every user's machine, where anyone can read its files. So it ships one settings file, `appsettings.Client.json`, which it reads from its own folder, whatever directory it was started from, over `appsettings.json` and under the environment and the command line. Your other `appsettings*.json` files and the symbols (`.pdb`) stay out of it; the symbols are kept in `.aioros/installer/symbols` to read crash reports. The publish fails with `AIOROS047` if the client's output holds another settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret: a connection string, a key named like `Secret`, `Password`, `ApiKey` or `Token`, or a value in a known secret format. Keep those on the server and reach them through a server function. An installer built without `--server` runs your server in process, so it ships your configuration as before.
+
 Where the right behavior depends on the platform and on your app, such as a real file path or a very large file, the framework does not guess. It gives you `OnPlatform` to branch.
 
 ## What the build checks
@@ -212,5 +214,6 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |
 | `AIOROS046` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP without signing in. A warning until the beta, then an error |
+| `AIOROS047` | A client installer's output that holds a server settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret |
 
 For how all of this works underneath, read the [architecture](architecture.md).

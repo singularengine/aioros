@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-86 criteria. Each has an identifier and exactly one test.
+88 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -384,6 +384,24 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a service and a hosted service registered inside `builder.Server(services => ...)`
 - **When** the app is built and started as the website, in process and as the installed client
 - **Then** on the website and in process the service is registered and the hosted service runs, and in the installed client neither is registered and nothing of them runs.
+
+### DESKTOP-112: The installed client reads appsettings.Client.json
+
+- **Given** an app whose content root holds `appsettings.json` and `appsettings.Client.json`, both setting `Shop:Banner`, and only `appsettings.Client.json` setting `Shop:Theme`
+- **When** it starts as the installed client (`AiorosRole.Client`), in process and as the website
+- **Then** the client reads `Shop:Banner` and `Shop:Theme` from `appsettings.Client.json`, over `appsettings.json` and below the environment and the command line (`--Shop:Banner=` still wins); in process and on the website `appsettings.Client.json` is not read.
+- **When** the installed client is started from another working directory (a desktop launcher, a terminal in `$HOME`, an AppImage), with the files in the app's folder (DESKTOP-113)
+- **Then** it reads them from the app's folder just the same.
+
+*Precedent: ASP.NET Core layers `appsettings.{Environment}.json` over `appsettings.json` and under the environment and the command line; Blazor WebAssembly reads its client settings from its own `wwwroot/appsettings.json`.*
+
+### DESKTOP-113: An installed app's content root is its folder
+
+- **Given** an app published as an installer whose folder holds its `appsettings.json`, started from another working directory, in process (no server) and as the client
+- **When** its builder is created by `AiorosApplication.CreateBuilder`
+- **Then** its content root (`IHostEnvironment.ContentRootPath`) is the app's folder (`AppContext.BaseDirectory`) and its settings come from the files there; an app that is not installed keeps the working directory as its content root, as `WebApplication.CreateBuilder` does, so `dotnet run` and the website are unchanged.
+
+*Precedent: the .NET generic host's `UseWindowsService` and `UseSystemd` set the content root to `AppContext.BaseDirectory`, because a service manager starts the process in another working directory, as a desktop launcher starts an installed app.*
 
 ### DESKTOP-43: Hosted services outside the server run in the client
 

@@ -8,7 +8,8 @@ namespace Aioros.BuildTasks.ClientLeaks;
 /// <summary>
 /// Fails a client installer's publish with <c>AIOROS051</c> when the server's code reached it: a library only the
 /// references marked <c>Aioros="Server"</c> bring, a type compiled from a server file, a file of the <c>Server/</c>
-/// folder or its content under another name, or a resource built from one.
+/// folder or its content under another name, or a resource built from one. An <c>AiorosServerContentAllow</c> item allows
+/// one published file to hold the content of the one server file it names.
 /// </summary>
 public sealed class ClientLeakCheck : Microsoft.Build.Utilities.Task
 {
@@ -42,6 +43,9 @@ public sealed class ClientLeakCheck : Microsoft.Build.Utilities.Task
     /// <summary>The project's root namespace, which leads the names of the resources of its <c>Server/</c> folder.</summary>
     public string RootNamespace { get; set; } = string.Empty;
 
+    /// <summary>The <c>AiorosServerContentAllow</c> items: a published file with the server file, its <c>Source</c>, whose content it may hold.</summary>
+    public ITaskItem[] ContentAllow { get; set; } = [];
+
     public override bool Execute()
     {
         if (!File.Exists(AppAssembly))
@@ -51,9 +55,20 @@ public sealed class ClientLeakCheck : Microsoft.Build.Utilities.Task
         }
 
         var closure = ServerClosure.Parse(Boundary.Select(line => line.ItemSpec));
-        foreach (var leak in PublishedClient.Leaks(PublishDirectory, AppAssembly, Symbols, Compiled.Select(file => file.GetMetadata("FullPath")).ToList(), ProjectDirectory, closure, ServerItems.From(Published, Resources, RootNamespace)))
+        var allowances = ServerContentAllowances.From(ContentAllow);
+        foreach (var target in allowances.Problems)
+        {
+            Log.LogError(null, "AIOROS051", null, AppAssembly, 0, 0, 0, 0, "The AiorosServerContentAllow entry for '{0}' must name the server file whose content it allows, as Source=\"Server/...\": an entry allows one published file to hold the content of one server file.", target);
+        }
+
+        foreach (var leak in PublishedClient.Leaks(PublishDirectory, AppAssembly, Symbols, Compiled.Select(file => file.GetMetadata("FullPath")).ToList(), ProjectDirectory, closure, ServerItems.From(Published, Resources, RootNamespace), allowances))
         {
             Log.LogError(null, "AIOROS051", null, AppAssembly, 0, 0, 0, 0, leak);
+        }
+
+        foreach (var target in allowances.Unused)
+        {
+            Log.LogWarning(null, "AIOROS051", null, AppAssembly, 0, 0, 0, 0, "The AiorosServerContentAllow entry for '{0}' allows nothing; remove it, so it cannot hide a server file copied there later.", target);
         }
 
         if (!Log.HasLoggedErrors)

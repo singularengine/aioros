@@ -67,7 +67,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
         {
             if (symbol.Symbol is INamedTypeSymbol { TypeKind: TypeKind.Interface } service && Marked(service, attribute))
             {
-                rules.Check(service, service.Locations.FirstOrDefault() ?? Location.None, atMethods: true, symbol.ReportDiagnostic);
+                rules.Check(service, service.Locations.FirstOrDefault() ?? Location.None, symbol.ReportDiagnostic);
             }
         }, SymbolKind.NamedType);
         start.RegisterOperationAction(operation => Registered(operation, attribute, rules), OperationKind.Invocation);
@@ -82,7 +82,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
             && invocation.TargetMethod.TypeArguments[0] is INamedTypeSymbol service
             && !(Marked(service, attribute) && SymbolEqualityComparer.Default.Equals(service.ContainingAssembly, operation.Compilation.Assembly)))
         {
-            rules.Check(service, invocation.Syntax.GetLocation(), atMethods: false, operation.ReportDiagnostic);
+            rules.Check(service, invocation.Syntax.GetLocation(), operation.ReportDiagnostic);
         }
     }
 
@@ -97,7 +97,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
 
     private sealed class Rules(ServerBoundary boundary, ImmutableDictionary<ITypeSymbol, string> entities, string contracts, DiagnosticSeverity severity)
     {
-        public void Check(INamedTypeSymbol service, Location location, bool atMethods, Action<Diagnostic> report)
+        public void Check(INamedTypeSymbol service, Location location, Action<Diagnostic> report)
         {
             if (contracts.Length > 0 && !boundary.Closure.Contracts.Contains(service.ContainingAssembly.Identity.Name))
             {
@@ -113,7 +113,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
 
             foreach (var method in service.GetMembers().OfType<IMethodSymbol>().Where(method => method.MethodKind == MethodKind.Ordinary))
             {
-                var at = atMethods && method.Locations.FirstOrDefault() is { IsInSource: true } declared ? declared : location;
+                var at = method.Locations.FirstOrDefault() is { IsInSource: true } declared ? declared : location;
                 var name = service.Name + "." + method.Name;
                 foreach (var (verb, type) in method.Parameters.Select(parameter => ("takes", parameter.Type)).Prepend(("returns", method.ReturnType)))
                 {
@@ -149,20 +149,24 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
                 INamedTypeSymbol named when named.TypeArguments.Length > 0 => named.TypeArguments.ToList(),
                 _ => new List<ITypeSymbol>(),
             };
-            if (type is INamedTypeSymbol { TypeArguments.Length: 0 } plain && plain.Locations.Any(location => location.IsInSource))
+            if (type is INamedTypeSymbol owned && Owned(owned))
             {
-                parts.AddRange(plain.GetMembers().OfType<IPropertySymbol>().Where(property => !property.IsStatic && property.DeclaredAccessibility == Accessibility.Public).Select(property => property.Type));
+                parts.AddRange(owned.GetMembers().OfType<IPropertySymbol>().Where(property => !property.IsStatic && property.DeclaredAccessibility == Accessibility.Public).Select(property => property.Type));
             }
 
             foreach (var part in parts)
             {
                 if (Entity(part, seen) is { } found)
                 {
-                    return (found.Type, found.Context, found.Holder ?? (type is INamedTypeSymbol { TypeArguments.Length: 0, IsTupleType: false } holder && type.Locations.Any(location => location.IsInSource) ? holder.Name : null));
+                    return (found.Type, found.Context, found.Holder ?? (type is INamedTypeSymbol holder && Owned(holder) ? holder.Name : null));
                 }
             }
 
             return null;
         }
+
+        private static bool Owned(INamedTypeSymbol type) =>
+            type is { IsTupleType: false, SpecialType: SpecialType.None }
+            && type.ContainingNamespace?.ToDisplayString().Split('.')[0] is not ("System" or "Microsoft");
     }
 }

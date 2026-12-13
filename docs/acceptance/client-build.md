@@ -2,13 +2,13 @@
 
 An installer published for the Client role (`aioros build --installer --server=...`, which sets `AiorosInstalled` and `AiorosServer`, so `AiorosClientBuild`) runs on every user's machine against a remote server, and .NET assemblies decompile readily. The client build compiles the same project without its server part, marked by files and references, never by code stripped inside a file:
 
-- **Server files:** `*.Loader.cs`, `*.Server.cs` and everything under the project's top-level `Server/` folder.
+- **Server files:** `*.Loader.cs` but client loaders (`*.Client.Loader.cs`), `*.Server.cs` and everything under the project's top-level `Server/` folder.
 - **Server references:** a `ProjectReference` or `PackageReference` with `Aioros="Server"`.
 - **The server entry point:** the generated `AiorosApplication` declares `static partial void Server(WebApplicationBuilder builder)` and `static partial void Server(WebApplication app)`, which the app implements in a server file, so that without the file C# removes the calls.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-20 criteria. Each has an identifier and exactly one test.
+26 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -183,3 +183,58 @@ Everything a server function takes or returns crosses the network to the install
 - **Then** it is an error, `AIOROS053`: `'IOrders' is a server function's interface outside the contract project; the app marks Shop.Contracts Aioros="Contract", which then holds every server function's interface, so move it there`.
 - **When** the interface is in `Shop.Contracts`, or no reference is marked `Aioros="Contract"`
 - **Then** nothing is reported.
+
+## Client loaders
+
+A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the workstation: a keychain, local repositories, a local CLI. Its loader named `Page.Client.Loader.cs` is client code: it compiles in every build and runs in the app's own process in every desktop role, the installed client included. Every other loader stays on the server. Precedents: SvelteKit's universal `+page.ts` beside `+page.server.ts`, React Router's `clientLoader` beside `loader`, and Next.js client components that fetch on their own (see the [architecture](../architecture.md#decisions)).
+
+### CLIENT-21: A client loader is client code in every build
+
+- **Given** a page with `a:Page.Platforms="Desktop"` whose model takes the data of its loader in `Pages/Page.Client.Loader.cs`
+- **When** the client build is generated, and the server build
+- **Then**
+  - In both, the page's loader is marked `Local` and loading it returns the data its `Load` method returned, with the model created from it.
+  - The client build's generated code names the client loader and no stub that refuses to run.
+  - Nothing is reported.
+
+### CLIENT-22: A client loader sits only beside a page the web never renders
+
+- **Given** a loader in `Page.Client.Loader.cs`
+- **When** its page has no `a:Page.Platforms`, or `a:Page.Platforms="Web, Desktop"`
+- **Then** it is an error, `AIOROS054`, at the loader: `'App.Pages.MachineLoader' is a client loader, but 'Pages/Page.axaml' is also rendered on the web, and a client loader runs on the user's machine only; mark the page a:Page.Platforms="Desktop", or rename the file Page.Loader.cs to load its data on the server`.
+- **When** it is a layout's (`Layout.Client.Loader.cs`) or a view's (`Card.Client.Loader.cs`)
+- **Then** it is `AIOROS054` too, saying `'Pages/Layout.axaml' is a layout, which pages served on the web can share` or `'Views/Card.axaml' is a view, which pages served on the web can show`.
+- **When** the page has `a:Page.Platforms="Desktop"` or `"Desktop, Mobile"`
+- **Then** nothing is reported.
+
+### CLIENT-23: A page loads its data in one place
+
+- **Given** a desktop-only page with both `Page.Client.Loader.cs` and `Page.Loader.cs`
+- **When** the project is built
+- **Then** it is an error, `AIOROS055`, at the server loader: `'Pages/Page.axaml' has the client loader 'App.Pages.MachineLoader' and the server loader 'App.Pages.ServerLoader'; a page the web never renders loads its data once, so keep Page.Client.Loader.cs and call a server function for what the server holds, or keep Page.Loader.cs alone`, and the client loader stays the page's.
+- **When** the same app is generated as a client build, with `Page.Loader.cs` left out as a server source
+- **Then** nothing is reported there, as for every problem located in a server file (CLIENT-06).
+
+### CLIENT-24: A client loader never uses server-only code
+
+- **Given** a type declared in `Server/Vault.cs`, and a type of `Backend`, referenced with `Aioros="Server"`
+- **When** `Pages/Page.Client.Loader.cs` uses them, and the project is analyzed
+- **Then** each use is `AIOROS049` at its line, as for any client code, an error with `<AiorosClient>true</AiorosClient>`.
+- **When** `Pages/Page.Loader.cs` uses them
+- **Then** nothing is reported.
+
+### CLIENT-25: A client loader runs where the app runs
+
+- **Given** a desktop-only page whose loader is a client loader, and another whose layout has a server loader and whose page has a client loader
+- **When** the installed client, whose data comes from a server's `/_data`, opens the first
+- **Then** its loader runs in the app's process and its data is shown, with no request to the server.
+- **When** it opens the second
+- **Then** it asks `/_data` once, for the layout; the server answers the page's segment without running its loader, which runs in the app's process.
+- **When** the desktop app with its server in process opens the first
+- **Then** its loader runs in the app's process, as every loader does there.
+
+### CLIENT-26: A client installer keeps its client loaders
+
+- **Given** the app of CLIENT-01 with a desktop-only page whose loader is in `Pages/machine/Page.Client.Loader.cs`
+- **When** it is published as a client installer
+- **Then** the app's assembly defines the client loader's type and holds its strings, while the server loader `ClientSplit.Pages.HomeLoader` stays out, and the installer's leak check passes.

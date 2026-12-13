@@ -155,9 +155,10 @@ Every tool answers structured content; a refusal is a result with `isError: true
 ### MCP-18: Pages are scaffolded by convention
 
 - **Given** an app folder
-- **When** the agent calls `scaffold { kind, route, model, loader }`
+- **When** the agent calls `scaffold { kind, route, model, loader, desktop }`
 - **Then**
   - a page is written at the route's folder under `Pages` (`/inbox/{id}` at `Pages/inbox/[id]/Page.axaml`), with `Page.Loader.cs` beside it when asked (its data record in the model's file when there is a model, since a client build leaves `Page.Loader.cs` out), and a layout, a not-found or an error page at `Layout.axaml`, `NotFound.axaml` or `Error.axaml`, and it answers what it wrote;
+  - with `desktop`, the page declares `a:Page.Platforms="Desktop"` and its loader is `Page.Client.Loader.cs`, which runs on the user's machine;
   - `dryRun` answers the files and writes none;
   - an existing file refuses with `exists` and writes nothing, and a route that leaves `Pages` refuses with `outside-project`.
 

@@ -55,6 +55,7 @@ public sealed class GuideTools(McpApp app)
         [Description("The route: /inbox/{id}")] string route = "/",
         [Description("The page's view model class, written in Models")] string? model = null,
         [Description("Write the page's loader, Page.Loader.cs")] bool loader = false,
+        [Description("A desktop-only page (a:Page.Platforms=\"Desktop\"), whose loader is Page.Client.Loader.cs and runs on the user's machine: for workstation state such as a keychain, local files or a local CLI")] bool desktop = false,
         [Description("Answer the files without writing them")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
@@ -63,7 +64,7 @@ public sealed class GuideTools(McpApp app)
             return Answers.Refused("invalid-arguments", $"kind is one of {string.Join(", ", Scaffolder.Kinds)}.");
         }
 
-        if (Scaffolder.Plan(app, kind, route, model, loader) is not { } files || files.Any(file => Sources.PathOf(app, file.Source) is null))
+        if (Scaffolder.Plan(app, kind, route, model, loader, desktop) is not { } files || files.Any(file => Sources.PathOf(app, file.Source) is null))
         {
             return Answers.Refused("outside-project", $"'{route}' leaves the app's Pages folder.");
         }

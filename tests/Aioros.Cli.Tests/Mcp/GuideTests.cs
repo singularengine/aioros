@@ -56,6 +56,7 @@ public sealed class GuideTests
         var (_, dry) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/inbox/{id}", ["model"] = "InboxModel", ["loader"] = true, ["dryRun"] = true });
         var dryWrote = File.Exists(app.PathOf("Pages/inbox/[id]/Page.axaml"));
         var (_, page) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/inbox/{id}", ["model"] = "InboxModel", ["loader"] = true });
+        var (_, desktop) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/machine", ["model"] = "MachineModel", ["loader"] = true, ["desktop"] = true });
         var (_, layout) = await mcp.CallAsync("scaffold", new() { ["kind"] = "layout", ["route"] = "/inbox" });
         var (_, notFound) = await mcp.CallAsync("scaffold", new() { ["kind"] = "not-found", ["route"] = "/inbox" });
         var (refused, exists) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/about" });
@@ -76,6 +77,9 @@ public sealed class GuideTests
         Assert.Contains("public sealed record InboxData(string Id);", model, StringComparison.Ordinal);
         Assert.DoesNotContain("record InboxData", loader, StringComparison.Ordinal);
         Assert.Contains("using Shop.Models;", loader, StringComparison.Ordinal);
+        Assert.Equal(["Pages/machine/Page.axaml", "Pages/machine/Page.Client.Loader.cs", "Models/MachineModel.cs"], desktop.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.Contains("a:Page.Platforms=\"Desktop\"", await app.ReadAsync("Pages/machine/Page.axaml"), StringComparison.Ordinal);
+        Assert.Contains("public sealed class MachineLoader", await app.ReadAsync("Pages/machine/Page.Client.Loader.cs"), StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/Layout.axaml"], layout.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
         Assert.Contains("<a:Outlet />", await app.ReadAsync("Pages/inbox/Layout.axaml"), StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/NotFound.axaml"], notFound.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));

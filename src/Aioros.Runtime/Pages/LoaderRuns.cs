@@ -30,20 +30,23 @@ internal static class LoaderRuns
     /// <summary>Whether a slot's loader runs: every one by default, otherwise the page's and its layouts' and the given views'.</summary>
     public static bool Runs(PageDefinition page, ImmutableArray<int> only, int index) => only.IsDefault || index < page.FirstView || only.Contains(index);
 
-    public static async ValueTask<SlotResults> LoadAsync(IServiceProvider services, PageDefinition page, PageRequest request, PageLoad load, CancellationToken cancellationToken, ImmutableArray<int> only = default)
+    /// <summary>
+    /// Runs the page's loaders: in process, or through the server for the installed app, which still runs a client loader
+    /// itself. The server answering the installed app (<paramref name="serving"/>) never runs a client loader.
+    /// </summary>
+    public static async ValueTask<SlotResults> LoadAsync(IServiceProvider services, PageDefinition page, PageRequest request, PageLoad load, CancellationToken cancellationToken, ImmutableArray<int> only = default, bool serving = false)
     {
         if (services.GetService(typeof(ILoaderResults)) is ILoaderResults remote)
         {
-            var answered = await remote.LoadAsync(page, request, cancellationToken);
-            return new SlotResults(ImmutableCollectionsMarshal.AsArray(answered.Outcomes) ?? [], answered.Keys.IsDefaultOrEmpty ? null : ImmutableCollectionsMarshal.AsArray(answered.Keys));
+            return await RemoteAsync(remote, services, page, request, load, cancellationToken);
         }
 
         var data = new LoaderOutcome[page.ModelCount];
-        var run = new Run(services, request, load, Count(page, only), cancellationToken);
+        var run = new Run(services, request, load, Count(page, only, serving), cancellationToken);
         var gathered = new Gathered(data.Length);
         for (var index = 0; index < data.Length; index++)
         {
-            if (PageLoader.LoaderAt(page, index) is { } loader && Runs(page, only, index) && !PageLoader.Repeated(page, index))
+            if (PageLoader.LoaderAt(page, index) is { } loader && Runs(page, only, index) && !PageLoader.Repeated(page, index) && !(serving && loader.Local))
             {
                 gathered = gathered.Add(index, index < page.FirstView
                     ? KeepAsync(loader, run, data, index)
@@ -54,15 +57,48 @@ internal static class LoaderRuns
         return new SlotResults(data, await gathered.KeysAsync());
     }
 
-    private static int Count(PageDefinition page, ImmutableArray<int> only)
+    private static int Count(PageDefinition page, ImmutableArray<int> only, bool serving)
     {
         var count = 0;
         for (var index = 0; index < page.ModelCount; index++)
         {
-            count += PageLoader.LoaderAt(page, index) is not null && Runs(page, only, index) && !PageLoader.Repeated(page, index) ? 1 : 0;
+            count += PageLoader.LoaderAt(page, index) is { } loader && Runs(page, only, index) && !PageLoader.Repeated(page, index) && !(serving && loader.Local) ? 1 : 0;
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// The installed app's load: the server answers every loader but a client loader, which runs here, after the server's
+    /// answer and only when that answer does not stop the page; a page whose only loader is a client loader asks nothing.
+    /// </summary>
+    private static async ValueTask<SlotResults> RemoteAsync(ILoaderResults remote, IServiceProvider services, PageDefinition page, PageRequest request, PageLoad load, CancellationToken cancellationToken)
+    {
+        if (page.Loader is not { Local: true } local)
+        {
+            var answered = await remote.LoadAsync(page, request, cancellationToken);
+            return new SlotResults(ImmutableCollectionsMarshal.AsArray(answered.Outcomes) ?? [], answered.Keys.IsDefaultOrEmpty ? null : ImmutableCollectionsMarshal.AsArray(answered.Keys));
+        }
+
+        var served = page.Layouts.Any(static layout => layout.Loader is not null) || page.Views.Any(static view => view.View.Loader is not null)
+            ? await remote.LoadAsync(page, request, cancellationToken)
+            : new LoaderResults([.. new LoaderOutcome[page.ModelCount]], default);
+        var data = served.Outcomes.ToArray();
+        var keys = served.Keys.IsDefaultOrEmpty ? null : served.Keys.ToArray();
+        if (data.Any(static outcome => outcome.Stops))
+        {
+            return new SlotResults(data, keys);
+        }
+
+        var slot = page.Layouts.Length;
+        var own = await KeepAsync(local, new Run(services, request, load, 1, cancellationToken), data, slot);
+        if (!own.IsDefault)
+        {
+            keys ??= [.. Enumerable.Repeat(ImmutableArray<string>.Empty, page.ModelCount)];
+            keys[slot] = own;
+        }
+
+        return new SlotResults(data, keys);
     }
 
     /// <summary>Runs only the given views' loaders, in process or on the server for the installed app.</summary>

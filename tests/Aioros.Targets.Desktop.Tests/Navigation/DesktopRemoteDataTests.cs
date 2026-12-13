@@ -327,6 +327,38 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         Assert.Equal(new Uri("https://api.example.test"), Assert.IsType<RemoteLoaderResults>(remote.GetRequiredService<ILoaderResults>()).Http.BaseAddress);
     }
 
+    [Fact]
+    [Trait("AC", "CLIENT-25")]
+    public async Task AClientLoaderRunsWhereTheAppRunsAsync()
+    {
+        var served = new Counts();
+        await using var server = await ServerAsync(counts: served);
+        var requests = new ConcurrentQueue<string>();
+        await using var services = Client(server, requests);
+        await using var inProcess = Navigation(new ServiceCollection().AddSingleton(new Side("in process")));
+        var (alone, asked, shelled, local) = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts()));
+            await navigator.NavigateAsync("/machine");
+            var first = (DesktopFixture.Texts(window).Take(2).ToList(), requests.ToList());
+            await navigator.NavigateAsync("/machine/shell");
+            var second = DesktopFixture.Texts(window).Take(3).ToList();
+            window.Close();
+            var (own, ownNavigator) = DesktopFixture.Open(services: inProcess, pages: Pages(new Counts()));
+            await ownNavigator.NavigateAsync("/machine");
+            var third = DesktopFixture.Texts(own).Take(2).ToList();
+            own.Close();
+            return (first.Item1, first.Item2, second, third);
+        });
+
+        Assert.Equal(["Shell", "machine 1 on client"], alone);
+        Assert.Empty(asked);
+        Assert.Equal(["Shell", "section 1 on server", "machine 2 on client"], shelled);
+        Assert.Equal(["/_data/machine/shell c1"], requests);
+        Assert.Equal(0, served.Of("machine"));
+        Assert.Equal(["Shell", "machine 1 on in process"], local);
+    }
+
     private static PageDefinition[] Pages(Counts counts)
     {
         static PageDefinition Page(string route, string source, LoaderDefinition? loader) =>
@@ -362,6 +394,23 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
             Page("/moved", "Pages/about/Page.axaml", Codec(static (_, _) => LoaderResult.Redirect("/about"), static (_, _) => null, static _ => string.Empty, static _ => null)),
             Page("/vault", "Pages/about/Page.axaml", Codec(static (_, _) => new LoaderOutcome("secret"), static (_, _) => null, static data => (string)data, static text => text)) with { Access = [new PageAccess(null, null)] },
             Page("/about", "Pages/about/Page.axaml", null),
+            Page("/machine", "Pages/saving/Page.axaml", Machine(counts)) with { Platforms = PagePlatforms.Desktop },
+            new PageDefinition("/machine/shell", "Pages/saving/Page.axaml", Unreachable, [
+                new LayoutDefinition("Pages/Layout.axaml", static _ => null),
+                new LayoutDefinition("Pages/sections/Layout.axaml", Unreachable)
+                {
+                    Loader = Codec(
+                        (services, _) => new LoaderOutcome(new SectionData($"section {counts.Next("section")} on {Origin(services)}")),
+                        static (_, data) => new Section((SectionData)data!),
+                        static data => ((SectionData)data).Path,
+                        static text => new SectionData(text)),
+                },
+            ])
+            {
+                Loader = Machine(counts),
+                DataContract = Contract,
+                Platforms = PagePlatforms.Desktop,
+            },
             Page("/keyed", Keyed, Counted(counts, "page")) with
             {
                 Views =
@@ -442,6 +491,8 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
             Receive = static (model, data) => ((Saving)model).Receive((ItemData)data!),
         };
 
+    private static LoaderDefinition Machine(Counts counts) => Counted(counts, "machine") with { Local = true };
+
     private static PageDefinition NotFound(string contract) =>
         new("/_not-found", "Pages/NotFound.axaml", static _ => null, [
             new LayoutDefinition("Pages/Layout.axaml", static _ => null),
@@ -467,7 +518,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
     private static string Origin(IServiceProvider services) => services.GetService<Side>()?.Name ?? "client";
 
-    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null, bool pushes = false)
+    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null, bool pushes = false, Counts? counts = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -482,7 +533,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
                 liveEnded?.TrySetResult();
             }
         });
-        var pages = Pages(new Counts());
+        var pages = Pages(counts ?? new Counts());
         app.MapPageData(pages, NotFound(NotFoundContract));
         app.MapLiveKeys(pushes ? pages : []);
         app.MapServerFunctions([Keys]);
@@ -511,6 +562,8 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         private readonly ConcurrentDictionary<string, int> _counts = new(StringComparer.Ordinal);
 
         public int Next(string name) => _counts.AddOrUpdate(name, 1, static (_, count) => count + 1);
+
+        public int Of(string name) => _counts.GetValueOrDefault(name);
     }
 
     private sealed class LiveRefusal(HttpMessageHandler inner) : DelegatingHandler(inner)

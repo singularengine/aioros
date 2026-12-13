@@ -74,7 +74,7 @@
 
   <Target Name="AiorosServerSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" Condition="'$(AiorosClientBuild)' == 'true'">
     <ItemGroup>
-      <_AiorosServerSource Include="@(Compile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Compile.Identity)', '^(Server[\\/].*\.cs|.*\.(Server|Loader)\.cs)$'))" />
+      <_AiorosServerSource Include="@(Compile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Compile.Identity)', '^(Server[\\/].*\.cs|.*\.Server\.cs|(?!.*\.Client\.Loader\.cs$).*\.Loader\.cs)$'))" />
       <Compile Remove="@(_AiorosServerSource)" />
       <AdditionalFiles Include="@(_AiorosServerSource)" AiorosServerSource="true" />
       <_AiorosServerSource Remove="@(_AiorosServerSource)" />

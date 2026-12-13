@@ -41,6 +41,18 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
         Assert.All(ServerAssemblies, name => Assert.Contains(name + ".dll", Files(published.InProcess)));
     }
 
+    [Fact]
+    [Trait("AC", "CLIENT-26")]
+    public void AClientInstallerKeepsItsClientLoaders()
+    {
+        Assert.True(published.Outputs.All(output => output.Code == 0), string.Join("\n", published.Outputs.Select(output => output.Output)));
+        var client = Assembly(published.Client);
+
+        Assert.Contains("ClientSplit.Pages.Machine.MachineLoader", client.Types);
+        Assert.Contains(client.Strings, text => text.Contains("CLIENT_LOADER_LOCAL_222", StringComparison.Ordinal));
+        Assert.DoesNotContain("ClientSplit.Pages.HomeLoader", client.Types);
+    }
+
     [Fact(Timeout = 120_000)]
     [Trait("AC", "CLIENT-02")]
     public async Task TheClientBuildLoadsItsDataAndCallsItsFunctionsOnTheServerAsync()

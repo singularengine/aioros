@@ -63,7 +63,7 @@ A page names its view model with `x:DataType`. A source generator builds it, wit
 
 ## Loaders
 
-When a page needs data, add a loader beside it: `Page.Loader.cs` next to `Page.axaml`. A loader is a class whose services come through its constructor. Its route parameters arrive as arguments:
+When a page needs data, add a loader beside it: `Page.Loader.cs` next to `Page.axaml`. It runs on the server; a page only the desktop shows can read the user's machine instead, through `Page.Client.Loader.cs` (see [the desktop](#the-desktop)). A loader is a class whose services come through its constructor. Its route parameters arrive as arguments:
 
 ```csharp
 using Aioros.Pages;
@@ -221,7 +221,7 @@ Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sen
 
 An installed client, built with `aioros build --installer --server=https://your.site`, works against your server and runs on every user's machine, where anyone can read its files. So it ships one settings file, `appsettings.Client.json`, which it reads from its own folder, whatever directory it was started from, over `appsettings.json` and under the environment and the command line. Your other `appsettings*.json` files and the symbols (`.pdb`) stay out of it; the symbols are kept in `.aioros/installer/symbols` to read crash reports. The publish fails with `AIOROS047` if the client's output holds another settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret: a connection string, a key named like `Secret`, `Password`, `ApiKey` or `Token`, or a value in a known secret format. Keep those on the server and reach them through a server function. An installer built without `--server` runs your server in process, so it ships your configuration as before.
 
-The installed client is also compiled without your server code, so the installer holds no query, loader body or backend package to decompile. The build leaves out the server files: every `*.Loader.cs`, every `*.Server.cs` and everything under the project's `Server/` folder, along with each `ProjectReference` or `PackageReference` marked `Aioros="Server"`:
+The installed client is also compiled without your server code, so the installer holds no query, loader body or backend package to decompile. The build leaves out the server files: every `*.Loader.cs` but client loaders, every `*.Server.cs` and everything under the project's `Server/` folder, along with each `ProjectReference` or `PackageReference` marked `Aioros="Server"`:
 
 ```xml
 <ProjectReference Include="../Shop.Data/Shop.Data.csproj" Aioros="Server" />
@@ -238,6 +238,13 @@ Mark the backend project and let it bring its own packages: everything a server-
 The generators still read those files, so the client gets each loader's stub and each function's client with the same contracts as the server's; it reads its data from the server's `/_data` and calls its functions over `/_sf`, and registers their clients itself. Everything else is client code and must compile without them: a loader's data record and a function's interface live beside the model, and `Program.cs` holds only what every host runs. A registration of the server written in client code (`AddServerFunction`, `builder.Server(...)`) is warned about (`AIOROS048`); with `<AiorosClient>true</AiorosClient>` in the project, which says the app ships a client installer, it is an error. A client build refuses to start without its server: in `Development`, set `Aioros:Server`.
 
 The editor tells you where client code crosses that line, in every build and not only when you build the installer. A client file that uses a type or a member declared only in a server file, or a type of an assembly only your server references bring, is warned about at its line (`AIOROS049`): it would not exist in the installed client, so call it through a server function or move the code into a server file. A package your backend uses is server-only only if no client reference brings it too, so the desktop's own local SQLite or EF Core stays client code. A client project that references a server-marked one is warned about too (`AIOROS050`): the installed client would still carry the server's assembly through it. Both are errors with `<AiorosClient>true</AiorosClient>`.
+
+A page that only the desktop shows (`a:Page.Platforms="Desktop"`) often reads the user's own machine: a keychain, local repositories, a local CLI. The server cannot see any of that, so name its loader `Page.Client.Loader.cs` instead of `Page.Loader.cs`. A client loader is client code: it compiles into the installed client and runs in the app's own process in every desktop role, so the installed client never asks `/_data` for it and the server never runs it. It may use whatever the machine offers, but not server code (`AIOROS049`); for what the server holds, it calls a server function. Every other loader stays on the server, so the secure choice is the default. Only a page the web never renders can have one: a client loader beside a page the web also renders, a layout or a view, which web pages can share, is an error (`AIOROS054`), and so is a page with both a client and a server loader (`AIOROS055`), whose data comes from one place.
+
+```
+Pages/repos/Page.axaml              a:Page.Platforms="Desktop"
+Pages/repos/Page.Client.Loader.cs   reads the local repositories, runs on the user's machine
+```
 
 A server function's contract crosses the network, so what it takes and returns must be client code: a type from a server file or a server-only assembly is reported at the method (`AIOROS052`), as is an interface declared in a server file, and an entity your server's `DbContext` maps with a `DbSet<T>`, which would send every column it maps; return a DTO with what the client needs. Mark a shared contracts project `Aioros="Contract"` to require every server function's interface to live there (`AIOROS053`).
 
@@ -269,5 +276,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS051` | A client installer's publish that holds a library only the references marked `Aioros="Server"` bring, or a type compiled from a server file |
 | `AIOROS052` | A server function whose interface is declared in server code, or which takes or returns a server-only type or an entity a server `DbContext` maps. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
 | `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`, once one is |
+| `AIOROS054` | A client loader (`Page.Client.Loader.cs`) beside a page the web also renders, a layout or a view: it runs on the user's machine only |
+| `AIOROS055` | A page with both a client loader and a server loader |
 
 For how all of this works underneath, read the [architecture](architecture.md).

@@ -5,8 +5,13 @@ using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Pages;
 
-internal sealed class PageLoader(INamedTypeSymbol type, ITypeSymbol? data, ITypeSymbol? key = null, int? seconds = null, LoaderCall? call = null)
+internal sealed class PageLoader(INamedTypeSymbol type, ITypeSymbol? data, ITypeSymbol? key = null, int? seconds = null, LoaderCall? call = null, Location? location = null)
 {
+    /// <summary>Where the loader is declared, when it is a client loader (<c>Page.Client.Loader.cs</c>), which runs where the app runs.</summary>
+    public Location? Client { get; } = location;
+
+    public bool Local => Client is not null;
+
     /// <summary>The loader's typed <c>Load</c> or <c>LoadAsync</c> and its binding, when it implements no loader interface.</summary>
     public LoaderCall? Call { get; } = call;
 
@@ -40,23 +45,65 @@ internal static class PageLoaders
         foreach (var (type, declared, key, location, methods) in Candidates(compilation, contract))
         {
             var path = relative(location!.SourceTree!.FilePath);
-            var file = path.EndsWith(Suffix, StringComparison.Ordinal) ? path.Substring(0, path.Length - Suffix.Length) + ".axaml" : null;
-            var problem = file is null || !files.Contains(file)
-                ? $"its file '{path}' is not named after a page, layout or view beside it ('Page.Loader.cs' next to 'Page.axaml', 'Layout.Loader.cs' next to 'Layout.axaml', 'Recent.Loader.cs' next to a view 'Recent.axaml' with an x:DataType)"
-                : found.TryGetValue(file, out var first) ? $"'{file}' already has the loader '{first.Type.ToDisplayString()}'" : null;
-            if (problem is not null)
+            var (file, client) = Target(path);
+            var first = file is not null && found.TryGetValue(file, out var known) ? known : null;
+            if (Problem(path, file, client, first, files) is { } problem)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.MisplacedLoader, location, type.ToDisplayString(), problem));
+                continue;
             }
-            else if (Called(output, type, methods, file!, location) is var (bound, call) && bound)
+
+            if (first is not null)
             {
-                var data = call?.Data ?? declared;
-                found[file!] = new PageLoader(type, data, key, Lifetime(output, compilation, type, location, call), call);
-                CheckData(output, shapes, type, data, location);
+                ReportBoth(output, file!, client ? (type, first.Type) : (first.Type, type), client ? first.Type.Locations.FirstOrDefault(place => place.IsInSource) : location);
+            }
+
+            if ((first is null || client) && Called(output, type, methods, file!, location) is (true, var call))
+            {
+                CheckData(output, shapes, type, call?.Data ?? declared, location);
+                found[file!] = new PageLoader(type, call?.Data ?? declared, key, Lifetime(output, compilation, type, location, call), call, client ? location : null);
             }
         }
 
         return found;
+    }
+
+    private static string? Problem(string path, string? file, bool client, PageLoader? first, ICollection<string> files) =>
+        file is null || !files.Contains(file)
+            ? $"its file '{path}' is not named after a page, layout or view beside it ('Page.Loader.cs' next to 'Page.axaml', 'Layout.Loader.cs' next to 'Layout.axaml', 'Recent.Loader.cs' next to a view 'Recent.axaml' with an x:DataType)"
+            : first is not null && first.Local == client ? $"'{file}' already has the loader '{first.Type.ToDisplayString()}'" : null;
+
+    /// <summary>Reports <c>AIOROS055</c> at the server loader of a file that has a client loader too, which stays its loader.</summary>
+    private static void ReportBoth(GeneratorOutput output, string file, (INamedTypeSymbol Client, INamedTypeSymbol Server) loaders, Location? at) =>
+        output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientAndServerLoader, at, file, loaders.Client.ToDisplayString(), loaders.Server.ToDisplayString()));
+
+    /// <summary>The file a loader's file sits beside (<c>Page.axaml</c> for <c>Page.Loader.cs</c> and <c>Page.Client.Loader.cs</c>), and whether it is a client loader.</summary>
+    private static (string? File, bool Client) Target(string path)
+    {
+        var client = path.EndsWith(ClientBuild.ServerFiles.ClientLoader, StringComparison.Ordinal);
+        var suffix = client ? ClientBuild.ServerFiles.ClientLoader : Suffix;
+        return (path.EndsWith(suffix, StringComparison.Ordinal) ? path.Substring(0, path.Length - suffix.Length) + ".axaml" : null, client);
+    }
+
+    /// <summary>
+    /// Reports <c>AIOROS054</c> at each client loader that does not sit beside a page the web never renders: a page served
+    /// on the web, a layout or a view, which pages served on the web can share, would run it on the server.
+    /// </summary>
+    public static void CheckClientLoaders(GeneratorOutput output, IReadOnlyDictionary<string, PageLoader> loaders, Func<string, string?> platforms, IEnumerable<string> layouts)
+    {
+        var shared = new HashSet<string>(layouts, StringComparer.Ordinal);
+        foreach (var pair in loaders.Where(pair => pair.Value.Local).OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var (file, loader) = (pair.Key, pair.Value);
+            var problem = platforms(file) is { } declared
+                ? declared.Length > 0 && !declared.Contains("PagePlatforms.Web") ? null : $"'{file}' is also rendered on the web"
+                : shared.Contains(file) ? $"'{file}' is a layout, which pages served on the web can share" : $"'{file}' is a view, which pages served on the web can show";
+            if (problem is not null)
+            {
+                var name = file.Substring(file.LastIndexOf('/') + 1);
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientLoaderOnTheWeb, loader.Client, loader.Type.ToDisplayString(), problem, name.Substring(0, name.Length - ".axaml".Length) + Suffix));
+            }
+        }
     }
 
     /// <summary>Binds a loader found by convention, reporting <c>AIOROS025</c> when it cannot be called; an interface loader needs no binding.</summary>

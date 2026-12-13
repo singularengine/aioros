@@ -33,4 +33,11 @@ public sealed record LoaderDefinition(
     /// loader does not declare it or reads the user, and then its page is never kept in the page cache.
     /// </summary>
     public TimeSpan? Lifetime { get; init; }
+
+    /// <summary>
+    /// Whether this is a client loader (<c>Page.Client.Loader.cs</c>, beside a page the web never renders): it runs in the
+    /// app's own process in every role, the installed client included, which never asks the server's <c>/_data</c> for it,
+    /// and the server's <c>/_data</c> never runs it.
+    /// </summary>
+    public bool Local { get; init; }
 }

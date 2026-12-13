@@ -13,7 +13,8 @@ public static class Scaffolder
     public static readonly ImmutableArray<string> Kinds = ["page", "layout", "not-found", "error"];
 
     /// <summary>The files to write, relative to the app's folder, or none when the route leaves <c>Pages</c>.</summary>
-    public static ImmutableArray<(string Source, string Text)>? Plan(McpApp app, string kind, string route, string? model, bool loader)
+    /// <remarks>A <paramref name="desktop"/> page leaves out the web, and its loader is a client loader, <c>Page.Client.Loader.cs</c>, which runs on the user's machine.</remarks>
+    public static ImmutableArray<(string Source, string Text)>? Plan(McpApp app, string kind, string route, string? model, bool loader, bool desktop = false)
     {
         ArgumentNullException.ThrowIfNull(app);
         if (Folder(route) is not { } folder)
@@ -29,8 +30,8 @@ public static class Scaffolder
         return kind switch
         {
             "page" => [
-                (folder + FileRoutes.PageFile, Page(app, name, model)),
-                .. loader ? [(folder + "Page.Loader.cs", Loader(app, name, parameters, model is not null))] : Array.Empty<(string, string)>(),
+                (folder + FileRoutes.PageFile, Page(app, name, model, desktop ? " a:Page.Platforms=\"Desktop\"" : string.Empty)),
+                .. loader ? [(folder + (desktop ? "Page.Client.Loader.cs" : "Page.Loader.cs"), Loader(app, name, parameters, model is not null))] : Array.Empty<(string, string)>(),
                 .. model is not null ? [("Models/" + model + ".cs", Model(app, name, model, loader, parameters))] : Array.Empty<(string, string)>(),
             ],
             "layout" => [(folder + FileRoutes.LayoutFile, Layout(name))],
@@ -63,9 +64,9 @@ public static class Scaffolder
         return segment is null ? "Home" : string.Concat(segment.Split('-', '_', '.').Where(static part => part.Length > 0).Select(static part => char.ToUpperInvariant(part[0]) + part[1..]));
     }
 
-    private static string Page(McpApp app, string name, string? model) => model is null
+    private static string Page(McpApp app, string name, string? model, string platforms) => model is null
         ? $"""
-            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+            <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"{(platforms.Length > 0 ? " xmlns:a=\"https://aioros.dev\"" + platforms : string.Empty)}>
               <StackPanel Spacing="16">
                 <TextBlock Classes="h1" Text="{name}" />
               </StackPanel>
@@ -74,7 +75,7 @@ public static class Scaffolder
             """
         : $"""
             <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                         xmlns:m="using:{app.Namespace}.Models" x:DataType="m:{model}">
+                         xmlns:m="using:{app.Namespace}.Models" x:DataType="m:{model}"{(platforms.Length > 0 ? " xmlns:a=\"https://aioros.dev\"" + platforms : string.Empty)}>
               <StackPanel Spacing="16">
                 <TextBlock Classes="h1" Text="{name}" />
               </StackPanel>

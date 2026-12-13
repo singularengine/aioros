@@ -1,0 +1,187 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Aioros.Generators.ClientBuild;
+using Aioros.Generators.Tests.Pages;
+using Aioros.Pages;
+using Microsoft.CodeAnalysis;
+
+namespace Aioros.Generators.Tests.ClientBuild;
+
+public sealed class ClientLoaderTests
+{
+    private const string Models = """
+        namespace App.Models
+        {
+            public sealed record MachineData(string Host);
+            public sealed class MachineModel(MachineData data) { public MachineData Data { get; } = data; }
+        }
+
+        namespace App.Views
+        {
+            public partial class Card { }
+        }
+        """;
+
+    private const string ClientLoader = """
+        using Aioros.Pages;
+        using App.Models;
+        namespace App.Pages;
+        public sealed class MachineLoader
+        {
+            public LoaderResult<MachineData> Load() => LoaderResult.With(new MachineData("CLIENT_LOADER_HOST"), "Machine");
+        }
+        """;
+
+    private const string ServerLoader = """
+        using Aioros.Pages;
+        using App.Models;
+        namespace App.Pages;
+        public sealed class ServerLoader
+        {
+            public LoaderResult<MachineData> Load() => LoaderResult.With(new MachineData("server"), "Machine");
+        }
+        """;
+
+    private const string Desktop = " a:Page.Platforms=\"Desktop\"";
+
+    private const string Remedy = "it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).";
+
+    [Fact]
+    [Trait("AC", "CLIENT-21")]
+    public async Task AClientLoaderIsClientCodeInEveryBuildAsync()
+    {
+        static GeneratorHarness App() => new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Pages/Page.Client.Loader.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", Desktop);
+        var client = App().Property("AiorosClientBuild", "true").Run();
+        var server = App().Run();
+
+        foreach (var result in new[] { client, server })
+        {
+            var loader = Assert.Single(result.Pages(out _)).Loader!;
+            var data = (await loader.LoadAsync(new Services(), PageRequest.For("/"), TestContext.Current.CancellationToken)).Data;
+            var model = loader.CreateModel(new Services(), data);
+
+            Assert.Empty(result.Diagnostics);
+            Assert.True(loader.Local);
+            Assert.Equal("CLIENT_LOADER_HOST", data!.GetType().GetProperty("Host")!.GetValue(data));
+            Assert.Same(data, model!.GetType().GetProperty("Data")!.GetValue(model));
+        }
+
+        var generated = string.Join("\n", client.Sources);
+        Assert.Contains("global::App.Pages.MachineLoader", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("This loader runs on the server", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-22")]
+    public void AClientLoaderSitsOnlyBesideAPageTheWebNeverRenders()
+    {
+        static GeneratorResult Page(string platforms) => new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Pages/Page.Client.Loader.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", platforms)
+            .Run();
+        var layout = new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Pages/Layout.Client.Loader.cs")
+            .Xaml("Pages/Layout.axaml", "<a:Outlet />", "MachineModel")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", extra: Desktop)
+            .Run();
+        var view = new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Views/Card.Client.Loader.cs")
+            .Xaml("Views/Card.axaml", "<TextBlock />", "MachineModel", " x:Class=\"App.Views.Card\"")
+            .Xaml("Pages/Page.axaml", "<v:Card />", extra: Desktop + " xmlns:v=\"using:App.Views\"")
+            .Run();
+
+        var everywhere = Page(string.Empty);
+        var web = Page(" a:Page.Platforms=\"Web, Desktop\"");
+
+        Assert.All(new[] { everywhere, web }, result =>
+        {
+            var refused = Assert.Single(result.Diagnostics);
+            Assert.Equal(("AIOROS054", DiagnosticSeverity.Error, "/app/Pages/Page.Client.Loader.cs"), (refused.Id, refused.Severity, refused.Location.SourceTree!.FilePath));
+            Assert.Equal(
+                "'App.Pages.MachineLoader' is a client loader, but 'Pages/Page.axaml' is also rendered on the web, and a client loader runs on the user's machine only; mark the page a:Page.Platforms=\"Desktop\", or rename the file Page.Loader.cs to load its data on the server",
+                refused.GetMessage(CultureInfo.InvariantCulture));
+        });
+        Assert.Contains("'Pages/Layout.axaml' is a layout, which pages served on the web can share", Assert.Single(layout.Diagnostics, diagnostic => diagnostic.Id == "AIOROS054").GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("'Views/Card.axaml' is a view, which pages served on the web can show", Assert.Single(view.Diagnostics, diagnostic => diagnostic.Id == "AIOROS054").GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Empty(Page(Desktop).Diagnostics);
+        Assert.Empty(Page(" a:Page.Platforms=\"Desktop, Mobile\"").Diagnostics);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-23")]
+    public async Task APageLoadsItsDataInOnePlaceAsync()
+    {
+        var both = new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Pages/Page.Client.Loader.cs")
+            .Source(ServerLoader, "Pages/Page.Loader.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", Desktop)
+            .Run();
+        var client = new GeneratorHarness()
+            .Source(Models)
+            .Source(ClientLoader, "Pages/Page.Client.Loader.cs")
+            .ServerSource("Pages/Page.Loader.cs", ServerLoader)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", Desktop)
+            .Run();
+
+        var refused = Assert.Single(both.Diagnostics);
+        Assert.Equal(("AIOROS055", DiagnosticSeverity.Error, "/app/Pages/Page.Loader.cs"), (refused.Id, refused.Severity, refused.Location.SourceTree!.FilePath));
+        Assert.Equal(
+            "'Pages/Page.axaml' has the client loader 'App.Pages.MachineLoader' and the server loader 'App.Pages.ServerLoader'; a page the web never renders loads its data once, so keep Page.Client.Loader.cs and call a server function for what the server holds, or keep Page.Loader.cs alone",
+            refused.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Empty(client.Diagnostics);
+        var loader = Assert.Single(client.Pages(out _)).Loader!;
+        var data = (await loader.LoadAsync(new Services(), PageRequest.For("/"), TestContext.Current.CancellationToken)).Data;
+        Assert.True(loader.Local);
+        Assert.Equal("CLIENT_LOADER_HOST", data!.GetType().GetProperty("Host")!.GetValue(data));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-24")]
+    public async Task AClientLoaderNeverUsesServerOnlyCodeAsync()
+    {
+        const string Vault = "namespace App.Server; public sealed class Vault { public static string Secret() => \"s\"; }";
+        const string Backend = "namespace Backend; public sealed class Stock { public static int Count() => 1; }";
+        const string Leaky = """
+            using Aioros.Pages;
+            using App.Models;
+            namespace App.Pages;
+            public sealed class MachineLoader
+            {
+                public LoaderResult<MachineData> Load() => LoaderResult.With(new MachineData(App.Server.Vault.Secret()), "Machine");
+                public int Stock() => Backend.Stock.Count();
+            }
+            """;
+        static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool client = false)
+        {
+            var harness = new GeneratorHarness()
+                .Library("Backend", Backend)
+                .Boundary("reference|Backend||Server", "edge||Backend/1.0.0")
+                .Source(Models)
+                .Source(Vault, "Server/Vault.cs")
+                .Source(Leaky, path);
+            return (client ? harness.Property("AiorosClient", "true") : harness).AnalyzeAsync(new BoundaryAnalyzer());
+        }
+
+        var warned = await AnalyzeAsync("Pages/Page.Client.Loader.cs");
+        var refused = await AnalyzeAsync("Pages/Page.Client.Loader.cs", client: true);
+        var allowed = await AnalyzeAsync("Pages/Page.Loader.cs");
+
+        Assert.Equal(
+            [
+                (6, $"'MachineLoader' uses 'Vault', which is server-only (declared in Server/Vault.cs, a server file); {Remedy}"),
+                (7, $"'MachineLoader' uses 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {Remedy}"),
+            ],
+            warned.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
+        Assert.All(warned, diagnostic => Assert.Equal(("AIOROS049", DiagnosticSeverity.Warning), (diagnostic.Id, diagnostic.Severity)));
+        Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Equal(warned.Length, refused.Length);
+        Assert.Empty(allowed);
+    }
+}

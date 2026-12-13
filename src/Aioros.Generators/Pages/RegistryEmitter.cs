@@ -320,7 +320,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         }
 
         var index = _loaders.Count;
-        if (ClientBuild)
+        if (ClientBuild && !loader.Local)
         {
             return Stubbed(source, index, model, loader);
         }
@@ -413,7 +413,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             members.Add($"Write = {DataCodecs.Class}.Write{codec.Id}, Read = {DataCodecs.Class}.Read{codec.Id}");
         }
 
-        members.AddRange(new[] { Lifetime(loader, string.Empty) }.Where(static lifetime => lifetime.Length > 0));
+        members.AddRange(new[] { Declared(loader, string.Empty) }.Where(static declared => declared.Length > 0));
         if (members.Count > 0)
         {
             expression += " { " + string.Join(", ", members) + " }";
@@ -425,7 +425,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
     private string Dataless(int index, INamedTypeSymbol? model, PageLoader loader, string instance)
     {
-        _factories.Append(loader.Call is not null || ClientBuild ? string.Empty : $$"""
+        _factories.Append(loader.Call is not null || (ClientBuild && !loader.Local) ? string.Empty : $$"""
 
                 private static global::System.Threading.Tasks.ValueTask<global::Aioros.Pages.LoaderOutcome> Load{{index}}({{Provider}} services, global::Aioros.Pages.PageRequest request, global::System.Threading.CancellationToken cancellationToken) =>
                     ({{instance}}).LoadAsync(request, cancellationToken);
@@ -436,7 +436,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
                 private static object? Create{{index}}({{Provider}} services, object? data) => {{(model is null ? "null" : $"services.GetService(typeof({Name(model)})) ?? {Creation(model, static _ => null)}")}};
 
             """);
-        return $"new global::Aioros.Pages.LoaderDefinition(Load{index}, Create{index}) {{ Write = static (writer, _) => writer.WriteNullValue(), Read = static _ => null{Lifetime(loader, ", ")} }}";
+        return $"new global::Aioros.Pages.LoaderDefinition(Load{index}, Create{index}) {{ Write = static (writer, _) => writer.WriteNullValue(), Read = static _ => null{Declared(loader, ", ")} }}";
     }
 
     /// <summary>
@@ -459,8 +459,10 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         return $"\n    private static {(call.Awaited ? "async " : string.Empty)}global::System.Threading.Tasks.ValueTask<global::Aioros.Pages.LoaderOutcome> Load{index}({Provider} services, global::Aioros.Pages.PageRequest request, global::System.Threading.CancellationToken cancellationToken)\n    {{\n{body}        return {result};\n    }}\n";
     }
 
-    private static string Lifetime(PageLoader loader, string separator) =>
-        loader.Seconds is { } seconds ? separator + "Lifetime = global::System.TimeSpan.FromSeconds(" + seconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" : string.Empty;
+    /// <summary>The members the loader declares: the lifetime its <c>[Cached]</c> gives, and <c>Local</c> for a client loader.</summary>
+    private static string Declared(PageLoader loader, string separator) =>
+        (loader.Seconds is { } seconds ? separator + "Lifetime = global::System.TimeSpan.FromSeconds(" + seconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" : string.Empty)
+        + (loader.Local ? (loader.Seconds is null ? separator : ", ") + "Local = true" : string.Empty);
 
     private static string Creation(INamedTypeSymbol type, Func<IParameterSymbol, string?> argument) =>
         PageLoaders.Constructor(type) is { } constructor

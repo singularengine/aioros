@@ -468,6 +468,20 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Roslyn's `IDynamicInvocationOperation`, `IDynamicMemberReferenceOperation`, `IDynamicObjectCreationOperation` and `IDynamicIndexerAccessOperation`, which carry no target symbol.*
 
+### GENERATOR-433: Commands of a referenced project without Avalonia are judged by their code
+
+- **Given** a referenced project whose assembly references no Avalonia (a view-model library with no UI dependency), its sources reaching the generator, whose view model has method commands that invoke a delegate property (`ShowDialog?.Invoke()`), send through `WeakReferenceMessenger.Default.Send`, call a ReactiveUI `Interaction<TInput, TOutput>`'s `Handle`, and call the project's `IDialogs.Confirm()` interface member, which the app implements by creating an Avalonia object; and commands that only set the model's own property (`Page++`) and that call the project's own service, whose method only computes (`Page = _pager.Next(Page)`)
+- **When** the page registry is generated
+- **Then** only the last two commands are listed (`Next()`, `Turn()`): a referenced project's code is read from its sources whether or not its assembly references Avalonia, so its delegate invokes, hand-offs (GENERATOR-430, GENERATOR-431) and interface calls are judged as they are in a project that references Avalonia, instead of the whole assembly being judged free because Avalonia is not among its references, though the delegate a view registers, the recipient of a message or the interface's implementation in the app may open an Avalonia dialog.
+
+*Precedent: Android Lint's `checkDependencies`, which analyzes an app's library modules from their sources while a library it receives as an AAR or a JAR is seen only compiled; Roslyn's workspace, which binds a project reference from the project's own compilation and a package as metadata.*
+
+### GENERATOR-434: A referenced assembly without Avalonia whose code cannot be read
+
+- **Given** an app that references two assemblies without Avalonia, each with a view model whose commands invoke a delegate property (`ShowDialog?.Invoke()`) and only set the model's own property (`Page++`): a project whose sources reach the generator but whose declarations do not bind in the generator's compilation of it (a type the generator cannot find), and an assembly whose sources do not reach the generator (a package, an assembly referenced by its path, or a build that leaves the sources out)
+- **When** the page registry is generated
+- **Then** none of the project's commands is listed, since its code is not read as its compiler read it, while both of the other assembly's commands are listed: an assembly without Avalonia whose sources the build does not pass is judged as a whole, as a package is, and the generator does not read compiled code, so a delegate invoke or a hand-off inside it is not seen.
+
 ## Aioros navigation registration
 
 ### GENERATOR-35: Registered interfaces navigate through the navigator

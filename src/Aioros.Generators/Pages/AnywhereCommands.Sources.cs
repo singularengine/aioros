@@ -19,9 +19,9 @@ internal sealed partial class AnywhereCommands
             ? declared
             : type;
 
-    /// <summary>The compilation of the referenced project whose assembly this is, when it references Avalonia (one that does not is judged as a whole).</summary>
+    /// <summary>The compilation of the referenced project whose assembly this is, whether or not it references Avalonia.</summary>
     private Compilation? Project(IAssemblySymbol? assembly) =>
-        assembly is null || assembly is ISourceAssemblySymbol || IsAvaloniaAssembly(assembly) || !ReferencesAvalonia(assembly)
+        assembly is null || assembly is ISourceAssemblySymbol || IsAvaloniaAssembly(assembly)
             ? null
             : _projects.Compilation(assembly.Name, cancellationToken);
 

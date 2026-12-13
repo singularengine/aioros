@@ -65,6 +65,9 @@ internal sealed class ReferencedProjects : IEquatable<ReferencedProjects>
         return ImmutableInterlocked.GetOrAdd(ref _compilations, assembly, built);
     }
 
+    /// <summary>Whether a referenced project builds the assembly of this name, so its code is read from the project's sources and never judged by the assembly.</summary>
+    public bool Builds(string assembly) => _projects.Any(project => project.Assembly == assembly);
+
     /// <summary>The compilations of the referenced projects that reference the assembly of this name: the code that may implement or override its members.</summary>
     public IEnumerable<Compilation> Referencing(string assembly, CancellationToken cancellationToken) =>
         _projects.Where(project => project.Names.Contains(assembly, StringComparer.OrdinalIgnoreCase))

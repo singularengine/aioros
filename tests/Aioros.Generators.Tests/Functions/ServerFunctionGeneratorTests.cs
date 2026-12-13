@@ -249,7 +249,7 @@ public sealed class ServerFunctionGeneratorTests
         var store = Group(assembly, "Shop.StoreFunctions").Routes.ToDictionary(route => route.Name, route => route.Access);
         var open = Group(assembly, "Shop.PublicStoreFunctions").Routes.ToDictionary(route => route.Name, route => route.Access);
 
-        Assert.Equal(["AIOROS045"], result.Diagnostics.Select(diagnostic => diagnostic.Id));
+        Assert.Equal(["AIOROS046"], result.Diagnostics.Select(diagnostic => diagnostic.Id));
         Assert.Empty(store["browse"]);
         Assert.Equal([new ServerFunctionAccess("admins", "owner")], store["buy"]);
         Assert.Equal([new ServerFunctionAccess(null, null)], store["refund"]);
@@ -296,7 +296,7 @@ public sealed class ServerFunctionGeneratorTests
             """);
 
         var warnings = opened.Diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).ToList();
-        Assert.Equal(["AIOROS045", "AIOROS045"], warnings.Select(diagnostic => diagnostic.Id));
+        Assert.Equal(["AIOROS046", "AIOROS046"], warnings.Select(diagnostic => diagnostic.Id));
         Assert.All(warnings, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, diagnostic.Severity));
         Assert.Equal(
             "'Shop.Store.BrowseAsync' is a public HTTP endpoint (/_sf/store/browse) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it",
@@ -306,7 +306,7 @@ public sealed class ServerFunctionGeneratorTests
         Assert.Equal(2, Group(opened.Load(), "Shop.StoreFunctions").Routes.Length);
         Assert.All(guarded, result => Assert.Empty(result.Diagnostics));
         var unregistered = Assert.Single(legacy.Diagnostics);
-        Assert.Equal(("AIOROS045", "RunAsync"), (unregistered.Id, unregistered.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(unregistered.Location.SourceSpan)));
+        Assert.Equal(("AIOROS046", "RunAsync"), (unregistered.Id, unregistered.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(unregistered.Location.SourceSpan)));
         Assert.StartsWith("'Shop.ILegacy.RunAsync' is a public HTTP endpoint (/_sf/legacy/run)", unregistered.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
@@ -329,11 +329,11 @@ public sealed class ServerFunctionGeneratorTests
             }
             """;
         var fix = new Aioros.CodeFixes.Access.AuthorizeFix();
-        var warning = Build(open).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS045");
+        var warning = Build(open).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS046");
         var withUsing = "using Microsoft.AspNetCore.Authorization;\n" + open;
 
         var fixedSource = await CodeFixRunner.ApplyAsync(fix, warning);
-        var fixedWithUsing = await CodeFixRunner.ApplyAsync(fix, Build(withUsing).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS045"));
+        var fixedWithUsing = await CodeFixRunner.ApplyAsync(fix, Build(withUsing).Diagnostics.First(diagnostic => diagnostic.Id == "AIOROS046"));
 
         Assert.Equal(Aioros.CodeFixes.Access.AuthorizeFix.Id, Assert.Single(fix.FixableDiagnosticIds));
         Assert.Contains("using Microsoft.AspNetCore.Authorization;", fixedSource, StringComparison.Ordinal);

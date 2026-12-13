@@ -10,12 +10,12 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Aioros.CodeFixes.Access;
 
-/// <summary>Fixes <c>AIOROS045</c>: adds <c>[Authorize]</c> to the server function's implementation, so every one of its functions requires a signed-in user.</summary>
+/// <summary>Fixes <c>AIOROS046</c>: adds <c>[Authorize]</c> to the server function's implementation, so every one of its functions requires a signed-in user.</summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(AuthorizeFix))]
 [Shared]
 public sealed class AuthorizeFix : CodeFixProvider
 {
-    public const string Id = "AIOROS045";
+    public const string Id = "AIOROS046";
 
     private const string Namespace = "Microsoft.AspNetCore.Authorization";
 

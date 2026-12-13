@@ -37,7 +37,7 @@ public static class AgentsFile
         - State that should be shareable lives in the URL.
         - Validation is `INotifyDataErrorInfo`; a command navigates through an `INavigator` taken in the constructor.
         - Every server function is a public HTTP endpoint (`/_sf/...`): give each implementation `[Authorize]`, or
-          `[AllowAnonymous]` only when anyone may call it, signed in or not (warning `AIOROS045` otherwise). A page loader
+          `[AllowAnonymous]` only when anyone may call it, signed in or not (warning `AIOROS046` otherwise). A page loader
           without `[Authorize]` serves its data to anyone too.
         - Before inventing a pattern, ask `search_docs`.
         - Read every `AIOROS` diagnostic's message: it says what to change.

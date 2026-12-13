@@ -1,6 +1,6 @@
 # Server functions
 
-Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS045`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
+Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS046`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
 31 criteria. Each has an identifier and exactly one test.
 
@@ -122,7 +122,7 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Given** a registered interface whose implementation's methods have neither `[Authorize]` nor `[AllowAnonymous]` on the interface, the method, the implementation's class or its method; the same with `[Authorize]` or `[AllowAnonymous]` at each of those four places; and a deprecated `[ServerFunctions]` interface without an attribute that no call registers
 - **When** the project is built
 - **Then**
-  - Each unguarded method gets warning `AIOROS045` at its implementing method (at the interface's method when no implementation is known): `'{implementation}.{method}' is a public HTTP endpoint (/_sf/{group}/{route}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it`.
+  - Each unguarded method gets warning `AIOROS046` at its implementing method (at the interface's method when no implementation is known): `'{implementation}.{method}' is a public HTTP endpoint (/_sf/{group}/{route}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it`.
   - An attribute at any of the four places reports nothing, and the warning does not stop the generated client, group and routes.
   - (A warning until the beta, then an error.)
 
@@ -130,7 +130,7 @@ Service interfaces whose implementation always runs on the server: called in pro
 
 ### FUNCTIONS-30: The fix adds Authorize to the implementation
 
-- **Given** the warning `AIOROS045` on a method of an implementation without attributes, in a file without `using Microsoft.AspNetCore.Authorization`
+- **Given** the warning `AIOROS046` on a method of an implementation without attributes, in a file without `using Microsoft.AspNetCore.Authorization`
 - **When** its code fix is applied
 - **Then** the implementation's class gets `[Authorize]` and the file the `using`, so every one of its methods is guarded and the warning is gone; a file with the `using` keeps one.
 

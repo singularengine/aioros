@@ -183,7 +183,7 @@ public sealed class IssueFunctions(Store store) : IIssueFunctions
 }
 ```
 
-A function with neither is open to anyone and the build warns about it (`AIOROS045`, whose code fix adds `[Authorize]`); it will be an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, as it guards an ASP.NET Core endpoint without one, and never one with `[AllowAnonymous]`; the build cannot see it, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions.
+A function with neither is open to anyone and the build warns about it (`AIOROS046`, whose code fix adds `[Authorize]`); it will be an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, as it guards an ASP.NET Core endpoint without one, and never one with `[AllowAnonymous]`; the build cannot see it, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions.
 
 ## Live pages
 
@@ -211,6 +211,6 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |
-| `AIOROS045` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP without signing in. A warning until the beta, then an error |
+| `AIOROS046` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP without signing in. A warning until the beta, then an error |
 
 For how all of this works underneath, read the [architecture](architecture.md).

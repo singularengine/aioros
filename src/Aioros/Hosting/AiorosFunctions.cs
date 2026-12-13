@@ -15,7 +15,7 @@ public static class AiorosFunctionRegistration
     /// with <c>Aioros:Server</c> calls that server through the generated client. Every route is a public HTTP
     /// endpoint: who may call each function is <c>[Authorize]</c> on <typeparamref name="TImplementation"/> or its
     /// methods, checked on every call, or <c>[AllowAnonymous]</c> when anyone may; a function with neither is open to
-    /// anyone and the build warns with <c>AIOROS045</c>.
+    /// anyone and the build warns with <c>AIOROS046</c>.
     /// </summary>
     /// <param name="builder">The app's builder.</param>
     /// <param name="group">

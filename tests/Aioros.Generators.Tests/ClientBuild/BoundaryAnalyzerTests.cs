@@ -1,0 +1,289 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Aioros.Generators.ClientBuild;
+using Aioros.Generators.Tests.Functions;
+using Aioros.Generators.Tests.Pages;
+using Microsoft.CodeAnalysis;
+
+namespace Aioros.Generators.Tests.ClientBuild;
+
+public sealed class BoundaryAnalyzerTests
+{
+    private const string Remedy = "it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).";
+
+    private const string ContractRemedy = "everything a server function takes or returns reaches the installed client, so use a contract type: a DTO in client code or in a project marked Aioros=\"Contract\"";
+
+    private const string ServerOrders = """
+        namespace App.Server;
+        public sealed class Orders { public static int Count() => 0; }
+        """;
+
+    private const string Catalog = """
+        namespace App.Models;
+        public sealed partial class Catalog { public string Name => "catalog"; }
+        """;
+
+    private const string CatalogServer = """
+        namespace App.Models;
+        public sealed partial class Catalog { public static int Load() => 1; }
+        """;
+
+    private const string OrdersModel = """
+        namespace App.Models;
+        public sealed class OrdersModel
+        {
+            private readonly App.Server.Orders? _orders;
+            public int Count => App.Server.Orders.Count() + Catalog.Load();
+            public Catalog Catalog { get; } = new();
+        }
+        """;
+
+    private const string EntityFramework = """
+        namespace Microsoft.EntityFrameworkCore
+        {
+            public class DbContext { }
+            public class DbSet<T> { }
+        }
+        """;
+
+    private const string Backend = """
+        namespace Backend;
+        public sealed class AppDbContext : Microsoft.EntityFrameworkCore.DbContext { }
+        public sealed class Stock { public int Count { get; set; } }
+        """;
+
+    private const string Sqlite = "namespace Microsoft.Data.Sqlite; public sealed class SqliteConnection { }";
+
+    private static readonly string[] ServerPaths = ["Server/OrdersModel.cs", "Models/OrdersModel.Server.cs", "Pages/Page.Loader.cs"];
+
+    private static readonly string[] Leaky = ["reference|Backend||Server", "reference|Helpers||", "edge||Backend/1.0.0", "edge||Helpers/1.0.0", "edge|Helpers/1.0.0|Backend/1.0.0"];
+
+    private static readonly string[] References =
+    [
+        "reference|Backend||Server",
+        "reference|Microsoft.EntityFrameworkCore|Microsoft.EntityFrameworkCore|",
+        "reference|Microsoft.Data.Sqlite|Microsoft.Data.Sqlite.Core|",
+        "edge||Backend/1.0.0",
+        "edge||Microsoft.Data.Sqlite/11.0.0",
+        "edge|Backend/1.0.0|Microsoft.EntityFrameworkCore/11.0.0",
+        "edge|Backend/1.0.0|Microsoft.Data.Sqlite/11.0.0",
+        "edge|Microsoft.Data.Sqlite/11.0.0|Microsoft.Data.Sqlite.Core/11.0.0",
+    ];
+
+    [Fact]
+    [Trait("AC", "CLIENT-11")]
+    public async Task ClientCodeThatUsesAServerFilesCodeIsReportedAsync()
+    {
+        static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool client = false)
+        {
+            var harness = new GeneratorHarness().Source(ServerOrders, "Server/Orders.cs").Source(Catalog, "Models/Catalog.cs").Source(CatalogServer, "Models/Catalog.Server.cs").Source(OrdersModel, path);
+            return (client ? harness.Property("AiorosClient", "true") : harness).AnalyzeAsync(new BoundaryAnalyzer());
+        }
+
+        var warned = await AnalyzeAsync("Models/OrdersModel.cs");
+        var refused = await AnalyzeAsync("Models/OrdersModel.cs", client: true);
+        var allowed = await Task.WhenAll(ServerPaths.Select(path => AnalyzeAsync(path)));
+
+        Assert.Equal(
+            [
+                (4, $"'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); {Remedy}"),
+                (5, $"'OrdersModel' uses 'Catalog.Load', which is server-only (declared in Models/Catalog.Server.cs, a server file); {Remedy}"),
+                (5, $"'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); {Remedy}"),
+            ],
+            warned.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
+        Assert.All(warned, diagnostic => Assert.Equal(("AIOROS049", DiagnosticSeverity.Warning, "/app/Models/OrdersModel.cs"), (diagnostic.Id, diagnostic.Severity, diagnostic.Location.GetLineSpan().Path)));
+        Assert.Equal(3, refused.Length);
+        Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.All(allowed, diagnostics => Assert.Empty(diagnostics));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-12")]
+    public async Task ClientCodeThatUsesAServerReferencesTypesIsReportedAsync()
+    {
+        const string Users = """
+            namespace App.Models;
+            public sealed class UsersModel(Backend.AppDbContext database, Microsoft.EntityFrameworkCore.DbContext context, Microsoft.Data.Sqlite.SqliteConnection connection);
+            """;
+        static GeneratorHarness App() => new GeneratorHarness()
+            .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
+            .Library("Microsoft.Data.Sqlite", Sqlite, Libraries.Framework)
+            .Library("Backend", Backend, Libraries.FrameworkAndLibraries)
+            .Source(Users, "Models/UsersModel.cs");
+
+        var marked = await App().Boundary(References).AnalyzeAsync(new BoundaryAnalyzer());
+        var unmarked = await App().AnalyzeAsync(new BoundaryAnalyzer());
+
+        Assert.Equal(
+            [
+                $"'UsersModel' uses 'AppDbContext', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {Remedy}",
+                $"'UsersModel' uses 'DbContext', which is server-only (from Microsoft.EntityFrameworkCore, which only Backend brings, referenced with Aioros=\"Server\"); {Remedy}",
+            ],
+            marked.Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).Order(StringComparer.Ordinal));
+        Assert.All(marked, diagnostic => Assert.Equal("AIOROS049", diagnostic.Id));
+        Assert.Empty(unmarked);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-13")]
+    public async Task AClientReferenceThatBringsAServerReferenceIsReportedAsync()
+    {
+        const string Model = "namespace App.Models; public sealed class StockModel(Backend.Stock stock);";
+        static GeneratorHarness App() => new GeneratorHarness()
+            .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
+            .Library("Backend", Backend, Libraries.FrameworkAndLibraries)
+            .Source(Model, "Models/StockModel.cs")
+            .Boundary(Leaky);
+
+        var warned = await App().AnalyzeAsync(new BoundaryAnalyzer());
+        var refused = await App().Property("AiorosClient", "true").AnalyzeAsync(new BoundaryAnalyzer());
+
+        var leak = Assert.Single(warned, diagnostic => diagnostic.Id == "AIOROS050");
+        Assert.Equal(
+            "'Backend' is referenced with Aioros=\"Server\", but the client reference 'Helpers' depends on it (Helpers > Backend), so the installed client still carries it; mark 'Helpers' Aioros=\"Server\" too, or remove its dependency on 'Backend'",
+            leak.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Equal((DiagnosticSeverity.Warning, Location.None), (leak.Severity, leak.Location));
+        Assert.Single(warned, diagnostic => diagnostic.Id == "AIOROS049");
+        Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Equal(2, refused.Length);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-17")]
+    public async Task AServerFunctionExchangesOnlyClientTypesAsync()
+    {
+        const string Contract = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            namespace App.Models;
+            public sealed record OrderLine(string Title);
+            [Aioros.Functions.ServerFunctions("orders")]
+            public interface IOrders
+            {
+                Task<IReadOnlyList<App.Server.Order>> LatestAsync();
+                Task CompactAsync(Backend.AppDbContext database);
+                Task<OrderLine> LineAsync(int id);
+            }
+            public interface IStock { Task<Backend.Stock> FindAsync(int id); }
+            """;
+        const string Order = "namespace App.Server; public sealed record Order(int Id);";
+        const string Audit = """
+            namespace App.Server;
+            [Aioros.Functions.ServerFunctions("audit")]
+            public interface IAudit { System.Threading.Tasks.Task<int> CountAsync(); }
+            """;
+        const string Registration = """
+            namespace App.Server;
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) =>
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<App.Models.IStock, Stock>(builder);
+            }
+            public sealed class Stock : App.Models.IStock { public System.Threading.Tasks.Task<Backend.Stock> FindAsync(int id) => throw new System.NotSupportedException(); }
+            """;
+        static GeneratorHarness App() => new GeneratorHarness()
+            .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
+            .Library("Backend", Backend, Libraries.FrameworkAndLibraries)
+            .Source(ServerFunctionGeneratorTests.Hosting)
+            .Source(Contract, "Models/IOrders.cs").Source(Order, "Server/Order.cs").Source(Audit, "Server/IAudit.cs").Source(Registration, "Program.Server.cs")
+            .Boundary("reference|Backend||Server", "edge||Backend/1.0.0");
+
+        var contracts = await App().AnalyzeAsync(new ContractAnalyzer());
+        var refused = await App().Property("AiorosClient", "true").AnalyzeAsync(new ContractAnalyzer());
+        var uses = await App().AnalyzeAsync(new BoundaryAnalyzer());
+
+        Assert.Equal(
+            [
+                ("IAudit.cs", "'IAudit' is a server function's interface, but it is declared in Server/IAudit.cs, a server file; the installed client calls it, so declare it in client code"),
+                ("IOrders.cs", $"'IOrders.CompactAsync' takes 'AppDbContext', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
+                ("IOrders.cs", $"'IOrders.LatestAsync' returns 'Order', which is server-only (declared in Server/Order.cs, a server file); {ContractRemedy}"),
+                ("Program.Server.cs", $"'IStock.FindAsync' returns 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
+            ],
+            contracts.Select(diagnostic => (Path.GetFileName(diagnostic.Location.GetLineSpan().Path), diagnostic.GetMessage(CultureInfo.InvariantCulture))).OrderBy(found => found));
+        Assert.All(contracts, diagnostic => Assert.Equal(("AIOROS052", DiagnosticSeverity.Warning), (diagnostic.Id, diagnostic.Severity)));
+        Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Equal(4, refused.Length);
+        Assert.Equal([12], uses.Select(diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1).Distinct());
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-18")]
+    public async Task AServerFunctionNeverExchangesAnEntityTheServersDatabaseMapsAsync()
+    {
+        const string Contract = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            namespace App.Models;
+            public sealed class Customer { public int Id { get; set; } public string PasswordHash { get; set; } = ""; }
+            public sealed record CustomerPage(List<Customer> Customers, int Total);
+            public sealed record CustomerRow(int Id);
+            [Aioros.Functions.ServerFunctions("customers")]
+            public interface ICustomers
+            {
+                Task<Customer> FindAsync(int id);
+                Task<CustomerPage> PageAsync(int page);
+                Task<IReadOnlyList<CustomerRow>> RowsAsync();
+            }
+            """;
+        const string Database = """
+            namespace App.Server;
+            public sealed class ShopDb : Microsoft.EntityFrameworkCore.DbContext
+            {
+                public Microsoft.EntityFrameworkCore.DbSet<App.Models.Customer> Customers { get; } = new();
+            }
+            """;
+
+        var diagnostics = await new GeneratorHarness()
+            .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
+            .Source(ServerFunctionGeneratorTests.Hosting)
+            .Source(Contract, "Models/ICustomers.cs").Source(Database, "Server/ShopDb.cs")
+            .AnalyzeAsync(new ContractAnalyzer());
+
+        Assert.Equal(
+            [
+                "'ICustomers.FindAsync' returns 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
+                "'ICustomers.PageAsync' returns 'CustomerPage', which holds 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
+            ],
+            diagnostics.Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).Order(StringComparer.Ordinal));
+        Assert.All(diagnostics, diagnostic => Assert.Equal("AIOROS052", diagnostic.Id));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-19")]
+    public async Task AContractProjectHoldsEveryServerFunctionInterfaceAsync()
+    {
+        const string Contract = """
+            namespace Shop.Contracts;
+            [Aioros.Functions.ServerFunctions("stock")]
+            public interface IStock { System.Threading.Tasks.Task<int> CountAsync(); }
+            """;
+        const string App = """
+            namespace App.Models;
+            [Aioros.Functions.ServerFunctions("orders")]
+            public interface IOrders { System.Threading.Tasks.Task<int> CountAsync(); }
+            """;
+        const string Registration = """
+            namespace App.Server;
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) =>
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<Shop.Contracts.IStock, Stock>(builder);
+            }
+            public sealed class Stock : Shop.Contracts.IStock { public System.Threading.Tasks.Task<int> CountAsync() => System.Threading.Tasks.Task.FromResult(0); }
+            """;
+        static GeneratorHarness Harness() => new GeneratorHarness()
+            .Library("Shop.Contracts", Contract)
+            .Source(ServerFunctionGeneratorTests.Hosting)
+            .Source(App, "Models/IOrders.cs").Source(Registration, "Program.Server.cs");
+
+        var strict = await Harness().Boundary("reference|Shop.Contracts|Shop.Contracts|Contract").AnalyzeAsync(new ContractAnalyzer());
+        var loose = await Harness().AnalyzeAsync(new ContractAnalyzer());
+
+        var outside = Assert.Single(strict);
+        Assert.Equal(("AIOROS053", DiagnosticSeverity.Error, "/app/Models/IOrders.cs"), (outside.Id, outside.Severity, outside.Location.GetLineSpan().Path));
+        Assert.Equal(
+            "'IOrders' is a server function's interface outside the contract project; the app marks Shop.Contracts Aioros=\"Contract\", which then holds every server function's interface, so move it there",
+            outside.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Empty(loose);
+    }
+}

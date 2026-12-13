@@ -237,6 +237,10 @@ Mark the backend project and let it bring its own packages: everything a server-
 
 The generators still read those files, so the client gets each loader's stub and each function's client with the same contracts as the server's; it reads its data from the server's `/_data` and calls its functions over `/_sf`, and registers their clients itself. Everything else is client code and must compile without them: a loader's data record and a function's interface live beside the model, and `Program.cs` holds only what every host runs. A registration of the server written in client code (`AddServerFunction`, `builder.Server(...)`) is warned about (`AIOROS048`); with `<AiorosClient>true</AiorosClient>` in the project, which says the app ships a client installer, it is an error. A client build refuses to start without its server: in `Development`, set `Aioros:Server`.
 
+The editor tells you where client code crosses that line, in every build and not only when you build the installer. A client file that uses a type or a member declared only in a server file, or a type of an assembly only your server references bring, is warned about at its line (`AIOROS049`): it would not exist in the installed client, so call it through a server function or move the code into a server file. A package your backend uses is server-only only if no client reference brings it too, so the desktop's own local SQLite or EF Core stays client code. A client project that references a server-marked one is warned about too (`AIOROS050`): the installed client would still carry the server's assembly through it. Both are errors with `<AiorosClient>true</AiorosClient>`.
+
+A server function's contract crosses the network, so what it takes and returns must be client code: a type from a server file or a server-only assembly is reported at the method (`AIOROS052`), as is an interface declared in a server file, and an entity your server's `DbContext` maps with a `DbSet<T>`, which would send every column it maps; return a DTO with what the client needs. Mark a shared contracts project `Aioros="Contract"` to require every server function's interface to live there (`AIOROS053`).
+
 Where the right behavior depends on the platform and on your app, such as a real file path or a very large file, the framework does not guess. It gives you `OnPlatform` to branch.
 
 ## What the build checks
@@ -258,5 +262,9 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS046` | A server function with neither `[Authorize]` nor `[AllowAnonymous]`, which anyone can call over HTTP without signing in. A warning until the beta, then an error |
 | `AIOROS047` | A client installer's output that holds a server settings file, a `.pdb`, or a setting in `appsettings.Client.json` that looks like a secret |
 | `AIOROS048` | A registration of the server (`AddServerFunction`, `builder.Server(...)`) written in client code, which the installed client would carry. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
+| `AIOROS049` | Client code that uses a type or member declared only in a server file, or a type of an assembly only a reference marked `Aioros="Server"` brings: it does not exist in the installed client. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
+| `AIOROS050` | A client reference that depends on a reference marked `Aioros="Server"`, so the installed client still carries it. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
+| `AIOROS052` | A server function whose interface is declared in server code, or which takes or returns a server-only type or an entity a server `DbContext` maps. A warning, or an error with `<AiorosClient>true</AiorosClient>` |
+| `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`, once one is |
 
 For how all of this works underneath, read the [architecture](architecture.md).

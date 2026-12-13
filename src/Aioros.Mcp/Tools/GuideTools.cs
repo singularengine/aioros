@@ -54,8 +54,8 @@ public sealed class GuideTools(McpApp app)
         [Description("page, layout, not-found or error")] string kind,
         [Description("The route: /inbox/{id}")] string route = "/",
         [Description("The page's view model class, written in Models")] string? model = null,
-        [Description("Write the page's loader, Page.Loader.cs")] bool loader = false,
-        [Description("A desktop-only page (a:Page.Platforms=\"Desktop\"), whose loader is Page.Client.Loader.cs and runs on the user's machine: for workstation state such as a keychain, local files or a local CLI")] bool desktop = false,
+        [Description("Write the page's loader: Page.Loader.cs, which runs on the server, or Page.Client.Loader.cs with desktop: true")] bool loader = false,
+        [Description("Make the page desktop-only (a:Page.Platforms=\"Desktop\"). It writes no loader by itself: with loader: true, the loader is Page.Client.Loader.cs, which runs on the user's machine and reads workstation state such as a keychain, local files or a local CLI")] bool desktop = false,
         [Description("Answer the files without writing them")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {

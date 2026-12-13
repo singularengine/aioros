@@ -5,12 +5,17 @@ using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Pages;
 
-internal sealed class PageLoader(INamedTypeSymbol type, ITypeSymbol? data, ITypeSymbol? key = null, int? seconds = null, LoaderCall? call = null, Location? location = null)
+internal sealed class PageLoader(INamedTypeSymbol type, ITypeSymbol? data, ITypeSymbol? key = null, int? seconds = null, LoaderCall? call = null, Location? location = null, INamedTypeSymbol? server = null)
 {
     /// <summary>Where the loader is declared, when it is a client loader (<c>Page.Client.Loader.cs</c>), which runs where the app runs.</summary>
     public Location? Client { get; } = location;
 
     public bool Local => Client is not null;
+
+    /// <summary>The server loader beside this client loader, which <c>AIOROS055</c> reports when the client loader's page is one the web never renders.</summary>
+    public INamedTypeSymbol? Server { get; } = server;
+
+    public PageLoader WithServer(INamedTypeSymbol server) => new(Type, Data, Key, Seconds, Call, Client, server);
 
     /// <summary>The loader's typed <c>Load</c> or <c>LoadAsync</c> and its binding, when it implements no loader interface.</summary>
     public LoaderCall? Call { get; } = call;
@@ -53,15 +58,15 @@ internal static class PageLoaders
                 continue;
             }
 
-            if (first is not null)
+            if (first is not null && !client)
             {
-                ReportBoth(output, file!, client ? (type, first.Type) : (first.Type, type), client ? first.Type.Locations.FirstOrDefault(place => place.IsInSource) : location);
+                found[file!] = first.WithServer(type);
             }
-
-            if ((first is null || client) && Called(output, type, methods, file!, location) is (true, var call))
+            else if (Called(output, type, methods, file!, location) is (true, var call))
             {
                 CheckData(output, shapes, type, call?.Data ?? declared, location);
-                found[file!] = new PageLoader(type, call?.Data ?? declared, key, Lifetime(output, compilation, type, location, call), call, client ? location : null);
+                var loader = new PageLoader(type, call?.Data ?? declared, key, Lifetime(output, compilation, type, location, call), call, client ? location : null);
+                found[file!] = first is null ? loader : loader.WithServer(first.Type);
             }
         }
 
@@ -73,10 +78,6 @@ internal static class PageLoaders
             ? $"its file '{path}' is not named after a page, layout or view beside it ('Page.Loader.cs' next to 'Page.axaml', 'Layout.Loader.cs' next to 'Layout.axaml', 'Recent.Loader.cs' next to a view 'Recent.axaml' with an x:DataType)"
             : first is not null && first.Local == client ? $"'{file}' already has the loader '{first.Type.ToDisplayString()}'" : null;
 
-    /// <summary>Reports <c>AIOROS055</c> at the server loader of a file that has a client loader too, which stays its loader.</summary>
-    private static void ReportBoth(GeneratorOutput output, string file, (INamedTypeSymbol Client, INamedTypeSymbol Server) loaders, Location? at) =>
-        output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientAndServerLoader, at, file, loaders.Client.ToDisplayString(), loaders.Server.ToDisplayString()));
-
     /// <summary>The file a loader's file sits beside (<c>Page.axaml</c> for <c>Page.Loader.cs</c> and <c>Page.Client.Loader.cs</c>), and whether it is a client loader.</summary>
     private static (string? File, bool Client) Target(string path)
     {
@@ -87,7 +88,8 @@ internal static class PageLoaders
 
     /// <summary>
     /// Reports <c>AIOROS054</c> at each client loader that does not sit beside a page the web never renders: a page served
-    /// on the web, a layout or a view, which pages served on the web can share, would run it on the server.
+    /// on the web, a layout or a view, which pages served on the web can share, would run it on the server. Beside such a
+    /// page, a server loader as well is <c>AIOROS055</c>.
     /// </summary>
     public static void CheckClientLoaders(GeneratorOutput output, IReadOnlyDictionary<string, PageLoader> loaders, Func<string, string?> platforms, IEnumerable<string> layouts)
     {
@@ -95,13 +97,18 @@ internal static class PageLoaders
         foreach (var pair in loaders.Where(pair => pair.Value.Local).OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             var (file, loader) = (pair.Key, pair.Value);
-            var problem = platforms(file) is { } declared
-                ? declared.Length > 0 && !declared.Contains("PagePlatforms.Web") ? null : $"'{file}' is also rendered on the web"
-                : shared.Contains(file) ? $"'{file}' is a layout, which pages served on the web can share" : $"'{file}' is a view, which pages served on the web can show";
+            var name = file.Substring(file.LastIndexOf('/') + 1);
+            var rename = $"rename the file {name.Substring(0, name.Length - ".axaml".Length) + Suffix} to load its data on the server";
+            var (problem, remedy) = platforms(file) is { } declared
+                ? (declared.Length > 0 && !declared.Contains("PagePlatforms.Web") ? null : $"'{file}' is also rendered on the web", "mark the page a:Page.Platforms=\"Desktop\", or " + rename)
+                : (shared.Contains(file) ? $"'{file}' is a layout, which pages served on the web can share" : $"'{file}' is a view, which pages served on the web can show", rename);
             if (problem is not null)
             {
-                var name = file.Substring(file.LastIndexOf('/') + 1);
-                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientLoaderOnTheWeb, loader.Client, loader.Type.ToDisplayString(), problem, name.Substring(0, name.Length - ".axaml".Length) + Suffix));
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientLoaderOnTheWeb, loader.Client, loader.Type.ToDisplayString(), problem, remedy));
+            }
+            else if (loader.Server is { } server)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ClientAndServerLoader, server.Locations.FirstOrDefault(place => place.IsInSource), file, loader.Type.ToDisplayString(), server.ToDisplayString()));
             }
         }
     }

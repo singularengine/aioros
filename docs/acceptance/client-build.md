@@ -205,8 +205,8 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 - **Given** a loader in `Page.Client.Loader.cs`
 - **When** its page has no `a:Page.Platforms`, or `a:Page.Platforms="Web, Desktop"`
 - **Then** it is an error, `AIOROS054`, at the loader: `'App.Pages.MachineLoader' is a client loader, but 'Pages/Page.axaml' is also rendered on the web, and a client loader runs on the user's machine only; mark the page a:Page.Platforms="Desktop", or rename the file Page.Loader.cs to load its data on the server`.
-- **When** it is a layout's (`Layout.Client.Loader.cs`) or a view's (`Card.Client.Loader.cs`)
-- **Then** it is `AIOROS054` too, saying `'Pages/Layout.axaml' is a layout, which pages served on the web can share` or `'Views/Card.axaml' is a view, which pages served on the web can show`.
+- **When** it is a layout's (`Layout.Client.Loader.cs`) or a view's (`Card.Client.Loader.cs`), even beside a `Layout.Loader.cs`
+- **Then** it is `AIOROS054` alone, offering only the rename, since a layout or a view has no platforms to mark: `'App.Pages.MachineLoader' is a client loader, but 'Pages/Layout.axaml' is a layout, which pages served on the web can share, and a client loader runs on the user's machine only; rename the file Layout.Loader.cs to load its data on the server`, and for the view `'Views/Card.axaml' is a view, which pages served on the web can show`; `AIOROS055` is not reported.
 - **When** the page has `a:Page.Platforms="Desktop"` or `"Desktop, Mobile"`
 - **Then** nothing is reported.
 
@@ -214,7 +214,7 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 
 - **Given** a desktop-only page with both `Page.Client.Loader.cs` and `Page.Loader.cs`
 - **When** the project is built
-- **Then** it is an error, `AIOROS055`, at the server loader: `'Pages/Page.axaml' has the client loader 'App.Pages.MachineLoader' and the server loader 'App.Pages.ServerLoader'; a page the web never renders loads its data once, so keep Page.Client.Loader.cs and call a server function for what the server holds, or keep Page.Loader.cs alone`, and the client loader stays the page's.
+- **Then** it is an error, `AIOROS055`, at the server loader, and only for such a page (a page the web renders gets `AIOROS054` alone): `'Pages/Page.axaml' has the client loader 'App.Pages.MachineLoader' and the server loader 'App.Pages.ServerLoader'; a page the web never renders loads its data once, so keep Page.Client.Loader.cs and call a server function for what the server holds, or keep Page.Loader.cs alone`, and the client loader stays the page's.
 - **When** the same app is generated as a client build, with `Page.Loader.cs` left out as a server source
 - **Then** nothing is reported there, as for every problem located in a server file (CLIENT-06).
 

@@ -57,6 +57,8 @@ public sealed class GuideTests
         var dryWrote = File.Exists(app.PathOf("Pages/inbox/[id]/Page.axaml"));
         var (_, page) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/inbox/{id}", ["model"] = "InboxModel", ["loader"] = true });
         var (_, desktop) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/machine", ["model"] = "MachineModel", ["loader"] = true, ["desktop"] = true });
+        var (_, desktopOnly) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/keys", ["desktop"] = true });
+        var scaffold = (await mcp.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Single(static tool => tool.Name == "scaffold").JsonSchema.GetProperty("properties");
         var (_, layout) = await mcp.CallAsync("scaffold", new() { ["kind"] = "layout", ["route"] = "/inbox" });
         var (_, notFound) = await mcp.CallAsync("scaffold", new() { ["kind"] = "not-found", ["route"] = "/inbox" });
         var (refused, exists) = await mcp.CallAsync("scaffold", new() { ["kind"] = "page", ["route"] = "/about" });
@@ -80,6 +82,9 @@ public sealed class GuideTests
         Assert.Equal(["Pages/machine/Page.axaml", "Pages/machine/Page.Client.Loader.cs", "Models/MachineModel.cs"], desktop.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
         Assert.Contains("a:Page.Platforms=\"Desktop\"", await app.ReadAsync("Pages/machine/Page.axaml"), StringComparison.Ordinal);
         Assert.Contains("public sealed class MachineLoader", await app.ReadAsync("Pages/machine/Page.Client.Loader.cs"), StringComparison.Ordinal);
+        Assert.Equal(["Pages/keys/Page.axaml"], desktopOnly.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.Contains("with loader: true", scaffold.GetProperty("desktop").GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Contains("Page.Client.Loader.cs with desktop: true", scaffold.GetProperty("loader").GetProperty("description").GetString(), StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/Layout.axaml"], layout.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
         Assert.Contains("<a:Outlet />", await app.ReadAsync("Pages/inbox/Layout.axaml"), StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/NotFound.axaml"], notFound.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));

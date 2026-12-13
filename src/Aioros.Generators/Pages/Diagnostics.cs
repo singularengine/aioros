@@ -47,7 +47,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ClientLoaderOnTheWeb = new(
         "AIOROS054",
         "A client loader is not beside a page the web never renders",
-        "'{0}' is a client loader, but {1}, and a client loader runs on the user's machine only; mark the page a:Page.Platforms=\"Desktop\", or rename the file {2} to load its data on the server",
+        "'{0}' is a client loader, but {1}, and a client loader runs on the user's machine only; {2}",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);

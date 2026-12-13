@@ -86,6 +86,7 @@ public sealed class ClientLoaderTests
         var layout = new GeneratorHarness()
             .Source(Models)
             .Source(ClientLoader, "Pages/Layout.Client.Loader.cs")
+            .Source(ServerLoader, "Pages/Layout.Loader.cs")
             .Xaml("Pages/Layout.axaml", "<a:Outlet />", "MachineModel")
             .Xaml("Pages/Page.axaml", "<TextBlock />", extra: Desktop)
             .Run();
@@ -107,8 +108,12 @@ public sealed class ClientLoaderTests
                 "'App.Pages.MachineLoader' is a client loader, but 'Pages/Page.axaml' is also rendered on the web, and a client loader runs on the user's machine only; mark the page a:Page.Platforms=\"Desktop\", or rename the file Page.Loader.cs to load its data on the server",
                 refused.GetMessage(CultureInfo.InvariantCulture));
         });
-        Assert.Contains("'Pages/Layout.axaml' is a layout, which pages served on the web can share", Assert.Single(layout.Diagnostics, diagnostic => diagnostic.Id == "AIOROS054").GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        Assert.Contains("'Views/Card.axaml' is a view, which pages served on the web can show", Assert.Single(view.Diagnostics, diagnostic => diagnostic.Id == "AIOROS054").GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal(
+            "'App.Pages.MachineLoader' is a client loader, but 'Pages/Layout.axaml' is a layout, which pages served on the web can share, and a client loader runs on the user's machine only; rename the file Layout.Loader.cs to load its data on the server",
+            Assert.Single(layout.Diagnostics, diagnostic => diagnostic.Id.StartsWith("AIOROS05", StringComparison.Ordinal)).GetMessage(CultureInfo.InvariantCulture));
+        Assert.Equal(
+            "'App.Pages.MachineLoader' is a client loader, but 'Views/Card.axaml' is a view, which pages served on the web can show, and a client loader runs on the user's machine only; rename the file Card.Loader.cs to load its data on the server",
+            Assert.Single(view.Diagnostics, diagnostic => diagnostic.Id == "AIOROS054").GetMessage(CultureInfo.InvariantCulture));
         Assert.Empty(Page(Desktop).Diagnostics);
         Assert.Empty(Page(" a:Page.Platforms=\"Desktop, Mobile\"").Diagnostics);
     }

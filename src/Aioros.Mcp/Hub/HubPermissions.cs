@@ -19,6 +19,11 @@ namespace Aioros.Mcp.Hub;
 /// through a bridged session is the person's. A hub must take <see cref="AnswerTool"/> only through the bridge; a hub that
 /// other clients reach with the session's token needs its own check that the answer came from the bridge.
 /// </para>
+/// <para>
+/// The bridge refuses an agent's request whose id is still in flight, so the call it sends again is the call the person was
+/// asked about. A hub binds each grant to the permission request it answered, its <c>request</c> and its route, and never to
+/// the capability alone, so a decision about one call cannot let another through.
+/// </para>
 /// </summary>
 public static class HubPermissions
 {

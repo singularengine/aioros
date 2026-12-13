@@ -311,6 +311,35 @@ Every tool answers structured content; a refusal is a result with `isError: true
 
 *Precedent: MCP 2025-06-18, "Cancellation": the receiver of `notifications/cancelled` should stop processing the request and not send a response for it.*
 
+### MCP-57: A request id still in flight from the agent is refused
+
+- **Given** a bridged session with the permission prompts of MCP-52
+- **When** the agent calls the guarded tool with id `1` and arguments for `/inbox`, then, before the hub answers, calls it again with the same id `1` and arguments for `/billing`; the hub refuses the first call with the permission request `r-1`, and while the person is asked the agent sends `tools/list` with id `1`; the person answers `once`, the hub answers the call sent again, and the agent then calls the guarded tool with id `1` once more
+- **Then**
+  - the second call and the `tools/list` are each answered by the bridge with a JSON-RPC error (`-32600`, invalid request) carrying id `1`, and neither reaches the hub;
+  - the hub receives `permission_answer { request: "r-1", decision: "once" }`, then the `/inbox` call as the agent first sent it, never the `/billing` call;
+  - once the hub's answer to that call went on to the agent, id `1` is free again: the agent's next call with it reaches the hub.
+
+*Precedent: JSON-RPC 2.0 matches a response to its request by id alone, and MCP 2025-06-18, "Requests", says a request id must not have been used before by the requestor within the session; the C# SDK's `McpSessionHandler` keeps one pending request per id. A security review found the bridge keeping only the last of two in-flight calls with one id, so the person allowed the call to `/inbox` and the bridge sent the call to `/billing` again. A hub binds a grant to the request it answered, `request` and its route, never to the capability alone.*
+
+### MCP-58: A tools/call notification from the agent is dropped
+
+- **Given** a bridged session with the permission prompts of MCP-52
+- **When** the agent sends `tools/call` as a notification, without an id, naming `permission_answer { request: "r-1", decision: "session" }` and, in another, the guarded tool
+- **Then** neither notification reaches the hub, and the agent gets nothing back, since a notification has no reply.
+
+*Precedent: MCP 2025-06-18, server/tools: `tools/call` is a request, its result the reply; JSON-RPC 2.0 forbids a reply to a notification, so a tool call sent as one cannot be answered and the bridge cannot ask the person about it.*
+
+### MCP-59: Only the hub's reply to the agent's tool list is taken as that list
+
+- **Given** a bridged session and a hub that lists `permission_answer` among its tools
+- **When** the agent sends `tools/list` with id `7`, and before answering it the hub sends the agent a request (`ping`) with id `7`
+- **Then**
+  - the hub's `ping` goes on to the agent unchanged;
+  - the hub's answer to `tools/list` that follows still reaches the agent without `permission_answer`.
+
+*Precedent: JSON-RPC 2.0: a request and a response with the same id are different messages, each side numbers its own requests, and only a response or an error answers a request; the bridge's pending replies of MCP-55 count only responses and errors.*
+
 ### MCP-21: The agents' instructions are written into the app
 
 - **Given** an app folder with or without an `AGENTS.md`

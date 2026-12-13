@@ -98,6 +98,29 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 
 *Precedent: Playwright's `CRBrowser` and `CRPage` send `Target.setAutoAttach` with `autoAttach`, `waitForDebuggerOnStart` and `flatten` on the browser (popups and service workers, `CRServiceWorker`) and on each frame's session (out-of-process iframes), enable `Fetch` on every attached session its routes apply to, and send `Runtime.runIfWaitingForDebugger` with those commands, so the new target's first request is already paused; a target it does not take over is resumed and detached. WebSocket connections are not `Fetch` requests in Chromium.*
 
+### DEVTOOLS-23: A target a restricted page started runs only once its Fetch is enabled
+
+- **Given** a browser's connection and a page whose allowed origins are set
+- **When** Chromium attaches an iframe of the page that waits to start, and answers the `Fetch.enable` sent on the iframe's session with a protocol error; then it attaches a second iframe and answers its `Fetch.enable` with success; then it attaches a dedicated worker of the page that waits to start
+- **Then**
+  - nothing else is sent on either iframe's session until its `Fetch.enable` is answered;
+  - the first iframe is never resumed: no `Runtime.runIfWaitingForDebugger` is sent on its session, and `Target.closeTarget` with its target id is sent on the browser's session;
+  - the second iframe gets `Target.setAutoAttach` and then `Runtime.runIfWaitingForDebugger` on its session, and nothing is closed;
+  - the dedicated worker gets only `Runtime.runIfWaitingForDebugger`: Chromium has no `Fetch` domain on a dedicated worker's session and pauses its requests on the session of the frame that started it, which is restricted already (DEVTOOLS-22).
+
+*Precedent: Chromium handles one session's commands in order but runs each whatever the previous one answered, so a resume queued with `Fetch.enable` would start a target whose requests are not paused; the guard waits for the answer as `AllowOriginsAsync` waits for the page's own `Fetch.enable`, and a target it cannot guard is closed rather than run.*
+
+### DEVTOOLS-24: A browser-wide auto-attach that failed is sent again
+
+- **Given** a browser's connection and a page on a session of its own
+- **When** its allowed origins are set and Chromium answers the browser-wide `Target.setAutoAttach` with a protocol error; then they are set again, and Chromium answers it with success; then they are set a third time
+- **Then**
+  - the first call fails with a `DevToolsException`;
+  - the second call sends the browser-wide `Target.setAutoAttach` again and completes;
+  - the third call does not send it, since the connection already attaches every target.
+
+*Precedent: Playwright's `CRBrowser` sends `Target.setAutoAttach` once per browser connection and awaits its answer before any page is used; a command that failed did not take effect, so it is sent again rather than taken as done.*
+
 ## Frames
 
 ### DEVTOOLS-05: A screencast streams JPEG frames at the target's size

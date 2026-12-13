@@ -123,6 +123,7 @@ public static class HubBridge
             catch (Exception failure) when (failure is HttpRequestException or McpException or IOException or OperationCanceledException && message is JsonRpcRequest)
             {
                 var request = (JsonRpcRequest)message;
+                prompts.Settle(request.Id);
                 await agent.SendMessageAsync(new JsonRpcError { Id = request.Id, Error = new JsonRpcErrorDetail { Code = (int)McpErrorCode.InternalError, Message = "The hub did not take the request: " + failure.Message } }, CancellationToken.None);
                 cancellationToken.ThrowIfCancellationRequested();
             }

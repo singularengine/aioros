@@ -260,14 +260,15 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// Attaches, once per connection, every target the browser starts, each paused until <see cref="StartedTargets"/>
+    /// Attaches, once per connection and again after a failure, every target the browser starts, each paused until <see cref="StartedTargets"/>
     /// resumes it, so a restricted page's popups and service workers are restricted before their first request.
     /// </summary>
     public async Task AttachEveryTargetAsync(CancellationToken cancellationToken)
     {
-        if (Interlocked.Exchange(ref _attachesEveryTarget, 1) == 0)
+        if (Volatile.Read(ref _attachesEveryTarget) == 0)
         {
             await SendAsync(null, "Target.setAutoAttach", DevToolsPage.AutoAttach, cancellationToken);
+            Volatile.Write(ref _attachesEveryTarget, 1);
         }
     }
 

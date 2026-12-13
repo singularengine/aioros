@@ -128,7 +128,7 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
 
     /// <summary>
     /// Whether a member of a referenced project's assembly, read from the project's sources, touches nothing of
-    /// Avalonia; nothing when its assembly is judged as a whole (no sources, no Avalonia, or <c>[AnyThread]</c>).
+    /// Avalonia; nothing when no referenced project builds its assembly, the project cannot be read, or its type is <c>[AnyThread]</c>, judged by <see cref="Free"/> instead.
     /// </summary>
     private bool? Lost(ISymbol member)
     {
@@ -337,9 +337,10 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
 
     /// <summary>
     /// Whether a type of another assembly cannot reach Avalonia's thread: one of Avalonia's values (not an
-    /// <c>AvaloniaObject</c>, outside its platform namespaces), a type of an assembly that references no Avalonia, or one
-    /// marked <c>[AnyThread]</c>, it or a type holding it; the app's own types, and a referenced project's whose sources
-    /// declare them, are judged by their code instead.
+    /// <c>AvaloniaObject</c>, outside its platform namespaces), a type of an assembly that references no Avalonia and that
+    /// no referenced project builds, or one marked <c>[AnyThread]</c>, it or a type holding it; the app's own types, and a
+    /// referenced project's whose sources declare them, are judged by their code instead, and any other type of a
+    /// referenced project, whose code the generator cannot read as the project's compiler did, is not.
     /// </summary>
     private bool Free(ITypeSymbol? type)
     {
@@ -363,7 +364,9 @@ internal sealed partial class AnywhereCommands(Compilation app, ReferencedProjec
             return !IsAvaloniaObject(type) && !InPlatform(type);
         }
 
-        return !ReferencesAvalonia(type.ContainingAssembly) || Marked(type) || (Project(type.ContainingAssembly) is { } project && Map(type, project) is not null);
+        return Marked(type) || (type.ContainingAssembly is { } assembly && _projects.Builds(assembly.Name)
+            ? Project(assembly) is { } project && Map(type, project) is not null
+            : !ReferencesAvalonia(type.ContainingAssembly));
     }
 
     private static bool Marked(ITypeSymbol type)

@@ -20,6 +20,7 @@ public static class PageEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
+        ClientLoaderRefusal.Check(applied);
         foreach (var page in applied)
         {
             if (page.NativeOnly)

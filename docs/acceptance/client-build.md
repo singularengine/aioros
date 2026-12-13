@@ -8,16 +8,16 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-30 criteria. Each has an identifier and exactly one test.
+32 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
 ### CLIENT-01: A client installer carries no server code
 
-- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/`, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
+- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/` whose method has `[Authorize]` with a role and a policy named by a constant declared there, a page loader with `[Authorize]` and a role, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
 - **When** it is published as a client installer
 - **Then**
-  - The app's assembly defines no type declared in a server file and holds no string written only in one, and references neither the backend nor the server package.
+  - The app's assembly defines no type declared in a server file and holds no string written only in one, not even a role, a policy or a constant's value from an `[Authorize]` there, no published file holds one either, and it references neither the backend nor the server package.
   - The publish folder holds neither the backend's assembly, nor the server package's, nor any package the backend brings with it, transitive ones included (`Microsoft.Data.Sqlite`, `SQLitePCLRaw`, the native `e_sqlite3` of every runtime), and its `deps.json` names none of them: marking the reference is enough, though NuGet restores those packages, since a package's build files never take part in a restore.
   - The app's assembly keeps the generated client of the function and the page's loader stub.
   - The installer's leak check (`AIOROS051`) passes.
@@ -51,7 +51,7 @@ The generators read the left-out files as an analysis-only compilation, so the c
 - **Given** `AddServerFunction<IOrders, Orders>("orders")` in `Program.Server.cs` and `[Authorize(Roles = "Staff")]` on `Orders` in `Server/Orders.cs`, both left out of a client build, and `[ServerFunctions("orders")]` on `IOrders` in client code
 - **When** the client build is generated
 - **Then**
-  - The registry lists the `orders` group once, with its client, its routes and the access rule read from `Orders`.
+  - The registry lists the `orders` group once, with its client and its routes, and without the access rule read from `Orders`: the server enforces it, so the generated client holds neither its role nor `Anonymous`, which the server build keeps.
   - The group has no in-process wrapper, and the generated code names no `Orders`.
 
 ### CLIENT-06: Problems in server files are reported by the server build only
@@ -246,6 +246,16 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 - **When** the same app is generated as a client build, with `Page.Loader.cs` left out as a server source
 - **Then** nothing is reported there, as for every problem located in a server file (CLIENT-06).
 
+### CLIENT-31: A desktop-only page's server loader states who may read it
+
+- **Given** a page with `a:Page.Platforms="Desktop"` whose loader is in `Pages/Page.Loader.cs`, without `[Authorize]` or `[AllowAnonymous]` on it, its page's model or its layouts' loaders and models
+- **When** the project is built
+- **Then** it is a warning, `AIOROS057`, at the loader: `'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data`: the web shows a stand-in, but `/_data` serves the installed client, and anyone else, as it serves every loader.
+- **When** the loader has `[Authorize]` or `[AllowAnonymous]`, a layout's loader has `[Authorize]`, the page is also rendered on the web (no `a:Page.Platforms`, or `"Web, Desktop"`), or the client build leaves the loader out as a server source
+- **Then** nothing is reported.
+
+*Precedent: `AIOROS046` for a server function without an access rule; Next.js and TanStack Start document every server entry point as public.*
+
 ### CLIENT-24: A client loader never uses server-only code
 
 - **Given** a type declared in `Server/Vault.cs`, and a type of `Backend`, referenced with `Aioros="Server"`
@@ -263,6 +273,14 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 - **Then** it asks `/_data` once, for the layout; the server answers the page's segment without running its loader, which runs in the app's process.
 - **When** the desktop app with its server in process opens the first
 - **Then** its loader runs in the app's process, as every loader does there.
+
+### CLIENT-32: The website never runs a client loader
+
+- **Given** a website whose pages, with `AIOROS054` suppressed, pair a client loader with a page the web renders, a layout or a view
+- **When** it maps its pages
+- **Then** it refuses to start with `InvalidOperationException`: `The website cannot serve '/machine': 'Pages/machine/Page.axaml' has a client loader, which runs on the user's machine only, never on the website (AIOROS054). Mark the page a:Page.Platforms="Desktop" when only the desktop shows it, or rename the loader's file Page.Loader.cs (Layout.Loader.cs, View.Loader.cs) to load its data on the server.`, naming the layout or the view when the loader is theirs, so no request reaches one, `/_data` or not.
+- **When** the only client loader is the page's own and the page is desktop-only
+- **Then** it maps its pages as before.
 
 ### CLIENT-26: A client installer keeps its client loaders
 

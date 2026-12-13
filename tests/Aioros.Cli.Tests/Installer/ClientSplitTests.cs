@@ -18,6 +18,8 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
 
     private static readonly string[] ServerStrings = ["LOADER_SECRET_FILTER_218", "FUNCTION_SECRET_QUERY_218"];
 
+    private static readonly string[] AuthorizationNames = ["PROBE_ROLE_218", "PROBE_CONST_POLICY_VALUE_218", "PROBE_LOADER_ROLE_218"];
+
     [Fact]
     [Trait("AC", "CLIENT-01")]
     public async Task AClientInstallerCarriesNoServerCodeAsync()
@@ -39,6 +41,26 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
         Assert.All(ServerStrings, secret => Assert.Contains(inProcess.Strings, text => text.Contains(secret, StringComparison.Ordinal)));
         Assert.Contains("Server", inProcess.ApplicationMethods);
         Assert.All(ServerAssemblies, name => Assert.Contains(name + ".dll", Files(published.InProcess)));
+        foreach (var name in AuthorizationNames)
+        {
+            Assert.False(await HoldsAsync(published.Client, name), name);
+            Assert.True(await HoldsAsync(published.InProcess, name), name);
+        }
+    }
+
+    private static async Task<bool> HoldsAsync(string folder, string marker)
+    {
+        byte[][] needles = [System.Text.Encoding.UTF8.GetBytes(marker), System.Text.Encoding.Unicode.GetBytes(marker)];
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            var bytes = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
+            if (needles.Any(needle => bytes.AsSpan().IndexOf(needle) >= 0))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [Fact]

@@ -80,6 +80,8 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     /// <summary>
     /// Whether this is a client build, whose loaders run on the server: each keeps its definition, codec and model, but
     /// its load is a stub that names neither the loader nor its services, since the installed client reads <c>/_data</c>.
+    /// Its pages and views carry no access rules either: the server enforces them, and their roles and policies are
+    /// often written only in server files.
     /// </summary>
     public bool ClientBuild { get; set; }
 
@@ -115,11 +117,11 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             initializers.Add("Platforms = " + platforms);
         }
 
-        if (Allows(page.Loader?.Type) || Allows(page.Type))
+        if (!ClientBuild && (Allows(page.Loader?.Type) || Allows(page.Type)))
         {
             initializers.Add("AllowAnonymous = true");
         }
-        else if (Access(layouts.Select(layout => layout.Model).Append(page)) is { Count: > 0 } access)
+        else if (!ClientBuild && Access(layouts.Select(layout => layout.Model).Append(page)) is { Count: > 0 } access)
         {
             initializers.Add("Access = [" + string.Join(", ", access) + "]");
         }
@@ -243,7 +245,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         if (view.Model.Loader is { } loader)
         {
             members.Add("Loader = " + Loader(view.Source, view.Model.Type, loader));
-            if (Access([view.Model]) is { Count: > 0 } access && !Allows(loader.Type))
+            if (!ClientBuild && Access([view.Model]) is { Count: > 0 } access && !Allows(loader.Type))
             {
                 members.Add("Access = [" + string.Join(", ", access) + "]");
             }

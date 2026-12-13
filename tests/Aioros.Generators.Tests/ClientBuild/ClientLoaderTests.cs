@@ -148,6 +148,45 @@ public sealed class ClientLoaderTests
     }
 
     [Fact]
+    [Trait("AC", "CLIENT-31")]
+    public void ADesktopOnlyPagesServerLoaderStatesWhoMayReadIt()
+    {
+        const string Attributes = "namespace Microsoft.AspNetCore.Authorization { public sealed class AuthorizeAttribute : System.Attribute { } public sealed class AllowAnonymousAttribute : System.Attribute { } }";
+        static GeneratorHarness Page(string loader, string platforms = Desktop) => new GeneratorHarness()
+            .Source(Attributes, "Authorization.cs")
+            .Source(Models)
+            .Source(loader, "Pages/Page.Loader.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", platforms);
+        const string Guard = "[Microsoft.AspNetCore.Authorization.Authorize] public sealed class ServerLoader";
+        var open = Page(ServerLoader).Run();
+        var guarded = new[]
+        {
+            Page(ServerLoader.Replace("public sealed class ServerLoader", Guard, StringComparison.Ordinal)),
+            Page(ServerLoader.Replace("public sealed class ServerLoader", "[Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class ServerLoader", StringComparison.Ordinal)),
+            Page(ServerLoader, " a:Page.Platforms=\"Web, Desktop\""),
+            Page(ServerLoader, string.Empty),
+            new GeneratorHarness()
+                .Source(Attributes, "Authorization.cs")
+                .Source(Models)
+                .Source(ServerLoader, "Pages/Page.Loader.cs")
+                .Source(ServerLoader.Replace("ServerLoader", "LayoutLoader", StringComparison.Ordinal).Replace("public sealed class LayoutLoader", Guard.Replace("ServerLoader", "LayoutLoader", StringComparison.Ordinal), StringComparison.Ordinal), "Pages/Layout.Loader.cs")
+                .Xaml("Pages/Layout.axaml", "<a:Outlet />", "MachineModel")
+                .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", Desktop),
+            new GeneratorHarness()
+                .Source(Models)
+                .ServerSource("Pages/Page.Loader.cs", ServerLoader)
+                .Xaml("Pages/Page.axaml", "<TextBlock />", "MachineModel", Desktop),
+        }.Select(harness => harness.Run()).ToList();
+
+        var warned = Assert.Single(open.Diagnostics);
+        Assert.Equal(("AIOROS057", DiagnosticSeverity.Warning, "/app/Pages/Page.Loader.cs"), (warned.Id, warned.Severity, warned.Location.SourceTree!.FilePath));
+        Assert.Equal(
+            "'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data",
+            warned.GetMessage(CultureInfo.InvariantCulture));
+        Assert.All(guarded, result => Assert.Empty(result.Diagnostics));
+    }
+
+    [Fact]
     [Trait("AC", "CLIENT-24")]
     public async Task AClientLoaderNeverUsesServerOnlyCodeAsync()
     {

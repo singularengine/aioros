@@ -8,6 +8,9 @@ public interface IOrders
 {
     /// <summary>The latest order.</summary>
     Task<string> LatestAsync();
+
+    /// <summary>Audits the orders, for auditors only.</summary>
+    Task<string> AuditAsync();
 }
 
 /// <summary>The home page's model, which reports what it got from the server.</summary>

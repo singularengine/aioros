@@ -60,6 +60,14 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor Overridden = new(
+        "AIOROS056",
+        "[Authorize] overridden by [AllowAnonymous] from farther away",
+        "[Authorize] on '{0}' is overridden by [AllowAnonymous] on '{1}', which is farther away, so anyone can call '{2}' (/_sf/{3}/{4}) without signing in; remove that [AllowAnonymous] and put it on the methods anyone may call, or remove this [Authorize] if the function is meant to be open",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     /// <summary>Reports a <c>[Memo]</c> or <c>[Cached]</c> result a loader could change and a shared cached result that could depend on the user.</summary>
     private static void ReportShared(GeneratorOutput output, INamedTypeSymbol type, FunctionEmitter emitter, Location fallback)
     {
@@ -159,6 +167,11 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             foreach (var (name, route, location) in emitter.Unguarded())
             {
                 output.ReportDiagnostic(Diagnostic.Create(Unguarded, location ?? all[0].Location, name, group, route));
+            }
+
+            foreach (var (authorize, guarded, name, route, anonymous) in emitter.Overridden())
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Overridden, authorize.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : all[0].Location, guarded, anonymous, name, group, route));
             }
 
             if (problems.Count > 0 || keys.Count > 0)

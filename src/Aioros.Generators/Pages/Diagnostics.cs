@@ -52,6 +52,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor OpenNativeLoader = new(
+        "AIOROS057",
+        "A desktop-only page's server loader has no access rule",
+        "'{0}' loads the data of '{1}', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor ClientAndServerLoader = new(
         "AIOROS055",
         "A page has a client loader and a server loader",

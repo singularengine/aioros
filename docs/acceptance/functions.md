@@ -2,7 +2,7 @@
 
 Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS046`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-31 criteria. Each has an identifier and exactly one test.
+32 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 
@@ -127,6 +127,17 @@ Service interfaces whose implementation always runs on the server: called in pro
   - (A warning until the beta, then an error.)
 
 *Precedent: Next.js and TanStack Start document every server function as a public endpoint the developer must guard; ASP.NET Core's `FallbackPolicy` and Rails' `before_action :authenticate_user!` with `skip_before_action` make the open endpoint the stated exception. Roslyn's ASP0026 likewise warns where an authorization attribute is silently overridden.*
+
+### FUNCTIONS-32: An Authorize overridden from farther away is reported
+
+- **Given** a registered function whose implementation's method has `[Authorize]` while its class has `[AllowAnonymous]`; one whose implementation's class has `[Authorize]` while its interface has `[AllowAnonymous]`; one whose implementation's method has `[Authorize]` while the interface's method has `[AllowAnonymous]`; and one whose class has `[Authorize]` and whose method has `[AllowAnonymous]`
+- **When** the project is built
+- **Then**
+  - Each of the first three gets warning `AIOROS056` at the `[Authorize]`, once per attribute: `[Authorize] on 'Shop.Store.BuyAsync' is overridden by [AllowAnonymous] on 'Shop.Store', which is farther away, so anyone can call 'Shop.IStore.BuyAsync' (/_sf/store/pay) without signing in; remove that [AllowAnonymous] and put it on the methods anyone may call, or remove this [Authorize] if the function is meant to be open`. Nearest to farthest: the implementing method, its class, the interface's method, the interface.
+  - The function stays open, as ASP.NET Core opens an action under a controller's `[AllowAnonymous]`: its route is `Anonymous` and carries no rule.
+  - The fourth, whose `[AllowAnonymous]` is nearer, reports nothing.
+
+*Precedent: ASP.NET Core's analyzer ASP0026, "[Authorize] overridden by [AllowAnonymous] from farther away", and its authorization middleware, where any `[AllowAnonymous]` wins.*
 
 ### FUNCTIONS-30: The fix adds Authorize to the implementation
 

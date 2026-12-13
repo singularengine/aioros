@@ -29,10 +29,11 @@ internal sealed class FunctionDeclaration(ITypeSymbol service, INamedTypeSymbol?
         && name.Identifier.ValueText == Method
         && name.TypeArgumentList.Arguments.Count == 2;
 
-    public static FunctionDeclaration? Read(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+    public static FunctionDeclaration? Read(GeneratorSyntaxContext context, CancellationToken cancellationToken) =>
+        Read((InvocationExpressionSyntax)context.Node, context.SemanticModel, cancellationToken);
+
+    public static FunctionDeclaration? Read(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
     {
-        var invocation = (InvocationExpressionSyntax)context.Node;
-        var model = context.SemanticModel;
         if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { Name: Method, TypeArguments.Length: 2 } method)
         {
             return method.ContainingType?.ToDisplayString() == Registration
@@ -63,6 +64,13 @@ internal sealed class FunctionDeclaration(ITypeSymbol service, INamedTypeSymbol?
             : null;
         return new FunctionDeclaration(service, implementation as INamedTypeSymbol, problem is null ? group : null, problem, invocation.GetLocation(), marked: false);
     }
+
+    /// <summary>The same declaration with its interface read from <paramref name="compilation"/>, which holds the tree it was found in.</summary>
+    public FunctionDeclaration Rebind(Compilation compilation, CancellationToken cancellationToken) =>
+        Location.SourceTree is { } tree
+        && compilation.GetSemanticModel(tree).GetDeclaredSymbol(tree.GetRoot(cancellationToken).FindNode(Location.SourceSpan), cancellationToken) is INamedTypeSymbol rebound
+            ? new(rebound, Implementation, Group, Problem, Location, Marked)
+            : this;
 
     public static FunctionDeclaration Mark(GeneratorAttributeSyntaxContext context) =>
         new(

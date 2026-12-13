@@ -64,7 +64,7 @@ public sealed partial class StoreModel : ObservableObject
         Parallel = result.Parallel;
         Seeding = result.Seeding;
         SeedText = result.SeedText;
-        var pages = Math.Max(1, (result.Total + GameStore.PageSize - 1) / GameStore.PageSize);
+        var pages = Math.Max(1, (result.Total + GameCatalog.PageSize - 1) / GameCatalog.PageSize);
         Empty = result.Total == 0;
         Summary = result.Total == 0 ? "No games match." : string.Create(CultureInfo.InvariantCulture, $"{result.Total:N0} games");
         PageText = string.Create(CultureInfo.InvariantCulture, $"Page {Math.Min(page, pages):N0} of {pages:N0}");

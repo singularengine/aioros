@@ -8,13 +8,7 @@ using Showcase.Uploads;
 var builder = AiorosApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.AddNavigation<IAppNavigator>();
-builder.AddServerFunction<IFinanceFunctions, FinanceFunctions>();
-builder.Services.AddSingleton<CustomerStore>();
-builder.AddServerFunction<ICustomerFunctions, CustomerFunctions>("customers");
 builder.Services.AddSingleton<Aioros.Pages.IPrecompileSource, Samples>();
-builder.Server(services => services.AddSingleton<Market>().AddHostedService<MarketFeed>());
-builder.Services.AddSingleton<BoardStore>();
-builder.AddServerFunction<IBoardFunctions, BoardFunctions>();
 builder.AddGames();
 builder.Services.AddHealthChecks();
 if (builder.Role == Aioros.Hosting.AiorosRole.Server)

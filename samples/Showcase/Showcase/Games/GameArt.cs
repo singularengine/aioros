@@ -30,7 +30,7 @@ public static class GameArt
         }
 
         kind = parts[1];
-        return id is >= 1 and <= GameSeeder.GameCount;
+        return id is >= 1 and <= GameCatalog.GameCount;
     }
 
     public static byte[] Render(int id, string kind)

@@ -273,11 +273,11 @@ public sealed class FunctionCacheGeneratorTests
     [Trait("AC", "FUNCTIONS-24")]
     public async Task SavingALumenIssueEvictsTheCachedListAndDetailAsync()
     {
-        var data = Path.Combine(Root(), "samples", "Lumen", "Lumen", "Data");
+        var lumen = Path.Combine(Root(), "samples", "Lumen", "Lumen");
         var harness = new GeneratorHarness().Source("global using System; global using System.Linq; global using System.Collections.Generic; global using System.Threading; global using System.Threading.Tasks;");
-        foreach (var file in new[] { "Store.cs", "IIssueFunctions.cs", "IProfileFunctions.cs", "IRecentFunctions.cs", "LumenFunctions.cs" })
+        foreach (var file in new[] { "Data/Store.cs", "Data/IIssueFunctions.cs", "Data/IProfileFunctions.cs", "Data/IRecentFunctions.cs", "Server/LumenFunctions.cs" })
         {
-            harness.Source(await File.ReadAllTextAsync(Path.Combine(data, file), TestContext.Current.CancellationToken));
+            harness.Source(await File.ReadAllTextAsync(Path.Combine(lumen, file), TestContext.Current.CancellationToken));
         }
 
         var result = harness

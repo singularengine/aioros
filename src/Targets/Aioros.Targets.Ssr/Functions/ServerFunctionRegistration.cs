@@ -44,6 +44,28 @@ public static class ServerFunctionRegistration
         return services.AddTransient(provider => (TInterface)functions.Client(provider.GetRequiredService<IHttpClientFactory>().CreateClient(functions.Group)));
     }
 
+    /// <summary>
+    /// Registers the generated client of every function group for the installed app working against <paramref name="server"/>,
+    /// which a client build needs since its registrations live in the server files it is compiled without; a group the
+    /// app registers itself keeps its own registration. Nothing without a server.
+    /// </summary>
+    public static IServiceCollection AddServerFunctionClients(this IServiceCollection services, IReadOnlyList<ServerFunctionGroup> groups, Uri? server)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        if (server is null)
+        {
+            return services;
+        }
+
+        foreach (var functions in groups)
+        {
+            services.AddHttpClient(functions.Group, http => http.BaseAddress = server);
+            services.TryAddTransient(functions.Interface, provider => functions.Client(provider.GetRequiredService<IHttpClientFactory>().CreateClient(functions.Group)));
+        }
+
+        return services;
+    }
+
     private static object Prepared(object caller, IServiceProvider provider)
     {
         if (caller is ICachedCalls cached)

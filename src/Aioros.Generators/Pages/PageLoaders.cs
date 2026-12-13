@@ -29,7 +29,7 @@ internal static class PageLoaders
 
     private static readonly HashSet<string> Deferred = new(StringComparer.Ordinal) { "System.Linq.IQueryable", "System.Linq.IQueryable`1", "System.Collections.Generic.IAsyncEnumerable`1" };
 
-    public static Dictionary<string, PageLoader> Find(SourceProductionContext output, Compilation compilation, DataShapes shapes, Func<string, string> relative, ICollection<string> files)
+    public static Dictionary<string, PageLoader> Find(GeneratorOutput output, Compilation compilation, DataShapes shapes, Func<string, string> relative, ICollection<string> files)
     {
         var found = new Dictionary<string, PageLoader>(StringComparer.Ordinal);
         if (compilation.GetTypeByMetadataName("Aioros.Pages.ILoader`1") is not { } contract)
@@ -60,7 +60,7 @@ internal static class PageLoaders
     }
 
     /// <summary>Binds a loader found by convention, reporting <c>AIOROS025</c> when it cannot be called; an interface loader needs no binding.</summary>
-    private static (bool Bound, LoaderCall? Call) Called(SourceProductionContext output, INamedTypeSymbol type, IMethodSymbol[]? methods, string file, Location? location)
+    private static (bool Bound, LoaderCall? Call) Called(GeneratorOutput output, INamedTypeSymbol type, IMethodSymbol[]? methods, string file, Location? location)
     {
         if (methods is null)
         {
@@ -76,7 +76,7 @@ internal static class PageLoaders
         return (call is not null, call);
     }
 
-    private static void CheckData(SourceProductionContext output, DataShapes shapes, INamedTypeSymbol type, ITypeSymbol? data, Location? location)
+    private static void CheckData(GeneratorOutput output, DataShapes shapes, INamedTypeSymbol type, ITypeSymbol? data, Location? location)
     {
         if (data is not null && Lazy(data) is { } lazy)
         {
@@ -116,7 +116,7 @@ internal static class PageLoaders
     /// The seconds a loader's <c>[Cached]</c> declares; none without it, and none, with <c>AIOROS024</c>, for a loader that
     /// reads <c>PageRequest.User</c> or takes the request in its constructor, since its page would depend on the user.
     /// </summary>
-    private static int? Lifetime(SourceProductionContext output, Compilation compilation, INamedTypeSymbol type, Location? location, LoaderCall? call)
+    private static int? Lifetime(GeneratorOutput output, Compilation compilation, INamedTypeSymbol type, Location? location, LoaderCall? call)
     {
         var cached = type.GetAttributes().FirstOrDefault(data => data.AttributeClass?.ToDisplayString() == "Aioros.Functions.CachedAttribute");
         if (cached?.ConstructorArguments.FirstOrDefault().Value is not int seconds)
@@ -151,7 +151,7 @@ internal static class PageLoaders
         new(loaders.Where(loader => loader.Data is not null).Select(loader => loader.Data!), SymbolEqualityComparer.Default);
 
     /// <summary>Checks each page, layout and view against its loader and the data the project's loaders return.</summary>
-    public static void Check(SourceProductionContext output, Compilation compilation, IEnumerable<(Location At, string File, INamedTypeSymbol? Model, PageLoader? Loader)> files, IEnumerable<PageLoader> loaders)
+    public static void Check(GeneratorOutput output, Compilation compilation, IEnumerable<(Location At, string File, INamedTypeSymbol? Model, PageLoader? Loader)> files, IEnumerable<PageLoader> loaders)
     {
         var data = DataTypes(loaders);
         var commands = new NavigatingCommands(compilation, output.CancellationToken);
@@ -161,7 +161,7 @@ internal static class PageLoaders
         }
     }
 
-    private static void Check(SourceProductionContext output, Location at, string file, INamedTypeSymbol? model, PageLoader? loader, HashSet<ITypeSymbol> data, NavigatingCommands commands)
+    private static void Check(GeneratorOutput output, Location at, string file, INamedTypeSymbol? model, PageLoader? loader, HashSet<ITypeSymbol> data, NavigatingCommands commands)
     {
         var parameters = Constructor(model)?.Parameters ?? [];
         foreach (var parameter in parameters.Where(parameter => data.Contains(parameter.Type) && !SymbolEqualityComparer.Default.Equals(parameter.Type, loader?.Data)))

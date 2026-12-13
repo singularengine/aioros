@@ -20,7 +20,7 @@ internal static class PlatformDeclarations
     /// The <c>Platforms</c> value of each file's page definition, or nothing for every platform, after reporting unknown
     /// names and Avalonia's <c>OnPlatform</c> where the web renders it.
     /// </summary>
-    public static Dictionary<string, string?> Collect(SourceProductionContext output, Dictionary<string, (string Path, string Text)> sources)
+    public static Dictionary<string, string?> Collect(GeneratorOutput output, Dictionary<string, (string Path, string Text)> sources)
     {
         var platforms = sources.ToDictionary(file => file.Key, file => Read(output, file.Value.Path, XamlPage.Parse(file.Value.Text)), StringComparer.Ordinal);
         ReportServerValues(output, sources, platforms);
@@ -28,7 +28,7 @@ internal static class PlatformDeclarations
     }
 
     /// <summary>The page definition's <c>Platforms</c> value, or nothing for every platform; an unknown name is <c>AIOROS031</c>.</summary>
-    private static string? Read(SourceProductionContext output, string path, XamlPage page)
+    private static string? Read(GeneratorOutput output, string path, XamlPage page)
     {
         if (page.Platforms is not { } written)
         {
@@ -53,7 +53,7 @@ internal static class PlatformDeclarations
     }
 
     /// <summary>Reports <c>AIOROS030</c> at each file that uses Avalonia's <c>OnPlatform</c>, unless it is a page the web never renders.</summary>
-    private static void ReportServerValues(SourceProductionContext output, Dictionary<string, (string Path, string Text)> sources, Dictionary<string, string?> platforms)
+    private static void ReportServerValues(GeneratorOutput output, Dictionary<string, (string Path, string Text)> sources, Dictionary<string, string?> platforms)
     {
         foreach (var source in sources.OrderBy(source => source.Key, StringComparer.Ordinal))
         {

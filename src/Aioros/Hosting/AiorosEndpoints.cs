@@ -22,7 +22,13 @@ public static class AiorosEndpoints
     public static WebApplication MapAioros(this WebApplication app, Action<PageConventions>? pages = null, bool notFound = true)
     {
         ArgumentNullException.ThrowIfNull(app);
-        if ((app.Services.GetService<AiorosMode>() ?? throw AiorosHost.Missing<AiorosMode>()).Desktop)
+        var mode = app.Services.GetService<AiorosMode>() ?? throw AiorosHost.Missing<AiorosMode>();
+        if (mode.Role != AiorosRole.Client)
+        {
+            app.Services.GetRequiredService<AiorosApp>().ServerPipeline?.Invoke(app);
+        }
+
+        if (mode.Desktop)
         {
             return app;
         }

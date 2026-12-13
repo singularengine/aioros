@@ -71,7 +71,11 @@ public sealed class GuideTests
         var loader = await app.ReadAsync("Pages/inbox/[id]/Page.Loader.cs");
         Assert.Contains("public sealed class InboxLoader", loader, StringComparison.Ordinal);
         Assert.Contains("Load(string id)", loader, StringComparison.Ordinal);
-        Assert.Contains("partial class InboxModel(InboxData data)", await app.ReadAsync("Models/InboxModel.cs"), StringComparison.Ordinal);
+        var model = await app.ReadAsync("Models/InboxModel.cs");
+        Assert.Contains("partial class InboxModel(InboxData data)", model, StringComparison.Ordinal);
+        Assert.Contains("public sealed record InboxData(string Id);", model, StringComparison.Ordinal);
+        Assert.DoesNotContain("record InboxData", loader, StringComparison.Ordinal);
+        Assert.Contains("using Shop.Models;", loader, StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/Layout.axaml"], layout.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
         Assert.Contains("<a:Outlet />", await app.ReadAsync("Pages/inbox/Layout.axaml"), StringComparison.Ordinal);
         Assert.Equal(["Pages/inbox/NotFound.axaml"], notFound.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));

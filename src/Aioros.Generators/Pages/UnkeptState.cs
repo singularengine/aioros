@@ -25,7 +25,7 @@ internal static class UnkeptState
         "IsChecked", "SelectedIndex", "SelectedItem", "SelectedItems", "SelectedValue", "Value", "SelectedDate", "SelectedTime", "SelectedDates",
     };
 
-    public static void Report(SourceProductionContext output, Compilation compilation, string text, INamedTypeSymbol? model, IEnumerable<string> kept)
+    public static void Report(GeneratorOutput output, Compilation compilation, string text, INamedTypeSymbol? model, IEnumerable<string> kept)
     {
         if (model is null || model.DeclaringSyntaxReferences.Length == 0 || Root(text) is not { } root
             || string.Equals(root.Attribute(XName.Get("Web.Live", KeptMembers.AiorosNamespace))?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))

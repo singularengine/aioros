@@ -15,6 +15,10 @@
   <ItemGroup Condition="'$(AiorosDesign)' == 'true'">
     <AdditionalFiles Include="**/*.scenarios.json" Exclude="$(BaseOutputPath)**;$(BaseIntermediateOutputPath)**" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AiorosClientBuild)' == 'true'">
+    <ProjectReference Remove="@(ProjectReference->WithMetadataValue('Aioros', 'Server'))" />
+    <PackageReference Remove="@(PackageReference->WithMetadataValue('Aioros', 'Server'))" />
+  </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(AiorosEngineInNativeAot)' != 'true'">
     <RuntimeHostConfigurationOption Include="Aioros.Avalonia.IsSupported" Value="false" Trim="true" />
   </ItemGroup>
@@ -30,10 +34,22 @@
     <CompilerVisibleProperty Include="AiorosServer" />
     <CompilerVisibleProperty Include="AiorosScheme" />
     <CompilerVisibleProperty Include="AiorosDesign" />
+    <CompilerVisibleProperty Include="AiorosClientBuild" />
+    <CompilerVisibleProperty Include="AiorosClient" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Aioros.txt" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosReferencedSource" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosReferencedProject" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosServerSource" />
   </ItemGroup>
+
+  <Target Name="AiorosServerSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <_AiorosServerSource Include="@(Compile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Compile.Identity)', '^(Server[\\/].*\.cs|.*\.(Server|Loader)\.cs)$'))" />
+      <Compile Remove="@(_AiorosServerSource)" />
+      <AdditionalFiles Include="@(_AiorosServerSource)" AiorosServerSource="true" />
+      <_AiorosServerSource Remove="@(_AiorosServerSource)" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="AiorosReferencedSources" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" DependsOnTargets="ResolveProjectReferences"
           Condition="'$(AiorosReferencedSources)' != 'false' and '$(BuildProjectReferences)' != 'false' and '$(IsGraphBuild)' != 'true'">

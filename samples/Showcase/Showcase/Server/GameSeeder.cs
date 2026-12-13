@@ -10,7 +10,7 @@ namespace Showcase.Games;
 /// </summary>
 public sealed class GameSeeder(IDbContextFactory<GamesDb> factory, IServiceScopeFactory scopes, SeedProgress progress, GamesOptions options, ILogger<GameSeeder> logger) : BackgroundService
 {
-    public const int GameCount = 8_000;
+    public const int GameCount = GameCatalog.GameCount;
     public const int PlayerCount = 20_000;
     private const int ChunkSize = 50;
     private static readonly DateTime Now = new(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);

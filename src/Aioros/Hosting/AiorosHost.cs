@@ -91,7 +91,7 @@ public static partial class AiorosHost
     }
 
     internal static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app, string? installedFolder, bool firstRun = false) =>
-        Add(WebApplication.CreateBuilder(new WebApplicationOptions { Args = AiorosMode.Settings(args), ContentRootPath = installedFolder }), args, app, firstRun);
+        WithServer(Add(WebApplication.CreateBuilder(new WebApplicationOptions { Args = AiorosMode.Settings(args), ContentRootPath = installedFolder }), args, app, firstRun), app);
 
     /// <summary>
     /// Adds Aioros to a builder the app created itself, with its own configuration sources and services, as
@@ -105,7 +105,18 @@ public static partial class AiorosHost
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(app);
-        return Add(builder, args, app, AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme));
+        return WithServer(Add(builder, args, app, AiorosMode.IsInstalled && AvaloniaEngine.StartInstalled(args, app.Scheme)), app);
+    }
+
+    /// <summary>Runs the app's server entry point, after the framework's registrations as a registration in <c>Program.cs</c> would, except in the installed client.</summary>
+    private static WebApplicationBuilder WithServer(WebApplicationBuilder builder, AiorosApp app)
+    {
+        if (Mode(builder).Role != AiorosRole.Client)
+        {
+            app.ServerServices?.Invoke(builder);
+        }
+
+        return builder;
     }
 
     private static WebApplicationBuilder Add(WebApplicationBuilder builder, string[] args, AiorosApp app, bool firstRun)
@@ -118,13 +129,8 @@ public static partial class AiorosHost
         services.AddSingleton(mode);
         services.AddSingleton<IEventBus, EventBus>();
         Register(app);
-        if (mode.Desktop)
+        if (RoleServices.Add(builder, app, mode))
         {
-            services.AddPageNavigator();
-            services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer, NoServer>();
-            AvaloniaEngine.AddDesktop(services);
-            services.AddRemoteLoaderResults(mode.Server);
-            services.AddDataKeys();
             return builder;
         }
 

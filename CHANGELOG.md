@@ -19,6 +19,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A soft navigation or a post answer that replaced the whole page while a flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar) was open removed the dialog's `open` attribute without closing it, which hid it but left it in the top layer and the page inert, with no `close` event and a stale `aria-expanded` on its trigger. The morph now keeps a sheet's `open`, so leaving the page closes it and a post answer leaves it open (SSR-509, SSR-510, #215).
+- A server function with a parameter named `access` did not compile (`CS0136`): the in-process caller's access check declared a local of that name. A parameter named `http` or `Contract` hid the client's `HttpClient` or contract, one named after a generated helper (`Memo{function}`, `Cached{function}`) hid the helper, and one named `await` failed in the async in-process caller. The generated code now keeps its own names to a trailing `__`, qualifies its members and escapes contextual keywords with `@` as well as keywords, so any parameter name compiles and round-trips (FUNCTIONS-28).
 
 ### Security
 

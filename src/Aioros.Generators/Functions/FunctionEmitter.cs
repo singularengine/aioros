@@ -61,6 +61,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
 
         code.Append("/// <summary>Calls the server functions of <see cref=\"").Append(type.Name).Append("\"/> over HTTP.</summary>\n");
         code.Append(access).Append(" sealed class ").Append(_name).Append("Client(global::System.Net.Http.HttpClient http) : ").Append(interfaceName).Append("\n{\n");
+        code.Append("    private readonly global::System.Net.Http.HttpClient http__ = http;\n\n");
         code.Append("    internal const string Contract = \"").Append(Contract()).Append("\";\n");
         foreach (var method in methods)
         {
@@ -98,7 +99,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         code.Append("\n    public ").Append(method.ReturnType.ToDisplayString(Full)).Append(' ').Append(method.Name).Append('(').Append(parameters).Append(") =>\n");
         code.Append("        ").Append(Runtime).Append("ServerFunctionCalls.CallAsync<").Append(method.Name).Append("Arguments")
             .Append(result is null ? string.Empty : ", " + result.ToDisplayString(Full)).Append(">(\n");
-        code.Append("            http,\n            \"").Append(group).Append("\",\n            \"").Append(RouteName(method)).Append("\",\n            Contract,\n            new ").Append(method.Name).Append("Arguments(")
+        code.Append("            http__,\n            \"").Append(group).Append("\",\n            \"").Append(RouteName(method)).Append("\",\n            ").Append(_name).Append("Client.Contract,\n            new ").Append(method.Name).Append("Arguments(")
             .Append(string.Join(", ", Values(method).Select(parameter => Escape(parameter.Name))))
             .Append("),\n            static (w, a) =>\n            {\n                w.WriteStartObject();\n");
         foreach (var parameter in Values(method))
@@ -136,11 +137,11 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
             var result = Result(method) is not null;
             var memo = result && _memos[method].Marked;
             var inner = memo
-                ? "(keys__ is " + Runtime + "ICallMemo memo__ ? Memo" + method.Name + "(memo__" + string.Concat(method.Parameters.Select(parameter => ", " + Escape(parameter.Name))) + ") : " + direct + ")"
+                ? "(keys__ is " + Runtime + "ICallMemo memo__ ? this.Memo" + method.Name + "(memo__" + string.Concat(method.Parameters.Select(parameter => ", " + Escape(parameter.Name))) + ") : " + direct + ")"
                 : direct;
             var cached = result && _caches[method].Caches;
             var call = (cached
-                ? "(cache__ is { } cached__ ? Cached" + method.Name + "(cached__" + string.Concat(method.Parameters.Select(parameter => ", " + Escape(parameter.Name))) + ") : " + inner + ")"
+                ? "(cache__ is { } cached__ ? this.Cached" + method.Name + "(cached__" + string.Concat(method.Parameters.Select(parameter => ", " + Escape(parameter.Name))) + ") : " + inner + ")"
                 : inner) + ".ConfigureAwait(false)";
             var guard = Guard(code, method, ruled++);
             code.Append("    public async ").Append(method.ReturnType.ToDisplayString(Full)).Append(' ').Append(method.Name).Append('(').Append(parameters).Append(")\n    {\n");
@@ -265,7 +266,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
 
         var name = "Rules" + index.ToString(CultureInfo.InvariantCulture) + "__";
         code.Append("    private static readonly global::System.Collections.Immutable.ImmutableArray<").Append(Runtime).Append("ServerFunctionAccess> ").Append(name).Append(" = ").Append(rules).Append(";\n\n");
-        return "        if (access__ is { } access)\n        {\n            await access.CheckAsync(" + name + ").ConfigureAwait(false);\n        }\n\n";
+        return "        if (access__ is { } guard__)\n        {\n            await guard__.CheckAsync(" + name + ").ConfigureAwait(false);\n        }\n\n";
     }
 
     /// <summary>The function's access rules as a collection expression of <c>ServerFunctionAccess</c>, or none when it is open.</summary>
@@ -342,5 +343,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
 
     private static string Pascal(string name) => name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name.Substring(1);
 
-    private static string Escape(string name) => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? name : "@" + name;
+    internal static string Escape(string name) =>
+        Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+        && Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetContextualKeywordKind(name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? name : "@" + name;
 }

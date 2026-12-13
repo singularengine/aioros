@@ -157,7 +157,7 @@ internal sealed class FunctionKeys
             return (string.Empty, $"'{names[0]}' is no parameter of '{method.Name}'");
         }
 
-        var access = new StringBuilder(Escape(parameter.Name));
+        var access = new StringBuilder(FunctionEmitter.Escape(parameter.Name));
         var type = parameter.Type;
         foreach (var name in names.Skip(1))
         {
@@ -167,7 +167,7 @@ internal sealed class FunctionKeys
                 return (string.Empty, $"'{type.ToDisplayString()}' has no member '{name}'");
             }
 
-            access.Append(type.IsValueType && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T ? "." : "?.").Append(Escape(name));
+            access.Append(type.IsValueType && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T ? "." : "?.").Append(FunctionEmitter.Escape(name));
             type = member is IPropertySymbol property ? property.Type : ((IFieldSymbol)member).Type;
         }
 
@@ -186,6 +186,4 @@ internal sealed class FunctionKeys
     }
 
     private static string Literal(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
-
-    private static string Escape(string name) => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? name : "@" + name;
 }

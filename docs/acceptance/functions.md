@@ -2,7 +2,7 @@
 
 Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action. Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-27 criteria. Each has an identifier and exactly one test.
+28 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 
@@ -139,6 +139,14 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Then** its client writes the arguments and reads the result, and its routes read the arguments and write the result, with emitted `Utf8JsonWriter` and `JsonElement` code shared with loader data (GENERATOR-27): no `JsonSerializer` and no reflection in the generated code; a missing argument is its type's default; a function returning `Task<T?>` that returns `null` gives `null` through the client.
 
 *Precedent: System.Text.Json source generation and ASP.NET Core's Request Delegate Generator, which emit the (de)serialization of each endpoint at build time for Native AOT.*
+
+### FUNCTIONS-28: Parameters may take any name the generated code uses
+
+- **Given** a registered interface whose functions are guarded, memoized, cached and keyed, and take a parameter for every name the generated code introduces (`access`, `http`, `Contract`, `w`, `a`, `e`, `service`, `arguments`, `cancellationToken`, `context`, `request`, `services`, `result`, `implementation`, `keys`, `cache`, `memo`, `cached`, `failure`, `recorded`, and its helpers' names `Memo{function}` and `Cached{function}`), the keywords `@class` and `@event`, and the contextual keyword `await`
+- **When** the project is built and each function is called through its route, its client and its in-process caller with an access, a memo and a cache
+- **Then** the generated code compiles, every argument reaches the implementation unchanged, and the client sends each one under its parameter's name (`class`, `event`, `await`, `access`, ...).
+
+*Precedent: the C# specification reserves identifiers containing `__` for the implementation, so the generated code gives its own locals, fields and lambda parameters that suffix, qualifies its members and escapes keyword parameters with `@`; ASP.NET Core's Request Delegate Generator suffixes the locals it derives from a handler's parameters (`{name}_local`) and escapes keywords through Roslyn's `SyntaxFacts`, as this generator does.*
 
 ### FUNCTIONS-15: Function data the generated code cannot send is reported
 

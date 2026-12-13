@@ -143,7 +143,7 @@ Everything a server function takes or returns crosses the network to the install
 - **Then**
   - The first two are `AIOROS052` at their method: `'IOrders.Latest' returns 'Order', which is server-only (declared in Server/Order.cs, a server file); everything a server function takes or returns reaches the installed client, so use a contract type: a DTO in client code or in a project marked Aioros="Contract"`, and `takes` for the parameter; `AIOROS049` is not reported again for them.
   - The client record is not reported.
-  - An interface registered with `AddServerFunction<IStock, Stock>()` without `[ServerFunctions]` is reported at the registration.
+  - An interface registered with `AddServerFunction<IStock, Stock>()` without `[ServerFunctions]` is reported at its method when it is declared in the project, and at the registration when it comes from a referenced assembly.
   - A server function's interface declared in a server file is `AIOROS052`: `'IAudit' is a server function's interface, but it is declared in Server/IAudit.cs, a server file; the installed client calls it, so declare it in client code`.
   - With `<AiorosClient>true</AiorosClient>`, they are errors.
 
@@ -152,6 +152,9 @@ Everything a server function takes or returns crosses the network to the install
 - **Given** `ShopDb : DbContext` in `Server/ShopDb.cs` with a `DbSet<Customer>`, `Customer` declared in client code, and a client record `CustomerPage` holding a `List<Customer>`
 - **When** a server function returns `Task<Customer>` and another returns `Task<CustomerPage>`
 - **Then** both are `AIOROS052`: `'ICustomers.Find' returns 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs`, and for the record `returns 'CustomerPage', which holds 'Customer' ...`; a type no `DbSet` maps is not reported.
+- **Given** `Shop.Contracts`, a referenced project, declaring `Order`, a record `OrderEnvelope(Order Item, int Count)` and a class `OrderBox` with an `Order?` property, and `Shop.Backend`, referenced with `Aioros="Server"`, whose `DbContext` `OrdersDb` maps `DbSet<Order>`
+- **When** server functions return `Task<OrderEnvelope>`, `Task<OrderBox>` and `Task<List<OrderBox>>`
+- **Then** each is `AIOROS052`: `returns 'OrderEnvelope', which holds 'Order', an entity that 'OrdersDb' maps (DbSet<Order>) ...`, and the same with `'OrderBox'` for the other two.
 
 ### CLIENT-19: A contract project holds every server-function interface
 

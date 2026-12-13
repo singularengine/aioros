@@ -11,7 +11,14 @@ namespace Aioros.Mcp.Hub;
 /// agent's client declared elicitation at <c>initialize</c>, <c>aioros mcp</c> asks the person with
 /// <c>elicitation/create</c>, reports a decision with the hub's <see cref="AnswerTool"/>
 /// (<c>{ "request", "decision" }</c>, the decision <see cref="Once"/>, <see cref="Session"/> or <see cref="Deny"/>), and sends
-/// the call again when it was allowed; otherwise the agent gets the permission request as the hub answered it.
+/// the call again when it was allowed; otherwise the agent gets the permission request as the hub answered it. The
+/// prompt shows the hub's message followed by the capability, the session and the route it asks for.
+/// <para>
+/// <see cref="AnswerTool"/> is the bridge's alone: the bridge removes it from the hub's <c>tools/list</c> answer to the
+/// agent and refuses an agent's call to it with an invalid params error, never relaying it, so the decision a hub receives
+/// through a bridged session is the person's. A hub must take <see cref="AnswerTool"/> only through the bridge; a hub that
+/// other clients reach with the session's token needs its own check that the answer came from the bridge.
+/// </para>
 /// </summary>
 public static class HubPermissions
 {

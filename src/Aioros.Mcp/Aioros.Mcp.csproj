@@ -13,6 +13,9 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Aioros.Cli.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="..\..\docs\*.md" LogicalName="docs/%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 </Project>

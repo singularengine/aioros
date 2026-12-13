@@ -57,6 +57,8 @@ internal sealed class DevToolsConnection : IAsyncDisposable
 
     private int _closed;
 
+    private int _attachesEveryTarget;
+
     private int _disposed;
 
     private Task _loops = Task.CompletedTask;
@@ -110,9 +112,9 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     public void Start() => _loops = Task.WhenAll(Task.Run(ReadAsync, CancellationToken.None), Task.Run(WriteAsync, CancellationToken.None));
 
     /// <summary>The page of a flattened session on this socket.</summary>
-    public DevToolsPage Attach(string? session)
+    public DevToolsPage Attach(string? session, DevToolsPage? owner = null, string? target = null, string? context = null)
     {
-        var page = new DevToolsPage(this, session);
+        var page = new DevToolsPage(this, session, owner, target, context);
         ImmutableInterlocked.Update(ref _pages, static (pages, added) => pages.Add(added), page);
         return page;
     }
@@ -245,14 +247,35 @@ internal sealed class DevToolsConnection : IAsyncDisposable
     }
 
     /// <summary>Queues <paramref name="method"/> on <paramref name="page"/>'s session without waiting: its answer is dropped.</summary>
-    public void Post(DevToolsPage page, string method, Action<Utf8JsonWriter> parameters)
+    public void Post(DevToolsPage page, string method, Action<Utf8JsonWriter> parameters) => Post(page.Session, method, parameters);
+
+    /// <summary>Queues <paramref name="method"/> on <paramref name="session"/>, the browser's when none, without waiting: its answer is dropped.</summary>
+    public void Post(string? session, string method, Action<Utf8JsonWriter>? parameters)
     {
-        var command = Command(Interlocked.Increment(ref _next), method, page.Session, parameters);
+        var command = Command(Interlocked.Increment(ref _next), method, session, parameters);
         if (!_outgoing.Writer.TryWrite(command))
         {
             ArrayPool<byte>.Shared.Return(command.Buffer);
         }
     }
+
+    /// <summary>
+    /// Attaches, once per connection, every target the browser starts, each paused until <see cref="StartedTargets"/>
+    /// resumes it, so a restricted page's popups and service workers are restricted before their first request.
+    /// </summary>
+    public async Task AttachEveryTargetAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _attachesEveryTarget, 1) == 0)
+        {
+            await SendAsync(null, "Target.setAutoAttach", DevToolsPage.AutoAttach, cancellationToken);
+        }
+    }
+
+    /// <summary>The page of <paramref name="target"/> on this connection, when it drives one.</summary>
+    public DevToolsPage? PageOfTarget(string? target) => target is null ? null : _pages.FirstOrDefault(page => page.Target == target);
+
+    /// <summary>A restricted page of <paramref name="context"/> on this connection, whose allowed origins its service workers keep.</summary>
+    public DevToolsPage? RestrictedIn(string? context) => context is null ? null : _pages.FirstOrDefault(page => page.Owner == page && page.Context == context && page.Restricted);
 
     /// <summary>Ends the connection: every pending command fails, every page is gone, nothing more is written.</summary>
     public void Close()
@@ -366,6 +389,10 @@ internal sealed class DevToolsConnection : IAsyncDisposable
         else if (envelope.Method.SequenceEqual("Fetch.requestPaused"u8))
         {
             PageOf(envelope.Session)?.OnRequestPaused(envelope.Params);
+        }
+        else if (envelope.Method.SequenceEqual("Target.attachedToTarget"u8))
+        {
+            StartedTargets.Attached(this, PageOf(envelope.Session), envelope.Params);
         }
     }
 

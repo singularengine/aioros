@@ -86,6 +86,18 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 
 *Precedent: Playwright's `route.abort()` answers `Fetch.requestPaused` with `Fetch.failRequest` and `BlockedByClient`, after `Fetch.enable` with a pattern for every URL at the request stage. `Fetch` pauses navigations and subresources alike and lets the tool decide on an allow-list; `Network.setBlockedURLs` only takes patterns to block and reports nothing of its own.*
 
+### DEVTOOLS-22: The popups, iframes and workers a restricted target starts keep its allowed origins
+
+- **Given** a browser, the app's page server, a server on an allowed origin reached as `localhost`, another site than the app's `127.0.0.1`, so its iframe runs in a process and a target of its own, and a server on another origin, each serving an image
+- **When** a target is opened on the app's page with the allowed origin as its only `AllowedOrigins`, and its page opens a popup with `window.open` and another through a `target=_blank` link, each a page of the app's origin, embeds an iframe from the allowed origin, starts a dedicated worker and a shared worker, and registers a service worker that answers a request of the page; each popup and the iframe load an image from the allowed origin and one from the other origin, and each worker fetches the other origin's image (`mode: 'no-cors'`)
+- **Then**
+  - the popups, the iframe and the workers run, and their requests to the app's and the allowed origin load;
+  - their requests to the other origin fail, so the other server receives none of them;
+  - each refusal is read from the opening page's `Blocked` stream, in order, with its URL, its origin and its resource type: `Image` from each popup and from the iframe, then `XHR` for the dedicated worker's, the shared worker's and the service worker's fetch, as Chromium names a fetch paused at the request stage;
+  - a target the browser starts that no restricted page started, such as a shared worker of a target that is not restricted, is resumed and runs unrestricted.
+
+*Precedent: Playwright's `CRBrowser` and `CRPage` send `Target.setAutoAttach` with `autoAttach`, `waitForDebuggerOnStart` and `flatten` on the browser (popups and service workers, `CRServiceWorker`) and on each frame's session (out-of-process iframes), enable `Fetch` on every attached session its routes apply to, and send `Runtime.runIfWaitingForDebugger` with those commands, so the new target's first request is already paused; a target it does not take over is resumed and detached. WebSocket connections are not `Fetch` requests in Chromium.*
+
 ## Frames
 
 ### DEVTOOLS-05: A screencast streams JPEG frames at the target's size

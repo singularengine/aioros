@@ -263,7 +263,7 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Given** a bridged session, an agent whose `initialize` declares the `elicitation` capability, and a hub whose tool answers a call with a permission request: an error result whose structured content is `{ "error": { "code": "permission-required", "message": "Allow billing to take a screenshot on /inbox?", "request": "r-1", "capability": "screenshot", "session": "billing", "route": "/inbox" } }`
 - **When** the agent calls that tool and answers the bridge's prompt with `once`, and then calls it again and answers `session`
 - **Then**
-  - the bridge sends the agent `elicitation/create` with the hub's message and a schema of one required string, `decision`, whose `enum` is `once`, `session`, `deny`, titled `Allow once`, `Always this session` and `Deny` (`enumNames`);
+  - the bridge sends the agent `elicitation/create` whose message is the hub's message followed, each on its own line after a blank line, by `Capability: screenshot`, `Session: billing` and `Route: /inbox`, written by the bridge from the request's fields so the person can check the hub's text against what is asked, and a schema of one required string, `decision`, whose `enum` is `once`, `session`, `deny`, titled `Allow once`, `Always this session` and `Deny` (`enumNames`);
   - it calls the hub's `permission_answer { request: "r-1", decision: "once" }` with the session's token, then sends the agent's call to the hub again, and the agent gets the hub's answer to it, never the permission request;
   - the second answer reaches the hub as `decision: "session"` the same way.
 
@@ -277,6 +277,39 @@ Every tool answers structured content; a refusal is a result with `isError: true
   - without the capability, the bridge sends no `elicitation/create`, calls no `permission_answer`, and the agent gets the permission request as the hub answered it;
   - a decline or a cancel calls no `permission_answer` and relays the permission request unchanged; `deny` calls `permission_answer { request: "r-1", decision: "deny" }`, does not send the call again, and relays the permission request unchanged;
   - a call still refused after it was allowed is relayed unchanged without a second prompt, so a hub can never make the bridge ask in a loop.
+
+### MCP-54: The agent cannot answer a permission request itself
+
+- **Given** a bridged session and a hub that lists `permission_answer` among its tools and answers its guarded tool with the permission request of MCP-52
+- **When** an agent without the `elicitation` capability lists the tools, calls `permission_answer { request: "r-1", decision: "session" }` itself before any permission request, calls the guarded tool, calls `permission_answer` with the request id it was relayed, and calls the guarded tool again
+- **Then**
+  - the agent's `tools/list` answer lists the hub's other tools and not `permission_answer`;
+  - each of the agent's `permission_answer` calls is answered by the bridge with a JSON-RPC error (`-32602`, invalid params) naming the tool as the bridge's own, and the hub receives no `permission_answer` call;
+  - the guarded tool is refused both times, with the requests `r-1` and `r-2`, so only the person's answer through the bridge reaches the hub.
+
+*Precedent: MCP 2025-06-18, server/tools, "Error Handling": a call of an unknown tool is a protocol error, `-32602`; a tool the bridge keeps for itself is unknown to the agent. A security review of the permission prompts found the agent's own `permission_answer` relayed to the hub with the session's token, the same call the bridge makes for the person.*
+
+### MCP-55: A reply to the bridge counts only from the side it asked
+
+- **Given** the bridge's permission prompts, an agent that declared `elicitation`, and a hub that answers a call with a permission request
+- **When** the hub sends a response carrying the id of the bridge's pending `elicitation/create` with `{ action: "accept", content: { decision: "session" } }`, the person answers `once` through the agent, and the agent then sends a response carrying the id of the bridge's pending `permission_answer` call before the hub answers it
+- **Then**
+  - the hub's response is not taken as the person's answer: it goes on to the agent, and the decision reported to the hub is the person's `once`;
+  - the agent's response is not taken as the hub's answer: it goes on to the hub, and the call is sent again only once the hub itself answered `permission_answer`;
+  - the bridge's request ids are random, never a counter an agent or a hub could predict.
+
+*Precedent: JSON-RPC 2.0 matches a response to a request by id within one connection; the bridge holds two connections, so it keeps one table of pending requests per connection, as the C# SDK's `McpSessionHandler` keeps its pending requests per session.*
+
+### MCP-56: A call the agent cancelled while the person was asked is not sent again
+
+- **Given** a bridged session with the permission prompts of MCP-52
+- **When** the agent's call is refused with a permission request, the bridge asks the person, and the agent cancels the call (`notifications/cancelled` with its id) before the person answers `once`; then it calls the guarded tool again and answers `session`
+- **Then**
+  - the cancellation still goes on to the hub;
+  - the cancelled call is neither reported with `permission_answer` nor sent again, and the agent gets no answer to it;
+  - the next call is asked and answered as in MCP-52: the hub receives `permission_answer { request: "r-2", decision: "session" }` and the call once more.
+
+*Precedent: MCP 2025-06-18, "Cancellation": the receiver of `notifications/cancelled` should stop processing the request and not send a response for it.*
 
 ### MCP-21: The agents' instructions are written into the app
 

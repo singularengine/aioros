@@ -2,7 +2,7 @@
 
 The website opens the installed desktop app on the same page through a deep link, and the installed app keeps itself up to date. An app becomes installable by naming its URL scheme, the MSBuild property `AiorosScheme`. A deep link carries only a navigation path, checked against the app's routes, never a token (`<scheme>://open?path=/orders/42`, RFC 8252 section 8.1: any app can invoke or claim a scheme). Windows and Linux start a new process with the URL, so the app is single-instance and forwards its arguments to the running instance over a named pipe, as VS Code and Tauri's single-instance plugin do; macOS delivers the URL to the running app through Avalonia's `IActivatableLifetime`. The scheme is registered at run time on Windows (`HKCU\Software\Classes`, as Tauri's deep-link plugin does) and Linux (a `.desktop` file with `x-scheme-handler`, as Tauri does), and at build time on macOS (`CFBundleURLTypes`). Installers and updates come from Velopack.
 
-25 criteria. Each has an identifier and exactly one test.
+28 criteria. Each has an identifier and exactly one test.
 
 ## Deep link
 
@@ -157,18 +157,44 @@ An installer published for the Client role (`aioros build --installer --server=.
 ### INSTALL-24: A client publish fails on server configuration or a secret in its output
 
 - **Given** a client installer's publish folder
-- **When** it holds `appsettings.Client.json` naming, at any depth and in any case, a key with a configuration path segment (a nested key or a `:`-separated one, its JSON escapes decoded) that contains `ConnectionString`, `Secret`, `Password`, `Passwd`, `Passphrase`, `Credential`, `Token`, `ApiKey`, `AccessKey`, `PrivateKey`, `SigningKey`, `EncryptionKey` or `MasterKey` (with or without `-` or `_` before `Key`), or that is `Key` or `Pwd` or ends in `_Key`; or any published text file (`.json`, `.xml`, `.config`, `.txt`, `.pem`, `.key`, `.yaml`, `.ini`, `.env` and the like, but the SDK's `deps.json` and `runtimeconfig.json` and an assembly's XML documentation) holds, its JSON escapes decoded, a value in a known secret format (a connection string's `Password=` or `Pwd=`, a private key block, a GitHub token, a Stripe live or test secret or restricted key or webhook secret, a Slack token, an AWS access key, a Google API key, a JSON Web Token); or it holds another `appsettings*.json`, a `secrets.json` or a `.pdb` (left there by an earlier publish)
+- **When** it holds `appsettings.Client.json` naming, at any depth and in any case, a key with a configuration path segment (a nested key or a `:`-separated one, its JSON escapes decoded, compared without `-`, `_` or `.`) that is `Token`, `Pwd`, `Credential` or `Credentials`, or is or ends in `ConnectionString`, `ConnectionStrings`, `ConnStr`, `Secret`, `Secrets`, `Password`, `Passwd`, `Passphrase`, `ApiKey`, `AccessKey`, `SecretKey`, `PrivateKey`, `SigningKey`, `EncryptionKey`, `MasterKey`, `AccessToken`, `RefreshToken`, `BearerToken`, `AuthToken` or `ApiToken`; or that is `Key` holding a value of 16 characters or more, without spaces, as random as a key (a Shannon entropy of 3.5 bits per character or more); or any published text file (a file whose first 8 KB hold no NUL byte, or that a UTF-8, UTF-16 or UTF-32 byte order mark or UTF-16's NUL pattern says how to decode, whatever its extension or none: `.json`, `.js`, `.md`, `.csv`, `.yaml`, `.env`, `.pem`, `.bak`, `credentials`; but neither an assembly, an archive or an image, nor the SDK's `deps.json` and `runtimeconfig.json`, nor an assembly's XML documentation) holds, its JSON escapes decoded, or in a run of 32 base64 characters or more that decodes to printable text, a value in a known secret format (a connection string's `Password=` or `Pwd=` beside another of its keys, a private key block, a GitHub token, a Stripe live or test secret or restricted key or webhook secret, a Slack token, an AWS access key, a Google API key, a JSON Web Token whose header decodes to a JSON object with `alg`), each a whole token; or it holds another `appsettings*.json`, a `secrets.json` or a `.pdb` (left there by an earlier publish)
 - **Then** the publish fails with `error AIOROS047` led by the file, and by the line for a key or a value, naming the key's configuration path or the kind of value and the key holding it (never the value) and saying where the setting belongs: on the server, in its configuration, user secrets or environment, reached through a server function.
 - **When** `appsettings.Client.json` holds only client settings, or is absent
 - **Then** the publish succeeds.
 
-*Precedent: .NET configuration flattens JSON into `:`-separated paths and reads its escapes; the value formats are the prefixes GitHub's secret scanning and the providers document (`sk_test_`, `rk_live_`, `whsec_`).*
+*Precedent: .NET configuration flattens JSON into `:`-separated paths and reads its escapes; the value formats are the prefixes GitHub's secret scanning and the providers document (`sk_test_`, `rk_live_`, `whsec_`); gitleaks decodes base64 runs of printable text (`--max-decode-depth`) and decides a generic key by its entropy; Git and GNU `grep` take a file with a NUL byte in its first block for binary.*
 
 ### INSTALL-25: A client installer is not published as a single file
 
 - **Given** a project published as a client installer
 - **When** it sets `PublishSingleFile`
 - **Then** the publish fails before it starts with `error AIOROS051` saying a client installer is not published as a single file, since its leak check reads every published assembly, and to publish it without `PublishSingleFile`, as `aioros build --installer` does.
+
+### INSTALL-26: The secret check passes what only looks like a secret
+
+- **Given** a client installer's publish folder
+- **When** `appsettings.Client.json` names `Shortcuts:Save:Key` (`Ctrl+S`), `Grid:Sort:Key` (`Name`), `Cache:primary_key`, `Oidc:TokenEndpoint`, `Assistant:MaxTokens`, `Proxy:UseDefaultCredentials`, `PasswordPolicy`, `Keyboard`, `Monkey`, `KeyVault:Uri` or `PublicKey`; or a published file holds jwt.io's public sample token, the sentence `Set Password= in the server configuration`, the hint `password = at least 12 characters`, `AIza` followed by 35 key characters inside a longer run of letters and digits or of base64, a base64 image, or a `.js` bundle whose identifiers are long runs of letters
+- **Then** the publish succeeds.
+
+*Precedent: gitleaks anchors its rules on whole tokens, keeps an allowlist of documented example values and stopwords, and asks a generic key for a minimum entropy; GitHub's secret scanning tells provider patterns, precise by their prefixes, from generic patterns such as passwords and connection strings.*
+
+### INSTALL-27: A client publish allows a secret-looking value by name only
+
+- **Given** a client installer's publish folder whose `appsettings.Client.json` holds `Analytics:Key` with a random value, and whose `docs/sample.txt` holds a GitHub token and an AWS access key
+- **When** the project lists `<AiorosSecretScanAllow Include="appsettings.Client.json" Key="analytics:key" />` and `<AiorosSecretScanAllow Include="docs/sample.txt" Pattern="^ghp_" />`
+- **Then** the publish fails with `AIOROS047` on `docs/sample.txt`'s AWS access key only: an entry allows the findings of its file (relative to the publish folder, in any case) at its key (a configuration path, in any case) or whose value matches its pattern, never a whole file, and never the files it does not name.
+- **When** an entry names neither `Key` nor `Pattern`, or its pattern is not a regular expression
+- **Then** the publish fails with `AIOROS047` saying the entry must name a key or a pattern.
+- **When** an entry allows nothing
+- **Then** the publish warns with `AIOROS047` that the entry allows nothing, so a stale allowance is seen and removed.
+
+*Precedent: gitleaks' allowlists (paths, regexes on the secret, stopwords) and `.gitleaksignore` per finding; GitHub's `secret_scanning.yml` `paths-ignore`, here narrowed to a key or a pattern within a file.*
+
+### INSTALL-28: The secret check reads each file in bounded chunks and reports what it cannot check
+
+- **Given** a client installer's publish folder with a 3 MB text file holding a GitHub token across the boundary of the scan's chunks, on line 40,001, and a file holding a value matched by an `AiorosSecretScanAllow` pattern whose matching runs past the scan's time limit
+- **When** it is published as a client installer
+- **Then** the token is found at its line, the scan holding a bounded window of each file in memory, never the whole file, and the second file fails the publish with `AIOROS047` saying it could not be checked within the time limit, naming the file, instead of the task failing (`MSB4018`).
 
 ## Return path
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 
 namespace Aioros.Cli.Tests.Installer;
 
@@ -65,8 +66,8 @@ public sealed class ClientBuildTests
                 """{ "Cloud": { "Id": "AKIAIOSFODNN7EXAMPLE" } }""",
                 """{ "Chat": { "Hook": "xoxb-0123456789-abcdefghij" } }""",
                 """{ "Maps": { "Id": "AIzaSyA0123456789abcdefghijklmnopqrstuv" } }""",
-                """{ "Stripe": { "Key": "x" } }""",
-                """{ "Stripe:Key": "x" }""",
+                """{ "Stripe": { "Key": "9f8e7d6c5b4a39281706f5e4d3c2b1a0" } }""",
+                """{ "Stripe:Key": "Zx8Qp2Lm9Vt4Rb7Nc1Hy6Kd3Wf5Gs0Ja" }""",
                 """{ "Pass\u0077ord": "x" }""",
                 """{ "Db": { "Conn": "Server=db;Pass\u0077ord=x" } }""",
                 """{ "Jwt": { "SigningKey": "c2lnbmluZy1rZXktMDEyMzQ1Njc4OQ==" } }""",
@@ -89,10 +90,25 @@ public sealed class ClientBuildTests
 
             var pem = await CheckAsync(project, Path.Combine(work.FullName, "pem"), (Path.Combine("keys", "signing.pem"), "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEE\n-----END EC PRIVATE KEY-----\n"));
             var yaml = await CheckAsync(project, Path.Combine(work.FullName, "yaml"), (Path.Combine("config", "app.yaml"), "feed:\n  url: https://example.com\n  token: ghp_0123456789abcdefghijABCDEFGHIJ012345\n"));
+            const string Pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA\n-----END RSA PRIVATE KEY-----\n";
+            var kinds = await CheckAsync(project, Path.Combine(work.FullName, "kinds"),
+                (Path.Combine("wwwroot", "app.js"), "const region = \"eu\";\nconst key = \"AKIAZ7Q3PROBEPROBE01\";\n"),
+                (Path.Combine("docs", "notes.md"), "# Notes\n\nToken: ghp_0123456789abcdefghijABCDEFGHIJ012345\n"),
+                (Path.Combine("data", "export.csv"), "id,token\n1,ghp_0123456789abcdefghijABCDEFGHIJ012345\n"),
+                (Path.Combine("keys", "key.pem.bak"), Pem),
+                (Path.Combine("config", "credentials"), Pem),
+                (Path.Combine("config", "b64.txt"), "blob:\n" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Pem)) + "\n"));
+            var wide = await CheckBytesAsync(project, Path.Combine(work.FullName, "wide"),
+                (Path.Combine("config", "u16.json"), [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("{ \"Signing\": { \"Pem\": \"" + Pem.Replace("\n", "\\n", StringComparison.Ordinal) + "\" } }")]),
+                (Path.Combine("config", "u16.txt"), Encoding.Unicode.GetBytes("note\r\n" + Pem)));
             var stale = await CheckAsync(project, Path.Combine(work.FullName, "stale"), ("appsettings.json", "{}"), ("appsettings.Client.json", "{}"));
             var secrets = await CheckAsync(project, Path.Combine(work.FullName, "secrets"), ("secrets.json", "{}"));
             var symbols = await CheckAsync(project, Path.Combine(work.FullName, "symbols"), (Path.Combine("runtimes", "Shop.pdb"), "pdb"));
-            var clean = await CheckAsync(project, Path.Combine(work.FullName, "clean"), ("appsettings.Client.json", """{ "Shop": { "Banner": "Welcome", "Theme": "dark" }, "Hotkeys": { "Search": "Ctrl+K" }, "Turkey": { "Keyboard": "tr" } }"""), ("Shop.deps.json", """{ "ConnectionStrings": 1, "Password=": "Password=x" }"""), ("Shop.dll", "dll"), ("Shop.xml", "<doc>Password=example AKIAIOSFODNN7EXAMPLE</doc>"));
+            var clean = await CheckAsync(project, Path.Combine(work.FullName, "clean"), ("appsettings.Client.json", """{ "Shop": { "Banner": "Welcome", "Theme": "dark" }, "Hotkeys": { "Search": "Ctrl+K" }, "Turkey": { "Keyboard": "tr" } }"""), ("Shop.deps.json", """{ "ConnectionStrings": 1, "Password=": "Password=x" }"""), ("Shop.dll", "dll"), ("Shop.xml", "<doc>Server=db;Password=example AKIAIOSFODNN7EXAMPLE</doc>"));
+            var binary = await CheckBytesAsync(project, Path.Combine(work.FullName, "binary"),
+                ("Shop.Native.dll", [(byte)'M', (byte)'Z', 0, 0, .. Encoding.ASCII.GetBytes("AKIAZ7Q3PROBEPROBE01 " + Pem)]),
+                ("image.png", [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, .. Encoding.ASCII.GetBytes(Pem)]),
+                ("blob.bin", [1, 2, 0, 3, .. Encoding.ASCII.GetBytes(Pem)]));
             var empty = await CheckAsync(project, Path.Combine(work.FullName, "empty"));
 
             Assert.All(outcomes, outcome => Assert.True(outcome.Code != 0, outcome.Output));
@@ -120,6 +136,17 @@ public sealed class ClientBuildTests
             Assert.True(stale.Code != 0 && stale.Output.Contains("appsettings.json : error AIOROS047", StringComparison.Ordinal), stale.Output);
             Assert.True(secrets.Code != 0 && secrets.Output.Contains("secrets.json : error AIOROS047", StringComparison.Ordinal), secrets.Output);
             Assert.True(symbols.Code != 0 && symbols.Output.Contains("Shop.pdb : error AIOROS047", StringComparison.Ordinal), symbols.Output);
+            Assert.True(kinds.Code != 0, kinds.Output);
+            Assert.Contains("app.js(2,14): error AIOROS047: 'wwwroot/app.js' holds a value that looks like an AWS access key", kinds.Output, StringComparison.Ordinal);
+            Assert.Contains("notes.md(3,8): error AIOROS047: 'docs/notes.md' holds a value that looks like a GitHub token", kinds.Output, StringComparison.Ordinal);
+            Assert.Contains("export.csv(2,3): error AIOROS047: 'data/export.csv' holds a value that looks like a GitHub token", kinds.Output, StringComparison.Ordinal);
+            Assert.Contains("key.pem.bak(1,1): error AIOROS047: 'keys/key.pem.bak' holds a value that looks like a private key", kinds.Output, StringComparison.Ordinal);
+            Assert.Contains("credentials(1,1): error AIOROS047: 'config/credentials' holds a value that looks like a private key", kinds.Output, StringComparison.Ordinal);
+            Assert.Contains("b64.txt(2,1): error AIOROS047: 'config/b64.txt' holds a value that looks like a private key, encoded in base64", kinds.Output, StringComparison.Ordinal);
+            Assert.True(wide.Code != 0, wide.Output);
+            Assert.Contains("error AIOROS047: 'config/u16.json' holds a value that looks like a private key at 'Signing:Pem'", wide.Output, StringComparison.Ordinal);
+            Assert.Contains("u16.txt(2,1): error AIOROS047: 'config/u16.txt' holds a value that looks like a private key", wide.Output, StringComparison.Ordinal);
+            Assert.True(binary.Code == 0, binary.Output);
             Assert.True(clean.Code == 0, clean.Output);
             Assert.True(empty.Code == 0, empty.Output);
         }
@@ -152,10 +179,127 @@ public sealed class ClientBuildTests
         }
     }
 
+    [Fact]
+    [Trait("AC", "INSTALL-26")]
+    public async Task TheSecretCheckPassesWhatOnlyLooksLikeASecretAsync()
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-precision-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName);
+            var random = new Random(218);
+            string Run(string alphabet, int length) => string.Concat(Enumerable.Range(0, length).Select(_ => alphabet[random.Next(alphabet.Length)]));
+            const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            var image = new byte[4096];
+            random.NextBytes(image);
+
+            var outcome = await CheckAsync(project, Path.Combine(work.FullName, "publish"),
+                ("appsettings.Client.json", """
+                    {
+                      "Shortcuts": { "Save": { "Key": "Ctrl+S" } },
+                      "Grid": { "Sort": { "Key": "Name" } },
+                      "Cache": { "primary_key": "id" },
+                      "Oidc": { "TokenEndpoint": "https://id.example/connect/token" },
+                      "Assistant": { "MaxTokens": 4096 },
+                      "Proxy": { "UseDefaultCredentials": true },
+                      "PasswordPolicy": { "MinimumLength": 12 },
+                      "Keyboard": "us",
+                      "Monkey": "patch",
+                      "KeyVault": { "Uri": "https://vault.example" },
+                      "PublicKey": "-----BEGIN PUBLIC KEY-----MIIBIjAN"
+                    }
+                    """),
+                (Path.Combine("docs", "jwt-sample.txt"), "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\n"),
+                (Path.Combine("docs", "readme.txt"), "Set Password= in the server configuration.\n"),
+                (Path.Combine("i18n", "en.json"), """{ "Hint": "password = at least 12 characters" }"""),
+                (Path.Combine("data", "random.txt"), Run(Letters, 5000) + "AIza" + Run(Letters, 35) + Run(Letters, 5000) + "\n" + Run(Letters + "+/", 3000) + "AIza" + Run(Letters, 35) + "/" + Run(Letters + "+/", 3000) + "\n"),
+                (Path.Combine("wwwroot", "logo.html"), "<img src=\"data:image/png;base64," + Convert.ToBase64String(image) + "\">\n"),
+                (Path.Combine("wwwroot", "bundle.js"), "function " + Run("abcdefghijklmnopqrstuvwxyz", 80) + "(){return \"" + Run("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 400) + "\";}\n"));
+
+            Assert.True(outcome.Code == 0, outcome.Output);
+            Assert.DoesNotContain("AIOROS047", outcome.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "INSTALL-27")]
+    public async Task AClientPublishAllowsASecretLookingValueByNameOnlyAsync()
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-allow-");
+        try
+        {
+            var allowed = await ProjectAsync(Path.Combine(work.FullName, "allowed"), """<AiorosSecretScanAllow Include="appsettings.Client.json" Key="analytics:key" /><AiorosSecretScanAllow Include="DOCS/sample.txt" Pattern="^ghp_" />""");
+            var unnamed = await ProjectAsync(Path.Combine(work.FullName, "unnamed"), """<AiorosSecretScanAllow Include="docs/sample.txt" />""");
+            var broken = await ProjectAsync(Path.Combine(work.FullName, "broken"), """<AiorosSecretScanAllow Include="docs/sample.txt" Pattern="(" />""");
+            var stale = await ProjectAsync(Path.Combine(work.FullName, "stale"), """<AiorosSecretScanAllow Include="docs/gone.txt" Key="Old:Token" />""");
+            (string, string)[] files =
+            [
+                ("appsettings.Client.json", """{ "Analytics": { "Key": "Zx8Qp2Lm9Vt4Rb7Nc1Hy6Kd3Wf5Gs0Ja" } }"""),
+                (Path.Combine("docs", "sample.txt"), "token ghp_0123456789abcdefghijABCDEFGHIJ012345\nkey AKIAZ7Q3PROBEPROBE01\n"),
+            ];
+
+            var narrowed = await CheckAsync(allowed, Path.Combine(work.FullName, "allowed-publish"), files);
+            var everything = await CheckAsync(allowed, Path.Combine(work.FullName, "everything"), ("appsettings.Client.json", """{ "Analytics": { "Key": "Zx8Qp2Lm9Vt4Rb7Nc1Hy6Kd3Wf5Gs0Ja" } }"""), (Path.Combine("other", "sample.txt"), "token ghp_0123456789abcdefghijABCDEFGHIJ012345\n"));
+            var refusedUnnamed = await CheckAsync(unnamed, Path.Combine(work.FullName, "unnamed-publish"), files);
+            var refusedBroken = await CheckAsync(broken, Path.Combine(work.FullName, "broken-publish"), files);
+            var warned = await CheckAsync(stale, Path.Combine(work.FullName, "stale-publish"), ("appsettings.Client.json", "{}"));
+
+            Assert.True(narrowed.Code != 0, narrowed.Output);
+            Assert.Contains("sample.txt(2,5): error AIOROS047: 'docs/sample.txt' holds a value that looks like an AWS access key", narrowed.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("GitHub token", narrowed.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("Analytics:Key", narrowed.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("allows nothing", narrowed.Output, StringComparison.Ordinal);
+            Assert.Contains("error AIOROS047: 'other/sample.txt' holds a value that looks like a GitHub token", everything.Output, StringComparison.Ordinal);
+            Assert.True(refusedUnnamed.Code != 0, refusedUnnamed.Output);
+            Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/sample.txt' must name a Key (a configuration path) or a Pattern (a regular expression the value matches)", refusedUnnamed.Output, StringComparison.Ordinal);
+            Assert.True(refusedBroken.Code != 0, refusedBroken.Output);
+            Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/sample.txt' must name a Key (a configuration path) or a Pattern (a regular expression the value matches)", refusedBroken.Output, StringComparison.Ordinal);
+            Assert.True(warned.Code == 0, warned.Output);
+            Assert.Contains("warning AIOROS047: The AiorosSecretScanAllow entry for 'docs/gone.txt' allows nothing", warned.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "INSTALL-28")]
+    public async Task TheSecretCheckReadsEachFileInBoundedChunksAndReportsWhatItCannotCheckAsync()
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-chunks-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName, """<AiorosSecretScanAllow Include="docs/slow.txt" Pattern="^ghp_(a|aa)+b$" />""");
+            var large = new StringBuilder(3_100_000);
+            for (var line = 0; line < 40_000; line++)
+            {
+                large.Append('x', 74).Append('\n');
+            }
+
+            large.Append('y', 14_645).Append(" ghp_0123456789abcdefghijABCDEFGHIJ012345").Append('\n').Append('z', 64).Append('\n');
+
+            var outcome = await CheckAsync(project, Path.Combine(work.FullName, "publish"), (Path.Combine("data", "large.txt"), large.ToString()), (Path.Combine("docs", "slow.txt"), "ghp_" + new string('a', 60) + "\n"));
+
+            Assert.True(outcome.Code != 0, outcome.Output);
+            Assert.Contains("large.txt(40001,14647): error AIOROS047: 'data/large.txt' holds a value that looks like a GitHub token", outcome.Output, StringComparison.Ordinal);
+            Assert.Contains("error AIOROS047: 'docs/slow.txt' could not be checked: matching it took longer than", outcome.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("MSB4018", outcome.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
     private static string[] Files(string folder, string pattern) =>
         Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal)!] : [];
 
-    private static async Task<string> ProjectAsync(string work)
+    private static async Task<string> ProjectAsync(string work, string items = "")
     {
         var folder = Directory.CreateDirectory(Path.Combine(work, "Shop")).FullName;
         var targets = Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros", "build", "Aioros.targets");
@@ -167,6 +311,7 @@ public sealed class ClientBuildTests
                 <AssemblyName>Shop</AssemblyName>
                 <ImplicitUsings>enable</ImplicitUsings>
               </PropertyGroup>
+              <ItemGroup>{items}</ItemGroup>
               <Import Project="{targets}" />
             </Project>
             """, TestContext.Current.CancellationToken);
@@ -189,14 +334,17 @@ public sealed class ClientBuildTests
     private static string Tasks =>
         "-p:AiorosBuildTasks=" + Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros.BuildTasks", "bin", typeof(ClientBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration, "netstandard2.0", "Aioros.BuildTasks.dll");
 
-    private static async Task<(int Code, string Output)> CheckAsync(string project, string publish, params (string Name, string Text)[] files)
+    private static Task<(int Code, string Output)> CheckAsync(string project, string publish, params (string Name, string Text)[] files) =>
+        CheckBytesAsync(project, publish, [.. files.Select(file => (file.Name, Encoding.UTF8.GetBytes(file.Text)))]);
+
+    private static async Task<(int Code, string Output)> CheckBytesAsync(string project, string publish, params (string Name, byte[] Bytes)[] files)
     {
         Directory.CreateDirectory(publish);
-        foreach (var (name, text) in files)
+        foreach (var (name, bytes) in files)
         {
             var path = Path.Combine(publish, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(path, bytes, TestContext.Current.CancellationToken);
         }
 
         return await DotnetAsync(["msbuild", project, "-t:AiorosClientCheck", "-restore:false", "-nologo", Installed, Server, Tasks, "-p:PublishDir=" + publish + Path.DirectorySeparatorChar]);

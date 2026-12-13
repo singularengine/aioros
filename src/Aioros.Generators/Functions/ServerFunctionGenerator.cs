@@ -52,6 +52,14 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor Unguarded = new(
+        "AIOROS046",
+        "A server function has no access rule",
+        "'{0}' is a public HTTP endpoint (/_sf/{1}/{2}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     /// <summary>Reports a <c>[Memo]</c> or <c>[Cached]</c> result a loader could change and a shared cached result that could depend on the user.</summary>
     private static void ReportShared(SourceProductionContext output, INamedTypeSymbol type, FunctionEmitter emitter, Location fallback)
     {
@@ -130,6 +138,10 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             }
 
             ReportShared(output, type, emitter, all[0].Location);
+            foreach (var (name, route, location) in emitter.Unguarded())
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Unguarded, location ?? all[0].Location, name, group, route));
+            }
 
             if (problems.Count > 0 || keys.Count > 0)
             {

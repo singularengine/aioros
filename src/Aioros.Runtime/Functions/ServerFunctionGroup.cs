@@ -11,6 +11,12 @@ public sealed record ServerFunctionRoute(string Name, ServerFunctionInvoke Invok
     /// <summary>The <c>[Authorize]</c> rules of the server implementation's class and method; every one must hold, and none means open.</summary>
     public ImmutableArray<ServerFunctionAccess> Access { get; init; } = [];
 
+    /// <summary>
+    /// Whether the implementation's class or method has <c>[AllowAnonymous]</c>: anyone may call the function, and the
+    /// app's fallback authorization policy does not apply to it as it does to a function without rules.
+    /// </summary>
+    public bool Anonymous { get; init; }
+
     /// <summary>Writes the function's result as JSON with generated code; none for a function returning <c>Task</c>, answered with <c>204</c>.</summary>
     public Action<Utf8JsonWriter, object?>? Write { get; init; }
 

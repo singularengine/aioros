@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Showcase.Board;
 
@@ -16,6 +17,7 @@ public sealed class BoardStore
     }
 }
 
+[AllowAnonymous]
 public sealed class BoardFunctions(BoardStore store) : IBoardFunctions
 {
     public Task<BoardState> LoadAsync() => Task.FromResult(store.State);

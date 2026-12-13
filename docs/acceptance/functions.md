@@ -1,8 +1,8 @@
 # Server functions
 
-Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action. Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
+Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS046`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-28 criteria. Each has an identifier and exactly one test.
+31 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 
@@ -44,7 +44,18 @@ Service interfaces whose implementation always runs on the server: called in pro
 
 - **Given** a function with access rules (each an optional policy and roles, as ASP.NET Core's `[Authorize]`)
 - **When** it is called anonymously
-- **Then** the answer is `401`; signed in without a rule's policy or roles, `403`; signed in satisfying every rule, the function runs; a function without rules runs for anyone.
+- **Then** the answer is `401`; signed in without a rule's policy or roles, `403`; signed in satisfying every rule, the function runs; a function without rules runs for anyone unless the app sets a fallback policy (FUNCTIONS-31).
+
+### FUNCTIONS-31: The app's fallback policy guards functions without a rule
+
+- **Given** a website whose authorization sets a `FallbackPolicy` requiring a signed-in user, with cookie authentication, and a group with a function without rules, one with `[AllowAnonymous]` and one with `[Authorize]`
+- **When** each is called over HTTP anonymously, and signed in
+- **Then**
+  - Anonymously, the function without rules and the `[Authorize]` one answer `401` and do not run (never the cookie scheme's redirect to its login page), and the `[AllowAnonymous]` one runs.
+  - Signed in, all three run; a fallback policy the user does not satisfy answers `403` for the function without rules.
+  - Without a fallback policy the function without rules runs for anyone (FUNCTIONS-04).
+
+*Precedent: ASP.NET Core applies `AuthorizationOptions.FallbackPolicy` to an endpoint that has neither `IAuthorizeData` nor `IAllowAnonymous`; the function endpoint carries `[AllowAnonymous]` metadata and the dispatcher applies the same rule per function, as the authorization middleware would per endpoint. Before this, the fallback applied to the whole `/_sf` endpoint and redirected every anonymous call, `[AllowAnonymous]` functions included.*
 
 ### FUNCTIONS-06: Interfaces resolve to the implementation or the client
 
@@ -102,9 +113,26 @@ Service interfaces whose implementation always runs on the server: called in pro
 
 - **Given** a registered interface whose implementation has `[Authorize("admins", Roles = "owner")]` on one method, `[Authorize]` on its class with `[AllowAnonymous]` on another method, or `[Authorize]` on an explicit interface implementation
 - **When** the project is built
-- **Then** each route's access rules are the class's then the method's attributes, a method with `[AllowAnonymous]` has none, and a method of a class without attributes has none; the interface carries no attribute.
+- **Then** each route's access rules are the class's then the method's attributes, a method with `[AllowAnonymous]` has none and is marked anonymous, and a method of a class without attributes has none and is not; the interface carries no attribute.
 
 *Precedent: ASP.NET Core reads `[Authorize]` and `[AllowAnonymous]` on a controller and its actions.*
+
+### FUNCTIONS-29: A function without an access rule is reported
+
+- **Given** a registered interface whose implementation's methods have neither `[Authorize]` nor `[AllowAnonymous]` on the interface, the method, the implementation's class or its method; the same with `[Authorize]` or `[AllowAnonymous]` at each of those four places; and a deprecated `[ServerFunctions]` interface without an attribute that no call registers
+- **When** the project is built
+- **Then**
+  - Each unguarded method gets warning `AIOROS046` at its implementing method (at the interface's method when no implementation is known): `'{implementation}.{method}' is a public HTTP endpoint (/_sf/{group}/{route}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it`.
+  - An attribute at any of the four places reports nothing, and the warning does not stop the generated client, group and routes.
+  - (A warning until the beta, then an error.)
+
+*Precedent: Next.js and TanStack Start document every server function as a public endpoint the developer must guard; ASP.NET Core's `FallbackPolicy` and Rails' `before_action :authenticate_user!` with `skip_before_action` make the open endpoint the stated exception. Roslyn's ASP0026 likewise warns where an authorization attribute is silently overridden.*
+
+### FUNCTIONS-30: The fix adds Authorize to the implementation
+
+- **Given** the warning `AIOROS046` on a method of an implementation without attributes, in a file without `using Microsoft.AspNetCore.Authorization`
+- **When** its code fix is applied
+- **Then** the implementation's class gets `[Authorize]` and the file the `using`, so every one of its methods is guarded and the warning is gone; a file with the `using` keeps one.
 
 ## Desktop container
 

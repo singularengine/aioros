@@ -14,7 +14,8 @@ public static class ServerFunctionEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         var protection = endpoints.ServiceProvider.GetService<CrossSite.CrossOriginProtection>();
         endpoints.MapPost(ServerFunctionGroup.Prefix + "{group}/{name}", (HttpContext http, string group, string name) => DispatchAsync(http, groups, group, name, protection))
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .AllowAnonymous();
         return endpoints;
     }
 
@@ -44,9 +45,12 @@ public static class ServerFunctionEndpoints
             return;
         }
 
-        if (!route.Access.IsEmpty && await Access.AccessRules.RefusedAsync(http, [.. route.Access.Select(static access => (access.Policy, access.Roles))]) is { } refused)
+        var refused = !route.Access.IsEmpty ? await Access.AccessRules.RefusedAsync(http, [.. route.Access.Select(static access => (access.Policy, access.Roles))])
+            : route.Anonymous ? null
+            : await Access.AccessRules.FallbackRefusedAsync(http);
+        if (refused is { } status)
         {
-            http.Response.StatusCode = refused;
+            http.Response.StatusCode = status;
             return;
         }
 

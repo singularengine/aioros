@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using AdvancedToDoList.Helper;
 using AdvancedToDoList.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace AdvancedToDoList.Services;
 
@@ -9,6 +10,7 @@ namespace AdvancedToDoList.Services;
 /// Provides abstraction layer between ViewModels and the ToDoItem model's database operations.
 /// Implements repository pattern for better testability and separation of concerns.
 /// </summary>
+[AllowAnonymous]
 public class ToDoItemService(DatabaseHelper database) : IToDoItemService
 {    
     public async Task<ToDoItem[]> GetToDoItemsAsync(bool loadAlsoCompletedItems) => (await database.GetToDoItemsAsync(loadAlsoCompletedItems)).ToArray();

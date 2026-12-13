@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aioros.Functions;
 using Lumen.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Lumen.Data;
 
@@ -17,6 +18,7 @@ public interface IDashboardFunctions
 /// ticks: the feed invalidates <c>sales</c> on each tick, which evicts the read and reruns the dashboard's loader for
 /// every connection that shows it.
 /// </summary>
+[AllowAnonymous]
 public sealed class DashboardFunctions(Sales sales) : IDashboardFunctions
 {
     [Cached(1, Shared = true)]

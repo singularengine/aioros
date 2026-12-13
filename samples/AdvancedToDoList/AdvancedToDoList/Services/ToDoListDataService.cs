@@ -1,9 +1,11 @@
 using System.Threading.Tasks;
 using AdvancedToDoList.Helper;
 using Dapper;
+using Microsoft.AspNetCore.Authorization;
 
 namespace AdvancedToDoList.Services;
 
+[AllowAnonymous]
 public class ToDoListDataService(DatabaseHelper database) : IToDoListDataService
 {
     public Task<DatabaseDto> ExportAsync() => database.ExportAsync();

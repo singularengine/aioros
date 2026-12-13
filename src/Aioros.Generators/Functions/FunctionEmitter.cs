@@ -235,6 +235,11 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
             initializers.Add("Access = " + rules);
         }
 
+        if (Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous))
+        {
+            initializers.Add("Anonymous = true");
+        }
+
         if (result is not null)
         {
             initializers.Add("Write = static (w, value) => { " + DataCodecs.Write(shapes.Of(result), "((" + result.ToDisplayString(Full) + ")value!)", Data) + " }");
@@ -279,16 +284,29 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
 
     private IEnumerable<AttributeData> Access(IMethodSymbol method)
     {
-        var interfaceRules = type.GetAttributes().Concat(method.GetAttributes());
-        var implementationRules = implementations.SelectMany(implementation =>
-            implementation.FindImplementationForInterfaceMember(method) is IMethodSymbol member
-                ? implementation.GetAttributes().Concat(member.GetAttributes())
-                : implementation.GetAttributes());
-        var rules = interfaceRules.Concat(implementationRules).ToList();
+        var rules = Declared(method).ToList();
         return rules.Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous)
             ? []
             : rules.Where(rule => rule.AttributeClass?.ToDisplayString() == Authorize);
     }
+
+    /// <summary>
+    /// Every function with neither <c>[Authorize]</c> nor <c>[AllowAnonymous]</c> on the interface, the method, the
+    /// implementation or its method, with its route and where to report it: the implementing method in source, or the
+    /// interface's method when no implementation is known.
+    /// </summary>
+    public IEnumerable<(string Name, string Route, Location? Location)> Unguarded() =>
+        methods.Where(method => !Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() is Authorize or AllowAnonymous))
+            .Select(method => implementations.Select(implementation => (Implementation: implementation, Member: implementation.FindImplementationForInterfaceMember(method)))
+                .FirstOrDefault(found => found.Member is not null) is { Member: { } member } implemented
+                ? (implemented.Implementation.ToDisplayString() + "." + method.Name, RouteName(method), member.Locations.FirstOrDefault(location => location.IsInSource) ?? implemented.Implementation.Locations.FirstOrDefault(location => location.IsInSource) ?? method.Locations.FirstOrDefault(location => location.IsInSource))
+                : (type.ToDisplayString() + "." + method.Name, RouteName(method), method.Locations.FirstOrDefault(location => location.IsInSource)));
+
+    private IEnumerable<AttributeData> Declared(IMethodSymbol method) =>
+        type.GetAttributes().Concat(method.GetAttributes()).Concat(implementations.SelectMany(implementation =>
+            implementation.FindImplementationForInterfaceMember(method) is IMethodSymbol member
+                ? implementation.GetAttributes().Concat(member.GetAttributes())
+                : implementation.GetAttributes()));
 
     private static string? Named(AttributeData attribute, string name, bool constructor) =>
         (constructor ? attribute.ConstructorArguments.FirstOrDefault().Value as string : null)

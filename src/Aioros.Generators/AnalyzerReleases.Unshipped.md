@@ -41,3 +41,4 @@ AIOROS041 | Aioros | Error | Diagnostics
 AIOROS042 | Aioros | Error | Diagnostics
 AIOROS043 | Aioros | Error | Diagnostics
 AIOROS044 | Aioros | Warning | Diagnostics
+AIOROS046 | Aioros | Warning | ServerFunctionGenerator

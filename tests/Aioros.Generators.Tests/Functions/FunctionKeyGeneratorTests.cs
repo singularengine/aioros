@@ -28,7 +28,7 @@ public sealed partial class FunctionKeyGeneratorTests
             Task FailAsync(int id);
         }
 
-        public sealed class Issues : IIssues
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Issues : IIssues
         {
             [Reads("issues", "issue:{id}")]
             public Task<string> FindAsync(int id, CancellationToken cancellationToken) => Task.FromResult("issue " + id);

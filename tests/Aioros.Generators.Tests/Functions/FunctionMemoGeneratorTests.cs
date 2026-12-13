@@ -23,7 +23,7 @@ public sealed class FunctionMemoGeneratorTests
             Task<Summary> PlainAsync(int id);
         }
 
-        public sealed class Issues : IIssues
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Issues : IIssues
         {
             public int Calls { get; private set; }
 
@@ -120,7 +120,7 @@ public sealed class FunctionMemoGeneratorTests
             {{(result is null ? "Task" : "Task<" + result + ">")}} GetAsync();
         }
 
-        public sealed class Flagged : IFlagged
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous] public sealed class Flagged : IFlagged
         {
             [Memo]
             public {{(result is null ? "Task" : "Task<" + result + ">")}} GetAsync() => {{(result is null ? "Task.CompletedTask" : "Task.FromResult<" + result + ">(" + value + ")")}};

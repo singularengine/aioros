@@ -12,8 +12,10 @@ public static class AiorosFunctionRegistration
     /// Declares a service interface as server functions and registers it with its implementation. The generator finds
     /// this call at build time and emits the interface's routes, <c>/_sf/{group}/{name}</c>, and its client. The
     /// website and the desktop app running its server in process call the implementation; a desktop app configured
-    /// with <c>Aioros:Server</c> calls that server through the generated client. Who may call each function is
-    /// <c>[Authorize]</c> on <typeparamref name="TImplementation"/> or its methods, checked on every call.
+    /// with <c>Aioros:Server</c> calls that server through the generated client. Every route is a public HTTP
+    /// endpoint: who may call each function is <c>[Authorize]</c> on <typeparamref name="TImplementation"/> or its
+    /// methods, checked on every call, or <c>[AllowAnonymous]</c> when anyone may; a function with neither is open to
+    /// anyone and the build warns with <c>AIOROS046</c>.
     /// </summary>
     /// <param name="builder">The app's builder.</param>
     /// <param name="group">

@@ -49,10 +49,12 @@ public sealed class FunctionParameterNameGeneratorTests
             [Reads("note:{access}:{class}:{await}")]
             public Task<string> ReadAsync({{Parameters}}, CancellationToken token) => Task.FromResult(string.Join(",", {{Values}}));
 
+            [AllowAnonymous]
             [Memo]
             [Reads("note:{access}:{class}:{await}")]
             public Task<string> RecallAsync({{Parameters}}) => Task.FromResult(string.Join(",", {{Values}}));
 
+            [AllowAnonymous]
             [Invalidates("note:{access}:{class}:{await}")]
             public Task ChangeAsync({{Parameters}})
             {

@@ -3,6 +3,7 @@
     <AvaloniaXamlCreateSourceInfo Condition="'$(AvaloniaXamlCreateSourceInfo)' == ''">true</AvaloniaXamlCreateSourceInfo>
     <AiorosDesign Condition="'$(AiorosDesign)' == '' and '$(Configuration)' == 'Debug'">true</AiorosDesign>
     <AiorosDesign Condition="'$(AiorosDesign)' == ''">false</AiorosDesign>
+    <AiorosClientBuild Condition="'$(AiorosClientBuild)' == '' and '$(AiorosInstalled)' == 'true' and '$(AiorosServer)' != ''">true</AiorosClientBuild>
   </PropertyGroup>
   <ItemGroup>
     <Content Remove="**/*.scenarios.json" />
@@ -108,6 +109,84 @@
       <AdditionalFiles Include="$(_AiorosBannedListFiltered)" />
       <FileWrites Include="$(_AiorosBannedListFiltered)" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="AiorosClientFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <_AiorosServerFile Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)(^|[\\/])(appsettings[^\\/]*\.json|secrets\.json)$')) and '%(ResolvedFileToPublish.RelativePath)' != 'appsettings.Client.json'" />
+      <ResolvedFileToPublish Remove="@(_AiorosServerFile)" />
+      <_AiorosServerFile Remove="@(_AiorosServerFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="AiorosClientSymbols" AfterTargets="Publish" Condition="'$(AiorosClientBuild)' == 'true'">
+    <PropertyGroup>
+      <AiorosSymbolsDir Condition="'$(AiorosSymbolsDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', '..', 'symbols'))</AiorosSymbolsDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_AiorosSymbol Include="$(PublishDir)**/*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AiorosSymbol)" DestinationFiles="@(_AiorosSymbol->'$(AiorosSymbolsDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Delete Files="@(_AiorosSymbol)" />
+    <Message Importance="high" Text="Symbols kept out of the client installer: $(AiorosSymbolsDir)" Condition="'@(_AiorosSymbol)' != ''" />
+  </Target>
+
+  <UsingTask TaskName="AiorosClientSecrets" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var timeout = TimeSpan.FromSeconds(5);
+var key = new Regex("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:", RegexOptions.CultureInvariant, timeout);
+var named = new Regex("connectionstring|secret|password|api[-_]?key|token", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, timeout);
+var values = new[]
+{
+    ("a connection string's password", new Regex("(?i)\\b(password|pwd)\\s*=", RegexOptions.CultureInvariant, timeout)),
+    ("a private key", new Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----", RegexOptions.CultureInvariant, timeout)),
+    ("a GitHub token", new Regex("\\b(gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{20,})", RegexOptions.CultureInvariant, timeout)),
+    ("a Stripe live key", new Regex("\\b[rs]k_live_[0-9A-Za-z]{10,}", RegexOptions.CultureInvariant, timeout)),
+    ("a Slack token", new Regex("\\bxox[abposr]-[0-9A-Za-z-]{10,}", RegexOptions.CultureInvariant, timeout)),
+    ("an AWS access key", new Regex("\\b(AKIA|ASIA)[0-9A-Z]{16}\\b", RegexOptions.CultureInvariant, timeout)),
+    ("a Google API key", new Regex("\\bAIza[0-9A-Za-z_-]{35}", RegexOptions.CultureInvariant, timeout)),
+};
+const string remedy = "everything in the client installer reaches every user of the installed app, so keep it on the server (its appsettings.json, user secrets or environment) and reach it through a server function";
+foreach (var file in Files)
+{
+    var path = file.GetMetadata("FullPath");
+    var text = File.ReadAllText(path);
+    Func<int, int> line = index => text.Substring(0, index).Split('\n').Length;
+    Func<int, int> column = index => index - text.LastIndexOf('\n', Math.Max(index - 1, 0));
+    foreach (Match match in key.Matches(text))
+    {
+        if (named.IsMatch(match.Groups[1].Value))
+        {
+            Log.LogError(null, "AIOROS047", null, path, line(match.Index), column(match.Index), 0, 0, "'{0}' names '{1}', which looks like a secret or a connection string; {2}.", Path.GetFileName(path), match.Groups[1].Value, remedy);
+        }
+    }
+
+    foreach (var (kind, pattern) in values)
+    {
+        var found = pattern.Match(text);
+        if (found.Success)
+        {
+            Log.LogError(null, "AIOROS047", null, path, line(found.Index), column(found.Index), 0, 0, "'{0}' holds a value that looks like {1}; {2}.", Path.GetFileName(path), kind, remedy);
+        }
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AiorosClientCheck" AfterTargets="AiorosClientSymbols" Condition="'$(AiorosClientBuild)' == 'true'">
+    <ItemGroup>
+      <_AiorosServerOutput Include="$(PublishDir)**/appsettings*.json;$(PublishDir)**/secrets.json;$(PublishDir)**/*.pdb" Exclude="$(PublishDir)appsettings.Client.json" />
+      <_AiorosClientSettings Include="$(PublishDir)appsettings.Client.json" Condition="Exists('$(PublishDir)appsettings.Client.json')" />
+    </ItemGroup>
+    <Error Code="AIOROS047" File="%(_AiorosServerOutput.FullPath)" Condition="'@(_AiorosServerOutput)' != ''"
+           Text="'%(_AiorosServerOutput.Filename)%(_AiorosServerOutput.Extension)' is in the client installer's output, which every user of the installed app can read: a client ships only appsettings.Client.json, and its symbols go beside the publish folder. Delete it from the publish folder (an earlier publish may have left it) and keep server settings on the server." />
+    <AiorosClientSecrets Files="@(_AiorosClientSettings)" Condition="'@(_AiorosClientSettings)' != ''" />
   </Target>
 
   <Target Name="AiorosMacBundle" AfterTargets="Publish" Condition="'$(AiorosScheme)' != '' and $(RuntimeIdentifier.StartsWith('osx'))">

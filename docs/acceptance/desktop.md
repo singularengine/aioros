@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-86 criteria. Each has an identifier and exactly one test.
+87 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -384,6 +384,14 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a service and a hosted service registered inside `builder.Server(services => ...)`
 - **When** the app is built and started as the website, in process and as the installed client
 - **Then** on the website and in process the service is registered and the hosted service runs, and in the installed client neither is registered and nothing of them runs.
+
+### DESKTOP-112: The installed client reads appsettings.Client.json
+
+- **Given** an app whose content root holds `appsettings.json` and `appsettings.Client.json`, both setting `Shop:Banner`, and only `appsettings.Client.json` setting `Shop:Theme`
+- **When** it starts as the installed client (`AiorosRole.Client`), in process and as the website
+- **Then** the client reads `Shop:Banner` and `Shop:Theme` from `appsettings.Client.json`, over `appsettings.json` and below the environment and the command line (`--Shop:Banner=` still wins); in process and on the website `appsettings.Client.json` is not read.
+
+*Precedent: ASP.NET Core layers `appsettings.{Environment}.json` over `appsettings.json` and under the environment and the command line; Blazor WebAssembly reads its client settings from its own `wwwroot/appsettings.json`.*
 
 ### DESKTOP-43: Hosted services outside the server run in the client
 

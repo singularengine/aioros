@@ -23,6 +23,12 @@ public static partial class AiorosHost
 {
     public const string FontsPath = "/_aioros/fonts";
 
+    /// <summary>
+    /// The only settings file an installed client ships and reads, layered over <c>appsettings.json</c> and under the
+    /// environment and the command line. Everything in it reaches every user of the installed app, so it holds no secret.
+    /// </summary>
+    public const string ClientSettingsFile = "appsettings.Client.json";
+
     /// <summary>The configuration key of the page cache's size in bytes; 0 turns the page cache off.</summary>
     public const string PageCacheSetting = "Aioros:PageCacheBytes";
 
@@ -97,6 +103,7 @@ public static partial class AiorosHost
     {
         var development = builder.Environment.IsDevelopment();
         var mode = AiorosMode.From(args, builder.Configuration, app.Server, development, AiorosMode.IsInstalled) with { FirstRun = firstRun };
+        ClientSettings.Add(builder, mode);
         var services = builder.Services;
         services.AddSingleton(app);
         services.AddSingleton(mode);

@@ -69,6 +69,33 @@ public sealed class HostRoleTests
     }
 
     [Fact]
+    [Trait("AC", "DESKTOP-112")]
+    public async Task TheInstalledClientReadsTheClientSettingsAsync()
+    {
+        var root = Directory.CreateTempSubdirectory("aioros-client-settings-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "appsettings.json"), """{ "Shop": { "Banner": "server" } }""", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, AiorosHost.ClientSettingsFile), """{ "Shop": { "Banner": "client", "Theme": "dark" } }""", TestContext.Current.CancellationToken);
+            var contentRoot = "--contentRoot=" + root.FullName;
+
+            var client = AiorosHost.CreateBuilder([contentRoot, Remote, AiorosMode.DesktopFlag], App());
+            var overridden = AiorosHost.CreateBuilder([contentRoot, Remote, AiorosMode.DesktopFlag, "--Shop:Banner=argument"], App());
+            var inProcess = AiorosHost.CreateBuilder([contentRoot, AiorosMode.DesktopFlag], App());
+            var website = AiorosHost.CreateBuilder([contentRoot], App());
+
+            Assert.Equal(("client", "dark"), (client.Configuration["Shop:Banner"], client.Configuration["Shop:Theme"]));
+            Assert.Equal("argument", overridden.Configuration["Shop:Banner"]);
+            Assert.Equal(("server", null), (inProcess.Configuration["Shop:Banner"], inProcess.Configuration["Shop:Theme"]));
+            Assert.Equal(("server", null), (website.Configuration["Shop:Banner"], website.Configuration["Shop:Theme"]));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "DESKTOP-43")]
     public async Task HostedServicesOutsideTheServerRunInTheClientAsync()
     {

@@ -39,6 +39,8 @@ public static class AgentsFile
         - Every server function is a public HTTP endpoint (`/_sf/...`): give each implementation `[Authorize]`, or
           `[AllowAnonymous]` only when anyone may call it, signed in or not (warning `AIOROS046` otherwise). A page loader
           without `[Authorize]` serves its data to anyone too.
+        - The installed client's settings live in `appsettings.Client.json`, the only settings file it ships: every user
+          can read it, so never put a secret, a connection string or a key there (error `AIOROS047`).
         - Before inventing a pattern, ask `search_docs`.
         - Read every `AIOROS` diagnostic's message: it says what to change.
 

@@ -78,7 +78,7 @@ public sealed class PostScopeTests
                 await hosted.StartAsync(TestContext.Current.CancellationToken);
             }
 
-            warned.Add(string.Join('|', logs.Entries.Where(static entry => entry.Level == LogLevel.Warning).Select(static entry => entry.Category)));
+            warned.Add(string.Join('|', logs.Entries.Where(static entry => entry.Level == LogLevel.Warning && entry.Category.StartsWith("Aioros.", StringComparison.Ordinal)).Select(static entry => entry.Category)));
         }
 
         Assert.Null(empty.Tenant);

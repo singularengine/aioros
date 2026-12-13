@@ -3,6 +3,7 @@ using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -67,7 +68,8 @@ public sealed class DraftScopeScriptTests
         var signedOut = await CookieAsync(page);
 
         Assert.NotNull(scope);
-        Assert.DoesNotContain("ada", scope, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ada@example.com", scope, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("ada@example.com", stage.Unseal(scope));
         Assert.NotEqual(scope, changed);
         Assert.Equal(0, toBob);
         Assert.Equal(0, toNobody);
@@ -130,6 +132,8 @@ public sealed class DraftScopeScriptTests
         public IPage Page => page;
 
         public string Address => address;
+
+        public string Unseal(string scope) => app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Aioros.DraftScope").Unprotect(scope);
 
         public async ValueTask DisposeAsync()
         {

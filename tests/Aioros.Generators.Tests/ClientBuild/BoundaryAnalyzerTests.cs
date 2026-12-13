@@ -82,7 +82,8 @@ public sealed class BoundaryAnalyzerTests
 
         var warned = await AnalyzeAsync("Models/OrdersModel.cs");
         var refused = await AnalyzeAsync("Models/OrdersModel.cs", client: true);
-        var allowed = await Task.WhenAll(ServerPaths.Select(path => AnalyzeAsync(path)));
+        var allowed = await Task.WhenAll(ServerPaths.Concat(["server/OrdersModel.cs", "Models/OrdersModel.server.cs", "Pages/Page.loader.cs"]).Select(path => AnalyzeAsync(path)));
+        var lower = await new GeneratorHarness().Source(ServerOrders, "server/Orders.cs").Source(Catalog, "Models/Catalog.cs").Source(CatalogServer, "Models/Catalog.SERVER.cs").Source(OrdersModel, "Models/OrdersModel.cs").AnalyzeAsync(new BoundaryAnalyzer());
 
         Assert.Equal(
             [
@@ -95,6 +96,8 @@ public sealed class BoundaryAnalyzerTests
         Assert.Equal(3, refused.Length);
         Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
         Assert.All(allowed, diagnostics => Assert.Empty(diagnostics));
+        Assert.Contains(lower, diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture).Contains("(declared in server/Orders.cs, a server file)", StringComparison.Ordinal));
+        Assert.Contains(lower, diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture).Contains("(declared in Models/Catalog.SERVER.cs, a server file)", StringComparison.Ordinal));
     }
 
     [Fact]

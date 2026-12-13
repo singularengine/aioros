@@ -81,9 +81,9 @@ internal static class PageLoaders
     /// <summary>The file a loader's file sits beside (<c>Page.axaml</c> for <c>Page.Loader.cs</c> and <c>Page.Client.Loader.cs</c>), and whether it is a client loader.</summary>
     private static (string? File, bool Client) Target(string path)
     {
-        var client = path.EndsWith(ClientBuild.ServerFiles.ClientLoader, StringComparison.Ordinal);
+        var client = path.EndsWith(ClientBuild.ServerFiles.ClientLoader, StringComparison.OrdinalIgnoreCase);
         var suffix = client ? ClientBuild.ServerFiles.ClientLoader : Suffix;
-        return (path.EndsWith(suffix, StringComparison.Ordinal) ? path.Substring(0, path.Length - suffix.Length) + ".axaml" : null, client);
+        return (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? path.Substring(0, path.Length - suffix.Length) + ".axaml" : null, client);
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ internal static class PageLoaders
     }
 
     private static IMethodSymbol[]? Convention(INamedTypeSymbol type, Location location) =>
-        location.SourceTree!.FilePath.EndsWith(Suffix, StringComparison.Ordinal) && LoaderCalls.Methods(type) is { Length: > 0 } methods ? methods : null;
+        location.SourceTree!.FilePath.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) && LoaderCalls.Methods(type) is { Length: > 0 } methods ? methods : null;
 
     /// <summary>
     /// The seconds a loader's <c>[Cached]</c> declares; none without it, and none, with <c>AIOROS024</c>, for a loader that

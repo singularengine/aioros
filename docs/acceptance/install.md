@@ -2,7 +2,7 @@
 
 The website opens the installed desktop app on the same page through a deep link, and the installed app keeps itself up to date. An app becomes installable by naming its URL scheme, the MSBuild property `AiorosScheme`. A deep link carries only a navigation path, checked against the app's routes, never a token (`<scheme>://open?path=/orders/42`, RFC 8252 section 8.1: any app can invoke or claim a scheme). Windows and Linux start a new process with the URL, so the app is single-instance and forwards its arguments to the running instance over a named pipe, as VS Code and Tauri's single-instance plugin do; macOS delivers the URL to the running app through Avalonia's `IActivatableLifetime`. The scheme is registered at run time on Windows (`HKCU\Software\Classes`, as Tauri's deep-link plugin does) and Linux (a `.desktop` file with `x-scheme-handler`, as Tauri does), and at build time on macOS (`CFBundleURLTypes`). Installers and updates come from Velopack.
 
-24 criteria. Each has an identifier and exactly one test.
+25 criteria. Each has an identifier and exactly one test.
 
 ## Deep link
 
@@ -157,10 +157,18 @@ An installer published for the Client role (`aioros build --installer --server=.
 ### INSTALL-24: A client publish fails on server configuration or a secret in its output
 
 - **Given** a client installer's publish folder
-- **When** it holds `appsettings.Client.json` naming a `ConnectionStrings` section or a key whose name contains `Secret`, `Password`, `ApiKey` (or `api_key`, `api-key`) or `Token`, in any case and at any depth; or a value in a known secret format (a connection string's `Password=`, a private key block, a GitHub, Stripe live, Slack, AWS access key or Google API key token, as GitHub's secret scanning recognizes them); or another `appsettings*.json`, a `secrets.json` or a `.pdb` (left there by an earlier publish)
-- **Then** the publish fails with `error AIOROS047` led by the file, and by the line for a key or a value, naming the key (never the value) and saying where the setting belongs: on the server, in its configuration, user secrets or environment, reached through a server function.
+- **When** it holds `appsettings.Client.json` naming, at any depth and in any case, a key with a configuration path segment (a nested key or a `:`-separated one, its JSON escapes decoded) that contains `ConnectionString`, `Secret`, `Password`, `Passwd`, `Passphrase`, `Credential`, `Token`, `ApiKey`, `AccessKey`, `PrivateKey`, `SigningKey`, `EncryptionKey` or `MasterKey` (with or without `-` or `_` before `Key`), or that is `Key` or `Pwd` or ends in `_Key`; or any published text file (`.json`, `.xml`, `.config`, `.txt`, `.pem`, `.key`, `.yaml`, `.ini`, `.env` and the like, but the SDK's `deps.json` and `runtimeconfig.json` and an assembly's XML documentation) holds, its JSON escapes decoded, a value in a known secret format (a connection string's `Password=` or `Pwd=`, a private key block, a GitHub token, a Stripe live or test secret or restricted key or webhook secret, a Slack token, an AWS access key, a Google API key, a JSON Web Token); or it holds another `appsettings*.json`, a `secrets.json` or a `.pdb` (left there by an earlier publish)
+- **Then** the publish fails with `error AIOROS047` led by the file, and by the line for a key or a value, naming the key's configuration path or the kind of value and the key holding it (never the value) and saying where the setting belongs: on the server, in its configuration, user secrets or environment, reached through a server function.
 - **When** `appsettings.Client.json` holds only client settings, or is absent
 - **Then** the publish succeeds.
+
+*Precedent: .NET configuration flattens JSON into `:`-separated paths and reads its escapes; the value formats are the prefixes GitHub's secret scanning and the providers document (`sk_test_`, `rk_live_`, `whsec_`).*
+
+### INSTALL-25: A client installer is not published as a single file
+
+- **Given** a project published as a client installer
+- **When** it sets `PublishSingleFile`
+- **Then** the publish fails before it starts with `error AIOROS051` saying a client installer is not published as a single file, since its leak check reads every published assembly, and to publish it without `PublishSingleFile`, as `aioros build --installer` does.
 
 ## Return path
 

@@ -9,8 +9,9 @@ namespace Aioros.Targets.Ssr.Access;
 
 /// <summary>
 /// Decides whether a visitor may see an embedded view with ASP.NET Core's authorization, as a page's access is decided:
-/// the view's <c>[Authorize]</c> rules combined into one policy. Without the authorization services, the defaults of
-/// <see cref="ViewAccess"/> apply.
+/// the view's <c>[Authorize]</c> rules combined into one policy and judged for the request's user with the schemes they
+/// name. Outside a request, a rule naming schemes or one the build could not read refuses; without the authorization
+/// services, the defaults of <see cref="ViewAccess"/> apply.
 /// </summary>
 public sealed class AuthorizationViewAccess : IViewAccess
 {

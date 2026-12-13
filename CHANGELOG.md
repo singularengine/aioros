@@ -4,6 +4,18 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-preview.16] - 2026-12-13
+
+### Security
+
+Hardening of the permission prompts and the allowed origins added in this release, found in review:
+
+- An agent can no longer answer a hub's permission request itself: `aioros mcp` removes `permission_answer` from the hub's `tools/list` answer to the agent and refuses an agent's own call to it with an invalid params error, never relaying it, so the decision a hub receives through a bridged session is the person's. Hubs must take `permission_answer` only through the bridge (MCP-54).
+- A reply to the bridge's own requests counts only from the side it asked: the hub can no longer answer the person's prompt, nor the agent the bridge's `permission_answer` call, and the bridge's request ids are random instead of a counter (MCP-55).
+- The person's prompt shows, besides the hub's message, the capability, session and route asked for, written by the bridge (MCP-52).
+- A call the agent cancelled while the person was asked is neither reported nor sent again (MCP-56).
+- The popups (`window.open`, `target=_blank`), out-of-process iframes, dedicated, shared and service workers that a restricted DevTools target starts keep its allowed origins from their first request, their refusals reported on the opening page's `Blocked`; before, only the page's own requests were checked. WebSocket connections stay outside the guard, and so do the popups and service and shared workers of a page connected through its own endpoint (DEVTOOLS-22).
+
 ### Added
 
 - A host emulates a mobile device in a DevTools target: `TargetOptions` gains `Mobile` and `UserAgent`, and `DevToolsPage.EmulateAsync(DeviceEmulation)` switches a page between a phone and a desktop at any time, setting its size, device scale, mobile viewport (the page's `meta viewport` is honored), touch (`(pointer: coarse)`, `navigator.maxTouchPoints`) and user agent, the browser's own again when none is given. A size or scale of zero or less is refused before anything is sent.
@@ -18,18 +30,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 - A command that invokes a delegate it does not create (a delegate property or field, an event other than a change event, `ShowDialog?.Invoke()` to open a view's dialog), hands such a delegate to another assembly's method, sends a message through CommunityToolkit's messenger (`IMessenger.Send`, `WeakReferenceMessenger`, `StrongReferenceMessenger`, `ObservableRecipient.Broadcast`), calls a ReactiveUI `Interaction<TInput, TOutput>.Handle` or `MessageBus.SendMessage`, or uses `dynamic` is now answered by the engine: the build-time proof judged a call by its target, which for these is a delegate type or a library without Avalonia, so it put on the plan a command whose handlers, registered elsewhere, can touch Avalonia. A delegate the command creates in its own body (a local lambda, local function or method group), a lambda handed to a private helper, or a helper of the app, that invokes it, and raising the model's own `PropertyChanged` stay on the plan (GENERATOR-430, GENERATOR-431, GENERATOR-432).
 - A command that publishes to code registered elsewhere through System.Reactive (`Subject<T>.OnNext`, `OnError`, `OnCompleted`, any `IObserver<T>`), Prism (`PubSubEvent<T>.Publish`), MediatR (`IMediator`, `ISender.Send`, `IPublisher.Publish`), MvvmLight (`Messenger.Send`, `ViewModelBase.Broadcast`) or the legacy Microsoft.Toolkit.Mvvm messenger, or that completes a `TaskCompletionSource`, cancels a `CancellationTokenSource`, reports to an `IProgress<T>`, writes to or completes a channel, or posts to a `SynchronizationContext`, is now answered by the engine: these libraries reference no Avalonia, so the build-time proof put such a command on the plan though the subscriber, handler or continuation it runs, often the view's, can touch Avalonia. A library type that overrides or implements one of these members is matched as the member it implements; getting an event, creating a subject, a source or a channel and reading its state stay on the plan (GENERATOR-435, GENERATOR-436).
-
 - The commands of a view model in a referenced project that does not reference Avalonia, a view-model library with no UI dependency, are now judged by their code like those of a project that does: the build-time proof judged such a project's assembly as a whole, so `ShowDialog?.Invoke()`, a messenger's `Send`, an `Interaction.Handle` or a call to an interface the app implements with a dialog went on the plan. A referenced project whose sources do not bind is answered by the engine; an assembly whose sources the build does not pass (a NuGet package, an assembly referenced by its path) is still judged as a whole (GENERATOR-433, GENERATOR-434).
-
-### Security
-
-Hardening of the permission prompts and the allowed origins added in this release, found in review:
-
-- An agent can no longer answer a hub's permission request itself: `aioros mcp` removes `permission_answer` from the hub's `tools/list` answer to the agent and refuses an agent's own call to it with an invalid params error, never relaying it, so the decision a hub receives through a bridged session is the person's. Hubs must take `permission_answer` only through the bridge (MCP-54).
-- A reply to the bridge's own requests counts only from the side it asked: the hub can no longer answer the person's prompt, nor the agent the bridge's `permission_answer` call, and the bridge's request ids are random instead of a counter (MCP-55).
-- The person's prompt shows, besides the hub's message, the capability, session and route asked for, written by the bridge (MCP-52).
-- A call the agent cancelled while the person was asked is neither reported nor sent again (MCP-56).
-- The popups (`window.open`, `target=_blank`), out-of-process iframes, dedicated, shared and service workers that a restricted DevTools target starts keep its allowed origins from their first request, their refusals reported on the opening page's `Blocked`; before, only the page's own requests were checked. WebSocket connections stay outside the guard, and so do the popups and service and shared workers of a page connected through its own endpoint (DEVTOOLS-22).
 
 ## [0.1.0-preview.15] - 2026-12-13
 
@@ -324,7 +325,8 @@ Hardening of the permission prompts and the allowed origins added in this releas
 
 The first public preview.
 
-[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.15...HEAD
+[Unreleased]: https://github.com/singularengine/aioros/compare/v0.1.0-preview.16...HEAD
+[0.1.0-preview.16]: https://www.nuget.org/packages/Aioros/0.1.0-preview.16
 [0.1.0-preview.15]: https://www.nuget.org/packages/Aioros/0.1.0-preview.15
 [0.1.0-preview.14]: https://www.nuget.org/packages/Aioros/0.1.0-preview.14
 [0.1.0-preview.13]: https://www.nuget.org/packages/Aioros/0.1.0-preview.13

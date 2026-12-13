@@ -119,6 +119,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
             var placed = Placed(route);
             emitter.Add(route, Of(route.Source), [.. route.Layouts.Select(layout => (layout, Of(layout)))], placed, platforms[route.Source], sources);
             contracts.Check(route.Source, At(sources[route.Source].Path), Of(route.Source).Type is not null);
+            PageLoaders.CheckOpenLoader(output, route.Source, platforms[route.Source], Of(route.Source).Loader, route.Layouts.SelectMany(layout => new[] { Of(layout).Type, Of(layout).Loader?.Type }).Append(Of(route.Source).Type));
         }
 
         if (map.NativeOnly is { } nativeOnly)

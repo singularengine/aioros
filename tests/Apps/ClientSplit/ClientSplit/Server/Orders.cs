@@ -5,11 +5,22 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace ClientSplit.Server;
 
+/// <summary>The policy names, which only the server knows.</summary>
+internal static class PolicyNames
+{
+    /// <summary>The auditors' policy.</summary>
+    public const string Audit = "PROBE_CONST_POLICY_VALUE_218";
+}
+
 /// <summary>The orders' server functions, which run on the server only.</summary>
-[AllowAnonymous]
 public sealed class Orders : IOrders
 {
     /// <inheritdoc/>
+    [Authorize(Roles = "PROBE_ROLE_218", Policy = PolicyNames.Audit)]
+    public Task<string> AuditAsync() => Task.FromResult("audited");
+
+    /// <inheritdoc/>
+    [AllowAnonymous]
     public Task<string> LatestAsync()
     {
         using var connection = Stock.Open();

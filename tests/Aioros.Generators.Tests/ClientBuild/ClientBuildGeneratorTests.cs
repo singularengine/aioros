@@ -121,7 +121,10 @@ public sealed class ClientBuildGeneratorTests
 
         Assert.Empty(client.Diagnostics);
         Assert.Equal(("orders", "count"), (group.Group, route.Name));
-        Assert.Equal([new ServerFunctionAccess(null, "Staff")], route.Access);
+        Assert.Empty(route.Access);
+        Assert.False(route.Anonymous);
+        Assert.DoesNotContain("Staff", generated, StringComparison.Ordinal);
+        Assert.Equal([new ServerFunctionAccess(null, "Staff")], Assert.Single(Group(server.Load()).Routes).Access);
         Assert.NotNull(group.Client(new HttpClient()));
         Assert.Null(group.InProcess);
         Assert.NotNull(Group(server.Load()).InProcess);

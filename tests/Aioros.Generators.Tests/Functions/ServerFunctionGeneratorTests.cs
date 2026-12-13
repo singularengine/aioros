@@ -311,6 +311,49 @@ public sealed class ServerFunctionGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "FUNCTIONS-32")]
+    public void AnAuthorizeOverriddenFromFartherAwayIsReported()
+    {
+        const string store = """
+            using System.Threading.Tasks;
+            using Aioros.Functions;
+            using Microsoft.AspNetCore.Authorization;
+            namespace Shop;
+            public interface IStore { Task BrowseAsync(); [ServerFunction("pay")] Task BuyAsync(int id); }
+            public sealed class Store : IStore
+            {
+                public Task BrowseAsync() => Task.CompletedTask;
+                public Task BuyAsync(int id) => Task.CompletedTask;
+            }
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder, "store");
+            }
+            """;
+        static string Shape(params (string From, string To)[] changes) => changes.Aggregate(store, (source, change) => source.Replace(change.From, change.To, StringComparison.Ordinal));
+        var byClass = Build(Shape(("public sealed class Store", "[AllowAnonymous] public sealed class Store"), ("public Task BuyAsync(int id) =>", "[Authorize] public Task BuyAsync(int id) =>")));
+        var byInterface = Build(Shape(("public interface IStore", "[AllowAnonymous] public interface IStore"), ("public sealed class Store", "[Authorize(Roles = \"staff\")] public sealed class Store")));
+        var byInterfaceMethod = Build(Shape(("[ServerFunction(\"pay\")] Task BuyAsync", "[AllowAnonymous] [ServerFunction(\"pay\")] Task BuyAsync"), ("public Task BuyAsync(int id) =>", "[Authorize] public Task BuyAsync(int id) =>"), ("public Task BrowseAsync() =>", "[AllowAnonymous] public Task BrowseAsync() =>")));
+        var nearer = Build(Shape(("public sealed class Store", "[Authorize] public sealed class Store"), ("public Task BuyAsync(int id) =>", "[AllowAnonymous] public Task BuyAsync(int id) =>")));
+        static string Text(Microsoft.CodeAnalysis.Diagnostic diagnostic) => diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan);
+
+        var overridden = Assert.Single(byClass.Diagnostics);
+        Assert.Equal(("AIOROS056", Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, "Authorize"), (overridden.Id, overridden.Severity, Text(overridden)));
+        Assert.Equal(
+            "[Authorize] on 'Shop.Store.BuyAsync' is overridden by [AllowAnonymous] on 'Shop.Store', which is farther away, so anyone can call 'Shop.IStore.BuyAsync' (/_sf/store/pay) without signing in; remove that [AllowAnonymous] and put it on the methods anyone may call, or remove this [Authorize] if the function is meant to be open",
+            overridden.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        var route = Group(byClass.Load(), "Shop.StoreFunctions").Routes.Single(route => route.Name == "pay");
+        Assert.True(route.Anonymous);
+        Assert.Empty(route.Access);
+        var fromInterface = Assert.Single(byInterface.Diagnostics);
+        Assert.Equal(("AIOROS056", "Authorize(Roles = \"staff\")"), (fromInterface.Id, Text(fromInterface)));
+        Assert.StartsWith("[Authorize] on 'Shop.Store' is overridden by [AllowAnonymous] on 'Shop.IStore', which is farther away", fromInterface.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var fromInterfaceMethod = Assert.Single(byInterfaceMethod.Diagnostics);
+        Assert.StartsWith("[Authorize] on 'Shop.Store.BuyAsync' is overridden by [AllowAnonymous] on 'Shop.IStore.BuyAsync', which is farther away, so anyone can call 'Shop.IStore.BuyAsync' (/_sf/store/pay)", fromInterfaceMethod.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Empty(nearer.Diagnostics);
+    }
+
+    [Fact]
     [Trait("AC", "FUNCTIONS-30")]
     public async Task TheFixAddsAuthorizeToTheImplementationAsync()
     {

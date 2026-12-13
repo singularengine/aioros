@@ -178,7 +178,7 @@ public sealed class IssueFunctions(Store store) : IIssueFunctions
 }
 ```
 
-The attribute can sit on the method, its class or its interface. A function with neither is open to anyone, and the build warns about it (`AIOROS046`, whose code fix adds `[Authorize]`); it becomes an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, answering `401` or `403`, as it guards an ASP.NET Core endpoint without one, and never a function with `[AllowAnonymous]`; the build cannot see the policy, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions. A page loader is reached over HTTP too (`/_data`), so one without `[Authorize]` serves its data to anyone.
+The attribute can sit on the method, its class or its interface. A function with neither is open to anyone, and the build warns about it (`AIOROS046`, whose code fix adds `[Authorize]`); it becomes an error at the beta. An app-wide `FallbackPolicy` (`AddAuthorization(options => options.FallbackPolicy = ...)`) also guards a function without a rule, answering `401` or `403`, as it guards an ASP.NET Core endpoint without one, and never a function with `[AllowAnonymous]`; the build cannot see the policy, so the warning stays until the function says which it is. The rule holds on every path: a call from a page's command on the website is checked against the request's user exactly as a call from the installed app, and is refused with the same exceptions. A page loader is reached over HTTP too (`/_data`), so one without `[Authorize]`, on it, its page or a layout, or a folder convention, serves its data to anyone: every loader is a public HTTP endpoint, a desktop-only page's included (`AIOROS057`), since the installed client reads its data there. Any `[AllowAnonymous]` opens a function, as in ASP.NET Core, so an `[Authorize]` it cancels from farther away (the class over the method, the interface over the implementation) is reported (`AIOROS056`).
 
 ## Live pages
 
@@ -411,6 +411,8 @@ The analyzers report where client code crosses the line in every build, so the e
 | `AIOROS053` | A server function's interface outside the project marked `Aioros="Contract"`. An error | Move the interface into the contracts project |
 | `AIOROS054` | A client loader beside a page the web also renders, a layout or a view. An error | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) to load on the server |
 | `AIOROS055` | A page the web never renders with both a client loader and a server loader. An error | Keep `Page.Client.Loader.cs` and call a server function for what the server holds, or keep `Page.Loader.cs` alone |
+| `AIOROS056` | A server function's `[Authorize]` that an `[AllowAnonymous]` farther away cancels (the class over the method, the interface or its method over the implementation), so anyone can call it. A warning | Remove that `[AllowAnonymous]` and put it on the methods anyone may call, or remove the `[Authorize]` |
+| `AIOROS057` | The server loader of a page the web never renders without an access rule: `/_data` still serves it to anyone. A warning | Add `[Authorize]` to the loader, or `[AllowAnonymous]` if anyone may read its data |
 
 Every warning in that table is a warning so that an app moving to the split can build while it moves. An app that ships a client installer sets `<AiorosClient>true</AiorosClient>`. To move an existing app, follow [Moving an app to the client and server split](client-server-migration.md).
 
@@ -429,6 +431,6 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |
-| `AIOROS045`–`AIOROS055` | Plan fallbacks, access rules and the client and server boundary: see [their table](#what-the-build-checks-on-the-boundary) |
+| `AIOROS045`–`AIOROS057` | Plan fallbacks, access rules and the client and server boundary: see [their table](#what-the-build-checks-on-the-boundary) |
 
 For how all of this works underneath, read the [architecture](architecture.md).

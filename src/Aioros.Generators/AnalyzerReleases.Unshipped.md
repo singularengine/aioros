@@ -49,3 +49,5 @@ AIOROS052 | Aioros | Warning | ContractAnalyzer
 AIOROS053 | Aioros | Error | ContractAnalyzer
 AIOROS054 | Aioros | Error | Diagnostics
 AIOROS055 | Aioros | Error | Diagnostics
+AIOROS056 | Aioros | Warning | ServerFunctionGenerator
+AIOROS057 | Aioros | Warning | Diagnostics

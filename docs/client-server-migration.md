@@ -21,6 +21,8 @@ From this release, an installed client (`aioros build --installer --server=https
 | The app-wide `FallbackPolicy` guards each server function without a rule, answering `401` or `403`, instead of redirecting every anonymous `/_sf` call to the sign-in page | Every build | Behavior: `[AllowAnonymous]` functions are now reachable anonymously, as they say |
 | An installed app takes its own folder as its content root, whatever directory it was started from | Installed apps | Behavior: paths built from the content root now point at the install folder |
 | A server function without `[Authorize]` or `[AllowAnonymous]` (`AIOROS046`) | Every build | Warning, an error at the beta |
+| An `[Authorize]` that an `[AllowAnonymous]` farther away cancels (`AIOROS056`), and a desktop-only page's server loader without an access rule (`AIOROS057`) | Every build | Warnings |
+| The website refuses to start when it would run a client loader beside a page it renders, a layout or a view (only possible with `AIOROS054` suppressed) | Website | Breaks at startup |
 | A server registration in client code (`AIOROS048`), client code that uses server code (`AIOROS049`), a client reference that brings a server one (`AIOROS050`), a server function's contract that holds server types or entities (`AIOROS052`) | Every build | Warnings, errors with `<AiorosClient>true</AiorosClient>` |
 
 ## Steps

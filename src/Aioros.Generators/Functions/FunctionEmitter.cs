@@ -234,12 +234,12 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         code.Append(result is null ? "                await " + call + ";\n                return null;\n" : "                return await " + call + ";\n");
         code.Append("            })");
         var initializers = new List<string>();
-        if (Rules(method) is { } rules)
+        if (inProcess && Rules(method) is { } rules)
         {
             initializers.Add("Access = " + rules);
         }
 
-        if (Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous))
+        if (inProcess && Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous))
         {
             initializers.Add("Anonymous = true");
         }
@@ -305,6 +305,57 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
                 .FirstOrDefault(found => found.Member is not null) is { Member: { } member } implemented
                 ? (implemented.Implementation.ToDisplayString() + "." + method.Name, RouteName(method), member.Locations.FirstOrDefault(location => location.IsInSource) ?? implemented.Implementation.Locations.FirstOrDefault(location => location.IsInSource) ?? method.Locations.FirstOrDefault(location => location.IsInSource))
                 : (type.ToDisplayString() + "." + method.Name, RouteName(method), method.Locations.FirstOrDefault(location => location.IsInSource)));
+
+    /// <summary>
+    /// Every <c>[Authorize]</c> an <c>[AllowAnonymous]</c> from farther away cancels, once per attribute, with the function
+    /// it opens and where the <c>[AllowAnonymous]</c> is: the implementing method is nearest, then its class, the
+    /// interface's method and the interface, as ASP.NET Core's ASP0026 reports an action's <c>[Authorize]</c> under a
+    /// controller's <c>[AllowAnonymous]</c>.
+    /// </summary>
+    public IEnumerable<(AttributeData Authorize, string Owner, string Name, string Route, string Anonymous)> Overridden()
+    {
+        var seen = new HashSet<AttributeData>();
+        foreach (var method in methods)
+        {
+            var levels = Levels(method).ToList();
+            foreach (var (level, owner, rule) in levels.Where(entry => entry.Rule.AttributeClass?.ToDisplayString() == Authorize))
+            {
+                if (levels.FirstOrDefault(entry => entry.Level > level && entry.Rule.AttributeClass?.ToDisplayString() == AllowAnonymous) is { Owner: { } farther } && seen.Add(rule))
+                {
+                    yield return (rule, owner, type.ToDisplayString() + "." + method.Name, RouteName(method), farther);
+                }
+            }
+        }
+    }
+
+    private IEnumerable<(int Level, string Owner, AttributeData Rule)> Levels(IMethodSymbol method)
+    {
+        foreach (var implementation in implementations)
+        {
+            if (implementation.FindImplementationForInterfaceMember(method) is IMethodSymbol member)
+            {
+                foreach (var rule in member.GetAttributes())
+                {
+                    yield return (0, implementation.ToDisplayString() + "." + member.Name, rule);
+                }
+            }
+
+            foreach (var rule in implementation.GetAttributes())
+            {
+                yield return (1, implementation.ToDisplayString(), rule);
+            }
+        }
+
+        foreach (var rule in method.GetAttributes())
+        {
+            yield return (2, type.ToDisplayString() + "." + method.Name, rule);
+        }
+
+        foreach (var rule in type.GetAttributes())
+        {
+            yield return (3, type.ToDisplayString(), rule);
+        }
+    }
 
     private IEnumerable<AttributeData> Declared(IMethodSymbol method) =>
         type.GetAttributes().Concat(method.GetAttributes()).Concat(implementations.SelectMany(implementation =>

@@ -67,7 +67,8 @@ public static class AgentsFile
         6. **Backend projects.** Mark the backend `<ProjectReference ... Aioros="Server" />`. That is enough: its packages
            stay out of the client with it. No client project references it.
         7. **Access.** Every server function implementation has `[Authorize]`, or `[AllowAnonymous]` only when anyone may
-           call it, signed in or not. A loader without `[Authorize]` serves its data to anyone.
+           call it, signed in or not, and never on a class or interface over a method's `[Authorize]`, which it cancels. Every loader
+           is a public HTTP endpoint on `/_data`: one without `[Authorize]` serves its data to anyone, a desktop-only page's included.
         8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
            a `DbContext` or a type from server code.
         9. **Client settings.** The installed client ships only `appsettings.Client.json`: no secret, connection string,
@@ -90,6 +91,8 @@ public static class AgentsFile
         | `AIOROS053` | Move the interface into the project marked `Aioros="Contract"` |
         | `AIOROS054` | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) |
         | `AIOROS055` | Keep `Page.Client.Loader.cs` and call a server function, or keep `Page.Loader.cs` alone |
+        | `AIOROS056` | Move the `[AllowAnonymous]` off the class or interface onto the methods anyone may call (rule 7) |
+        | `AIOROS057` | Add `[Authorize]` to the desktop-only page's loader, or `[AllowAnonymous]` if anyone may read it (rule 7) |
 
         Ask `search_docs` for "client and server code" for the full example.
 

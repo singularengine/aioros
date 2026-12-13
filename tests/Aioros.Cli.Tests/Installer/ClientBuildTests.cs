@@ -113,7 +113,12 @@ public sealed class ClientBuildTests
                 (Path.Combine("env", "d.env"), "DATABASE_URL=postgres://app:SuperSecretPw1@db.internal/app\n"),
                 (Path.Combine("config", "db.yaml"), "database:\n  password: S3cretPassw0rd\n"),
                 (Path.Combine("config", "app.properties"), "db.password=S3cret!\n"),
-                (Path.Combine("config", "app.ini"), "[db]\npass = hunter22\n"));
+                (Path.Combine("config", "app.ini"), "[db]\npass = hunter22\n"),
+                (Path.Combine("env", "e.env"), "SENDGRID_KEY=SG.Zq8Lm2Np4Rt6Vw9Xy1Ab.Cd3Ef5Gh7Jk9Mn2Pq4Rs6Tu8Vw0Yz1Bc3De5Fg7Hj\n"),
+                (Path.Combine("env", "f.env"), "MAPBOX_KEY=k8Jd93mQpLx02vNcRt7YbW4z\n"),
+                (Path.Combine("config", "api.yaml"), "api:\n  key: 8f14e45fceea167a5a36dedd4bea2543\n"),
+                (Path.Combine("env", "g.env"), "ADMIN_PW=Winter\n"),
+                (Path.Combine("env", "h.env"), "DB_PASSWORD='correct horse battery staple'\n"));
             var steered = await CheckBytesAsync(project, Path.Combine(work.FullName, "steered"),
                 (Path.Combine("config", "nul.txt"), [0, .. Encoding.ASCII.GetBytes(Pem)]),
                 (Path.Combine("data", "notes"), [.. Encoding.ASCII.GetBytes(new string('n', 4000)), 0, .. Encoding.ASCII.GetBytes(new string('n', 4000) + "\n" + Pem)]));
@@ -177,7 +182,12 @@ public sealed class ClientBuildTests
             Assert.Contains("db.yaml(2,1): error AIOROS047: 'config/db.yaml' holds a value that looks like an assigned secret at 'password'", lines.Output, StringComparison.Ordinal);
             Assert.Contains("app.properties(1,1): error AIOROS047: 'config/app.properties' holds a value that looks like an assigned secret at 'db.password'", lines.Output, StringComparison.Ordinal);
             Assert.Contains("app.ini(2,1): error AIOROS047: 'config/app.ini' holds a value that looks like an assigned secret at 'pass'", lines.Output, StringComparison.Ordinal);
-            Assert.All(["hunter2hunter2", "Db-Pw-2026!", "SuperSecretPw1", "S3cretPassw0rd"], value => Assert.DoesNotContain(value, lines.Output, StringComparison.Ordinal));
+            Assert.Contains("e.env(1,1): error AIOROS047: 'env/e.env' holds a value that looks like an assigned secret at 'SENDGRID_KEY'", lines.Output, StringComparison.Ordinal);
+            Assert.Contains("f.env(1,1): error AIOROS047: 'env/f.env' holds a value that looks like an assigned secret at 'MAPBOX_KEY'", lines.Output, StringComparison.Ordinal);
+            Assert.Contains("api.yaml(2,1): error AIOROS047: 'config/api.yaml' holds a value that looks like an assigned secret at 'key'", lines.Output, StringComparison.Ordinal);
+            Assert.Contains("g.env(1,1): error AIOROS047: 'env/g.env' holds a value that looks like an assigned secret at 'ADMIN_PW'", lines.Output, StringComparison.Ordinal);
+            Assert.Contains("h.env(1,1): error AIOROS047: 'env/h.env' holds a value that looks like an assigned secret at 'DB_PASSWORD'", lines.Output, StringComparison.Ordinal);
+            Assert.All(["hunter2hunter2", "Db-Pw-2026!", "SuperSecretPw1", "S3cretPassw0rd", "k8Jd93mQpLx02vNcRt7YbW4z", "correct horse battery staple"], value => Assert.DoesNotContain(value, lines.Output, StringComparison.Ordinal));
             Assert.True(steered.Code != 0, steered.Output);
             Assert.Contains("nul.txt(1,2): error AIOROS047: 'config/nul.txt' holds a value that looks like a private key", steered.Output, StringComparison.Ordinal);
             Assert.Contains("notes(2,1): error AIOROS047: 'data/notes' holds a value that looks like a private key", steered.Output, StringComparison.Ordinal);
@@ -255,7 +265,9 @@ public sealed class ClientBuildTests
                 (Path.Combine("docs", "readme.txt"), "Set Password= in the server configuration.\n"),
                 (Path.Combine("i18n", "en.json"), """{ "Hint": "password = at least 12 characters" }"""),
                 (Path.Combine("config", "app.env"), "MAX_TOKENS=4096\nPASSWORD_POLICY=strict\nDB_PASSWORD=${DB_PASSWORD}\nSMTP_PASS=\nAPI_TOKEN=$API_TOKEN\nCLIENT_SECRET=********\n"),
-                (Path.Combine("i18n", "es.yaml"), "login:\n  password: Contraseña\n"),
+                (Path.Combine("i18n", "es.yaml"), "login:\n  password: Contraseña\n  confirm_password: \"Confirm your password\"\n"),
+                (Path.Combine("config", "keys.env"), "CACHE_KEY=user-profile-v2\nSORT_KEY=createdAt\nPRIMARY_KEY=id\nPUBLIC_KEY=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA\nADMIN_PW=\n"),
+                (Path.Combine("config", "shortcuts.yaml"), "save:\n  key: Ctrl+S\nfind:\n  key: F3\nlist:\n  key: products-v2\n"),
                 (Path.Combine("config", "app.yaml"), "auth:\n  password: required\n"),
                 (Path.Combine("docs", "setup.md"), "# Setup\n\nPassword: see the server's configuration\n\nLinks: https://user@example.com/ and https://example.com:8080/\n"),
                 (Path.Combine("data", "random.txt"), Run(Letters, 5000) + "AIza" + Run(Letters, 35) + Run(Letters, 5000) + "\n" + Run(Letters + "+/", 3000) + "AIza" + Run(Letters, 35) + "/" + Run(Letters + "+/", 3000) + "\n"),
@@ -298,6 +310,10 @@ public sealed class ClientBuildTests
             }
 
             var broad = await CheckAsync(await ProjectAsync(Path.Combine(work.FullName, "broad"), """<AiorosSecretScanAllow Include="docs/two.txt" Pattern="demo-.*" />"""), Path.Combine(work.FullName, "broad-publish"), (Path.Combine("docs", "two.txt"), "a Server=demo;User Id=sa;Password=demo-only\nb Server=demo;User Id=sa;Password=demo-two\n"));
+            var twice = await CheckAsync(
+                await ProjectAsync(Path.Combine(work.FullName, "twice"), $"""<AiorosSecretScanAllow Include="appsettings.Client.json" Sha256="{hash}" />"""),
+                Path.Combine(work.FullName, "twice-publish"),
+                ("appsettings.Client.json", $$"""{ "Twice": { "A": "{{GitHub}}", "B": "{{GitHub}}" } }"""));
             var stale = await ProjectAsync(Path.Combine(work.FullName, "stale"), """<AiorosSecretScanAllow Include="docs/gone.txt" Key="Old:Token" />""");
             (string, string)[] files =
             [
@@ -330,14 +346,15 @@ public sealed class ClientBuildTests
             Assert.DoesNotContain("Analytics:Key", narrowed.Output, StringComparison.Ordinal);
             Assert.DoesNotContain(Stripe, narrowed.Output, StringComparison.Ordinal);
             Assert.Contains("error AIOROS047: 'other/sample.txt' holds a value that looks like a GitHub token", everything.Output, StringComparison.Ordinal);
+            Assert.True(twice.Code == 0, twice.Output);
             Assert.True(broad.Code != 0, broad.Output);
-            Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/two.txt' matches more than one finding", broad.Output, StringComparison.Ordinal);
+            Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/two.txt' with Pattern=\"demo-.*\" matches more than one finding", broad.Output, StringComparison.Ordinal);
             Assert.True(notWhole.Code != 0, notWhole.Output);
             Assert.Contains("sample.txt(1,28): error AIOROS047: 'docs/sample.txt' holds a value that looks like a connection string's password", notWhole.Output, StringComparison.Ordinal);
             Assert.All(outcomes, outcome => Assert.True(outcome.Code != 0, outcome.Output));
             Assert.All(outcomes, outcome => Assert.Contains("error AIOROS047: The AiorosSecretScanAllow entry for 'docs/sample.txt' must name a Key (a configuration path or a line's name), a Pattern (a regular expression without backreferences or lookarounds that matches the whole value, never an empty one) or a Sha256 (the value's SHA-256 in hexadecimal)", outcome.Output, StringComparison.Ordinal));
             Assert.True(warned.Code == 0, warned.Output);
-            Assert.Contains("warning AIOROS047: The AiorosSecretScanAllow entry for 'docs/gone.txt' allows nothing", warned.Output, StringComparison.Ordinal);
+            Assert.Contains("warning AIOROS047: The AiorosSecretScanAllow entry for 'docs/gone.txt' with Key=\"Old:Token\" allows nothing", warned.Output, StringComparison.Ordinal);
         }
         finally
         {
@@ -372,6 +389,7 @@ public sealed class ClientBuildTests
                 (Path.Combine("slow", "url.txt"), Line("://user:")),
                 (Path.Combine("slow", "assigned.txt"), Line("token=")),
                 (Path.Combine("slow", "base64.txt"), Line("QUFB")),
+                (Path.Combine("data", "boundary.txt"), new string('a', 61_420) + ";Server=db;User Id=sa;Password=hunter22x" + new string('b', 100_000) + "\n"),
             ];
 
             var clock = Stopwatch.StartNew();
@@ -380,6 +398,8 @@ public sealed class ClientBuildTests
 
             Assert.True(outcome.Code != 0, outcome.Output);
             Assert.Contains("large.txt(40001,14647): error AIOROS047: 'data/large.txt' holds a value that looks like a GitHub token", outcome.Output, StringComparison.Ordinal);
+            Assert.Contains("boundary.txt(1,61442): error AIOROS047: 'data/boundary.txt' holds a value that looks like a connection string's password", outcome.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("'slow/password.txt'", outcome.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("could not be checked", outcome.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("MSB4018", outcome.Output, StringComparison.Ordinal);
             Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"The check took {clock.Elapsed}.");

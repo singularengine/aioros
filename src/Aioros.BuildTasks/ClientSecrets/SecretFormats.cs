@@ -44,7 +44,7 @@ internal static class SecretFormats
         new("a Google API key", Evidence.Provider, Pattern("AIza[0-9A-Za-z_-]{35}"), Word + "+/-", Word + "+/=-", null),
         new("a JSON Web Token", Evidence.Provider, Pattern("eyJ[0-9A-Za-z_-]{8,}\\.eyJ[0-9A-Za-z_-]{8,}\\.[0-9A-Za-z_-]{8,}"), Word + "-", Word + "-", Token),
         new("a password in a URL", Evidence.Generic, Pattern("://[^\\s:/@?#\"'<>]{0,256}:(?<value>[^\\s/@?#\"'<>]{1,256})@"), null, null, Unplaceheld) { Lead = Scheme },
-        new("an assigned secret", Evidence.Name, Pattern("[=:][ \\t]*[\"']?(?<value>[^\\s\"']{3,})[\"']?[ \\t]*,?[ \\t]*\\r?$", RegexOptions.Multiline), null, null, Unplaceheld) { Lead = Assignment },
+        new("an assigned secret", Evidence.Name, Pattern("(?:=[ \\t]*(?:\"(?<value>[^\"\\r\\n]{3,256})\"|'(?<value>[^'\\r\\n]{3,256})')|[=:][ \\t]*[\"']?(?<value>[^\\s\"']{3,})[\"']?)[ \\t]*,?[ \\t]*\\r?$", RegexOptions.Multiline), null, null, Unassigned) { Lead = Assignment },
     ];
 
     private static Regex Pattern(string pattern, RegexOptions options = RegexOptions.None) => new(pattern, Linear | options, Timeout);
@@ -69,6 +69,9 @@ internal static class SecretFormats
     }
 
     private static bool Unplaceheld(string text, Match match) => !SecretNames.Placeholder(match.Groups["value"].Value);
+
+    /// <summary>Whether an assigned value is not a placeholder; a capitalized word reads as a label only after a <c>:</c>, as in a translation, never after an <c>=</c>.</summary>
+    private static bool Unassigned(string text, Match match) => !SecretNames.Placeholder(match.Groups["value"].Value, labels: match.Value[0] == ':');
 
     /// <summary>Where a URL's scheme starts, before its <c>://</c>: a letter, then up to 31 letters, digits, <c>+</c>, <c>.</c> or <c>-</c>.</summary>
     private static Lead? Scheme(string text, Match match)
@@ -110,7 +113,7 @@ internal static class SecretFormats
 
         var name = text.Substring(start, end - start);
         var line = Opening(text, Skip(text, start - (quoted && start > 0 && text[start - 1] is '"' or '\'' ? 1 : 0), " \t"));
-        return (line == 0 || text[line - 1] == '\n') && SecretNames.Line(name) ? new Lead(line, name) : null;
+        return (line == 0 || text[line - 1] == '\n') && SecretNames.Line(name, Format.Value(match)) ? new Lead(line, name) : null;
     }
 
     private static int Opening(string text, int line)

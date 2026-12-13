@@ -1639,6 +1639,22 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the page loads in a viewport 390 px wide, and again when a post answers it with the same markup
 - **Then** the trigger says `aria-expanded="false"`, since below the breakpoint it controls the sheet, which is closed; when the viewport widens past the breakpoint it says `"true"` again, following the panel's mark, and when it narrows again `"false"`.
 
+### SSR-509: A flag's sheet leaves the top layer when an answer replaces the whole page
+
+- **Given** the flagged panel of SSR-229 in a page without a layout, in a viewport 390 px wide, its sheet opened by the trigger (`showModal`) and holding a link to the same page at another address (`?f=a`)
+- **When** the link is clicked and the answer replaces the whole form, its markup writing the sheet without `open`
+- **Then** the sheet is closed and out of the top layer (`open` false and not `:modal`), the page behind it is no longer inert (the trigger is the element at its own center), the sheet's `close` event fires once and the trigger says `aria-expanded="false"`; a click on the trigger opens the sheet again.
+
+*Precedent: the HTML specification, where removing a modal dialog's `open` attribute hides it but leaves it in the top layer and the document blocked, while `close()` removes it from the top layer and fires `close`; shadcn's sidebar closes its mobile sheet when a menu link is followed (`setOpenMobile(false)`). Issue #215.*
+
+### SSR-510: A flag's sheet stays open when a post answers its page
+
+- **Given** the flagged panel of SSR-229 in a page without a layout, in a viewport 390 px wide, its sheet opened by the trigger (`showModal`) and holding a button that posts
+- **When** the button is clicked and the answer, at the same address, replaces the whole form, its markup writing the sheet without `open`
+- **Then** the sheet stays open and modal (`open` true and `:modal`), no `close` event fires and the trigger still says `aria-expanded="true"`; Escape then closes it, takes it out of the top layer and the trigger says `aria-expanded="false"`.
+
+*Precedent: OVERLAY-20, where an answer at the same address leaves a dialog the browser opened open; the HTML specification's `close()`, the only way out of the top layer. Issue #215.*
+
 ### SSR-253: Expanders follow their flag
 
 - **Given** a flagged panel, off, holding a `<details>` marked `data-aioros-follows="IsOpen"` and `data-aioros-open-on="true"` and a button flipping the flag

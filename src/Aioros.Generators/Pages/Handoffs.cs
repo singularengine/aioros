@@ -11,22 +11,46 @@ namespace Aioros.Generators.Pages;
 /// <summary>
 /// The operations that hand off to code registered elsewhere, which a call's target does not show: a delegate's
 /// <c>Invoke</c>, which belongs to the delegate type whatever the delegate holds, the members of the libraries without
-/// Avalonia that run the handlers other code registers (a messenger's <c>Send</c>, an interaction's <c>Handle</c>), and
-/// the dynamic operations, bound at run time.
+/// Avalonia whose purpose is to run what other code registers (a messenger's <c>Send</c>, an interaction's <c>Handle</c>,
+/// a subject's <c>OnNext</c>, a task's completion, a token's cancellation), and the dynamic operations, bound at run time.
 /// </summary>
+/// <remarks>
+/// <see cref="Dispatching"/> lists each such member by the documentation ID of its declaring type, its names, and the
+/// assemblies that may declare it, so a type of the same name in the app is not taken for it. A library member that
+/// overrides or implements a listed member (<c>Subject&lt;T&gt;.OnNext</c> implements <c>IObserver&lt;T&gt;.OnNext</c>)
+/// hands off as the member it implements; a member of the code itself is followed as the command's own code.
+/// </remarks>
 internal static class Handoffs
 {
-    private static readonly (string Assembly, string Type, string Member)[] Dispatching =
+    private static readonly string[] Runtime = ["System.Runtime", "System.Private.CoreLib", "netstandard", "mscorlib"];
+
+    private static readonly string[] Completions = ["SetResult", "TrySetResult", "SetException", "TrySetException", "SetCanceled", "TrySetCanceled", "SetFromTask", "TrySetFromTask"];
+
+    private static readonly (string[] Assemblies, string Type, string[] Members)[] Dispatching =
     [
-        ("CommunityToolkit.Mvvm", "T:CommunityToolkit.Mvvm.Messaging.IMessenger", "Send"),
-        ("CommunityToolkit.Mvvm", "T:CommunityToolkit.Mvvm.Messaging.IMessengerExtensions", "Send"),
-        ("CommunityToolkit.Mvvm", "T:CommunityToolkit.Mvvm.Messaging.WeakReferenceMessenger", "Send"),
-        ("CommunityToolkit.Mvvm", "T:CommunityToolkit.Mvvm.Messaging.StrongReferenceMessenger", "Send"),
-        ("CommunityToolkit.Mvvm", "T:CommunityToolkit.Mvvm.ComponentModel.ObservableRecipient", "Broadcast"),
-        ("ReactiveUI", "T:ReactiveUI.IInteraction`2", "Handle"),
-        ("ReactiveUI", "T:ReactiveUI.Interaction`2", "Handle"),
-        ("ReactiveUI", "T:ReactiveUI.IMessageBus", "SendMessage"),
-        ("ReactiveUI", "T:ReactiveUI.MessageBus", "SendMessage"),
+        (["CommunityToolkit.Mvvm"], "T:CommunityToolkit.Mvvm.Messaging.IMessenger", ["Send"]),
+        (["CommunityToolkit.Mvvm"], "T:CommunityToolkit.Mvvm.Messaging.IMessengerExtensions", ["Send"]),
+        (["CommunityToolkit.Mvvm"], "T:CommunityToolkit.Mvvm.ComponentModel.ObservableRecipient", ["Broadcast"]),
+        (["Microsoft.Toolkit.Mvvm"], "T:Microsoft.Toolkit.Mvvm.Messaging.IMessenger", ["Send"]),
+        (["Microsoft.Toolkit.Mvvm"], "T:Microsoft.Toolkit.Mvvm.Messaging.IMessengerExtensions", ["Send"]),
+        (["Microsoft.Toolkit.Mvvm"], "T:Microsoft.Toolkit.Mvvm.ComponentModel.ObservableRecipient", ["Broadcast"]),
+        (["GalaSoft.MvvmLight"], "T:GalaSoft.MvvmLight.Messaging.IMessenger", ["Send"]),
+        (["GalaSoft.MvvmLight"], "T:GalaSoft.MvvmLight.ViewModelBase", ["Broadcast"]),
+        (["ReactiveUI"], "T:ReactiveUI.IInteraction`2", ["Handle"]),
+        (["ReactiveUI"], "T:ReactiveUI.Interaction`2", ["Handle"]),
+        (["ReactiveUI"], "T:ReactiveUI.IMessageBus", ["SendMessage"]),
+        (["Prism", "Prism.Events"], "T:Prism.Events.PubSubEvent", ["Publish"]),
+        (["Prism", "Prism.Events"], "T:Prism.Events.PubSubEvent`1", ["Publish"]),
+        (["MediatR"], "T:MediatR.ISender", ["Send", "CreateStream"]),
+        (["MediatR"], "T:MediatR.IPublisher", ["Publish"]),
+        (["MediatR"], "T:MediatR.IMediator", ["Send", "Publish", "CreateStream"]),
+        (Runtime, "T:System.IObserver`1", ["OnNext", "OnError", "OnCompleted"]),
+        (Runtime, "T:System.IProgress`1", ["Report"]),
+        (Runtime, "T:System.Threading.Tasks.TaskCompletionSource", Completions),
+        (Runtime, "T:System.Threading.Tasks.TaskCompletionSource`1", Completions),
+        (Runtime, "T:System.Threading.CancellationTokenSource", ["Cancel", "CancelAsync", "CancelAfter"]),
+        (Runtime, "T:System.Threading.SynchronizationContext", ["Post", "Send"]),
+        (["System.Threading.Channels"], "T:System.Threading.Channels.ChannelWriter`1", ["WriteAsync", "TryWrite", "Complete", "TryComplete"]),
     ];
 
     /// <summary>
@@ -59,12 +83,33 @@ internal static class Handoffs
         return runs;
     }
 
-    /// <summary>Whether a method is one of the library members that run the handlers other code registers.</summary>
+    /// <summary>Whether a method is one of the library members that run what other code registers, or a library member that overrides or implements one.</summary>
     public static bool Dispatches(IMethodSymbol method)
     {
         var original = (method.ReducedFrom ?? method).OriginalDefinition;
-        return original.ContainingType is { } type && DocumentationCommentId.CreateDeclarationId(type) is { } id
-            && Dispatching.Any(handoff => handoff.Member == original.Name && handoff.Type == id && handoff.Assembly == type.ContainingAssembly?.Name);
+        return Dispatching.Any(handoff => handoff.Members.Contains(original.Name)) && Contracts(original).Any(Listed);
+    }
+
+    private static bool Listed(IMethodSymbol method) =>
+        method.ContainingType is { } type && DocumentationCommentId.CreateDeclarationId(type) is { } id
+        && Dispatching.Any(handoff => handoff.Type == id && handoff.Members.Contains(method.Name) && handoff.Assemblies.Contains(type.ContainingAssembly?.Name));
+
+    private static IEnumerable<IMethodSymbol> Contracts(IMethodSymbol method)
+    {
+        if (method.ContainingAssembly is ISourceAssemblySymbol || method.ContainingType is not { } type)
+        {
+            return [method];
+        }
+
+        var chain = new List<IMethodSymbol> { method };
+        for (var overridden = method.OverriddenMethod; overridden is not null; overridden = overridden.OverriddenMethod)
+        {
+            chain.Add(overridden.OriginalDefinition);
+        }
+
+        return chain.Concat(type.AllInterfaces.SelectMany(contract => contract.GetMembers(method.Name)).OfType<IMethodSymbol>()
+            .Where(member => type.FindImplementationForInterfaceMember(member) is IMethodSymbol implementation && chain.Contains(implementation.OriginalDefinition, SymbolEqualityComparer.Default))
+            .Select(member => member.OriginalDefinition));
     }
 
     /// <summary>Whether a method is a delegate's that runs it: its <c>Invoke</c>, <c>BeginInvoke</c> or <c>DynamicInvoke</c>.</summary>

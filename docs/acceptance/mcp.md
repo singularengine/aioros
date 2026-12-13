@@ -4,7 +4,7 @@
 
 Every tool answers structured content; a refusal is a result with `isError: true` and `{ "error": { "code", "message", … } }`. A **source** is a path relative to the app's project folder, with forward slashes.
 
-24 criteria. Each has an identifier and exactly one test.
+38 criteria. Each has an identifier and exactly one test.
 
 ## The server
 
@@ -257,6 +257,26 @@ Every tool answers structured content; a refusal is a result with `isError: true
 - **Then** the request reaches the hub with no `MCP-Protocol-Version` taken from the body and no `X-Injected` header: the bridge sets the header only from a version of the form `YYYY-MM-DD`, through the header collection's validating `Add`, so no text the agent writes into a body can add a line to the hub's request; the hub then judges the handshake without the header.
 
 *Precedent: MCP 2025-11-25, "Versioning": protocol versions are string identifiers in the format `YYYY-MM-DD`. RFC 9110 §5.5 forbids CR, LF and NUL in a field value; .NET's `HttpHeaders.TryAddWithoutValidation` keeps them and `SocketsHttpHandler` writes them as they are (checked on .NET 11.0.1), while `Add` refuses a value it cannot parse. The security delta audit of #194 for 0.1.0-preview.14 found the header set from the body as it was (CWE-113).*
+
+### MCP-52: A hub's permission request is asked of an agent that can be asked, and the call sent again when allowed
+
+- **Given** a bridged session, an agent whose `initialize` declares the `elicitation` capability, and a hub whose tool answers a call with a permission request: an error result whose structured content is `{ "error": { "code": "permission-required", "message": "Allow billing to take a screenshot on /inbox?", "request": "r-1", "capability": "screenshot", "session": "billing", "route": "/inbox" } }`
+- **When** the agent calls that tool and answers the bridge's prompt with `once`, and then calls it again and answers `session`
+- **Then**
+  - the bridge sends the agent `elicitation/create` with the hub's message and a schema of one required string, `decision`, whose `enum` is `once`, `session`, `deny`, titled `Allow once`, `Always this session` and `Deny` (`enumNames`);
+  - it calls the hub's `permission_answer { request: "r-1", decision: "once" }` with the session's token, then sends the agent's call to the hub again, and the agent gets the hub's answer to it, never the permission request;
+  - the second answer reaches the hub as `decision: "session"` the same way.
+
+*Precedent: MCP 2025-06-18, client/elicitation: a server asks with `elicitation/create` only a client that declared the capability at initialization, with a flat schema of primitive properties, an enumeration titled through `enumNames`, and the client answers `accept` with its content, `decline` or `cancel`. The 2026-07-28 revision's multi round-trip requests carry the same exchange inside MCP, but a stateless hub cannot ask a client that negotiated an older version, so the hub answers a result the bridge asks for it.*
+
+### MCP-53: A permission request the agent cannot or does not answer is relayed unchanged
+
+- **Given** a bridged session and a hub whose tool answers the permission request of MCP-52
+- **When** an agent without the `elicitation` capability calls the tool; an agent with it declines the prompt, cancels it, or answers `deny`; and an agent with it answers `once` to a hub that still answers the permission request after it was allowed
+- **Then**
+  - without the capability, the bridge sends no `elicitation/create`, calls no `permission_answer`, and the agent gets the permission request as the hub answered it;
+  - a decline or a cancel calls no `permission_answer` and relays the permission request unchanged; `deny` calls `permission_answer { request: "r-1", decision: "deny" }`, does not send the call again, and relays the permission request unchanged;
+  - a call still refused after it was allowed is relayed unchanged without a second prompt, so a hub can never make the bridge ask in a loop.
 
 ### MCP-21: The agents' instructions are written into the app
 

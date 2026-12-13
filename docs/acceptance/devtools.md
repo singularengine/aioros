@@ -4,7 +4,7 @@
 
 The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.captureScreenshot`](https://chromedevtools.github.io/devtools-protocol/tot/Page/), [`Target.createBrowserContext`, `Target.createTarget`](https://chromedevtools.github.io/devtools-protocol/tot/Target/), [`Input.dispatch*`](https://chromedevtools.github.io/devtools-protocol/tot/Input/), [`DOMSnapshot.captureSnapshot`](https://chromedevtools.github.io/devtools-protocol/tot/DOMSnapshot/)). Frames are acknowledged after the consumer took them, as Playwright's `CRPage._onScreencastFrame` does, and a session's pending commands fail when the session detaches or the connection closes, as Puppeteer's `CdpCDPSession.onClosed` does.
 
-19 criteria. Each has an identifier and exactly one test.
+21 criteria. Each has an identifier and exactly one test.
 
 ## The browser
 
@@ -63,6 +63,28 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
   - `window.aiorosDesign` was defined before the page's own scripts ran;
   - a capture is 780 × 1688 pixels;
   - the answer names the target's id and its endpoint, and a page connection opened on that endpoint reads the same document at 390 CSS pixels wide and captures it; its captures are at its own device scale, since Chromium keeps emulation per session.
+
+### DEVTOOLS-20: A target emulates a mobile device and switches back
+
+- **Given** a browser and a page with `<meta name="viewport" content="width=600">`
+- **When** a target is opened at 390 × 844 with a device scale of 3, `Mobile`, `Touch` and the user agent `Aioros-Phone/1.0 Mobile`, then its page is emulated as a desktop of 800 × 600 at a scale of 1 with no touch and no user agent, then asked for a width of 0, a height of 0 or a scale of 0
+- **Then**
+  - as a phone, the page honors its viewport tag: its layout is 600 CSS pixels wide on a screen of 390, at a `devicePixelRatio` of 3, with `(pointer: coarse)` and `(hover: none)` true, `navigator.maxTouchPoints` above 0 and `navigator.userAgent` `Aioros-Phone/1.0 Mobile`;
+  - as a desktop, it ignores the tag: its layout and its screen are 800 pixels wide, at a `devicePixelRatio` of 1, with `(pointer: coarse)` false, `navigator.maxTouchPoints` 0 and the browser's own user agent again;
+  - each size or scale of 0 or less is refused with `ArgumentOutOfRangeException` before anything is sent, and the page stays a desktop of 800 pixels.
+
+*Precedent: Playwright's `CRPage` emulates a device with `Emulation.setDeviceMetricsOverride` (`mobile: isMobile`), `Emulation.setTouchEmulationEnabled` and `Emulation.setUserAgentOverride`, and its device descriptors pair `isMobile` with `hasTouch`.*
+
+### DEVTOOLS-21: A target with allowed origins blocks every other origin and reports it
+
+- **Given** a browser, the app's page server, a server on an allowed origin and a server on another origin, each serving an image
+- **When** a target is opened on the app's page with the allowed origin as its only `AllowedOrigins`, and its page loads an image from each server, fetches the other origin's image (`mode: 'no-cors'`) and is navigated to the other origin; then it is navigated back to the app, every origin is allowed again (`AllowEveryOriginAsync`) and it loads the other origin's image once more; and a second target is opened with no `AllowedOrigins`
+- **Then**
+  - the app's own page and the allowed origin's image load; the other origin's image fails, its fetch rejects, and the navigation fails with `net::ERR_BLOCKED_BY_CLIENT`, so the other server receives none of those requests;
+  - each refusal is read from the page's `Blocked` stream, in order, with its URL, its origin and its resource type: `Image`, `XHR` (as Chromium names a fetch paused at the request stage) and `Document`;
+  - once every origin is allowed, the other origin's image loads, and the second target, which never restricted anything, loads it too and reports nothing.
+
+*Precedent: Playwright's `route.abort()` answers `Fetch.requestPaused` with `Fetch.failRequest` and `BlockedByClient`, after `Fetch.enable` with a pattern for every URL at the request stage. `Fetch` pauses navigations and subresources alike and lets the tool decide on an allow-list; `Network.setBlockedURLs` only takes patterns to block and reports nothing of its own.*
 
 ## Frames
 

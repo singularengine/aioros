@@ -6,10 +6,12 @@ namespace Aioros.DevTools.Browser;
 
 /// <summary>
 /// How a target opens: its first page, its size in CSS pixels, its device scale, its color scheme (<c>light</c> or
-/// <c>dark</c>), the headers its requests carry, touch, and whether <c>window.aiorosDesign</c> is set before the page's
-/// scripts, so an Aioros page shows no fault overlay and reports its failures to the tool instead.
+/// <c>dark</c>), the headers its requests carry, touch, whether <c>window.aiorosDesign</c> is set before the page's
+/// scripts, so an Aioros page shows no fault overlay and reports its failures to the tool instead, whether it emulates a
+/// mobile device (<see cref="DeviceEmulation.Mobile"/>), the user agent it announces, and the only origins it may reach
+/// besides its first page's (<see cref="DevToolsPage.AllowOriginsAsync"/>), every origin when none are given.
 /// </summary>
-public sealed record TargetOptions(Uri? Url, int Width, int Height, double Scale = 1, string ColorScheme = "light", IReadOnlyDictionary<string, string>? Headers = null, bool Touch = false, bool Design = true);
+public sealed record TargetOptions(Uri? Url, int Width, int Height, double Scale = 1, string ColorScheme = "light", IReadOnlyDictionary<string, string>? Headers = null, bool Touch = false, bool Design = true, bool Mobile = false, string? UserAgent = null, IReadOnlyList<Uri>? AllowedOrigins = null);
 
 /// <summary>
 /// A target: its id, its browser context, its endpoint for another process (the tool's own loopback endpoint,
@@ -76,16 +78,16 @@ public sealed class DevToolsBrowser : IAsyncDisposable
         }, cancellationToken);
         var page = _connection.Attach(attached.GetProperty("sessionId").GetString()!);
         await page.SendAsync("Page.enable", null, cancellationToken);
-        await page.SetViewportAsync(options.Width, options.Height, options.Scale, cancellationToken);
+        await page.EmulateAsync(new DeviceEmulation(options.Width, options.Height, options.Scale, options.Mobile, options.Touch, options.UserAgent), cancellationToken);
         await page.SetColorSchemeAsync(options.ColorScheme, cancellationToken);
         if (options.Headers is { Count: > 0 } headers)
         {
             await page.SetHeadersAsync(headers, cancellationToken);
         }
 
-        if (options.Touch)
+        if (options.AllowedOrigins is { } origins)
         {
-            await page.SetTouchAsync(true, cancellationToken);
+            await page.AllowOriginsAsync(options.Url is { } own ? [own, .. origins] : origins, cancellationToken);
         }
 
         if (options.Design)

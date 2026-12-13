@@ -1,8 +1,10 @@
 using System.IO.Pipelines;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aioros.Mcp;
 using Aioros.Mcp.Hub;
 using Microsoft.Extensions.Time.Testing;
+using ModelContextProtocol.Client;
 
 namespace Aioros.Cli.Tests.Mcp;
 
@@ -15,8 +17,19 @@ public sealed class HubTests
         await File.WriteAllTextAsync(Path.Combine(app.Folder.FullName, file), hub.ToJsonString(), TestContext.Current.CancellationToken);
     }
 
-    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null, HubUser? user = null) =>
-        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time, user), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken));
+    private static Task<McpHarness> StartAsync(DesignedApp app, FakeHub hub, string? command, string name = "billing", TextWriter? log = null, TimeProvider? time = null, HubUser? user = null, McpClientOptions? options = null) =>
+        McpHarness.StartAsync(harness => McpServe.RunAsync(new McpHost(app.App, name, command, hub.Handler, app.Tools(), log, time, user), harness.ServerInput, harness.ServerOutput, TestContext.Current.CancellationToken), options);
+
+    private static List<(string Request, string Decision)> Answered(FakeHub hub) =>
+        [.. hub.Calls.Where(static call => call.Tool == "permission_answer").Select(static call => (call.Arguments!["request"]!.GetValue<string>(), call.Arguments["decision"]!.GetValue<string>()))];
+
+    private static void AssertPermissionRequest(JsonElement answer, string request)
+    {
+        var error = answer.GetProperty("error");
+        Assert.Equal(
+            ("permission-required", "Allow billing to take a screenshot on /inbox?", request, "screenshot", "billing", "/inbox"),
+            (error.GetProperty("code").GetString(), error.GetProperty("message").GetString(), error.GetProperty("request").GetString(), error.GetProperty("capability").GetString(), error.GetProperty("session").GetString(), error.GetProperty("route").GetString()));
+    }
 
     private static async Task<List<string>> ToolsAsync(McpHarness mcp) =>
         [.. (await mcp.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(static tool => tool.Name)];
@@ -355,4 +368,85 @@ public sealed class HubTests
 
     private static (string? User, string? Roles) Opened(JsonObject? arguments) =>
         (arguments?["user"]?.GetValue<string>(), arguments?["roles"] is JsonArray roles ? string.Join(",", roles.Select(static role => role!.GetValue<string>())) : null);
+
+    [Fact]
+    [Trait("AC", "MCP-52")]
+    public async Task AHubsPermissionRequestIsAskedOfAnAgentThatCanBeAskedAndTheCallSentAgainWhenAllowedAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var hub = await FakeHub.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+        var agent = new PromptedAgent("once", "session");
+        await using var mcp = await StartAsync(app, hub, null, options: agent.Options);
+
+        var (first, once) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "one" });
+        var (_, session) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "two" });
+        await mcp.EndAsync();
+
+        Assert.NotEqual(true, first.IsError);
+        Assert.Equal("hub: one", once.GetProperty("guarded").GetString());
+        Assert.Equal("hub: two", session.GetProperty("guarded").GetString());
+        Assert.Equal(2, agent.Asked.Count);
+        var prompt = agent.Asked.First();
+        Assert.Equal("Allow billing to take a screenshot on /inbox?", prompt["message"]!.GetValue<string>());
+        var schema = prompt["requestedSchema"]!;
+        var decision = schema["properties"]!["decision"]!;
+        Assert.Equal(["decision"], schema["required"]!.AsArray().Select(static name => name!.GetValue<string>()));
+        Assert.Equal("string", decision["type"]!.GetValue<string>());
+        Assert.Equal(["once", "session", "deny"], decision["enum"]!.AsArray().Select(static value => value!.GetValue<string>()));
+        Assert.Equal(["Allow once", "Always this session", "Deny"], decision["enumNames"]!.AsArray().Select(static value => value!.GetValue<string>()));
+        Assert.Equal([("r-1", "once"), ("r-2", "session")], Answered(hub));
+        var guarded = hub.Calls.Where(static call => call.Tool is "hub_guarded" or "permission_answer").ToList();
+        Assert.Equal(["hub_guarded", "permission_answer", "hub_guarded", "hub_guarded", "permission_answer", "hub_guarded"], guarded.Select(static call => call.Tool));
+        Assert.All(guarded, static call => Assert.Equal(FakeHub.SessionToken, call.Bearer));
+    }
+
+    [Fact]
+    [Trait("AC", "MCP-53")]
+    public async Task APermissionRequestTheAgentCannotOrDoesNotAnswerIsRelayedUnchangedAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await WriteHubAsync(app, ".aioros/hub.json", FakeHub.HubToken);
+
+        await using var plainHub = await FakeHub.StartAsync();
+        await using (var plain = await StartAsync(app, plainHub, null))
+        {
+            var (refused, answer) = await plain.CallAsync("hub_guarded", new() { ["text"] = "one" });
+            await plain.EndAsync();
+            Assert.True(refused.IsError);
+            AssertPermissionRequest(answer, "r-1");
+            Assert.DoesNotContain("elicitation/create", plain.Output, StringComparison.Ordinal);
+            Assert.Empty(Answered(plainHub));
+            Assert.Single(plainHub.Calls, static call => call.Tool == "hub_guarded");
+        }
+
+        await using var refusingHub = await FakeHub.StartAsync();
+        var refusing = new PromptedAgent("decline", "cancel", "deny");
+        await using (var mcp = await StartAsync(app, refusingHub, null, options: refusing.Options))
+        {
+            var (_, declined) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "one" });
+            var (_, cancelled) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "two" });
+            var (_, denied) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "three" });
+            await mcp.EndAsync();
+            AssertPermissionRequest(declined, "r-1");
+            AssertPermissionRequest(cancelled, "r-2");
+            AssertPermissionRequest(denied, "r-3");
+            Assert.Equal(3, refusing.Asked.Count);
+            Assert.Equal([("r-3", "deny")], Answered(refusingHub));
+            Assert.Equal(3, refusingHub.Calls.Count(static call => call.Tool == "hub_guarded"));
+        }
+
+        await using var stubbornHub = await FakeHub.StartAsync();
+        stubbornHub.State.IgnoreGrants = true;
+        var allowing = new PromptedAgent("once", "once");
+        await using (var mcp = await StartAsync(app, stubbornHub, null, options: allowing.Options))
+        {
+            var (_, still) = await mcp.CallAsync("hub_guarded", new() { ["text"] = "one" });
+            await mcp.EndAsync();
+            AssertPermissionRequest(still, "r-2");
+            Assert.Single(allowing.Asked);
+            Assert.Equal([("r-1", "once")], Answered(stubbornHub));
+            Assert.Equal(2, stubbornHub.Calls.Count(static call => call.Tool == "hub_guarded"));
+        }
+    }
 }

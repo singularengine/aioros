@@ -30,7 +30,8 @@ public sealed class CountScriptTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
-        await page.Clock.InstallAsync();
+        await page.Clock.InstallAsync(new() { TimeDate = DateTime.UnixEpoch });
+        await page.Clock.PauseAtAsync(DateTime.UnixEpoch.AddMilliseconds(1024));
         var module = page.WaitForResponseAsync(response => response.Url.Contains(RevealScript.Prefix, StringComparison.Ordinal));
         await page.GotoAsync(Address(app) + "/count");
         await module.WaitAsync(TestContext.Current.CancellationToken);

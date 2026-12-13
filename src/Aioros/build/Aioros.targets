@@ -261,7 +261,7 @@ Libraries = Projects
     </ItemGroup>
     <Error Code="AIOROS051" Condition="!Exists('$(AiorosBuildTasks)')" Text="The client installer's leak check cannot run: its task, $(AiorosBuildTasks), is missing. Build Aioros.BuildTasks, or restore the Aioros package." />
     <ClientLeakCheck PublishDirectory="$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" AppAssembly="$([System.IO.Path]::GetFullPath('$(PublishDir)$(TargetFileName)', '$(MSBuildProjectDirectory)'))" Symbols="@(_DebugSymbolsIntermediatePath->'%(FullPath)')"
-                     ProjectDirectory="$(MSBuildProjectDirectory)" Compiled="@(Compile)" Boundary="@(_AiorosLeakLine)" Published="@(ResolvedFileToPublish)" Resources="@(EmbeddedResource)" RootNamespace="$(RootNamespace)" />
+                     ProjectDirectory="$(MSBuildProjectDirectory)" Compiled="@(Compile)" Boundary="@(_AiorosLeakLine)" Published="@(ResolvedFileToPublish)" Resources="@(EmbeddedResource)" RootNamespace="$(RootNamespace)" ContentAllow="@(AiorosServerContentAllow)" />
     <ItemGroup>
       <_AiorosLeakLine Remove="@(_AiorosLeakLine)" />
       <_AiorosPackageDependency Remove="@(_AiorosPackageDependency)" />

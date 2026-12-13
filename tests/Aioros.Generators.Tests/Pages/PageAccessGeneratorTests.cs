@@ -5,7 +5,7 @@ public sealed class PageAccessGeneratorTests
     private const string Authorization = """
         namespace Microsoft.AspNetCore.Authorization
         {
-            public interface IAuthorizeData { string? Policy { get; set; } string? Roles { get; set; } }
+            public interface IAuthorizeData { string? Policy { get; set; } string? Roles { get; set; } string? AuthenticationSchemes { get; set; } }
             public interface IAllowAnonymous { }
 
             [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
@@ -15,6 +15,7 @@ public sealed class PageAccessGeneratorTests
                 public AuthorizeAttribute(string policy) => Policy = policy;
                 public string? Policy { get; set; }
                 public string? Roles { get; set; }
+                public string? AuthenticationSchemes { get; set; }
             }
 
             [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method, Inherited = true)]
@@ -175,7 +176,7 @@ public sealed class PageAccessGeneratorTests
             namespace App
             {
                 public sealed class ComputedAttribute : AuthorizeAttribute { public ComputedAttribute() { Roles = string.Join(",", "a", "b"); } }
-                public sealed class OwnDataAttribute : System.Attribute, IAuthorizeData { public string? Policy { get; set; } public string? Roles { get; set; } }
+                public sealed class OwnDataAttribute : System.Attribute, IAuthorizeData { public string? Policy { get; set; } public string? Roles { get; set; } public string? AuthenticationSchemes { get; set; } }
             }
             """;
         var pages = new GeneratorHarness()
@@ -196,9 +197,11 @@ public sealed class PageAccessGeneratorTests
                 """)
             .Source(Loader("ReportLoader", "Report", "[App.Computed]"), "Pages/reports/Page.Loader.cs")
             .Source(Loader("ExternalLoader", "Report", "[Rules.External]"), "Pages/external/Page.Loader.cs")
+            .Source(Loader("NamedLoader", "Report", "[Rules.External(Policy = null, Roles = \"lib\", AuthenticationSchemes = null)]"), "Pages/named/Page.Loader.cs")
             .Source(Loader("RecentLoader", "Report", string.Empty), "Views/Recent.Loader.cs")
             .Xaml("Pages/reports/Page.axaml", "<TextBlock />", "ReportModel")
             .Xaml("Pages/external/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/named/Page.axaml", "<TextBlock />", "ReportModel")
             .Xaml("Views/Recent.axaml", "<TextBlock />", "RecentModel", " x:Class=\"App.Views.Recent\"")
             .Xaml("Pages/home/Page.axaml", "<v:Recent />", extra: " xmlns:v=\"using:App.Views\"")
             .Run();
@@ -217,16 +220,180 @@ public sealed class PageAccessGeneratorTests
                 """)
             .Run();
         static string Text(Microsoft.CodeAnalysis.Diagnostic diagnostic) => diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan);
+        var registry = pages.Pages(out _).ToDictionary(page => page.Route);
         var unreadable = pages.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS058").OrderBy(diagnostic => Text(diagnostic), StringComparer.Ordinal).ToList();
 
         Assert.Equal(["App.Computed", "App.OwnData", "Rules.External"], unreadable.Select(Text));
         Assert.All(unreadable.Concat(functions.Diagnostics), diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, diagnostic.Severity));
         Assert.Equal(
-            "'Computed' on 'App.Loaders.ReportLoader' is an access rule the build cannot read, because the constructor of 'App.ComputedAttribute' does more than assign constants to Policy and Roles, and a rule the build cannot read is never taken for no rule; set its policy and roles with constants, in its constructor or where it is applied, or use [Authorize] itself",
+            "'Computed' on 'App.Loaders.ReportLoader' is an access rule the build cannot read, because the constructor of 'App.ComputedAttribute' does more than assign constants to Policy, Roles and AuthenticationSchemes, and a rule the build cannot read is never taken for no rule; set its policy and roles with constants, in its constructor or where it is applied, or use [Authorize] itself",
             unreadable[0].GetMessage(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Contains("because 'App.OwnDataAttribute' implements IAuthorizeData itself", unreadable[1].GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        Assert.Contains("because 'Rules.ExternalAttribute' is compiled into another assembly", unreadable[2].GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("because 'Rules.ExternalAttribute' is compiled into another assembly, so the build cannot see what its constructor sets (name Policy, Roles and AuthenticationSchemes where it is applied, null for those it does not use, and they are read)", unreadable[2].GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.StartsWith("the constructor of 'App.ComputedAttribute'", Assert.Single(registry["/reports"].Access).Unreadable, StringComparison.Ordinal);
+        Assert.StartsWith("'Rules.ExternalAttribute' is compiled into another assembly", Assert.Single(registry["/external"].Access).Unreadable, StringComparison.Ordinal);
+        Assert.Equal(new Aioros.Pages.PageAccess(null, "lib"), Assert.Single(registry["/named"].Access));
         Assert.Equal(("AIOROS058", "App.Computed"), (Assert.Single(functions.Diagnostics).Id, Text(functions.Diagnostics[0])));
+    }
+
+    [Fact]
+    [Trait("AC", "ACCESS-13")]
+    public void ALoadersLoadMethodCarriesRulesAndAnAccessAttributeAnywhereElseIsAnError()
+    {
+        const string Typed = """
+            using Aioros.Pages;
+            using Microsoft.AspNetCore.Authorization;
+            namespace App.Loaders;
+            {{class}}
+            public sealed class {{name}}
+            {
+                {{method}} public LoaderResult<App.Models.Report> Load() => LoaderResult.With(new App.Models.Report("x"), "Report");
+                {{helper}} public int Helper() => 1;
+                {{property}} public int Count { get; set; }
+            }
+            """;
+        static string Shape(string name, string type = "", string method = "", string helper = "", string property = "") =>
+            Typed.Replace("{{name}}", name, StringComparison.Ordinal).Replace("{{class}}", type, StringComparison.Ordinal).Replace("{{method}}", method, StringComparison.Ordinal)
+                .Replace("{{helper}}", helper, StringComparison.Ordinal).Replace("{{property}}", property, StringComparison.Ordinal);
+        var result = new GeneratorHarness()
+            .Source(Authorization)
+            .Source("""
+                using Microsoft.AspNetCore.Authorization;
+                namespace App
+                {
+                    [System.AttributeUsage(System.AttributeTargets.All)] public sealed class GuardAttribute : AuthorizeAttribute { }
+                }
+
+                namespace App.Models
+                {
+                    public sealed record Shell(string User);
+                    public sealed record Report(string Name);
+                    public sealed class ShellModel(Shell shell) { public Shell Shell { get; } = shell; }
+                    public sealed class ReportModel(Report report) { public Report Report { get; } = report; }
+                    public sealed class ModeledModel
+                    {
+                        [Authorize] public void Save() { }
+                        [App.Guard] public int Total { get; set; }
+                    }
+                }
+
+                namespace App.Views
+                {
+                    public partial class Recent { }
+                }
+                """)
+            .Source(Shape("MethodLoader", method: "[Authorize(Roles = \"m\")]"), "Pages/method/Page.Loader.cs")
+            .Source(Shape("BothLoader", type: "[Authorize(Roles = \"c\")]", method: "[Authorize(Roles = \"m\")]"), "Pages/both/Page.Loader.cs")
+            .Source(Shape("OpenLoader", method: "[AllowAnonymous]"), "Pages/(app)/open/Page.Loader.cs")
+            .Source(Shape("StrayLoader", helper: "[Authorize]", property: "[App.Guard]"), "Pages/stray/Page.Loader.cs")
+            .Source(Shape("RecentLoader", method: "[Authorize(Roles = \"v\")]"), "Views/Recent.Loader.cs")
+            .Source("""
+                using System.Threading;
+                using System.Threading.Tasks;
+                using Aioros.Pages;
+                using Microsoft.AspNetCore.Authorization;
+                namespace App.Loaders;
+                public sealed class ShellLoader : ILoader<App.Models.Shell>
+                {
+                    [Authorize(Roles = "l")]
+                    public ValueTask<LoaderResult<App.Models.Shell>> LoadAsync(PageRequest request, CancellationToken cancellationToken) =>
+                        ValueTask.FromResult<LoaderResult<App.Models.Shell>>(new App.Models.Shell("x"));
+                }
+                """, "Pages/(app)/Layout.Loader.cs")
+            .Xaml("Pages/method/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/both/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/(app)/Layout.axaml", "<ContentControl />", "ShellModel")
+            .Xaml("Pages/(app)/open/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/(app)/inner/Page.axaml", "<TextBlock />")
+            .Xaml("Pages/stray/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/modeled/Page.axaml", "<TextBlock />", "ModeledModel")
+            .Xaml("Views/Recent.axaml", "<TextBlock />", "ReportModel", " x:Class=\"App.Views.Recent\"")
+            .Xaml("Pages/home/Page.axaml", "<v:Recent />", extra: " xmlns:v=\"using:App.Views\"")
+            .Run();
+        var functions = new GeneratorHarness()
+            .Source(Functions.ServerFunctionGeneratorTests.Inheritable)
+            .Source("""
+                using System.Threading.Tasks;
+                using Microsoft.AspNetCore.Authorization;
+                namespace Shop;
+                [System.AttributeUsage(System.AttributeTargets.All)] public sealed class GuardAttribute : AuthorizeAttribute { }
+                public interface IStore { Task BuyAsync(); [Guard] int Size { get; } }
+                [Authorize]
+                public sealed class Store : IStore
+                {
+                    public Task BuyAsync() => Task.CompletedTask;
+                    public int Size => 1;
+                    [Authorize] public void Audit() { }
+                    [Guard] public int Count { get; set; }
+                }
+                public static class Setup
+                {
+                    public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder);
+                }
+                """)
+            .Run();
+        var pages = result.Pages(out _).ToDictionary(page => page.Route);
+        static string Owner(Microsoft.CodeAnalysis.Diagnostic diagnostic) => diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Split('\'')[3];
+
+        Assert.Equal([new Aioros.Pages.PageAccess(null, "m")], pages["/method"].Access);
+        Assert.Equal([new Aioros.Pages.PageAccess(null, "c"), new Aioros.Pages.PageAccess(null, "m")], pages["/both"].Access);
+        Assert.Equal([new Aioros.Pages.PageAccess(null, "l")], pages["/inner"].Access);
+        Assert.True(pages["/open"].AllowAnonymous);
+        Assert.Equal([new Aioros.Pages.PageAccess(null, "v")], pages["/home"].Views[0].View.Access);
+        var stray = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS059").ToList();
+        Assert.Equal(["App.Loaders.StrayLoader.Count", "App.Loaders.StrayLoader.Helper", "App.Models.ModeledModel.Save", "App.Models.ModeledModel.Total"], stray.Select(Owner).Order(StringComparer.Ordinal));
+        Assert.Equal(4, result.Diagnostics.Length);
+        Assert.All(stray, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Equal(
+            "'Authorize' on 'App.Loaders.StrayLoader.Helper' is never applied, so it protects nothing: access rules are read on a loader's class and its load method, a page model's class, and a server function's implementation, its interface and their methods; move it to one of those",
+            stray.Single(diagnostic => Owner(diagnostic) == "App.Loaders.StrayLoader.Helper").GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(["Shop.IStore.Size", "Shop.Store.Audit", "Shop.Store.Count"], functions.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS059").Select(Owner).Order(StringComparer.Ordinal));
+        Assert.Equal(3, functions.Diagnostics.Length);
+    }
+
+    [Fact]
+    [Trait("AC", "ACCESS-14")]
+    public void AuthenticationSchemesAreCarriedWithEachRule()
+    {
+        var result = new GeneratorHarness()
+            .Source(Authorization)
+            .Source("""
+                namespace App
+                {
+                    public sealed class ApiOnlyAttribute : Microsoft.AspNetCore.Authorization.AuthorizeAttribute { public ApiOnlyAttribute() { AuthenticationSchemes = "Bearer"; Roles = "api"; } }
+                }
+
+                namespace App.Models
+                {
+                    public sealed record Report(string Name);
+                    public sealed class ReportModel(Report report) { public Report Report { get; } = report; }
+                }
+                """)
+            .Source(Loader("BearerLoader", "Report", "[Microsoft.AspNetCore.Authorization.Authorize(AuthenticationSchemes = \"Bearer\")]"), "Pages/bearer/Page.Loader.cs")
+            .Source(Loader("ApiLoader", "Report", "[App.ApiOnly]"), "Pages/api/Page.Loader.cs")
+            .Xaml("Pages/bearer/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/api/Page.axaml", "<TextBlock />", "ReportModel")
+            .Run();
+        var functions = new GeneratorHarness()
+            .Source(Functions.ServerFunctionGeneratorTests.Inheritable)
+            .Source("""
+                using System.Threading.Tasks;
+                namespace Shop;
+                public interface IStore { Task BuyAsync(); }
+                [Microsoft.AspNetCore.Authorization.Authorize(AuthenticationSchemes = "Bearer")] public sealed class Store : IStore { public Task BuyAsync() => Task.CompletedTask; }
+                public static class Setup
+                {
+                    public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder);
+                }
+                """)
+            .Run();
+        var pages = result.Pages(out _).ToDictionary(page => page.Route);
+        var route = ((Aioros.Runtime.Functions.ServerFunctionGroup)functions.Load().GetType("Shop.StoreFunctions")!.GetProperty("Group")!.GetValue(null)!).Routes.Single();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal([new Aioros.Pages.PageAccess(null, null) { AuthenticationSchemes = "Bearer" }], pages["/bearer"].Access);
+        Assert.Equal([new Aioros.Pages.PageAccess(null, "api") { AuthenticationSchemes = "Bearer" }], pages["/api"].Access);
+        Assert.Equal([new Aioros.Runtime.Functions.ServerFunctionAccess(null, null) { AuthenticationSchemes = "Bearer" }], route.Access);
     }
 
     private static string Loader(string name, string data, string attribute) => $$"""

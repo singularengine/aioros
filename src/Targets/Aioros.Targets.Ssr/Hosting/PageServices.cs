@@ -36,6 +36,7 @@ public static class PageServices
             services.GetService<IFieldResolver>(),
             services.GetService<CrossSite.CrossOriginProtection>(),
             services.GetRequiredService<PageCache>()));
+        services.AddHttpContextAccessor();
         services.AddSingleton<IViewAccess, Access.AuthorizationViewAccess>();
         PlanMisses.Add(services, options);
         services.AddHostedService<LivePromptsWarning>();

@@ -20,6 +20,16 @@ internal sealed class PageLoader(INamedTypeSymbol type, ITypeSymbol? data, IType
     /// <summary>The loader's typed <c>Load</c> or <c>LoadAsync</c> and its binding, when it implements no loader interface.</summary>
     public LoaderCall? Call { get; } = call;
 
+    /// <summary>The methods the loader runs through, whose access rules count with its class's: its typed <c>Load</c>, or its implementations of the loader interfaces.</summary>
+    public IReadOnlyList<IMethodSymbol> Entries => Call is { } typed
+        ? [typed.Method]
+        : [.. Type.AllInterfaces
+            .Where(contract => contract.ContainingNamespace?.ToDisplayString() == "Aioros.Pages" && contract.Name is "ILoader" or "IBatchLoader")
+            .SelectMany(contract => contract.GetMembers().OfType<IMethodSymbol>())
+            .Select(method => Type.FindImplementationForInterfaceMember(method))
+            .OfType<IMethodSymbol>()
+            .Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)];
+
     /// <summary>The lifetime its <c>[Cached(seconds)]</c> declares, when it does and does not read the user.</summary>
     public int? Seconds { get; } = seconds;
 
@@ -118,10 +128,10 @@ internal static class PageLoaders
     /// its layouts' loaders and models say who may read it, inherited and derived attributes included: the web shows a stand-in, but <c>/_data</c> still runs the
     /// loader for the installed client, and for anyone else, as <c>AIOROS046</c> reports for a server function.
     /// </summary>
-    public static void CheckOpenLoader(GeneratorOutput output, Compilation compilation, string page, string? platforms, PageLoader? loader, IEnumerable<INamedTypeSymbol?> guards)
+    public static void CheckOpenLoader(GeneratorOutput output, Compilation compilation, string page, string? platforms, PageLoader? loader, IEnumerable<ISymbol?> guards)
     {
         if (platforms is { Length: > 0 } && !platforms.Contains("PagePlatforms.Web") && loader is { Local: false }
-            && !guards.Append(loader.Type).Any(type => Access.AccessAttributes.Any(type, compilation)))
+            && !guards.Append(loader.Type).Concat(loader.Entries).Any(symbol => Access.AccessAttributes.Any(symbol, compilation)))
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.OpenNativeLoader, loader.Type.Locations.FirstOrDefault(place => place.IsInSource), loader.Type.ToDisplayString(), page));
         }

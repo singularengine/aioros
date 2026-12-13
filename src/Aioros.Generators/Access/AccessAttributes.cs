@@ -9,9 +9,9 @@ namespace Aioros.Generators.Access;
 /// <summary>
 /// An access rule read from an attribute: <c>[AllowAnonymous]</c> (any attribute implementing <c>IAllowAnonymous</c>),
 /// or <c>[Authorize]</c> (<c>AuthorizeAttribute</c>, a class deriving from it, or any attribute implementing
-/// <c>IAuthorizeData</c>) with the policy and roles it sets, or the reason they cannot be read.
+/// <c>IAuthorizeData</c>) with the policy, roles and authentication schemes it sets, or the reason they cannot be read.
 /// </summary>
-internal sealed class AccessRule(bool anonymous, AttributeData data, ISymbol owner, int depth, string? policy, string? roles, string? problem)
+internal sealed class AccessRule(bool anonymous, AttributeData data, ISymbol owner, int depth, string? policy, string? roles, string? problem, string? schemes = null)
 {
     public bool Anonymous { get; } = anonymous;
 
@@ -26,6 +26,8 @@ internal sealed class AccessRule(bool anonymous, AttributeData data, ISymbol own
     public string? Roles { get; } = roles;
 
     public string? Problem { get; } = problem;
+
+    public string? Schemes { get; } = schemes;
 
     public Location? Location =>
         Data.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : Owner.Locations.FirstOrDefault(place => place.IsInSource);
@@ -46,6 +48,8 @@ internal static class AccessAttributes
     private const string AllowAnonymous = Namespace + "AllowAnonymousAttribute";
     private const string AuthorizeData = Namespace + "IAuthorizeData";
     private const string AnonymousData = Namespace + "IAllowAnonymous";
+
+    private static readonly string[] Named = ["Policy", "Roles", "AuthenticationSchemes"];
 
     /// <summary>The rules on a type and its base types, or on a method and the methods it overrides, nearest first.</summary>
     public static IEnumerable<AccessRule> Of(ISymbol? symbol, Compilation? compilation)
@@ -75,6 +79,46 @@ internal static class AccessAttributes
         {
             var name = rule.Data.AttributeClass!.Name;
             output.ReportDiagnostic(Diagnostic.Create(Pages.Diagnostics.UnreadableAccessRule, rule.Location, name.EndsWith("Attribute", System.StringComparison.Ordinal) ? name.Substring(0, name.Length - 9) : name, rule.Owner.ToDisplayString(), rule.Problem));
+        }
+    }
+
+    /// <summary>
+    /// The access attributes on the members of a type and of its base classes that nothing reads: every member but the
+    /// methods given and the methods they override, since a rule is read on a loader's class and its load method, a page
+    /// model's class, and a server function's class, interface and implementing methods.
+    /// </summary>
+    public static IEnumerable<AccessRule> Stray(INamedTypeSymbol? type, IEnumerable<IMethodSymbol> read, Compilation? compilation)
+    {
+        var honored = new HashSet<ISymbol>(read.SelectMany(method => Overridden(method)), SymbolEqualityComparer.Default);
+        for (var current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.TypeKind == TypeKind.Class ? current.BaseType : null)
+        {
+            foreach (var member in current.GetMembers().Where(member => !member.IsImplicitlyDeclared && member is not INamedTypeSymbol && !honored.Contains(member)))
+            {
+                foreach (var rule in member.GetAttributes().Select(data => Read(data, member, 0, compilation)).OfType<AccessRule>())
+                {
+                    yield return rule;
+                }
+            }
+        }
+    }
+
+    /// <summary>Reports <c>AIOROS059</c> once at each access attribute that nothing reads.</summary>
+    public static void ReportStray(GeneratorOutput output, IEnumerable<AccessRule> rules)
+    {
+        var reported = new HashSet<AttributeData>();
+        foreach (var rule in rules.Where(rule => reported.Add(rule.Data)))
+        {
+            var name = rule.Data.AttributeClass!.Name;
+            var owner = rule.Owner.ContainingType is { } containing ? containing.ToDisplayString() + "." + rule.Owner.Name : rule.Owner.ToDisplayString();
+            output.ReportDiagnostic(Diagnostic.Create(Pages.Diagnostics.StrayAccessRule, rule.Location, name.EndsWith("Attribute", System.StringComparison.Ordinal) ? name.Substring(0, name.Length - 9) : name, owner));
+        }
+    }
+
+    private static IEnumerable<IMethodSymbol> Overridden(IMethodSymbol method)
+    {
+        for (var current = method; current is not null; current = current.OverriddenMethod)
+        {
+            yield return current;
         }
     }
 
@@ -127,15 +171,25 @@ internal static class AccessAttributes
         {
             state.Problem = $"'{attribute.ToDisplayString()}' implements IAuthorizeData itself, so its policy and roles come from code the build does not run";
         }
-        else if (Chain(attribute).TakeWhile(type => type.ToDisplayString() != Authorize).FirstOrDefault(type => type.GetMembers().Any(member => member.Name is "Policy" or "Roles")) is { } hiding)
+        else if (Chain(attribute).TakeWhile(type => type.ToDisplayString() != Authorize).FirstOrDefault(type => type.GetMembers().Any(member => member.Name is "Policy" or "Roles" or "AuthenticationSchemes")) is { } hiding)
         {
-            state.Problem = $"'{hiding.ToDisplayString()}' declares its own Policy or Roles";
+            state.Problem = $"'{hiding.ToDisplayString()}' declares its own Policy, Roles or AuthenticationSchemes";
         }
         else if (data.AttributeConstructor is { } constructor)
         {
             Construct(constructor, [.. data.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value)], compilation, state);
+            if (Named.All(name => data.NamedArguments.Any(argument => argument.Key == name)))
+            {
+                state.Problem = null;
+            }
         }
 
+        Apply(data, state);
+        return new AccessRule(false, data, owner, depth, state.Policy, state.Roles, state.Problem, state.Schemes);
+    }
+
+    private static void Apply(AttributeData data, Rule state)
+    {
         foreach (var argument in data.NamedArguments)
         {
             if (argument.Key == "Policy")
@@ -146,9 +200,11 @@ internal static class AccessAttributes
             {
                 state.Roles = argument.Value.Value as string;
             }
+            else if (argument.Key == "AuthenticationSchemes")
+            {
+                state.Schemes = argument.Value.Value as string;
+            }
         }
-
-        return new AccessRule(false, data, owner, depth, state.Policy, state.Roles, state.Problem);
     }
 
     private static bool Is(INamedTypeSymbol attribute, string name, string data) =>
@@ -173,7 +229,7 @@ internal static class AccessAttributes
 
         if (compilation is null || constructor.ContainingType.DeclaringSyntaxReferences.IsEmpty)
         {
-            state.Problem = $"'{constructor.ContainingType.ToDisplayString()}' is compiled into another assembly, so the build cannot see what its constructor sets";
+            state.Problem = $"'{constructor.ContainingType.ToDisplayString()}' is compiled into another assembly, so the build cannot see what its constructor sets (name Policy, Roles and AuthenticationSchemes where it is applied, null for those it does not use, and they are read)";
             return;
         }
 
@@ -239,7 +295,7 @@ internal static class AccessAttributes
                 || property.ContainingType.ToDisplayString() != Authorize
                 || !Value(assignment.Right, model, constructor, arguments, out var value))
             {
-                state.Problem = $"the constructor of '{constructor.ContainingType.ToDisplayString()}' does more than assign constants to Policy and Roles";
+                state.Problem = $"the constructor of '{constructor.ContainingType.ToDisplayString()}' does more than assign constants to Policy, Roles and AuthenticationSchemes";
                 return;
             }
 
@@ -250,6 +306,10 @@ internal static class AccessAttributes
             else if (property.Name == "Roles")
             {
                 state.Roles = value as string;
+            }
+            else
+            {
+                state.Schemes = value as string;
             }
         }
     }
@@ -280,6 +340,8 @@ internal static class AccessAttributes
         public string? Policy { get; set; }
 
         public string? Roles { get; set; }
+
+        public string? Schemes { get; set; }
 
         public string? Problem { get; set; }
     }

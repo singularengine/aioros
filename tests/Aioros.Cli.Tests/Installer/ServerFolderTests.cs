@@ -75,6 +75,14 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
         Assert.Contains("error AIOROS051: 'Data/rows.json' in the client installer has the content of the server file Server/datadir/rows.json;", output, StringComparison.Ordinal);
         Assert.Contains("error AIOROS051: 'copied.json' in the client installer has the content of the server file Server/copy-source.json;", output, StringComparison.Ordinal);
         Assert.DoesNotContain("'Config/tiny.json' in the client installer has the content", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("'Config/shared.json' in the client installer has the content", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: 'Config/dup.json' in the client installer has the content of the server file Server/dup.json;", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: 'credentials/service-account.json' in the client installer is the server file Server/service-account.json;", output, StringComparison.Ordinal);
+        Assert.Contains("error AIOROS051: The AiorosServerContentAllow entry for 'Config/other.json' must name the server file whose content it allows, as Source=\"Server/...\"", output, StringComparison.Ordinal);
+        Assert.Contains("warning AIOROS051: The AiorosServerContentAllow entry for 'Config/tiny.json' allows nothing", output, StringComparison.Ordinal);
+        Assert.Contains("warning AIOROS051: The AiorosServerContentAllow entry for 'Config/dup.json' allows nothing", output, StringComparison.Ordinal);
+        Assert.Contains("warning AIOROS051: The AiorosServerContentAllow entry for 'credentials/service-account.json' allows nothing", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("AiorosServerContentAllow entry for 'Config/shared.json'", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -164,6 +172,13 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
                   <ResolvedFileToPublish Include="Server/service-account.json" RelativePath="credentials/service-account.json" CopyToPublishDirectory="PreserveNewest" />
                 </ItemGroup>
               </Target>
+              <ItemGroup>
+                <AiorosServerContentAllow Include="config/SHARED.json" Source="Server/shared.json" />
+                <AiorosServerContentAllow Include="Config/tiny.json" Source="Server/tiny.json" />
+                <AiorosServerContentAllow Include="Config/dup.json" Source="Server/shared.json" />
+                <AiorosServerContentAllow Include="credentials/service-account.json" Source="Server/service-account.json" />
+                <AiorosServerContentAllow Include="Config/other.json" />
+              </ItemGroup>
               <Target Name="ProbeServerCopy" AfterTargets="CopyFilesToPublishDirectory" Condition="'$(AiorosClientBuild)' == 'true'">
                 <Copy SourceFiles="Server/copy-source.json" DestinationFiles="$(PublishDir)copied.json" />
               </Target>
@@ -229,7 +244,11 @@ public sealed class ServerFolderTests(ServerFolderTests.Probed probed) : IClassF
                 ("Server/datadir/rows.json", "{ \"Rows\": \"PROBE_ROWS_218\" }\n"),
                 ("Server/copy-source.json", "{ \"Copied\": \"PROBE_COPIED_218\" }\n"),
                 ("Server/tiny.json", "{}\n"),
-                ("Config/tiny.json", "{}\n")])
+                ("Config/tiny.json", "{}\n"),
+                ("Server/shared.json", "{ \"Shared\": \"PROBE_SHARED_218\" }\n"),
+                ("Config/shared.json", "{ \"Shared\": \"PROBE_SHARED_218\" }\n"),
+                ("Server/dup.json", "{ \"Dup\": \"PROBE_DUP_218\" }\n"),
+                ("Config/dup.json", "{ \"Dup\": \"PROBE_DUP_218\" }\n")])
             {
                 var target = Path.Combine(app, path);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);

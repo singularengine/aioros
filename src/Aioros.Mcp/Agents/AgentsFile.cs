@@ -81,6 +81,10 @@ public static class AgentsFile
         10. **Client loaders.** `Page.Client.Loader.cs` only beside a page marked `a:Page.Platforms="Desktop"` that reads
             the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
             holds it calls a server function. Every other loader is `Page.Loader.cs`.
+        11. **Strict boundary.** An app that builds a desktop client names its server in its project
+            (`<AiorosServer>https://your.site</AiorosServer>`), which makes `AIOROS046`, `AIOROS048`, `AIOROS049`,
+            `AIOROS050` and `AIOROS052` errors in every build. Fix them; never add `<AiorosClient>false</AiorosClient>`,
+            which lowers them to warnings, except for the time of a migration. A web-only app sees them as warnings: fix them too.
 
         | Diagnostic | Do |
         | --- | --- |

@@ -91,6 +91,22 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         }
     }
 
+    /// <summary>Reports a function without an access rule, at <paramref name="unguarded"/>, an overridden <c>[Authorize]</c> and an unreadable rule.</summary>
+    private static void ReportAccess(GeneratorOutput output, FunctionEmitter emitter, string group, Location fallback, DiagnosticSeverity unguarded)
+    {
+        foreach (var (name, route, location) in emitter.Unguarded())
+        {
+            output.ReportDiagnostic(Diagnostic.Create(Unguarded, location ?? fallback, unguarded, null, null, name, group, route));
+        }
+
+        foreach (var (authorize, guarded, name, route, anonymous) in emitter.Overridden())
+        {
+            output.ReportDiagnostic(Diagnostic.Create(Overridden, authorize.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : fallback, guarded, anonymous, name, group, route));
+        }
+
+        Access.AccessAttributes.Report(output, emitter.AccessRules());
+    }
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var marked = context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -101,14 +117,14 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             static (node, _) => FunctionDeclaration.IsCandidate(node),
             static (syntax, cancellationToken) => FunctionDeclaration.Read(syntax, cancellationToken))
             .Where(static declaration => declaration is not null).Collect();
-        context.RegisterSourceOutput(registered.Combine(marked).Combine(context.CompilationProvider).Combine(Pages.AppProjects.OnlyReferencesAnApp(context)).Combine(ClientBuild.ServerSources.Provider(context)), static (context, input) =>
+        context.RegisterSourceOutput(registered.Combine(marked).Combine(context.CompilationProvider).Combine(Pages.AppProjects.OnlyReferencesAnApp(context)).Combine(ClientBuild.ServerSources.Provider(context)).Combine(context.AnalyzerConfigOptionsProvider.Select(static (options, _) => ClientBuild.BoundaryAnalyzer.Severity(options.GlobalOptions))), static (context, input) =>
         {
-            var ((((found, attributed), compilation), onlyReferencesAnApp), server) = input;
+            var (((((found, attributed), compilation), onlyReferencesAnApp), server), unguarded) = input;
             var augmented = server.Augment(compilation);
             ImmutableArray<FunctionDeclaration> declarations = ReferenceEquals(augmented, compilation)
                 ? [.. found.Select(declaration => declaration!), .. attributed]
                 : [.. Registered(augmented, context.CancellationToken), .. attributed.Select(declaration => declaration.Rebind(augmented, context.CancellationToken))];
-            Generate(ClientBuild.ServerSources.Output(context, compilation, augmented), declarations, augmented, onlyReferencesAnApp, server.ClientBuild);
+            Generate(ClientBuild.ServerSources.Output(context, compilation, augmented), declarations, augmented, onlyReferencesAnApp, server.ClientBuild, unguarded);
         });
     }
 
@@ -123,7 +139,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             .Where(declaration => declaration is not null)
             .Select(declaration => declaration!);
 
-    private static void Generate(GeneratorOutput output, ImmutableArray<FunctionDeclaration> declarations, Compilation compilation, bool onlyReferencesAnApp, bool clientBuild)
+    private static void Generate(GeneratorOutput output, ImmutableArray<FunctionDeclaration> declarations, Compilation compilation, bool onlyReferencesAnApp, bool clientBuild, DiagnosticSeverity unguarded)
     {
         var runtime = !onlyReferencesAnApp && compilation.GetTypeByMetadataName("Aioros.Runtime.Functions.ServerFunctionGroup") is not null;
         var shapes = new DataShapes(compilation);
@@ -164,17 +180,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
             }
 
             ReportShared(output, type, emitter, all[0].Location);
-            foreach (var (name, route, location) in emitter.Unguarded())
-            {
-                output.ReportDiagnostic(Diagnostic.Create(Unguarded, location ?? all[0].Location, name, group, route));
-            }
-
-            foreach (var (authorize, guarded, name, route, anonymous) in emitter.Overridden())
-            {
-                output.ReportDiagnostic(Diagnostic.Create(Overridden, authorize.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : all[0].Location, guarded, anonymous, name, group, route));
-            }
-
-            Access.AccessAttributes.Report(output, emitter.AccessRules());
+            ReportAccess(output, emitter, group, all[0].Location, unguarded);
             if (problems.Count > 0 || keys.Count > 0)
             {
                 continue;

@@ -4,6 +4,7 @@
     <AiorosDesign Condition="'$(AiorosDesign)' == '' and '$(Configuration)' == 'Debug'">true</AiorosDesign>
     <AiorosDesign Condition="'$(AiorosDesign)' == ''">false</AiorosDesign>
     <AiorosClientBuild Condition="'$(AiorosClientBuild)' == '' and '$(AiorosInstalled)' == 'true' and '$(AiorosServer)' != ''">true</AiorosClientBuild>
+    <AiorosClient Condition="'$(AiorosClient)' == '' and '$(AiorosServer)' != ''">true</AiorosClient>
   </PropertyGroup>
   <ItemGroup>
     <Content Remove="**/*.scenarios.json" />

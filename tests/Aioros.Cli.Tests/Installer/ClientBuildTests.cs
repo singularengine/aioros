@@ -296,10 +296,49 @@ public sealed class ClientBuildTests
         }
     }
 
+    [Fact]
+    [Trait("AC", "CLIENT-34")]
+    public async Task AnAppThatBuildsADesktopClientIsStrictByDefaultAsync()
+    {
+        Assert.Equal(("true", "true"), await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer>", Installed));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-35")]
+    public async Task AnExplicitFalseKeepsTheBoundaryDiagnosticsWarningsAsync()
+    {
+        Assert.Equal(("false", "false"), await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer><AiorosClient>false</AiorosClient>", Installed));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-36")]
+    public async Task AWebOnlyAppKeepsWarningsAsync()
+    {
+        Assert.Equal((string.Empty, string.Empty), await SwitchAsync(string.Empty, Installed));
+    }
+
+    private static async Task<(string Build, string Installer)> SwitchAsync(string properties, string installer)
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-switch-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName, properties: properties);
+            var build = await DotnetAsync(["msbuild", project, "-getProperty:AiorosClient", "-nologo"]);
+            var installed = await DotnetAsync(["msbuild", project, "-getProperty:AiorosClient", "-nologo", installer]);
+            Assert.True(build.Code == 0, build.Output);
+            Assert.True(installed.Code == 0, installed.Output);
+            return (build.Output.Trim(), installed.Output.Trim());
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
     private static string[] Files(string folder, string pattern) =>
         Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal)!] : [];
 
-    private static async Task<string> ProjectAsync(string work, string items = "")
+    private static async Task<string> ProjectAsync(string work, string items = "", string properties = "")
     {
         var folder = Directory.CreateDirectory(Path.Combine(work, "Shop")).FullName;
         var targets = Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros", "build", "Aioros.targets");
@@ -310,6 +349,7 @@ public sealed class ClientBuildTests
                 <TargetFramework>net11.0</TargetFramework>
                 <AssemblyName>Shop</AssemblyName>
                 <ImplicitUsings>enable</ImplicitUsings>
+                {properties}
               </PropertyGroup>
               <ItemGroup>{items}</ItemGroup>
               <Import Project="{targets}" />

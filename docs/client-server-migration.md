@@ -4,7 +4,7 @@ From this release, an installed client (`aioros build --installer --server=https
 
 ## Who needs it
 
-- **An app that ships a client installer** follows every step below. Its installer build changes, and some of those changes stop it from compiling or starting until the app is moved.
+- **An app that ships a client installer** follows every step below. Its installer build changes, and some of those changes stop it from compiling or starting until the app is moved. Once it names its server in its project (`<AiorosServer>`, [step 9](#9-name-the-server-in-the-project)), the boundary's diagnostics and `AIOROS046` are errors in every build.
 - **Every other app**, a website alone or a desktop app that runs its server in process, compiles every file as before. It sees warnings (`AIOROS046`, `AIOROS048`) and one behavior change, the `FallbackPolicy` of [step 2](#2-state-who-may-call-each-server-function), and nothing else breaks.
 
 ## What breaks and what only warns
@@ -21,15 +21,15 @@ From this release, an installed client (`aioros build --installer --server=https
 | `Aioros="Contract"` on a reference requires every server function's interface to live there (`AIOROS053`) | Every build | An error you opt into |
 | The app-wide `FallbackPolicy` guards each server function without a rule, answering `401` or `403`, instead of redirecting every anonymous `/_sf` call to the sign-in page | Every build | Behavior: `[AllowAnonymous]` functions are now reachable anonymously, as they say |
 | An installed app takes its own folder as its content root, whatever directory it was started from | Installed apps | Behavior: paths built from the content root now point at the install folder |
-| A server function without `[Authorize]` or `[AllowAnonymous]` (`AIOROS046`) | Every build | Warning, an error at the beta |
+| A server function without `[Authorize]` or `[AllowAnonymous]` (`AIOROS046`) | Every build | An error in an app that builds a desktop client (`AiorosServer`), unless it sets `<AiorosClient>false</AiorosClient>`; a warning in a web-only app, an error everywhere at the beta |
 | An `[Authorize]` that an `[AllowAnonymous]` farther away or beside it cancels (`AIOROS056`), and a desktop-only page's server loader without an access rule (`AIOROS057`) | Every build | Warnings |
 | An `[Authorize]` inherited from a base class or an overridden method, and an attribute deriving from `AuthorizeAttribute` or `AllowAnonymousAttribute`, now protect or open a page, a view or a server function as in ASP.NET Core; one whose roles or policy the build cannot read is `AIOROS058` | Every build | Behavior: such pages and functions were open before; an error for an unreadable rule |
 | The website refuses to start when it would run a client loader beside a page it renders, a layout or a view (only possible with `AIOROS054` suppressed) | Website | Breaks at startup |
-| A server registration in client code (`AIOROS048`), client code that uses server code (`AIOROS049`), a client reference that brings a server one (`AIOROS050`), a server function's contract that holds server types or entities (`AIOROS052`) | Every build | Warnings, errors with `<AiorosClient>true</AiorosClient>` |
+| A server registration in client code (`AIOROS048`), client code that uses server code (`AIOROS049`), a client reference that brings a server one (`AIOROS050`), a server function's contract that holds server types or entities (`AIOROS052`) | Every build | Errors in an app that builds a desktop client (`AiorosServer`, or `<AiorosClient>true</AiorosClient>`), warnings with `<AiorosClient>false</AiorosClient>`; warnings in a web-only app |
 
 ## Steps
 
-Update the `Aioros` packages, build, and keep the list of warnings: each step below clears some of them.
+Update the `Aioros` packages, build, and keep the list of warnings: each step below clears some of them. An app that already names its server in its project (`<AiorosServer>`) gets them as errors from this release; to move it step by step, set `<AiorosClient>false</AiorosClient>` for the time of the move, which lowers `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` to warnings, and remove it at [step 9](#9-name-the-server-in-the-project). The publish's leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) stay errors.
 
 ### 1. Move the server's registrations into Program.Server.cs
 
@@ -90,9 +90,15 @@ An installed app's content root is now its own folder. A relative path, however,
 
 A page marked `a:Page.Platforms="Desktop"` whose loader reads the user's machine (a keychain, local files, a local CLI) ran that loader on the remote server in the installed client. Rename it `Page.Client.Loader.cs`, so it runs in the app. For anything the server holds, it calls a server function. See [desktop-only pages](concepts.md#desktop-only-pages).
 
-### 9. Make the boundary an error
+### 9. Name the server in the project
 
-Once the build has no warnings, add `<AiorosClient>true</AiorosClient>` to the app's project, so `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` fail the build from now on.
+Once the build has no warnings, name the server the installed client calls in the app's project, and remove any `<AiorosClient>false</AiorosClient>`:
+
+```xml
+<AiorosServer>https://your.site</AiorosServer>
+```
+
+An app that builds a desktop client gets the client switch (`AiorosClient`) on by default, so `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` fail every build from now on, the editor's included, not only the installer's. An app that passes its server only through `aioros build --installer --server=` leaves its own builds with warnings, so name it in the project. `<AiorosClient>true</AiorosClient>` has the same effect without naming the server. A web-only app keeps them warnings.
 
 ### 10. Build the installer
 

@@ -2,7 +2,7 @@
 
 Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS046`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-33 criteria. Each has an identifier and exactly one test.
+34 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 
@@ -124,7 +124,7 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Then**
   - Each unguarded method gets warning `AIOROS046` at its implementing method (at the interface's method when no implementation is known): `'{implementation}.{method}' is a public HTTP endpoint (/_sf/{group}/{route}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it`.
   - An attribute at any of the four places reports nothing, and the warning does not stop the generated client, group and routes.
-  - (A warning until the beta, then an error.)
+  - A warning in a web-only app; an error in an app that builds a desktop client (FUNCTIONS-34). A warning until the beta for web-only apps, then an error.
 
 *Precedent: Next.js and TanStack Start document every server function as a public endpoint the developer must guard; ASP.NET Core's `FallbackPolicy` and Rails' `before_action :authenticate_user!` with `skip_before_action` make the open endpoint the stated exception. Roslyn's ASP0026 likewise warns where an authorization attribute is silently overridden.*
 
@@ -149,6 +149,14 @@ Service interfaces whose implementation always runs on the server: called in pro
   - The function whose only attribute is not inherited is open and reported as `AIOROS046`.
 
 *Precedent: ACCESS-10.*
+
+### FUNCTIONS-34: A function without an access rule follows the client switch
+
+- **Given** the unguarded function of FUNCTIONS-29
+- **When** the project is built with `AiorosClient` set to `true`, which an app that builds a desktop client gets by default (CLIENT-34), then set to `false`, then unset
+- **Then** each unguarded method is `AIOROS046` as an error with `true`, with the same message and location, and as a warning with `false` or unset; the generated client, group and routes are the same.
+
+*Precedent: CLIENT-34; a desktop client's every function is reachable from an installed binary anyone can take apart, as Next.js and TanStack Start warn of every server function.*
 
 ### FUNCTIONS-30: The fix adds Authorize to the implementation
 

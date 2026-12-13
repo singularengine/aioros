@@ -278,7 +278,7 @@ foreach (var file in Files)
   </PropertyGroup>
   <UsingTask TaskName="Aioros.BuildTasks.ClientLeaks.ClientLeakCheck" AssemblyFile="$(AiorosBuildTasks)" TaskFactory="TaskHostFactory" />
 
-  <Target Name="AiorosClientLeaks" AfterTargets="AiorosClientCheck" Condition="'$(AiorosClientBuild)' == 'true'">
+  <Target Name="AiorosClientLeaks" AfterTargets="Publish" DependsOnTargets="AiorosClientCheck" Condition="'$(AiorosClientBuild)' == 'true'">
     <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)" ProjectAssetsFile="$(ProjectAssetsFile)" ProjectLanguage="$(Language)" TargetFramework="$(TargetFramework)" ContinueOnError="true" Condition="Exists('$(ProjectAssetsFile)')">
       <Output TaskParameter="PackageDependencies" ItemName="_AiorosPackageDependency" />
     </ResolvePackageDependencies>

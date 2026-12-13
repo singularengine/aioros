@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using Aioros.Generators.ClientBuild;
 using Microsoft.Build.Framework;
@@ -33,6 +34,12 @@ public sealed class ClientLeakCheck : Microsoft.Build.Utilities.Task
 
     public override bool Execute()
     {
+        if (!File.Exists(AppAssembly))
+        {
+            Log.LogError(null, "AIOROS051", null, AppAssembly, 0, 0, 0, 0, "The client installer's leak check cannot run: the app's assembly, {0}, is not in the publish folder.", AppAssembly);
+            return false;
+        }
+
         var closure = ServerClosure.Parse(Boundary.Select(line => line.ItemSpec));
         foreach (var leak in PublishedClient.Leaks(PublishDirectory, AppAssembly, Symbols, Compiled.Select(file => file.GetMetadata("FullPath")).ToList(), ProjectDirectory, closure))
         {

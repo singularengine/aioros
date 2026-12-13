@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 
 namespace Aioros.BuildTasks.ClientSecrets;
 
 /// <summary>
-/// Decides from a file's first block, never from its name, whether it is text and how to decode it: a byte order mark
-/// says so, as does UTF-16's pattern of NUL bytes; otherwise a NUL byte or the signature of an assembly, an archive, an
-/// image or a font marks a binary, as Git and GNU grep decide.
+/// Decides whether a file is text and how to decode it: a byte order mark says so, as does UTF-16's pattern of NUL bytes;
+/// a file whose name says it is text (a configuration, a key, a document or a script) is read as text whatever its bytes,
+/// so a stray NUL cannot hide it; any other file is a binary when its first block starts with the signature of an
+/// assembly, an archive, an image, a font or media, or holds NUL bytes in more than 1% of it, a share instead of Git's
+/// and GNU grep's single NUL, since the scan decides what ships rather than how to show a diff.
 /// </summary>
 internal static class TextFiles
 {
@@ -42,25 +46,42 @@ internal static class TextFiles
         [0x1A, 0x45, 0xDF, 0xA3],
     ];
 
-    /// <summary>The encoding of a text file whose first bytes are <paramref name="head"/>, or null for a binary.</summary>
-    public static Encoding? Encoding(byte[] head, int count)
+    private static readonly HashSet<string> Texts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".txt", ".text", ".json", ".jsonc", ".json5", ".env", ".pem", ".key", ".p8", ".crt", ".cer", ".csr", ".pub",
+        ".yaml", ".yml", ".ini", ".properties", ".toml", ".conf", ".cfg", ".config", ".settings", ".xml", ".plist",
+        ".md", ".markdown", ".csv", ".tsv", ".log", ".js", ".mjs", ".cjs", ".ts", ".map", ".html", ".htm", ".css",
+        ".svg", ".sh", ".bash", ".ps1", ".psm1", ".bat", ".cmd", ".py", ".rb", ".sql", ".axaml", ".xaml", ".razor",
+        ".cshtml", ".cs", ".resx", ".bak", ".old", ".orig", ".tmp",
+    };
+
+    /// <summary>The encoding of the text file <paramref name="name"/> whose first bytes are <paramref name="head"/>, or null for a binary.</summary>
+    public static Encoding? Encoding(string name, byte[] head, int count)
     {
         if (Marked(head, count) is { } marked)
         {
             return marked;
         }
 
-        if (Binaries.Any(signature => Starts(head, count, signature)))
+        var (even, odd) = Nuls(head, count);
+        var named = Named(name);
+        var binary = !named && Binaries.Any(signature => Starts(head, count, signature));
+        if (binary)
         {
             return null;
         }
 
-        var (even, odd) = Nuls(head, count);
         var pairs = count / 2;
-        return even + odd == 0 ? new UTF8Encoding(false)
-            : pairs > 0 && odd * 10 >= pairs * 3 && even * 20 <= pairs ? new UnicodeEncoding(bigEndian: false, byteOrderMark: false)
+        return pairs > 0 && odd * 10 >= pairs * 3 && even * 20 <= pairs ? new UnicodeEncoding(bigEndian: false, byteOrderMark: false)
             : pairs > 0 && even * 10 >= pairs * 3 && odd * 20 <= pairs ? new UnicodeEncoding(bigEndian: true, byteOrderMark: false)
+            : named || (even + odd) * 100 <= count ? new UTF8Encoding(false)
             : null;
+    }
+
+    private static bool Named(string name)
+    {
+        var file = Path.GetFileName(name);
+        return Texts.Contains(Path.GetExtension(file)) || file.StartsWith(".env", StringComparison.OrdinalIgnoreCase);
     }
 
     private static (int Even, int Odd) Nuls(byte[] head, int count)

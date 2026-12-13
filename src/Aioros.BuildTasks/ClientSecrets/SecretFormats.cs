@@ -1,32 +1,27 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Aioros.BuildTasks.ClientSecrets;
 
 /// <summary>
-/// What looks like a secret: the names of configuration keys that hold one, and the formats of well-known credentials,
-/// each matched as a whole token and checked where its format allows (a JSON Web Token's header, a connection string's
-/// other keys), as gitleaks anchors its rules and GitHub's secret scanning keeps provider patterns precise; an ambiguous
-/// <c>Key</c> counts only for a value as random as a key, as gitleaks asks a generic key for a minimum entropy.
+/// The formats of the values that look like a secret, each matched as a whole token and checked where its format allows
+/// (a JSON Web Token's header, a connection string's other keys, a line's name), as gitleaks anchors its rules and GitHub's
+/// secret scanning keeps provider patterns precise. Every pattern runs on .NET's non-backtracking engine where the runtime
+/// has it, in time linear in the text as RE2 guarantees, so its boundaries are checked by hand around each match instead
+/// of with lookarounds, and every check after a match reads a bounded window around it.
 /// </summary>
 internal static class SecretFormats
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
-    private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
+    /// <summary>The non-backtracking engine when the runtime has it (.NET 7 and later), otherwise compiled backtracking bounded by the timeout.</summary>
+    public static readonly RegexOptions Linear = RegexOptions.CultureInvariant | (Enum.IsDefined(typeof(RegexOptions), 1024) ? (RegexOptions)1024 : RegexOptions.Compiled);
 
-    private static readonly HashSet<string> Whole = new(StringComparer.Ordinal) { "token", "pwd", "credential", "credentials" };
+    private const int Window = 256;
 
-    private static readonly string[] Endings =
-    [
-        "connectionstring", "connectionstrings", "connstr", "secret", "secrets", "password", "passwd", "passphrase",
-        "apikey", "accesskey", "secretkey", "privatekey", "signingkey", "encryptionkey", "masterkey",
-        "accesstoken", "refreshtoken", "bearertoken", "authtoken", "apitoken",
-    ];
+    private const string Word = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 
     private static readonly HashSet<string> Samples = new(StringComparer.Ordinal)
     {
@@ -35,143 +30,109 @@ internal static class SecretFormats
 
     private static readonly Regex ConnectionKeys = new(
         "(?:^|;)[ \\t]*(?:server|host|data ?source|address|addr|network address|user ?id|uid|user ?name|user|database|initial catalog|port|dsn|provider)[ \\t]*=",
-        Options | RegexOptions.IgnoreCase | RegexOptions.Multiline, Timeout);
-
-    private static readonly byte[] Digits = Alphabet();
+        Linear | RegexOptions.IgnoreCase | RegexOptions.Multiline, Timeout);
 
     /// <summary>The value formats, in the order they are reported, each with the check its candidates must pass.</summary>
     public static readonly IReadOnlyList<Format> Values =
     [
-        new("a connection string's password", new Regex("(?:^|;)[ \\t]*(?:password|pwd)[ \\t]*=[ \\t]*[^;\\s]", Options | RegexOptions.IgnoreCase | RegexOptions.Multiline, Timeout), Connection),
-        new("a private key", new Regex("-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", Options, Timeout), null),
-        new("a GitHub token", new Regex("(?<![A-Za-z0-9_])(gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{20,})(?![A-Za-z0-9_])", Options, Timeout), null),
-        new("a Stripe key", new Regex("(?<![A-Za-z0-9_])([rs]k_(live|test)_[0-9A-Za-z]{10,}|whsec_[0-9A-Za-z]{20,})(?![A-Za-z0-9_])", Options, Timeout), null),
-        new("a Slack token", new Regex("(?<![A-Za-z0-9_-])xox[abposr]-[0-9A-Za-z-]{10,}", Options, Timeout), null),
-        new("an AWS access key", new Regex("(?<![A-Za-z0-9])(AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])", Options, Timeout), null),
-        new("a Google API key", new Regex("(?<![A-Za-z0-9_+/-])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_+/=-])", Options, Timeout), null),
-        new("a JSON Web Token", new Regex("(?<![A-Za-z0-9_-])eyJ[0-9A-Za-z_-]{8,}\\.eyJ[0-9A-Za-z_-]{8,}\\.[0-9A-Za-z_-]{8,}(?![A-Za-z0-9_-])", Options, Timeout), Token),
+        new("a connection string's password", Evidence.Generic, Pattern("(?:^|;)[ \\t]*(?:password|pwd)[ \\t]*=[ \\t]*(?<value>[^;\\s\"'<>]+)", RegexOptions.IgnoreCase | RegexOptions.Multiline), null, null, Connection),
+        new("a private key", Evidence.PrivateKey, Pattern("-----BEGIN [A-Z ]{0,64}PRIVATE KEY( BLOCK)?-----"), null, null, null),
+        new("a GitHub token", Evidence.Provider, Pattern("gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{20,}"), Word, Word, null),
+        new("a Stripe key", Evidence.Provider, Pattern("[rs]k_(?:live|test)_[0-9A-Za-z]{10,}|whsec_[0-9A-Za-z]{20,}"), Word, Word, null),
+        new("a Slack token", Evidence.Provider, Pattern("xox[abposr]-[0-9A-Za-z-]{10,}"), Word + "-", null, null),
+        new("an AWS access key", Evidence.Provider, Pattern("(?:AKIA|ASIA)[0-9A-Z]{16}"), Word, Word, null),
+        new("a Google API key", Evidence.Provider, Pattern("AIza[0-9A-Za-z_-]{35}"), Word + "+/-", Word + "+/=-", null),
+        new("a JSON Web Token", Evidence.Provider, Pattern("eyJ[0-9A-Za-z_-]{8,}\\.eyJ[0-9A-Za-z_-]{8,}\\.[0-9A-Za-z_-]{8,}"), Word + "-", Word + "-", Token),
+        new("a password in a URL", Evidence.Generic, Pattern("://[^\\s:/@?#\"'<>]{0,256}:(?<value>[^\\s/@?#\"'<>]{1,256})@"), null, null, Unplaceheld) { Lead = Scheme },
+        new("an assigned secret", Evidence.Name, Pattern("[=:][ \\t]*[\"']?(?<value>[^\\s\"']{3,})[\"']?[ \\t]*,?[ \\t]*\\r?$", RegexOptions.Multiline), null, null, Unplaceheld) { Lead = Assignment },
     ];
 
-    /// <summary>Whether a configuration path's segment names a secret, given the value it holds when it is a string.</summary>
-    public static bool Named(string segment, string? value, bool last)
+    private static Regex Pattern(string pattern, RegexOptions options = RegexOptions.None) => new(pattern, Linear | options, Timeout);
+
+    private static bool Connection(string text, Match match)
     {
-        var name = new string([.. segment.Where(character => character is not ('-' or '_' or '.')).Select(char.ToLowerInvariant)]);
-        return Whole.Contains(name)
-            || Endings.Any(ending => name.EndsWith(ending, StringComparison.Ordinal))
-            || (last && name == "key" && value is not null && Random(value));
+        var from = match.Index;
+        var stop = Math.Max(0, match.Index - Window);
+        while (from > stop && text[from - 1] != '\n')
+        {
+            from--;
+        }
+
+        var to = match.Index + match.Length;
+        var end = Math.Min(text.Length, to + Window);
+        while (to < end && text[to] != '\n')
+        {
+            to++;
+        }
+
+        return ConnectionKeys.Match(text, from, to - from).Success && !SecretNames.Placeholder(match.Groups["value"].Value);
     }
 
-    /// <summary>
-    /// The base64 runs of a text that decode to printable text, with where each starts: at least 32 characters, decoded
-    /// once and only up to 64 KB, as gitleaks decodes printable base64 to a bounded depth.
-    /// </summary>
-    public static IEnumerable<(int Index, string Text)> Decoded(string text, int from, int limit)
+    private static bool Unplaceheld(string text, Match match) => !SecretNames.Placeholder(match.Groups["value"].Value);
+
+    /// <summary>Where a URL's scheme starts, before its <c>://</c>: a letter, then up to 31 letters, digits, <c>+</c>, <c>.</c> or <c>-</c>.</summary>
+    private static Lead? Scheme(string text, Match match)
     {
-        var start = from;
-        while (start > 0 && start < text.Length && IsDigit(text[start - 1]))
+        var start = match.Index;
+        while (start > 0 && match.Index - start < 32 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] is '+' or '.' or '-'))
+        {
+            start--;
+        }
+
+        while (start < match.Index && !char.IsLetter(text[start]))
         {
             start++;
         }
 
-        var index = start;
-        while (index < limit)
-        {
-            if (!IsDigit(text[index]))
-            {
-                index++;
-                continue;
-            }
-
-            var end = index;
-            while (end < text.Length && IsDigit(text[end]))
-            {
-                end++;
-            }
-
-            if (end - index >= 32 && Prefix(text, index) && Printable(text.Substring(index, Math.Min(end - index, 65536))) is { } decoded)
-            {
-                yield return (index, decoded);
-            }
-
-            index = end;
-        }
+        return match.Index - start >= 2 ? new Lead(start, null) : null;
     }
 
-    private static bool IsDigit(char character) => character < 128 && Digits[character] != 0xFF;
-
-    /// <summary>Whether the first 32 characters of a run decode to at least 90% printable bytes, read without allocating.</summary>
-    private static bool Prefix(string text, int index)
+    /// <summary>
+    /// The name a line assigns its value to, read back from the <c>=</c> or <c>:</c> to the start of the line: indentation,
+    /// an optional <c>export </c> or YAML <c>- </c>, and a name of at most 128 letters, digits, <c>_</c>, <c>.</c> or <c>-</c>,
+    /// quoted or not; null when the line is not such an assignment or its name does not name a secret.
+    /// </summary>
+    private static Lead? Assignment(string text, Match match)
     {
-        var refused = 0;
-        for (var quartet = 0; quartet < 8; quartet++)
+        var end = Skip(text, match.Index, " \t");
+        var quoted = end > 0 && text[end - 1] is '"' or '\'';
+        end -= quoted ? 1 : 0;
+        var start = end;
+        while (start > 0 && end - start < 128 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] is '_' or '.' or '-'))
         {
-            var at = index + (quartet * 4);
-            var bits = (Digits[text[at]] << 18) | (Digits[text[at + 1]] << 12) | (Digits[text[at + 2]] << 6) | Digits[text[at + 3]];
-            refused += (Unprintable(bits >> 16) ? 1 : 0) + (Unprintable((bits >> 8) & 0xFF) ? 1 : 0) + (Unprintable(bits & 0xFF) ? 1 : 0);
-            if (refused > 2)
-            {
-                return false;
-            }
+            start--;
         }
 
-        return true;
-    }
-
-    private static bool Unprintable(int value) => value is not (>= 32 and < 127 or '\t' or '\r' or '\n');
-
-    private static byte[] Alphabet()
-    {
-        var digits = Enumerable.Repeat((byte)0xFF, 128).ToArray();
-        const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        for (var index = 0; index < Letters.Length; index++)
-        {
-            digits[Letters[index]] = (byte)index;
-        }
-
-        digits['+'] = digits['-'] = 62;
-        digits['/'] = digits['_'] = 63;
-        return digits;
-    }
-
-    private static string? Printable(string run)
-    {
-        var standard = run.Replace('-', '+').Replace('_', '/');
-        var length = standard.Length / 4 * 4;
-        byte[] bytes;
-        try
-        {
-            bytes = Convert.FromBase64String(standard.Substring(0, length));
-        }
-        catch (FormatException)
+        if (start == end)
         {
             return null;
         }
 
-        var printable = bytes.Count(value => value is >= 32 and < 127 or (byte)'\t' or (byte)'\r' or (byte)'\n');
-        return printable * 10 >= bytes.Length * 9 ? Encoding.ASCII.GetString(bytes) : null;
+        var name = text.Substring(start, end - start);
+        var line = Opening(text, Skip(text, start - (quoted && start > 0 && text[start - 1] is '"' or '\'' ? 1 : 0), " \t"));
+        return (line == 0 || text[line - 1] == '\n') && SecretNames.Line(name) ? new Lead(line, name) : null;
     }
 
-    private static bool Random(string value)
+    private static int Opening(string text, int line)
     {
-        if (value.Length < 16 || value.Any(char.IsWhiteSpace))
+        if (line > 0 && text[line - 1] == '-')
         {
-            return false;
+            return Skip(text, line - 1, " \t");
         }
 
-        var entropy = value.GroupBy(character => character).Sum(group =>
-        {
-            var share = (double)group.Count() / value.Length;
-            return -share * Math.Log(share, 2);
-        });
-        return entropy >= 3.5;
+        return line >= 6 && string.CompareOrdinal(text, line - 6, "export", 0, 6) == 0 && (line == 6 || text[line - 7] is ' ' or '\t' or '\n')
+            ? Skip(text, line - 6, " \t")
+            : line;
     }
 
-    private static bool Connection(string text, Match match)
+    private static int Skip(string text, int index, string characters)
     {
-        var start = text.LastIndexOf('\n', match.Index) + 1;
-        var end = text.IndexOf('\n', match.Index);
-        var line = text.Substring(start, (end < 0 ? text.Length : end) - start);
-        return ConnectionKeys.IsMatch(line);
+        while (index > 0 && characters.IndexOf(text[index - 1]) >= 0)
+        {
+            index--;
+        }
+
+        return index;
     }
 
     private static bool Token(string text, Match match)
@@ -195,12 +156,52 @@ internal static class SecretFormats
     }
 }
 
-/// <summary>A value format: the kind it is reported as, its pattern, and the check a candidate must pass, if any.</summary>
-internal sealed class Format(string kind, Regex pattern, Func<string, Match, bool>? check)
+/// <summary>
+/// What a finding is, which decides how an <c>AiorosSecretScanAllow</c> entry may allow it: a secret-like name (by its
+/// key, a pattern on its value or the value's hash), a generic secret such as a password (by a pattern or the hash), a
+/// provider's key (by the hash only) or a private key (never).
+/// </summary>
+internal enum Evidence
 {
+    Name,
+    Generic,
+    Provider,
+    PrivateKey,
+}
+
+/// <summary>
+/// A value format: the kind it is reported as, what it is, its pattern, the characters that may not touch it on either
+/// side, and the check a candidate must pass, if any.
+/// </summary>
+internal sealed class Format(string kind, Evidence evidence, Regex pattern, string? before, string? after, Func<string, Match, bool>? check)
+{
+    /// <summary>Where a finding starts and the name it is assigned to, read around a match whose pattern starts at a literal; null when the match is not a finding.</summary>
+    public Func<string, Match, Lead?>? Lead { get; set; }
+
     public string Kind { get; } = kind;
+
+    public Evidence Evidence { get; } = evidence;
 
     public Regex Pattern { get; } = pattern;
 
-    public bool Holds(string text, Match match) => check?.Invoke(text, match) ?? true;
+    /// <summary>The value a match holds: the secret itself where the pattern captures it, otherwise the whole match.</summary>
+    public static string Value(Match match) => match.Groups["value"] is { Success: true } value ? value.Value : match.Value;
+
+    /// <summary>Where a match that is a whole token passing the format's check starts, with the name it is assigned to; null when it is not a finding.</summary>
+    public Lead? Holds(string text, Match match)
+    {
+        var end = match.Index + match.Length;
+        var whole = (before is null || match.Index == 0 || before.IndexOf(text[match.Index - 1]) < 0)
+            && (after is null || end == text.Length || after.IndexOf(text[end]) < 0)
+            && (check?.Invoke(text, match) ?? true);
+        return !whole ? null : Lead is { } lead ? lead(text, match) : new Lead(match.Index, null);
+    }
+}
+
+/// <summary>Where a finding starts in the text, and the name of the line that assigns it, if any.</summary>
+internal sealed class Lead(int index, string? name)
+{
+    public int Index { get; } = index;
+
+    public string? Name { get; } = name;
 }

@@ -20,7 +20,7 @@ var port = app.Project is not null && File.Exists(launch) ? AppFolder.LaunchPort
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 if (McpCommand.Runs(args))
 {
-    return await McpCommand.RunAsync(args, directory, app.Project, version, token);
+    return await McpCommand.RunAsync(args, directory, app, version, token);
 }
 
 var plan = Planner.Plan(args, app with { Files = files, Port = port }, version, free: LocalPorts.Free, token: token, owner: PortOwners.Of);

@@ -37,4 +37,7 @@ public sealed record DesktopApp(
 
     /// <summary>The app's project folder, where hot reload watches its XAML in development and names its positions from.</summary>
     public string? ProjectDirectory { get; init; }
+
+    /// <summary>The window's class, its X11 <c>WM_CLASS</c> and Wayland <c>app_id</c>; Avalonia's default, the entry assembly's name, when null.</summary>
+    public string? WindowClass { get; init; }
 }

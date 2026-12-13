@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-80 criteria. Each has an identifier and exactly one test.
+86 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -663,3 +663,15 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **When** the desktop target shows it and a button changes a kept member
 - **Then** the page renders as it does without the attribute, the model keeps its state in memory, and nothing is read or written for the kept members.
 
+
+## Window class
+
+### DESKTOP-111: The app names its window class
+
+- **Given** an app's builder
+- **When** it calls `builder.DesktopWindowClass("shop")`, or is started with `Aioros:WindowClass` set (`--Aioros:WindowClass=shop`, `Aioros__WindowClass=shop`), or neither, and the desktop host reads its window class
+- **Then**
+  - the class is `shop` with either, the code's call winning over a setting made before it;
+  - with neither, or with a blank setting, it is the app's assembly name, the name Avalonia itself defaults to;
+  - an empty or blank class passed to `DesktopWindowClass` is refused with an `ArgumentException`;
+  - the desktop host applies the class to the window's `WM_CLASS` on X11 and `app_id` on Wayland (PLATFORM-04).

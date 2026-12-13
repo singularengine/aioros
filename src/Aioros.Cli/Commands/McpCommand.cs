@@ -11,10 +11,16 @@ public static class McpCommand
     public static bool Runs(IReadOnlyList<string> args) =>
         args.Count > 0 && args[0] is "mcp" or "init-agents" && !args.Skip(1).Any(static arg => arg is "--help" or "-h");
 
-    public static async Task<int> RunAsync(IReadOnlyList<string> args, string folder, string? project, string version, string token)
+    public static async Task<int> RunAsync(IReadOnlyList<string> args, string folder, AppFolder found, string version, string token)
     {
         ArgumentNullException.ThrowIfNull(args);
-        var app = new McpApp(folder, project, version);
+        var (resolved, problem) = Resolve(args, folder, found, version);
+        if (resolved is not { } app)
+        {
+            await Console.Error.WriteAsync(problem);
+            return 1;
+        }
+
         if (args[0] == "init-agents")
         {
             var written = await AgentsFile.WriteAsync(app.Root, CancellationToken.None);
@@ -37,6 +43,24 @@ public static class McpCommand
         await using var output = Console.OpenStandardOutput();
         await McpServe.RunAsync(host, input, output, CancellationToken.None);
         return 0;
+    }
+
+    /// <summary>
+    /// The app <c>aioros mcp</c> works on: the project <c>--project</c> names, relative to the folder, or the one found
+    /// there, with the candidates when the folder holds several; a problem when <c>--project</c> names no project file.
+    /// </summary>
+    public static (McpApp? App, string? Problem) Resolve(IReadOnlyList<string> args, string folder, AppFolder found, string version)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        if (Option(args, "--project") is not { } chosen)
+        {
+            return (new McpApp(folder, found.Project, version) { Candidates = [.. found.Candidates] }, null);
+        }
+
+        var path = Path.GetFullPath(Path.Combine(folder, chosen));
+        return File.Exists(path) && path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+            ? (new McpApp(folder, Path.GetRelativePath(folder, path), version), null)
+            : (null, $"--project names no project file: {path}\n");
     }
 
     private static string? Option(IReadOnlyList<string> args, string name) => args.SkipWhile(arg => arg != name).Skip(1).FirstOrDefault();

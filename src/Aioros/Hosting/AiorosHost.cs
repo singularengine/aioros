@@ -61,6 +61,17 @@ public static partial class AiorosHost
     /// </summary>
     public const string CulturesSetting = "Aioros:Cultures";
 
+    /// <summary>The configuration key of the desktop window's class, its X11 <c>WM_CLASS</c> and Wayland <c>app_id</c>; <c>builder.DesktopWindowClass</c> sets it in code.</summary>
+    public const string WindowClassSetting = "Aioros:WindowClass";
+
+    /// <summary>The desktop window's class: <see cref="WindowClassSetting"/> when set, otherwise the app's assembly name.</summary>
+    public static string? WindowClass(IConfiguration configuration, AiorosApp app)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(app);
+        return configuration[WindowClassSetting] is { } configured && !string.IsNullOrWhiteSpace(configured) ? configured : app.Assembly.GetName().Name;
+    }
+
     /// <summary>Creates the app's builder from its arguments and adds Aioros to it (<see cref="AddAioros"/>).</summary>
     public static WebApplicationBuilder CreateBuilder(string[] args, AiorosApp app)
     {

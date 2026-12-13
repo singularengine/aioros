@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Added
 
 - A host emulates a mobile device in a DevTools target: `TargetOptions` gains `Mobile` and `UserAgent`, and `DevToolsPage.EmulateAsync(DeviceEmulation)` switches a page between a phone and a desktop at any time, setting its size, device scale, mobile viewport (the page's `meta viewport` is honored), touch (`(pointer: coarse)`, `navigator.maxTouchPoints`) and user agent, the browser's own again when none is given. A size or scale of zero or less is refused before anything is sent.
+- `aioros mcp` asks a hub's permission requests of the agent: a hub answers a call it needs the person's leave for with `HubPermissions.Required(request, capability, session, route, message)` (`permission-required`), and when the agent's client declared elicitation the bridge sends it `elicitation/create` with Allow once, Always this session and Deny, reports the decision with the hub's `permission_answer { request, decision }`, and sends the call again when it was allowed. A client without elicitation, a decline or a cancel gets the permission request unchanged.
 
 ### Changed
 

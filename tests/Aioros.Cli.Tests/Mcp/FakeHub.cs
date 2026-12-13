@@ -46,7 +46,7 @@ internal sealed class FakeHub : IAsyncDisposable
         builder.WebHost.UseTestServer();
         var state = new HubState();
         builder.Services.AddSingleton(state);
-        var mcp = builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools), user ? typeof(UserOpenTools) : typeof(OpenTools)]);
+        var mcp = builder.Services.AddMcpServer().WithHttpTransport(static options => options.Stateless = true).WithTools([typeof(HubTools), typeof(GuardTools), user ? typeof(UserOpenTools) : typeof(OpenTools)]);
         if (alive)
         {
             mcp.WithTools([typeof(AliveTools)]);
@@ -93,6 +93,12 @@ internal sealed class FakeHub : IAsyncDisposable
 
         private int _opened;
 
+        private int _prompts;
+
+        private int _passes;
+
+        private int _session;
+
         public ConcurrentQueue<(string Tool, string Bearer, JsonObject? Arguments)> Calls { get; } = new();
 
         /// <summary>Each request's method, with the <c>MCP-Protocol-Version</c> header it came with and the version in its body.</summary>
@@ -100,6 +106,9 @@ internal sealed class FakeHub : IAsyncDisposable
 
         /// <summary>When set, every later <c>session_open</c> is refused <c>session-limit</c>.</summary>
         public bool RefuseNew { get; set; }
+
+        /// <summary>When set, <c>permission_answer</c> grants nothing, so a guarded call is still refused after it was allowed.</summary>
+        public bool IgnoreGrants { get; set; }
 
         /// <summary>When set, a later <c>session_open</c> answers a token the hub does not admit.</summary>
         public bool AdmitNone { get; set; }
@@ -120,6 +129,49 @@ internal sealed class FakeHub : IAsyncDisposable
 
             return token;
         }
+
+        /// <summary>Grants one guarded call (<c>once</c>) or every later one (<c>session</c>).</summary>
+        public void Grant(string decision)
+        {
+            if (IgnoreGrants)
+            {
+                return;
+            }
+
+            if (decision == "once")
+            {
+                Interlocked.Increment(ref _passes);
+            }
+            else if (decision == "session")
+            {
+                Volatile.Write(ref _session, 1);
+            }
+        }
+
+        /// <summary>Whether a guarded call may run: the session was granted, or a single grant is left, which it takes.</summary>
+        public bool Pass()
+        {
+            if (Volatile.Read(ref _session) == 1)
+            {
+                return true;
+            }
+
+            var passes = Volatile.Read(ref _passes);
+            while (passes > 0)
+            {
+                var seen = Interlocked.CompareExchange(ref _passes, passes - 1, passes);
+                if (seen == passes)
+                {
+                    return true;
+                }
+
+                passes = seen;
+            }
+
+            return false;
+        }
+
+        public string NextPrompt() => "r-" + Interlocked.Increment(ref _prompts);
 
         public void Record(string tool, string bearer, JsonObject? arguments)
         {
@@ -181,6 +233,31 @@ internal sealed class FakeHub : IAsyncDisposable
                 ["user"] = user,
                 ["roles"] = roles is null ? null : new JsonArray([.. roles.Select(static role => JsonValue.Create(role))]),
             });
+    }
+
+    /// <summary>A guarded tool that answers a permission request until <c>permission_answer</c> allows it.</summary>
+    [McpServerToolType]
+    public static class GuardTools
+    {
+        [McpServerTool(Name = "hub_guarded")]
+        [Description("Takes a screenshot once the person allowed it.")]
+        public static CallToolResult Guarded(string text, HubState state) => state.Pass()
+            ? HubTools.Answer(new JsonObject { ["guarded"] = "hub: " + text })
+            : Aioros.Mcp.Tools.Answers.Refused("permission-required", "Allow billing to take a screenshot on /inbox?", new JsonObject
+            {
+                ["request"] = state.NextPrompt(),
+                ["capability"] = "screenshot",
+                ["session"] = "billing",
+                ["route"] = "/inbox",
+            });
+
+        [McpServerTool(Name = "permission_answer")]
+        [Description("Answers a permission request.")]
+        public static CallToolResult PermissionAnswer(string request, string decision, HubState state)
+        {
+            state.Grant(decision);
+            return HubTools.Answer(new JsonObject { ["request"] = request, ["decision"] = decision });
+        }
     }
 
     [McpServerToolType]

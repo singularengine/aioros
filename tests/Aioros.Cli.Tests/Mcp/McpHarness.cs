@@ -41,11 +41,11 @@ internal sealed class McpHarness : IAsyncDisposable
     public static Task<McpHarness> ServeAsync(Action<IServiceCollection> tools) =>
         StartAsync(harness => McpServers.RunAsync(Provider(tools), harness.ServerInput, harness.ServerOutput, harness._stop.Token));
 
-    public static async Task<McpHarness> StartAsync(Func<McpHarness, Task> server)
+    public static async Task<McpHarness> StartAsync(Func<McpHarness, Task> server, McpClientOptions? options = null)
     {
         var harness = new McpHarness();
         harness._server = Task.Run(() => server(harness));
-        harness.Client = await McpClient.CreateAsync(new StreamClientTransport(harness._toServer.Writer.AsStream(), harness._toClient.Reader.AsStream(), null), cancellationToken: TestContext.Current.CancellationToken);
+        harness.Client = await McpClient.CreateAsync(new StreamClientTransport(harness._toServer.Writer.AsStream(), harness._toClient.Reader.AsStream(), null), options, cancellationToken: TestContext.Current.CancellationToken);
         return harness;
     }
 

@@ -11,8 +11,9 @@ namespace Aioros.Mcp.Hub;
 /// Relays every JSON-RPC message between the agent's stdio and the hub's Streamable HTTP endpoint with the session's token,
 /// with the SDK's transports on both sides and nothing interpreted, as mcp-proxy bridges stdio to HTTP. On a hub that
 /// supports it, the session is kept alive with <c>session_alive</c> every 30 seconds; a session the hub stops admitting is
-/// opened again once, and a hub that refuses that ends the bridge with its refusal written to the log. The session is
-/// closed when the agent's stream ends.
+/// opened again once, and a hub that refuses that ends the bridge with its refusal written to the log. A hub's permission
+/// request is asked of an agent that can be asked (<see cref="HubPermissions"/>). The session is closed when the agent's
+/// stream ends.
 /// </summary>
 public static class HubBridge
 {
@@ -36,8 +37,10 @@ public static class HubBridge
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var keepAlive = KeepAliveAsync(link, authorization, time, started, stop.Token);
             await Task.WhenAny(started.Task, keepAlive);
-            var back = PumpAsync(hub, agent, stop.Token);
-            var forward = RelayAsync(agent, hub, stop.Token);
+            var prompts = new PermissionPrompts(agent, hub);
+            var asking = prompts.RunAsync(stop.Token);
+            var back = PumpAsync(hub, agent, prompts, stop.Token);
+            var forward = RelayAsync(agent, hub, prompts, stop.Token);
             if (await Task.WhenAny(forward, link.Refused) == link.Refused)
             {
                 refused = await link.Refused;
@@ -45,7 +48,7 @@ public static class HubBridge
             }
 
             await stop.CancelAsync();
-            foreach (var running in (Task[])[forward, back, keepAlive])
+            foreach (var running in (Task[])[forward, back, keepAlive, asking])
             {
                 await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
@@ -104,10 +107,15 @@ public static class HubBridge
     }
 
     /// <summary>Relays the agent's messages to the hub; a request the hub does not take is answered to the agent as an error.</summary>
-    private static async Task RelayAsync(StreamServerTransport agent, ITransport hub, CancellationToken cancellationToken)
+    private static async Task RelayAsync(StreamServerTransport agent, ITransport hub, PermissionPrompts prompts, CancellationToken cancellationToken)
     {
         await foreach (var message in agent.MessageReader.ReadAllAsync(cancellationToken))
         {
+            if (prompts.FromAgent(message))
+            {
+                continue;
+            }
+
             try
             {
                 await hub.SendMessageAsync(message, cancellationToken);
@@ -121,10 +129,15 @@ public static class HubBridge
         }
     }
 
-    private static async Task PumpAsync(ITransport from, StreamServerTransport to, CancellationToken cancellationToken)
+    private static async Task PumpAsync(ITransport from, StreamServerTransport to, PermissionPrompts prompts, CancellationToken cancellationToken)
     {
         await foreach (var message in from.MessageReader.ReadAllAsync(cancellationToken))
         {
+            if (prompts.FromHub(message))
+            {
+                continue;
+            }
+
             await to.SendMessageAsync(message, cancellationToken);
         }
     }

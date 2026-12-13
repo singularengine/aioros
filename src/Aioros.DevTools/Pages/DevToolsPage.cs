@@ -25,6 +25,8 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     private TaskCompletionSource? _load;
 
+    private string? _userAgent;
+
     private int _gone;
 
     internal DevToolsPage(DevToolsConnection connection, string? session)
@@ -97,13 +99,26 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     /// <summary>Lays the page out at <paramref name="width"/> × <paramref name="height"/> CSS pixels and <paramref name="scale"/> device pixels per CSS pixel.</summary>
     public Task SetViewportAsync(int width, int height, double scale, CancellationToken cancellationToken) =>
-        SendAsync("Emulation.setDeviceMetricsOverride", json =>
+        SetDeviceMetricsAsync(width, height, scale, mobile: false, cancellationToken);
+
+    /// <summary>
+    /// Emulates <paramref name="device"/>: its size, scale, mobile viewport, touch and user agent, each set explicitly, so
+    /// a page switches between a phone and a desktop; a page that never had a user agent override is not sent one.
+    /// </summary>
+    public async Task EmulateAsync(DeviceEmulation device, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(device.Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(device.Height);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(device.Scale);
+        await SetDeviceMetricsAsync(device.Width, device.Height, device.Scale, device.Mobile, cancellationToken);
+        await SetTouchAsync(device.Touch, cancellationToken);
+        if (device.UserAgent is not null || Volatile.Read(ref _userAgent) is not null)
         {
-            json.WriteNumber("width"u8, width);
-            json.WriteNumber("height"u8, height);
-            json.WriteNumber("deviceScaleFactor"u8, scale);
-            json.WriteBoolean("mobile"u8, false);
-        }, cancellationToken);
+            await SendAsync("Emulation.setUserAgentOverride", json => json.WriteString("userAgent"u8, device.UserAgent ?? string.Empty), cancellationToken);
+            Volatile.Write(ref _userAgent, device.UserAgent);
+        }
+    }
 
     /// <summary>Emulates <c>prefers-color-scheme</c>: <c>light</c> or <c>dark</c>.</summary>
     public Task SetColorSchemeAsync(string scheme, CancellationToken cancellationToken) =>
@@ -358,6 +373,15 @@ public sealed class DevToolsPage : IAsyncDisposable
         Volatile.Read(ref _load)?.TrySetException(new DevToolsException(DevToolsException.TargetGone, "The page closed before it loaded."));
         _connection.Lost(this);
     }
+
+    private Task<JsonElement> SetDeviceMetricsAsync(int width, int height, double scale, bool mobile, CancellationToken cancellationToken) =>
+        SendAsync("Emulation.setDeviceMetricsOverride", json =>
+        {
+            json.WriteNumber("width"u8, width);
+            json.WriteNumber("height"u8, height);
+            json.WriteNumber("deviceScaleFactor"u8, scale);
+            json.WriteBoolean("mobile"u8, mobile);
+        }, cancellationToken);
 
     private sealed record ScreencastState(ScreencastOptions Options, IScreencastSink? Sink, ScreencastRate Rate);
 }

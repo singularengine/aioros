@@ -184,6 +184,36 @@ public sealed class BrowserTests
     }
 
     [Fact]
+    [Trait("AC", "DEVTOOLS-20")]
+    public async Task ATargetEmulatesAMobileDeviceAndSwitchesBackAsync()
+    {
+        const string Page = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=600\"></head><body>page</body></html>";
+        const string Seen = "[document.documentElement.clientWidth, screen.width, devicePixelRatio, matchMedia('(pointer: coarse)').matches, matchMedia('(hover: none)').matches, navigator.maxTouchPoints > 0, navigator.userAgent].join('|')";
+        await using var server = await PageServer.StartAsync(new Dictionary<string, string> { ["/"] = Page });
+        await using var chromium = await Browsers.LaunchAsync();
+        var browser = chromium.Browser;
+        var own = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 800, 600), Browsers.Cancel)).Page;
+        var ownAgent = (await own.EvaluateAsync("navigator.userAgent", Browsers.Cancel)).GetString();
+
+        var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 390, 844, 3, Touch: true, Mobile: true, UserAgent: "Aioros-Phone/1.0 Mobile"), Browsers.Cancel);
+        var phone = await target.Page.EvaluateAsync(Seen, Browsers.Cancel);
+        await target.Page.EmulateAsync(new DeviceEmulation(800, 600), Browsers.Cancel);
+        var desktop = await target.Page.EvaluateAsync(Seen, Browsers.Cancel);
+        var refused = new[]
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => target.Page.EmulateAsync(new DeviceEmulation(0, 600), Browsers.Cancel)),
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => target.Page.EmulateAsync(new DeviceEmulation(800, 0), Browsers.Cancel)),
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => target.Page.EmulateAsync(new DeviceEmulation(800, 600, 0), Browsers.Cancel)),
+        };
+        var after = await target.Page.EvaluateAsync("innerWidth", Browsers.Cancel);
+
+        Assert.Equal("600|390|3|true|true|true|Aioros-Phone/1.0 Mobile", phone.GetString());
+        Assert.Equal($"800|800|1|false|false|false|{ownAgent}", desktop.GetString());
+        Assert.Equal(3, refused.Length);
+        Assert.Equal(800, after.GetInt32());
+    }
+
+    [Fact]
     [Trait("AC", "DEVTOOLS-05")]
     public async Task AScreencastStreamsJpegFramesAtTheTargetsSizeAsync()
     {

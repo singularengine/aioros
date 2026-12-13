@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- A host emulates a mobile device in a DevTools target: `TargetOptions` gains `Mobile` and `UserAgent`, and `DevToolsPage.EmulateAsync(DeviceEmulation)` switches a page between a phone and a desktop at any time, setting its size, device scale, mobile viewport (the page's `meta viewport` is honored), touch (`(pointer: coarse)`, `navigator.maxTouchPoints`) and user agent, the browser's own again when none is given. A size or scale of zero or less is refused before anything is sent.
+
 ### Changed
 
 - `aioros init-agents` also writes a "Web patterns in an Aioros app" section into the app's `AGENTS.md`: page state kept with `a:Web.Keep` rather than by hand through `a:Web.State`, list items identified by `a:Web.ItemKey` or an `Id`, framework-agnostic view models, shareable state in the URL, `INotifyDataErrorInfo`, `INavigator`, `search_docs` before inventing a pattern, and reading each `AIOROS` diagnostic's fix. Each section is appended on its own when its heading is missing, so an `AGENTS.md` written by an earlier version gains the new section on the next run (MCP-21, MCP-51).

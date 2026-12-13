@@ -1186,6 +1186,16 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 *Precedent: Radix's controlled `Collapsible` (`open` and `onOpenChange` shared with a button outside it, shadcn/ui's `TraceOpen` example), Aioros's flags (ENGINE-238).*
 
+### ENGINE-523: A flagged panel in a list's items is planned whatever its items' values
+
+- **Given** a bound list whose item template is a library panel flagged `a:Web.Flag="IsOpen"` (Aioros.Cosmo's `c:Collapsible`) with its `IsOpen` bound to the item, holding a button marked `a:Web.Flips="IsOpen"` whose text has a look of its own (a 14 px medium weight) and turns under the panel's `:open` (the collapsible's chevron, `rotate(180deg)`)
+- **When** the page is compiled with one item closed and one open, and with every item closed or every item open
+- **Then**
+  - The plan is reusable and writes what Avalonia renders for each of those models, instead of failing with `the plan's style sheet lacks ".k…{…}"`: the trace of a panel's other value keeps each control's look without adding its class's rule to the page's sheet, since nothing it wrote is kept, so Avalonia's render it is checked against holds no rule that no element names.
+  - The chevron's text is written with the class whose rules give it either look under the panel's `data-aioros-on` mark.
+
+*Precedent: the class's own documentation (only the look of each control is kept from the other value's trace); found in [#219](https://github.com/singularengine/aioros/issues/219), where the miss sent every request of the page to the engine.*
+
 ## Overlay theme
 
 ### ENGINE-230: Item template buttons in a flyout run their command

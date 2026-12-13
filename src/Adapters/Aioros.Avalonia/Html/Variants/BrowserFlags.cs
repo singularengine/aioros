@@ -326,7 +326,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
                 looks.Add(css);
             }
 
-            return context.Sheet.Class(classes, style);
+            return StyleSheet.Named(classes, style);
         }
 
         var id = Id(control);

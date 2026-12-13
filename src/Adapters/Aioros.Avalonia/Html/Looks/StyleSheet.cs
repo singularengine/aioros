@@ -27,6 +27,10 @@ internal sealed class StyleSheet
         return true;
     }
 
+    /// <summary>The classes <see cref="Class"/> would give a look, without adding its rule: a look traced in a flag's other value is only kept, never written.</summary>
+    public static string Named(string? baseClasses, StringBuilder style) =>
+        style.Length == 0 ? baseClasses ?? string.Empty : CssValues.Join(baseClasses, "k" + CssValues.Hash(style.ToString()));
+
     public string Class(string? baseClasses, StringBuilder style)
     {
         var css = style.ToString();

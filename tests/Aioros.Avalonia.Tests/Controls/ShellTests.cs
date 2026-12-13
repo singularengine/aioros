@@ -547,6 +547,40 @@ public sealed class ShellTests(EngineFixture fixture)
     private static string Rule(string css, string classes, string pattern) =>
         classes.Split(' ').Select(name => Regex.Match(css, $"\\.{Regex.Escape(name)}\\{{[^}}]*?(?<found>{pattern})")).FirstOrDefault(match => match.Success)?.Groups["found"].Value ?? string.Empty;
     [Fact]
+    [Trait("AC", "ENGINE-523")]
+    public async Task AFlaggedPanelInAListsItemsIsPlannedWhateverItsItemsValuesAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="m|Collapsible"><Setter Property="a:Web.Flag" Value="IsOpen" /></Style>
+                <Style Selector="m|CollapsibleTrigger"><Setter Property="a:Web.Flips" Value="IsOpen" /></Style>
+                <Style Selector="TextBlock.chevron"><Setter Property="FontSize" Value="14" /><Setter Property="FontWeight" Value="Medium" /></Style>
+                <Style Selector="m|Collapsible:open TextBlock.chevron"><Setter Property="RenderTransform" Value="rotate(180deg)" /></Style>
+              </StackPanel.Styles>
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Topic">
+                    <m:Collapsible Spacing="8" IsOpen="{Binding Open}">
+                      <m:CollapsibleTrigger><TextBlock Classes="chevron" Text="{Binding Name}" /></m:CollapsibleTrigger>
+                      <TextBlock m:Collapsible.Shows="Open" Text="{Binding Detail}" />
+                    </m:Collapsible>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        static Topics Mixed() => new(new Topic("First", "one", false), new Topic("Second", "two", true));
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, Mixed(), new Topics(new Topic("First", "one", false)), new Topics(new Topic("First", "one", true), new Topic("Second", "two", true)));
+        var closed = await fixture.PlansLikeAvaloniaAsync(Body, new Topics(new Topic("First", "one", false), new Topic("Second", "two", false)), Mixed());
+        var html = EngineFixture.Body(page, Mixed());
+
+        Assert.True(closed.Reusable, closed.Failure);
+        Assert.Equal(("transform:matrix(-1,0,0,-1,0,0);", string.Empty), Flipped(page.Css, Owner(html, "First", 0), "transform:[^;]+;"));
+        Assert.Equal(Owner(html, "First", 0), Owner(html, "Second", 0));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-282")]
     public async Task AnExpanderBoundToAFlagFollowsItInTheBrowserAsync()
     {

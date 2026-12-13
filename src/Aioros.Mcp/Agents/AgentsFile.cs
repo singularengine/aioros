@@ -72,6 +72,8 @@ public static class AgentsFile
            are constants. Put access attributes only on a loader's class or its load method, a page model's class, or a server
            function's implementation, class or interface and their methods: anywhere else they protect nothing. Every loader
            is a public HTTP endpoint on `/_data`: one without `[Authorize]` serves its data to anyone, a desktop-only page's included.
+           A page with `[AllowAnonymous]` under a protected layout shows that layout's data to anonymous visitors: keep data
+           only signed-in users may see out of a layout public pages share.
         8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
            a `DbContext` or a type from server code.
         9. **Client settings.** The installed client ships only `appsettings.Client.json`: no secret, connection string,

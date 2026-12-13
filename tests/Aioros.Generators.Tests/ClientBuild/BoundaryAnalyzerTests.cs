@@ -176,17 +176,23 @@ public sealed class BoundaryAnalyzerTests
             namespace App.Server;
             public static class Setup
             {
-                public static void Compose(Aioros.Hosting.Builder builder) =>
+                public static void Compose(Aioros.Hosting.Builder builder)
+                {
                     Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<App.Models.IStock, Stock>(builder);
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<Shop.Api.IRemote, Remote>(builder);
+                }
             }
             public sealed class Stock : App.Models.IStock { public System.Threading.Tasks.Task<Backend.Stock> FindAsync(int id) => throw new System.NotSupportedException(); }
+            public sealed class Remote : Shop.Api.IRemote { public System.Threading.Tasks.Task<Backend.Stock> GetAsync() => throw new System.NotSupportedException(); }
             """;
+        const string Api = "namespace Shop.Api; public interface IRemote { System.Threading.Tasks.Task<Backend.Stock> GetAsync(); }";
         static GeneratorHarness App() => new GeneratorHarness()
             .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
             .Library("Backend", Backend, Libraries.FrameworkAndLibraries)
+            .Library("Shop.Api", Api, Libraries.FrameworkAndLibraries)
             .Source(ServerFunctionGeneratorTests.Hosting)
             .Source(Contract, "Models/IOrders.cs").Source(Order, "Server/Order.cs").Source(Audit, "Server/IAudit.cs").Source(Registration, "Program.Server.cs")
-            .Boundary("reference|Backend||Server", "edge||Backend/1.0.0");
+            .Boundary("reference|Backend||Server", "reference|Shop.Api||", "edge||Backend/1.0.0", "edge||Shop.Api/1.0.0");
 
         var contracts = await App().AnalyzeAsync(new ContractAnalyzer());
         var refused = await App().Property("AiorosClient", "true").AnalyzeAsync(new ContractAnalyzer());
@@ -197,12 +203,13 @@ public sealed class BoundaryAnalyzerTests
                 ("IAudit.cs", "'IAudit' is a server function's interface, but it is declared in Server/IAudit.cs, a server file; the installed client calls it, so declare it in client code"),
                 ("IOrders.cs", $"'IOrders.CompactAsync' takes 'AppDbContext', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
                 ("IOrders.cs", $"'IOrders.LatestAsync' returns 'Order', which is server-only (declared in Server/Order.cs, a server file); {ContractRemedy}"),
-                ("Program.Server.cs", $"'IStock.FindAsync' returns 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
+                ("IOrders.cs", $"'IStock.FindAsync' returns 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
+                ("Program.Server.cs", $"'IRemote.GetAsync' returns 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {ContractRemedy}"),
             ],
             contracts.Select(diagnostic => (Path.GetFileName(diagnostic.Location.GetLineSpan().Path), diagnostic.GetMessage(CultureInfo.InvariantCulture))).OrderBy(found => found));
         Assert.All(contracts, diagnostic => Assert.Equal(("AIOROS052", DiagnosticSeverity.Warning), (diagnostic.Id, diagnostic.Severity)));
         Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
-        Assert.Equal(4, refused.Length);
+        Assert.Equal(5, refused.Length);
         Assert.Equal([12], uses.Select(diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1).Distinct());
     }
 
@@ -223,6 +230,22 @@ public sealed class BoundaryAnalyzerTests
                 Task<Customer> FindAsync(int id);
                 Task<CustomerPage> PageAsync(int page);
                 Task<IReadOnlyList<CustomerRow>> RowsAsync();
+                Task<Shop.Contracts.OrderEnvelope> EnvelopeAsync();
+                Task<Shop.Contracts.OrderBox> BoxAsync();
+                Task<List<Shop.Contracts.OrderBox>> BoxesAsync();
+            }
+            """;
+        const string Contracts = """
+            namespace Shop.Contracts;
+            public sealed class Order { public int Id { get; set; } public string Card { get; set; } = ""; }
+            public sealed record OrderEnvelope(Order Item, int Count);
+            public sealed class OrderBox { public Order? Item { get; set; } }
+            """;
+        const string Orders = """
+            namespace Shop.Backend;
+            public sealed class OrdersDb : Microsoft.EntityFrameworkCore.DbContext
+            {
+                public Microsoft.EntityFrameworkCore.DbSet<Shop.Contracts.Order> Orders { get; } = new();
             }
             """;
         const string Database = """
@@ -235,12 +258,18 @@ public sealed class BoundaryAnalyzerTests
 
         var diagnostics = await new GeneratorHarness()
             .Library("Microsoft.EntityFrameworkCore", EntityFramework, Libraries.Framework)
+            .Library("Shop.Contracts", Contracts, Libraries.Framework)
+            .Library("Shop.Backend", Orders, Libraries.FrameworkAndLibraries)
             .Source(ServerFunctionGeneratorTests.Hosting)
             .Source(Contract, "Models/ICustomers.cs").Source(Database, "Server/ShopDb.cs")
+            .Boundary("reference|Shop.Backend||Server", "reference|Shop.Contracts||", "edge||Shop.Backend/1.0.0", "edge||Shop.Contracts/1.0.0", "edge|Shop.Backend/1.0.0|Shop.Contracts/1.0.0")
             .AnalyzeAsync(new ContractAnalyzer());
 
         Assert.Equal(
             [
+                "'ICustomers.BoxAsync' returns 'OrderBox', which holds 'Order', an entity that 'OrdersDb' maps (DbSet<Order>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
+                "'ICustomers.BoxesAsync' returns 'OrderBox', which holds 'Order', an entity that 'OrdersDb' maps (DbSet<Order>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
+                "'ICustomers.EnvelopeAsync' returns 'OrderEnvelope', which holds 'Order', an entity that 'OrdersDb' maps (DbSet<Order>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
                 "'ICustomers.FindAsync' returns 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
                 "'ICustomers.PageAsync' returns 'CustomerPage', which holds 'Customer', an entity that 'ShopDb' maps (DbSet<Customer>); a server function sends all of it to the installed client, so return a DTO with only what the client needs",
             ],

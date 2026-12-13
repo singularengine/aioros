@@ -39,10 +39,28 @@ internal static class VerifiedPlans
             return literal with { Failure = planned.Failure, FailureAt = planned.FailureAt };
         }
 
-        return Verified(literal, planned, models) is { } reason ? literal with { Failure = "the compiled plan does not reproduce the Avalonia render: " + reason } : planned;
+        return Verified(literal, planned, models) is { } reason
+            ? literal with { Failure = "the compiled plan does not reproduce the Avalonia render: " + reason.Text, FailureAt = reason.At is { } at ? Placed(window, root, models, entrances, at) : null }
+            : planned;
     }
 
-    private static string? Verified(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
+    /// <summary>
+    /// The place in the app's XAML of the element whose output holds a character of Avalonia's render, from the marks of a
+    /// design render of the page (<see cref="DesignMarks"/>), which writes the same body with them added.
+    /// </summary>
+    private static SourcePosition? Placed(Window window, Control root, ImmutableArray<object?> models, ImmutableDictionary<Control, string> entrances, int at)
+    {
+        var designed = HtmlCompiler.Compile(window, root, models, planning: false, entrances: entrances, design: true);
+        var body = new ArrayBufferWriter<byte>();
+        using (StateSeals.Use(null))
+        {
+            designed.Plan.RenderBody(body, models);
+        }
+
+        return DesignMarks.At(System.Text.Encoding.UTF8.GetString(body.WrittenSpan), at);
+    }
+
+    private static (string Text, int? At)? Verified(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
     {
         try
         {
@@ -50,11 +68,11 @@ internal static class VerifiedPlans
         }
         catch (PlanMissException miss)
         {
-            return miss.Message;
+            return (miss.Message, null);
         }
     }
 
-    private static string? Mismatch(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
+    private static (string Text, int? At)? Mismatch(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
     {
         var expected = new ArrayBufferWriter<byte>();
         var actual = new ArrayBufferWriter<byte>();
@@ -68,16 +86,24 @@ internal static class VerifiedPlans
         var at = expected.WrittenSpan.CommonPrefixLength(actual.WrittenSpan);
         if (at < expected.WrittenCount || at < actual.WrittenCount)
         {
-            return $"the body differs at byte {at}: Avalonia wrote \"{Excerpt(expected.WrittenSpan, at)}\" and the plan \"{Excerpt(actual.WrittenSpan, at)}\"";
+            return ($"the body differs at byte {at}: Avalonia wrote \"{Excerpt(expected.WrittenSpan, at)}\" and the plan \"{Excerpt(actual.WrittenSpan, at)}\"", System.Text.Encoding.UTF8.GetCharCount(expected.WrittenSpan[..at]));
         }
 
         if (!written.All.SequenceEqual(contributed.All))
         {
-            return $"the page's keyed styles differ: Avalonia contributed {string.Join(", ", written.All.Select(static style => style.Key))} and the plan {string.Join(", ", contributed.All.Select(static style => style.Key))}";
+            return ($"the page's keyed styles differ: Avalonia contributed {string.Join(", ", written.All.Select(static style => style.Key))} and the plan {string.Join(", ", contributed.All.Select(static style => style.Key))}", null);
         }
 
         var rules = planned.Css.Split('\n').ToHashSet(StringComparer.Ordinal);
-        return literal.Css.Split('\n').FirstOrDefault(rule => !rules.Contains(rule)) is { } missing ? $"the plan's style sheet lacks \"{missing}\"" : null;
+        return literal.Css.Split('\n').FirstOrDefault(rule => !rules.Contains(rule)) is { } missing ? ($"the plan's style sheet lacks \"{missing}\"", Named(System.Text.Encoding.UTF8.GetString(expected.WrittenSpan), missing)) : null;
+    }
+
+    /// <summary>Where Avalonia's render first names the class a rule of its sheet is for, or nothing when no element names it.</summary>
+    private static int? Named(string body, string rule)
+    {
+        var name = rule.StartsWith('.') ? new string([.. rule.Skip(1).TakeWhile(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')]) : string.Empty;
+        var at = name.Length == 0 ? -1 : body.IndexOf(name, StringComparison.Ordinal);
+        return at < 0 ? null : at;
     }
 
     private static string Excerpt(ReadOnlySpan<byte> html, int at)

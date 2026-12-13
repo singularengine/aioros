@@ -72,8 +72,18 @@ public sealed class PlanCache
     /// <summary>Whether compiling the page's plan failed for the theme in the current culture, and why, so later requests only render it.</summary>
     public bool Unplanned(string route, string theme, out string? failure) => _unplanned.TryGetValue((route, theme, PageCultures.Key), out failure);
 
-    /// <summary>Remembers that the page's plan could not be compiled for the theme, until the plans are cleared.</summary>
-    public void Unplan(string route, string theme, string? failure) => ImmutableInterlocked.AddOrUpdate(ref _unplanned, (route, theme, PageCultures.Key), failure, (_, _) => failure);
+    /// <summary>Remembers that the page's plan could not be compiled for the theme, until the plans are cleared; whether it was not remembered yet.</summary>
+    public bool Unplan(string route, string theme, string? failure)
+    {
+        var key = (route, theme, PageCultures.Key);
+        if (ImmutableInterlocked.TryAdd(ref _unplanned, key, failure))
+        {
+            return true;
+        }
+
+        ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, failure, (_, _) => failure);
+        return false;
+    }
 
     public int Preload(IEnumerable<PlannedPage> pages, IEnumerable<PageDefinition> definitions, SsrOptions options)
     {

@@ -73,7 +73,7 @@ internal sealed partial class PlanExport(string target, AiorosApp app, IServiceP
             var outcomes = await Warmup.RunAsync(Pages(app), scope.ServiceProvider, handler, posts: false, verify: true, stoppingToken);
             var write = Planned(outcomes);
             await File.WriteAllTextAsync(target, write.Json, stoppingToken);
-            var report = PrecompileReport.Of(outcomes, write.Skipped).Checked(Check(write.Json, outcomes), MemberAccessors.Coverage()).WithModels(models);
+            var report = PrecompileReport.Of(outcomes, write.Skipped, AppContext.GetData(PrecompileReport.FallbackOption) as string).Checked(Check(write.Json, outcomes), MemberAccessors.Coverage()).WithModels(models);
             await Console.Out.WriteAsync(report.Text.AsMemory(), stoppingToken);
             if (report.Failed)
             {

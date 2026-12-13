@@ -95,6 +95,13 @@ public sealed class PageHandler
             freshness = freshness with { Store = new Caching.PageStore(key, cachedPages.Versions.Clock, kept) };
         }
 
+        if (Prefetches(http, page, theme))
+        {
+            http.Response.StatusCode = StatusCodes.Status204NoContent;
+            http.Response.Headers.CacheControl = "no-store";
+            return;
+        }
+
         if (await Development.DesignRequests.PageAsync(http, page, _options) is not { } designed)
         {
             return;
@@ -110,6 +117,14 @@ public sealed class PageHandler
         var entry = await EntryAsync(http, page, loaded.Models, theme);
         await _writer.WriteAsync(http, page, theme, entry, loaded, freshness);
     }
+
+    /// <summary>
+    /// Whether the request is the script's prefetch of a page without a plan, which only the engine could answer: it is
+    /// left to the click, so pointing at links never queues engine renders ahead of it, as Next.js prefetches a dynamic
+    /// route only down to its loading boundary.
+    /// </summary>
+    private bool Prefetches(HttpContext http, PageDefinition page, string theme) =>
+        http.Request.Headers[PrefetchHeader] == "1" && !_cache.TryGet(page.Route, theme, out _);
 
     internal async ValueTask<bool> AnsweredAsync(HttpContext http, PageAnswer answer, int redirect)
     {
@@ -314,7 +329,13 @@ public sealed class PageHandler
                 PlanMisses.Record(http, page, "page", _cache.Unplanned(page.Route, theme, out var failure) ? PlanMisses.NoPlan : PlanMisses.NotPrecompiled, failure);
             }
 
-            return await EntryAsync(page, models, theme, http.RequestAborted);
+            var (entry, unkept) = await CompiledEntryAsync(page, models, theme, http.RequestAborted);
+            if (unkept)
+            {
+                PlanMisses.Unkept(http, page, entry.Page);
+            }
+
+            return entry;
         }
 
         PlanMisses.Record(http, page, "page", PlanMisses.Reloaded);
@@ -324,16 +345,20 @@ public sealed class PageHandler
         return answered;
     }
 
-    public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
+    public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
+        (await CompiledEntryAsync(page, models, theme, cancellationToken)).Entry;
+
+    /// <summary>The page's entry, and whether this compile is the one that found it cannot keep a plan.</summary>
+    private async ValueTask<(CachedPage Entry, bool Unkept)> CompiledEntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
         if (_cache.TryGet(page.Route, theme, out var cached))
         {
-            return cached;
+            return (cached, false);
         }
 
         if (_cache.Unplanned(page.Route, theme, out var failure))
         {
-            return _cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources);
+            return (_cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources), false);
         }
 
         var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);
@@ -341,16 +366,16 @@ public sealed class PageHandler
         if (compiled.Reusable)
         {
             _cache.Store(page.Route, theme, entry);
-        }
-        else
-        {
-            _cache.Unplan(page.Route, theme, compiled.Failure);
+            return (entry, false);
         }
 
-        return entry;
+        return (entry, _cache.Unplan(page.Route, theme, compiled.Failure));
     }
 
     public const string PlanHeader = "X-Aioros-Plan";
+
+    /// <summary>Marks the script's fetch of a page ahead of a click on its link, answered <c>204</c> when the page has no plan.</summary>
+    public const string PrefetchHeader = "X-Aioros-Prefetch";
 
     public const string LayoutHeader = "X-Aioros-Layout";
 

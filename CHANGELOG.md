@@ -6,6 +6,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- The precompilation follows each page it skipped, because its model redirected or was not found at build time, with `warning AIOROS045` led by the page's XAML file: its first request compiles it, and the engine renders every request of it if its plan cannot be kept. `<AiorosPlanFallback>error</AiorosPlanFallback>` in the project makes it an error that stops the build (PRODUCTION-43, #219).
+- At run time, the first compile that cannot keep a page's plan logs a warning (`PlanUnkept`, category `Aioros.Pages.PlanMisses`) with the place in the XAML, the route and the reason, once per page (SSR-513, #219).
+- A plan rejected because it does not reproduce Avalonia's render names the element where they part, so `AIOROS010` and the log lead with its line and column (ENGINE-524, #219).
+
 - A design build lists the mock of every view contract, bound by a page or not, in `AiorosApp.Contracts`, and a design request's `mock:<scenario>` source reads a page's contract from the text it shows now (`IDesignFeed.ShownText`, a tool's draft included), so a drafted page bound to a contract its file does not yet bind renders on that contract's mock without a rebuild (CONTRACT-20, CONTRACT-21).
 - The engine's capture (`/_aioros/capture`) takes the design source a page request takes: `X-Aioros-Design`'s `source`, or `source` in the query, with the same refusals; it still needs the development token (CONTRACT-23).
 - A desktop app names its window class: `builder.DesktopWindowClass("shop")`, or the setting `Aioros:WindowClass`, sets the window's X11 `WM_CLASS` and Wayland `app_id`, so a tiling window manager's rules (Hyprland, sway, i3) match the app; unset, it is the app's assembly name, as before. `Aioros.Platform` adds `AppBuilder.UseWindowClass(string)` for any Avalonia app (DESKTOP-111, PLATFORM-04).
@@ -13,11 +17,14 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Changed
 
+- `PlanCache.Unplan` returns whether the page was not remembered as unplanned yet (SSR-513).
 - In a folder with several apps and no `--project`, `aioros mcp` no longer starts a hub or serves tools that answer `not-running`: when no hub answers, its only tool is `app_ambiguous`, answering `app-ambiguous` with the candidate projects and how to choose one, and it writes the same to standard error (MCP-61).
 - A `mock:<scenario>` source that a slot it names cannot take, because the slot has no contract mock and no loader that reads data, or its shown text binds a type the running build has no mock for, is refused with `400` and `{ "code": "no-mock", "source", "scenario", "slots", "dataType"? }` (`DesignSources.NoMock`, `DesignOutcome.Slots` and `DataType`), and the native renderer refuses it with `no-mock`, where both silently rendered the real model before (CONTRACT-22, CONTRACT-24).
 
 ### Fixed
 
+- A library panel flagged in the browser (`a:Web.Flag`, Aioros.Cosmo's `c:Collapsible`) inside a list's item template could not be planned when its items held different values and a control's look changed with the flag (the collapsible's chevron): the trace of each item's other value added its look's rule to Avalonia's render, which no element named, and the plan was rejected for lacking it, so every request of the page went to the engine. The trace now keeps the looks without adding their rules (ENGINE-523, #219).
+- Pointing at a link prefetched the page, and a page without a plan was rendered by the engine for every link pointed at, each queued on the engine's one thread ahead of the click that followed. The script now marks its prefetch (`X-Aioros-Prefetch: 1`), a page without a plan answers it `204 No Content` before its loaders run, and the click fetches the page, so it costs one engine render (SSR-511, SSR-512, #219).
 - A soft navigation or a post answer that replaced the whole page while a flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar) was open removed the dialog's `open` attribute without closing it, which hid it but left it in the top layer and the page inert, with no `close` event and a stale `aria-expanded` on its trigger. The morph now keeps a sheet's `open`, so leaving the page closes it and a post answer leaves it open (SSR-509, SSR-510, #215).
 - A server function with a parameter named `access` did not compile (`CS0136`): the in-process caller's access check declared a local of that name. A parameter named `http` or `Contract` hid the client's `HttpClient` or contract, one named after a generated helper (`Memo{function}`, `Cached{function}`) hid the helper, and one named `await` failed in the async in-process caller. The generated code now keeps its own names to a trailing `__`, qualifies its members and escapes contextual keywords with `@` as well as keywords, so any parameter name compiles and round-trips (FUNCTIONS-28).
 

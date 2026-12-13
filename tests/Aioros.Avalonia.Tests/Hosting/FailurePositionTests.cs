@@ -34,14 +34,32 @@ public sealed class FailurePositionTests(EngineFixture fixture)
         Assert.Equal("Pages/keys/Page.axaml(3,4)", new SourcePosition("Pages/keys/Page.axaml", 3, 4).ToString());
     }
 
-    private async Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element)
+    [Fact]
+    [Trait("AC", "ENGINE-524")]
+    public async Task APlanThatDoesNotReproduceAvaloniasRenderNamesTheElementWhereTheyPartAsync()
+    {
+        var (page, expected) = await CompileAsync("ticking", """
+            <StackPanel>
+                <TextBlock Text="Reads" />
+                <TextBlock Text="{Binding Tick}" />
+              </StackPanel>
+            """, "<TextBlock Text=\"{Binding Tick}\"", new Ticking());
+
+        Assert.False(page.Reusable);
+        Assert.StartsWith("the compiled plan does not reproduce the Avalonia render: the body differs at byte ", page.Failure, StringComparison.Ordinal);
+        Assert.Equal(expected, page.FailureAt);
+    }
+
+    private Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element) => CompileAsync(name, body, element, new Greeter());
+
+    private async Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element, object model)
     {
         var source = $"Pages/{name}/Page.axaml";
-        var xaml = ControlHarness.Xaml(body, nameof(Greeter));
+        var xaml = ControlHarness.Xaml(body, model.GetType().Name);
         fixture.Sources.Override(source, xaml);
         var lines = xaml.Split('\n');
         var line = Array.FindIndex(lines, text => text.Contains(element, StringComparison.Ordinal));
-        var page = await fixture.RenderAsync(new PageDefinition($"/{name}", source, _ => null, []), "light", new Greeter());
+        var page = await fixture.RenderAsync(new PageDefinition($"/{name}", source, _ => null, []), "light", model);
         return (page, new SourcePosition(Path.Combine(EngineFixture.ProjectDirectory, source), line + 1, lines[line].IndexOf(element, StringComparison.Ordinal) + 2));
     }
 }

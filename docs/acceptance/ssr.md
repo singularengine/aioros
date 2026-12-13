@@ -2657,3 +2657,31 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page whose kept member's setter throws for a value it was given before (a list that shrank), and a kept set that grew past 1,024 items
 - **When** a post's `_k` restores the value the setter now refuses, and a command fills the set past 1,024 items
 - **Then** the first post is answered `303` back to the page instead of `500`; the second answer writes `_k` without that set, logs a warning naming the member, and the next post from it answers `200`.
+
+## Prefetch
+
+### SSR-511: A prefetch of a page without a plan is not rendered by the engine
+
+- **Given** a page whose plan cannot be kept, so the engine answers its requests, a page never compiled yet, and a page whose plan is cached
+- **When** the script prefetches each, as it does when a link is pointed at (`X-Aioros-Prefetch: 1`), three times, and then navigates to the first
+- **Then**
+  - Each prefetch of the first two is answered `204 No Content` with `Cache-Control: no-store`, before any loader runs, and the engine renders nothing for them; the navigation is answered `200` by one engine render, so pointing at links on the way to a click no longer queues an engine render per link on the engine's one thread ahead of the click.
+  - The prefetch of the planned page is answered in full from its plan, `200`, with no render.
+
+*Precedent: Next.js's `<Link>` prefetches a dynamic route only down to its first loading boundary, never its dynamic render (`prefetch={null}`), and marks the request (`Next-Router-Prefetch: 1`); found in [#219](https://github.com/singularengine/aioros/issues/219), where every route was answered by the engine.*
+
+### SSR-512: The script fetches on click a page whose prefetch was left
+
+- **Given** a page linking to a page without a plan
+- **When** the link is pointed at, then clicked
+- **Then** the pointing sends one fetch marked `X-Aioros-Prefetch: 1`, answered `204`, and the click sends an unmarked navigation fetch whose answer is shown in place (the document is not reloaded and the address is the linked page's), instead of the script taking the empty prefetch for the answer and reloading the document.
+
+*Precedent: SSR-511; Next.js's router falls back to a fetch on navigation when a prefetch holds no page.*
+
+### SSR-513: A page that cannot keep its plan is a warning in the log, once
+
+- **Given** a page not precompiled whose compile cannot keep its plan, with the place in the XAML that kept it known, and a page whose plan is kept
+- **When** each is requested three times
+- **Then** the first request of the first page logs one warning (`PlanUnkept`, category `Aioros.Pages.PlanMisses`) with its place, its route and the reason (`Pages/lab/Page.axaml(12,6): /lab cannot keep a plan, so the engine renders every request of it: …`), and the later requests log no other; the second page logs none.
+
+*Precedent: Next.js names a page that opts out of static rendering and why (`Dynamic server usage` with its cause); the warm-up's own `WarmupPageUnplanned` warning, which a page compiled on its first request never met; found in [#219](https://github.com/singularengine/aioros/issues/219).*

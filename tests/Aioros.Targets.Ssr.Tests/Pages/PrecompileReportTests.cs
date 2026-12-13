@@ -31,6 +31,37 @@ public sealed class PrecompileReportTests
     }
 
     [Fact]
+    [Trait("AC", "PRODUCTION-43")]
+    public async Task APageThePrecompilationCouldNotCompileIsAWarningOrAnErrorWhenTheProjectSaysSoAsync()
+    {
+        WarmupOutcome[] outcomes =
+        [
+            new("/", [], null),
+            new("/account", [], "its model redirects to /login") { Skipped = true, At = new SourcePosition("Pages/account/Page.axaml", 1, 1) },
+            new("/orders/{id}", [], "its model is not found") { Skipped = true, At = new SourcePosition("Pages/orders/[id]/Page.axaml", 1, 1) },
+        ];
+
+        var warned = PrecompileReport.Of(outcomes, []);
+        var stopped = PrecompileReport.Of(outcomes, [], "error");
+        var refused = PrecompileReport.Of(outcomes, [], "fatal");
+        var targets = await File.ReadAllTextAsync(Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros", "build", "Aioros.targets"), TestContext.Current.CancellationToken);
+
+        Assert.False(warned.Failed);
+        Assert.StartsWith("Precompiled 1 of 3 pages, 2 with warning AIOROS045\n", warned.Text, StringComparison.Ordinal);
+        Assert.Contains("  skipped      /account  (its model redirects to /login)\n  Pages/account/Page.axaml(1,1): warning AIOROS045: /account: not precompiled: its model redirects to /login; its first request compiles it, and the engine renders every request of it if its plan cannot be kept\n", warned.Text, StringComparison.Ordinal);
+        Assert.Contains("  Pages/orders/[id]/Page.axaml(1,1): warning AIOROS045: /orders/{id}: not precompiled: its model is not found;", warned.Text, StringComparison.Ordinal);
+        Assert.True(stopped.Failed);
+        Assert.Equal(2, stopped.Errors.Length);
+        Assert.StartsWith("Pages/account/Page.axaml(1,1): error AIOROS045: /account: not precompiled", stopped.Errors[0], StringComparison.Ordinal);
+        Assert.True(refused.Failed);
+        Assert.Contains("error AIOROS045: AiorosPlanFallback is 'fatal', but it takes warning or error", refused.Errors);
+        Assert.Contains("<RuntimeHostConfigurationOption Include=\"Aioros.PlanFallback\" Value=\"$(AiorosPlanFallback)\"", targets, StringComparison.Ordinal);
+    }
+
+    private static string Root(string directory) =>
+        File.Exists(Path.Combine(directory, "Aioros.slnx")) ? directory : Root(Path.GetDirectoryName(directory) ?? throw new DirectoryNotFoundException("Aioros.slnx"));
+
+    [Fact]
     [Trait("AC", "PRODUCTION-35")]
     public void FieldsLeftToTheEngineAreReportedKeptAndPreloaded()
     {

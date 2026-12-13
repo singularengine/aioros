@@ -2,15 +2,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Aioros.Generators.Access;
 using Aioros.Generators.Pages;
 using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Functions;
 
-internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IReadOnlyList<IMethodSymbol> methods, IReadOnlyList<INamedTypeSymbol> implementations, DataShapes shapes, bool inProcess = true)
+internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IReadOnlyList<IMethodSymbol> methods, IReadOnlyList<INamedTypeSymbol> implementations, DataShapes shapes, bool inProcess = true, Compilation? compilation = null)
 {
-    private const string Authorize = "Microsoft.AspNetCore.Authorization.AuthorizeAttribute";
-    private const string AllowAnonymous = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
     private const string Runtime = "global::Aioros.Runtime.Functions.";
     private const string Data = DataCodecs.FunctionClass + ".";
     private const string Cache = "global::Aioros.Runtime.Caching.DataCache";
@@ -239,7 +238,7 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
             initializers.Add("Access = " + rules);
         }
 
-        if (inProcess && Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous))
+        if (inProcess && Declared(method).Any(rule => rule.Anonymous))
         {
             initializers.Add("Anonymous = true");
         }
@@ -281,18 +280,19 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
     /// <summary>The function's access rules as a collection expression of <c>ServerFunctionAccess</c>, or none when it is open.</summary>
     private string? Rules(IMethodSymbol method)
     {
-        var rules = Access(method).ToList();
+        var rules = Access(method);
         return rules.Count == 0 ? null : "[" + string.Join(", ", rules.Select(rule =>
-            "new " + Runtime + "ServerFunctionAccess(" + Optional(Named(rule, "Policy", constructor: true)) + ", " + Optional(Named(rule, "Roles", constructor: false)) + ")")) + "]";
+            "new " + Runtime + "ServerFunctionAccess(" + Optional(rule.Policy) + ", " + Optional(rule.Roles) + ")")) + "]";
     }
 
-    private IEnumerable<AttributeData> Access(IMethodSymbol method)
+    private List<AccessRule> Access(IMethodSymbol method)
     {
         var rules = Declared(method).ToList();
-        return rules.Any(rule => rule.AttributeClass?.ToDisplayString() == AllowAnonymous)
-            ? []
-            : rules.Where(rule => rule.AttributeClass?.ToDisplayString() == Authorize);
+        return rules.Exists(rule => rule.Anonymous) ? [] : rules;
     }
+
+    /// <summary>Every access rule of the group's functions, wherever it is declared or inherited from.</summary>
+    public IEnumerable<AccessRule> AccessRules() => methods.SelectMany(Declared);
 
     /// <summary>
     /// Every function with neither <c>[Authorize]</c> nor <c>[AllowAnonymous]</c> on the interface, the method, the
@@ -300,17 +300,17 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
     /// interface's method when no implementation is known.
     /// </summary>
     public IEnumerable<(string Name, string Route, Location? Location)> Unguarded() =>
-        methods.Where(method => !Declared(method).Any(rule => rule.AttributeClass?.ToDisplayString() is Authorize or AllowAnonymous))
+        methods.Where(method => !Declared(method).Any())
             .Select(method => implementations.Select(implementation => (Implementation: implementation, Member: implementation.FindImplementationForInterfaceMember(method)))
                 .FirstOrDefault(found => found.Member is not null) is { Member: { } member } implemented
                 ? (implemented.Implementation.ToDisplayString() + "." + method.Name, RouteName(method), member.Locations.FirstOrDefault(location => location.IsInSource) ?? implemented.Implementation.Locations.FirstOrDefault(location => location.IsInSource) ?? method.Locations.FirstOrDefault(location => location.IsInSource))
                 : (type.ToDisplayString() + "." + method.Name, RouteName(method), method.Locations.FirstOrDefault(location => location.IsInSource)));
 
     /// <summary>
-    /// Every <c>[Authorize]</c> an <c>[AllowAnonymous]</c> from farther away cancels, once per attribute, with the function
-    /// it opens and where the <c>[AllowAnonymous]</c> is: the implementing method is nearest, then its class, the
-    /// interface's method and the interface, as ASP.NET Core's ASP0026 reports an action's <c>[Authorize]</c> under a
-    /// controller's <c>[AllowAnonymous]</c>.
+    /// Every <c>[Authorize]</c> an <c>[AllowAnonymous]</c> beside it or from farther away cancels, once per attribute, with
+    /// the function it opens and where the <c>[AllowAnonymous]</c> is: the implementing method is nearest, then its class,
+    /// the interface's method and the interface, a base class or an overridden method farther than the one inheriting
+    /// from it, as ASP.NET Core's ASP0026 reports an action's <c>[Authorize]</c> under a controller's <c>[AllowAnonymous]</c>.
     /// </summary>
     public IEnumerable<(AttributeData Authorize, string Owner, string Name, string Route, string Anonymous)> Overridden()
     {
@@ -318,54 +318,48 @@ internal sealed class FunctionEmitter(INamedTypeSymbol type, string group, IRead
         foreach (var method in methods)
         {
             var levels = Levels(method).ToList();
-            foreach (var (level, owner, rule) in levels.Where(entry => entry.Rule.AttributeClass?.ToDisplayString() == Authorize))
+            foreach (var (level, owner, rule) in levels.Where(entry => !entry.Rule.Anonymous))
             {
-                if (levels.FirstOrDefault(entry => entry.Level > level && entry.Rule.AttributeClass?.ToDisplayString() == AllowAnonymous) is { Owner: { } farther } && seen.Add(rule))
+                if (levels.FirstOrDefault(entry => entry.Rule.Anonymous && (entry.Level > level || (entry.Level == level && entry.Rule.Depth >= rule.Depth))) is { Owner: { } other } && seen.Add(rule.Data))
                 {
-                    yield return (rule, owner, type.ToDisplayString() + "." + method.Name, RouteName(method), farther);
+                    yield return (rule.Data, owner, type.ToDisplayString() + "." + method.Name, RouteName(method), other == owner ? "beside it on '" + other + "'" : "on '" + other + "', which is farther away");
                 }
             }
         }
     }
 
-    private IEnumerable<(int Level, string Owner, AttributeData Rule)> Levels(IMethodSymbol method)
+    private IEnumerable<(int Level, string Owner, AccessRule Rule)> Levels(IMethodSymbol method)
     {
         foreach (var implementation in implementations)
         {
             if (implementation.FindImplementationForInterfaceMember(method) is IMethodSymbol member)
             {
-                foreach (var rule in member.GetAttributes())
+                foreach (var rule in AccessAttributes.Of(member, compilation))
                 {
-                    yield return (0, implementation.ToDisplayString() + "." + member.Name, rule);
+                    yield return (0, Owner(rule.Owner), rule);
                 }
             }
 
-            foreach (var rule in implementation.GetAttributes())
+            foreach (var rule in AccessAttributes.Of(implementation, compilation))
             {
-                yield return (1, implementation.ToDisplayString(), rule);
+                yield return (1, Owner(rule.Owner), rule);
             }
         }
 
-        foreach (var rule in method.GetAttributes())
+        foreach (var rule in AccessAttributes.Of(method, compilation))
         {
-            yield return (2, type.ToDisplayString() + "." + method.Name, rule);
+            yield return (2, Owner(rule.Owner), rule);
         }
 
-        foreach (var rule in type.GetAttributes())
+        foreach (var rule in AccessAttributes.Of(type, compilation))
         {
-            yield return (3, type.ToDisplayString(), rule);
+            yield return (3, Owner(rule.Owner), rule);
         }
     }
 
-    private IEnumerable<AttributeData> Declared(IMethodSymbol method) =>
-        type.GetAttributes().Concat(method.GetAttributes()).Concat(implementations.SelectMany(implementation =>
-            implementation.FindImplementationForInterfaceMember(method) is IMethodSymbol member
-                ? implementation.GetAttributes().Concat(member.GetAttributes())
-                : implementation.GetAttributes()));
+    private static string Owner(ISymbol owner) => owner is IMethodSymbol method ? method.ContainingType.ToDisplayString() + "." + method.Name : owner.ToDisplayString();
 
-    private static string? Named(AttributeData attribute, string name, bool constructor) =>
-        (constructor ? attribute.ConstructorArguments.FirstOrDefault().Value as string : null)
-        ?? attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
+    private IEnumerable<AccessRule> Declared(IMethodSymbol method) => Levels(method).OrderByDescending(level => level.Level).Select(level => level.Rule);
 
     private static string Optional(string? text) => text is null ? "null" : "@\"" + text.Replace("\"", "\"\"") + "\"";
 

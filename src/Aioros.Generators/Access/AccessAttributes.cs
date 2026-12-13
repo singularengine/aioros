@@ -1,0 +1,286 @@
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Aioros.Generators.Access;
+
+/// <summary>
+/// An access rule read from an attribute: <c>[AllowAnonymous]</c> (any attribute implementing <c>IAllowAnonymous</c>),
+/// or <c>[Authorize]</c> (<c>AuthorizeAttribute</c>, a class deriving from it, or any attribute implementing
+/// <c>IAuthorizeData</c>) with the policy and roles it sets, or the reason they cannot be read.
+/// </summary>
+internal sealed class AccessRule(bool anonymous, AttributeData data, ISymbol owner, int depth, string? policy, string? roles, string? problem)
+{
+    public bool Anonymous { get; } = anonymous;
+
+    public AttributeData Data { get; } = data;
+
+    public ISymbol Owner { get; } = owner;
+
+    public int Depth { get; } = depth;
+
+    public string? Policy { get; } = policy;
+
+    public string? Roles { get; } = roles;
+
+    public string? Problem { get; } = problem;
+
+    public Location? Location =>
+        Data.ApplicationSyntaxReference is { } syntax ? Location.Create(syntax.SyntaxTree, syntax.Span) : Owner.Locations.FirstOrDefault(place => place.IsInSource);
+}
+
+/// <summary>
+/// Reads access rules the way ASP.NET Core does: its endpoint metadata takes every attribute of the action, the page model
+/// or the controller, inherited ones included, and authorization reads those implementing <c>IAuthorizeData</c> and
+/// <c>IAllowAnonymous</c> (<c>AuthorizationApplicationModelProvider</c>, <c>AuthorizationPageApplicationModelProvider</c>).
+/// A base class's or an overridden method's attribute counts when its <c>AttributeUsage</c> is <c>Inherited</c>. The policy
+/// and roles of an attribute deriving from <c>AuthorizeAttribute</c> are read from its constructors when they assign
+/// constants or the arguments they are given; anything else is a rule with a problem, never no rule.
+/// </summary>
+internal static class AccessAttributes
+{
+    private const string Namespace = "Microsoft.AspNetCore.Authorization.";
+    private const string Authorize = Namespace + "AuthorizeAttribute";
+    private const string AllowAnonymous = Namespace + "AllowAnonymousAttribute";
+    private const string AuthorizeData = Namespace + "IAuthorizeData";
+    private const string AnonymousData = Namespace + "IAllowAnonymous";
+
+    /// <summary>The rules on a type and its base types, or on a method and the methods it overrides, nearest first.</summary>
+    public static IEnumerable<AccessRule> Of(ISymbol? symbol, Compilation? compilation)
+    {
+        var depth = 0;
+        for (var current = symbol; current is not null; current = Inherited(current), depth++)
+        {
+            foreach (var data in current.GetAttributes())
+            {
+                if ((depth == 0 || IsInherited(data.AttributeClass)) && Read(data, current, depth, compilation) is { } rule)
+                {
+                    yield return rule;
+                }
+            }
+        }
+    }
+
+    /// <summary>Reports <c>AIOROS058</c> once at each rule of these symbols whose policy and roles cannot be read.</summary>
+    public static void Report(GeneratorOutput output, Compilation? compilation, IEnumerable<ISymbol?> symbols) =>
+        Report(output, symbols.SelectMany(symbol => Of(symbol, compilation)));
+
+    /// <summary>Reports <c>AIOROS058</c> once at each of these rules whose policy and roles cannot be read.</summary>
+    public static void Report(GeneratorOutput output, IEnumerable<AccessRule> rules)
+    {
+        var reported = new HashSet<AttributeData>();
+        foreach (var rule in rules.Where(rule => rule.Problem is not null && reported.Add(rule.Data)))
+        {
+            var name = rule.Data.AttributeClass!.Name;
+            output.ReportDiagnostic(Diagnostic.Create(Pages.Diagnostics.UnreadableAccessRule, rule.Location, name.EndsWith("Attribute", System.StringComparison.Ordinal) ? name.Substring(0, name.Length - 9) : name, rule.Owner.ToDisplayString(), rule.Problem));
+        }
+    }
+
+    /// <summary>Whether the symbol, its base types or the methods it overrides carry any access rule.</summary>
+    public static bool Any(ISymbol? symbol, Compilation? compilation) => Of(symbol, compilation).Any();
+
+    private static ISymbol? Inherited(ISymbol symbol) => symbol switch
+    {
+        INamedTypeSymbol { TypeKind: TypeKind.Class } type => type.BaseType is { SpecialType: not SpecialType.System_Object } baseType ? baseType : null,
+        IMethodSymbol method => method.OverriddenMethod,
+        _ => null,
+    };
+
+    private static bool IsInherited(INamedTypeSymbol? attribute)
+    {
+        for (var type = attribute; type is not null; type = type.BaseType)
+        {
+            if (type.GetAttributes().FirstOrDefault(data => data.AttributeClass?.ToDisplayString() == "System.AttributeUsageAttribute") is { } usage)
+            {
+                return usage.NamedArguments.FirstOrDefault(argument => argument.Key == "Inherited").Value.Value as bool? ?? true;
+            }
+        }
+
+        return true;
+    }
+
+    private static AccessRule? Read(AttributeData data, ISymbol owner, int depth, Compilation? compilation)
+    {
+        if (data.AttributeClass is not { } attribute)
+        {
+            return null;
+        }
+
+        if (Is(attribute, AllowAnonymous, AnonymousData))
+        {
+            return new AccessRule(true, data, owner, depth, null, null, null);
+        }
+
+        if (!Is(attribute, Authorize, AuthorizeData))
+        {
+            return null;
+        }
+
+        var state = new Rule();
+        if (attribute.ToDisplayString() == Authorize)
+        {
+            state.Policy = data.ConstructorArguments.FirstOrDefault().Value as string;
+        }
+        else if (!Chain(attribute).Any(type => type.ToDisplayString() == Authorize))
+        {
+            state.Problem = $"'{attribute.ToDisplayString()}' implements IAuthorizeData itself, so its policy and roles come from code the build does not run";
+        }
+        else if (Chain(attribute).TakeWhile(type => type.ToDisplayString() != Authorize).FirstOrDefault(type => type.GetMembers().Any(member => member.Name is "Policy" or "Roles")) is { } hiding)
+        {
+            state.Problem = $"'{hiding.ToDisplayString()}' declares its own Policy or Roles";
+        }
+        else if (data.AttributeConstructor is { } constructor)
+        {
+            Construct(constructor, [.. data.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value)], compilation, state);
+        }
+
+        foreach (var argument in data.NamedArguments)
+        {
+            if (argument.Key == "Policy")
+            {
+                state.Policy = argument.Value.Value as string;
+            }
+            else if (argument.Key == "Roles")
+            {
+                state.Roles = argument.Value.Value as string;
+            }
+        }
+
+        return new AccessRule(false, data, owner, depth, state.Policy, state.Roles, state.Problem);
+    }
+
+    private static bool Is(INamedTypeSymbol attribute, string name, string data) =>
+        Chain(attribute).Any(type => type.ToDisplayString() == name) || attribute.AllInterfaces.Any(contract => contract.ToDisplayString() == data);
+
+    private static IEnumerable<INamedTypeSymbol> Chain(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            yield return current;
+        }
+    }
+
+    /// <summary>Runs an attribute's constructor as far as it assigns constants, or its own arguments, to Policy and Roles.</summary>
+    private static void Construct(IMethodSymbol constructor, object?[] arguments, Compilation? compilation, Rule state)
+    {
+        if (constructor.ContainingType.ToDisplayString() == Authorize)
+        {
+            state.Policy = arguments.Length == 1 ? arguments[0] as string : null;
+            return;
+        }
+
+        if (compilation is null || constructor.ContainingType.DeclaringSyntaxReferences.IsEmpty)
+        {
+            state.Problem = $"'{constructor.ContainingType.ToDisplayString()}' is compiled into another assembly, so the build cannot see what its constructor sets";
+            return;
+        }
+
+        var syntax = constructor.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
+        var model = syntax is null ? null : compilation.GetSemanticModel(syntax.SyntaxTree);
+        var (target, given) = syntax switch
+        {
+            ConstructorDeclarationSyntax { Initializer: { } initializer } => (model!.GetSymbolInfo(initializer).Symbol as IMethodSymbol, initializer.ArgumentList.Arguments),
+            TypeDeclarationSyntax type when type.BaseList?.Types.OfType<PrimaryConstructorBaseTypeSyntax>().FirstOrDefault() is { } primary => (model!.GetSymbolInfo(primary).Symbol as IMethodSymbol, primary.ArgumentList.Arguments),
+            _ => (Parameterless(constructor.ContainingType.BaseType), default(SeparatedSyntaxList<ArgumentSyntax>)),
+        };
+        if (target is null || given.Any(argument => argument.NameColon is not null) || given.Count > target.Parameters.Length)
+        {
+            state.Problem = $"the build cannot follow the constructor of '{constructor.ContainingType.ToDisplayString()}'";
+            return;
+        }
+
+        if (Passed(target, given, model, constructor, arguments) is not { } passed)
+        {
+            state.Problem = $"the constructor of '{constructor.ContainingType.ToDisplayString()}' passes on a value the build cannot read";
+            return;
+        }
+
+        Construct(target, passed, compilation, state);
+        if (state.Problem is null && syntax is ConstructorDeclarationSyntax body)
+        {
+            Assign(body, model!, constructor, arguments, state);
+        }
+    }
+
+    private static object?[]? Passed(IMethodSymbol target, SeparatedSyntaxList<ArgumentSyntax> given, SemanticModel? model, IMethodSymbol constructor, object?[] arguments)
+    {
+        var passed = new object?[target.Parameters.Length];
+        for (var index = 0; index < passed.Length; index++)
+        {
+            if (index >= given.Count)
+            {
+                if (!target.Parameters[index].HasExplicitDefaultValue)
+                {
+                    return null;
+                }
+
+                passed[index] = target.Parameters[index].ExplicitDefaultValue;
+            }
+            else if (!Value(given[index].Expression, model!, constructor, arguments, out passed[index]))
+            {
+                return null;
+            }
+        }
+
+        return passed;
+    }
+
+    private static void Assign(ConstructorDeclarationSyntax body, SemanticModel model, IMethodSymbol constructor, object?[] arguments, Rule state)
+    {
+        IReadOnlyList<ExpressionSyntax?> expressions = body.ExpressionBody is { } arrow
+            ? [arrow.Expression]
+            : body.Body?.Statements.Select(statement => (statement as ExpressionStatementSyntax)?.Expression).ToList() ?? [];
+        foreach (var expression in expressions)
+        {
+            if (expression is not AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } assignment
+                || model.GetSymbolInfo(assignment.Left).Symbol is not IPropertySymbol { Name: "Policy" or "Roles" or "AuthenticationSchemes" } property
+                || property.ContainingType.ToDisplayString() != Authorize
+                || !Value(assignment.Right, model, constructor, arguments, out var value))
+            {
+                state.Problem = $"the constructor of '{constructor.ContainingType.ToDisplayString()}' does more than assign constants to Policy and Roles";
+                return;
+            }
+
+            if (property.Name == "Policy")
+            {
+                state.Policy = value as string;
+            }
+            else if (property.Name == "Roles")
+            {
+                state.Roles = value as string;
+            }
+        }
+    }
+
+    private static bool Value(ExpressionSyntax expression, SemanticModel model, IMethodSymbol constructor, object?[] arguments, out object? value)
+    {
+        if (model.GetConstantValue(expression) is { HasValue: true } constant)
+        {
+            value = constant.Value;
+            return true;
+        }
+
+        if (model.GetSymbolInfo(expression).Symbol is IParameterSymbol parameter && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, constructor) && parameter.Ordinal < arguments.Length)
+        {
+            value = arguments[parameter.Ordinal];
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static IMethodSymbol? Parameterless(INamedTypeSymbol? type) =>
+        type?.InstanceConstructors.FirstOrDefault(constructor => constructor.Parameters.All(parameter => parameter.HasExplicitDefaultValue));
+
+    private sealed class Rule
+    {
+        public string? Policy { get; set; }
+
+        public string? Roles { get; set; }
+
+        public string? Problem { get; set; }
+    }
+}

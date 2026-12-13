@@ -59,6 +59,10 @@ public sealed class ServerFunctionGeneratorTests
         }
         """;
 
+    internal static readonly string Inheritable = Hosting
+        .Replace("public sealed class AuthorizeAttribute : System.Attribute", "public class AuthorizeAttribute : System.Attribute, IAuthorizeData", StringComparison.Ordinal)
+        .Replace("public sealed class AllowAnonymousAttribute : System.Attribute { }", "public class AllowAnonymousAttribute : System.Attribute, IAllowAnonymous { }\n    public interface IAuthorizeData { string? Policy { get; set; } string? Roles { get; set; } }\n    public interface IAllowAnonymous { }", StringComparison.Ordinal);
+
     private const string Orders = """
         using System.Collections.Generic;
         using System.Threading;
@@ -312,7 +316,7 @@ public sealed class ServerFunctionGeneratorTests
 
     [Fact]
     [Trait("AC", "FUNCTIONS-32")]
-    public void AnAuthorizeOverriddenFromFartherAwayIsReported()
+    public void AnAuthorizeOverriddenBesideItOrFromFartherAwayIsReported()
     {
         const string store = """
             using System.Threading.Tasks;
@@ -334,6 +338,8 @@ public sealed class ServerFunctionGeneratorTests
         var byClass = Build(Shape(("public sealed class Store", "[AllowAnonymous] public sealed class Store"), ("public Task BuyAsync(int id) =>", "[Authorize] public Task BuyAsync(int id) =>")));
         var byInterface = Build(Shape(("public interface IStore", "[AllowAnonymous] public interface IStore"), ("public sealed class Store", "[Authorize(Roles = \"staff\")] public sealed class Store")));
         var byInterfaceMethod = Build(Shape(("[ServerFunction(\"pay\")] Task BuyAsync", "[AllowAnonymous] [ServerFunction(\"pay\")] Task BuyAsync"), ("public Task BuyAsync(int id) =>", "[Authorize] public Task BuyAsync(int id) =>"), ("public Task BrowseAsync() =>", "[AllowAnonymous] public Task BrowseAsync() =>")));
+        var beside = Build(Shape(("public Task BuyAsync(int id) =>", "[Authorize] [AllowAnonymous] public Task BuyAsync(int id) =>"), ("public Task BrowseAsync() =>", "[AllowAnonymous] public Task BrowseAsync() =>")));
+        var fromBase = Build(Shape(("public sealed class Store : IStore", "[AllowAnonymous] public abstract class OpenBase { }\n[Authorize] public sealed class Store : OpenBase, IStore")));
         var nearer = Build(Shape(("public sealed class Store", "[Authorize] public sealed class Store"), ("public Task BuyAsync(int id) =>", "[AllowAnonymous] public Task BuyAsync(int id) =>")));
         static string Text(Microsoft.CodeAnalysis.Diagnostic diagnostic) => diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan);
 
@@ -350,7 +356,61 @@ public sealed class ServerFunctionGeneratorTests
         Assert.StartsWith("[Authorize] on 'Shop.Store' is overridden by [AllowAnonymous] on 'Shop.IStore', which is farther away", fromInterface.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         var fromInterfaceMethod = Assert.Single(byInterfaceMethod.Diagnostics);
         Assert.StartsWith("[Authorize] on 'Shop.Store.BuyAsync' is overridden by [AllowAnonymous] on 'Shop.IStore.BuyAsync', which is farther away, so anyone can call 'Shop.IStore.BuyAsync' (/_sf/store/pay)", fromInterfaceMethod.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var both = Assert.Single(beside.Diagnostics);
+        Assert.StartsWith("[Authorize] on 'Shop.Store.BuyAsync' is overridden by [AllowAnonymous] beside it on 'Shop.Store.BuyAsync', so anyone can call 'Shop.IStore.BuyAsync' (/_sf/store/pay)", both.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.True(Group(beside.Load(), "Shop.StoreFunctions").Routes.Single(route => route.Name == "pay").Anonymous);
+        var inherited = Assert.Single(fromBase.Diagnostics);
+        Assert.StartsWith("[Authorize] on 'Shop.Store' is overridden by [AllowAnonymous] on 'Shop.OpenBase', which is farther away", inherited.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Empty(nearer.Diagnostics);
+    }
+
+    [Fact]
+    [Trait("AC", "FUNCTIONS-33")]
+    public void AFunctionsInheritedAndDerivedAccessRulesAreRead()
+    {
+        var result = new GeneratorHarness().Source(Inheritable).Source("""
+            using System;
+            using System.Threading.Tasks;
+            using Microsoft.AspNetCore.Authorization;
+            namespace Shop;
+            public sealed class AuditorsAttribute : AuthorizeAttribute { public AuditorsAttribute(string role) : base("audit") { Roles = role; } }
+            public sealed class OpenToAllAttribute : AllowAnonymousAttribute { }
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)] public sealed class HereOnlyAttribute : AuthorizeAttribute { }
+            public interface IStore { Task ListAsync(); Task CountAsync(); [Auditors("lead")] Task AuditAsync(); Task BrowseAsync(); }
+            public interface IDesk { Task OpenAsync(); }
+            [Authorize(Roles = "admin")]
+            public abstract class Admins
+            {
+                [Authorize(Roles = "counter")] public virtual Task CountAsync() => Task.CompletedTask;
+            }
+            public sealed class Store : Admins, IStore
+            {
+                public Task ListAsync() => Task.CompletedTask;
+                public override Task CountAsync() => Task.CompletedTask;
+                public Task AuditAsync() => Task.CompletedTask;
+                [OpenToAll] public Task BrowseAsync() => Task.CompletedTask;
+            }
+            [HereOnly] public abstract class Local { }
+            public sealed class Desk : Local, IDesk { public Task OpenAsync() => Task.CompletedTask; }
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder)
+                {
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder);
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IDesk, Desk>(builder);
+                }
+            }
+            """).Run();
+        var routes = Group(result.Load(), "Shop.StoreFunctions").Routes.ToDictionary(route => route.Name);
+
+        Assert.Equal([new ServerFunctionAccess(null, "admin")], routes["list"].Access);
+        Assert.Equal([new ServerFunctionAccess(null, "admin"), new ServerFunctionAccess(null, "counter")], routes["count"].Access);
+        Assert.Equal([new ServerFunctionAccess("audit", "lead"), new ServerFunctionAccess(null, "admin")], routes["audit"].Access);
+        Assert.True(routes["browse"].Anonymous);
+        Assert.Empty(routes["browse"].Access);
+        var open = Assert.Single(result.Diagnostics);
+        Assert.Equal("AIOROS046", open.Id);
+        Assert.StartsWith("'Shop.Desk.OpenAsync' is a public HTTP endpoint (/_sf/desk/open)", open.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Fact]

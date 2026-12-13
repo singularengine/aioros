@@ -8,13 +8,13 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-32 criteria. Each has an identifier and exactly one test.
+33 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
 ### CLIENT-01: A client installer carries no server code
 
-- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/` whose method has `[Authorize]` with a role and a policy named by a constant declared there, a page loader with `[Authorize]` and a role, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
+- **Given** an app that takes Aioros from its NuGet package, with a page loader in `Pages/Page.Loader.cs`, a server function implemented in `Server/` whose method has `[Authorize]` with a role and a policy named by a constant declared there, a page loader inheriting `[Authorize]` with a role from its base class in `Server/`, a page loader with an attribute of `Server/` deriving from `AuthorizeAttribute` that sets another role, its registration in `Program.Server.cs` (`AiorosApplication.Server(builder)`), a `ProjectReference` to a backend library on `Microsoft.Data.Sqlite` and a `PackageReference`, both marked `Aioros="Server"`
 - **When** it is published as a client installer
 - **Then**
   - The app's assembly defines no type declared in a server file and holds no string written only in one, not even a role, a policy or a constant's value from an `[Authorize]` there, no published file holds one either, and it references neither the backend nor the server package.
@@ -174,6 +174,8 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Given** the app of CLIENT-27 with a build step that embeds `Server/Strings.resx` and `Server/Strings.es.resx` again after the client build left them out
 - **When** it is published as a client installer
 - **Then** the publish fails with `AIOROS051` naming the resource `ClientSplit.Server.Strings.resources` and its server file in `ClientSplit.dll`, and `ClientSplit.Server.Strings.es.resources` in the satellite `es/ClientSplit.resources.dll`; a resource whose name starts with the root namespace and `.Server.` fails likewise when its item is unknown.
+- **When** the app has a client resource `Server.resx` at the project's root, embedded as `ClientSplit.Server.resources`
+- **Then** the client installer keeps it and the leak check passes: the name rule covers only resources whose item is unknown, and this one's item is outside `Server/`.
 
 ### CLIENT-30: The server-file conventions ignore case
 
@@ -182,6 +184,14 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Then** the app's assembly holds none of the three markers and keeps the client loader `ClientSplit.Pages.MachineLoader` with its strings; published with its server in process, it holds all three.
 - **When** a build step adds `server/Lower.cs` back to the client compilation
 - **Then** the publish fails with `AIOROS051` naming `ClientSplit.Lower.LowerProbe` and its server file `server/Lower.cs`: the build, the analyzer and the leak check classify files the same way, since a file system that ignores case (Windows, macOS) shows nothing wrong with `server/`.
+
+### CLIENT-33: Server content that leaves the Server folder under another name fails
+
+- **Given** the app of CLIENT-27 with `Config/linked.json`, a symbolic link to `Server/linked-source.json`; `Data`, a symbolic link to the folder `Server/datadir` holding `rows.json`; and a build step that copies `Server/copy-source.json` into the publish folder as `copied.json` without telling the publish
+- **When** it is published as a client installer
+- **Then** the publish fails with `AIOROS051` naming `Config/linked.json`, `Data/rows.json` and `copied.json`, each with the server file whose content it holds: the leak check compares the content of every published file with every file under `Server/` (links followed), so a file fails however it got there; a file under `Server/` smaller than 16 bytes, which holds nothing worth keeping from the client and would match every blank or trivial file, is left to the path checks.
+
+*Precedent: Git and content-addressed stores identify a file by the hash of its content, not by its name.*
 
 ## Contracts
 
@@ -250,8 +260,8 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 
 - **Given** a page with `a:Page.Platforms="Desktop"` whose loader is in `Pages/Page.Loader.cs`, without `[Authorize]` or `[AllowAnonymous]` on it, its page's model or its layouts' loaders and models
 - **When** the project is built
-- **Then** it is a warning, `AIOROS057`, at the loader: `'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data`: the web shows a stand-in, but `/_data` serves the installed client, and anyone else, as it serves every loader.
-- **When** the loader has `[Authorize]` or `[AllowAnonymous]`, a layout's loader has `[Authorize]`, the page is also rendered on the web (no `a:Page.Platforms`, or `"Web, Desktop"`), or the client build leaves the loader out as a server source
+- **Then** it is a warning, `AIOROS057`, at the loader: `'App.Pages.ServerLoader' loads the data of 'Pages/Page.axaml', a page the web never renders, yet it answers /_data to anyone who asks, signed in or not, because neither it, its page nor its layouts have an access rule; add [Authorize] to the loader, or [AllowAnonymous] if anyone may read its data (a folder convention in MapAioros protects it too, but the build cannot see one, so state the rule on the loader)`: the web shows a stand-in, but `/_data` serves the installed client, and anyone else, as it serves every loader. A folder convention (`AuthorizeFolder`) is composed at run time, where the build cannot read it, so the message says so instead of passing over it.
+- **When** the loader has `[Authorize]` or `[AllowAnonymous]`, or inherits one from its base class, a layout's loader has `[Authorize]`, the page is also rendered on the web (no `a:Page.Platforms`, or `"Web, Desktop"`), or the client build leaves the loader out as a server source
 - **Then** nothing is reported.
 
 *Precedent: `AIOROS046` for a server function without an access rule; Next.js and TanStack Start document every server entry point as public.*

@@ -14,7 +14,8 @@ namespace Aioros.BuildTasks.ClientLeaks;
 /// What of the server reached a published client: a library only the server references bring, listed in its
 /// <c>*.deps.json</c> or published as an assembly; a type compiled from a server file into the app's assembly, read
 /// from its portable PDB's sequence points with System.Reflection.Metadata, or a server file among those it compiled; a
-/// file of the <c>Server/</c> folder in the publish folder; and a resource built from one in any published assembly.
+/// file of the <c>Server/</c> folder in the publish folder, or a file holding the content of one under any name; and a
+/// resource built from one in any published assembly.
 /// </summary>
 internal static class PublishedClient
 {
@@ -133,16 +134,21 @@ internal static class PublishedClient
 
     private static IEnumerable<string> ServerContent(string publish, string project, ServerItems items)
     {
-        var published = Directory.GetFiles(publish, "*", SearchOption.AllDirectories).Select(file => Relative(file, publish)).Where(ServerFiles.InFolder).OrderBy(file => file, StringComparer.Ordinal).ToList();
+        var files = Directory.GetFiles(publish, "*", SearchOption.AllDirectories).Select(file => (Path: file, Relative: Relative(file, publish))).OrderBy(file => file.Relative, StringComparer.Ordinal).ToList();
+        var published = files.Select(file => file.Relative).Where(ServerFiles.InFolder).ToList();
         var shown = new HashSet<string>(published, StringComparer.OrdinalIgnoreCase);
+        var renamed = items.Published.Select(item => (Source: Relative(item.Source, project), item.Target)).Where(item => ServerFiles.InFolder(item.Source) && !shown.Contains(item.Target)).OrderBy(item => item.Target, StringComparer.Ordinal).ToList();
+        shown.UnionWith(renamed.Select(item => item.Target));
         return published.Select(file => $"The server file {file} is in the client installer; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/.")
-            .Concat(items.Published.Select(item => (Source: Relative(item.Source, project), item.Target)).Where(item => ServerFiles.InFolder(item.Source) && !shown.Contains(item.Target)).OrderBy(item => item.Target, StringComparer.Ordinal)
-                .Select(item => $"'{item.Target}' in the client installer is the server file {item.Source}; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/."));
+            .Concat(renamed.Select(item => $"'{item.Target}' in the client installer is the server file {item.Source}; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/."))
+            .Concat(ServerContents.Copies(project, files.Where(file => !shown.Contains(file.Relative)).ToList())
+                .Select(copy => $"'{copy.Target}' in the client installer has the content of the server file {copy.Source}; a client build leaves everything under the Server/ folder out, so remove what copies or links it into the publish, or move what the client needs out of Server/."));
     }
 
     private static IEnumerable<string> ServerResources(string publish, string project, ServerItems items)
     {
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
+        var known = new HashSet<string>(items.Resources.SelectMany(item => item.Names), StringComparer.OrdinalIgnoreCase);
         foreach (var (source, names) in items.Resources.Select(item => (Source: Relative(item.Source, project), item.Names)).Where(item => ServerFiles.InFolder(item.Source)))
         {
             foreach (var name in names)
@@ -160,7 +166,7 @@ internal static class PublishedClient
                 {
                     yield return $"'{resource}', a resource built from the server file {source}, is in the client installer's {Relative(file, publish)}; a client build leaves everything under the Server/ folder out, so remove what embeds it, or move what the client needs out of Server/.";
                 }
-                else if (prefix is not null && resource.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                else if (prefix is not null && resource.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !known.Contains(resource))
                 {
                     yield return $"'{resource}', a resource of the Server/ folder, is in the client installer's {Relative(file, publish)}; a client build leaves everything under the Server/ folder out, so remove what embeds it, or move what the client needs out of Server/.";
                 }

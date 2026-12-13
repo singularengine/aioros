@@ -8,7 +8,7 @@ namespace Aioros.BuildTasks.ClientLeaks;
 /// <summary>
 /// Fails a client installer's publish with <c>AIOROS051</c> when the server's code reached it: a library only the
 /// references marked <c>Aioros="Server"</c> bring, a type compiled from a server file, a file of the <c>Server/</c>
-/// folder, or a resource built from one.
+/// folder or its content under another name, or a resource built from one.
 /// </summary>
 public sealed class ClientLeakCheck : Microsoft.Build.Utilities.Task
 {

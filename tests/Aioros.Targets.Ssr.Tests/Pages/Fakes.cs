@@ -33,6 +33,9 @@ internal sealed class FakeEngine : IPageEngine
 
     public bool Fields { get; set; }
 
+    /// <summary>Whether the pages it compiles are marked as able to show notices (<see cref="CompiledPage.Notices"/>).</summary>
+    public bool Notices { get; set; }
+
     public bool Uploads { get; set; }
 
     public string? Failure { get; set; }
@@ -103,7 +106,7 @@ internal sealed class FakeEngine : IPageEngine
         Renders.Add((theme, models));
         Cultures.Add(Culture());
         var plan = PlanFor?.Invoke(page) ?? Plan;
-        var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads, FailureAt = Reusable ? null : FailureAt };
+        var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads, Notices = Notices, FailureAt = Reusable ? null : FailureAt };
         return Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled;
     }
 

@@ -506,6 +506,15 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** its button is posted
 - **Then** the outcome reports that the answer shows what the post left, and its HTML writes the card after the page in a `<div popover="manual" class="notice">` placed at the manager's corner (`top:0` and `right:0` for `TopRight`), while a command that shows nothing reports nothing; a notice shown by a step that a later post replays is not written again.
 
+
+### ENGINE-525: A page whose window holds a notification manager is marked
+
+- **Given** a page holding a control that creates a `WindowNotificationManager` for its window when it is attached (a toaster, as Aioros.Cosmo's `c:Toaster`), and the same page without it
+- **When** each page is compiled
+- **Then** the first page's plan is marked as able to show notices (`CompiledPage.Notices`), and the plans file keeps the mark when it is written and read; the second page carries no mark. Only the engine writes a notice's card, from a notification a control shows, even when the command that leads to it touches no Avalonia object (a toaster that shows a card for each item a command adds to a bound collection).
+
+*Precedent: ENGINE-147, which writes the cards a post's notifications add to the adorner layer; issue #243.*
+
 ### ENGINE-148: A posted button raises its click before its command
 
 - **Given** a button that handles its `Click` event in code (as an overlay dialog's OK button closes its dialog from its template)

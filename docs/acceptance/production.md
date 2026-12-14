@@ -234,6 +234,17 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 ## Repeated view engine
 
+
+### PRODUCTION-44: A command that adds a toast shows it on the web
+
+- **Given** an app published and precompiled in Release, served in Production with the off-plan log on, whose page holds a toaster control that shows a notification for each item added to a bound collection and two buttons, one whose command adds a toast to the collection and one whose command sets a text, and a second page with the same text button and no toaster
+- **When** each button is posted
+- **Then**
+  - The toast's answer writes its notice (`<div popover="manual" class="notice">` holding the toast's text) and the text's answers write the new text.
+  - The off-plan log records both posts of the toaster's page as `engine` with the reason `notices`, and the second page's post as `plan`.
+
+*Precedent: PRODUCTION-40, which posts a published app's commands against its off-plan log; issue #243, whose Cosmo toasts neither the compatibility bench (it renders pages and never posts) nor the off-plan crawl (its samples raise notifications only from commands that touch Avalonia) could see.*
+
 ### PRODUCTION-30: Answers are rendered without compiling a plan
 
 - **Given** a page with repeated views

@@ -49,6 +49,9 @@ public static class PlanMisses
     /// <summary>A post whose pressed command the generator did not prove runs off Avalonia's thread.</summary>
     public const string CommandNotProven = "command-not-proven";
 
+    /// <summary>A post pressing a command on a page that can show notices, whose cards only the engine writes (<see cref="CompiledPage.Notices"/>).</summary>
+    public const string Notices = "notices";
+
     /// <summary>A post carrying a file.</summary>
     public const string FilePost = "file-post";
 

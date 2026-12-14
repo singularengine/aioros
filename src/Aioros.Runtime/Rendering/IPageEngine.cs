@@ -71,6 +71,13 @@ public sealed record CompiledPage(RenderPlan Plan, string Css, string Background
     /// <summary>Whether the page holds a file input, so its form posts as <c>multipart/form-data</c>.</summary>
     public bool Uploads { get; init; }
 
+    /// <summary>
+    /// Whether the page's window holds a notification manager, whose cards a control may show from the models a command
+    /// changes without the command touching Avalonia (a toaster watching a bound collection): only the engine writes them,
+    /// so a post pressing a command on such a page runs on the engine.
+    /// </summary>
+    public bool Notices { get; init; }
+
     /// <summary>What the page's author should know about its plan, though it works (<c>AIOROS033</c>).</summary>
     public ImmutableArray<string> Warnings { get; init; } = [];
 }

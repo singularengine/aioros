@@ -174,6 +174,11 @@ public static class PlansFile
             writer.WriteBoolean("uploads", true);
         }
 
+        if (page.Page.Notices)
+        {
+            writer.WriteBoolean("notices", true);
+        }
+
         WriteFields(writer, "engine", page.EngineFields);
         WriteFields(writer, "proven", page.ProvenFields);
 
@@ -203,6 +208,7 @@ public static class PlansFile
         var page = new CompiledPage(plan, reader.Style(Text(element, "css")), Text(element, "background"), Text(element, "foreground"), true)
         {
             Uploads = element.TryGetProperty("uploads", out var uploads) && uploads.ValueKind == JsonValueKind.True,
+            Notices = element.TryGetProperty("notices", out var notices) && notices.ValueKind == JsonValueKind.True,
         };
         return new PlannedPage(Text(element, "route"), Text(element, "theme"), page)
         {

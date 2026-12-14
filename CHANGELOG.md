@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A command that shows a notice through a control watching the models it changes, such as Aioros.Cosmo's toaster, which shows a card for each toast a command adds to a bound collection, lost its notice on the web: the generator proved the command touches no Avalonia object, so the plan ran it and answered without the card only the engine writes. A page whose window holds a notification manager is now marked when its plan is compiled (`CompiledPage.Notices`, kept in the plans file), and a post pressing a command on it runs on the engine, its off-plan reason `notices`. A post that shows nothing is still written from the plan (ENGINE-525, SSR-516, PRODUCTION-44, #243).
 - A link to the address already shown, tapped inside an open flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar), left the sheet open over the page: the click now closes the sheet it is in, which fires `close` once and leaves nothing modal or inert (SSR-514, SSR-515, #215).
 
 ## [0.1.0-preview.17] - 2026-12-14

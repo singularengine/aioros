@@ -132,6 +132,14 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **When** the page is compiled
 - **Then** the plan is reusable and each render writes the control exactly as Avalonia renders it with the class when the value is true and without it otherwise (the end value of a transition, as on a first render): the same HTML and style rules as a page compiled with that value.
 
+### ENGINE-541: A descendant style through an outer item's bound class is planned per item
+
+- **Given** a board whose lanes are the items of an `ItemsControl`, each lane's `Border` with `Classes="lane"`, `Classes.over-limit` and `Classes.done="{Binding IsDone}"`, and whose cards of two types are the items of an `ItemsControl` in the lane's template, one typed data template each, each card a `Border` with `Classes="card"` and `Classes.late` holding a `TextBlock` with `Classes="small due"` and one with `Classes="small done-note"` in a grid; the styles `TextBlock.done-note` (hidden), `Border.lane.done TextBlock.done-note` (shown), `Border.lane.done TextBlock.due` (hidden), `Border.card.late TextBlock.due` and `Border.card:not(.late) TextBlock.due`, as the kanban demo of the aioros.dev gallery
+- **When** the page is compiled for a board whose first lane is not done and whose second is, and rendered for it, for the lanes the other way around, and for lanes that are all done or none
+- **Then** the plan is reusable and writes for each model what Avalonia renders: a card of a lane that is not done shows its due date and no "Completed" note, and a card of a done lane shows the note and no due date, the plan choosing each card's looks by its own lane's class rather than by the lane the card's template was first written in.
+
+*Precedent: ENGINE-24, which writes a control with its bound class and without it, its descendants included; Avalonia's style matching, which reevaluates a descendant selector for every element under the element whose class changed. Issue #197, whose mismatch came from a build mixing a stale, locally packed Aioros.Pictor and an unpublished Aioros.Runtime: the demo's own page plans as the engine renders on preview.14 and on main.*
+
 ### ENGINE-25: Converters run as Avalonia runs them
 
 - **Given** bindings with a converter (Avalonia's `BoolConverters`, `ObjectConverters` and `StringConverters`, or the app's own `IValueConverter` with a `ConverterParameter`, text or an enum value given with `x:Static`) on a text, a visibility, a bound class or a bound background or foreground

@@ -839,12 +839,12 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
                 </Style>
               </StackPanel.Styles>
               <Button Classes="side">
-                <DockPanel><Border Width="32" Height="32" Background="Gray" /><StackPanel Margin="8,0,0,0" VerticalAlignment="Center"><TextBlock Text="Lorentz Operations Center" TextWrapping="Wrap" /><TextBlock Text="Version one" /></StackPanel></DockPanel>
+                <DockPanel><Border Width="32" Height="32" Background="Gray" /><StackPanel Margin="8,0,0,0" VerticalAlignment="Center"><TextBlock Text="Harbor Operations Center" TextWrapping="Wrap" /><TextBlock Text="Version one" /></StackPanel></DockPanel>
                 <Button.Flyout><MenuFlyout><MenuItem Header="Account" /></MenuFlyout></Button.Flyout>
               </Button>
               <TextBlock Text="After header" />
               <Button Classes="side">
-                <DockPanel><Border Width="32" Height="32" Background="Gray" /><StackPanel Margin="8,0,0,0" VerticalAlignment="Center"><TextBlock Text="Lorentz Field Services" TextWrapping="Wrap" /><TextBlock Text="Version two" /></StackPanel></DockPanel>
+                <DockPanel><Border Width="32" Height="32" Background="Gray" /><StackPanel Margin="8,0,0,0" VerticalAlignment="Center"><TextBlock Text="Harbor Field Services" TextWrapping="Wrap" /><TextBlock Text="Version two" /></StackPanel></DockPanel>
               </Button>
               <TextBlock Text="After item" />
               <Button Height="40" Padding="8" HorizontalContentAlignment="Left"><StackPanel><TextBlock Text="First line" /><TextBlock Text="Second line" /></StackPanel></Button>
@@ -854,7 +854,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body);
         var web = await BrowserLayout.TextsAsync(page, 400, 300);
         var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts;
-        string[] texts = ["Lorentz Operations Center", "After header", "Lorentz Field Services", "After item", "First line", "After fluent"];
+        string[] texts = ["Harbor Operations Center", "After header", "Harbor Field Services", "After item", "First line", "After fluent"];
         static double Top(System.Collections.Immutable.ImmutableArray<LaidOutText> laid, string text) => laid.Single(found => found.Text == text).Y;
 
         Assert.Equal([8, 48, 73, 113, 139, 170], texts.Select(text => Math.Round(Top(desktop, text))));

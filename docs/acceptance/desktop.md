@@ -131,6 +131,14 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
   - The navigator goes to `/items/7`.
   - The run under the pointer is found as Avalonia's `SelectableTextBlock` finds a character (`TextLayout.HitTestPoint` inside the padding), each inline holding its text's length (a line break and an inline container one).
 
+### DESKTOP-114: Only a path on the app navigates inside the window
+
+- **Given** a page with elements whose `a:Web.Href` is `/\evil.example`, `//evil.example`, `/items/7\..` and `/about`
+- **When** each is clicked in that order
+- **Then** the navigator goes to `/about` only: a path with a backslash or that starts with `//` is not one of the app's paths, as a browser reads `/\host` and `//host` as another host, the rule a deep link's path (INSTALL-01) and the sign-in route's `ReturnUrl` follow too.
+
+*Precedent: ASP.NET Core's `IsLocalUrl`, which rejects `//` and `/\`; the web target's `PageRedirects.IsLocal` and the installed app's deep links, which reject any backslash or control character.*
+
 ## Desktop loader
 
 ### DESKTOP-17: Loaders feed the view models and kept layouts

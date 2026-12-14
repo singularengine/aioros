@@ -12,6 +12,17 @@ internal sealed partial class XamlWatcher(AiorosApp app, DeferredPageEngine engi
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        try
+        {
+            await WatchAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task WatchAsync(CancellationToken stoppingToken)
+    {
         if (!Directory.Exists(app.ProjectDirectory))
         {
             return;

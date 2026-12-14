@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="https://aioros.dev">
+  <StackPanel>
+    <Border a:Web.Href="/\evil.example" Background="#eee" Padding="10"><TextBlock Text="Backslash host" /></Border>
+    <Border a:Web.Href="//evil.example" Background="#eee" Padding="10"><TextBlock Text="Protocol relative" /></Border>
+    <Border a:Web.Href="/items/7\.." Background="#eee" Padding="10"><TextBlock Text="Backslash inside" /></Border>
+    <Border a:Web.Href="/about" Background="#eee" Padding="10"><TextBlock Text="About" /></Border>
+  </StackPanel>
+</UserControl>

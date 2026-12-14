@@ -2281,6 +2281,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Blazor's and .NET MAUI's `MetadataUpdateHandler`, which re-render the components after a hot reload; React Fast Refresh, which re-renders on a code edit and keeps the state.*
 
+### SSR-530: Stopping a development host logs no error
+
+- **Given** an app started in development with `BackgroundServiceExceptionBehavior.StopHost`, a development tool's process to watch and a recorded log
+- **When** the host is stopped and disposed, or disposed without being stopped, as a test's `await using` does
+- **Then** every background service of the framework (the code edits' forwarding, the plans' invalidation, the warm-up and the tool's watch) ends as completed, not cancelled or faulted, and neither the host nor the framework logs anything at warning or above
+- **When** the event bus the plans' invalidation reads fails with an error of its own
+- **Then** that error still faults the invalidation, so a real failure is never taken for a stop.
+
+*Precedent: .NET's `Host`, which does not log a background service's cancellation as an error once it has been asked to stop ("This isn't an error condition"), and the worker service template of the .NET documentation, whose `ExecuteAsync` catches `OperationCanceledException` when its stopping token is cancelled and exits normally.*
+
 ## Development script
 
 ### SSR-285: A page refreshes in place when its development channel comes back

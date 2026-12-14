@@ -34,7 +34,7 @@ public static class DeepLink
         }
 
         var path = Uri.UnescapeDataString(uri.Query[(1 + PathKey.Length)..]);
-        return IsLocal(path) && routes.Match(path.Split('?', 2)[0]).IsMatch ? path : null;
+        return Navigation.DesktopRequests.IsLocal(path) && routes.Match(path.Split('?', 2)[0]).IsMatch ? path : null;
     }
 
     /// <summary>
@@ -71,7 +71,4 @@ public static class DeepLink
     }
 
     private static bool IsLink(string arg, string scheme) => arg.StartsWith(scheme + ":", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsLocal(string path) =>
-        path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.Contains('\\', StringComparison.Ordinal) && !path.Any(char.IsControl);
 }

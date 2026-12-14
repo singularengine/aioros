@@ -12,7 +12,12 @@ namespace Aioros.Targets.Desktop.Navigation;
 /// <summary>What the navigator reads from a path and writes onto the shown page's links and theme.</summary>
 internal static class DesktopRequests
 {
-    public static bool IsLocal(string href) => href.StartsWith('/') && !href.StartsWith("//", StringComparison.Ordinal);
+    /// <summary>
+    /// Whether a link is a path on the app: it starts with one slash, and holds no backslash or control character, so it
+    /// is never a host a browser would read in it (<c>//host</c>, <c>/\host</c>), as ASP.NET Core's <c>IsLocalUrl</c>.
+    /// </summary>
+    public static bool IsLocal(string href) =>
+        href.StartsWith('/') && !href.StartsWith("//", StringComparison.Ordinal) && !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl);
 
     public static ImmutableDictionary<string, string> Query(string query) =>
         query.Split('&', StringSplitOptions.RemoveEmptyEntries)

@@ -20,9 +20,15 @@ public static class CodeUpdates
     public static async Task ForwardAsync(IEventBus bus, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        await foreach (var update in Applied.Reader.ReadAllAsync(cancellationToken))
+        try
         {
-            await bus.PublishAsync(update, cancellationToken);
+            await foreach (var update in Applied.Reader.ReadAllAsync(cancellationToken))
+            {
+                await bus.PublishAsync(update, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
     }
 }

@@ -120,6 +120,18 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 
 *Precedent: Razor Pages, whose folder conventions apply to every page under the folder, the root included; ASP.NET Core's status code pages and exception handler, which run the status or error page through its own endpoint's authorization (ACCESS-17, ACCESS-18).*
 
+### ACCESS-20: A convention that lifts a page's own rule is reported at startup
+
+- **Given** the conventions `AuthorizeFolder("/").AllowAnonymousToFolder("/pub").AllowAnonymousToPage("/account/login")` and the pages `/pub/report` whose loader has `[Authorize(Roles = "admin")]`, `/account/login` whose loader has `[Authorize]` and `[Authorize(Policy = "staff")]`, `/pub/info` with no rule, `/pub/open` whose loader has `[AllowAnonymous]`, and `/staff` whose loader has `[Authorize(Roles = "staff")]`
+- **When** `MapAioros` maps them
+- **Then** the category `Aioros.Pages.Access` gets one warning for each page whose own rules a convention lifts, and none for the others, since a convention's rule lifted by another convention, a page with no rule and a page that opens itself lift nothing the page asked for:
+  - `AllowAnonymousToFolder("/pub") opens /pub/report (Pages/pub/report/Page.axaml) to anonymous visitors, lifting its own [Authorize(Roles = "admin")]: remove that [Authorize] if the page is meant to be open, or narrow the convention so it no longer covers the page`
+  - `AllowAnonymousToPage("/account/login") opens /account/login (Pages/account/login/Page.axaml) to anonymous visitors, lifting its own [Authorize], [Authorize(Policy = "staff")]: …` with the same advice.
+- **When** the conventions are `AllowAnonymousToFolder("/")` and the not-found page has the rule role `admin` of its own
+- **Then** one warning names it: `AllowAnonymousToFolder("/") opens /_not-found (Pages/NotFound.axaml) to anonymous visitors, lifting its own [Authorize(Roles = "admin")]: …`.
+
+*Precedent: `AIOROS056` and ASP.NET Core's ASP0026, which report an `[Authorize]` that an `[AllowAnonymous]` cancels; ASP.NET Core's Data Protection, which warns once at startup when its configuration leaves keys unprotected. The conventions are code run in `MapAioros`, often computed, so the build cannot know which pages they cover; the composed pages are known at startup.*
+
 ### ACCESS-12: A website refuses anonymous callers whose rule is inherited or derived
 
 - **Given** the app of CLIENT-01, with cookie authentication, a page whose loader in `Pages/staff/Page.Loader.cs` inherits `[Authorize]` with a role from a base class in `Server/`, a page whose loader has an attribute of `Server/` deriving from `AuthorizeAttribute`, and server functions whose implementation inherits `[Authorize]` with a role from its base class, taking Aioros from its NuGet package

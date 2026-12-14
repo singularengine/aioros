@@ -32,12 +32,25 @@ public sealed class PageConventions
     public PageDefinition Apply(PageDefinition page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var path = FolderOf(page.Source);
-        return Applied(page, _conventions.Where(convention => convention.Matches(path)).ToList());
+        return Applied(page, Matching(page));
     }
 
     internal PageDefinition? Special(PageDefinition? page) =>
-        page is null ? null : Applied(page, _conventions.Where(convention => convention.Folder && convention.Matches("/")).ToList());
+        page is null ? null : Applied(page, MatchingSpecial());
+
+    /// <summary>The conventions, as written, that open <paramref name="page"/> to anonymous visitors although it has rules of its own (<paramref name="special"/> when it is a special page).</summary>
+    internal IEnumerable<string> Lifting(PageDefinition page, bool special) =>
+        page.AllowAnonymous || page.Access.IsEmpty
+            ? []
+            : (special ? MatchingSpecial() : Matching(page)).Where(static convention => convention.Access is null).Select(static convention => convention.Written);
+
+    private List<Convention> Matching(PageDefinition page)
+    {
+        var path = FolderOf(page.Source);
+        return [.. _conventions.Where(convention => convention.Matches(path))];
+    }
+
+    private List<Convention> MatchingSpecial() => [.. _conventions.Where(static convention => convention.Folder && convention.Matches("/"))];
 
     private static PageDefinition Applied(PageDefinition page, List<Convention> matching)
     {
@@ -54,7 +67,8 @@ public sealed class PageConventions
     private PageConventions Add(string path, bool folder, PageAccess? access)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        _conventions.Add(new Convention(Normalize(path), folder, access));
+        var normalized = Normalize(path);
+        _conventions.Add(new Convention(normalized, folder, access, (access is null ? "AllowAnonymousTo" : "Authorize") + (folder ? "Folder" : "Page") + "(\"" + normalized + "\")"));
         return this;
     }
 
@@ -68,7 +82,7 @@ public sealed class PageConventions
 
     private static string Normalize(string path) => "/" + path.Trim().Replace('\\', '/').Trim('/');
 
-    private sealed record Convention(string Path, bool Folder, PageAccess? Access)
+    private sealed record Convention(string Path, bool Folder, PageAccess? Access, string Written)
     {
         public bool Matches(string page) =>
             string.Equals(page, Path, StringComparison.OrdinalIgnoreCase)

@@ -24,6 +24,10 @@ public sealed class DevelopmentToolWatch(SsrOptions options, IHostApplicationLif
             lifetime.StopApplication();
             return;
         }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
 
         lifetime.StopApplication();
     }

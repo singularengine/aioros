@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A link to the address already shown, tapped inside an open flag's sheet (`dialog[data-aioros-sheet]`, as Aioros.Cosmo's mobile sidebar), left the sheet open over the page: the click now closes the sheet it is in, which fires `close` once and leaves nothing modal or inert (SSR-514, SSR-515, #215).
+
 ## [0.1.0-preview.17] - 2026-12-14
 
 This version splits an app's client and server code: an installed client no longer carries the server, and every server function and loader states who may call it. An app that ships a client installer has steps to follow before upgrading, in [Moving an app to the client and server split](https://github.com/singularengine/aioros/blob/main/docs/client-server-migration.md); an app that does not ship one keeps compiling every file and sees new warnings, until it declares the boundary.

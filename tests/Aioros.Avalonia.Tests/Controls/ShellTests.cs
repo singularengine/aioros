@@ -199,8 +199,15 @@ public sealed class ShellTests(EngineFixture fixture)
         {
             await tab.EvaluateAsync(close);
             var released = await tab.EvaluateAsync<string>(State);
+            await tab.EvaluateAsync("() => { window.settled = new Promise(done => addEventListener('scrollend', done, { once: true })); }");
             await DragAsync(200, 800);
-            return released + "|" + await tab.EvaluateAsync<string>("() => scrollY > 100");
+            var moved = await tab.EvaluateAsync<bool>("() => scrollY > 100");
+            if (moved)
+            {
+                await tab.EvaluateAsync("() => window.settled");
+            }
+
+            return released + "|" + moved.ToString().ToLowerInvariant();
         }
 
         var opened = await OpenAsync();

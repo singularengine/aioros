@@ -200,6 +200,12 @@ internal sealed class GeneratorHarness
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Runs an analyzer over the compilation the generators produced, as the compiler runs analyzers after the generators.</summary>
+    public async Task<ImmutableArray<Diagnostic>> AnalyzeGeneratedAsync(DiagnosticAnalyzer analyzer) =>
+        await Run().Compilation
+            .WithAnalyzers([analyzer], new AnalyzerOptions([.. _files], new Options(_properties, Metadata(new Dictionary<string, (string Name, string Value)>(StringComparer.Ordinal)))))
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+
     /// <summary>The .NET framework alone, without Aioros's assemblies or Avalonia, for a library that references only the abstractions.</summary>
     private static IEnumerable<MetadataReference> Framework() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -239,6 +245,8 @@ internal sealed class GeneratorHarness
 
 internal sealed class GeneratorResult(Compilation compilation, ImmutableArray<Diagnostic> diagnostics, IReadOnlyList<byte[]>? libraries = null)
 {
+    public Compilation Compilation => compilation;
+
     public ImmutableArray<Diagnostic> Diagnostics { get; } = diagnostics;
 
     public IEnumerable<string> Sources => compilation.SyntaxTrees.Select(tree => tree.ToString());

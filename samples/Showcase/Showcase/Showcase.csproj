@@ -3,11 +3,11 @@
     <AiorosEmbedSources>true</AiorosEmbedSources>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
-    <PackageReference Include="OpenIddict.EntityFrameworkCore" />
+    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Aioros="Server" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Aioros="Server" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Aioros="Server" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Aioros="Server" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" Aioros="Server" />
     <ProjectReference Include="..\..\..\src\Aioros.SignIn\Aioros.SignIn.csproj" />
   </ItemGroup>
 </Project>

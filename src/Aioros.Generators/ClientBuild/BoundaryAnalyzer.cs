@@ -47,13 +47,22 @@ public sealed class BoundaryAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor TransitionalSwitch = new(
         "AIOROS062",
         "The client and server boundary is lowered to warnings",
-        "<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property",
+        "<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061, AIOROS063) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ServerOnlyInClient, ServerReferenceLeaks, ServerLibraryInClient, TransitionalSwitch);
+    public static readonly DiagnosticDescriptor ServerLibraryCarried = new(
+        "AIOROS063",
+        "A client reference brings a server-only library",
+        "{0}, a server-only library, reaches the installed client through {1}, so the installed client would carry it; mark {2} Aioros=\"Server\" if only the server uses it, or Aioros=\"Client\" if the installed client really uses it, such as a local SQLite database",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ServerOnlyInClient, ServerReferenceLeaks, ServerLibraryInClient, TransitionalSwitch, ServerLibraryCarried);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -79,6 +88,17 @@ public sealed class BoundaryAnalyzer : DiagnosticAnalyzer
                 });
             }
 
+            if (boundary.Closure.Carried.Count > 0 && Application(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions))
+            {
+                start.RegisterCompilationEndAction(end =>
+                {
+                    foreach (var (library, path) in boundary.Closure.Carried)
+                    {
+                        end.ReportDiagnostic(Diagnostic.Create(ServerLibraryCarried, Location.None, severity, null, null, library, path, path.Split(' ')[0]));
+                    }
+                });
+            }
+
             if (boundary.Active)
             {
                 start.RegisterSemanticModelAction(model => Analyze(model, boundary, severity));
@@ -94,6 +114,11 @@ public sealed class BoundaryAnalyzer : DiagnosticAnalyzer
     /// </summary>
     internal static DiagnosticSeverity Severity(AnalyzerConfigOptions options) =>
         Transitional(options) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error;
+
+    /// <summary>Whether the project builds an app, which an installed client is built from, rather than a library the app's own build judges.</summary>
+    private static bool Application(AnalyzerConfigOptions options) =>
+        options.TryGetValue("build_property.OutputType", out var output) && output.Trim() is var kind
+        && (string.Equals(kind, "Exe", StringComparison.OrdinalIgnoreCase) || string.Equals(kind, "WinExe", StringComparison.OrdinalIgnoreCase));
 
     private static bool Transitional(AnalyzerConfigOptions options) =>
         options.TryGetValue("build_property.AiorosClient", out var client) && string.Equals(client.Trim(), "false", StringComparison.OrdinalIgnoreCase);

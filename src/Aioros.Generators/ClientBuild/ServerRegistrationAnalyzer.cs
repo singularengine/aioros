@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -59,6 +60,28 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         ("Microsoft.AspNetCore.Builder.ControllerEndpointRouteBuilderExtensions", ["MapControllers", "MapControllerRoute", "MapDefaultControllerRoute", "MapAreaControllerRoute"]),
         ("Microsoft.AspNetCore.Builder.HubEndpointRouteBuilderExtensions", ["MapHub"]),
         ("Microsoft.AspNetCore.Routing.IdentityApiEndpointRouteBuilderExtensions", ["MapIdentityApi"]),
+        ("Microsoft.AspNetCore.Builder.MapExtensions", ["Map"]),
+        ("Microsoft.AspNetCore.Builder.MapWhenExtensions", ["MapWhen"]),
+        ("Microsoft.AspNetCore.Builder.RunExtensions", ["Run"]),
+    ];
+
+    private const string Middleware = "Microsoft.AspNetCore.Builder.UseExtensions";
+    private const string EndpointRouteBuilder = "Microsoft.AspNetCore.Routing.IEndpointRouteBuilder";
+    private const string EndpointConventionBuilder = "Microsoft.AspNetCore.Builder.IEndpointConventionBuilder";
+    private const string Functions = "Aioros.Functions.ServerFunctionsAttribute";
+    private const string Group = "Aioros.Runtime.Functions.ServerFunctionGroup";
+
+    /// <summary>The types whose methods register a service, which a server function's interface must not be given from client code.</summary>
+    private static readonly ImmutableArray<string> ServiceRegistrations =
+    [
+        "Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions",
+        "Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions",
+    ];
+
+    private static readonly ImmutableArray<string> ServiceMethods =
+    [
+        "AddScoped", "AddTransient", "AddSingleton", "AddKeyedScoped", "AddKeyedTransient", "AddKeyedSingleton",
+        "TryAddScoped", "TryAddTransient", "TryAddSingleton", "TryAddKeyedScoped", "TryAddKeyedTransient", "TryAddKeyedSingleton",
     ];
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ServerCodeInClient, ImplementationInClient);
@@ -100,7 +123,13 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (Describe(method) is not { } call)
+        if (Service(invocation, context.Compilation) is { } service)
+        {
+            Registered(context, boundary, severity, invocation, service);
+            return;
+        }
+
+        if ((Describe(method) ?? Terminal(invocation) ?? Endpoints(method, context.Compilation, boundary)) is not { } call)
         {
             return;
         }
@@ -134,6 +163,152 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         {
             context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, registration, severity, null, null, definition.Name, service.Name, assembly.Identity.Name + ", a client reference"));
         }
+    }
+
+    /// <summary>The server function interface a service registration gives a body to, or null for any other call.</summary>
+    private static ITypeSymbol? Service(IInvocationOperation invocation, Compilation compilation)
+    {
+        var method = invocation.TargetMethod.ReducedFrom ?? invocation.TargetMethod;
+        if (!ServiceMethods.Contains(method.Name) || !ServiceRegistrations.Any(type => DeclaredIn(method, type)))
+        {
+            return null;
+        }
+
+        var service = invocation.TargetMethod.TypeArguments.Length > 0
+            ? invocation.TargetMethod.TypeArguments[0]
+            : invocation.Arguments.Select(argument => Unwrap(argument.Value)).OfType<ITypeOfOperation>().FirstOrDefault()?.TypeOperand;
+        return service is not null && Function(service, compilation) ? service : null;
+    }
+
+    /// <summary>
+    /// Whether an interface is a server function's: marked with the deprecated <c>[ServerFunctions]</c>, or given its
+    /// group by the function generator, which writes <c>{Name}Functions.Group</c> beside it for each interface the app
+    /// registers with <c>AddServerFunction</c>.
+    /// </summary>
+    private static bool Function(ITypeSymbol service, Compilation compilation)
+    {
+        if (service.TypeKind != TypeKind.Interface)
+        {
+            return false;
+        }
+
+        if (service.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == Functions))
+        {
+            return true;
+        }
+
+        var name = service.Name.Length > 1 && service.Name[0] == 'I' && char.IsUpper(service.Name[1]) ? service.Name.Substring(1) : service.Name;
+        var group = service.ContainingNamespace is { IsGlobalNamespace: false } space ? $"{space.ToDisplayString()}.{name}Functions" : name + "Functions";
+        return compilation.GetTypeByMetadataName(group) is { IsStatic: true } generated
+            && generated.GetMembers("Group").OfType<IPropertySymbol>().Any(property => property.IsStatic && property.Type.ToDisplayString() == Group);
+    }
+
+    private static IOperation Unwrap(IOperation operation) => operation is IConversionOperation conversion ? Unwrap(conversion.Operand) : operation;
+
+    /// <summary>
+    /// Reports a registration of a server function's interface whose body is client code: the implementation it names,
+    /// the type its instance or its factory returns, or a factory written in client code. The endpoint and the in-process
+    /// callers resolve the interface, so the last registration's body is the one that answers.
+    /// </summary>
+    private static void Registered(OperationAnalysisContext context, ServerBoundary boundary, DiagnosticSeverity severity, IInvocationOperation invocation, ITypeSymbol service)
+    {
+        var location = invocation.Syntax.GetLocation();
+        var reported = false;
+        var bodies = Bodies(invocation, service, out var factory);
+        foreach (var implementation in bodies)
+        {
+            if (Where(implementation, context.Compilation, boundary) is { } place)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, location, severity, null, null, implementation.Name, service.Name, place));
+                reported = true;
+            }
+        }
+
+        if (factory && !reported && !boundary.IsServerFile(invocation.Syntax.SyntaxTree))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, location, severity, null, null, service.Name + "'s factory", service.Name, boundary.Relative(invocation.Syntax.SyntaxTree.FilePath) + ", client code"));
+        }
+    }
+
+    /// <summary>The classes a service registration gives the interface as its body: the implementation it names, its instance's type, or the types its factory returns.</summary>
+    private static List<INamedTypeSymbol> Bodies(IInvocationOperation invocation, ITypeSymbol service, out bool factory)
+    {
+        factory = false;
+        var bodies = new List<ITypeSymbol>();
+        if (invocation.TargetMethod.TypeArguments.Length > 1)
+        {
+            bodies.Add(invocation.TargetMethod.TypeArguments[1]);
+        }
+
+        bodies.AddRange(invocation.Arguments.Select(argument => Unwrap(argument.Value)).OfType<ITypeOfOperation>().Skip(invocation.TargetMethod.TypeArguments.Length > 0 ? 0 : 1).Select(type => type.TypeOperand));
+        foreach (var argument in invocation.Arguments.Where(argument => argument.ArgumentKind != ArgumentKind.DefaultValue && argument.Parameter is { Ordinal: > 0 }))
+        {
+            var value = Unwrap(argument.Value);
+            if (value is IDelegateCreationOperation { Target: IAnonymousFunctionOperation lambda })
+            {
+                factory = true;
+                bodies.AddRange(lambda.Body.Descendants().OfType<IReturnOperation>().Select(returned => returned.ReturnedValue is { } result ? Unwrap(result).Type : null).OfType<ITypeSymbol>());
+            }
+            else if (value.Type is { } type && SymbolEqualityComparer.Default.Equals(argument.Parameter!.Type, service))
+            {
+                bodies.Add(type);
+            }
+        }
+
+        return bodies.OfType<INamedTypeSymbol>().Where(type => type.TypeKind == TypeKind.Class).Select(type => type.OriginalDefinition).Distinct(SymbolEqualityComparer.Default).OfType<INamedTypeSymbol>().ToList();
+    }
+
+    /// <summary>Where a class declared in client code is, for AIOROS060: its first client file, or the client reference it comes from; null for server code.</summary>
+    private static string? Where(INamedTypeSymbol implementation, Compilation compilation, ServerBoundary boundary)
+    {
+        if (SymbolEqualityComparer.Default.Equals(implementation.ContainingAssembly, compilation.Assembly))
+        {
+            return implementation.DeclaringSyntaxReferences.FirstOrDefault(reference => !boundary.IsServerFile(reference.SyntaxTree)) is { } reference
+                ? boundary.Relative(reference.SyntaxTree.FilePath) + ", client code"
+                : null;
+        }
+
+        return implementation.ContainingAssembly is { } assembly && boundary.Closure.References.Contains(assembly.Identity.Name) ? assembly.Identity.Name + ", a client reference" : null;
+    }
+
+    /// <summary>A terminal middleware, an <c>app.Use</c> lambda that never calls its <c>next</c>, so it answers requests itself; null otherwise.</summary>
+    private static string? Terminal(IInvocationOperation invocation)
+    {
+        var method = invocation.TargetMethod.ReducedFrom ?? invocation.TargetMethod;
+        if (method.Name != "Use" || !DeclaredIn(method, Middleware))
+        {
+            return null;
+        }
+
+        var middleware = invocation.Arguments.Select(argument => Unwrap(argument.Value)).OfType<IDelegateCreationOperation>().Select(creation => creation.Target).OfType<IAnonymousFunctionOperation>().FirstOrDefault();
+        if (middleware is not { Symbol.Parameters.Length: 2 })
+        {
+            return null;
+        }
+
+        var next = middleware.Symbol.Parameters[1];
+        return middleware.Body.Descendants().OfType<IParameterReferenceOperation>().Any(reference => SymbolEqualityComparer.Default.Equals(reference.Parameter, next)) ? null : "Use(...)";
+    }
+
+    /// <summary>
+    /// A method of a client reference that registers endpoints: it takes an <c>IEndpointRouteBuilder</c> or returns an
+    /// endpoint convention builder, which only endpoint registrations do. An analyzer cannot read a referenced method's
+    /// body, so its signature stands for it. Aioros's own assemblies and the framework, which is no reference of the app's,
+    /// are left out; a server reference's methods are AIOROS049.
+    /// </summary>
+    private static string? Endpoints(IMethodSymbol method, Compilation compilation, ServerBoundary boundary)
+    {
+        var declared = method.ReducedFrom ?? method;
+        if (declared.ContainingAssembly is not { } assembly || SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly)
+            || !boundary.Closure.References.Contains(assembly.Identity.Name) || assembly.Identity.Name.StartsWith("Aioros", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var endpoints = declared.Parameters.Any(parameter => parameter.Type.ToDisplayString() == EndpointRouteBuilder)
+            || declared.ReturnType.ToDisplayString() == EndpointConventionBuilder
+            || declared.ReturnType.AllInterfaces.Any(type => type.ToDisplayString() == EndpointConventionBuilder);
+        return endpoints ? $"{method.Name}(...)" : null;
     }
 
     private static bool DeclaredIn(IMethodSymbol method, string type)

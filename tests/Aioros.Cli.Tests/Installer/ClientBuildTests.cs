@@ -443,8 +443,14 @@ public sealed class ClientBuildTests
             var (code, output) = await DotnetAsync(["msbuild", project, "-restore", "-t:GenerateMSBuildEditorConfigFile", "-nologo"]);
             var boundary = Path.Combine(Path.GetDirectoryName(project)!, "obj", "Debug", "net11.0", "aioros", "boundary.txt");
             var lines = File.Exists(boundary) ? await File.ReadAllLinesAsync(boundary, TestContext.Current.CancellationToken) : [];
+            var plain = await ProjectAsync(Directory.CreateDirectory(Path.Combine(work.FullName, "plain")).FullName, "<PackageReference Include=\"Humanizer.Core\" Version=\"2.14.1\" />");
+            var (plainCode, plainOutput) = await DotnetAsync(["msbuild", plain, "-restore", "-t:GenerateMSBuildEditorConfigFile", "-nologo"]);
+            var plainBoundary = Path.Combine(Path.GetDirectoryName(plain)!, "obj", "Debug", "net11.0", "aioros", "boundary.txt");
+            var plainLines = File.Exists(plainBoundary) ? await File.ReadAllLinesAsync(plainBoundary, TestContext.Current.CancellationToken) : [];
 
             Assert.True(code == 0, output);
+            Assert.True(plainCode == 0, plainOutput);
+            Assert.Contains("reference|Humanizer|Humanizer.Core|", plainLines);
             Assert.Contains("client|Microsoft.Data.Sqlite", lines);
             Assert.Contains(lines, line => line.StartsWith("edge||Microsoft.Data.Sqlite/", StringComparison.Ordinal));
             Assert.Contains(lines, line => line.StartsWith("edge|Microsoft.Data.Sqlite/", StringComparison.Ordinal) && line.Contains("|Microsoft.Data.Sqlite.Core/", StringComparison.Ordinal));

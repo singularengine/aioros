@@ -145,7 +145,7 @@
     <Border Classes="card">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Pages" />
-        <NavigationPage a:Web.Href="/controls" Height="160">
+        <NavigationPage a:Web.Href="/" Height="160">
           <ContentPage Header="Inbox">
             <TextBlock Text="A NavigationPage shows the current page's header and a back link." Margin="16" />
           </ContentPage>

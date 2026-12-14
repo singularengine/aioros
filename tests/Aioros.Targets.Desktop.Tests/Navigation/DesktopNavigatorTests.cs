@@ -86,6 +86,30 @@ public sealed class DesktopNavigatorTests(DesktopFixture fixture)
         Assert.Equal("/items/7", path);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-114")]
+    public async Task OnlyAPathOnTheAppNavigatesInsideTheWindowAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var paths = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(pages: [.. DesktopFixture.Pages, DesktopFixture.Page("/local", "Pages/local/Page.axaml", _ => null)]);
+            await navigator.NavigateAsync("/local");
+            var navigated = new List<string>();
+            navigator.Navigated += (_, path) => navigated.Add(path);
+            var about = DesktopFixture.NextNavigationAsync(navigator, bound);
+            DesktopFixture.Click(window, "Backslash host");
+            DesktopFixture.Click(window, "Protocol relative");
+            DesktopFixture.Click(window, "Backslash inside");
+            DesktopFixture.Click(window, "About");
+            await about;
+            window.Close();
+            return navigated;
+        });
+
+        Assert.Equal(["/about"], paths);
+    }
+
     [Fact]
     [Trait("AC", "DESKTOP-03")]
     public async Task BackReturnsToThePreviousPageAsync()

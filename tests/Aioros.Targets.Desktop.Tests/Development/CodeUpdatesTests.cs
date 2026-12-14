@@ -36,6 +36,6 @@ public sealed class CodeUpdatesTests
         Assert.Empty(unnamed.Types);
         Assert.Equal(0, cache.Count);
         Assert.Equal("event: reload\ndata: code\n\n", DevelopmentChannel.Format(named));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => forwarding);
+        await forwarding;
     }
 }

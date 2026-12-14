@@ -282,8 +282,14 @@ public static partial class AiorosHost
             var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
             var started = clock.GetTimestamp();
             await using var scope = services.CreateAsyncScope();
-            var outcomes = await Runtime.Rendering.BackgroundWork.RunAsync(() => Warmup.RunAsync(PlanExport.Pages(app), scope.ServiceProvider, handler, posts: true, stoppingToken));
-            Warmup.Report(log, outcomes, clock.GetElapsedTime(started));
+            try
+            {
+                var outcomes = await Runtime.Rendering.BackgroundWork.RunAsync(() => Warmup.RunAsync(PlanExport.Pages(app), scope.ServiceProvider, handler, posts: true, stoppingToken));
+                Warmup.Report(log, outcomes, clock.GetElapsedTime(started));
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+            }
         }
     }
 

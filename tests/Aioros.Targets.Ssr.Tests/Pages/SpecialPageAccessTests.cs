@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
 
@@ -172,6 +173,47 @@ public sealed class SpecialPageAccessTests
         Assert.Contains("DATA_notfound", homeOnly.Body, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, opened.Status);
         Assert.Contains("DATA_notfound", opened.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ACCESS-20")]
+    public async Task AConventionThatLiftsAPagesOwnRuleIsReportedAtStartupAsync()
+    {
+        const string Advice = ": remove that [Authorize] if the page is meant to be open, or narrow the convention so it no longer covers the page";
+        static PageDefinition Page(string route, params PageAccess[] access) => new(route, "Pages" + route + "/Page.axaml", _ => new Model(), []) { Access = [.. access] };
+        PageDefinition[] pages =
+        [
+            Page("/pub/report", new PageAccess(null, "admin")),
+            Page("/account/login", new PageAccess(null, null), new PageAccess("staff", null)),
+            Page("/pub/info"),
+            Page("/pub/open") with { AllowAnonymous = true },
+            Page("/staff", new PageAccess(null, "staff")),
+        ];
+        var notFound = new PageDefinition(FileRoutes.NotFoundRoute, "Pages/NotFound.axaml", _ => new Model(), []) { Access = [new PageAccess(null, "admin")] };
+
+        var mapped = await MappedAsync(new SsrOptions(), new PageConventions().AuthorizeFolder("/").AllowAnonymousToFolder("/pub").AllowAnonymousToPage("/account/login"), pages);
+        var special = await MappedAsync(new SsrOptions { NotFound = notFound }, new PageConventions().AllowAnonymousToFolder("/"), []);
+
+        Assert.Equal(
+            [
+                "AllowAnonymousToFolder(\"/pub\") opens /pub/report (Pages/pub/report/Page.axaml) to anonymous visitors, lifting its own [Authorize(Roles = \"admin\")]" + Advice,
+                "AllowAnonymousToPage(\"/account/login\") opens /account/login (Pages/account/login/Page.axaml) to anonymous visitors, lifting its own [Authorize], [Authorize(Policy = \"staff\")]" + Advice,
+            ],
+            mapped);
+        Assert.Equal(["AllowAnonymousToFolder(\"/\") opens /_not-found (Pages/NotFound.axaml) to anonymous visitors, lifting its own [Authorize(Roles = \"admin\")]" + Advice], special);
+    }
+
+    private static async Task<List<string>> MappedAsync(SsrOptions options, PageConventions conventions, PageDefinition[] pages)
+    {
+        var logs = new RecordedLogs();
+        var site = new Site(options);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Logging.ClearProviders().AddProvider(logs);
+        builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddAuthorization();
+        await using var app = builder.Build();
+        app.MapAiorosPages(pages, conventions);
+        return [.. logs.Entries.Where(static entry => entry.Category == "Aioros.Pages.Access" && entry.Level == LogLevel.Warning).Select(static entry => entry.Message)];
     }
 
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(WebApplication app, string path)

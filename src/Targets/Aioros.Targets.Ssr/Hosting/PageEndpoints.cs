@@ -11,23 +11,40 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Hosting;
 
 public static class PageEndpoints
 {
+    /// <summary>Applies the conventions to the special pages, reporting first each page whose own rules they lift (<see cref="LiftedAccess"/>).</summary>
+    private static void ApplyConventions(IServiceProvider services, PageConventions? conventions, IEnumerable<PageDefinition> pages, SsrOptions? options)
+    {
+        if (conventions is null)
+        {
+            return;
+        }
+
+        if (services.GetService<ILoggerFactory>() is { } logs)
+        {
+            LiftedAccess.Report(logs.CreateLogger(LiftedAccess.Category), conventions, pages, new[] { options?.NotFound, options?.Error, options?.NativeOnly }.OfType<PageDefinition>());
+        }
+
+        if (options is not null)
+        {
+            options.NotFound = conventions.Special(options.NotFound);
+            options.Error = conventions.Special(options.Error);
+            options.NativeOnly = conventions.Special(options.NativeOnly);
+        }
+    }
+
     public static IEndpointRouteBuilder MapAiorosPages(this IEndpointRouteBuilder endpoints, IEnumerable<PageDefinition> pages, PageConventions? conventions = null, bool notFound = true)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
         ClientLoaderRefusal.Check(applied);
         var options = endpoints.ServiceProvider.GetService<SsrOptions>();
-        if (options is not null && conventions is not null)
-        {
-            options.NotFound = conventions.Special(options.NotFound);
-            options.Error = conventions.Special(options.Error);
-            options.NativeOnly = conventions.Special(options.NativeOnly);
-        }
+        ApplyConventions(endpoints.ServiceProvider, conventions, pages, options);
 
         UnreadableAccessRefusal.Check(applied.Concat(new[] { options?.NotFound, options?.Error, options?.NativeOnly }.OfType<PageDefinition>()));
         foreach (var page in applied)

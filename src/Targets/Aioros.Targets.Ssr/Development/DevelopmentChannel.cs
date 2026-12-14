@@ -44,11 +44,19 @@ public static class DevelopmentChannel
         }
     }
 
+    /// <summary>Applies the development events to the plans until <paramref name="cancellationToken"/> stops it, which ends it as completed: stopping the host is a normal exit.</summary>
     public static async Task InvalidateAsync(IEventBus bus, PlanCache cache, CancellationToken cancellationToken)
     {
-        await foreach (var message in bus.SubscribeAsync<object>(cancellationToken))
+        ArgumentNullException.ThrowIfNull(bus);
+        try
         {
-            Apply(message, cache);
+            await foreach (var message in bus.SubscribeAsync<object>(cancellationToken))
+            {
+                Apply(message, cache);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
     }
 

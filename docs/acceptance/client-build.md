@@ -220,8 +220,11 @@ After a client publish, the build reads the published assemblies with System.Ref
 - **Given** the app of CLIENT-27 with `Config/linked.json`, a symbolic link to `Server/linked-source.json`; `Data`, a symbolic link to the folder `Server/datadir` holding `rows.json`; and a build step that copies `Server/copy-source.json` into the publish folder as `copied.json` without telling the publish
 - **When** it is published as a client installer
 - **Then** the publish fails with `AIOROS051` naming `Config/linked.json`, `Data/rows.json` and `copied.json`, each with the server file whose content it holds: the leak check compares the content of every published file with every file under `Server/` (links followed), so a file fails however it got there; a file under `Server/` smaller than 16 bytes, which holds nothing worth keeping from the client and would match every blank or trivial file, is left to the path checks.
+- **Given** `Config/shared.json` and `Config/dup.json`, client files with the same content as `Server/shared.json` and `Server/dup.json`
+- **When** the project lists `<AiorosServerContentAllow Include="Config/shared.json" Source="Server/shared.json" />`, an entry for `Config/tiny.json`, which holds no server content, one for `Config/dup.json` naming `Server/shared.json`, one for the renamed server file `credentials/service-account.json`, and one for `Config/other.json` without a `Source`
+- **Then** `Config/shared.json` passes; `Config/dup.json` and `credentials/service-account.json` still fail; the entry without a `Source` fails the publish with `AIOROS051` saying it must name the server file; and the publish warns with `AIOROS051` for each entry that allows nothing: an entry allows one published file (relative to the publish folder, in any case) holding the content of the one server file it names, never a server file published under its own path or by a publish item.
 
-*Precedent: Git and content-addressed stores identify a file by the hash of its content, not by its name.*
+*Precedent: Git and content-addressed stores identify a file by the hash of its content, not by its name; GitHub's push protection lets a developer allow one detected secret at a time.*
 
 ## Contracts
 

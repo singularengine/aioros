@@ -54,7 +54,7 @@ public static class PageDataEndpoints
             return;
         }
 
-        if (!page.Access.IsEmpty && await AccessRules.RefusedAsync(http, [.. page.Access.Select(static access => (access.Policy, access.Roles))]) is { } refused)
+        if (!page.Access.IsEmpty && await AccessRules.RefusedAsync(http, page.Access) is { } refused)
         {
             http.Response.StatusCode = refused;
             return;

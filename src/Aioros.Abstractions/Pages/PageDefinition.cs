@@ -97,7 +97,14 @@ public sealed record PageDefinition(
 }
 
 /// <summary>One <c>[Authorize]</c> rule: signed in, and the policy and roles when they are set.</summary>
-public sealed record PageAccess(string? Policy, string? Roles);
+public sealed record PageAccess(string? Policy, string? Roles)
+{
+    /// <summary>The schemes the user is authenticated with for this rule, comma-separated, as <c>AuthorizeAttribute.AuthenticationSchemes</c>; the default scheme's user when none.</summary>
+    public string? AuthenticationSchemes { get; init; }
+
+    /// <summary>Why the build could not read the rule (<c>AIOROS058</c>, suppressed); such a rule never admits anyone, and the website refuses to start with it.</summary>
+    public string? Unreadable { get; init; }
+}
 
 public sealed record LayoutDefinition(string Source, Func<IServiceProvider, object?> CreateModel)
 {

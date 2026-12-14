@@ -75,7 +75,7 @@ internal sealed class LiveData
     public async IAsyncEnumerable<SseItem<string>> AnswersAsync(Invalidation invalidation, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var reached = _views.Where(view => invalidation.Meets(view.Keys)).ToImmutableArray();
-        if (reached.IsEmpty || (!_page.Access.IsEmpty && await AccessRules.RefusedAsync(_http, [.. _page.Access.Select(static access => (access.Policy, access.Roles))]).ConfigureAwait(false) is not null))
+        if (reached.IsEmpty || (!_page.Access.IsEmpty && await AccessRules.RefusedAsync(_http, _page.Access).ConfigureAwait(false) is not null))
         {
             yield break;
         }

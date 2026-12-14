@@ -12,6 +12,7 @@ public static class ServerFunctionEndpoints
     public static IEndpointRouteBuilder MapServerFunctions(this IEndpointRouteBuilder endpoints, IReadOnlyList<ServerFunctionGroup> groups)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        Hosting.UnreadableAccessRefusal.Check(groups);
         var protection = endpoints.ServiceProvider.GetService<CrossSite.CrossOriginProtection>();
         endpoints.MapPost(ServerFunctionGroup.Prefix + "{group}/{name}", (HttpContext http, string group, string name) => DispatchAsync(http, groups, group, name, protection))
             .DisableAntiforgery()
@@ -45,7 +46,7 @@ public static class ServerFunctionEndpoints
             return;
         }
 
-        var refused = !route.Access.IsEmpty ? await Access.AccessRules.RefusedAsync(http, [.. route.Access.Select(static access => (access.Policy, access.Roles))])
+        var refused = !route.Access.IsEmpty ? await Access.AccessRules.RefusedAsync(http, route.Access)
             : route.Anonymous ? null
             : await Access.AccessRules.FallbackRefusedAsync(http);
         if (refused is { } status)

@@ -91,7 +91,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         }
     }
 
-    /// <summary>Reports a function without an access rule, at <paramref name="unguarded"/>, an overridden <c>[Authorize]</c> and an unreadable rule.</summary>
+    /// <summary>Reports a function without an access rule, at <paramref name="unguarded"/>, an overridden <c>[Authorize]</c>, an unreadable rule and a stray one.</summary>
     private static void ReportAccess(GeneratorOutput output, FunctionEmitter emitter, string group, Location fallback, DiagnosticSeverity unguarded)
     {
         foreach (var (name, route, location) in emitter.Unguarded())
@@ -105,6 +105,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         }
 
         Access.AccessAttributes.Report(output, emitter.AccessRules());
+        Access.AccessAttributes.ReportStray(output, emitter.StrayRules());
     }
 
     public void Initialize(IncrementalGeneratorInitializationContext context)

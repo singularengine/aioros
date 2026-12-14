@@ -22,7 +22,7 @@ internal static class PublishedClient
     private static readonly Regex Library = new("\"(?<name>[^\"/]+)/[^\"]+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"(project|package|reference)\"", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     /// <summary>The leaks found, one message each, in a stable order.</summary>
-    public static IReadOnlyList<string> Leaks(string publish, string app, string? symbols, IReadOnlyCollection<string> compiled, string project, ServerClosure closure, ServerItems items)
+    public static IReadOnlyList<string> Leaks(string publish, string app, string? symbols, IReadOnlyCollection<string> compiled, string project, ServerClosure closure, ServerItems items, ServerContentAllowances allowances)
     {
         var found = new SortedDictionary<string, SortedSet<string>>(StringComparer.OrdinalIgnoreCase);
         void Add(string library, string evidence)
@@ -63,7 +63,7 @@ internal static class PublishedClient
         var leaks = closure.Leaks.ToDictionary(leak => leak.Server, leak => leak.Path, StringComparer.OrdinalIgnoreCase);
         var messages = found.Select(pair => Message(pair.Key, string.Join(", ", pair.Value), closure.Libraries[pair.Key], leaks.TryGetValue(pair.Key, out var path) ? path : null)).ToList();
         messages.AddRange(ServerTypes(app, symbols, compiled, project));
-        messages.AddRange(ServerContent(publish, project, items));
+        messages.AddRange(ServerContent(publish, project, items, allowances));
         messages.AddRange(ServerResources(publish, project, items));
         return messages;
     }
@@ -132,7 +132,7 @@ internal static class PublishedClient
             .ToList();
     }
 
-    private static IEnumerable<string> ServerContent(string publish, string project, ServerItems items)
+    private static IEnumerable<string> ServerContent(string publish, string project, ServerItems items, ServerContentAllowances allowances)
     {
         var files = Directory.GetFiles(publish, "*", SearchOption.AllDirectories).Select(file => (Path: file, Relative: Relative(file, publish))).OrderBy(file => file.Relative, StringComparer.Ordinal).ToList();
         var published = files.Select(file => file.Relative).Where(ServerFiles.InFolder).ToList();
@@ -142,6 +142,7 @@ internal static class PublishedClient
         return published.Select(file => $"The server file {file} is in the client installer; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/.")
             .Concat(renamed.Select(item => $"'{item.Target}' in the client installer is the server file {item.Source}; a client build leaves everything under the Server/ folder out, so remove what publishes it, or move what the client needs out of Server/."))
             .Concat(ServerContents.Copies(project, files.Where(file => !shown.Contains(file.Relative)).ToList())
+                .Where(copy => !allowances.Allows(copy.Target, copy.Source))
                 .Select(copy => $"'{copy.Target}' in the client installer has the content of the server file {copy.Source}; a client build leaves everything under the Server/ folder out, so remove what copies or links it into the publish, or move what the client needs out of Server/."));
     }
 

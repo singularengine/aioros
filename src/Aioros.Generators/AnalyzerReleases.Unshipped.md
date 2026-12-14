@@ -52,3 +52,4 @@ AIOROS055 | Aioros | Error | Diagnostics
 AIOROS056 | Aioros | Warning | ServerFunctionGenerator
 AIOROS057 | Aioros | Warning | Diagnostics
 AIOROS058 | Aioros | Error | Diagnostics
+AIOROS059 | Aioros | Error | Diagnostics

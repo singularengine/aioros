@@ -14,7 +14,7 @@ internal sealed class RequestFunctionAccess(IHttpContextAccessor requests) : IFu
 {
     public async ValueTask CheckAsync(ImmutableArray<ServerFunctionAccess> rules)
     {
-        if (requests.HttpContext is { } http && await AccessRules.RefusedAsync(http, [.. rules.Select(static rule => (rule.Policy, rule.Roles))]).ConfigureAwait(false) is { } status)
+        if (requests.HttpContext is { } http && await AccessRules.RefusedAsync(http, rules).ConfigureAwait(false) is { } status)
         {
             throw ServerFunctionFailures.Refused(status);
         }

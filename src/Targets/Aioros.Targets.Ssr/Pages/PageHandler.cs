@@ -422,7 +422,7 @@ public sealed class PageHandler
         int? refused = null;
         foreach (var rule in rules)
         {
-            refused = await Access.AccessRules.RefusedAsync(http, [.. rule.Select(static access => (access.Policy, access.Roles))]);
+            refused = await Access.AccessRules.RefusedAsync(http, rule);
             if (refused is null)
             {
                 return null;

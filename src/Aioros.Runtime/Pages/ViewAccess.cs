@@ -35,7 +35,7 @@ public static class ViewAccess
     public static bool Holds(ClaimsPrincipal user, ImmutableArray<PageAccess> rules)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return user.Identity?.IsAuthenticated == true && rules.All(rule => rule.Policy is null && InRole(user, rule.Roles));
+        return user.Identity?.IsAuthenticated == true && rules.All(rule => rule.Policy is null && rule.AuthenticationSchemes is null && rule.Unreadable is null && InRole(user, rule.Roles));
     }
 
     private static bool InRole(ClaimsPrincipal user, string? roles) =>

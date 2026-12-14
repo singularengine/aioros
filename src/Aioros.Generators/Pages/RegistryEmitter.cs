@@ -118,7 +118,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             initializers.Add("Platforms = " + platforms);
         }
 
-        if (!ClientBuild && (Allows(page.Loader?.Type) || Allows(page.Type)))
+        if (!ClientBuild && (Allows(page.Loader) || Allows(page.Type)))
         {
             initializers.Add("AllowAnonymous = true");
         }
@@ -246,7 +246,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         if (view.Model.Loader is { } loader)
         {
             members.Add("Loader = " + Loader(view.Source, view.Model.Type, loader));
-            if (!ClientBuild && Access([view.Model]) is { Count: > 0 } access && !Allows(loader.Type))
+            if (!ClientBuild && Access([view.Model]) is { Count: > 0 } access && !Allows(loader))
             {
                 members.Add("Access = [" + string.Join(", ", access) + "]");
             }
@@ -259,11 +259,36 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
     private bool Allows(INamedTypeSymbol? type) => AccessAttributes.Of(type, compilation).Any(rule => rule.Anonymous);
 
+    private bool Allows(PageLoader? loader) => Rules(loader).Any(rule => rule.Anonymous);
+
+    /// <summary>A loader's rules: its class's, then its load method's, combined as ASP.NET Core combines a controller's and an action's.</summary>
+    private IEnumerable<AccessRule> Rules(PageLoader? loader) =>
+        loader is null ? [] : AccessAttributes.Of(loader.Type, compilation).Concat(loader.Entries.SelectMany(entry => AccessAttributes.Of(entry, compilation)));
+
     private List<string> Access(IEnumerable<(INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> segments) =>
-        [.. segments.SelectMany(segment => new[] { segment.Loader?.Type, segment.Type })
-            .SelectMany(type => AccessAttributes.Of(type, compilation))
+        [.. segments.SelectMany(segment => Rules(segment.Loader).Concat(AccessAttributes.Of(segment.Type, compilation)))
             .Where(rule => !rule.Anonymous)
-            .Select(rule => $"new global::Aioros.Pages.PageAccess({Optional(rule.Policy)}, {Optional(rule.Roles)})")];
+            .Select(Rule)];
+
+    /// <summary>
+    /// A rule as written into the registry; one the build could not read (<c>AIOROS058</c>, suppressed) carries why, so
+    /// the website refuses to start rather than admit any signed-in user.
+    /// </summary>
+    private static string Rule(AccessRule rule)
+    {
+        var members = new List<string>();
+        if (rule.Schemes is not null)
+        {
+            members.Add("AuthenticationSchemes = " + Literal(rule.Schemes));
+        }
+
+        if (rule.Problem is not null)
+        {
+            members.Add("Unreadable = " + Literal(rule.Problem));
+        }
+
+        return $"new global::Aioros.Pages.PageAccess({Optional(rule.Policy)}, {Optional(rule.Roles)})" + (members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }");
+    }
 
     private static string Optional(string? text) => text is null ? "null" : Literal(text);
 

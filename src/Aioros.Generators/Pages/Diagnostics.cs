@@ -68,6 +68,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor StrayAccessRule = new(
+        "AIOROS059",
+        "An access rule where it is never applied",
+        "'{0}' on '{1}' is never applied, so it protects nothing: access rules are read on a loader's class and its load method, a page model's class, and a server function's implementation, its interface and their methods; move it to one of those",
+        "Aioros",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor ClientAndServerLoader = new(
         "AIOROS055",
         "A page has a client loader and a server loader",

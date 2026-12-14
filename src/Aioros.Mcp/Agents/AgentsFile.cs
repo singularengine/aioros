@@ -69,14 +69,16 @@ public static class AgentsFile
         7. **Access.** Every server function implementation has `[Authorize]`, or `[AllowAnonymous]` only when anyone may
            call it, signed in or not, and never on a class or interface over a method's `[Authorize]`, or beside it, which it cancels.
            An inherited `[Authorize]` or a custom attribute deriving from `AuthorizeAttribute` counts when its roles and policy
-           are constants. Every loader
+           are constants. Put access attributes only on a loader's class or its load method, a page model's class, or a server
+           function's implementation, class or interface and their methods: anywhere else they protect nothing. Every loader
            is a public HTTP endpoint on `/_data`: one without `[Authorize]` serves its data to anyone, a desktop-only page's included.
         8. **DTOs, not entities.** A server function returns records with only what the client needs, never an entity of
            a `DbContext` or a type from server code.
         9. **Client settings.** The installed client ships only `appsettings.Client.json`: no secret, connection string,
            password, credential, key or token, at any depth; no published text file holds one either, whatever its name.
            A flagged value that is not a secret gets its own `AiorosSecretScanAllow` item (the published file and its
-           `Key` or a `Pattern`), never a whole file. Build file paths from `builder.Environment.ContentRootPath` or a
+           `Key`, a `Pattern` its whole value matches, or for a provider's key its `Sha256`), never a whole file; a
+           private key is never allowed. Build file paths from `builder.Environment.ContentRootPath` or a
            per-user folder, never relative to the working directory.
         10. **Client loaders.** `Page.Client.Loader.cs` only beside a page marked `a:Page.Platforms="Desktop"` that reads
             the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
@@ -94,7 +96,7 @@ public static class AgentsFile
         | `AIOROS048` | Move the registration into `Server(builder)` or `Server(app)` in `Program.Server.cs` (rule 4) |
         | `AIOROS049` | Call the server type through a server function, or move the code into a server file (rule 2) |
         | `AIOROS050` | Mark the named client reference `Aioros="Server"` too, or drop its dependency on the server project (rule 6) |
-        | `AIOROS051` | Remove what brings the named library, server file, its copy or link, or `Server/` resource into the client installer; publish without `PublishSingleFile` |
+        | `AIOROS051` | Remove what brings the named library, server file, its copy or link, or `Server/` resource into the client installer; publish without `PublishSingleFile`; a client file that is legitimately the same as a server file gets its own `AiorosServerContentAllow` item naming its `Source` |
         | `AIOROS052` | Move the interface into client code or the contracts project, and return a DTO (rules 1 and 8) |
         | `AIOROS053` | Move the interface into the project marked `Aioros="Contract"` |
         | `AIOROS054` | Mark the page `a:Page.Platforms="Desktop"`, or rename the file `Page.Loader.cs` (`Layout.Loader.cs` for a layout) |
@@ -102,6 +104,7 @@ public static class AgentsFile
         | `AIOROS056` | Move the `[AllowAnonymous]` off the class or interface onto the methods anyone may call (rule 7) |
         | `AIOROS057` | Add `[Authorize]` to the desktop-only page's loader, or `[AllowAnonymous]` if anyone may read it (rule 7) |
         | `AIOROS058` | Give the access attribute constant roles and policy, or use `[Authorize]` itself (rule 7) |
+        | `AIOROS059` | Move the access attribute to the loader's class or load method, the page model's class, or the function (rule 7) |
 
         Ask `search_docs` for "client and server code" for the full example.
 

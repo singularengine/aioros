@@ -49,7 +49,7 @@ internal static class PublishedSecrets
         using var stream = File.OpenRead(file);
         var head = new byte[TextFiles.Block];
         var count = Fill(stream, head);
-        if (TextFiles.Encoding(head, count) is not { } encoding)
+        if (TextFiles.Encoding(relative, head, count) is not { } encoding)
         {
             return [];
         }
@@ -102,7 +102,7 @@ internal static class PublishedSecrets
         {
             if (texts.Select(text => (Text: text, Match: First(text.Text, 0, text.Text.Length, format, file, text.Path, allowances, text.Decoded))).FirstOrDefault(entry => entry.Match is not null) is { Text: { } text, Match: { } match })
             {
-                found.Add(new Found(Located(file, bytes, text.Offset, text.Path, format.Kind)) { Encoded = match.Encoded });
+                found.Add(new Found(Located(file, bytes, text.Offset, match.Key, format.Kind)) { Encoded = match.Encoded, Evidence = format.Evidence, Hash = match.Hash });
             }
         }
 
@@ -110,13 +110,14 @@ internal static class PublishedSecrets
     }
 
     private static List<Found> Names(string file, byte[] bytes, List<Token> tokens, SecretAllowances allowances) =>
-        [.. tokens.Where(token => token.Key is not null && Named(token) && !allowances.Allows(file, token.Path, token.Value ?? string.Empty))
+        [.. tokens.Where(token => token.Key is not null && Named(token) && !allowances.Allows(file, Evidence.Name, token.Path, token.Value ?? string.Empty))
             .Select(token => Located(file, bytes, token.Offset, token.Path, null))];
 
     private static bool Named(Token token)
     {
         var segments = token.Path!.Split(':');
-        return segments.Where((segment, index) => SecretFormats.Named(segment, index == segments.Length - 1 ? token.Value : null, index == segments.Length - 1)).Any();
+        return (token.Value is { Length: > 0 } || token.Section)
+            && segments.Where((segment, index) => SecretNames.Setting(segment, index == segments.Length - 1 ? token.Value : null, index == segments.Length - 1)).Any();
     }
 
     private static List<Found> Streamed(Stream stream, Encoding encoding, string file, SecretAllowances allowances)
@@ -126,6 +127,7 @@ internal static class PublishedSecrets
         using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: Chunk);
         var buffer = new char[Chunk + Overlap + 1];
         var carried = 0;
+        var phase = 0;
         var line = 1;
         var column = 1;
         while (true)
@@ -136,13 +138,14 @@ internal static class PublishedSecrets
             var text = new string(buffer, 0, length);
             var limit = final ? length : length - Overlap;
             var from = carried == 0 ? 0 : 1;
-            var decoded = new Lazy<List<(int Index, string Text)>>(() => [.. SecretFormats.Decoded(text, from, limit)]);
+            var start = phase;
+            var decoded = new Lazy<List<(int Index, string Text)>>(() => Base64Runs.Decoded(text, limit, start));
             foreach (var (format, order) in pending.ToList())
             {
                 if (First(text, from, limit, format, file, null, allowances, decoded) is { } match)
                 {
                     var (at, place) = Advance(text, match.Index, line, column);
-                    found.Add((order, new Found(file, at, place, null, format.Kind) { Encoded = match.Encoded }));
+                    found.Add((order, new Found(file, at, place, match.Key, format.Kind) { Encoded = match.Encoded, Evidence = format.Evidence, Hash = match.Hash }));
                     pending.Remove((format, order));
                 }
             }
@@ -153,6 +156,7 @@ internal static class PublishedSecrets
             }
 
             (line, column) = Advance(text, limit - 1, line, column);
+            phase = Phase(text, limit - 1, phase);
             carried = length - limit + 1;
             Array.Copy(buffer, limit - 1, buffer, 0, carried);
         }
@@ -160,31 +164,49 @@ internal static class PublishedSecrets
         return [.. found.OrderBy(entry => entry.Order).Select(entry => entry.Found)];
     }
 
-    private static (int Index, bool Encoded)? First(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances, Lazy<List<(int Index, string Text)>> runs)
+    private static int Phase(string text, int next, int phase)
     {
-        if (Matches(text, from, limit, format, file, key, allowances) is { } index)
+        var start = next;
+        while (start > 0 && Base64Runs.IsDigit(text[start - 1]))
         {
-            return (index, false);
+            start--;
+        }
+
+        return start == 0 ? (phase + next) % 4 : (next - start) % 4;
+    }
+
+    private static Candidate? First(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances, Lazy<List<(int Index, string Text)>> runs)
+    {
+        if (Matches(text, from, limit, format, file, key, allowances) is { } found)
+        {
+            return found;
         }
 
         foreach (var (at, decoded) in runs.Value)
         {
-            if (Matches(decoded, 0, decoded.Length, format, file, key, allowances) is not null)
+            if (Matches(decoded, 0, decoded.Length, format, file, key, allowances) is { } inside)
             {
-                return (at, true);
+                return new Candidate(at, inside.Key, inside.Hash) { Encoded = true };
             }
         }
 
         return null;
     }
 
-    private static int? Matches(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances)
+    private static Candidate? Matches(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances)
     {
         for (var match = format.Pattern.Match(text, from); match.Success && match.Index < limit; match = match.NextMatch())
         {
-            if (format.Holds(text, match) && !allowances.Allows(file, key, match.Value))
+            if (format.Holds(text, match) is not { } lead)
             {
-                return match.Index;
+                continue;
+            }
+
+            var named = lead.Name ?? key;
+            var value = Format.Value(match);
+            if (!allowances.Allows(file, format.Evidence, named, value))
+            {
+                return new Candidate(lead.Index, named, format.Evidence is Evidence.Provider ? SecretAllowances.Hash(value) : null);
             }
         }
 
@@ -231,6 +253,7 @@ internal static class PublishedSecrets
                         tokens.Add(named);
                         break;
                     case JsonTokenType.StartObject or JsonTokenType.StartArray:
+                        named?.Open();
                         path.Add(property);
                         (property, named) = (null, null);
                         break;
@@ -286,7 +309,19 @@ internal static class PublishedSecrets
         return (full.StartsWith(root, StringComparison.Ordinal) ? full.Substring(root.Length) : full).Replace('\\', '/');
     }
 
-    /// <summary>A key (with its path and the string it holds) or a text read from a file, at a byte offset.</summary>
+    /// <summary>A match not allowed: where it starts, the key or name holding it, and the hash of a provider's key.</summary>
+    private sealed class Candidate(int index, string? key, string? hash)
+    {
+        public int Index { get; } = index;
+
+        public string? Key { get; } = key;
+
+        public string? Hash { get; } = hash;
+
+        public bool Encoded { get; set; }
+    }
+
+    /// <summary>A key (with its path and the string it holds, or whether it opens a section) or a text read from a file, at a byte offset.</summary>
     private sealed class Token(string? key, string? path, string text, int offset)
     {
         public string? Key { get; } = key;
@@ -299,9 +334,13 @@ internal static class PublishedSecrets
 
         public string? Value { get; private set; }
 
-        public Lazy<List<(int Index, string Text)>> Decoded { get; } = new(() => [.. SecretFormats.Decoded(text, 0, text.Length)]);
+        public bool Section { get; private set; }
+
+        public Lazy<List<(int Index, string Text)>> Decoded { get; } = new(() => Base64Runs.Decoded(text, text.Length, 0));
 
         public void Hold(string value) => Value = value;
+
+        public void Open() => Section = true;
     }
 }
 
@@ -329,4 +368,8 @@ internal sealed class Found(string file, int line, int column, string? key, stri
     public bool Encoded { get; set; }
 
     public bool Unchecked { get; set; }
+
+    public Evidence Evidence { get; set; }
+
+    public string? Hash { get; set; }
 }

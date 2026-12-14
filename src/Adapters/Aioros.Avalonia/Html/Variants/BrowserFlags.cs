@@ -192,8 +192,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
 
     /// <summary>
     /// Opens, in the panel being written, the <c>&lt;dialog&gt;</c> a sheet is written in (<c>a:Web.Sheet</c>): laid out in
-    /// its place above the panel's breakpoint, a modal covering the viewport below it, which the flag module opens; false
-    /// for any other control.
+    /// its place above the panel's breakpoint, a modal covering the viewport below it, which the flag module opens, the
+    /// document's root not scrolling while it is open (a style of the open dialog, so every way it closes releases it);
+    /// false for any other control.
     /// </summary>
     public bool OpenSheet(Control control)
     {
@@ -206,7 +207,8 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         context.Sheet.AddRule(name, string.Create(CultureInfo.InvariantCulture,
             $"@media (min-width:{CssValues.Num(breakpoint)}px){{dialog.{name}{{display:contents}}}}\n" +
             $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{dialog.{name}{{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;" +
-            $"background:transparent;color:inherit;overflow:visible}}dialog.{name}:not([open]){{display:none}}dialog.{name}::backdrop{{background:transparent}}dialog.{name}>*{{width:100%;height:100%}}}}\n"));
+            $"background:transparent;color:inherit;overflow:visible}}dialog.{name}:not([open]){{display:none}}dialog.{name}::backdrop{{background:transparent}}dialog.{name}>*{{width:100%;height:100%}}" +
+            $"html:has(dialog.{name}[open]){{overflow:hidden;overscroll-behavior:contain}}}}\n"));
         context.Plan.Literal($"<dialog data-aioros-sheet class=\"{name}\">");
         return true;
     }

@@ -125,3 +125,13 @@ public sealed partial class Leaves(ImmutableArray<Item> items, int index) : Obse
     [ObservableProperty]
     public partial int Index { get; set; } = index;
 }
+
+public abstract record KanbanItem(string Title, string Due, bool Late);
+
+public sealed record KanbanCard(string Title, string Due, bool Late = false) : KanbanItem(Title, Due, Late);
+
+public sealed record KanbanBug(string Title, string Due, bool Late = false) : KanbanItem(Title, Due, Late);
+
+public sealed record KanbanLane(string Title, bool IsDone, IList<KanbanItem> Cards, bool IsOverLimit = false);
+
+public sealed record KanbanBoard(IList<KanbanLane> Lanes);

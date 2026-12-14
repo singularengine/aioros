@@ -118,7 +118,7 @@ public sealed partial class Web : AvaloniaObject
     /// Set on a control inside a panel with <see cref="BreakpointProperty"/> (Aioros.Cosmo's <c>c:Sidebar</c>): the name of
     /// the panel's <c>bool</c> property that opens the control as a sheet in a narrow window (<c>IsMobileOpen</c>). On the
     /// web the control is written in a <c>&lt;dialog&gt;</c> laid out in its place above the breakpoint and opened as a
-    /// modal below it (the page behind it inert, Escape closing it), its open state kept in the browser.
+    /// modal below it (the page behind it inert and held from scrolling, Escape closing it), its open state kept in the browser.
     /// </summary>
     public static readonly AttachedProperty<string?> SheetProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, string?>("Sheet");

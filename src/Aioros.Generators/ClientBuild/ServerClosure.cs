@@ -9,19 +9,21 @@ namespace Aioros.Generators.ClientBuild;
 /// libraries marked <c>Aioros="Server"</c>, the package graph of its assets file and the assembly of each reference.
 /// A library is server-only when a server reference brings it and no client reference does; a server reference that a
 /// client reference brings anyway is a leak, since the installed client still carries it. Each line holds fields
-/// separated by <c>|</c>: <c>reference|assembly|library|marker</c>, <c>edge|parent|child</c> (an empty parent is the app)
-/// and <c>server|library</c>.
+/// separated by <c>|</c>: <c>reference|assembly|library|marker</c>, <c>edge|parent|child</c> (an empty parent is the app),
+/// <c>server|library</c> and <c>client|library</c>, a package marked <c>Aioros="Client"</c>, whose assemblies and those of
+/// every package it brings client code may use even when they are a known server-only library (<see cref="ServerLibraries"/>).
 /// </summary>
 internal sealed class ServerClosure
 {
     private const string Marked = "referenced with Aioros=\"Server\"";
 
-    private ServerClosure(Dictionary<string, string> libraries, Dictionary<string, string> assemblies, List<(string Server, string Path)> leaks, HashSet<string> contracts)
+    private ServerClosure(Dictionary<string, string> libraries, Dictionary<string, string> assemblies, List<(string Server, string Path)> leaks, HashSet<string> contracts, HashSet<string> clients)
     {
         Libraries = libraries;
         Assemblies = assemblies;
         Leaks = leaks;
         Contracts = contracts;
+        Clients = clients;
     }
 
     /// <summary>Why each server-only library is, by library name.</summary>
@@ -35,6 +37,9 @@ internal sealed class ServerClosure
 
     /// <summary>The assemblies of the references marked <c>Aioros="Contract"</c>.</summary>
     public IReadOnlyCollection<string> Contracts { get; }
+
+    /// <summary>The assemblies a reference marked <c>Aioros="Client"</c> brings, itself included, by assembly name.</summary>
+    public IReadOnlyCollection<string> Clients { get; }
 
     public static ServerClosure Parse(IEnumerable<string> lines)
     {
@@ -70,7 +75,10 @@ internal sealed class ServerClosure
         }
 
         var leaks = servers.Where(client.ContainsKey).Select(leaked => (leaked, Path(leaked, client))).ToList();
-        return new ServerClosure(libraries, assemblies, leaks, description.Contracts);
+        var marked = Walk(description.Clients, children, comparer);
+        var clients = new HashSet<string>(description.References.Where(reference => marked.ContainsKey(reference.Library)).Select(reference => reference.Assembly), comparer);
+        clients.UnionWith(marked.Keys);
+        return new ServerClosure(libraries, assemblies, leaks, description.Contracts, clients);
     }
 
     private static Dictionary<string, string?> Walk(IEnumerable<string> roots, Dictionary<string, SortedSet<string>> children, StringComparer comparer)
@@ -124,6 +132,8 @@ internal sealed class ServerClosure
 
         public HashSet<string> Contracts { get; } = new(Comparer);
 
+        public SortedSet<string> Clients { get; } = new(Comparer);
+
         public HashSet<string> Known { get; } = new(Comparer);
 
         public void Add(string[] fields)
@@ -139,6 +149,9 @@ internal sealed class ServerClosure
                 case "server" when fields.Length >= 2 && fields[1].Length > 0:
                     Servers.Add(fields[1]);
                     break;
+                case "client" when fields.Length >= 2 && fields[1].Length > 0:
+                    Clients.Add(fields[1]);
+                    break;
             }
         }
 
@@ -152,6 +165,10 @@ internal sealed class ServerClosure
             else if (string.Equals(marker, "Contract", StringComparison.OrdinalIgnoreCase))
             {
                 Contracts.Add(assembly);
+            }
+            else if (string.Equals(marker, "Client", StringComparison.OrdinalIgnoreCase))
+            {
+                Clients.Add(library);
             }
         }
 

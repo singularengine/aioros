@@ -37,6 +37,5 @@ if (app.Environment.IsDevelopment())
 }
 
 app.ShowImagesOnDesktop();
-app.MapGameArt();
 app.MapAioros();
 return app.RunAioros();

@@ -15,5 +15,5 @@ static partial class AiorosApplication
         builder.AddGamesServer();
     }
 
-    static partial void Server(WebApplication app) => app.UseServedThreads();
+    static partial void Server(WebApplication app) => app.MapGameArt().UseServedThreads();
 }

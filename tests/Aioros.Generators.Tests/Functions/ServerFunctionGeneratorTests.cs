@@ -302,7 +302,7 @@ public sealed class ServerFunctionGeneratorTests
 
         var warnings = opened.Diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).ToList();
         Assert.Equal(["AIOROS046", "AIOROS046"], warnings.Select(diagnostic => diagnostic.Id));
-        Assert.All(warnings, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.All(warnings, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, diagnostic.Severity));
         Assert.Equal(
             "'Shop.Store.BrowseAsync' is a public HTTP endpoint (/_sf/store/browse) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it",
             warnings[0].GetMessage(System.Globalization.CultureInfo.InvariantCulture));
@@ -317,7 +317,7 @@ public sealed class ServerFunctionGeneratorTests
 
     [Fact]
     [Trait("AC", "FUNCTIONS-34")]
-    public void AFunctionWithoutAnAccessRuleFollowsTheClientSwitch()
+    public void AFunctionWithoutAnAccessRuleIsAnErrorInEveryApp()
     {
         const string open = """
             using System.Threading.Tasks;
@@ -344,7 +344,7 @@ public sealed class ServerFunctionGeneratorTests
         Assert.Equal(2, errors.Length);
         Assert.All(errors, error => Assert.Equal(("AIOROS046", Microsoft.CodeAnalysis.DiagnosticSeverity.Error), (error.Item1, error.Item2)));
         Assert.Equal(errors.Select(error => (error.Item1, Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, error.Item3, error.Item4)), Reported(lowered));
-        Assert.Equal(Reported(lowered), Reported(unset));
+        Assert.Equal(errors, Reported(unset));
         Assert.Equal(Group(unset.Load(), "Shop.StoreFunctions").Routes.Select(route => route.Name), Group(strict.Load(), "Shop.StoreFunctions").Routes.Select(route => route.Name));
     }
 

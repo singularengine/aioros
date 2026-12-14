@@ -49,19 +49,25 @@ public sealed class GuideTools(McpApp app)
         });
 
     [McpServerTool(Name = "scaffold", Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Writes a page (with its loader and view model when asked), a layout, a not-found or an error page at the route's folder under Pages, never over an existing file.")]
+    [Description("Writes a page (with its loader and view model when asked), a layout, a not-found or an error page at the route's folder under Pages, or a server function (its contract in Models, its implementation under Server/ and its registration in Program.Server.cs), never over an existing file.")]
     public async Task<CallToolResult> ScaffoldAsync(
-        [Description("page, layout, not-found or error")] string kind,
+        [Description("page, layout, not-found, error or function")] string kind,
         [Description("The route: /inbox/{id}")] string route = "/",
         [Description("The page's view model class, written in Models")] string? model = null,
         [Description("Write the page's loader: Page.Loader.cs, which runs on the server, or Page.Client.Loader.cs with desktop: true")] bool loader = false,
         [Description("Make the page desktop-only (a:Page.Platforms=\"Desktop\"). It writes no loader by itself: with loader: true, the loader is Page.Client.Loader.cs, which runs on the user's machine and reads workstation state such as a keychain, local files or a local CLI")] bool desktop = false,
         [Description("Answer the files without writing them")] bool dryRun = false,
+        [Description("The server function's name, with kind function: Orders writes Models/IOrdersFunctions.cs, Server/OrdersFunctions.cs and its registration in Program.Server.cs")] string? name = null,
         CancellationToken cancellationToken = default)
     {
         if (!Scaffolder.Kinds.Contains(kind))
         {
             return Answers.Refused("invalid-arguments", $"kind is one of {string.Join(", ", Scaffolder.Kinds)}.");
+        }
+
+        if (kind == "function")
+        {
+            return await FunctionAsync(name, dryRun, cancellationToken);
         }
 
         if (Scaffolder.Plan(app, kind, route, model, loader, desktop) is not { } files || files.Any(file => Sources.PathOf(app, file.Source) is null))
@@ -82,6 +88,42 @@ public sealed class GuideTools(McpApp app)
         }
 
         foreach (var (source, text) in files)
+        {
+            var path = Sources.PathOf(app, source)!;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, text, cancellationToken);
+        }
+
+        return Answers.Ok(new JsonObject { ["written"] = names });
+    }
+
+    private async Task<CallToolResult> FunctionAsync(string? requested, bool dryRun, CancellationToken cancellationToken)
+    {
+        if (FunctionScaffold.Name(requested) is not { } name)
+        {
+            return Answers.Refused("invalid-arguments", "name is the server function's name, a C# identifier such as Orders.");
+        }
+
+        var files = FunctionScaffold.Files(app, name);
+        var existing = files.Where(file => File.Exists(Sources.PathOf(app, file.Source))).Select(static file => file.Source).ToList();
+        if (existing.Count > 0)
+        {
+            return Answers.Refused("exists", $"{string.Join(", ", existing)} already exists; nothing was written.", new JsonObject { ["files"] = new JsonArray([.. existing.Select(static file => (JsonNode)file)]) });
+        }
+
+        var program = Sources.PathOf(app, FunctionScaffold.ProgramServer)!;
+        if (FunctionScaffold.Program(app, name, File.Exists(program) ? await File.ReadAllTextAsync(program, cancellationToken) : null) is not { } registered)
+        {
+            return Answers.Refused("program-server", $"{FunctionScaffold.ProgramServer} has no block-bodied Server(WebApplicationBuilder builder) to register the function in; add {FunctionScaffold.Registration(name)} to it. Nothing was written.");
+        }
+
+        var names = new JsonArray([.. files.Select(static file => (JsonNode)file.Source), FunctionScaffold.ProgramServer]);
+        if (dryRun)
+        {
+            return Answers.Ok(new JsonObject { ["files"] = names });
+        }
+
+        foreach (var (source, text) in files.Append((FunctionScaffold.ProgramServer, registered)))
         {
             var path = Sources.PathOf(app, source)!;
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

@@ -4,10 +4,10 @@ namespace AiorosStarter.Models;
 
 public sealed record Clicks(int Count);
 
-public sealed partial class HomeModel(Clicks clicks, ClickCounter counter)
+public sealed partial class HomeModel(Clicks clicks, IClickFunctions functions)
 {
     public string Message { get; } = $"Clicked {clicks.Count} times.";
 
     [RelayCommand]
-    private void Count() => counter.Increment();
+    private Task CountAsync() => functions.CountAsync();
 }

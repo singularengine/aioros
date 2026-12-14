@@ -3,7 +3,7 @@
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);AIOROS048</NoWarn>
+    <NoWarn>$(NoWarn);AIOROS048;AIOROS060;AIOROS061</NoWarn>
   </PropertyGroup>
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <PackageReference Include="xunit.v3" />

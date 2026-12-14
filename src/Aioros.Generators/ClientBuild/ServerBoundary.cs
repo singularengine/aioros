@@ -11,7 +11,8 @@ namespace Aioros.Generators.ClientBuild;
 /// <summary>
 /// What a client build leaves out, as one compilation sees it: the types and members declared only in server files, and
 /// the assemblies only the server references bring, which MSBuild describes in an additional file marked
-/// <c>AiorosBoundary</c> (<see cref="ServerClosure"/>).
+/// <c>AiorosBoundary</c> (<see cref="ServerClosure"/>); and the known server-only libraries (<see cref="ServerLibraries"/>)
+/// the compilation references, which client code never uses unless their package is marked <c>Aioros="Client"</c>.
 /// </summary>
 internal sealed class ServerBoundary
 {
@@ -19,19 +20,19 @@ internal sealed class ServerBoundary
 
     private readonly IAssemblySymbol _source;
 
-    private ServerBoundary(IAssemblySymbol source, string directory, ServerClosure closure, bool serverFiles)
+    private ServerBoundary(IAssemblySymbol source, string directory, ServerClosure closure, bool serverFiles, bool serverLibraries)
     {
         _source = source;
         Directory = directory;
         Closure = closure;
-        Active = serverFiles || closure.Assemblies.Count > 0;
+        Active = serverFiles || closure.Assemblies.Count > 0 || serverLibraries;
     }
 
     public string Directory { get; }
 
     public ServerClosure Closure { get; }
 
-    /// <summary>Whether the compilation has server files or server-only assemblies at all.</summary>
+    /// <summary>Whether the compilation has server files, server-only assemblies or server-only libraries at all.</summary>
     public bool Active { get; }
 
     public static ServerBoundary Read(Compilation compilation, AnalyzerOptions options, CancellationToken cancellationToken)
@@ -40,7 +41,13 @@ internal sealed class ServerBoundary
         var lines = options.AdditionalFiles
             .Where(file => options.AnalyzerConfigOptionsProvider.GetOptions(file).TryGetValue(Metadata, out var marked) && string.Equals(marked, "true", StringComparison.OrdinalIgnoreCase))
             .SelectMany(file => file.GetText(cancellationToken)?.Lines.Select(line => line.ToString()) ?? []);
-        return new ServerBoundary(compilation.Assembly, directory, ServerClosure.Parse(lines), compilation.SyntaxTrees.Any(tree => ServerFiles.Contains(tree.FilePath, directory)));
+        var closure = ServerClosure.Parse(lines);
+        return new ServerBoundary(
+            compilation.Assembly,
+            directory,
+            closure,
+            compilation.SyntaxTrees.Any(tree => ServerFiles.Contains(tree.FilePath, directory)),
+            compilation.ReferencedAssemblyNames.Any(assembly => ServerLibraries.Covers(assembly.Name) && !closure.Clients.Contains(assembly.Name)));
     }
 
     public bool IsServerFile(SyntaxTree tree) => ServerFiles.Contains(tree.FilePath, Directory);
@@ -55,30 +62,70 @@ internal sealed class ServerBoundary
         _ => null,
     };
 
-    public (string Name, string Why)? Find(ITypeSymbol type)
+    public (string Name, string Why)? Find(ITypeSymbol type) => Search(type, named => Own(named.OriginalDefinition) ?? Assembly(named));
+
+    /// <summary>
+    /// The type or member of a known server-only library <paramref name="symbol"/> names, with the library; null when it
+    /// names none, or when the package that brings it is marked <c>Aioros="Client"</c>.
+    /// </summary>
+    public (string Name, string Library)? Library(ISymbol symbol)
+    {
+        switch (symbol)
+        {
+            case ITypeSymbol type:
+                return Search(type, ServerLibrary);
+            case IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.ReducedExtension or MethodKind.Constructor or MethodKind.PropertyGet or MethodKind.PropertySet } or IPropertySymbol or IFieldSymbol or IEventSymbol:
+                var member = symbol is IMethodSymbol method ? method.ReducedFrom ?? method : symbol;
+                if (member.ContainingType is not { } containing)
+                {
+                    return null;
+                }
+
+                if (ServerLibrary(containing) is { } library)
+                {
+                    return (member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? containing.Name : containing.Name + "." + member.Name, library);
+                }
+
+                return Search(containing, ServerLibrary);
+            default:
+                return null;
+        }
+    }
+
+    private string? ServerLibrary(INamedTypeSymbol type) =>
+        type.ContainingAssembly is { } assembly && !Closure.Clients.Contains(assembly.Identity.Name)
+            ? ServerLibraries.Find(assembly.Identity.Name, MetadataName(type.OriginalDefinition))
+            : null;
+
+    private static string MetadataName(INamedTypeSymbol type) =>
+        type.ContainingType is { } containing ? MetadataName(containing) + "+" + type.MetadataName
+        : type.ContainingNamespace is { IsGlobalNamespace: false } space ? space.ToDisplayString() + "." + type.MetadataName
+        : type.MetadataName;
+
+    private static (string Name, string Why)? Search(ITypeSymbol type, Func<INamedTypeSymbol, string?> why)
     {
         switch (type)
         {
             case IArrayTypeSymbol array:
-                return Find(array.ElementType);
+                return Search(array.ElementType, why);
             case IPointerTypeSymbol pointer:
-                return Find(pointer.PointedAtType);
+                return Search(pointer.PointedAtType, why);
             case INamedTypeSymbol named:
-                if ((Own(named.OriginalDefinition) ?? Assembly(named)) is { } why)
+                if (why(named) is { } found)
                 {
-                    return (named.Name, why);
+                    return (named.Name, found);
                 }
 
-                if (named.ContainingType is { } containing && Find(containing) is { } outer)
+                if (named.ContainingType is { } containing && Search(containing, why) is { } outer)
                 {
                     return outer;
                 }
 
                 foreach (var argument in named.TypeArguments)
                 {
-                    if (Find(argument) is { } found)
+                    if (Search(argument, why) is { } inner)
                     {
-                        return found;
+                        return inner;
                     }
                 }
 

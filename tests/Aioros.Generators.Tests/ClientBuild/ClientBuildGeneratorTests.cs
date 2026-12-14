@@ -162,24 +162,24 @@ public sealed class ClientBuildGeneratorTests
             }
             """;
         var analyzer = new ServerRegistrationAnalyzer();
-        Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool client = false)
+        Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool transitional = false)
         {
-            var harness = new GeneratorHarness().Source(ServerFunctionGeneratorTests.Hosting).Source(HostRole).Source(Client).Source(Backend).Source(Implementation, "Shared/Orders.cs").Source(Program, path);
-            return (client ? harness.Property("AiorosClient", "true") : harness).AnalyzeAsync(analyzer);
+            var harness = new GeneratorHarness().Source(ServerFunctionGeneratorTests.Hosting).Source(HostRole).Source(Client).Source(Backend).Source(Implementation, "Server/Orders.cs").Source(Program, path);
+            return (transitional ? harness.Property("AiorosClient", "false") : harness).AnalyzeAsync(analyzer);
         }
 
-        var warned = await AnalyzeAsync("Program.cs");
-        var refused = await AnalyzeAsync("Program.cs", client: true);
+        var refused = await AnalyzeAsync("Program.cs");
+        var warned = await AnalyzeAsync("Program.cs", transitional: true);
         var allowed = ServerPaths.Select(path => AnalyzeAsync(path));
 
-        Assert.Equal(Twice, warned.Select(diagnostic => diagnostic.Id));
-        Assert.All(warned, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Equal(Twice, refused.Select(diagnostic => diagnostic.Id));
         Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
-        Assert.Equal(2, refused.Length);
+        Assert.All(warned, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Equal(2, warned.Length);
         Assert.Equal(
             "'AddServerFunction<IOrders, Orders>(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without",
-            warned[0].GetMessage(CultureInfo.InvariantCulture));
-        Assert.StartsWith("'builder.Server(...)' is in client code", warned[1].GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            refused[0].GetMessage(CultureInfo.InvariantCulture));
+        Assert.StartsWith("'builder.Server(...)' is in client code", refused[1].GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.All(await Task.WhenAll(allowed), diagnostics => Assert.Empty(diagnostics));
     }
 

@@ -57,7 +57,7 @@ public sealed class ServerFunctionGenerator : IIncrementalGenerator
         "A server function has no access rule",
         "'{0}' is a public HTTP endpoint (/_sf/{1}/{2}) that anyone can call without signing in, because neither it nor its implementation or interface has an access rule; add [Authorize] to its implementation or the method, or [AllowAnonymous] if anyone may call it",
         "Aioros",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor Overridden = new(

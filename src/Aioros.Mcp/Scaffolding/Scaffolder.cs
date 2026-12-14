@@ -10,7 +10,7 @@ namespace Aioros.Mcp.Scaffolding;
 /// </summary>
 public static class Scaffolder
 {
-    public static readonly ImmutableArray<string> Kinds = ["page", "layout", "not-found", "error"];
+    public static readonly ImmutableArray<string> Kinds = ["page", "layout", "not-found", "error", "function"];
 
     /// <summary>The files to write, relative to the app's folder, or none when the route leaves <c>Pages</c>.</summary>
     /// <remarks>A <paramref name="desktop"/> page leaves out the web, and its loader is a client loader, <c>Page.Client.Loader.cs</c>, which runs on the user's machine.</remarks>

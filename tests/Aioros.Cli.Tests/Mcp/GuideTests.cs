@@ -111,4 +111,85 @@ public sealed class GuideTests
         Assert.Equal("outside-project", Code(outside));
         Assert.False(Directory.Exists(Path.Combine(app.Folder.FullName, "Shop", "escape")));
     }
+
+    [Fact]
+    [Trait("AC", "MCP-63")]
+    public async Task AServerFunctionIsScaffoldedIntoItsPlacesAsync()
+    {
+        await using var app = await DesignedApp.StartAsync();
+        await using var mcp = await McpHarness.ServeAsync(app.Tools());
+        const string Custom = """
+            using Shop.Data;
+
+            static partial class AiorosApplication
+            {
+                static partial void Server(WebApplicationBuilder services)
+                {
+                    services.Services.AddSingleton<Store>();
+                }
+
+                static partial void Server(WebApplication app) => app.MapGet("/health", () => "ok");
+            }
+
+            """;
+
+        var (_, dry) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "Orders", ["dryRun"] = true });
+        var dryWrote = File.Exists(app.PathOf("Server/OrdersFunctions.cs")) || File.Exists(app.PathOf("Program.Server.cs"));
+        var (_, created) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "Orders" });
+        var contract = await app.ReadAsync("Models/IOrdersFunctions.cs");
+        var implementation = await app.ReadAsync("Server/OrdersFunctions.cs");
+        var program = await app.ReadAsync("Program.Server.cs");
+        var (_, again) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "Orders" });
+        await File.WriteAllTextAsync(app.PathOf("Program.Server.cs"), Custom, TestContext.Current.CancellationToken);
+        var (_, edited) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "billing" });
+        var editedProgram = await app.ReadAsync("Program.Server.cs");
+        await File.WriteAllTextAsync(app.PathOf("Program.Server.cs"), "static partial class AiorosApplication\n{\n    static partial void Server(WebApplicationBuilder builder) => builder.Services.AddSingleton<object>();\n}\n", TestContext.Current.CancellationToken);
+        var (_, refused) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "Stock" });
+        var (_, invalid) = await mcp.CallAsync("scaffold", new() { ["kind"] = "function", ["name"] = "9lives" });
+
+        string[] files = ["Models/IOrdersFunctions.cs", "Server/OrdersFunctions.cs", "Program.Server.cs"];
+        Assert.Equal(files, dry.GetProperty("files").EnumerateArray().Select(static file => file.GetString()));
+        Assert.False(dryWrote);
+        Assert.Equal(files, created.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.Contains("namespace Shop.Models;", contract, StringComparison.Ordinal);
+        Assert.Contains("public interface IOrdersFunctions", contract, StringComparison.Ordinal);
+        Assert.Contains("namespace Shop.Server;", implementation, StringComparison.Ordinal);
+        Assert.Contains("[Authorize]\npublic sealed class OrdersFunctions : IOrdersFunctions", implementation, StringComparison.Ordinal);
+        Assert.Equal("""
+            using Shop.Models;
+            using Shop.Server;
+
+            static partial class AiorosApplication
+            {
+                static partial void Server(WebApplicationBuilder builder)
+                {
+                    builder.AddServerFunction<IOrdersFunctions, OrdersFunctions>("orders");
+                }
+            }
+
+            """, program);
+        Assert.Equal("exists", Code(again));
+        Assert.Equal(["Models/IBillingFunctions.cs", "Server/BillingFunctions.cs", "Program.Server.cs"], edited.GetProperty("written").EnumerateArray().Select(static file => file.GetString()));
+        Assert.Equal("""
+            using Shop.Data;
+            using Shop.Models;
+            using Shop.Server;
+
+            static partial class AiorosApplication
+            {
+                static partial void Server(WebApplicationBuilder services)
+                {
+                    services.AddServerFunction<IBillingFunctions, BillingFunctions>("billing");
+                    services.Services.AddSingleton<Store>();
+                }
+
+                static partial void Server(WebApplication app) => app.MapGet("/health", () => "ok");
+            }
+
+            """, editedProgram);
+        Assert.Equal("program-server", Code(refused));
+        Assert.Contains("builder.AddServerFunction<IStockFunctions, StockFunctions>(\"stock\");", refused.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.False(File.Exists(app.PathOf("Server/StockFunctions.cs")));
+        Assert.Equal("invalid-arguments", Code(invalid));
+    }
 }

@@ -41,11 +41,11 @@ AIOROS041 | Aioros | Error | Diagnostics
 AIOROS042 | Aioros | Error | Diagnostics
 AIOROS043 | Aioros | Error | Diagnostics
 AIOROS044 | Aioros | Warning | Diagnostics
-AIOROS046 | Aioros | Warning | ServerFunctionGenerator
-AIOROS048 | Aioros | Warning | ServerRegistrationAnalyzer
-AIOROS049 | Aioros | Warning | BoundaryAnalyzer
-AIOROS050 | Aioros | Warning | BoundaryAnalyzer
-AIOROS052 | Aioros | Warning | ContractAnalyzer
+AIOROS046 | Aioros | Error | ServerFunctionGenerator
+AIOROS048 | Aioros | Error | ServerRegistrationAnalyzer
+AIOROS049 | Aioros | Error | BoundaryAnalyzer
+AIOROS050 | Aioros | Error | BoundaryAnalyzer
+AIOROS052 | Aioros | Error | ContractAnalyzer
 AIOROS053 | Aioros | Error | ContractAnalyzer
 AIOROS054 | Aioros | Error | Diagnostics
 AIOROS055 | Aioros | Error | Diagnostics
@@ -53,3 +53,6 @@ AIOROS056 | Aioros | Warning | ServerFunctionGenerator
 AIOROS057 | Aioros | Warning | Diagnostics
 AIOROS058 | Aioros | Error | Diagnostics
 AIOROS059 | Aioros | Error | Diagnostics
+AIOROS060 | Aioros | Error | ServerRegistrationAnalyzer
+AIOROS061 | Aioros | Error | BoundaryAnalyzer
+AIOROS062 | Aioros | Warning | BoundaryAnalyzer

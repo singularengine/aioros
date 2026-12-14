@@ -24,7 +24,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
         "A server function's contract is not client code",
         "{0}",
         "Aioros",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor OutsideContractProject = new(
@@ -120,6 +120,10 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer
                     if (boundary.Find(type) is { } found)
                     {
                         report(Diagnostic.Create(ServerOnlyContract, at, severity, null, null, $"'{name}' {verb} '{found.Name}', which is server-only ({found.Why}); {Remedy}"));
+                    }
+                    else if (boundary.Library(type) is { } library)
+                    {
+                        report(Diagnostic.Create(ServerOnlyContract, at, severity, null, null, $"'{name}' {verb} '{library.Name}', which is server-only (from {library.Library}, a server-only library); {Remedy}"));
                     }
                     else if (Entity(type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default)) is { } entity)
                     {

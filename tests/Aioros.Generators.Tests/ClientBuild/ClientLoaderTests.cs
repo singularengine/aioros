@@ -203,7 +203,7 @@ public sealed class ClientLoaderTests
                 public int Stock() => Backend.Stock.Count();
             }
             """;
-        static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool client = false)
+        static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path, bool transitional = false)
         {
             var harness = new GeneratorHarness()
                 .Library("Backend", Backend)
@@ -211,11 +211,11 @@ public sealed class ClientLoaderTests
                 .Source(Models)
                 .Source(Vault, "Server/Vault.cs")
                 .Source(Leaky, path);
-            return (client ? harness.Property("AiorosClient", "true") : harness).AnalyzeAsync(new BoundaryAnalyzer());
+            return [.. (await (transitional ? harness.Property("AiorosClient", "false") : harness).AnalyzeAsync(new BoundaryAnalyzer())).Where(diagnostic => diagnostic.Id != "AIOROS062")];
         }
 
-        var warned = await AnalyzeAsync("Pages/Page.Client.Loader.cs");
-        var refused = await AnalyzeAsync("Pages/Page.Client.Loader.cs", client: true);
+        var refused = await AnalyzeAsync("Pages/Page.Client.Loader.cs");
+        var warned = await AnalyzeAsync("Pages/Page.Client.Loader.cs", transitional: true);
         var allowed = await AnalyzeAsync("Pages/Page.Loader.cs");
 
         Assert.Equal(
@@ -223,9 +223,9 @@ public sealed class ClientLoaderTests
                 (6, $"'MachineLoader' uses 'Vault', which is server-only (declared in Server/Vault.cs, a server file); {Remedy}"),
                 (7, $"'MachineLoader' uses 'Stock', which is server-only (declared in Backend, referenced with Aioros=\"Server\"); {Remedy}"),
             ],
-            warned.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
-        Assert.All(warned, diagnostic => Assert.Equal(("AIOROS049", DiagnosticSeverity.Warning), (diagnostic.Id, diagnostic.Severity)));
-        Assert.All(refused, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+            refused.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
+        Assert.All(refused, diagnostic => Assert.Equal(("AIOROS049", DiagnosticSeverity.Error), (diagnostic.Id, diagnostic.Severity)));
+        Assert.All(warned, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
         Assert.Equal(warned.Length, refused.Length);
         Assert.Empty(allowed);
     }

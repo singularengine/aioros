@@ -37,9 +37,7 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         {
             var options = start.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
             var directory = options.TryGetValue("build_property.MSBuildProjectDirectory", out var value) ? value : string.Empty;
-            var severity = options.TryGetValue("build_property.AiorosClient", out var client) && string.Equals(client, "true", StringComparison.OrdinalIgnoreCase)
-                ? DiagnosticSeverity.Error
-                : DiagnosticSeverity.Warning;
+            var severity = BoundaryAnalyzer.Severity(options);
             start.RegisterOperationAction(operation => Analyze(operation, directory, severity), OperationKind.Invocation);
         });
     }

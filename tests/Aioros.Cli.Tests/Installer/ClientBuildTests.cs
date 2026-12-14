@@ -410,10 +410,82 @@ public sealed class ClientBuildTests
         }
     }
 
+    [Fact]
+    [Trait("AC", "CLIENT-34")]
+    public async Task AnAppThatNamesItsServerIsStrictByDefaultAsync()
+    {
+        Assert.Equal(("true", "true"), await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer>", string.Empty));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-38")]
+    public async Task AnAppThatDeclaresItsBoundaryInFilesOrReferencesIsStrictByDefaultAsync()
+    {
+        string[] seen =
+        [
+            (await SwitchAsync(string.Empty, string.Empty, ("server/Orders.cs", "namespace Shop.Server;\npublic static class Orders;\n"))).Build,
+            (await SwitchAsync(string.Empty, string.Empty, ("Program.Server.cs", "namespace Shop;\npublic static class Hosting;\n"))).Build,
+            (await SwitchAsync(string.Empty, "<ProjectReference Include=\"../Backend/Backend.csproj\" Aioros=\"Server\" />")).Build,
+            (await SwitchAsync(string.Empty, "<ProjectReference Include=\"../Backend/Backend.csproj\" Aioros=\"Contract\" />")).Build,
+        ];
+
+        Assert.Equal(["true", "true", "true", "true"], seen);
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-35")]
+    public async Task AnExplicitFalseKeepsTheBoundaryDiagnosticsWarningsAsync()
+    {
+        Assert.Equal(("false", "false"), await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer><AiorosClient>false</AiorosClient>", string.Empty, ("Server/Orders.cs", "namespace Shop.Server;\npublic static class Orders;\n")));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-36")]
+    public async Task AWebOnlyAppKeepsWarningsAsync()
+    {
+        Assert.Equal((string.Empty, string.Empty), await SwitchAsync(string.Empty, string.Empty, ("Pages/Page.Loader.cs", "namespace Shop.Pages;\npublic static class PageLoader;\n")));
+    }
+
+    /// <summary>
+    /// The client switch the analyzers see, as the build writes it into their configuration, in a normal build and in
+    /// an installer's build (<c>AiorosInstalled</c>) of an app with the given properties, items and files, beside a
+    /// <c>Backend</c> class library it may reference.
+    /// </summary>
+    private static async Task<(string Build, string Installer)> SwitchAsync(string properties, string items, params (string Path, string Text)[] files)
+    {
+        var work = Directory.CreateTempSubdirectory("aioros-client-switch-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName, items, properties);
+            var backend = Directory.CreateDirectory(Path.Combine(work.FullName, "Backend")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(backend, "Backend.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>""", TestContext.Current.CancellationToken);
+            foreach (var (path, text) in files)
+            {
+                var file = Path.Combine(Path.GetDirectoryName(project)!, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
+            }
+
+            return (await SeenAsync(project), await SeenAsync(project, Installed));
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
+    private static async Task<string> SeenAsync(string project, params string[] properties)
+    {
+        var (code, output) = await DotnetAsync(["msbuild", project, "-restore", "-t:GenerateMSBuildEditorConfigFile", "-nologo", .. properties]);
+        Assert.True(code == 0, output);
+        var configuration = await File.ReadAllLinesAsync(Path.Combine(Path.GetDirectoryName(project)!, "obj", "Debug", "net11.0", "Shop.GeneratedMSBuildEditorConfig.editorconfig"), TestContext.Current.CancellationToken);
+        return configuration.Single(line => line.StartsWith("build_property.AiorosClient = ", StringComparison.Ordinal))["build_property.AiorosClient = ".Length..];
+    }
+
     private static string[] Files(string folder, string pattern) =>
         Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal)!] : [];
 
-    private static async Task<string> ProjectAsync(string work, string items = "")
+    private static async Task<string> ProjectAsync(string work, string items = "", string properties = "")
     {
         var folder = Directory.CreateDirectory(Path.Combine(work, "Shop")).FullName;
         var targets = Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros", "build", "Aioros.targets");
@@ -424,6 +496,7 @@ public sealed class ClientBuildTests
                 <TargetFramework>net11.0</TargetFramework>
                 <AssemblyName>Shop</AssemblyName>
                 <ImplicitUsings>enable</ImplicitUsings>
+                {properties}
               </PropertyGroup>
               <ItemGroup>{items}</ItemGroup>
               <Import Project="{targets}" />

@@ -316,6 +316,39 @@ public sealed class ServerFunctionGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "FUNCTIONS-34")]
+    public void AFunctionWithoutAnAccessRuleFollowsTheClientSwitch()
+    {
+        const string open = """
+            using System.Threading.Tasks;
+            namespace Shop;
+            public interface IStore { Task BrowseAsync(); [ServerFunction("pay")] Task BuyAsync(int id); }
+            public sealed class Store : IStore
+            {
+                public Task BrowseAsync() => Task.CompletedTask;
+                public Task BuyAsync(int id) => Task.CompletedTask;
+            }
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder) => Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IStore, Store>(builder, "store");
+            }
+            """;
+        var strict = Build(("AiorosClient", "true"), "using Aioros.Functions;\n" + open);
+        var lowered = Build(("AiorosClient", "false"), "using Aioros.Functions;\n" + open);
+        var unset = Build("using Aioros.Functions;\n" + open);
+
+        static (string, Microsoft.CodeAnalysis.DiagnosticSeverity, string, int)[] Reported(GeneratorResult result) =>
+            [.. result.Diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic => (diagnostic.Id, diagnostic.Severity, diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Location.SourceSpan.Start))];
+
+        var errors = Reported(strict);
+        Assert.Equal(2, errors.Length);
+        Assert.All(errors, error => Assert.Equal(("AIOROS046", Microsoft.CodeAnalysis.DiagnosticSeverity.Error), (error.Item1, error.Item2)));
+        Assert.Equal(errors.Select(error => (error.Item1, Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, error.Item3, error.Item4)), Reported(lowered));
+        Assert.Equal(Reported(lowered), Reported(unset));
+        Assert.Equal(Group(unset.Load(), "Shop.StoreFunctions").Routes.Select(route => route.Name), Group(strict.Load(), "Shop.StoreFunctions").Routes.Select(route => route.Name));
+    }
+
+    [Fact]
     [Trait("AC", "FUNCTIONS-32")]
     public void AnAuthorizeOverriddenBesideItOrFromFartherAwayIsReported()
     {
@@ -697,9 +730,16 @@ public sealed class ServerFunctionGeneratorTests
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private static GeneratorResult Build(params string[] sources)
+    private static GeneratorResult Build(params string[] sources) => Build(null, sources);
+
+    private static GeneratorResult Build((string Name, string Value)? property, params string[] sources)
     {
         var harness = new GeneratorHarness().Source(Hosting);
+        if (property is var (name, value))
+        {
+            harness.Property(name, value);
+        }
+
         foreach (var source in sources)
         {
             harness.Source(source);

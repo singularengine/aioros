@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-33 criteria. Each has an identifier and exactly one test.
+38 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -94,7 +94,7 @@ The generators read the left-out files as an analysis-only compilation, so the c
 
 ## Boundary
 
-Client code is every file of the app but its server files, and it compiles in the client build without them and without the server references. An analyzer reports, in every build and so in the editor while the code is written, client code that would not exist in the installed client. A warning, and an error once the app declares that it ships a client installer (`<AiorosClient>true</AiorosClient>`). MSBuild describes the references to the analyzer in an additional file, as Roslyn's banned and public API analyzers read theirs.
+Client code is every file of the app but its server files, and it compiles in the client build without them and without the server references. An analyzer reports, in every build and so in the editor while the code is written, client code that would not exist in the installed client. A warning in an app that never opted into the split, and an error in an app that declares its client and server boundary (see [Strict by default](#strict-by-default)). MSBuild describes the references to the analyzer in an additional file, as Roslyn's banned and public API analyzers read theirs.
 
 ### CLIENT-11: Client code that uses a server file's code is reported
 
@@ -130,8 +130,44 @@ Client code is every file of the app but its server files, and it compiles in th
 ### CLIENT-14: The build describes the server references to the analyzer
 
 - **Given** the app of CLIENT-01, a client file `Models/Leaky.cs` that uses the backend's `Stock`, and a client project reference `ClientSplit.Helpers` that references the backend
-- **When** it is built normally, not as a client
+- **When** it is built normally, not as a client, with `AiorosClient` set to `false`
 - **Then** the build succeeds and reports `AIOROS049` at `Models/Leaky.cs` and the line of the use, and `AIOROS050` naming `ClientSplit.Backend` and `ClientSplit.Helpers`, as warnings.
+
+## Strict by default
+
+An app declares its client and server boundary when it names its server in its project (`<AiorosServer>`, the origin the installed client calls), marks a reference `Aioros="Server"` or `Aioros="Contract"`, or holds server files of its own: the top-level `Server/` folder or a `*.Server.cs` file (`Program.Server.cs` included), whatever their case. A loader (`*.Loader.cs`) is not a declaration, since every web app with a loader has one. One package serves the website and the desktop, so nothing else in a project says it ships a client; an app that passes its server only through `aioros build --installer --server=` still declares the boundary through its files and references. Such an app's `AiorosClient` defaults to `true` before the analyzers' configuration is written, in every build and so in the editor's, which turns the boundary diagnostics (`AIOROS048`, `AIOROS049`, `AIOROS050`, `AIOROS052`) and `AIOROS046` into errors. An app that never opted into the split keeps them warnings. The publish leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) are errors whatever the switch says.
+
+*Precedent: Next.js's `server-only` fails the build once a module declares itself server-only, and Remix and React Router refuse a `.server` module the client imports, with no further opt-in; TypeScript's `strict` is the default of a new project and is turned off one flag at a time.*
+
+### CLIENT-34: An app that names its server is strict by default
+
+- **Given** an app whose project sets `AiorosServer` and not `AiorosClient`
+- **When** it is built normally, and as a client installer (`AiorosInstalled`)
+- **Then** the analyzers' configuration says `build_property.AiorosClient = true` in both.
+
+### CLIENT-38: An app that declares its boundary in files or references is strict by default
+
+- **Given** four apps without `AiorosServer` or `AiorosClient`: one with `server/Orders.cs` (any case), one with `Program.Server.cs`, one with a project reference marked `Aioros="Server"` and one with a project reference marked `Aioros="Contract"`
+- **When** each is built normally
+- **Then** the analyzers' configuration of each says `build_property.AiorosClient = true`.
+
+### CLIENT-35: An explicit false keeps the boundary diagnostics warnings
+
+- **Given** an app whose project sets `AiorosServer` and `<AiorosClient>false</AiorosClient>`, and holds `Server/Orders.cs`
+- **When** it is built normally, and as a client installer
+- **Then** the analyzers' configuration says `build_property.AiorosClient = false` in both, so the boundary diagnostics and `AIOROS046` are warnings; the leak check still fails the client publish (CLIENT-15).
+
+### CLIENT-36: A web-only app keeps warnings
+
+- **Given** an app that sets neither `AiorosServer` nor `AiorosClient`, has no server file and no marked reference, and has an ordinary loader, `Pages/Page.Loader.cs`
+- **When** it is built normally, and as an installer with its server in process (`AiorosInstalled` alone)
+- **Then** the analyzers' configuration says `build_property.AiorosClient = ` (empty) in both, so the boundary diagnostics are warnings (CLIENT-14).
+
+### CLIENT-37: The editor's build of an app with a declared boundary fails on it
+
+- **Given** the app of CLIENT-14, whose backend is marked `Aioros="Server"`, with no `AiorosServer` and no `AiorosClient`
+- **When** it is built normally, not as a client, as the editor builds it
+- **Then** the build fails with `error AIOROS049` at `Models/Leaky.cs` and the line of the use, and `error AIOROS050` naming `ClientSplit.Backend` and `ClientSplit.Helpers`.
 
 ## Leak check
 

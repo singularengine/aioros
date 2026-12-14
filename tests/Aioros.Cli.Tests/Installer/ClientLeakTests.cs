@@ -17,6 +17,17 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
     }
 
     [Fact]
+    [Trait("AC", "CLIENT-37")]
+    public void TheEditorsBuildOfAnAppWithADeclaredBoundaryFailsOnIt()
+    {
+        var (code, output) = leaky.Strict;
+
+        Assert.NotEqual(0, code);
+        Assert.Matches(@"Models[\\/]Leaky\.cs\(4,\d+\): error AIOROS049: 'Leaky' uses 'Stock', which is server-only", output);
+        Assert.Contains("error AIOROS050: 'ClientSplit.Backend' is referenced with Aioros=\"Server\", but the client reference 'ClientSplit.Helpers' depends on it (ClientSplit.Helpers > ClientSplit.Backend)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "CLIENT-15")]
     public void AClientInstallerThatWouldCarryAServerReferenceFails()
     {
@@ -51,8 +62,8 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
 
     /// <summary>
     /// The fixture app, taking Aioros from its packed packages, with a client file that uses the server-marked backend
-    /// and a client project reference that references the backend, built normally, then published as a client installer
-    /// without that file and with a step that adds a server file back; and the fixture app published as a client installer with the step that
+    /// and a client project reference that references the backend, built normally with the client switch lowered, built
+    /// again with its default, then published as a client installer without that file and with a step that adds a server file back; and the fixture app published as a client installer with the step that
     /// keeps the server references' packages out of its publish taken away, as a packaging gap would.
     /// </summary>
     public sealed class Leaky(PackedFramework framework) : IAsyncLifetime
@@ -93,6 +104,8 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
 
         public (int Code, string Output) Built { get; private set; }
 
+        public (int Code, string Output) Strict { get; private set; }
+
         public (int Code, string Output) Published { get; private set; }
 
         public (int Code, string Output) Gap { get; private set; }
@@ -116,12 +129,13 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
             await File.WriteAllTextAsync(Path.Combine(gap, "Directory.Build.targets"), Gapped);
             if (framework.Packed.Exit != 0)
             {
-                Built = Published = Gap = framework.Packed;
+                Built = Strict = Published = Gap = framework.Packed;
                 return;
             }
 
             string[] client = ["-c", "Release", "-p:AiorosInstalled=true", "-p:AiorosServer=https://shop.example"];
-            Built = await DotnetAsync("build", project, "-c", "Release");
+            Built = await DotnetAsync("build", project, "-c", "Release", "-p:AiorosClient=false");
+            Strict = await DotnetAsync("build", project, "-c", "Release");
             File.Delete(Path.Combine(app, "ClientSplit", "Models", "Leaky.cs"));
             Published = await DotnetAsync(["publish", project, "-o", Path.Combine(_work.FullName, "client"), .. client]);
             Gap = await DotnetAsync(["publish", Path.Combine(gap, "ClientSplit", "ClientSplit.csproj"), "-o", Path.Combine(_work.FullName, "gap-client"), .. client]);

@@ -8,7 +8,9 @@ namespace Aioros.Targets.Ssr.Hosting;
 /// folder or a page is named by its folder under <c>Pages</c> (<c>/account</c>, <c>/(app)/reports</c>,
 /// <c>/issues/[id]</c>), matched without case; a folder covers every page below it. A convention's rules come before
 /// the page's own, and allowing anonymous visitors, by a convention or by <c>[AllowAnonymous]</c> on the page, lifts
-/// every rule.
+/// every rule. The special pages (not found, error, the native-only stand-in) are pages at <c>/</c> to the folder
+/// conventions, so <c>AuthorizeFolder("/")</c> and <c>AllowAnonymousToFolder("/")</c> reach them; a page convention
+/// never names them.
 /// </summary>
 public sealed class PageConventions
 {
@@ -31,7 +33,14 @@ public sealed class PageConventions
     {
         ArgumentNullException.ThrowIfNull(page);
         var path = FolderOf(page.Source);
-        var matching = _conventions.Where(convention => convention.Matches(path)).ToList();
+        return Applied(page, _conventions.Where(convention => convention.Matches(path)).ToList());
+    }
+
+    internal PageDefinition? Special(PageDefinition? page) =>
+        page is null ? null : Applied(page, _conventions.Where(convention => convention.Folder && convention.Matches("/")).ToList());
+
+    private static PageDefinition Applied(PageDefinition page, List<Convention> matching)
+    {
         if (matching.Count == 0)
         {
             return page;
@@ -39,7 +48,7 @@ public sealed class PageConventions
 
         return page.AllowAnonymous || matching.Any(convention => convention.Access is null)
             ? page with { Access = [], AllowAnonymous = true }
-            : page with { Access = [.. matching.Select(convention => convention.Access!), .. page.Access] };
+            : page with { Access = [.. matching.Select(convention => convention.Access!).Where(access => !page.Access.Contains(access)), .. page.Access] };
     }
 
     private PageConventions Add(string path, bool folder, PageAccess? access)

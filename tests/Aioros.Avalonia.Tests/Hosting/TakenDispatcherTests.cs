@@ -26,9 +26,12 @@ public sealed class TakenDispatcherTests
             var start = (Task)host.GetMethod("StartAsync")!.Invoke(null, [typeof(object), true, null])!;
 
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => start);
+            var selects = context.LoadFromAssemblyName(new AssemblyName("Aioros.Avalonia")).GetType("Aioros.Avalonia.Controls.OnPlatformExtension", throwOnError: true)!.GetMethod("ShouldProvideOption")!;
+            var chosen = ((string[])["WEB", "LINUX", "WINDOWS", "OSX"]).Select(option => (bool)selects.Invoke(null, [option])!).ToArray();
 
             Assert.Contains("('a request')", error.Message, StringComparison.Ordinal);
             Assert.Contains("a page's model created an Avalonia object outside Avalonia's thread before the engine started", error.Message, StringComparison.Ordinal);
+            Assert.Equal([false, OperatingSystem.IsLinux(), OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()], chosen);
         }
         finally
         {

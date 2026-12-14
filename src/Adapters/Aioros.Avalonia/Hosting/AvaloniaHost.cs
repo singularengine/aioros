@@ -22,21 +22,17 @@ public sealed class AvaloniaHost : IAsyncDisposable
     /// <summary>
     /// Starts Avalonia's headless platform on a thread of its own. With <paramref name="web"/>, every XAML it loads is
     /// loaded for the web, so <c>a:OnPlatform</c> chooses its <c>Web</c> value; a process renders either for the web or
-    /// for the desktop. What a page's code throws on Avalonia's thread outside the call that ran it fails only that page's
-    /// job, or is written to <paramref name="logger"/> once the page has answered; it never ends the process. Its windows
-    /// draw a frame only when a capture asks for one: its render timer ticks once a second, not at 60 frames a second, since
-    /// nothing reads the frames of a page that is written.
+    /// for the desktop, and only the host that takes Avalonia's thread decides which: one refused because another thread
+    /// owns Avalonia's dispatcher leaves the process's platform as it was. What a page's code throws on Avalonia's thread
+    /// outside the call that ran it fails only that page's job, or is written to <paramref name="logger"/> once the page
+    /// has answered; it never ends the process. Its windows draw a frame only when a capture asks for one: its render timer
+    /// ticks once a second, not at 60 frames a second, since nothing reads the frames of a page that is written.
     /// </summary>
     public static async Task<AvaloniaHost> StartAsync(Type applicationType, bool web = false, ILogger? logger = null)
     {
-        if (web)
-        {
-            Controls.XamlPlatform.UseWeb();
-        }
-
         var host = new AvaloniaHost(logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => host.Run(applicationType, ready)) { IsBackground = true, Name = "Aioros UI" };
+        var thread = new Thread(() => host.Run(applicationType, web, ready)) { IsBackground = true, Name = "Aioros UI" };
         thread.Start();
         await ready.Task;
         return host;
@@ -142,7 +138,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         _stop.Dispose();
     }
 
-    private void Run(Type applicationType, TaskCompletionSource ready)
+    private void Run(Type applicationType, bool web, TaskCompletionSource ready)
     {
         if (Dispatcher.UIThread is { } taken && !taken.CheckAccess())
         {
@@ -150,6 +146,11 @@ public sealed class AvaloniaHost : IAsyncDisposable
                 $"Avalonia's UI dispatcher belongs to thread {taken.Thread.ManagedThreadId} ('{taken.Thread.Name ?? "unnamed"}'), not to Aioros's engine: a page's model created an Avalonia object outside Avalonia's thread before the engine started, and the first Avalonia object a thread creates takes Avalonia's UI dispatcher for it. "
                 + "Create such objects only in models the generator marks (ModelsUseAvalonia), which are created on Avalonia's thread, or keep them out of the models (a path's data as a string, an image as its URI)."));
             return;
+        }
+
+        if (web)
+        {
+            Controls.XamlPlatform.UseWeb();
         }
 
         try

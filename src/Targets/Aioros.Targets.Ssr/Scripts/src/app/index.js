@@ -364,11 +364,12 @@ async function showAnswer(r, push, keep) {
 }
 function leaveModals() {
   const a = pageAddress();
-  a !== answeredAddress && document.querySelectorAll("dialog[data-aioros-modal][open]:not([data-aioros-known]),dialog[data-aioros-sheet][open]").forEach(d => {
-    d.close();
-    d.getAnimations({ subtree: true }).forEach(n => n.finish());
-  });
+  a !== answeredAddress && document.querySelectorAll("dialog[data-aioros-modal][open]:not([data-aioros-known]),dialog[data-aioros-sheet][open]").forEach(closeAtOnce);
   answeredAddress = a;
+}
+function closeAtOnce(d) {
+  d.close();
+  d.getAnimations({ subtree: true }).forEach(n => n.finish());
 }
 function resetPopovers() {
   document.querySelectorAll("[popover]:not([data-aioros-deck])").forEach(p => {
@@ -465,6 +466,9 @@ document.addEventListener("click", e => {
     if (!th && hasUnsavedChanges() && !confirm("Leave this page? Changes you made may not be saved.")) return;
     th || leave();
     go(u.href, !th, th, th);
+  } else {
+    const s = a.closest("dialog[data-aioros-sheet][open]");
+    s && closeAtOnce(s);
   }
 });
 const rovingSelector = "[data-aioros-roving]",

@@ -1655,6 +1655,22 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: OVERLAY-20, where an answer at the same address leaves a dialog the browser opened open; the HTML specification's `close()`, the only way out of the top layer. Issue #215.*
 
+### SSR-514: A link to the current address closes the flag's sheet it is in
+
+- **Given** the flagged panel of SSR-229 in a viewport 390 px wide, its sheet opened by the trigger (`showModal`) and holding a link to the address shown (`/flags`)
+- **When** the link is clicked
+- **Then** the sheet is closed and out of the top layer (`open` false and not `:modal`), the page behind it is no longer inert (the trigger is the element at its own center), the sheet's `close` event fires once, the trigger says `aria-expanded="false"` and the address stays the same without a request; before, the click stopped at the address shown and left the sheet open over the page.
+
+*Precedent: shadcn/ui's sidebar, whose mobile sheet is closed by every menu link it holds (`setOpenMobile(false)`), the current page's included; the HTML specification's `close()`. Issue #215.*
+
+### SSR-515: A flag's sheet in a layout closes on a link to a page with tabs
+
+- **Given** a layout holding the flagged panel of SSR-229, its sheet holding links to two pages, and a header writing the page's title, so a navigation between them replaces the whole form; the second page holds a tab control (`data-aioros-tabs`); a viewport 390 px wide
+- **When** the first page is loaded directly, the trigger opens the sheet, its link to the tab page is followed, then the second tab and the trigger are tapped
+- **Then** after the navigation nothing is `:modal`, the sheet is closed and the trigger and the second tab are each the element at their own center; the tap selects the second tab (`aria-selected="true"`) with still nothing `:modal`, and the trigger's tap opens the sheet again as a modal dialog. With the morph removing a sheet's `open` (preview.16), the sheet stayed in the top layer and the tab page was inert.
+
+*Precedent: the Playwright probe of Aioros.Cosmo's mobile sidebar that reproduced #215 in preview.16, fixed by #216; shadcn/ui's sidebar, which closes its mobile sheet when a menu link is followed (`setOpenMobile(false)`).*
+
 ### SSR-253: Expanders follow their flag
 
 - **Given** a flagged panel, off, holding a `<details>` marked `data-aioros-follows="IsOpen"` and `data-aioros-open-on="true"` and a button flipping the flag

@@ -25,6 +25,7 @@
     <PackageVersion Include="Autofac.Extensions.DependencyInjection" Version="11.0.3" />
     <PackageVersion Include="OxyPlot.Core" Version="2.2.0" />
     <PackageVersion Include="AsyncImageLoader.Avalonia" Version="4.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
     <PackageVersion Include="MessagePack" Version="4.1.1" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />

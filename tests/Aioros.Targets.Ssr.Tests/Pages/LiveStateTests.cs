@@ -237,15 +237,14 @@ public sealed partial class LiveStateTests
         await using var live = stream;
 
         var answer = await PostAsync(site, page, name);
-        while (live.Body.Writes.TryRead(out _))
-        {
-        }
+        var reloaded = await live.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         models[^1].Title = "Changed";
         var pushed = await live.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("0", answer.Response.Headers[LiveStates.KeptHeader].ToString());
         Assert.Equal(["Pressed", "Changed"], models.Select(static model => model.Title));
+        Assert.Contains("<p>run 2</p>", reloaded, StringComparison.Ordinal);
         Assert.Contains("<p>Changed</p>", pushed, StringComparison.Ordinal);
     }
 

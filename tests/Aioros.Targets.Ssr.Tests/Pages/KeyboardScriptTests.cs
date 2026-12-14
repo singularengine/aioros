@@ -216,6 +216,7 @@ public sealed class KeyboardScriptTests
         var held = page.WaitForRequestAsync(request => request.Method == "POST");
         await page.ClickAsync("#b2", new() { Modifiers = [KeyboardModifier.Control] });
         var withControl = Uri.UnescapeDataString((await held).PostData ?? string.Empty);
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
         await page.EvaluateAsync("() => { const h = document.querySelector('[data-aioros-calendar] input'); h.value = '2025-06-12|Month||'; }");
         var plain = page.WaitForRequestAsync(request => request.Method == "POST");
         await page.ClickAsync("#b3");

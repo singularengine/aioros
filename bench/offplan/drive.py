@@ -69,8 +69,13 @@ def timed(method, path, send):
 
 def get(path):
     def send():
-        with opener.open(BASE + path, timeout=60) as response:
-            return response.status, response.read().decode('utf-8', 'replace')
+        try:
+            with opener.open(BASE + path, timeout=60) as response:
+                return response.status, response.read().decode('utf-8', 'replace')
+        except urllib.error.HTTPError as error:
+            return error.code, None
+        except OSError as error:
+            return str(error)[:40], None
     return timed('GET', path, send)
 
 
@@ -158,10 +163,9 @@ def main():
         if path in visited or path.startswith('/_') or SKIPPED.search(path):
             continue
         visited.add(path)
-        try:
-            body = get(path)
-        except OSError:
-            stats['get-error'] += 1
+        body = get(path)
+        if body is None:
+            stats[f'get {requests[-1]["status"]}'] += 1
             continue
         page = Page()
         page.feed(body)

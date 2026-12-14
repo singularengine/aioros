@@ -19,6 +19,7 @@ public sealed partial class ProductionAppTests
     [Trait("AC", "PRODUCTION-38")]
     public async Task AFixtureAppsKeptPageStateSurvivesPostsInProductionAsync()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "The server is stopped with SIGTERM, so its off-plan log is complete.");
         var cancellation = TestContext.Current.CancellationToken;
         var work = Directory.CreateTempSubdirectory("aioros-dispatch-");
         try
@@ -54,8 +55,7 @@ public sealed partial class ProductionAppTests
             var sealedState = DispatchInputs(reports)["_k"];
             using var tampered = await DispatchPressAsync(client, "/reports", reports, "Export now", sealedState[..^4] + "AAAA", cancellation);
             using var plain = await DispatchPressAsync(client, "/reports", reports, "Export now", "{\"0\":\"Quarter\"}", cancellation);
-            server.Kill(entireProcessTree: true);
-            await server.WaitForExitAsync(cancellation);
+            await StopAsync(server);
 
             Assert.Contains("Precompiled 6 of 6 pages", precompiled.Output, StringComparison.Ordinal);
             Assert.All(answers, answer => Assert.All(DispatchWalks.Single(walk => walk.Route == answer.Route).Shows, shown => Assert.Contains(shown, answer.Body, StringComparison.Ordinal)));

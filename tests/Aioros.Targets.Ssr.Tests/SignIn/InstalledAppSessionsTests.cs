@@ -4,6 +4,7 @@ using Aioros.Targets.Ssr.Data;
 using Aioros.SignIn;
 using Aioros.Tests.SignIn;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static Aioros.Targets.Ssr.Tests.SignIn.InstalledAppAuthorizationTests;
 
 namespace Aioros.Targets.Ssr.Tests.SignIn;
@@ -36,10 +37,15 @@ public sealed class InstalledAppSessionsTests
     [Trait("AC", "SIGNIN-15")]
     public async Task TheUsersSessionsAreListedAndRevokedOneByOneAsync()
     {
-        await using var server = await AuthorizationServer.StartAsync(map: static app => app.MapPageData([Protected]));
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var start = time.GetUtcNow();
+        await using var server = await AuthorizationServer.StartAsync(services: services => services.AddSingleton<TimeProvider>(time), map: static app => app.MapPageData([Protected]));
         var laptop = await SignInAsync(server, device: "ana-laptop (Linux)");
+        time.Advance(TimeSpan.FromMinutes(1));
         var desk = await SignInAsync(server, device: "ana-desk (Windows)");
+        time.Advance(TimeSpan.FromMinutes(1));
         var other = await SignInAsync(server, user: AuthorizationServer.OtherUserName, device: "bo-laptop (macOS)");
+        time.Advance(TimeSpan.FromMinutes(1));
         _ = await SignInAsync(server, user: AuthorizationServer.OtherUserName, device: "x\u0007" + new string('y', 80));
         var bo = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, AuthorizationServer.OtherUserId)], "test"));
 
@@ -55,9 +61,8 @@ public sealed class InstalledAppSessionsTests
         var otherRefresh = await TokenAsync(server, ("grant_type", "refresh_token"), ("refresh_token", other.Refresh), ("client_id", server.Options.ClientId));
 
         Assert.Equal(["ana-desk (Windows)", "ana-laptop (Linux)"], listed.Select(static session => session.Device));
-        Assert.All(listed, session => Assert.InRange(session.Created, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow));
-        Assert.All(listed, session => Assert.True(session.LastUsed >= session.Created));
-        Assert.True(listed[0].Created >= listed[1].Created);
+        Assert.Equal([start.AddMinutes(1), start], listed.Select(static session => session.Created));
+        Assert.All(listed, session => Assert.Equal(session.Created, session.LastUsed));
         Assert.Equal(["x" + new string('y', 63), "bo-laptop (macOS)"], others.Select(static session => session.Device));
         Assert.False(foreign);
         Assert.False(unknown);

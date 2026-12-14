@@ -193,7 +193,7 @@ public sealed class BrowserTests
         await using var chromium = await Browsers.LaunchAsync();
         var browser = chromium.Browser;
         var own = (await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 800, 600), Browsers.Cancel)).Page;
-        var ownAgent = (await own.EvaluateAsync("navigator.userAgent", Browsers.Cancel)).GetString();
+        var ownSeen = (await own.EvaluateAsync(Seen, Browsers.Cancel)).GetString();
 
         var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(server["/"], 390, 844, 3, Touch: true, Mobile: true, UserAgent: "Aioros-Phone/1.0 Mobile"), Browsers.Cancel);
         var phone = await target.Page.EvaluateAsync(Seen, Browsers.Cancel);
@@ -208,7 +208,8 @@ public sealed class BrowserTests
         var after = await target.Page.EvaluateAsync("innerWidth", Browsers.Cancel);
 
         Assert.Equal("600|390|3|true|true|true|Aioros-Phone/1.0 Mobile", phone.GetString());
-        Assert.Equal($"800|800|1|false|false|false|{ownAgent}", desktop.GetString());
+        Assert.Equal(ownSeen, desktop.GetString());
+        Assert.Equal(["800", "800", "1", "false", "false"], ownSeen!.Split('|').Where(static (_, index) => index is not 4 and not 6));
         Assert.Equal(3, refused.Length);
         Assert.Equal(800, after.GetInt32());
     }

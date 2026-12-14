@@ -283,6 +283,33 @@
     "source": "bench/regression.sh v0.1.0-preview.15, 2026-12-13, on ae7a346, host load 5.4 rising to 19; /issues -20.0% (within its 25% margin), the other pages -2.6% to +15.9%",
     "verdict": "passes, load 5–19"
    }
+  },
+  {
+   "version": "0.1.0-preview.17",
+   "date": "2026-12-14",
+   "offplan": {
+    "posts": 727,
+    "clientMeanMs": 16.8,
+    "clientP95Ms": 174.9,
+    "errors": 0,
+    "peakRssMb": {
+     "app": "Showcase",
+     "mb": 351
+    },
+    "planPercent": 98.6,
+    "meanMs": 15.4,
+    "p95Ms": 163.3,
+    "meanEngineMs": 146.0,
+    "engine": 10,
+    "measured": "2026-12-14",
+    "commit": "dce2f46"
+   },
+   "regression": {
+    "geomean": -0.01,
+    "base": "0.1.0-preview.16",
+    "source": "bench/regression.sh v0.1.0-preview.16, 2026-12-14, on dce2f46, host load 4.1 rising to 9.8; every page within its margin (-4.5% to +4.1%)",
+    "verdict": "passes, load 4–10"
+   }
   }
  ]
 }

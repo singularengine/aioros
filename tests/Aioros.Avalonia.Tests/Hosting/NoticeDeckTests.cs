@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Aioros.Avalonia.Plans;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
+using Aioros.Runtime.Slots;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -74,6 +77,28 @@ public sealed partial class NoticeDeckTests(EngineFixture fixture)
         Assert.All(spread, card => Assert.False(card.Groups["behind"].Success));
         Assert.DoesNotContain("scale:", string.Concat(spread.Select(card => card.Groups["rest"].Value)), StringComparison.Ordinal);
         Assert.Matches($"height:{Regex.Escape(Px(heights[3] + heights[2] + heights[1] + 28))};\">", expanded);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-525")]
+    public async Task APageWhoseWindowHoldsANotificationManagerIsMarkedAsync()
+    {
+        var hosted = await fixture.CompileAsync("""
+            <StackPanel>
+              <m:ToastHost />
+              <Button Command="{Binding ToastCommand}" Content="Toast" />
+            </StackPanel>
+            """, new Toasting());
+        var bare = await fixture.CompileAsync("""
+            <StackPanel>
+              <Button Command="{Binding ToastCommand}" Content="Toast" />
+            </StackPanel>
+            """, new Toasting());
+        var read = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", hosted), new PlannedPage("/bare", "light", bare)]).Json, new PlanSlotResolver(AdapterSlotResolver.Fallback));
+
+        Assert.True(hosted.Reusable, hosted.Failure);
+        Assert.Equal((true, false), (hosted.Notices, bare.Notices));
+        Assert.Equal([true, false], read.Select(page => page.Page.Notices));
     }
 
     private static string Px(double value) => (Math.Round(value, 3) + 0.0).ToString(CultureInfo.InvariantCulture) + "px";

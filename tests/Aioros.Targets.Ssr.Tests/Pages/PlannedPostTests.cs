@@ -90,6 +90,29 @@ public sealed class PlannedPostTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-516")]
+    public async Task ACommandOnAPageThatCanShowNoticesRunsOnTheEngineAsync()
+    {
+        var plan = new RenderPlan([], [new IdNode { Field = new SlotSpec("text") }, new IdNode { Field = new SlotSpec("command", "Go"), Button = true }], []);
+        var posted = new List<(bool Engine, string? Redirect)>();
+        foreach (var notices in new[] { true, false })
+        {
+            var site = new Site(fields: new FakeFields());
+            site.Engine.Plan = plan;
+            site.Engine.OwnsCommands = true;
+            site.Engine.Notices = notices;
+            var model = new Model("Kept");
+            await site.Handler.GetAsync(Site.Http(), Site.Page(() => model) with { AnywhereCommands = ["Go"] });
+
+            await PostAsync(site, model, "f0=Ada&_btn=0%7Cgo", page => page with { AnywhereCommands = ["Go"] });
+
+            posted.Add((site.Engine.Posted is not null, model.RedirectTo));
+        }
+
+        Assert.Equal([(true, null), (false, "/done")], posted);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-266")]
     public async Task AnUndescribedButtonOnlyMattersWhenPressedAsync()
     {

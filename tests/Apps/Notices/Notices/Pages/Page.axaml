@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:n="using:Notices" x:DataType="n:Board">
+  <StackPanel>
+    <TextBlock Text="{Binding Message}" />
+    <Button Content="Toast" Command="{Binding ToastCommand}" />
+    <Button Content="Save" Command="{Binding SaveCommand}" />
+    <n:Toaster Toasts="{Binding Toasts}" />
+  </StackPanel>
+</UserControl>

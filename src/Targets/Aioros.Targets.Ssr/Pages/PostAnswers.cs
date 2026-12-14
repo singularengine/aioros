@@ -269,22 +269,32 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return (null, null);
         }
 
-        var unproven = false;
+        string? unproven = null;
         var (status, missed) = await PlannedPostAsync(http, page, cached, models, form, engineThread
             ? command =>
             {
-                unproven = command.Path is not { } path || !page.AnywhereCommands.Contains(path);
-                return !unproven;
+                unproven = EngineCommand(page, cached.Page, command.Path);
+                return unproven is null;
             }
             : static _ => true);
         if (status is null && !missed)
         {
-            var (reason, detail) = unproven ? (PlanMisses.CommandNotProven, null) : Refused(cached.Page.Plan, models, form);
+            var (reason, detail) = unproven is not null ? (unproven, null) : Refused(cached.Page.Plan, models, form);
             PlanMisses.Record(http, page, "post", reason, detail);
         }
 
         return (status, cached);
     }
+
+    /// <summary>
+    /// Why a pressed command runs on the engine, or nothing when the plan runs it: one the generator did not prove runs
+    /// on any thread, and any command on a page that can show notices, whose cards a control may show from what the
+    /// command changed and only the engine writes (SSR-516).
+    /// </summary>
+    private static string? EngineCommand(PageDefinition page, CompiledPage compiled, string? path) =>
+        path is null || !page.AnywhereCommands.Contains(path) ? PlanMisses.CommandNotProven
+        : compiled.Notices ? PlanMisses.Notices
+        : null;
 
     /// <summary>
     /// Why the plan may not answer the post at all, or nothing when it may: not carrying a file (SSR-474), not from an open

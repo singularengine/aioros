@@ -5,8 +5,10 @@ using Aioros.Avalonia.Html.Writers;
 using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html;
 
@@ -79,6 +81,7 @@ internal static class HtmlCompiler
             recorder.Failure)
         {
             Uploads = writer.Fields.Any(field => field is Aioros.Markup.FilePicker),
+            Notices = window.GetVisualDescendants().OfType<WindowNotificationManager>().Any(),
             FailureAt = recorder.FailureAt,
             Warnings = recorder.Warnings,
         };

@@ -4,7 +4,7 @@ From this release, an installed client (`aioros build --installer --server=https
 
 ## Who needs it
 
-- **An app that ships a client installer** follows every step below. Its installer build changes, and some of those changes stop it from compiling or starting until the app is moved. Once it declares its client and server boundary (a `Program.Server.cs`, a `Server/` folder, a reference marked `Aioros="Server"`, or `<AiorosServer>`), the boundary's diagnostics and `AIOROS046` are errors in every build; [the steps](#steps) say how to keep them warnings while it moves.
+- **An app that ships a client installer** follows every step below. Its installer build changes, and some of those changes stop it from compiling or starting until the app is moved. Once it declares its client and server boundary (a server file, a reference marked `Aioros="Server"`, or `<AiorosServer>`), the boundary's diagnostics and `AIOROS046` are errors in every build; [the steps](#steps) say how to keep them warnings while it moves.
 - **Every other app**, a website alone or a desktop app that runs its server in process, compiles every file as before. It sees warnings (`AIOROS046`, `AIOROS048`) and one behavior change, the `FallbackPolicy` of [step 2](#2-state-who-may-call-each-server-function), and nothing else breaks.
 
 ## What breaks and what only warns
@@ -34,7 +34,7 @@ From this release, an installed client (`aioros build --installer --server=https
 
 ## Steps
 
-Update the `Aioros` packages, build, and keep the list of warnings: each step below clears some of them. Step 1 creates `Program.Server.cs`, which declares the app's client and server boundary, and so does an app that already has a `Server/` folder, a `*.Server.cs` file, a reference marked `Aioros="Server"` or `Aioros="Contract"`, or `<AiorosServer>` in its project: from then on `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` are errors. To move step by step, add `<AiorosClient>false</AiorosClient>` to the app's project before you start, which keeps them warnings, and remove it at [step 9](#9-make-the-boundary-an-error). The publish's leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) stay errors.
+Update the `Aioros` packages, build, and keep the list of warnings: each step below clears some of them. Step 1 creates the app's first server file, which declares its client and server boundary, and so does an app that already has a `Server/` folder, a `*.Server.cs` file, a reference marked `Aioros="Server"` or `Aioros="Contract"`, or `<AiorosServer>` in its project: from then on `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` are errors. To move step by step, add `<AiorosClient>false</AiorosClient>` to the app's project before you start, which keeps them warnings, and remove it at [step 9](#9-make-the-boundary-an-error). The publish's leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) stay errors.
 
 ### 1. Move the server's registrations into Program.Server.cs
 
@@ -97,7 +97,7 @@ A page marked `a:Page.Platforms="Desktop"` whose loader reads the user's machine
 
 ### 9. Make the boundary an error
 
-Once the build has no warnings, remove `<AiorosClient>false</AiorosClient>` from the app's project. The app declares its boundary through `Program.Server.cs`, its `Server/` folder and its marked references, so its client switch (`AiorosClient`) is on by default, and `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` fail every build from now on, the editor's included, not only the installer's. Naming the server in the project (`<AiorosServer>https://your.site</AiorosServer>`) is optional; `aioros build --installer --server=` can still pass it.
+Once the build has no warnings, remove `<AiorosClient>false</AiorosClient>` from the app's project. The app declares its boundary through its server files and its marked references, so its client switch (`AiorosClient`) is on by default, and `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` fail every build from now on, the editor's included, not only the installer's. Naming the server in the project (`<AiorosServer>https://your.site</AiorosServer>`) is optional; `aioros build --installer --server=` can still pass it.
 
 ### 10. Build the installer
 

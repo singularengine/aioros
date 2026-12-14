@@ -139,6 +139,91 @@ public sealed class ShellTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-540")]
+    public async Task AnOpenSheetHoldsThePagesScrollAsync()
+    {
+        var rows = string.Concat(Enumerable.Range(1, 60).Select(static row => $"<TextBlock Height=\"30\" Text=\"Row {row}\" />"));
+        var body = $$"""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="m|ShellSide"><Setter Property="Width" Value="240" /></Style>
+                <Style Selector="m|ShellSide:narrow"><Setter Property="Width" Value="NaN" /></Style>
+                <Style Selector="Border.mask"><Setter Property="IsVisible" Value="False" /></Style>
+                <Style Selector="m|ShellSide:sheet Border.mask"><Setter Property="IsVisible" Value="True" /></Style>
+              </StackPanel.Styles>
+              <m:Shell a:Web.Flag="IsOpen" a:Web.Breakpoint="600" a:Web.Layout="Dock" IsOpen="{Binding Open}" Height="200">
+                <m:ShellSide DockPanel.Dock="Left" a:Web.Sheet="IsSheetOpen">
+                  <Panel>
+                    <Border Classes="mask" Background="#80000000" a:Web.Flips="IsOpen" />
+                    <ScrollViewer Width="240" HorizontalAlignment="Left" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                      <ScrollViewer.Theme>
+                        <ControlTheme TargetType="ScrollViewer">
+                          <Setter Property="Template"><ControlTemplate><Border Background="White"><ScrollContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" /></Border></ControlTemplate></Setter>
+                        </ControlTheme>
+                      </ScrollViewer.Theme>
+                      <StackPanel>{{rows}}</StackPanel>
+                    </ScrollViewer>
+                  </Panel>
+                </m:ShellSide>
+                <m:ShellToggle a:Web.Flips="IsOpen" Content="Toggle" />
+              </m:Shell>
+              <Border Height="3000" Background="#eee" />
+            </StackPanel>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(body, new ShellModel(true), new ShellModel(false));
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var tab = await BrowserLayout.ShowAsync(browser, page, EngineFixture.Body(page, new ShellModel(true)), new() { ViewportSize = new() { Width = 390, Height = 844 }, HasTouch = true, IsMobile = true });
+        var touch = await tab.Context.NewCDPSessionAsync(tab);
+        async Task DragAsync(int x, int y)
+        {
+            Dictionary<string, object> Touch(string type, int at) => new() { ["type"] = type, ["touchPoints"] = type == "touchEnd" ? Array.Empty<object>() : new[] { new Dictionary<string, object> { ["x"] = x, ["y"] = at } } };
+            await touch.SendAsync("Input.dispatchTouchEvent", Touch("touchStart", y));
+            foreach (var step in Enumerable.Range(1, 15))
+            {
+                await touch.SendAsync("Input.dispatchTouchEvent", Touch("touchMove", y - (50 * step)));
+            }
+
+            await touch.SendAsync("Input.dispatchTouchEvent", Touch("touchEnd", y));
+            await tab.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+        }
+
+        const string State = "() => { const l = [...document.querySelectorAll('dialog *')].find(e => e.scrollHeight > e.clientHeight + 1); return [Math.round(scrollY), getComputedStyle(document.documentElement).overflowY, document.querySelector('dialog')?.open ?? 'gone', l ? Math.round(l.scrollTop + l.clientHeight) >= l.scrollHeight - 1 : 'none'].join() }";
+        async Task<string> OpenAsync()
+        {
+            await tab.EvaluateAsync("() => { scrollTo(0, 100); document.querySelector('dialog').showModal(); }");
+            return await tab.EvaluateAsync<string>(State);
+        }
+
+        async Task<string> ReleasedAsync(string close)
+        {
+            await tab.EvaluateAsync(close);
+            var released = await tab.EvaluateAsync<string>(State);
+            await DragAsync(200, 800);
+            return released + "|" + await tab.EvaluateAsync<string>("() => scrollY > 100");
+        }
+
+        var opened = await OpenAsync();
+        await DragAsync(100, 800);
+        await DragAsync(100, 800);
+        await DragAsync(100, 800);
+        var inside = await tab.EvaluateAsync<string>(State);
+        await DragAsync(350, 800);
+        var mask = await tab.EvaluateAsync<string>(State);
+        var closed = await ReleasedAsync("() => document.querySelector('dialog').close()");
+        await OpenAsync();
+        await tab.Keyboard.PressAsync("Escape");
+        var escaped = await ReleasedAsync("() => 0");
+        await OpenAsync();
+        var removed = await ReleasedAsync("() => document.querySelector('dialog').remove()");
+
+        Assert.Equal("100,hidden,true,false", opened);
+        Assert.Equal("100,hidden,true,true", inside);
+        Assert.Equal("100,hidden,true,true", mask);
+        Assert.Equal(("100,visible,false,none|true", "100,visible,false,none|true", "100,visible,gone,none|true"), (closed, escaped, removed));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-440")]
     public async Task ListItemsStyledUnderANarrowFlagArePlannedAsync()
     {

@@ -685,6 +685,67 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-541")]
+    public async Task ADescendantStyleThroughAnOuterItemsBoundClassIsPlannedPerItemAsync()
+    {
+        const string Xaml = """
+            <ItemsControl ItemsSource="{Binding Lanes}">
+              <ItemsControl.Styles>
+                <Style Selector="TextBlock.done-note"><Setter Property="IsVisible" Value="False" /></Style>
+                <Style Selector="Border.lane.done TextBlock.done-note"><Setter Property="IsVisible" Value="True" /></Style>
+                <Style Selector="Border.lane.done TextBlock.due"><Setter Property="IsVisible" Value="False" /></Style>
+                <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="12" /></Style>
+                <Style Selector="Border.lane.over-limit TextBlock.count"><Setter Property="FontWeight" Value="Bold" /></Style>
+                <Style Selector="Border.card.late TextBlock.due"><Setter Property="Foreground" Value="#E5484D" /></Style>
+                <Style Selector="Border.card:not(.late) TextBlock.due"><Setter Property="Foreground" Value="#737373" /></Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:KanbanLane">
+                  <Border Classes="lane" Classes.over-limit="{Binding IsOverLimit}" Classes.done="{Binding IsDone}" Padding="8">
+                    <StackPanel>
+                      <TextBlock Classes="count" Text="{Binding Title}" />
+                      <ItemsControl ItemsSource="{Binding Cards}">
+                        <ItemsControl.DataTemplates>
+                          <DataTemplate x:DataType="m:KanbanCard">
+                            <Border Classes="card" Classes.late="{Binding Late}">
+                              <StackPanel>
+                                <TextBlock Text="{Binding Title}" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Classes="small due" Text="{Binding Due}" />
+                                  <TextBlock Classes="small done-note" Text="Completed" />
+                                </Grid>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                          <DataTemplate x:DataType="m:KanbanBug">
+                            <Border Classes="card" Classes.late="{Binding Late}">
+                              <StackPanel>
+                                <TextBlock Text="{Binding Title}" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Classes="small due" Text="{Binding Due}" />
+                                  <TextBlock Classes="small done-note" Text="Completed" />
+                                </Grid>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        static KanbanBoard Board(params bool[] done) => new([.. done.Select(static (isDone, lane) => new KanbanLane("Lane " + lane, isDone, [new KanbanCard("Card " + lane, "Due in " + (lane + 21) + " days"), new KanbanBug("Bug " + lane, "Due in " + (lane + 30) + " days", Late: true)]))]);
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Xaml, Board(false, true), Board(true, false), Board(true, true), Board(false, false));
+        var body = EngineFixture.Body(page, Board(false, true));
+
+        Assert.Equal(2, body.Split("Completed").Length - 1);
+        Assert.Equal(2, body.Split("Due in").Length - 1);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-25")]
     public async Task ConvertersRunAsAvaloniaRunsThemAsync()
     {

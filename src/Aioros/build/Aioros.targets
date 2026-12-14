@@ -61,6 +61,8 @@
       </_AiorosBoundaryReference>
       <_AiorosBoundaryLine Include="@(_AiorosBoundaryReference->'reference|%(Filename)|%(AiorosLibrary)|%(Aioros)')" />
       <_AiorosBoundaryLine Include="@(PackageReference->WithMetadataValue('Aioros', 'Server')->'server|%(Identity)')" />
+      <_AiorosBoundaryLine Include="@(_AiorosServerPackage->'server|%(Identity)')" />
+      <_AiorosBoundaryLine Include="@(_AiorosServerProject->'server|%(Filename)')" />
       <_AiorosBoundaryLine Include="@(PackageReference->WithMetadataValue('Aioros', 'Client')->'client|%(Identity)')" />
       <_AiorosBoundaryLine Include="@(_AiorosPackageDependency->'edge|%(ParentPackage)|%(Identity)')" Condition="'%(_AiorosPackageDependency.ParentTarget)' == '$(TargetFramework)' or $([System.String]::Copy('%(_AiorosPackageDependency.ParentTarget)').StartsWith('$(TargetFramework)/'))" />
     </ItemGroup>

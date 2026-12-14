@@ -262,7 +262,7 @@ After a client publish, the build reads the published assemblies with System.Ref
 ### CLIENT-15: A client installer that would carry a server reference fails
 
 - **Given** the app of CLIENT-14, whose client project `ClientSplit.Helpers` uses the backend, without `Models/Leaky.cs`
-- **When** it is published as a client installer
+- **When** it is published as a client installer with `<AiorosClient>false</AiorosClient>`, which lowers the compile-time `AIOROS050` and `AIOROS063` the client build reports for the same leak, so the publish's own check is what is proven
 - **Then** the publish fails with `AIOROS051` saying that `ClientSplit.Backend`, referenced with `Aioros="Server"`, is in the installer, that `ClientSplit.Helpers` references it, and to mark the client reference `Aioros="Server"` or remove its dependency.
 
 ### CLIENT-16: A client installer with a type compiled from a server file fails

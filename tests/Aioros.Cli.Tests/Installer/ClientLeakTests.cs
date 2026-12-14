@@ -63,7 +63,7 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
     /// <summary>
     /// The fixture app, taking Aioros from its packed packages, with a client file that uses the server-marked backend
     /// and a client project reference that references the backend, built normally with the client switch lowered, built
-    /// again with its default, then published as a client installer without that file and with a step that adds a server file back; and the fixture app published as a client installer with the step that
+    /// again with its default, then published as a client installer without that file and with a step that adds a server file back, its compile-time boundary errors lowered so that the publish's own leak check is what fails it; and the fixture app published as a client installer with the step that
     /// keeps the server references' packages out of its publish taken away, as a packaging gap would.
     /// </summary>
     public sealed class Leaky(PackedFramework framework) : IAsyncLifetime
@@ -137,7 +137,7 @@ public sealed class ClientLeakTests(ClientLeakTests.Leaky leaky) : IClassFixture
             Built = await DotnetAsync("build", project, "-c", "Release", "-p:AiorosClient=false");
             Strict = await DotnetAsync("build", project, "-c", "Release");
             File.Delete(Path.Combine(app, "ClientSplit", "Models", "Leaky.cs"));
-            Published = await DotnetAsync(["publish", project, "-o", Path.Combine(_work.FullName, "client"), .. client]);
+            Published = await DotnetAsync(["publish", project, "-o", Path.Combine(_work.FullName, "client"), "-p:AiorosClient=false", .. client]);
             Gap = await DotnetAsync(["publish", Path.Combine(gap, "ClientSplit", "ClientSplit.csproj"), "-o", Path.Combine(_work.FullName, "gap-client"), .. client]);
         }
 

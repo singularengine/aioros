@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Aioros.Generators.ClientBuild;
 
@@ -30,6 +32,17 @@ internal sealed class ServerSources(bool clientBuild, ImmutableArray<(string Pat
             .Combine(context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
                 options.GlobalOptions.TryGetValue("build_property.AiorosClientBuild", out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)))
             .Select(static (pair, _) => new ServerSources(pair.Right, pair.Right ? pair.Left : []));
+
+    /// <summary>The same server files as an analyzer sees them, so that it judges the registrations they hold in a client build too.</summary>
+    public static ServerSources Read(AnalyzerOptions options, CancellationToken cancellationToken)
+    {
+        var clientBuild = options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue("build_property.AiorosClientBuild", out var value) && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        return new ServerSources(clientBuild, clientBuild
+            ? [.. options.AdditionalFiles
+                .Where(file => options.AnalyzerConfigOptionsProvider.GetOptions(file).TryGetValue(Metadata, out var marked) && string.Equals(marked, "true", StringComparison.OrdinalIgnoreCase))
+                .Select(file => (file.Path, file.GetText(cancellationToken)?.ToString() ?? string.Empty))]
+            : []);
+    }
 
     /// <summary>The compilation with the server files added for analysis; the compilation itself outside a client build.</summary>
     public Compilation Augment(Compilation compilation)

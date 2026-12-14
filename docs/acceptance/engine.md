@@ -1604,6 +1604,8 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** Avalonia's UI dispatcher already taken by another thread (an Avalonia object created there before the engine started)
 - **When** the engine starts
 - **Then** it fails at once with an `InvalidOperationException` that names that thread and says that a page's model created an Avalonia object outside Avalonia's thread before the engine started, instead of Avalonia's "The calling thread cannot access this object because a different thread owns it" from inside its platform's setup.
+- **When** the engine that refuses to start renders for the web
+- **Then** it leaves the process's platform as it was: `a:OnPlatform` still chooses the running operating system's value and never `Web`, so a desktop host that owns Avalonia's dispatcher in the same process keeps showing its own values (NATIVE-03); only an engine that takes Avalonia's thread loads XAML for the web.
 
 ## Engine nesting
 

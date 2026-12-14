@@ -12,10 +12,10 @@
     <ItemGroup>
         <PackageReference Include="Avalonia.Controls.ColorPicker"/>
         <PackageReference Include="CommunityToolkit.Mvvm"/>
-        <PackageReference Include="Dapper.AOT"/>
+        <PackageReference Include="Dapper.AOT" Aioros="Server"/>
         <PackageReference Include="DynamicData"/>
-        <PackageReference Include="Microsoft.Data.Sqlite"/>
-        <PackageReference Include="Dapper"/>
+        <PackageReference Include="Microsoft.Data.Sqlite" Aioros="Server"/>
+        <PackageReference Include="Dapper" Aioros="Server"/>
     </ItemGroup>
 
     <ItemGroup>

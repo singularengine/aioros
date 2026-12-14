@@ -10,5 +10,6 @@
     <PackageReference Include="System.Text.Json" PrivateAssets="all" ExcludeAssets="runtime" />
     <Compile Include="..\Aioros.Generators\ClientBuild\ServerClosure.cs" Link="Linked\ServerClosure.cs" />
     <Compile Include="..\Aioros.Generators\ClientBuild\ServerFiles.cs" Link="Linked\ServerFiles.cs" />
+    <Compile Include="..\Aioros.Generators\ClientBuild\ServerLibraries.cs" Link="Linked\ServerLibraries.cs" />
   </ItemGroup>
 </Project>

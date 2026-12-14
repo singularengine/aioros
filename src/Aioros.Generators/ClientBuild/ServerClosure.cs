@@ -17,13 +17,15 @@ internal sealed class ServerClosure
 {
     private const string Marked = "referenced with Aioros=\"Server\"";
 
-    private ServerClosure(Dictionary<string, string> libraries, Dictionary<string, string> assemblies, List<(string Server, string Path)> leaks, HashSet<string> contracts, HashSet<string> clients)
+    private ServerClosure(Dictionary<string, string> libraries, Dictionary<string, string> assemblies, List<(string Server, string Path)> leaks, HashSet<string> contracts, HashSet<string> clients, HashSet<string> references, List<(string Library, string Path)> carried)
     {
         Libraries = libraries;
         Assemblies = assemblies;
         Leaks = leaks;
         Contracts = contracts;
         Clients = clients;
+        References = references;
+        Carried = carried;
     }
 
     /// <summary>Why each server-only library is, by library name.</summary>
@@ -40,6 +42,16 @@ internal sealed class ServerClosure
 
     /// <summary>The assemblies a reference marked <c>Aioros="Client"</c> brings, itself included, by assembly name.</summary>
     public IReadOnlyCollection<string> Clients { get; }
+
+    /// <summary>The assemblies of the app's references the installed client keeps: packages and projects, not the framework's, and not the server's.</summary>
+    public IReadOnlyCollection<string> References { get; }
+
+    /// <summary>
+    /// Each known server-only library (<see cref="ServerLibraries"/>) the installed client would carry, with the shortest
+    /// path of references that brings it (<c>HelperLib &gt; Microsoft.EntityFrameworkCore.InMemory &gt; Microsoft.EntityFrameworkCore</c>),
+    /// unless a reference marked <c>Aioros="Client"</c> brings it.
+    /// </summary>
+    public IReadOnlyList<(string Library, string Path)> Carried { get; }
 
     public static ServerClosure Parse(IEnumerable<string> lines)
     {
@@ -78,7 +90,16 @@ internal sealed class ServerClosure
         var marked = Walk(description.Clients, children, comparer);
         var clients = new HashSet<string>(description.References.Where(reference => marked.ContainsKey(reference.Library)).Select(reference => reference.Assembly), comparer);
         clients.UnionWith(marked.Keys);
-        return new ServerClosure(libraries, assemblies, leaks, description.Contracts, clients);
+        var references = new HashSet<string>(description.References.Where(reference => !libraries.ContainsKey(reference.Library)).Select(reference => reference.Assembly), comparer);
+        var carried = description.References
+            .Where(reference => client.ContainsKey(reference.Library) && !libraries.ContainsKey(reference.Library) && !clients.Contains(reference.Assembly) && !clients.Contains(reference.Library))
+            .Select(reference => (Library: ServerLibraries.Whole(reference.Assembly), Path: Path(reference.Library, client)))
+            .Where(found => found.Library is not null)
+            .GroupBy(found => found.Library ?? string.Empty, comparer)
+            .Select(group => (group.Key, group.Select(found => found.Path).OrderBy(path => path.Split('>').Length).ThenBy(path => path, StringComparer.Ordinal).First()))
+            .OrderBy(found => found.Key, StringComparer.Ordinal)
+            .ToList();
+        return new ServerClosure(libraries, assemblies, leaks, description.Contracts, clients, references, carried);
     }
 
     private static Dictionary<string, string?> Walk(IEnumerable<string> roots, Dictionary<string, SortedSet<string>> children, StringComparer comparer)

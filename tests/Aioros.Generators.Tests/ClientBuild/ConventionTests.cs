@@ -89,6 +89,10 @@ public sealed class ConventionTests
             public static class HealthCheckEndpointRouteBuilderExtensions { public static object MapHealthChecks(this object endpoints, string pattern) => endpoints; }
             public static class StaticAssetsEndpointRouteBuilderExtensions { public static object MapStaticAssets(this object endpoints) => endpoints; }
             public static class AiorosEndpoints { public static object MapAioros(this object endpoints) => endpoints; }
+            public static class MapExtensions { public static object Map(this object app, string path, System.Action<object> configuration) => app; }
+            public static class MapWhenExtensions { public static object MapWhen(this object app, System.Func<object, bool> predicate, System.Action<object> configuration) => app; }
+            public static class RunExtensions { public static void Run(this object app, System.Func<object, System.Threading.Tasks.Task> handler) { } }
+            public static class UseExtensions { public static object Use(this object app, System.Func<object, System.Func<System.Threading.Tasks.Task>, System.Threading.Tasks.Task> middleware) => app; }
         }
         namespace Microsoft.AspNetCore.Routing
         {
@@ -138,6 +142,12 @@ public sealed class ConventionTests
                 app.MapDefaultControllerRoute();
                 app.MapHub<ChatHub>("/chat");
                 app.MapIdentityApi<User>();
+                app.Map("/legacy", branch => { });
+                app.MapWhen(context => true, branch => { });
+                app.Run(context => System.Threading.Tasks.Task.CompletedTask);
+                app.Use((context, next) => System.Threading.Tasks.Task.CompletedTask);
+                app.Use((context, next) => next());
+                app.Use(Middleware);
                 services.AddAuthorizationCore();
                 services.AddHealthChecks();
                 app.MapHealthChecks("/health");
@@ -145,6 +155,8 @@ public sealed class ConventionTests
                 app.MapStaticAssets();
                 app.MapAioros();
             }
+
+            private static System.Threading.Tasks.Task Middleware(object context, System.Func<System.Threading.Tasks.Task> next) => next();
         }
         """;
 
@@ -196,7 +208,7 @@ public sealed class ConventionTests
         var reported = Assert.Single(transitional);
         Assert.Equal(("AIOROS062", DiagnosticSeverity.Warning, Location.None), (reported.Id, reported.Severity, reported.Location));
         Assert.Equal(
-            "<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property",
+            "<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061, AIOROS063) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property",
             reported.GetMessage(CultureInfo.InvariantCulture));
         Assert.DoesNotContain(strict, diagnostic => diagnostic.Id == "AIOROS062");
         Assert.DoesNotContain(unset, diagnostic => diagnostic.Id == "AIOROS062");
@@ -255,6 +267,7 @@ public sealed class ConventionTests
                 "AddDataProtection(...)",
                 "MapGet(...)", "MapPost(...)", "MapPut(...)", "MapDelete(...)", "MapPatch(...)", "MapMethods(...)", "Map(...)", "MapFallback(...)",
                 "MapControllers(...)", "MapControllerRoute(...)", "MapDefaultControllerRoute(...)", "MapHub<ChatHub>(...)", "MapIdentityApi<User>(...)",
+                "Map(...)", "MapWhen(...)", "Run(...)", "Use(...)",
             ],
             client.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture).Split('\'')[1]));
         Assert.Equal(
@@ -329,5 +342,238 @@ public sealed class ConventionTests
         var reported = Assert.Single(diagnostics);
         Assert.Equal(("AIOROS061", 6), (reported.Id, reported.Location.GetLineSpan().StartLinePosition.Line + 1));
         Assert.StartsWith("'NotesModel' uses 'SqlMapper' from Dapper, a server-only library", reported.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    private const string Dependencies = """
+        namespace Microsoft.Extensions.DependencyInjection
+        {
+            public static class ServiceCollectionServiceExtensions
+            {
+                public static object AddScoped<TService, TImplementation>(this object services) where TImplementation : TService => services;
+                public static object AddScoped<TService>(this object services, System.Func<System.IServiceProvider, TService> factory) => services;
+                public static object AddSingleton<TService, TImplementation>(this object services) where TImplementation : TService => services;
+            }
+        }
+        namespace Microsoft.Extensions.DependencyInjection.Extensions
+        {
+            public static class ServiceCollectionDescriptorExtensions
+            {
+                public static void TryAddTransient(this object services, System.Type service, System.Type implementation) { }
+            }
+        }
+        namespace Aioros.Functions
+        {
+            [System.AttributeUsage(System.AttributeTargets.Interface)]
+            public sealed class ServerFunctionsAttribute(string group) : System.Attribute { public string Group { get; } = group; }
+        }
+        namespace App.Models
+        {
+            public interface IFour { System.Threading.Tasks.Task<int> CountAsync(); }
+            [Aioros.Functions.ServerFunctions("three")]
+            public interface IThree { System.Threading.Tasks.Task<int> CountAsync(); }
+            public interface IClock { int Now { get; } }
+        }
+        """;
+
+    private const string Implementations = """
+        namespace App.Models;
+        public sealed class ClientFour : IFour { public System.Threading.Tasks.Task<int> CountAsync() => System.Threading.Tasks.Task.FromResult(4); }
+        public sealed class ClientThree : IThree { public System.Threading.Tasks.Task<int> CountAsync() => System.Threading.Tasks.Task.FromResult(3); }
+        public sealed class Clock : IClock { public int Now => 0; }
+        """;
+
+    private const string ServerFour = """
+        namespace App.Server;
+        public sealed class ServerFour : App.Models.IFour { public System.Threading.Tasks.Task<int> CountAsync() => System.Threading.Tasks.Task.FromResult(44); }
+        public sealed class ServerThree : App.Models.IThree { public System.Threading.Tasks.Task<int> CountAsync() => System.Threading.Tasks.Task.FromResult(33); }
+        """;
+
+    [Fact]
+    [Trait("AC", "CLIENT-44")]
+    public async Task AServerFunctionsInterfaceRegisteredAgainWithClientCodeIsReportedAsync()
+    {
+        const string Overrides = """
+            using App.Models;
+            using Microsoft.Extensions.DependencyInjection;
+            using Microsoft.Extensions.DependencyInjection.Extensions;
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder, object services)
+                {
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IFour, App.Server.ServerFour>(builder, "four");
+                    services.AddScoped<IFour>(_ => new ClientFour());
+                    services.AddScoped<IThree, ClientThree>();
+                    services.TryAddTransient(typeof(IFour), typeof(ClientFour));
+                    services.AddSingleton<IFour, ClientFour>();
+                    services.AddScoped<IClock, Clock>();
+                }
+            }
+            """;
+        const string Allowed = """
+            using App.Models;
+            using Microsoft.Extensions.DependencyInjection;
+            public static class Setup
+            {
+                public static void Compose(Aioros.Hosting.Builder builder, object services)
+                {
+                    Microsoft.AspNetCore.Builder.AiorosFunctionRegistration.AddServerFunction<IFour, App.Server.ServerFour>(builder, "four");
+                    services.AddScoped<IFour>(provider => Create(provider));
+                    services.AddScoped<IThree, App.Server.ServerThree>();
+                    services.AddSingleton<IFour, App.Server.ServerFour>();
+                }
+
+                private static IFour Create(System.IServiceProvider provider) => new App.Server.ServerFour();
+            }
+            """;
+        const string Factory = """
+            using App.Models;
+            using Microsoft.Extensions.DependencyInjection;
+            public static class Wiring
+            {
+                public static void Compose(object services) => services.AddScoped<IFour>(provider => (IFour)provider.GetService(typeof(IFour))!);
+            }
+            """;
+        static GeneratorHarness App() => new GeneratorHarness().Source(ServerFunctionGeneratorTests.Hosting).Source(Dependencies, "Models/Contracts.cs").Source(Implementations, "Models/ClientFour.cs").Source(ServerFour, "Server/ServerFour.cs");
+
+        var reported = (await App().Source(Overrides, "Program.Server.cs").AnalyzeGeneratedAsync(new ServerRegistrationAnalyzer())).Where(diagnostic => diagnostic.Id == "AIOROS060").ToList();
+        var allowed = await App().Source(Allowed, "Program.Server.cs").AnalyzeGeneratedAsync(new ServerRegistrationAnalyzer());
+        var factory = await App().Source(Allowed, "Program.Server.cs").Source(Factory, "Models/Wiring.cs").AnalyzeGeneratedAsync(new ServerRegistrationAnalyzer());
+
+        Assert.Equal(
+            [
+                (9, $"'ClientFour' implements the server function 'IFour', but it is declared in Models/ClientFour.cs, client code, {ImplementationRemedy}"),
+                (10, $"'ClientThree' implements the server function 'IThree', but it is declared in Models/ClientFour.cs, client code, {ImplementationRemedy}"),
+                (11, $"'ClientFour' implements the server function 'IFour', but it is declared in Models/ClientFour.cs, client code, {ImplementationRemedy}"),
+                (12, $"'ClientFour' implements the server function 'IFour', but it is declared in Models/ClientFour.cs, client code, {ImplementationRemedy}"),
+            ],
+            reported.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
+        Assert.All(reported, diagnostic => Assert.Equal(("/app/Program.Server.cs", DiagnosticSeverity.Error), (diagnostic.Location.GetLineSpan().Path, diagnostic.Severity)));
+        Assert.Empty(allowed);
+        var wiring = Assert.Single(factory, diagnostic => diagnostic.Id == "AIOROS060");
+        Assert.Equal(("/app/Models/Wiring.cs", $"'IFour's factory' implements the server function 'IFour', but it is declared in Models/Wiring.cs, client code, {ImplementationRemedy}"), (wiring.Location.GetLineSpan().Path, wiring.GetMessage(CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-45")]
+    public async Task AServerOnlyLibraryAClientReferenceBringsIsReportedAsync()
+    {
+        const string Helper = "namespace HelperLib; public sealed class Store { public int Count() => 0; }";
+        const string Uses = "namespace App.Models; public sealed class HomeModel { public int Rows => new HelperLib.Store().Count(); }";
+        string[] graph =
+        [
+            "reference|HelperLib|HelperLib|",
+            "reference|Microsoft.EntityFrameworkCore.InMemory|Microsoft.EntityFrameworkCore.InMemory|",
+            "reference|Microsoft.EntityFrameworkCore|Microsoft.EntityFrameworkCore|",
+            "reference|Microsoft.EntityFrameworkCore.Abstractions|Microsoft.EntityFrameworkCore.Abstractions|",
+            "reference|Dapper|Dapper|",
+            "reference|Humanizer|Humanizer.Core|",
+            "edge||HelperLib/1.0.0",
+            "edge||Dapper/2.1.66",
+            "edge||Humanizer.Core/2.14.1",
+            "edge|HelperLib/1.0.0|Microsoft.EntityFrameworkCore.InMemory/11.0.0",
+            "edge|Microsoft.EntityFrameworkCore.InMemory/11.0.0|Microsoft.EntityFrameworkCore/11.0.0",
+            "edge|Microsoft.EntityFrameworkCore/11.0.0|Microsoft.EntityFrameworkCore.Abstractions/11.0.0",
+        ];
+        Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string? output, string? client = null, params string[] marks) =>
+            WithOutput(new GeneratorHarness().Library("HelperLib", Helper, Libraries.Framework).Source(Uses, "Models/HomeModel.cs").Boundary([.. graph.Select(line => Marked(line, marks)), .. Clients(client)]), output, client)
+                .AnalyzeAsync(new BoundaryAnalyzer());
+
+        var app = (await AnalyzeAsync("Exe")).Where(diagnostic => diagnostic.Id == "AIOROS063").ToList();
+        var transitional = (await AnalyzeAsync("Exe", "transitional")).Where(diagnostic => diagnostic.Id == "AIOROS063").ToList();
+        var server = await AnalyzeAsync("Exe", null, "HelperLib|Server", "Dapper|Server");
+        var marked = await AnalyzeAsync("WinExe", null, "HelperLib|Client", "Dapper|Client");
+        var package = (await AnalyzeAsync("Exe", "Microsoft.EntityFrameworkCore.InMemory")).Where(diagnostic => diagnostic.Id == "AIOROS063").ToList();
+        var library = await AnalyzeAsync("Library");
+
+        Assert.Equal(
+            [
+                "Dapper, a server-only library, reaches the installed client through Dapper, so the installed client would carry it; mark Dapper Aioros=\"Server\" if only the server uses it, or Aioros=\"Client\" if the installed client really uses it, such as a local SQLite database",
+                "Entity Framework Core, a server-only library, reaches the installed client through HelperLib > Microsoft.EntityFrameworkCore.InMemory, so the installed client would carry it; mark HelperLib Aioros=\"Server\" if only the server uses it, or Aioros=\"Client\" if the installed client really uses it, such as a local SQLite database",
+            ],
+            app.Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).Order(StringComparer.Ordinal));
+        Assert.All(app, diagnostic => Assert.Equal((DiagnosticSeverity.Error, Location.None), (diagnostic.Severity, diagnostic.Location)));
+        Assert.Equal([DiagnosticSeverity.Warning, DiagnosticSeverity.Warning], transitional.Select(diagnostic => diagnostic.Severity));
+        Assert.DoesNotContain(server, diagnostic => diagnostic.Id == "AIOROS063");
+        Assert.DoesNotContain(marked, diagnostic => diagnostic.Id == "AIOROS063");
+        Assert.StartsWith("Dapper, ", Assert.Single(package).GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.DoesNotContain(library, diagnostic => diagnostic.Id == "AIOROS063");
+
+        static string Marked(string line, string[] marks) =>
+            marks.Select(mark => mark.Split('|')).FirstOrDefault(mark => line == $"reference|{mark[0]}|{mark[0]}|") is { } found ? line + found[1] : line;
+
+        static string[] Clients(string? client) => client is null or "transitional" ? [] : ["client|" + client];
+
+        static GeneratorHarness WithOutput(GeneratorHarness harness, string? output, string? client)
+        {
+            var typed = output is null ? harness : harness.Property("OutputType", output);
+            return client == "transitional" ? typed.Property("AiorosClient", "false") : typed;
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "CLIENT-46")]
+    public async Task AnEndpointExtensionOfAClientReferenceIsReportedAsync()
+    {
+        const string Routing = """
+            namespace Microsoft.AspNetCore.Routing { public interface IEndpointRouteBuilder { } }
+            namespace Microsoft.AspNetCore.Builder
+            {
+                public interface IEndpointConventionBuilder { }
+                public interface IApplicationBuilder { }
+                public static class HealthCheckEndpointRouteBuilderExtensions { public static IEndpointConventionBuilder MapHealthChecks(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern) => null!; }
+            }
+            """;
+        const string RouteLib = """
+            using Microsoft.AspNetCore.Builder;
+            using Microsoft.AspNetCore.Routing;
+            namespace RouteLib
+            {
+                public static class Routes
+                {
+                    public static void MapLibStuff(this IEndpointRouteBuilder endpoints) { }
+                    public static IEndpointConventionBuilder MapReport(this IApplicationBuilder app) => null!;
+                    public static IApplicationBuilder UseLibHeaders(this IApplicationBuilder app) => app;
+                }
+                public static class Reports { public static void Map(IEndpointRouteBuilder endpoints) { } }
+            }
+            """;
+        const string Aioros = "namespace Aioros { public static class Endpoints { public static void MapAioros(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { } } }";
+        const string Startup = """
+            using Microsoft.AspNetCore.Builder;
+            using RouteLib;
+            using Aioros;
+            public static class Startup
+            {
+                public static void Compose(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder app, IApplicationBuilder pipeline)
+                {
+                    app.MapLibStuff();
+                    Reports.Map(app);
+                    pipeline.MapReport();
+                    pipeline.UseLibHeaders();
+                    app.MapAioros();
+                    app.MapHealthChecks("/health");
+                }
+            }
+            """;
+        static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string path) => new GeneratorHarness()
+            .Library("Microsoft.AspNetCore.Routing", Routing, Libraries.Framework)
+            .Library("RouteLib", RouteLib, Libraries.FrameworkAndLibraries)
+            .Library("Aioros", Aioros, Libraries.FrameworkAndLibraries)
+            .Source(Startup, path)
+            .Boundary("reference|RouteLib|RouteLib|", "reference|Aioros|Aioros|", "edge||RouteLib/1.0.0", "edge||Aioros/1.0.0")
+            .AnalyzeAsync(new ServerRegistrationAnalyzer());
+
+        var client = await AnalyzeAsync("Program.cs");
+        var server = await AnalyzeAsync("Program.Server.cs");
+
+        Assert.Equal(
+            [
+                (8, "'MapLibStuff(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without"),
+                (9, "'Map(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without"),
+                (10, "'MapReport(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without"),
+            ],
+            client.Select(diagnostic => (diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.GetMessage(CultureInfo.InvariantCulture))).Order());
+        Assert.All(client, diagnostic => Assert.Equal(("AIOROS048", DiagnosticSeverity.Error), (diagnostic.Id, diagnostic.Severity)));
+        Assert.Empty(server);
     }
 }

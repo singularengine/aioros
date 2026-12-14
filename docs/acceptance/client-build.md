@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-42 criteria. Each has an identifier and exactly one test.
+45 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -156,7 +156,7 @@ Every Aioros app follows the client and server conventions, a web-only app inclu
 - **Given** an app whose project sets `<AiorosClient>false</AiorosClient>`
 - **When** the project is analyzed
 - **Then**
-  - It gets one warning, `AIOROS062`, without a location: `<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property`.
+  - It gets one warning, `AIOROS062`, without a location: `<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061, AIOROS063) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property`.
 - **When** the property is `true` or not set
 - **Then** nothing is reported.
 
@@ -183,15 +183,27 @@ Every Aioros app follows the client and server conventions, a web-only app inclu
 
 ### CLIENT-40: Every server-only registration in client code is reported
 
-- **Given** `Program.cs` calling `AddDbContext<ShopDb>`, `AddDbContextPool<ShopDb>`, `AddDbContextFactory<ShopDb>`, `AddPooledDbContextFactory<ShopDb>`, `AddAuthentication`, `AddAuthorization`, `AddAuthorizationBuilder`, `AddIdentity<User, Role>`, `AddIdentityCore<User>`, `AddDefaultIdentity<User>`, `AddIdentityApiEndpoints<User>`, `AddEntityFrameworkStores<ShopDb>`, `AddDataProtection`, `MapGet`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, `MapMethods`, `Map`, `MapFallback`, `MapControllers`, `MapControllerRoute`, `MapDefaultControllerRoute`, `MapHub<ChatHub>` and `MapIdentityApi<User>`
+- **Given** `Program.cs` calling `AddDbContext<ShopDb>`, `AddDbContextPool<ShopDb>`, `AddDbContextFactory<ShopDb>`, `AddPooledDbContextFactory<ShopDb>`, `AddAuthentication`, `AddAuthorization`, `AddAuthorizationBuilder`, `AddIdentity<User, Role>`, `AddIdentityCore<User>`, `AddDefaultIdentity<User>`, `AddIdentityApiEndpoints<User>`, `AddEntityFrameworkStores<ShopDb>`, `AddDataProtection`, `MapGet`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, `MapMethods`, `Map`, `MapFallback`, `MapControllers`, `MapControllerRoute`, `MapDefaultControllerRoute`, `MapHub<ChatHub>` and `MapIdentityApi<User>`, and the request pipeline's branches and terminal middleware: `app.Map("/legacy", ...)`, `app.MapWhen(...)`, `app.Run(...)` and an `app.Use(...)` lambda that never calls its `next`
 - **When** the project is analyzed
 - **Then**
   - Each call is an error, `AIOROS048`, naming it: `'AddDbContext<ShopDb>(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without`, and `'MapGet(...)' ...` likewise.
-  - What every host may run is not reported: `AddAuthorizationCore`, `AddHealthChecks`, `MapHealthChecks`, `AddOutputCache`, `MapStaticAssets` and `MapAioros`.
+  - What every host may run is not reported: `AddAuthorizationCore`, `AddHealthChecks`, `MapHealthChecks`, `AddOutputCache`, `MapStaticAssets` and `MapAioros`, an `app.Use(...)` lambda that calls its `next`, and `app.Use(...)` given a method or a delegate, whose body the call does not show.
 - **When** the same calls are in `Program.Server.cs` or under `Server/`
 - **Then** nothing is reported.
 
 *Precedent: what AIOROS048 already reported (`AddServerFunction`, `builder.Server`), extended to the registrations that only a server can run: a database context, ASP.NET Core's authentication and authorization policies, Identity, Data Protection, and endpoints that answer requests. Blazor WebAssembly's client calls `AddAuthorizationCore` for its own views, so it stays shared.*
+
+### CLIENT-44: A server function's interface registered again with client code is reported
+
+- **Given** `AddServerFunction<IFour, ServerFour>("four")` in `Program.Server.cs`, `ServerFour` under `Server/`, and the interface `IThree` marked with the deprecated `[ServerFunctions("three")]`
+- **When** a registration of either interface names an implementation declared in client code: `AddScoped<IFour>(_ => new ClientFour())`, `AddScoped<IThree, ClientThree>()`, `TryAddTransient(typeof(IFour), typeof(ClientFour))` or `AddSingleton<IFour, ClientFour>()`, with `ClientFour` and `ClientThree` in `Models/`, and the project is analyzed
+- **Then**
+  - Each registration is an error, `AIOROS060`, at the registration: `'ClientFour' implements the server function 'IFour', but it is declared in Models/ClientFour.cs, client code, so the installed client would carry its body; ...`, since `/_sf/four` and the in-process callers resolve the interface, so the last registration's body is the one that answers.
+  - A registration with a factory written in client code is `AIOROS060` too, naming `IFour's factory` and its file, since the factory is the body that answers.
+- **When** the registration names an implementation under `Server/` or in a `*.Server.cs` file, or a factory there whose result is typed as the interface, or registers an interface that is not a server function's
+- **Then** nothing is reported: a factory's result typed only as the interface is not followed further.
+
+*Precedent: the endpoint and the in-process callers resolve the interface from the container, as ASP.NET Core resolves a controller's services, so a later registration replaces the body for every caller alike; the rule follows the registration rather than pinning the endpoint to the first implementation, so a server-side decorator still applies to every caller.*
 
 ### CLIENT-41: Known server-only libraries are used only from server code
 
@@ -217,15 +229,40 @@ Every Aioros app follows the client and server conventions, a web-only app inclu
 - **Given** an app with a `PackageReference` to `Microsoft.Data.Sqlite` marked `Aioros="Client"` and no server reference
 - **When** its analyzers' configuration is generated
 - **Then** the boundary file it passes the analyzer holds `client|Microsoft.Data.Sqlite`, and the package graph's edges, so the analyzer knows every package the marked one brings.
+- **Given** an app with an unmarked `PackageReference` to `Humanizer.Core` and no mark on any reference
+- **When** its analyzers' configuration is generated
+- **Then** the boundary file is written all the same, with `reference|Humanizer|Humanizer.Core|`, so every app's client closure is known (CLIENT-45).
+
+### CLIENT-45: A server-only library a client reference brings is reported
+
+- **Given** an app, whose output is an executable, with a client `ProjectReference` `HelperLib` that brings `Microsoft.EntityFrameworkCore.InMemory`, and so `Microsoft.EntityFrameworkCore`, and whose client code names only `HelperLib`'s own types; and an unmarked `PackageReference` to `Dapper`
+- **When** the project is analyzed
+- **Then**
+  - It is an error, `AIOROS063`, once per server-only library, naming the shortest path that brings it: `Entity Framework Core, a server-only library, reaches the installed client through HelperLib > Microsoft.EntityFrameworkCore.InMemory, so the installed client would carry it; mark HelperLib Aioros="Server" if only the server uses it, or Aioros="Client" if the installed client really uses it, such as a local SQLite database`, and `Dapper, a server-only library, reaches the installed client through Dapper, ...; mark Dapper ...`.
+  - With `<AiorosClient>false</AiorosClient>`, they are warnings.
+- **When** `HelperLib` is marked `Aioros="Server"` or `Aioros="Client"`, or `Microsoft.EntityFrameworkCore.InMemory` is a `PackageReference` marked `Aioros="Client"`; or the project is a library, whose own references a client build of the app judges
+- **Then** nothing is reported for that library: a server reference never ships, and the client mark is the explicit exception.
+
+*Precedent: Next.js's `server-only` fails the build when a client module imports a server-only one, however deep the import; the libraries here are server-only by name, so the build walks the package graph the assets file describes to find them however they arrive.*
+
+### CLIENT-46: An endpoint extension of a client reference is reported
+
+- **Given** a client reference `RouteLib` with `MapLibStuff(this IEndpointRouteBuilder endpoints)`, `Reports.Map(IEndpointRouteBuilder endpoints)`, `MapReport(this IApplicationBuilder app)` returning an `IEndpointConventionBuilder`, and `UseLibHeaders(this IApplicationBuilder app)`
+- **When** `Program.cs` calls `app.MapLibStuff()`, `Reports.Map(app)`, `app.MapReport()` and `app.UseLibHeaders()`, and the project is analyzed
+- **Then**
+  - Each call of a method of a client reference that takes an `IEndpointRouteBuilder` or returns an endpoint convention builder is `AIOROS048`: `'MapLibStuff(...)' is in client code, so the installed client would carry it; ...`; an analyzer cannot read a referenced method's body, so its signature, which only endpoint registrations have, stands for it.
+  - `UseLibHeaders` is not reported, nor `MapAioros` or the framework's `MapHealthChecks`, which are not a client reference's.
+- **When** the same calls are in `Program.Server.cs`
+- **Then** nothing is reported.
 
 ## Leak check
 
-After a client publish, the build reads the published assemblies with System.Reflection.Metadata and fails with `AIOROS051` when the server's code reached them. There is no list of server-only framework assemblies: EF Core, SQLite and ASP.NET Core are legitimately used by installed clients (a local database, the generic host), so a server assembly is one the app marks `Aioros="Server"`.
+After a client publish, the build reads the published assemblies with System.Reflection.Metadata and fails with `AIOROS051` when the server's code reached them. There is no list of server-only framework assemblies: EF Core, SQLite and ASP.NET Core are legitimately used by installed clients (a local database, the generic host), so a server assembly is one the app marks `Aioros="Server"`; the known server-only libraries are checked earlier, at compile time, where an `Aioros="Client"` mark is the exception (CLIENT-41, CLIENT-45).
 
 ### CLIENT-15: A client installer that would carry a server reference fails
 
 - **Given** the app of CLIENT-14, whose client project `ClientSplit.Helpers` uses the backend, without `Models/Leaky.cs`
-- **When** it is published as a client installer
+- **When** it is published as a client installer with `<AiorosClient>false</AiorosClient>`, which lowers the compile-time `AIOROS050` and `AIOROS063` the client build reports for the same leak, so the publish's own check is what is proven
 - **Then** the publish fails with `AIOROS051` saying that `ClientSplit.Backend`, referenced with `Aioros="Server"`, is in the installer, that `ClientSplit.Helpers` references it, and to mark the client reference `Aioros="Server"` or remove its dependency.
 
 ### CLIENT-16: A client installer with a type compiled from a server file fails

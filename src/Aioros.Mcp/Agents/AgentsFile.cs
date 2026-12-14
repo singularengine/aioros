@@ -58,17 +58,23 @@ public static class AgentsFile
            an entity or any other backend type in a view model.
         3. **Server code**, which the installed client is built without: `Page.Loader.cs`, `*.Server.cs`, the `Server/`
            folder, and `Program.Server.cs`. Every server function's implementation lives under `Server/` or in a
-           `*.Server.cs` file; the `DbContext`, secrets and server-only services go there too. Every file under `Server/`,
+           `*.Server.cs` file; the `DbContext`, secrets and server-only services go there too. Never register a function's
+           interface again (`AddScoped<IOrders, ...>`, a factory) with a class or a factory written in client code. Every file under `Server/`,
            C# or not (JSON, keys, `.resx`), stays out, and the names match in any case. `scaffold` with
            `kind: "function"` writes a function in these places.
         4. **Registrations.** `AddServerFunction`, `AddDbContext`, `AddAuthentication`, `AddAuthorization`, Identity,
-           `AddDataProtection` and endpoints (`MapGet`, `MapPost`, `MapControllers`, `MapHub`, ...) go in
+           `AddDataProtection`, endpoints (`MapGet`, `MapPost`, `MapControllers`, `MapHub`, a library's `Map...` method) and
+           the pipeline's branches and terminal middleware (`app.Map`, `MapWhen`, `Run`, a `Use` that never calls `next`) go in
            `static partial void Server(WebApplicationBuilder builder)` and `Server(WebApplication app)` on
            `static partial class AiorosApplication`, in `Program.Server.cs`. `Program.cs` holds only what every host runs.
+           The build cannot see inside a `Use` given a method, or a library method that takes a `WebApplication`: put those
+           in `Program.Server.cs` too when they answer requests.
         5. **Async startup.** `Server(app)` cannot be awaited: a migration or a seed is an `IHostedService` registered in
            `Server(builder)` with `builder.Services.AddHostedService<T>()`.
         6. **Backend projects and server-only libraries.** Mark the backend `<ProjectReference ... Aioros="Server" />`.
-           That is enough: its packages stay out of the client with it. No client project references it.
+           That is enough: its packages stay out of the client with it. No client project references it. A package or
+           project that brings one of the libraries below and that only the server uses is marked `Aioros="Server"` too,
+           a direct `PackageReference` to Entity Framework Core included.
            Entity Framework Core, `Microsoft.Data.SqlClient`, `Microsoft.Data.Sqlite`, Npgsql, MySqlConnector, Dapper,
            ASP.NET Core Identity's stores and managers and Data Protection are used only from server code, whatever
            references them. A desktop client that really keeps a local database marks that package
@@ -93,7 +99,7 @@ public static class AgentsFile
             the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
             holds it calls a server function. Every other loader is `Page.Loader.cs`.
         11. **Strict boundary.** Every Aioros app, a web-only one included, gets `AIOROS046`, `AIOROS048`, `AIOROS049`,
-            `AIOROS050`, `AIOROS052`, `AIOROS060` and `AIOROS061` as errors in every build. Fix them; never add
+            `AIOROS050`, `AIOROS052`, `AIOROS060`, `AIOROS061` and `AIOROS063` as errors in every build. Fix them; never add
             `<AiorosClient>false</AiorosClient>`, which lowers them to warnings, except for the time of a migration:
             `AIOROS062` reports it, and it is removed at the beta.
 
@@ -114,9 +120,10 @@ public static class AgentsFile
         | `AIOROS057` | Add `[Authorize]` to the desktop-only page's loader, or `[AllowAnonymous]` if anyone may read it (rule 7) |
         | `AIOROS058` | Give the access attribute constant roles and policy, or use `[Authorize]` itself (rule 7) |
         | `AIOROS059` | Move the access attribute to the loader's class or load method, the page model's class, or the function (rule 7) |
-        | `AIOROS060` | Move the function's implementation under `Server/` or into a `*.Server.cs` file (rule 3) |
+        | `AIOROS060` | Move the function's implementation under `Server/` or into a `*.Server.cs` file, and register its interface only with server code (rule 3) |
         | `AIOROS061` | Move the code that uses the library into a server file and call it through a server function; mark the package `Aioros="Client"` only when the installed client really uses it (rule 6) |
         | `AIOROS062` | Fix the boundary's warnings, then remove `<AiorosClient>false</AiorosClient>` (rule 11) |
+        | `AIOROS063` | Mark the first reference of the named path `Aioros="Server"` when only the server uses it, or `Aioros="Client"` when the installed client really keeps a local database (rule 6) |
 
         Ask `search_docs` for "client and server code" for the full example.
 

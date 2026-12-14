@@ -54,6 +54,12 @@ internal static class ServerLibraries
         return null;
     }
 
+    /// <summary>
+    /// The server-only library an assembly belongs to as a whole, or null: an entry with types names an assembly that also
+    /// holds what any host uses, so carrying it is not carrying the library.
+    /// </summary>
+    public static string? Whole(string assembly) => All.FirstOrDefault(entry => entry.Types.IsEmpty && Matches(assembly, entry.Assembly)).Library;
+
     private static bool Matches(string assembly, string name) =>
         assembly.Equals(name, StringComparison.OrdinalIgnoreCase)
         || (assembly.Length > name.Length && assembly[name.Length] == '.' && assembly.StartsWith(name, StringComparison.OrdinalIgnoreCase));

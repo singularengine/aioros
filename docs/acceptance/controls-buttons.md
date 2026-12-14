@@ -318,6 +318,16 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 ## Button theme
 
+### BUTTONS-132: A button keeps its set height when its content overflows
+
+- **Given** a column 200 px wide holding three buttons, each followed by a text: two buttons `Height="48"` whose control theme's template is a panel around a `PART_Border` with `ClipToBounds="True"` and a padding of 8, its content presenter centering vertically (Aioros.Cosmo's `c:SidebarMenuButton` with `lg`), holding an icon beside a title that wraps to two lines above a version line, the first with a `Flyout` (the sidebar's header) and the second without; and a Fluent button `Height="40"` with `HorizontalContentAlignment="Left"` holding two lines
+- **When** the page is laid out natively and in Chromium
+- **Then**
+  - On both, each text after a button starts at the button's top plus its `Height`: the web honors the set height and the button never grows with its content.
+  - On both, the first line of each button's content starts at the button's top padding, as Avalonia arranges content taller than its slot from its start (a centered child is clamped to its slot); the web aligns content with `safe` alignment, and a template's root fills the button, as Avalonia arranges it in the button's box, so the template's clipping border clips what overflows instead of the content centered and spilling above and below the button.
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore`, which clamps an arranged size to the slot before aligning it, and WPF's layout, which does the same; the CSS Box Alignment module's `safe` overflow alignment, which falls back to `start` when the content overflows, as Chromium's own `<button>` centers its content. Issue #220.*
+
 ### BUTTONS-78: Focus visible looks of the theme are written
 
 - **Given** a `Button` whose control theme sets, under `^:focus-visible /template/ ContentPresenter#PART_ContentPresenter`, the presenter's `BorderBrush` (`#999999`) and `BoxShadow` (`0 0 0 3 #80999999`), as shadcn/ui's focus ring in Aioros.Cosmo

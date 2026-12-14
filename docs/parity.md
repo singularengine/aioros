@@ -71,7 +71,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | --- | --- | --- | --- |
 | `Avalonia.Controls.AutoCompleteBox` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-14, TEXT-15 |
 | `Avalonia.Controls.Border` | equal | Flex and CSS grid, borders (a thickness keeps its width without a brush), scrolling | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-27, bench:/border |
-| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21 |
+| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-132 |
 | `Avalonia.Controls.ButtonSpinner` | unmeasured | Box with its content and increase and decrease submit buttons raising `Spin` on post | BUTTONS-14 |
 | `Avalonia.Controls.Calendar` | unmeasured | Static month, year or decade table of the dates Avalonia computed | RANGES-06, RANGES-07 |
 | `Avalonia.Controls.CalendarDatePicker` | unmeasured | `<input type=date>` bound to `SelectedDate` on post | RANGES-08, RANGES-09 |
@@ -324,7 +324,7 @@ Settable styled and attached properties of the layout types.
 | `Grid.ShowGridLines` | n/a | Debugging aid of Avalonia's grid |  |
 | `LayoutTransformControl.LayoutTransform` | unmeasured |  | LAYOUT-13 |
 | `LayoutTransformControl.UseRenderTransform` | not supported | Always written as a layout transform |  |
-| `Layoutable.Height` | unmeasured | `height`; a bound height is the inline style of containers, text and controls written with the shared root writer | LAYOUT-24, ENGINE-158 |
+| `Layoutable.Height` | unmeasured | `height`; a bound height is the inline style of containers, text and controls written with the shared root writer | LAYOUT-24, ENGINE-158, BUTTONS-132 |
 | `Layoutable.HorizontalAlignment` | unmeasured | Flex or grid self-alignment | LAYOUT-07, LAYOUT-24, ENGINE-31 |
 | `Layoutable.Margin` | unmeasured | `margin` | ENGINE-32, ENGINE-158 |
 | `Layoutable.MaxHeight` | not supported | Written only for list boxes, not for any control |  |

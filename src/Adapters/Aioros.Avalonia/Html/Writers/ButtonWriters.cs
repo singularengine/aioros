@@ -339,9 +339,15 @@ internal static class ButtonWriters
         }
     }
 
+    /// <summary>
+    /// A button that opens a popover (its flyout), its content centered on the button's height as Avalonia centers it, with
+    /// <c>safe</c> alignment so content taller than the button starts at its top as Avalonia arranges it; a template's root
+    /// that is a panel of parts fills the button, as Avalonia arranges it in the button's box, so its clipping border clips
+    /// what overflows (BUTTONS-132).
+    /// </summary>
     private static void WriteToggleButton(HtmlContext context, Button button, Look look, StringBuilder style, Control? parts)
     {
-        style.Append("display:inline-flex;align-items:center;gap:8px;text-align:start;");
+        style.Append(parts is null or Border { Name.Length: > 0 } ? "display:inline-flex;align-items:safe center;gap:8px;text-align:start;" : "display:inline-flex;align-items:stretch;gap:8px;text-align:start;");
         var target = Web.GetToggles(button) is { } toggles && (CssValues.Name(toggles) is not null || Plans.PopoverMarks.Is(toggles)) ? toggles : context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"{Hover(button)}{HotKeys.Attributes(button)}");
         context.Root(button, context.Sheet.States(look), style, button.Flyout is not null ? $"anchor-name:--{target}" : null);

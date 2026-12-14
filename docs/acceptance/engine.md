@@ -1169,6 +1169,16 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the page is rendered
 - **Then** the panel carries `data-aioros-breakpoint="600"`; the panel is traced a third time in a window narrower than the breakpoint with the sheet open, each look that differs there given under `@media (max-width:599.98px)` and the wide looks under `@media (min-width:600px)`; the side is wrapped in a `<dialog data-aioros-sheet>` that lays it out in its place above the breakpoint (`display:contents`) and covers the viewport when opened below it; the mask is written hidden above the breakpoint and shown below it, carrying `data-aioros-flips="IsOpen"`; the window is given its width back, and a compiled plan writes the page as Avalonia's render does.
 
+### ENGINE-540: An open sheet holds the page's scroll
+
+- **Given** ENGINE-262's flag, its sheet holding a list taller than the viewport, above content tall enough that the document scrolls, shown in Chromium 390 px wide with touch and scrolled down 100 px
+- **When** the sheet is opened (`showModal`, as the flag module does), a touch drag scrolls inside it past the end of its list, and another drags on its mask
+- **Then** the list scrolls to its end and the page stays 100 px down: while a sheet is open the document's root is `overflow:hidden`, so no scroll chains to the page, and `overscroll-behavior:contain`, so the touch does not pull to refresh
+- **When** the sheet is closed by `close()` (what its mask, its close button and its links call), by Escape, or removed with the content it is in (a soft navigation, back and forward)
+- **Then** each time the root's overflow is `visible` again and a touch drag on the page scrolls it: the lock is a style of the open sheet (`html:has(dialog[data-aioros-sheet][open])`), with no script state that could stay behind.
+
+*Precedent: Radix Dialog and shadcn/ui's Sheet, which lock the body's scroll while a modal is open (react-remove-scroll: `overflow:hidden` on the body, released when the dialog unmounts); the CSS Overscroll Behavior module, whose `contain` keeps a scroll from chaining to the page; the HTML specification's `dialog`, whose `open` attribute every closing path removes. Issue #223; a stateless lock, after #215's sheet that stayed modal.*
+
 ### ENGINE-440: List items styled under a narrow flag are planned
 
 - **Given** ENGINE-262's flag with a breakpoint (Aioros.Cosmo's `c:SidebarProvider`, whose `IsMobile` says the window is narrower than it) holding a bound list of buttons marked `touch`, a style that gives those buttons a height of 44 under the narrow flag (`c|SidebarProvider[IsMobile=True] :is(Button).touch`), and a `:nth-last-child` style in scope that matches nothing in the list (one of Aioros.Cosmo's theme's), so the list's items may look different by position

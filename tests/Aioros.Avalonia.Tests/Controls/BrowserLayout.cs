@@ -139,6 +139,15 @@ internal static class BrowserLayout
     /// A tab that is answered the framework's Inter files, as the web target serves them, so the web lays its texts out in the
     /// font the desktop draws with rather than in whatever font the machine falls back to.
     /// </summary>
+    /// <summary>A tab of <paramref name="browser"/> showing a body the page's plan wrote, laid out with the page's styles and fonts.</summary>
+    public static async Task<IPage> ShowAsync(IBrowser browser, CompiledPage page, string body, BrowserNewPageOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+        var tab = await WithFontsAsync(await browser.NewPageAsync(options));
+        await ShowAsync(tab, Document(page, body));
+        return tab;
+    }
+
     private static async Task<IPage> WithFontsAsync(IPage tab)
     {
         await tab.RouteAsync(FontRoot + "/**", async route =>

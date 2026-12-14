@@ -25,7 +25,7 @@ internal static class SecretNames
 
     private static readonly HashSet<string> Passwords = new(StringComparer.Ordinal) { "pass", "pw", "pwd", "passwd", "password" };
 
-    private static readonly HashSet<string> Assigned = new(StringComparer.Ordinal) { "password", "passwd", "pwd", "pass", "secret", "token" };
+    private static readonly HashSet<string> Assigned = new(StringComparer.Ordinal) { "password", "passwd", "pwd", "pw", "pass", "secret", "token" };
 
     private static readonly HashSet<string> Stopwords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -53,18 +53,31 @@ internal static class SecretNames
             || (last && words[words.Count - 1] == "key" && name != "publickey" && value is not null && !Setting(value));
     }
 
-    /// <summary>Whether the name of a <c>NAME=value</c> or <c>name: value</c> line names a secret.</summary>
-    public static bool Line(string name)
+    /// <summary>
+    /// Whether the name of a <c>NAME=value</c> or <c>name: value</c> line names a secret: by its last word or its ending,
+    /// or by a last word <c>key</c> (not <c>PublicKey</c>) holding a value as random as a key, sixteen characters or more
+    /// and not a plain setting, as gitleaks asks a generic key for entropy.
+    /// </summary>
+    public static bool Line(string name, string value)
     {
         var words = Words(name);
-        return words.Count > 0 && (Assigned.Contains(words[words.Count - 1]) || Endings.Any(ending => string.Concat(words).EndsWith(ending, StringComparison.Ordinal)));
+        if (words.Count == 0)
+        {
+            return false;
+        }
+
+        var joined = string.Concat(words);
+        return Assigned.Contains(words[words.Count - 1])
+            || Endings.Any(ending => joined.EndsWith(ending, StringComparison.Ordinal))
+            || (words[words.Count - 1] == "key" && joined != "publickey" && value.Length >= 16 && !Setting(value) && Entropy(value) >= 3.5);
     }
 
     /// <summary>
     /// Whether a value stands for a secret rather than holding one: an environment or template reference, a bracketed
-    /// hint, one character repeated, a word such as <c>required</c>, or a single word capitalized as a label.
+    /// hint, one character repeated, a word such as <c>required</c>, or, where <paramref name="labels"/> allows, a single
+    /// word capitalized as a label.
     /// </summary>
-    public static bool Placeholder(string value) =>
+    public static bool Placeholder(string value, bool labels = true) =>
         value.StartsWith("${", StringComparison.Ordinal)
         || value.StartsWith("$(", StringComparison.Ordinal)
         || value.StartsWith("{{", StringComparison.Ordinal)
@@ -73,7 +86,7 @@ internal static class SecretNames
         || (value[0] == '$' && value.Skip(1).All(character => character is '_' || char.IsLetterOrDigit(character)))
         || (value.Length >= 3 && value.All(character => character == value[0]))
         || Stopwords.Contains(value)
-        || (char.IsUpper(value[0]) && value.Skip(1).All(char.IsLower));
+        || (labels && char.IsUpper(value[0]) && value.Skip(1).All(char.IsLower));
 
     /// <summary>
     /// Whether a value is a plain setting rather than a key: three characters or fewer, a key chord, or a name of letters

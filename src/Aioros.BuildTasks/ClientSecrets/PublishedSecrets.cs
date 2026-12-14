@@ -20,6 +20,9 @@ internal static class PublishedSecrets
 
     private const int Overlap = 4096;
 
+    /// <summary>The characters kept before each later chunk, more than a name or a connection string's window reads back, so a chunk's first character is never taken for the start of a line.</summary>
+    private const int Context = 512;
+
     private const long JsonLimit = 16 * 1024 * 1024;
 
     /// <summary>What was found, in a stable order: the file relative to the publish folder, where, and the key or the kind of value.</summary>
@@ -125,8 +128,9 @@ internal static class PublishedSecrets
         var found = new List<(int Order, Found Found)>();
         var pending = SecretFormats.Values.Select((format, order) => (Format: format, Order: order)).ToList();
         using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: Chunk);
-        var buffer = new char[Chunk + Overlap + 1];
+        var buffer = new char[Chunk + Overlap + Context];
         var carried = 0;
+        var from = 0;
         var phase = 0;
         var line = 1;
         var column = 1;
@@ -137,7 +141,6 @@ internal static class PublishedSecrets
             var final = read < Chunk;
             var text = new string(buffer, 0, length);
             var limit = final ? length : length - Overlap;
-            var from = carried == 0 ? 0 : 1;
             var start = phase;
             var decoded = new Lazy<List<(int Index, string Text)>>(() => Base64Runs.Decoded(text, limit, start));
             foreach (var (format, order) in pending.ToList())
@@ -155,10 +158,12 @@ internal static class PublishedSecrets
                 break;
             }
 
-            (line, column) = Advance(text, limit - 1, line, column);
-            phase = Phase(text, limit - 1, phase);
-            carried = length - limit + 1;
-            Array.Copy(buffer, limit - 1, buffer, 0, carried);
+            var kept = Math.Max(0, limit - Context);
+            (line, column) = Advance(text, kept, line, column);
+            phase = Phase(text, kept, phase);
+            carried = length - kept;
+            from = limit - kept;
+            Array.Copy(buffer, kept, buffer, 0, carried);
         }
 
         return [.. found.OrderBy(entry => entry.Order).Select(entry => entry.Found)];

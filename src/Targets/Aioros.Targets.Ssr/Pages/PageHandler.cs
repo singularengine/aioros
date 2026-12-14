@@ -145,13 +145,13 @@ public sealed class PageHandler
 
     /// <summary>
     /// Answers the route of a page that leaves out the web with a stand-in, never a 404 (Expo Router's universal fallback):
-    /// the app's <c>Pages/NativeOnly.axaml</c> with its own models under the page's title, or the built-in one. The page's
-    /// loaders do not run, and the answer is never kept as the route's content.
+    /// the app's <c>Pages/NativeOnly.axaml</c> with its own models under the page's title when its rules admit the user, or
+    /// the built-in one. The page's loaders do not run, and the answer is never kept as the route's content.
     /// </summary>
     public async Task NativeOnlyAsync(HttpContext http, PageDefinition page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        if (_options.NativeOnly is not { } standIn)
+        if (_options.NativeOnly is not { } standIn || !await Access.AccessRules.AdmitsAsync(http, standIn))
         {
             var heads = await PageModels.LoadAsync(http, NativeOnlyStandIn.Heads(page));
             await NativeOnlyStandIn.WriteAsync(http, PageLoader.Title(heads), PageLoader.Metadata(heads), _options);
@@ -177,7 +177,7 @@ public sealed class PageHandler
     private async Task SpecialAsync(HttpContext http, int status, PageDefinition? special)
     {
         http.Response.StatusCode = status;
-        if (special is not { } page)
+        if (special is not { } page || !await Access.AccessRules.AdmitsAsync(http, page))
         {
             return;
         }

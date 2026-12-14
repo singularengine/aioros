@@ -48,7 +48,7 @@ public sealed class GuideTests
         foreach (var (query, section) in new[]
         {
             ("server function authorize", "concepts#services-and-server-functions"),
-            ("Program.Server.cs", "concepts#an-example"),
+            ("Program.Server.cs", "client-server-migration#1-move-the-servers-registrations-into-programservercs"),
             ("client loader", "concepts#desktop-only-pages"),
             ("AIOROS049", "concepts#what-the-build-checks-on-the-boundary"),
             ("appsettings.Client.json", "concepts#the-clients-settings-and-files"),

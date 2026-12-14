@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aioros.Targets.Desktop.Tests.Development;
 
@@ -84,7 +85,8 @@ public sealed class DevelopmentStopTests
 
         public ImmutableList<string> Entries => Volatile.Read(ref _entries);
 
-        public ILogger CreateLogger(string categoryName) => this;
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName.StartsWith("Aioros", StringComparison.Ordinal) || categoryName.StartsWith("Microsoft.Extensions.Hosting", StringComparison.Ordinal) ? this : NullLogger.Instance;
 
         public void Dispose()
         {

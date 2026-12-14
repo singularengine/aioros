@@ -2285,7 +2285,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** an app started in development with `BackgroundServiceExceptionBehavior.StopHost`, a development tool's process to watch and a recorded log
 - **When** the host is stopped and disposed, or disposed without being stopped, as a test's `await using` does
-- **Then** every background service of the framework (the code edits' forwarding, the plans' invalidation, the warm-up and the tool's watch) ends as completed, not cancelled or faulted, and nothing is logged at warning or above
+- **Then** every background service of the framework (the code edits' forwarding, the plans' invalidation, the warm-up and the tool's watch) ends as completed, not cancelled or faulted, and neither the host nor the framework logs anything at warning or above
 - **When** the event bus the plans' invalidation reads fails with an error of its own
 - **Then** that error still faults the invalidation, so a real failure is never taken for a stop.
 

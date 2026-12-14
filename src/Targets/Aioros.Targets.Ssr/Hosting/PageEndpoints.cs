@@ -22,6 +22,13 @@ public static class PageEndpoints
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
         ClientLoaderRefusal.Check(applied);
         var options = endpoints.ServiceProvider.GetService<SsrOptions>();
+        if (options is not null && conventions is not null)
+        {
+            options.NotFound = conventions.Special(options.NotFound);
+            options.Error = conventions.Special(options.Error);
+            options.NativeOnly = conventions.Special(options.NativeOnly);
+        }
+
         UnreadableAccessRefusal.Check(applied.Concat(new[] { options?.NotFound, options?.Error, options?.NativeOnly }.OfType<PageDefinition>()));
         foreach (var page in applied)
         {
@@ -39,7 +46,7 @@ public static class PageEndpoints
             }
         }
 
-        endpoints.MapPageData(applied, endpoints.ServiceProvider.GetService<SsrOptions>()?.NotFound);
+        endpoints.MapPageData(applied, options?.NotFound);
         endpoints.MapLiveKeys(applied);
         var routed = pages as IReadOnlyCollection<PageDefinition> ?? [.. pages];
         endpoints.MapGet(Search.SearchEndpoints.SitemapPath, (HttpContext http) => Search.SearchEndpoints.SitemapAsync(http, applied));
@@ -52,7 +59,7 @@ public static class PageEndpoints
         if (notFound)
         {
             var fallback = endpoints.MapFallback((HttpContext http) => Handler(http).NotFoundAsync(http));
-            if (endpoints.ServiceProvider.GetService<SsrOptions>()?.NotFound is { } page)
+            if (options?.NotFound is { } page)
             {
                 Protect(fallback, page);
             }

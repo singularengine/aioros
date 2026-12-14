@@ -104,6 +104,76 @@ public sealed class SpecialPageAccessTests
         Assert.Equal(["Pages/Error.axaml", "Pages/NativeOnly.axaml", "Pages/NotFound.axaml"], created.Distinct().Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    [Trait("AC", "ACCESS-19")]
+    public async Task FolderConventionsReachTheSpecialPagesAsync()
+    {
+        var runs = 0;
+        var created = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        LoaderDefinition Counted(string data) => new((_, _, _) =>
+        {
+            Interlocked.Increment(ref runs);
+            return ValueTask.FromResult(new LoaderOutcome(data));
+        }, (_, _) => new Model())
+        {
+            Write = static (writer, value) => writer.WriteStringValue((string?)value),
+            Read = static element => element.GetString(),
+        };
+        PageDefinition Special(string route, string source, PageAccess? access = null) => new(route, source, _ =>
+        {
+            created.Enqueue(source);
+            return new Model();
+        }, route == FileRoutes.NotFoundRoute ? [new LayoutDefinition("Pages/Layout.axaml", _ => new Model()) { Loader = Counted("DATA_rootlayout") }] : [])
+        {
+            Loader = route == FileRoutes.NotFoundRoute ? Counted("DATA_notfound") : null,
+            Access = access is null ? [] : [access],
+            DataContract = Contract,
+        };
+        SsrOptions Options(PageAccess? access = null) => new()
+        {
+            NotFound = Special(FileRoutes.NotFoundRoute, "Pages/NotFound.axaml", access),
+            Error = Special(FileRoutes.ErrorRoute, "Pages/Error.axaml", access),
+            NativeOnly = Special(FileRoutes.NativeOnlyRoute, "Pages/NativeOnly.axaml", access),
+        };
+        PageDefinition[] pages =
+        [
+            new("/staff", "Pages/staff/Page.axaml", _ => new Model(), []) { DataContract = Contract },
+            new("/pub/info", "Pages/pub/info/Page.axaml", _ => new Model(), []),
+            new("/pub/boom", "Pages/pub/boom/Page.axaml", _ => throw new InvalidOperationException("boom"), []),
+            new("/pub/files", "Pages/pub/files/Page.axaml", _ => new Model(), []) { Platforms = PagePlatforms.Desktop },
+        ];
+        await using var app = await StartAsync(Options(), new PageConventions().AuthorizeFolder("/").AllowAnonymousToFolder("/pub"), pages);
+        static async Task<(HttpStatusCode, string?)> AskAsync(WebApplication host, string url)
+        {
+            using var response = await host.GetTestClient().GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
+            return (response.StatusCode, response.Headers.Location?.AbsolutePath);
+        }
+
+        var unknown = await AskAsync(app, "/nothing-here");
+        var staff = await AskAsync(app, "/staff");
+        var data = (await GetAsync(app, "/_data/nothing-here"), await GetAsync(app, "/_data/_not-found"), await GetAsync(app, "/_data/staff"));
+        var fallbacks = (await AskAsync(app, "/pub/boom"), await AskAsync(app, "/pub/files"), await AskAsync(app, "/pub/info"));
+        var refused = (runs, created.Count);
+        var signedIn = await GetAsync(app, "/_data/nothing-here?as=member");
+        await using var home = await StartAsync(Options(), new PageConventions().AuthorizePage("/"), pages);
+        var homeOnly = await GetAsync(home, "/_data/nothing-here");
+        await using var open = await StartAsync(Options(new PageAccess(null, "admin")), new PageConventions().AllowAnonymousToFolder("/"), pages);
+        var opened = await GetAsync(open, "/_data/nothing-here");
+
+        Assert.Equal((HttpStatusCode.Found, "/login"), unknown);
+        Assert.Equal(staff, unknown);
+        Assert.Equal(((HttpStatusCode.Unauthorized, string.Empty), (HttpStatusCode.Unauthorized, string.Empty), (HttpStatusCode.Unauthorized, string.Empty)), data);
+        Assert.Equal(((HttpStatusCode.InternalServerError, (string?)null), (HttpStatusCode.OK, (string?)null), (HttpStatusCode.OK, (string?)null)), fallbacks);
+        Assert.Equal((0, 0), refused);
+        Assert.Equal(HttpStatusCode.NotFound, signedIn.Status);
+        Assert.Contains("DATA_rootlayout", signedIn.Body, StringComparison.Ordinal);
+        Assert.Contains("DATA_notfound", signedIn.Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, homeOnly.Status);
+        Assert.Contains("DATA_notfound", homeOnly.Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, opened.Status);
+        Assert.Contains("DATA_notfound", opened.Body, StringComparison.Ordinal);
+    }
+
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(WebApplication app, string path)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
@@ -112,7 +182,9 @@ public sealed class SpecialPageAccessTests
         return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    private static async Task<WebApplication> StartAsync(SsrOptions options, params PageDefinition[] pages)
+    private static Task<WebApplication> StartAsync(SsrOptions options, params PageDefinition[] pages) => StartAsync(options, null, pages);
+
+    private static async Task<WebApplication> StartAsync(SsrOptions options, PageConventions? conventions, params PageDefinition[] pages)
     {
         var site = new Site(options);
         var builder = WebApplication.CreateBuilder();
@@ -127,7 +199,7 @@ public sealed class SpecialPageAccessTests
         builder.Services.AddAuthorization();
         var app = builder.Build();
         app.UseExceptionHandler(static errors => errors.Run(static http => http.RequestServices.GetRequiredService<PageHandler>().ErrorAsync(http)));
-        app.MapAiorosPages(pages);
+        app.MapAiorosPages(pages, conventions);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }

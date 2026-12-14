@@ -2,7 +2,7 @@
 
 Pages and whole route segments that only signed-in users may open. The rule is written once, as ASP.NET Core's `[Authorize]` on the page's or a layout's loader, or as a folder convention in the composition (`app.MapAioros(pages => pages.AuthorizeFolder("/account"))`), and is enforced by ASP.NET Core's authorization on the page's endpoints, so the app's authentication scheme decides what an anonymous visitor gets (the cookie scheme of ASP.NET Core Identity redirects to its login path with `ReturnUrl`). View models stay free of it (principle 15); `[Authorize]` on a view model is still read, deprecated, until step 1.9. Precedents: Razor Pages (`[Authorize]` on a `PageModel`, `AuthorizeFolder`, `AuthorizePage`, `AllowAnonymousToPage` conventions), Next.js and React Router (a check in a parent layout or loader protects every child route).
 
-18 criteria. Each has an identifier and exactly one test.
+19 criteria. Each has an identifier and exactly one test.
 
 ## Open model
 
@@ -107,6 +107,18 @@ Pages and whole route segments that only signed-in users may open. The rule is w
 - **Then** each special page is rendered, with the same statuses.
 
 *Precedent: ACCESS-17 on the HTML side; ASP.NET Core's exception handler and status code pages, which run the error or status page as its own request under its own endpoint's metadata.*
+
+### ACCESS-19: Folder conventions reach the special pages
+
+- **Given** the conventions `AuthorizeFolder("/").AllowAnonymousToFolder("/pub")`, cookie authentication, a not-found page under a root layout whose loader returns `DATA_rootlayout`, with its own loader returning `DATA_notfound`, an error page and a native-only stand-in, none with a rule of its own, and the pages `/staff`, `/pub/info`, `/pub/boom` (whose model throws) and the desktop-only `/pub/files`, each special page's model recording its creation
+- **When** an anonymous visitor asks `/nothing-here`, `/_data/nothing-here`, `/_data/_not-found`, `/pub/boom` and `/pub/files`
+- **Then** `/nothing-here` answers the scheme's challenge (a redirect to the login path), as `/staff` does, so an unknown address tells an anonymous visitor nothing a known one does not; both `/_data` addresses answer `401` with no body, as `/_data/staff` does; `/pub/boom` answers `500` and `/pub/files` the built-in stand-in, open pages whose answer falls back on a special page; no special page's model is created and none of their loaders runs, and `/pub/info` is still served.
+- **When** a signed-in user asks `/nothing-here`
+- **Then** it answers `404` with the not-found page and its layout's data.
+- **When** the conventions are `AuthorizePage("/")`, which names the home page only, or `AllowAnonymousToFolder("/")` over special pages with the rule role `admin` of their own
+- **Then** with `AuthorizePage("/")` the special pages keep only their own rules, and with `AllowAnonymousToFolder("/")` an anonymous visitor gets the not-found page with `404`, its loaders run, as for any page under that folder.
+
+*Precedent: Razor Pages, whose folder conventions apply to every page under the folder, the root included; ASP.NET Core's status code pages and exception handler, which run the status or error page through its own endpoint's authorization (ACCESS-17, ACCESS-18).*
 
 ### ACCESS-12: A website refuses anonymous callers whose rule is inherited or derived
 

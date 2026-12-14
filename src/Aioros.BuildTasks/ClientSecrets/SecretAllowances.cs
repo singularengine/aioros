@@ -32,11 +32,11 @@ internal sealed class SecretAllowances
     /// <summary>The entries that cannot be used, by the file they name.</summary>
     public IReadOnlyList<string> Problems { get; }
 
-    /// <summary>The files of the entries that matched more than one finding, which allow none of them.</summary>
-    public IEnumerable<string> Broad => _entries.Where(entry => entry.Values.Count > 1).Select(entry => entry.File).Distinct(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The entries that matched more than one finding, which allow none of them, each named by its file and what it gives; a <c>Sha256</c> entry's finding is its value, wherever it appears.</summary>
+    public IEnumerable<string> Broad => _entries.Where(entry => entry.Values.Count > 1).Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The files of the entries that allowed nothing.</summary>
-    public IEnumerable<string> Unused => _entries.Where(entry => !entry.Used).Select(entry => entry.File).Distinct(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The entries that allowed nothing, each named by its file and what it gives.</summary>
+    public IEnumerable<string> Unused => _entries.Where(entry => !entry.Used).Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase);
 
     public static SecretAllowances From(IEnumerable<ITaskItem> items)
     {
@@ -54,7 +54,8 @@ internal sealed class SecretAllowances
                 continue;
             }
 
-            entries.Add(new Entry(file, key.Length > 0 ? key : null, pattern?.Expression, sha.Length > 0 ? sha.ToLowerInvariant() : null));
+            var given = key.Length > 0 ? $"Key=\"{key}\"" : sha.Length > 0 ? $"Sha256=\"{sha.ToLowerInvariant()}\"" : $"Pattern=\"{item.GetMetadata("Pattern")}\"";
+            entries.Add(new Entry($"'{file}' with {given}", file, key.Length > 0 ? key : null, pattern?.Expression, sha.Length > 0 ? sha.ToLowerInvariant() : null));
         }
 
         return new SecretAllowances(entries, problems);
@@ -84,7 +85,7 @@ internal sealed class SecretAllowances
                 && (entry.Sha256 is null || entry.Sha256 == (hash ??= Hash(value))))
             {
                 entry.Used = true;
-                entry.Values.Add((key ?? string.Empty) + "\n" + value);
+                entry.Values.Add(entry.Sha256 is null ? (key ?? string.Empty) + "\n" + value : value);
                 allowed = true;
             }
         }
@@ -111,8 +112,10 @@ internal sealed class SecretAllowances
         }
     }
 
-    private sealed class Entry(string file, string? key, Regex? pattern, string? sha256)
+    private sealed class Entry(string name, string file, string? key, Regex? pattern, string? sha256)
     {
+        public string Name { get; } = name;
+
         public string File { get; } = file;
 
         public string? Key { get; } = key;

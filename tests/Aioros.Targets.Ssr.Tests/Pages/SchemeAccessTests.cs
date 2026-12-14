@@ -45,6 +45,17 @@ public sealed class SchemeAccessTests
         var page = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync([Page("/reports") with { Access = [unreadable] }]));
         var embedded = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync([Page("/home") with { Views = [new ViewInstance("recent", 0, view)] }]));
         var function = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync([], new ServerFunctionRoute("report", (_, _, _) => Task.FromResult<object?>("ran")) { Access = [new ServerFunctionAccess(null, null) { Unreadable = "x" }] }));
+        var special = new List<InvalidOperationException>();
+        foreach (var options in new[]
+        {
+            new SsrOptions { NotFound = Page(Aioros.Routing.Files.FileRoutes.NotFoundRoute) with { Access = [unreadable] } },
+            new SsrOptions { Error = Page(Aioros.Routing.Files.FileRoutes.ErrorRoute) with { Access = [unreadable] } },
+            new SsrOptions { NativeOnly = Page(Aioros.Routing.Files.FileRoutes.NativeOnlyRoute) with { Access = [unreadable] } },
+        })
+        {
+            special.Add(await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync([], options)));
+        }
+
         var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().AddAuthorization().BuildServiceProvider() };
         http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "owner")], "test"));
 
@@ -52,6 +63,7 @@ public sealed class SchemeAccessTests
             "The website cannot serve '/reports': one of its access rules could not be read when the app was built, because the constructor of 'App.ComputedAttribute' does more than assign constants (AIOROS058). Serving it would admit callers that rule may refuse, so set the rule's policy, roles and authentication schemes with constants, or use [Authorize] itself, and build again.",
             page.Message);
         Assert.StartsWith("The website cannot serve '/home'", embedded.Message, StringComparison.Ordinal);
+        Assert.Equal(["'/_not-found'", "'/_error'", "'/_native-only'"], special.Select(static error => error.Message.Split(':')[0]["The website cannot serve ".Length..]));
         Assert.StartsWith("The website cannot serve the server function '/_sf/counter/report'", function.Message, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status403Forbidden, await Access.AccessRules.RefusedAsync(http, [unreadable]));
         Assert.Equal(StatusCodes.Status403Forbidden, await Access.AccessRules.RefusedAsync(http, [new ServerFunctionAccess(null, null) { Unreadable = "x" }]));
@@ -81,9 +93,11 @@ public sealed class SchemeAccessTests
         return response.StatusCode;
     }
 
-    private static async Task<WebApplication> StartAsync(PageDefinition[] pages, params ServerFunctionRoute[] routes)
+    private static Task<WebApplication> StartAsync(PageDefinition[] pages, params ServerFunctionRoute[] routes) => StartAsync(pages, new SsrOptions(), routes);
+
+    private static async Task<WebApplication> StartAsync(PageDefinition[] pages, SsrOptions options, params ServerFunctionRoute[] routes)
     {
-        var site = new Site();
+        var site = new Site(options);
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddSingleton<ICounter>(new Counter());

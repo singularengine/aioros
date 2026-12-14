@@ -30,6 +30,13 @@ public static class AccessRules
         return RefusedAsync(http, [.. rules.Select(static rule => (Authorize(rule.Policy, rule.Roles, rule.AuthenticationSchemes), rule.Unreadable))]);
     }
 
+    /// <summary>Whether a page's rules, its layouts' included, admit the request's user, before any of its loaders runs.</summary>
+    public static async Task<bool> AdmitsAsync(HttpContext http, PageDefinition page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page.Access.IsEmpty || await RefusedAsync(http, page.Access) is null;
+    }
+
     /// <summary>The rule as ASP.NET Core's endpoint metadata holds it.</summary>
     public static AuthorizeAttribute Authorize(string? policy, string? roles, string? schemes) => new() { Policy = policy, Roles = roles, AuthenticationSchemes = schemes };
 

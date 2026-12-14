@@ -286,6 +286,20 @@ public sealed class PageAccessGeneratorTests
             .Source(Shape("BothLoader", type: "[Authorize(Roles = \"c\")]", method: "[Authorize(Roles = \"m\")]"), "Pages/both/Page.Loader.cs")
             .Source(Shape("OpenLoader", method: "[AllowAnonymous]"), "Pages/(app)/open/Page.Loader.cs")
             .Source(Shape("StrayLoader", helper: "[Authorize]", property: "[App.Guard]"), "Pages/stray/Page.Loader.cs")
+            .Source("""
+                using Aioros.Pages;
+                using Microsoft.AspNetCore.Authorization;
+                namespace App.Loaders;
+                public sealed class NestedLoader
+                {
+                    public LoaderResult<App.Models.Report> Load()
+                    {
+                        [Authorize] static string Name() => "x";
+                        System.Func<string> named = [Authorize] () => Name();
+                        return LoaderResult.With(new App.Models.Report(named()), "Report");
+                    }
+                }
+                """, "Pages/nested/Page.Loader.cs")
             .Source(Shape("RecentLoader", method: "[Authorize(Roles = \"v\")]"), "Views/Recent.Loader.cs")
             .Source("""
                 using System.Threading;
@@ -306,6 +320,7 @@ public sealed class PageAccessGeneratorTests
             .Xaml("Pages/(app)/open/Page.axaml", "<TextBlock />", "ReportModel")
             .Xaml("Pages/(app)/inner/Page.axaml", "<TextBlock />")
             .Xaml("Pages/stray/Page.axaml", "<TextBlock />", "ReportModel")
+            .Xaml("Pages/nested/Page.axaml", "<TextBlock />", "ReportModel")
             .Xaml("Pages/modeled/Page.axaml", "<TextBlock />", "ModeledModel")
             .Xaml("Views/Recent.axaml", "<TextBlock />", "ReportModel", " x:Class=\"App.Views.Recent\"")
             .Xaml("Pages/home/Page.axaml", "<v:Recent />", extra: " xmlns:v=\"using:App.Views\"")
@@ -321,7 +336,12 @@ public sealed class PageAccessGeneratorTests
                 [Authorize]
                 public sealed class Store : IStore
                 {
-                    public Task BuyAsync() => Task.CompletedTask;
+                    public Task BuyAsync()
+                    {
+                        [Authorize] static Task Done() => Task.CompletedTask;
+                        return Done();
+                    }
+
                     public int Size => 1;
                     [Authorize] public void Audit() { }
                     [Guard] public int Count { get; set; }
@@ -341,14 +361,14 @@ public sealed class PageAccessGeneratorTests
         Assert.True(pages["/open"].AllowAnonymous);
         Assert.Equal([new Aioros.Pages.PageAccess(null, "v")], pages["/home"].Views[0].View.Access);
         var stray = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS059").ToList();
-        Assert.Equal(["App.Loaders.StrayLoader.Count", "App.Loaders.StrayLoader.Helper", "App.Models.ModeledModel.Save", "App.Models.ModeledModel.Total"], stray.Select(Owner).Order(StringComparer.Ordinal));
-        Assert.Equal(4, result.Diagnostics.Length);
+        Assert.Equal(["App.Loaders.NestedLoader.Load.Name", "App.Loaders.StrayLoader.Count", "App.Loaders.StrayLoader.Helper", "App.Models.ModeledModel.Save", "App.Models.ModeledModel.Total", "a lambda in App.Loaders.NestedLoader.Load"], stray.Select(Owner).Order(StringComparer.Ordinal));
+        Assert.Equal(6, result.Diagnostics.Length);
         Assert.All(stray, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, diagnostic.Severity));
         Assert.Equal(
             "'Authorize' on 'App.Loaders.StrayLoader.Helper' is never applied, so it protects nothing: access rules are read on a loader's class and its load method, a page model's class, and a server function's implementation, its interface and their methods; move it to one of those",
             stray.Single(diagnostic => Owner(diagnostic) == "App.Loaders.StrayLoader.Helper").GetMessage(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(["Shop.IStore.Size", "Shop.Store.Audit", "Shop.Store.Count"], functions.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS059").Select(Owner).Order(StringComparer.Ordinal));
-        Assert.Equal(3, functions.Diagnostics.Length);
+        Assert.Equal(["Shop.IStore.Size", "Shop.Store.Audit", "Shop.Store.BuyAsync.Done", "Shop.Store.Count"], functions.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS059").Select(Owner).Order(StringComparer.Ordinal));
+        Assert.Equal(4, functions.Diagnostics.Length);
     }
 
     [Fact]

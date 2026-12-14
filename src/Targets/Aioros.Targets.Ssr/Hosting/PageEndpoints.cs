@@ -21,7 +21,8 @@ public static class PageEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
         ClientLoaderRefusal.Check(applied);
-        UnreadableAccessRefusal.Check(applied);
+        var options = endpoints.ServiceProvider.GetService<SsrOptions>();
+        UnreadableAccessRefusal.Check(applied.Concat(new[] { options?.NotFound, options?.Error, options?.NativeOnly }.OfType<PageDefinition>()));
         foreach (var page in applied)
         {
             if (page.NativeOnly)

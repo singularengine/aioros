@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -14,7 +15,9 @@ namespace Aioros.Generators.ClientBuild;
 /// compiled from every file but the server files, so they would reach its assembly, or fail its build once their types
 /// live in server files. Their place is the generated server entry point, <c>AiorosApplication.Server(builder)</c>,
 /// implemented in a server file. And it reports a server function whose implementation is client code, whose body the
-/// installed client would carry. Errors in every app; warnings under the transitional
+/// installed client would carry. A client build, whose compilation leaves the server files out, reads them through
+/// the same analysis-only view the function generator uses (<see cref="ServerSources"/>), so it judges their
+/// registrations too. Errors in every app; warnings under the transitional
 /// <c>&lt;AiorosClient&gt;false&lt;/AiorosClient&gt;</c>.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -35,6 +38,10 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor ServerCodeInClientBuild = AtCompilationEnd(ServerCodeInClient);
+
+    private static readonly DiagnosticDescriptor ImplementationInClientBuild = AtCompilationEnd(ImplementationInClient);
 
     private const string Registration = "Microsoft.AspNetCore.Builder.AiorosFunctionRegistration";
     private const string HostRole = "Microsoft.AspNetCore.Builder.AiorosHostRole";
@@ -84,7 +91,7 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         "TryAddScoped", "TryAddTransient", "TryAddSingleton", "TryAddKeyedScoped", "TryAddKeyedTransient", "TryAddKeyedSingleton",
     ];
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ServerCodeInClient, ImplementationInClient);
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ServerCodeInClient, ImplementationInClient, ServerCodeInClientBuild, ImplementationInClientBuild);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -94,9 +101,45 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         {
             var boundary = ServerBoundary.Read(start.Compilation, start.Options, start.CancellationToken);
             var severity = BoundaryAnalyzer.Severity(start.Options);
-            start.RegisterOperationAction(operation => Analyze(operation, boundary, severity), OperationKind.Invocation);
+            start.RegisterOperationAction(
+                operation => Analyze((IInvocationOperation)operation.Operation, operation.Compilation, boundary, (descriptor, location, arguments) => operation.ReportDiagnostic(Diagnostic.Create(descriptor, location, severity, null, null, arguments)), operation.CancellationToken),
+                OperationKind.Invocation);
+            var server = ServerSources.Read(start.Options, start.CancellationToken);
+            if (!server.Files.IsDefaultOrEmpty)
+            {
+                start.RegisterCompilationEndAction(end => Server(end, server, boundary, severity));
+            }
         });
     }
+
+    /// <summary>
+    /// Judges the registrations of the server files a client build leaves out, read into an analysis-only compilation;
+    /// a diagnostic at a registration there is reported at its file as an external location, as the build prints it.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("MicrosoftCodeAnalysisCorrectness", "RS1030", Justification = "The server files are not in the analyzer's compilation, so no analysis action is given their semantic model.")]
+    private static void Server(CompilationAnalysisContext end, ServerSources server, ServerBoundary boundary, DiagnosticSeverity severity)
+    {
+        var augmented = server.Augment(end.Compilation);
+        void Report(DiagnosticDescriptor descriptor, Location location, object[] arguments) =>
+            end.ReportDiagnostic(Diagnostic.Create(descriptor == ServerCodeInClient ? ServerCodeInClientBuild : ImplementationInClientBuild, Outside(location, end.Compilation), severity, null, null, arguments));
+        foreach (var tree in augmented.SyntaxTrees.Where(tree => !end.Compilation.ContainsSyntaxTree(tree)))
+        {
+            var model = augmented.GetSemanticModel(tree);
+            foreach (var node in tree.GetRoot(end.CancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                if (model.GetOperation(node, end.CancellationToken) is IInvocationOperation invocation)
+                {
+                    Analyze(invocation, augmented, boundary, Report, end.CancellationToken);
+                }
+            }
+        }
+    }
+
+    private static Location Outside(Location location, Compilation compilation) =>
+        location.SourceTree is { } tree && !compilation.ContainsSyntaxTree(tree) ? Location.Create(tree.FilePath, location.SourceSpan, location.GetLineSpan().Span) : location;
+
+    private static DiagnosticDescriptor AtCompilationEnd(DiagnosticDescriptor descriptor) =>
+        new(descriptor.Id, descriptor.Title, descriptor.MessageFormat, descriptor.Category, descriptor.DefaultSeverity, descriptor.IsEnabledByDefault, customTags: WellKnownDiagnosticTags.CompilationEnd);
 
     /// <summary>How a server-only registration is named in a diagnostic, or null for any other method.</summary>
     internal static string? Describe(IMethodSymbol method)
@@ -119,41 +162,40 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
         return null;
     }
 
-    private static void Analyze(OperationAnalysisContext context, ServerBoundary boundary, DiagnosticSeverity severity)
+    private static void Analyze(IInvocationOperation invocation, Compilation compilation, ServerBoundary boundary, Action<DiagnosticDescriptor, Location, object[]> report, CancellationToken cancellationToken)
     {
-        var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (Service(invocation, context.Compilation) is { } service)
+        if (Service(invocation, compilation) is { } service)
         {
-            Registered(context, boundary, severity, invocation, service);
+            Registered(compilation, boundary, report, invocation, service);
             return;
         }
 
-        if ((Describe(method) ?? Terminal(invocation) ?? Endpoints(method, context.Compilation, boundary)) is not { } call)
+        if ((Describe(method) ?? Terminal(invocation) ?? Endpoints(method, compilation, boundary)) is not { } call)
         {
             return;
         }
 
         if (!boundary.IsServerFile(invocation.Syntax.SyntaxTree))
         {
-            context.ReportDiagnostic(Diagnostic.Create(ServerCodeInClient, invocation.Syntax.GetLocation(), severity, null, null, call));
+            report(ServerCodeInClient, invocation.Syntax.GetLocation(), [call]);
         }
 
         if (method.Name == "AddServerFunction" && method.TypeArguments[1] is INamedTypeSymbol implementation)
         {
-            Implementation(context, boundary, severity, method.TypeArguments[0], implementation, invocation.Syntax.GetLocation());
+            Implementation(compilation, boundary, report, method.TypeArguments[0], implementation, invocation.Syntax.GetLocation(), cancellationToken);
         }
     }
 
-    private static void Implementation(OperationAnalysisContext context, ServerBoundary boundary, DiagnosticSeverity severity, ITypeSymbol service, INamedTypeSymbol implementation, Location registration)
+    private static void Implementation(Compilation compilation, ServerBoundary boundary, Action<DiagnosticDescriptor, Location, object[]> report, ITypeSymbol service, INamedTypeSymbol implementation, Location registration, CancellationToken cancellationToken)
     {
         var definition = implementation.OriginalDefinition;
-        if (SymbolEqualityComparer.Default.Equals(definition.ContainingAssembly, context.Compilation.Assembly))
+        if (SymbolEqualityComparer.Default.Equals(definition.ContainingAssembly, compilation.Assembly))
         {
             foreach (var reference in definition.DeclaringSyntaxReferences.Where(reference => !boundary.IsServerFile(reference.SyntaxTree)))
             {
-                var location = reference.GetSyntax(context.CancellationToken) is BaseTypeDeclarationSyntax declaration ? declaration.Identifier.GetLocation() : Location.Create(reference.SyntaxTree, reference.Span);
-                context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, location, severity, null, null, definition.Name, service.Name, boundary.Relative(reference.SyntaxTree.FilePath) + ", client code"));
+                var location = reference.GetSyntax(cancellationToken) is BaseTypeDeclarationSyntax declaration ? declaration.Identifier.GetLocation() : Location.Create(reference.SyntaxTree, reference.Span);
+                report(ImplementationInClient, location, [definition.Name, service.Name, boundary.Relative(reference.SyntaxTree.FilePath) + ", client code"]);
             }
 
             return;
@@ -161,7 +203,7 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
 
         if (definition.ContainingAssembly is { } assembly && !boundary.Closure.Assemblies.ContainsKey(assembly.Identity.Name))
         {
-            context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, registration, severity, null, null, definition.Name, service.Name, assembly.Identity.Name + ", a client reference"));
+            report(ImplementationInClient, registration, [definition.Name, service.Name, assembly.Identity.Name + ", a client reference"]);
         }
     }
 
@@ -210,23 +252,23 @@ public sealed class ServerRegistrationAnalyzer : DiagnosticAnalyzer
     /// the type its instance or its factory returns, or a factory written in client code. The endpoint and the in-process
     /// callers resolve the interface, so the last registration's body is the one that answers.
     /// </summary>
-    private static void Registered(OperationAnalysisContext context, ServerBoundary boundary, DiagnosticSeverity severity, IInvocationOperation invocation, ITypeSymbol service)
+    private static void Registered(Compilation compilation, ServerBoundary boundary, Action<DiagnosticDescriptor, Location, object[]> report, IInvocationOperation invocation, ITypeSymbol service)
     {
         var location = invocation.Syntax.GetLocation();
         var reported = false;
         var bodies = Bodies(invocation, service, out var factory);
         foreach (var implementation in bodies)
         {
-            if (Where(implementation, context.Compilation, boundary) is { } place)
+            if (Where(implementation, compilation, boundary) is { } place)
             {
-                context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, location, severity, null, null, implementation.Name, service.Name, place));
+                report(ImplementationInClient, location, [implementation.Name, service.Name, place]);
                 reported = true;
             }
         }
 
         if (factory && !reported && !boundary.IsServerFile(invocation.Syntax.SyntaxTree))
         {
-            context.ReportDiagnostic(Diagnostic.Create(ImplementationInClient, location, severity, null, null, service.Name + "'s factory", service.Name, boundary.Relative(invocation.Syntax.SyntaxTree.FilePath) + ", client code"));
+            report(ImplementationInClient, location, [service.Name + "'s factory", service.Name, boundary.Relative(invocation.Syntax.SyntaxTree.FilePath) + ", client code"]);
         }
     }
 

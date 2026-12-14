@@ -205,6 +205,18 @@ Every Aioros app follows the client and server conventions, a web-only app inclu
 
 *Precedent: the endpoint and the in-process callers resolve the interface from the container, as ASP.NET Core resolves a controller's services, so a later registration replaces the body for every caller alike; the rule follows the registration rather than pinning the endpoint to the first implementation, so a server-side decorator still applies to every caller.*
 
+### CLIENT-47: A client build reports the server files' registrations of client code
+
+- **Given** an app whose `Program.Server.cs` holds `AddServerFunction<IOrders, Orders>("orders")` with `Orders` under `Server/`, then `AddScoped<IOrders, ClientOrders>()` and `AddServerFunction<IPrices, ClientPrices>("prices")`, with `ClientOrders` in `Models/ClientOrders.cs` and `ClientPrices` in `Models/ClientPrices.cs`
+- **When** it is built as a client installer (`AiorosInstalled` and `AiorosServer`), which leaves `Program.Server.cs` out of its compilation
+- **Then**
+  - The build fails with `error AIOROS060` at the registration in `Program.Server.cs`: `'ClientOrders' implements the server function 'IOrders', but it is declared in Models/ClientOrders.cs, client code, so the installed client would carry its body; ...`, as the normal build reports it (CLIENT-44).
+  - It fails with `error AIOROS060` at `ClientPrices` in `Models/ClientPrices.cs`: `'ClientPrices' implements the server function 'IPrices', but it is declared in Models/ClientPrices.cs, client code, ...` (CLIENT-39).
+- **When** those two registrations are removed and it is built as a client installer again
+- **Then** it succeeds, with no `AIOROS060` and no `AIOROS048` for the server registrations `Program.Server.cs` keeps.
+
+*Precedent: the function generator already reads a client build's server files through an analysis-only compilation (CLIENT-05); the analyzer reads the same view, so the client build judges the registrations the normal build judges. Roslyn accepts an analyzer's diagnostic at a file outside the compilation as an external location, as it does for additional files.*
+
 ### CLIENT-41: Known server-only libraries are used only from server code
 
 - **Given** an app whose references bring Entity Framework Core (`Microsoft.EntityFrameworkCore` and every `Microsoft.EntityFrameworkCore.*` assembly), `Microsoft.Data.SqlClient`, `Microsoft.Data.Sqlite`, Npgsql, MySqlConnector, Dapper, ASP.NET Core Identity's stores and managers (`Microsoft.AspNetCore.Identity*`, `Microsoft.Extensions.Identity.Stores`, and `UserManager` of `Microsoft.Extensions.Identity.Core`) and Data Protection (`Microsoft.AspNetCore.DataProtection*`), none of them through a reference marked `Aioros="Server"`

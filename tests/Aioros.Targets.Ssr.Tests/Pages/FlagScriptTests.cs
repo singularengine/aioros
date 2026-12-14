@@ -335,6 +335,81 @@ public sealed class FlagScriptTests
         Assert.Equal("false,false,1,false", await page.EvaluateAsync<string>(Sheet));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-514")]
+    public async Task ALinkToTheCurrentAddressClosesTheFlagsSheetItIsInAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <style>@media (max-width:599.98px){dialog.sh600{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent}dialog.sh600:not([open]){display:none}dialog.sh600::backdrop{background:transparent}}</style>
+            <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-aioros-breakpoint="600"><input type="checkbox" hidden name="f0" checked>
+              <dialog data-aioros-sheet class="sh600"><nav><a id="link" href="/flags">Flags</a></nav></dialog>
+              <button type="button" id="t" data-aioros-flips="IsOpen" aria-expanded="true">T</button>
+            </div>
+            """, 390);
+        var page = stage.Page;
+        var navigations = 0;
+        page.Request += (_, request) => navigations += request.Headers.ContainsKey("x-aioros-navigation") || request.ResourceType == "document" ? 1 : 0;
+        await page.EvaluateAsync("() => { window.closes = 0; document.querySelector('dialog').addEventListener('close', () => window.closes++); }");
+        const string Sheet = "() => { const s = document.querySelector('dialog'), t = document.getElementById('t'), r = t.getBoundingClientRect(); return [s.open, s.matches(':modal'), document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === t, location.pathname + location.search].join() }";
+
+        await page.ClickAsync("#t");
+        var opened = await page.EvaluateAsync<string>(Sheet);
+        await page.ClickAsync("#link");
+        var clicked = await page.EvaluateAsync<string>(Sheet);
+
+        Assert.Equal("true,true,false,/flags", opened);
+        Assert.Equal("false,false,true,/flags", clicked);
+        await page.WaitForFunctionAsync("() => window.closes === 1 && document.getElementById('t').getAttribute('aria-expanded') === 'false'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, navigations);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-515")]
+    public async Task AFlagsSheetInALayoutClosesOnALinkToAPageWithTabsAsync()
+    {
+        var site = new Site();
+        site.Engine.PlanFor = definition => new RenderPlan([], [
+            new LiteralNode("""
+                <style>@media (max-width:599.98px){dialog.sh600{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent}dialog.sh600:not([open]){display:none}dialog.sh600::backdrop{background:transparent}}</style>
+                <div id="p" data-aioros-flag="IsOpen" data-aioros-on data-aioros-breakpoint="600"><input type="checkbox" hidden name="f0" checked>
+                  <dialog data-aioros-sheet class="sh600"><nav><a id="start" href="/start">Start</a> <a id="tabs" href="/tabs">Tabs</a></nav></dialog>
+                  <button type="button" id="t" data-aioros-flips="IsOpen" aria-expanded="true">T</button>
+                </div><h1>
+                """),
+            new ValueNode(static model => ((IPageModel)model!).Title),
+            new LiteralNode("</h1>" + PageRegion.Open + (definition.Route == "/tabs" ? """
+                <div data-aioros-tabs><div role="tablist">
+                  <button type="button" role="tab" aria-selected="true" tabindex="0" id="a">A</button>
+                  <button type="button" role="tab" aria-selected="false" tabindex="-1" id="b">B</button>
+                </div><div role="tabpanel">pa</div><div role="tabpanel" hidden>pb</div></div>
+                """ : "<p>Start</p>") + PageRegion.Close),
+        ], []);
+        static PageDefinition Page(string route, string title) => new(route, "Pages" + route + "/Page.axaml", _ => new Named(title), [new LayoutDefinition("Pages/Layout.axaml", _ => new Named(title))]);
+        await using var app = await Stage.HostAsync(site, [Page("/start", "Start"), Page("/tabs", "Tabs")]);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 }, HasTouch = true });
+        var module = page.WaitForResponseAsync(response => response.Url.Contains(FlagScript.Prefix, StringComparison.Ordinal));
+        await page.GotoAsync(Stage.Address(app) + "/start");
+        await module.WaitAsync(TestContext.Current.CancellationToken);
+        await page.EvaluateAsync("u => import(u).then(() => 0)", FlagScript.Path);
+        const string Seen = "() => { const at = id => { const e = document.getElementById(id); if (!e) return ''; const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }; return [location.pathname, document.querySelector('dialog').open, document.querySelectorAll(':modal').length, at('t'), at('b'), document.getElementById('b')?.getAttribute('aria-selected') ?? ''].join() }";
+
+        await page.TapAsync("#t");
+        var opened = await page.EvaluateAsync<string>(Seen);
+        await page.TapAsync("#tabs");
+        await page.WaitForFunctionAsync("() => location.pathname === '/tabs' && document.querySelector('h1').textContent === 'Tabs' && document.getElementById('b')", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        await page.EvaluateAsync("u => import(u).then(() => 0)", KeyboardScript.Path);
+        var followed = await page.EvaluateAsync<string>(Seen);
+
+        Assert.Equal("/start,true,1,false,,", opened);
+        Assert.Equal("/tabs,false,0,true,true,false", followed);
+        await page.TapAsync("#b");
+        Assert.Equal("/tabs,false,0,true,true,true", await page.EvaluateAsync<string>(Seen));
+        await page.TapAsync("#t");
+        Assert.Equal("/tabs,true,1,false,false,true", await page.EvaluateAsync<string>(Seen));
+    }
+
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, Steps steps) : IAsyncDisposable
     {
         public IPage Page => page;
@@ -376,9 +451,9 @@ public sealed class FlagScriptTests
             await page.WaitForFunctionAsync("n => document.getElementById('step').dataset.n === String(n)", next, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
         }
 
-        private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        public static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-        private static async Task<WebApplication> HostAsync(Site site, PageDefinition[] pages)
+        public static async Task<WebApplication> HostAsync(Site site, PageDefinition[] pages)
         {
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -402,5 +477,10 @@ public sealed class FlagScriptTests
         public string Title => "Flags";
 
         public int Index { get; set; }
+    }
+
+    private sealed class Named(string title) : IPageModel
+    {
+        public string Title => title;
     }
 }

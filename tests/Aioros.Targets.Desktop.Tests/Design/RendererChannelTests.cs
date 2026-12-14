@@ -58,6 +58,7 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
         await padded.GetStream().WriteAsync(Encoding.UTF8.GetBytes(line), cancellation);
         Assert.Equal("{\"refused\":\"token-refused\"}", await paddedReader.ReadLineAsync(cancellation));
         Assert.Null(await paddedReader.ReadLineAsync(cancellation));
+        var paddedBudget = await clock.Timers.Reader.ReadAsync(cancellation);
 
         using var silent = new TcpClient();
         await silent.ConnectAsync(IPAddress.Loopback, channel.Port, cancellation);
@@ -70,7 +71,7 @@ public sealed class RendererChannelTests(DesktopFixture fixture)
         await using var tool = await RendererClient.ConnectAsync(channel.Port, Token, cancellation);
         var opened = await tool.SendAsync(Open(1, "one"), cancellation);
 
-        Assert.Equal(TimeSpan.FromSeconds(10), budget);
+        Assert.Equal((TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10)), (paddedBudget, budget));
         Assert.Equal(("{\"refused\":\"token-refused\"}", (string?)null), (silentAnswer, silentEnd));
         Assert.True(opened["ok"]!.GetValue<bool>());
         Assert.Equal(1, await ConnectionsAsync(channel));

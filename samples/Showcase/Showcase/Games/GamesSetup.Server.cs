@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using OpenIddict.Core;
 
 namespace Showcase.Games;
 
@@ -74,6 +75,27 @@ public static partial class GamesSetup
             cookie.LogoutPath = "/logout";
         });
         services.AddAuthorization();
+    }
+
+    static partial void UseSignInStore(OpenIddictCoreBuilder core) => core.UseEntityFrameworkCore().UseDbContext<SignInDb>();
+
+    /// <summary>Serves the game art on the website; on the desktop, <see cref="GameArtSource"/> draws it in process instead.</summary>
+    public static WebApplication MapGameArt(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        app.UseOutputCache();
+
+        app.MapGet(GameArt.Prefix + "{id:int}/{kind}.png", (HttpContext http, int id, string kind) =>
+        {
+            if (!GameArt.TryParse(http.Request.Path.Value ?? string.Empty, out _, out _))
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            return Results.File(GameArt.Render(id, kind), "image/png");
+        }).CacheOutput(policy => policy.Expire(TimeSpan.FromDays(7)));
+        return app;
     }
 
     /// <summary>Counts the store's requests the virtual players' traffic is measured against.</summary>

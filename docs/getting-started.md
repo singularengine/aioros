@@ -33,7 +33,8 @@ Open `MyApp/Pages/Page.axaml`, change the text of the heading and save. The open
 
 | File | What it does |
 | --- | --- |
-| `Program.cs` | Registers your services and starts the app |
+| `Program.cs` | Registers what every host runs and starts the app |
+| `Program.Server.cs` | Registers what only the server runs: the counter and its server function |
 | `App.axaml` | The application's theme and shared styles |
 | `Pages/Layout.axaml` | The header that wraps every page |
 | `Pages/Page.axaml` | The page at `/` |
@@ -41,18 +42,33 @@ Open `MyApp/Pages/Page.axaml`, change the text of the heading and save. The open
 | `Pages/about/Page.axaml` | The page at `/about` |
 | `Pages/NotFound.axaml`, `Pages/Error.axaml` | The pages shown for a missing route and for an error |
 | `Models/HomeModel.cs` | The view model of the home page |
+| `Models/IClickFunctions.cs` | The server function the page's button calls: its contract, which the client and the server share |
+| `Server/ClickFunctions.cs`, `Server/ClickCounter.cs` | The server function's implementation and the count it keeps: server code |
 
 `Program.cs` is short:
 
 ```csharp
-using AiorosStarter.Models;
-
 var builder = AiorosApplication.CreateBuilder(args);
-builder.Services.AddSingleton<ClickCounter>();
 
 var app = builder.Build();
 app.MapAioros();
 return app.RunAioros();
+```
+
+What only the server runs goes in `Program.Server.cs`, and the server function's implementation under `Server/`. Every Aioros app keeps its server code in these server files, so an installed client can be built without it, and the build fails when client code reaches it (see [client and server code](concepts.md#client-and-server-code)):
+
+```csharp
+using AiorosStarter.Models;
+using AiorosStarter.Server;
+
+static partial class AiorosApplication
+{
+    static partial void Server(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<ClickCounter>();
+        builder.AddServerFunction<IClickFunctions, ClickFunctions>("clicks");
+    }
+}
 ```
 
 An app that already creates its own builder adds Aioros to it instead:
@@ -81,7 +97,7 @@ The home page is ordinary XAML. Its `x:DataType` says which view model it uses, 
 </UserControl>
 ```
 
-The view model is plain MVVM. It knows nothing about the web:
+The view model is plain MVVM. It knows nothing about the web, and it reaches the server only through the function's interface:
 
 ```csharp
 using CommunityToolkit.Mvvm.Input;
@@ -90,12 +106,27 @@ namespace AiorosStarter.Models;
 
 public sealed record Clicks(int Count);
 
-public sealed partial class HomeModel(Clicks clicks, ClickCounter counter)
+public sealed partial class HomeModel(Clicks clicks, IClickFunctions functions)
 {
     public string Message { get; } = $"Clicked {clicks.Count} times.";
 
     [RelayCommand]
-    private void Count() => counter.Increment();
+    private Task CountAsync() => functions.CountAsync();
+}
+```
+
+The implementation is server code. Anyone may count, so it says so with `[AllowAnonymous]`; a function that needs a signed-in user takes `[Authorize]`:
+
+```csharp
+using AiorosStarter.Models;
+using Microsoft.AspNetCore.Authorization;
+
+namespace AiorosStarter.Server;
+
+[AllowAnonymous]
+public sealed class ClickFunctions(ClickCounter counter) : IClickFunctions
+{
+    public Task<int> CountAsync() => Task.FromResult(counter.Increment());
 }
 ```
 

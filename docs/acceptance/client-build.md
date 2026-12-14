@@ -8,7 +8,7 @@ An installer published for the Client role (`aioros build --installer --server=.
 
 The generators read the left-out files as an analysis-only compilation, so the client gets the loaders' and functions' stubs, codecs and contracts without their bodies. Precedents: React Router and Remix `.server` modules, Next.js `server-only`, Leptos and Dioxus `#[server]` with `cfg(feature = "ssr")`, and Blazor's Server and Client projects (see the [architecture](../architecture.md#decisions)).
 
-38 criteria. Each has an identifier and exactly one test.
+42 criteria. Each has an identifier and exactly one test.
 
 ## Installer
 
@@ -65,8 +65,8 @@ The generators read the left-out files as an analysis-only compilation, so the c
 - **Given** `builder.AddServerFunction<IOrders, Orders>()` or `builder.Server(...)` in `Program.cs`
 - **When** the project is analyzed
 - **Then**
-  - Each call is a warning, `AIOROS048`, saying the installed client would carry it and to move it into `AiorosApplication.Server(builder)` in a server file.
-  - With `<AiorosClient>true</AiorosClient>`, it is an error.
+  - Each call is an error, `AIOROS048`, saying the installed client would carry it and to move it into `AiorosApplication.Server(builder)` in a server file.
+  - With the transitional `<AiorosClient>false</AiorosClient>`, it is a warning.
 - **When** the same calls are in `Program.Server.cs`, a `*.Loader.cs` file or under `Server/`
 - **Then** nothing is reported.
 
@@ -94,38 +94,38 @@ The generators read the left-out files as an analysis-only compilation, so the c
 
 ## Boundary
 
-Client code is every file of the app but its server files, and it compiles in the client build without them and without the server references. An analyzer reports, in every build and so in the editor while the code is written, client code that would not exist in the installed client. A warning in an app that never opted into the split, and an error in an app that declares its client and server boundary (see [Strict by default](#strict-by-default)). MSBuild describes the references to the analyzer in an additional file, as Roslyn's banned and public API analyzers read theirs.
+Client code is every file of the app but its server files, and it compiles in the client build without them and without the server references. An analyzer reports, in every build and so in the editor while the code is written, client code that would not exist in the installed client. An error in every app, a warning only under the transitional `<AiorosClient>false</AiorosClient>` (see [Strict by default](#strict-by-default)). MSBuild describes the references to the analyzer in an additional file, as Roslyn's banned and public API analyzers read theirs.
 
 ### CLIENT-11: Client code that uses a server file's code is reported
 
 - **Given** `Orders` declared in `Server/Orders.cs`, and a partial `Catalog` declared in `Models/Catalog.cs` whose method `Load` is declared in `Models/Catalog.Server.cs`
 - **When** `OrdersModel`, in `Models/OrdersModel.cs`, holds an `Orders`, calls `Orders.Count()` and calls `Catalog.Load()`, and the project is analyzed
 - **Then**
-  - Each use is a warning, `AIOROS049`, at its line: `'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).`, once per line and server file or reference, and `Catalog.Load` likewise.
+  - Each use is an error, `AIOROS049`, at its line: `'OrdersModel' uses 'Orders', which is server-only (declared in Server/Orders.cs, a server file); it does not exist in the installed client. Call it through a server function, or move this code into a server file (*.Server.cs, *.Loader.cs or the Server/ folder).`, once per line and server file or reference, and `Catalog.Load` likewise.
   - Using `Catalog` itself, declared in client code, is not reported.
-  - With `<AiorosClient>true</AiorosClient>`, they are errors.
+  - With `<AiorosClient>false</AiorosClient>`, they are warnings.
 - **When** the same code is in `Server/`, a `*.Server.cs` or a `*.Loader.cs` file, in any case (`server/`, `*.server.cs`)
 - **Then** nothing is reported.
 
 ### CLIENT-12: Client code that uses a server reference's types is reported
 
-- **Given** a reference to `Backend` marked `Aioros="Server"`, which declares `AppDbContext` and depends on the package `Microsoft.EntityFrameworkCore`, and the app's own package `Microsoft.Data.Sqlite`, which `Backend` also depends on
-- **When** `UsersModel`, in client code, takes an `AppDbContext`, a `DbContext` and a `SqliteConnection`, and the project is analyzed
+- **Given** a reference to `Backend` marked `Aioros="Server"`, which declares `AppDbContext` and depends on the package `Microsoft.EntityFrameworkCore`, and the app's own package `Humanizer`, which `Backend` also depends on
+- **When** `UsersModel`, in client code, takes an `AppDbContext`, a `DbContext` and a `Humanizer` type, and the project is analyzed
 - **Then**
   - `AppDbContext` is `AIOROS049`: `'UsersModel' uses 'AppDbContext', which is server-only (declared in Backend, referenced with Aioros="Server"); ...`.
-  - `DbContext` is `AIOROS049`, naming the reference that brings it: `(from Microsoft.EntityFrameworkCore, which only Backend brings, referenced with Aioros="Server")`.
-  - `SqliteConnection` is not reported: a client reference brings it, as the desktop's local database does.
+  - `DbContext` is `AIOROS049`, naming the reference that brings it: `(from Microsoft.EntityFrameworkCore, which only Backend brings, referenced with Aioros="Server")`, and not `AIOROS061` as well.
+  - The `Humanizer` type is not reported: a client reference brings it.
 - **When** the app has no server reference
-- **Then** nothing is reported.
+- **Then** no `AIOROS049` is reported; `DbContext` is then `AIOROS061`, as a known server-only library (CLIENT-41).
 
 ### CLIENT-13: A client reference that brings a server reference is reported
 
 - **Given** `Backend` marked `Aioros="Server"` and `Helpers`, a client project reference, which references `Backend`
 - **When** the project is analyzed
 - **Then**
-  - It is a warning, `AIOROS050`: `'Backend' is referenced with Aioros="Server", but the client reference 'Helpers' depends on it (Helpers > Backend), so the installed client still carries it; mark 'Helpers' Aioros="Server" too, or remove its dependency on 'Backend'`.
+  - It is an error, `AIOROS050`: `'Backend' is referenced with Aioros="Server", but the client reference 'Helpers' depends on it (Helpers > Backend), so the installed client still carries it; mark 'Helpers' Aioros="Server" too, or remove its dependency on 'Backend'`.
   - Client code that uses `Backend`'s types is still `AIOROS049`.
-  - With `<AiorosClient>true</AiorosClient>`, it is an error.
+  - With `<AiorosClient>false</AiorosClient>`, it is a warning.
 
 ### CLIENT-14: The build describes the server references to the analyzer
 
@@ -135,21 +135,15 @@ Client code is every file of the app but its server files, and it compiles in th
 
 ## Strict by default
 
-An app declares its client and server boundary when it names its server in its project (`<AiorosServer>`, the origin the installed client calls), marks a reference `Aioros="Server"` or `Aioros="Contract"`, or holds server files of its own: the top-level `Server/` folder or a `*.Server.cs` file (`Program.Server.cs` included), whatever their case. A loader (`*.Loader.cs`) is not a declaration, since every web app with a loader has one. One package serves the website and the desktop, so nothing else in a project says it ships a client; an app that passes its server only through `aioros build --installer --server=` still declares the boundary through its files and references. Such an app's `AiorosClient` defaults to `true` before the analyzers' configuration is written, in every build and so in the editor's, which turns the boundary diagnostics (`AIOROS048`, `AIOROS049`, `AIOROS050`, `AIOROS052`) and `AIOROS046` into errors. An app that never opted into the split keeps them warnings. The publish leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) are errors whatever the switch says.
+Every Aioros app follows the client and server conventions, a web-only app included: the server's code lives in server files (`Server/`, `*.Server.cs`, `Program.Server.cs`, `*.Loader.cs`) or in references marked `Aioros="Server"`, and client code never names it. The app's `AiorosClient` is `true` unless the project sets it, as a property default, so every build sees it, the editor's design-time build included, and the boundary diagnostics (`AIOROS048`, `AIOROS049`, `AIOROS050`, `AIOROS052`, `AIOROS060`, `AIOROS061`) and `AIOROS046` are errors. `<AiorosClient>false</AiorosClient>` is a transitional escape for a migration: it lowers them to warnings and is itself reported (`AIOROS062`), and it is removed at the beta. The publish leak check (`AIOROS051`) and an unreadable access rule (`AIOROS058`) are errors whatever the switch says.
 
-*Precedent: Next.js's `server-only` fails the build once a module declares itself server-only, and Remix and React Router refuse a `.server` module the client imports, with no further opt-in; TypeScript's `strict` is the default of a new project and is turned off one flag at a time.*
+*Precedent: Next.js's `server-only` fails the build when a client module imports a module marked server-only, and Remix and React Router refuse a `.server` module the client imports, in every app, with no opt-in; TypeScript's `strict` is the default of a new project and is turned off one flag at a time.*
 
-### CLIENT-34: An app that names its server is strict by default
+### CLIENT-34: Every app is strict by default
 
-- **Given** an app whose project sets `AiorosServer` and not `AiorosClient`
-- **When** it is built normally, and as a client installer (`AiorosInstalled`)
-- **Then** the analyzers' configuration says `build_property.AiorosClient = true` in both.
-
-### CLIENT-38: An app that declares its boundary in files or references is strict by default
-
-- **Given** four apps without `AiorosServer` or `AiorosClient`: one with `server/Orders.cs` (any case), one with `Program.Server.cs`, one with a project reference marked `Aioros="Server"` and one with a project reference marked `Aioros="Contract"`
-- **When** each is built normally
-- **Then** the analyzers' configuration of each says `build_property.AiorosClient = true`.
+- **Given** four apps without `AiorosClient`: a web-only app with no server file, no marked reference and an ordinary loader, `Pages/Page.Loader.cs`; one whose project names its server (`AiorosServer`); one with `server/Orders.cs` (any case); and one with a project reference marked `Aioros="Contract"`
+- **When** each is built normally, and as an installer (`AiorosInstalled`)
+- **Then** the analyzers' configuration of each says `build_property.AiorosClient = true` in both.
 
 ### CLIENT-35: An explicit false keeps the boundary diagnostics warnings
 
@@ -157,17 +151,72 @@ An app declares its client and server boundary when it names its server in its p
 - **When** it is built normally, and as a client installer
 - **Then** the analyzers' configuration says `build_property.AiorosClient = false` in both, so the boundary diagnostics and `AIOROS046` are warnings; the leak check still fails the client publish (CLIENT-15).
 
-### CLIENT-36: A web-only app keeps warnings
+### CLIENT-36: The transitional switch is reported
 
-- **Given** an app that sets neither `AiorosServer` nor `AiorosClient`, has no server file and no marked reference, and has an ordinary loader, `Pages/Page.Loader.cs`
-- **When** it is built normally, and as an installer with its server in process (`AiorosInstalled` alone)
-- **Then** the analyzers' configuration says `build_property.AiorosClient = ` (empty) in both, so the boundary diagnostics are warnings (CLIENT-14).
+- **Given** an app whose project sets `<AiorosClient>false</AiorosClient>`
+- **When** the project is analyzed
+- **Then**
+  - It gets one warning, `AIOROS062`, without a location: `<AiorosClient>false</AiorosClient> is transitional: it lowers the client and server boundary's errors (AIOROS046, AIOROS048, AIOROS049, AIOROS050, AIOROS052, AIOROS060, AIOROS061) to warnings while an app moves to the conventions, and it will be removed at the beta; fix those warnings and remove the property`.
+- **When** the property is `true` or not set
+- **Then** nothing is reported.
 
-### CLIENT-37: The editor's build of an app with a declared boundary fails on it
+### CLIENT-37: The editor's build of an app fails on the boundary
 
 - **Given** the app of CLIENT-14, whose backend is marked `Aioros="Server"`, with no `AiorosServer` and no `AiorosClient`
 - **When** it is built normally, not as a client, as the editor builds it
 - **Then** the build fails with `error AIOROS049` at `Models/Leaky.cs` and the line of the use, and `error AIOROS050` naming `ClientSplit.Backend` and `ClientSplit.Helpers`.
+
+## Conventions
+
+### CLIENT-39: A server function's implementation lives in server code
+
+- **Given** `AddServerFunction<IOrders, Orders>("orders")` in `Program.Server.cs`
+- **When** `Orders` is declared in `Models/Orders.cs`, and the project is analyzed
+- **Then**
+  - It is an error, `AIOROS060`, at the class's name in `Models/Orders.cs`: `'Orders' implements the server function 'IOrders', but it is declared in Models/Orders.cs, client code, so the installed client would carry its body; move it into the Server/ folder or a *.Server.cs file, or into a project referenced with Aioros="Server"`.
+  - A partial implementation is reported at each part declared in client code.
+  - With `<AiorosClient>false</AiorosClient>`, it is a warning.
+- **When** `Orders` is declared in `Server/Orders.cs`, `Models/Orders.Server.cs` or `server/Orders.cs`, or in a referenced assembly marked `Aioros="Server"`
+- **Then** nothing is reported.
+- **When** `Orders` comes from a referenced assembly that is not marked `Aioros="Server"`
+- **Then** it is `AIOROS060` at the registration: `'Orders' implements the server function 'IOrders', but it is declared in Shop.Logic, a client reference, so the installed client would carry its body; ...`.
+
+### CLIENT-40: Every server-only registration in client code is reported
+
+- **Given** `Program.cs` calling `AddDbContext<ShopDb>`, `AddDbContextPool<ShopDb>`, `AddDbContextFactory<ShopDb>`, `AddPooledDbContextFactory<ShopDb>`, `AddAuthentication`, `AddAuthorization`, `AddAuthorizationBuilder`, `AddIdentity<User, Role>`, `AddIdentityCore<User>`, `AddDefaultIdentity<User>`, `AddIdentityApiEndpoints<User>`, `AddEntityFrameworkStores<ShopDb>`, `AddDataProtection`, `MapGet`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, `MapMethods`, `Map`, `MapFallback`, `MapControllers`, `MapControllerRoute`, `MapDefaultControllerRoute`, `MapHub<ChatHub>` and `MapIdentityApi<User>`
+- **When** the project is analyzed
+- **Then**
+  - Each call is an error, `AIOROS048`, naming it: `'AddDbContext<ShopDb>(...)' is in client code, so the installed client would carry it; move it into AiorosApplication.Server(builder) in a server file (Program.Server.cs, a *.Server.cs file or the Server/ folder), which the client is built without`, and `'MapGet(...)' ...` likewise.
+  - What every host may run is not reported: `AddAuthorizationCore`, `AddHealthChecks`, `MapHealthChecks`, `AddOutputCache`, `MapStaticAssets` and `MapAioros`.
+- **When** the same calls are in `Program.Server.cs` or under `Server/`
+- **Then** nothing is reported.
+
+*Precedent: what AIOROS048 already reported (`AddServerFunction`, `builder.Server`), extended to the registrations that only a server can run: a database context, ASP.NET Core's authentication and authorization policies, Identity, Data Protection, and endpoints that answer requests. Blazor WebAssembly's client calls `AddAuthorizationCore` for its own views, so it stays shared.*
+
+### CLIENT-41: Known server-only libraries are used only from server code
+
+- **Given** an app whose references bring Entity Framework Core (`Microsoft.EntityFrameworkCore` and every `Microsoft.EntityFrameworkCore.*` assembly), `Microsoft.Data.SqlClient`, `Microsoft.Data.Sqlite`, Npgsql, MySqlConnector, Dapper, ASP.NET Core Identity's stores and managers (`Microsoft.AspNetCore.Identity*`, `Microsoft.Extensions.Identity.Stores`, and `UserManager` of `Microsoft.Extensions.Identity.Core`) and Data Protection (`Microsoft.AspNetCore.DataProtection*`), none of them through a reference marked `Aioros="Server"`
+- **When** `ReportsModel`, in client code, uses a type of each, and the project is analyzed
+- **Then**
+  - Each use is an error, `AIOROS061`, at its line, once per line and library: `'ReportsModel' uses 'DbContext' from Entity Framework Core, a server-only library, which the installed client would carry; move this code into a server file (the Server/ folder, a *.Server.cs file or Program.Server.cs) and reach it through a server function, or mark the package Aioros="Client" if the installed client really uses it, such as a local SQLite database`.
+  - The libraries are one list, `ServerLibraries`, which names each library and the assemblies it covers; for `Microsoft.Extensions.Identity.Core`, which also holds what any host uses (the claims helpers), only its stores and managers (`UserManager`, `RoleManager`, `IUserStore`, `IRoleStore`, `PasswordHasher`).
+  - With `<AiorosClient>false</AiorosClient>`, they are warnings.
+- **When** the same code is in `Server/`, a `*.Server.cs` or a `*.Loader.cs` file
+- **Then** nothing is reported.
+
+*Precedent: Next.js's `server-only` package and Remix's `.server` modules make a server-only module a build error in client code; here the well-known data access and identity libraries are server-only by name, as `server-only` marks a module, and an explicit mark brings one back to the client.*
+
+### CLIENT-42: A package marked Aioros="Client" may be used in client code
+
+- **Given** a `PackageReference` to `Microsoft.EntityFrameworkCore.Sqlite` marked `Aioros="Client"`, which brings `Microsoft.EntityFrameworkCore` and `Microsoft.Data.Sqlite`, and an unmarked `Dapper`
+- **When** client code uses a `DbContext`, a `SqliteConnection` and Dapper's `SqlMapper`, and the project is analyzed
+- **Then** the `DbContext` and the `SqliteConnection` are not reported, since the marked package brings them, and `SqlMapper` is `AIOROS061`.
+
+### CLIENT-43: The build describes the client mark to the analyzer
+
+- **Given** an app with a `PackageReference` to `Microsoft.Data.Sqlite` marked `Aioros="Client"` and no server reference
+- **When** its analyzers' configuration is generated
+- **Then** the boundary file it passes the analyzer holds `client|Microsoft.Data.Sqlite`, and the package graph's edges, so the analyzer knows every package the marked one brings.
 
 ## Leak check
 
@@ -239,13 +288,14 @@ Everything a server function takes or returns crosses the network to the install
 ### CLIENT-17: A server function exchanges only client types
 
 - **Given** `[ServerFunctions] IOrders` in client code, `Order` declared in `Server/Order.cs` and `AppDbContext` declared in `Backend`, marked `Aioros="Server"`
-- **When** `IOrders` returns `Task<IReadOnlyList<Order>>`, takes an `AppDbContext` and returns a client record, and the project is analyzed
+- **When** `IOrders` returns `Task<IReadOnlyList<Order>>`, takes an `AppDbContext`, returns a client record and takes a `DbContext` of Entity Framework Core, a known server-only library (CLIENT-41), and the project is analyzed
 - **Then**
   - The first two are `AIOROS052` at their method: `'IOrders.Latest' returns 'Order', which is server-only (declared in Server/Order.cs, a server file); everything a server function takes or returns reaches the installed client, so use a contract type: a DTO in client code or in a project marked Aioros="Contract"`, and `takes` for the parameter; `AIOROS049` is not reported again for them.
+  - The `DbContext` is `AIOROS052` too: `'IOrders.ResetAsync' takes 'DbContext', which is server-only (from Entity Framework Core, a server-only library); ...`.
   - The client record is not reported.
   - An interface registered with `AddServerFunction<IStock, Stock>()` without `[ServerFunctions]` is reported at its method when it is declared in the project, and at the registration when it comes from a referenced assembly.
   - A server function's interface declared in a server file is `AIOROS052`: `'IAudit' is a server function's interface, but it is declared in Server/IAudit.cs, a server file; the installed client calls it, so declare it in client code`.
-  - With `<AiorosClient>true</AiorosClient>`, they are errors.
+  - With `<AiorosClient>false</AiorosClient>`, they are warnings.
 
 ### CLIENT-18: A server function never exchanges an entity the server's database maps
 
@@ -309,7 +359,7 @@ A page the web never renders (`a:Page.Platforms="Desktop"`) usually reads the wo
 
 - **Given** a type declared in `Server/Vault.cs`, and a type of `Backend`, referenced with `Aioros="Server"`
 - **When** `Pages/Page.Client.Loader.cs` uses them, and the project is analyzed
-- **Then** each use is `AIOROS049` at its line, as for any client code, an error with `<AiorosClient>true</AiorosClient>`.
+- **Then** each use is `AIOROS049` at its line, as for any client code, an error, and a warning under the transitional `<AiorosClient>false</AiorosClient>`.
 - **When** `Pages/Page.Loader.cs` uses them
 - **Then** nothing is reported.
 

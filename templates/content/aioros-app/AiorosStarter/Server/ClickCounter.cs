@@ -1,4 +1,4 @@
-namespace AiorosStarter.Models;
+namespace AiorosStarter.Server;
 
 public sealed class ClickCounter
 {
@@ -6,5 +6,5 @@ public sealed class ClickCounter
 
     public int Count => Volatile.Read(ref _count);
 
-    public void Increment() => Interlocked.Increment(ref _count);
+    public int Increment() => Interlocked.Increment(ref _count);
 }

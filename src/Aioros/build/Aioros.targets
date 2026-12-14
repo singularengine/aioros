@@ -4,7 +4,7 @@
     <AiorosDesign Condition="'$(AiorosDesign)' == '' and '$(Configuration)' == 'Debug'">true</AiorosDesign>
     <AiorosDesign Condition="'$(AiorosDesign)' == ''">false</AiorosDesign>
     <AiorosClientBuild Condition="'$(AiorosClientBuild)' == '' and '$(AiorosInstalled)' == 'true' and '$(AiorosServer)' != ''">true</AiorosClientBuild>
-    <AiorosClient Condition="'$(AiorosClient)' == '' and '$(AiorosServer)' != ''">true</AiorosClient>
+    <AiorosClient Condition="'$(AiorosClient)' == ''">true</AiorosClient>
   </PropertyGroup>
   <ItemGroup>
     <Content Remove="**/*.scenarios.json" />
@@ -46,21 +46,8 @@
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="AiorosBoundary" />
   </ItemGroup>
 
-  <Target Name="AiorosClientDefault" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" Condition="'$(AiorosClient)' == ''">
-    <ItemGroup>
-      <_AiorosDeclaredBoundary Include="@(ProjectReference->WithMetadataValue('Aioros', 'Server'));@(ProjectReference->WithMetadataValue('Aioros', 'Contract'));@(PackageReference->WithMetadataValue('Aioros', 'Server'));@(PackageReference->WithMetadataValue('Aioros', 'Contract'))" />
-      <_AiorosDeclaredBoundary Include="@(Compile);@(Content);@(None);@(EmbeddedResource);@(AdditionalFiles);@(AvaloniaResource);@(AvaloniaXaml)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(FullPath)')), '(?i)^(Server[\\/].*|.*\.Server\.cs)$'))" />
-    </ItemGroup>
-    <PropertyGroup>
-      <AiorosClient Condition="'@(_AiorosDeclaredBoundary)' != ''">true</AiorosClient>
-    </PropertyGroup>
-    <ItemGroup>
-      <_AiorosDeclaredBoundary Remove="@(_AiorosDeclaredBoundary)" />
-    </ItemGroup>
-  </Target>
-
   <Target Name="AiorosBoundary" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun" DependsOnTargets="ResolveAssemblyReferences"
-          Condition="'@(ProjectReference->WithMetadataValue('Aioros', 'Server'))' != '' or '@(PackageReference->WithMetadataValue('Aioros', 'Server'))' != '' or '@(ProjectReference->WithMetadataValue('Aioros', 'Contract'))' != ''">
+          Condition="'@(ProjectReference->WithMetadataValue('Aioros', 'Server'))' != '' or '@(PackageReference->WithMetadataValue('Aioros', 'Server'))' != '' or '@(ProjectReference->WithMetadataValue('Aioros', 'Contract'))' != '' or '@(PackageReference->WithMetadataValue('Aioros', 'Client'))' != '' or '@(ProjectReference->WithMetadataValue('Aioros', 'Client'))' != ''">
     <PropertyGroup>
       <_AiorosBoundaryFile>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)aioros/boundary.txt', '$(MSBuildProjectDirectory)'))</_AiorosBoundaryFile>
     </PropertyGroup>
@@ -74,6 +61,7 @@
       </_AiorosBoundaryReference>
       <_AiorosBoundaryLine Include="@(_AiorosBoundaryReference->'reference|%(Filename)|%(AiorosLibrary)|%(Aioros)')" />
       <_AiorosBoundaryLine Include="@(PackageReference->WithMetadataValue('Aioros', 'Server')->'server|%(Identity)')" />
+      <_AiorosBoundaryLine Include="@(PackageReference->WithMetadataValue('Aioros', 'Client')->'client|%(Identity)')" />
       <_AiorosBoundaryLine Include="@(_AiorosPackageDependency->'edge|%(ParentPackage)|%(Identity)')" Condition="'%(_AiorosPackageDependency.ParentTarget)' == '$(TargetFramework)' or $([System.String]::Copy('%(_AiorosPackageDependency.ParentTarget)').StartsWith('$(TargetFramework)/'))" />
     </ItemGroup>
     <WriteLinesToFile File="$(_AiorosBoundaryFile)" Lines="@(_AiorosBoundaryLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />

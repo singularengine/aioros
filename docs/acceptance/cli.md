@@ -2,7 +2,7 @@
 
 The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aioros.Cli`. Each command is planned as a `dotnet` invocation, so the plan is tested without running it.
 
-20 criteria. Each has an identifier and exactly one test.
+21 criteria. Each has an identifier and exactly one test.
 
 ## Planner
 
@@ -99,6 +99,16 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
   - A plain project that references the app and uses its generated `AiorosFunctions` (a test project) builds as well, since the framework's generators leave it alone (GENERATOR-400).
 
 *Precedent: the ASP.NET Core templates are tested by creating, building and running each one from the packed template package (`dotnet/aspnetcore` `src/ProjectTemplates/test`).*
+
+### CLI-49: The template follows the client and server conventions
+
+- **Given** an app created from the packed template
+- **When** it is built normally, and as a client build (`AiorosInstalled` with `AiorosServer`) with warnings as errors
+- **Then**
+  - its server code is in server files: `Program.Server.cs` registers the starter's server function (`AddServerFunction<IClickFunctions, ClickFunctions>`) and its counter in `AiorosApplication.Server(builder)`, the implementation and the counter live under `Server/`, and `Program.cs` registers neither;
+  - both builds succeed with 0 warnings, and the client build's assembly defines no type declared under `Server/`.
+
+*Precedent: CLIENT-39 and CLIENT-40; the Next.js and Remix starters keep their server code in `server-only` and `.server` modules from the first file.*
 
 ### CLI-48: The template targets .NET 11 by default and .NET 10 on request
 

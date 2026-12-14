@@ -1,3 +1,5 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -85,6 +87,41 @@ public sealed partial class TemplateAppTests(TemplateFeed feed) : IClassFixture<
         Assert.NotEqual("0", precompiled.Groups["pages"].Value);
         Assert.NotEqual(0, refused.Exit);
         Assert.False(Directory.Exists(Path.Combine(feed.Work, "Refused", "Refused")), refused.Output);
+    }
+
+    [Fact]
+    [Trait("AC", "CLI-49")]
+    public async Task TheTemplateFollowsTheClientAndServerConventionsAsync()
+    {
+        var created = await feed.NewAsync("Split");
+        var folder = Path.Combine(feed.Work, "Split", "Split");
+        var project = Path.Combine(folder, "Split.csproj");
+        var output = Path.Combine(feed.Work, "split-client");
+        var built = await feed.RunAsync("build", project, "-tl:off", "--disable-build-servers", "-warnaserror");
+        var client = await feed.RunAsync("build", project, "-tl:off", "--disable-build-servers", "-warnaserror", "-p:AiorosInstalled=true", "-p:AiorosServer=https://split.example", "-o", output);
+        var registrations = await File.ReadAllTextAsync(Path.Combine(folder, "Program.Server.cs"), TestContext.Current.CancellationToken);
+        var program = await File.ReadAllTextAsync(Path.Combine(folder, "Program.cs"), TestContext.Current.CancellationToken);
+
+        Assert.True(created.Exit == 0, created.Output);
+        Assert.Contains("builder.AddServerFunction<IClickFunctions, ClickFunctions>(\"clicks\");", registrations, StringComparison.Ordinal);
+        Assert.Contains("builder.Services.AddSingleton<ClickCounter>();", registrations, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(folder, "Server", "ClickFunctions.cs")));
+        Assert.True(File.Exists(Path.Combine(folder, "Server", "ClickCounter.cs")));
+        Assert.DoesNotContain("AddServerFunction", program, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClickCounter", program, StringComparison.Ordinal);
+        Assert.True(built.Exit == 0, built.Output);
+        Assert.Matches(@"\b0 Warning\(s\)", built.Output);
+        Assert.True(client.Exit == 0, client.Output);
+        Assert.Matches(@"\b0 Warning\(s\)", client.Output);
+        Assert.DoesNotContain(Namespaces(Path.Combine(output, "Split.dll")), space => space.StartsWith("Split.Server", StringComparison.Ordinal));
+    }
+
+    private static string[] Namespaces(string assembly)
+    {
+        using var stream = File.OpenRead(assembly);
+        using var image = new PEReader(stream);
+        var reader = image.GetMetadataReader();
+        return [.. reader.TypeDefinitions.Select(handle => reader.GetString(reader.GetTypeDefinition(handle).Namespace)).Distinct(StringComparer.Ordinal)];
     }
 
     [GeneratedRegex(@"Precompiled (?<planned>\d+) of (?<pages>\d+) pages")]

@@ -412,24 +412,17 @@ public sealed class ClientBuildTests
 
     [Fact]
     [Trait("AC", "CLIENT-34")]
-    public async Task AnAppThatNamesItsServerIsStrictByDefaultAsync()
+    public async Task EveryAppIsStrictByDefaultAsync()
     {
-        Assert.Equal(("true", "true"), await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer>", string.Empty));
-    }
-
-    [Fact]
-    [Trait("AC", "CLIENT-38")]
-    public async Task AnAppThatDeclaresItsBoundaryInFilesOrReferencesIsStrictByDefaultAsync()
-    {
-        string[] seen =
+        (string, string)[] seen =
         [
-            (await SwitchAsync(string.Empty, string.Empty, ("server/Orders.cs", "namespace Shop.Server;\npublic static class Orders;\n"))).Build,
-            (await SwitchAsync(string.Empty, string.Empty, ("Program.Server.cs", "namespace Shop;\npublic static class Hosting;\n"))).Build,
-            (await SwitchAsync(string.Empty, "<ProjectReference Include=\"../Backend/Backend.csproj\" Aioros=\"Server\" />")).Build,
-            (await SwitchAsync(string.Empty, "<ProjectReference Include=\"../Backend/Backend.csproj\" Aioros=\"Contract\" />")).Build,
+            await SwitchAsync(string.Empty, string.Empty, ("Pages/Page.Loader.cs", "namespace Shop.Pages;\npublic static class PageLoader;\n")),
+            await SwitchAsync("<AiorosServer>https://shop.example</AiorosServer>", string.Empty),
+            await SwitchAsync(string.Empty, string.Empty, ("server/Orders.cs", "namespace Shop.Server;\npublic static class Orders;\n")),
+            await SwitchAsync(string.Empty, "<ProjectReference Include=\"../Backend/Backend.csproj\" Aioros=\"Contract\" />"),
         ];
 
-        Assert.Equal(["true", "true", "true", "true"], seen);
+        Assert.Equal([("true", "true"), ("true", "true"), ("true", "true"), ("true", "true")], seen);
     }
 
     [Fact]
@@ -440,10 +433,26 @@ public sealed class ClientBuildTests
     }
 
     [Fact]
-    [Trait("AC", "CLIENT-36")]
-    public async Task AWebOnlyAppKeepsWarningsAsync()
+    [Trait("AC", "CLIENT-43")]
+    public async Task TheBuildDescribesTheClientMarkToTheAnalyzerAsync()
     {
-        Assert.Equal((string.Empty, string.Empty), await SwitchAsync(string.Empty, string.Empty, ("Pages/Page.Loader.cs", "namespace Shop.Pages;\npublic static class PageLoader;\n")));
+        var work = Directory.CreateTempSubdirectory("aioros-client-mark-");
+        try
+        {
+            var project = await ProjectAsync(work.FullName, "<PackageReference Include=\"Microsoft.Data.Sqlite\" Version=\"11.0.1\" Aioros=\"Client\" />");
+            var (code, output) = await DotnetAsync(["msbuild", project, "-restore", "-t:GenerateMSBuildEditorConfigFile", "-nologo"]);
+            var boundary = Path.Combine(Path.GetDirectoryName(project)!, "obj", "Debug", "net11.0", "aioros", "boundary.txt");
+            var lines = File.Exists(boundary) ? await File.ReadAllLinesAsync(boundary, TestContext.Current.CancellationToken) : [];
+
+            Assert.True(code == 0, output);
+            Assert.Contains("client|Microsoft.Data.Sqlite", lines);
+            Assert.Contains(lines, line => line.StartsWith("edge||Microsoft.Data.Sqlite/", StringComparison.Ordinal));
+            Assert.Contains(lines, line => line.StartsWith("edge|Microsoft.Data.Sqlite/", StringComparison.Ordinal) && line.Contains("|Microsoft.Data.Sqlite.Core/", StringComparison.Ordinal));
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
     }
 
     /// <summary>

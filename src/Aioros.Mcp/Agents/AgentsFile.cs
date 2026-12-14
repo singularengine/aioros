@@ -57,15 +57,22 @@ public static class AgentsFile
            reaches the server only through a server function's interface or a loader's data. Never use a `DbContext`,
            an entity or any other backend type in a view model.
         3. **Server code**, which the installed client is built without: `Page.Loader.cs`, `*.Server.cs`, the `Server/`
-           folder, and `Program.Server.cs`. Function implementations, the `DbContext`, secrets and server-only services
-           go there. Every file under `Server/`, C# or not (JSON, keys, `.resx`), stays out, and the names match in any case.
-        4. **Registrations.** `AddServerFunction`, the `DbContext`, authentication and server-only endpoints go in
+           folder, and `Program.Server.cs`. Every server function's implementation lives under `Server/` or in a
+           `*.Server.cs` file; the `DbContext`, secrets and server-only services go there too. Every file under `Server/`,
+           C# or not (JSON, keys, `.resx`), stays out, and the names match in any case. `scaffold` with
+           `kind: "function"` writes a function in these places.
+        4. **Registrations.** `AddServerFunction`, `AddDbContext`, `AddAuthentication`, `AddAuthorization`, Identity,
+           `AddDataProtection` and endpoints (`MapGet`, `MapPost`, `MapControllers`, `MapHub`, ...) go in
            `static partial void Server(WebApplicationBuilder builder)` and `Server(WebApplication app)` on
            `static partial class AiorosApplication`, in `Program.Server.cs`. `Program.cs` holds only what every host runs.
         5. **Async startup.** `Server(app)` cannot be awaited: a migration or a seed is an `IHostedService` registered in
            `Server(builder)` with `builder.Services.AddHostedService<T>()`.
-        6. **Backend projects.** Mark the backend `<ProjectReference ... Aioros="Server" />`. That is enough: its packages
-           stay out of the client with it. No client project references it.
+        6. **Backend projects and server-only libraries.** Mark the backend `<ProjectReference ... Aioros="Server" />`.
+           That is enough: its packages stay out of the client with it. No client project references it.
+           Entity Framework Core, `Microsoft.Data.SqlClient`, `Microsoft.Data.Sqlite`, Npgsql, MySqlConnector, Dapper,
+           ASP.NET Core Identity's stores and managers and Data Protection are used only from server code, whatever
+           references them. A desktop client that really keeps a local database marks that package
+           `<PackageReference Include="Microsoft.Data.Sqlite" Aioros="Client" />`; never mark one only to silence the error.
         7. **Access.** Every server function implementation has `[Authorize]`, or `[AllowAnonymous]` only when anyone may
            call it, signed in or not, and never on a class or interface over a method's `[Authorize]`, or beside it, which it cancels.
            An inherited `[Authorize]` or a custom attribute deriving from `AuthorizeAttribute` counts when its roles and policy
@@ -85,11 +92,10 @@ public static class AgentsFile
         10. **Client loaders.** `Page.Client.Loader.cs` only beside a page marked `a:Page.Platforms="Desktop"` that reads
             the user's machine (a keychain, local files, a local CLI), never with a `Page.Loader.cs`. For what the server
             holds it calls a server function. Every other loader is `Page.Loader.cs`.
-        11. **Strict boundary.** An app that declares its client and server boundary (a `Server/` folder, a `*.Server.cs`
-            file such as `Program.Server.cs`, a reference marked `Aioros="Server"` or `Aioros="Contract"`, or
-            `<AiorosServer>` in its project) gets `AIOROS046`, `AIOROS048`, `AIOROS049`, `AIOROS050` and `AIOROS052` as
-            errors in every build. Fix them; never add `<AiorosClient>false</AiorosClient>`, which lowers them to warnings,
-            except for the time of a migration. An app that never opted into the split sees them as warnings: fix them too.
+        11. **Strict boundary.** Every Aioros app, a web-only one included, gets `AIOROS046`, `AIOROS048`, `AIOROS049`,
+            `AIOROS050`, `AIOROS052`, `AIOROS060` and `AIOROS061` as errors in every build. Fix them; never add
+            `<AiorosClient>false</AiorosClient>`, which lowers them to warnings, except for the time of a migration:
+            `AIOROS062` reports it, and it is removed at the beta.
 
         | Diagnostic | Do |
         | --- | --- |
@@ -108,26 +114,57 @@ public static class AgentsFile
         | `AIOROS057` | Add `[Authorize]` to the desktop-only page's loader, or `[AllowAnonymous]` if anyone may read it (rule 7) |
         | `AIOROS058` | Give the access attribute constant roles and policy, or use `[Authorize]` itself (rule 7) |
         | `AIOROS059` | Move the access attribute to the loader's class or load method, the page model's class, or the function (rule 7) |
+        | `AIOROS060` | Move the function's implementation under `Server/` or into a `*.Server.cs` file (rule 3) |
+        | `AIOROS061` | Move the code that uses the library into a server file and call it through a server function; mark the package `Aioros="Client"` only when the installed client really uses it (rule 6) |
+        | `AIOROS062` | Fix the boundary's warnings, then remove `<AiorosClient>false</AiorosClient>` (rule 11) |
 
         Ask `search_docs` for "client and server code" for the full example.
 
         """;
 
-    /// <summary>Appends the sections <c>AGENTS.md</c> lacks after what it holds, or creates it; whether the file changed.</summary>
+    private const string EarlierStrictRule = "An app that never opted into the split sees them as warnings";
+
+    /// <summary>
+    /// Appends the sections <c>AGENTS.md</c> lacks after what it holds, or creates it, and replaces in place the client and
+    /// server section an earlier version wrote, whose boundary was strict only in an app that declared it; whether the
+    /// file changed.
+    /// </summary>
     public static async Task<bool> WriteAsync(string folder, CancellationToken cancellationToken)
     {
         var path = Path.Combine(folder, Name);
-        var text = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : string.Empty;
+        var read = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : string.Empty;
+        var text = Current(read);
         var missing = string.Join('\n', new[] { (Heading: Heading, Text: Section), (Heading: WebPatternsHeading, Text: WebPatterns), (Heading: ClientServerHeading, Text: ClientServer) }
             .Where(section => !text.Contains(section.Heading, StringComparison.Ordinal))
             .Select(section => section.Text));
         if (missing.Length == 0)
         {
-            return false;
+            if (string.Equals(text, read, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            await File.WriteAllTextAsync(path, text, cancellationToken);
+            return true;
         }
 
         var separator = text.Length == 0 ? string.Empty : text.EndsWith("\n\n", StringComparison.Ordinal) ? string.Empty : text.EndsWith('\n') ? "\n" : "\n\n";
         await File.WriteAllTextAsync(path, text + separator + missing, cancellationToken);
         return true;
+    }
+
+    private static string Current(string text)
+    {
+        var start = text.IndexOf(ClientServerHeading, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return text;
+        }
+
+        var next = text.IndexOf("\n## ", start + ClientServerHeading.Length, StringComparison.Ordinal);
+        var end = next < 0 ? text.Length : next + 1;
+        return text.AsSpan(start, end - start).Contains(EarlierStrictRule, StringComparison.Ordinal)
+            ? string.Concat(text.AsSpan(0, start), ClientServer, next < 0 ? string.Empty : "\n", text.AsSpan(end))
+            : text;
     }
 }

@@ -67,7 +67,7 @@ public sealed class BoundaryAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// The severity of a diagnostic the client switch (<c>AiorosClient</c>) raises: an error when it is <c>true</c>, which
-    /// the build makes it for an app that builds a desktop client, a warning otherwise.
+    /// the build makes it for an app that declares its client and server boundary, a warning otherwise.
     /// </summary>
     internal static DiagnosticSeverity Severity(AnalyzerConfigOptions options) =>
         options.TryGetValue("build_property.AiorosClient", out var client) && string.Equals(client, "true", StringComparison.OrdinalIgnoreCase)

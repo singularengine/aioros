@@ -2806,3 +2806,21 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the answer carries `<meta name="aioros-live-at" content="…">` with the data clock read before its loaders ran; the first stream pushes the page with its fresh data at once, before any other invalidation; the second pushes nothing until `sales` is invalidated again.
 
 *Precedent: Phoenix LiveView renders again when its socket connects after the static render; found in the lab's Ledger, whose statement stayed on its skeleton in a fresh browser window because it was assembled between the page's answer and its stream's opening.*
+
+## Dragged ranges
+
+### SSR-603: A dragged range posts at most every throttle and its final value on release
+
+- **Given** a range input bound two way (`data-change data-throttle="100"`) and the browser's clock held
+- **When** its value moves to 10, 20 and 30 within 100 ms, the clock runs 100 ms, it moves to 35, and it is released at 40 (`change`) before the clock runs again
+- **Then** the script posts twice, `30` then `40`, each naming the range as the changed field (`_chg`), and nothing between the moves.
+
+*Precedent: LiveView's `phx-throttle` sends the first and then the latest value of a range at most every interval; the browser fires `change` once the thumb is released.*
+
+### SSR-604: An answer does not move a range the pointer holds
+
+- **Given** a range input bound two way and a text field posted as it changes, whose command sets the range's value to 99
+- **When** the pointer holds the range's thumb, the text field's change is answered, and then the pointer releases the range and it changes
+- **Then** while held the range keeps the value the visitor gave it, and once released its own post sends that value and its answer shows it.
+
+*Precedent: the script already leaves a focused text field the visitor is typing in (SSR-186); found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*

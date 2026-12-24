@@ -48,6 +48,18 @@ internal static class ChangedFields
     public static string Checked(Control toggle, AvaloniaProperty property) =>
         LocalBindings.Of(toggle, property) is { } binding && BindingModes.WritesToSource(binding) ? " data-change" : string.Empty;
 
+    /// <summary>The longest a dragged range waits before it posts the value it reached, while the pointer still holds it.</summary>
+    public const int DragThrottle = 100;
+
+    /// <summary>
+    /// <c> data-change data-throttle="…"</c> for a slider whose value is bound two way: the browser posts the value it
+    /// reaches at most every <see cref="DragThrottle"/> milliseconds while the thumb is dragged and the final one when it is
+    /// released, as Avalonia updates the source as the thumb moves and LiveView's <c>phx-throttle</c> limits a range's
+    /// events; nothing for a value bound one way or not at all.
+    /// </summary>
+    public static string Dragged(Control range, AvaloniaProperty property) =>
+        Checked(range, property) is { Length: > 0 } posts ? string.Create(CultureInfo.InvariantCulture, $"{posts} data-throttle=\"{DragThrottle}\"") : string.Empty;
+
     private static bool TwoWay(Control control) =>
         AvaloniaPropertyRegistry.Instance.GetRegistered(control).Any(property => !property.IsReadOnly && LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding));
 }

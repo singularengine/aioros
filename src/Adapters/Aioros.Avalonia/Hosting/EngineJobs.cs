@@ -7,7 +7,8 @@ namespace Aioros.Avalonia.Hosting;
 /// The engine's own queue of jobs on Avalonia's thread, apart from Avalonia's dispatcher queue, as React's scheduler keeps
 /// its tasks apart from the browser's event loop: a job starts only when no engine job is running on the thread, so a pump
 /// of the dispatcher inside a job (a settle, a probe, a post's binding) runs only the work Avalonia posted, never another
-/// page's compile or another request's job; requests' jobs are taken before background work. An asynchronous job holds
+/// page's compile or another request's job; requests' jobs are taken first, then the jobs that wait for the requests'
+/// queue to drain (a live stream's render), then background work. An asynchronous job holds
 /// the thread only while one of its continuations runs, so a job awaiting its prompt lets the others run meanwhile.
 /// The running state is owned by Avalonia's thread alone; other threads only write to the channels.
 /// </summary>
@@ -17,7 +18,16 @@ internal sealed class EngineJobs
     public const int RequestCapacity = 256;
 
     private readonly Channel<Action> _requests = Channel.CreateBounded<Action>(new BoundedChannelOptions(RequestCapacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+    private readonly Channel<Action> _drained = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<Action> _background = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
+
+    /// <summary>Which of the engine's queues a job waits in.</summary>
+    public enum Queue
+    {
+        Requests,
+        Drained,
+        Background,
+    }
     private int _running;
     private int _owed;
 
@@ -26,16 +36,17 @@ internal sealed class EngineJobs
     /// queued, a request's job being refused while <see cref="RequestCapacity"/> of them wait. The job runs in the execution
     /// context of whoever queued it, whichever dispatcher job starts it, so it reads its own request's ambient values.
     /// </summary>
-    public bool Enqueue(Action job, bool background)
+    public bool Enqueue(Action job, Queue queue)
     {
         var flow = ExecutionContext.Capture();
         var queued = flow is null ? job : () => ExecutionContext.Run(flow, static state => ((Action)state!)(), job);
-        if (!(background ? _background : _requests).Writer.TryWrite(queued))
+        var channel = queue switch { Queue.Requests => _requests, Queue.Drained => _drained, _ => _background };
+        if (!channel.Writer.TryWrite(queued))
         {
             return false;
         }
 
-        Dispatcher.UIThread.Post(Next, background ? DispatcherPriority.Background : DispatcherPriority.Default);
+        Dispatcher.UIThread.Post(Next, queue == Queue.Background ? DispatcherPriority.Background : DispatcherPriority.Default);
         return true;
     }
 
@@ -82,7 +93,7 @@ internal sealed class EngineJobs
             return;
         }
 
-        if (_requests.Reader.TryRead(out var job) || _background.Reader.TryRead(out job))
+        if (_requests.Reader.TryRead(out var job) || _drained.Reader.TryRead(out job) || _background.Reader.TryRead(out job))
         {
             Run(job);
         }

@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-94 criteria. Each has an identifier and exactly one test.
+96 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -739,3 +739,19 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** an app with a live page at `/live` and a page at `/about` that is not live, and a subscriber on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
 - **When** the window navigates to `/live`, refreshes it as its keys change, and then navigates to `/about`
 - **Then** the subscriber receives `LivePageOpened` for `/live` with the page's view model once, the refresh announcing nothing, and then `LivePageClosed` for `/live` with the same model, as a browser's stream announces them (SSR-608).
+
+### DESKTOP-153: Closing the window announces the live page it showed as closed
+
+- **Given** an app with a live page at `/live`, and a subscriber on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
+- **When** the window navigates to `/live` and is then closed
+- **Then** the subscriber receives `LivePageOpened` for `/live` with the page's view model, then `LivePageClosed` for `/live` with the same model, as a browser's stream announces it when the tab closes (SSR-608); the window's live watch stops with it.
+
+*Precedent: SignalR's `OnDisconnectedAsync`, raised when the client goes away whatever the reason, Phoenix Presence untracking a LiveView when its process ends.*
+
+### DESKTOP-154: The installed app's stream names the live page it shows
+
+- **Given** an installed app whose live page at `/board` has no view the server could answer on the stream
+- **When** it opens the page at `/board?tab=2` and watches the keys `sales`
+- **Then** its stream asks for `/_live?keys=sales&page=%2Fboard%3Ftab%3D2`, without the data contract it sends only with views, so the server knows which page the stream is for and announces it (SSR-610).
+
+*Precedent: Phoenix LiveView's socket joins name the view's topic and URL; SignalR's connection carries its query string to `OnConnectedAsync`.*

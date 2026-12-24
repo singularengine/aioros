@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-335 criteria. Each has an identifier and exactly one test.
+336 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -1571,6 +1571,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Then** the request's job runs before the queued background jobs, so a visitor waits at most for the background job already running instead of the whole warm-up (Aioros.Cosmo's Gallery tests timed out on a 17 s request behind it, 3.3 s on its own); and the background jobs still all run, in their order.
 
 *Precedent: Avalonia's `DispatcherPriority` (`Background` below `Default`), WPF's dispatcher priorities, ASP.NET Core's `BackgroundService` guidance that background work must not starve requests.*
+
+### ENGINE-572: A job for the drained queue runs after the requests queued behind it
+
+- **Given** the engine's Avalonia thread busy, a job queued to run once its queue drains (`AvaloniaHost.DrainedAsync`, what a live stream awaits before it renders), then a request's job and a background job queued after it
+- **When** the thread is free
+- **Then** the request's job runs first, then the drained job, then the background job: a drained job runs once no request's job is waiting, before background work.
+
+*Precedent: React's scheduler, which runs a transition's render after the input updates queued with it, and Avalonia's `DispatcherPriority`, whose lower priorities run once the higher ones' queue is empty.*
 
 ## System face
 

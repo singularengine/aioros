@@ -153,9 +153,7 @@ public static partial class AiorosHost
         services.AddAiorosPages(options);
         Cultures(services, builder.Configuration[CulturesSetting]);
         AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, builder.Configuration);
-        services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
-        services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
-        services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
+        Engine(services);
         services.AddSingleton<IFieldResolver>(new PlanSlotResolver(EngineFallback.Instance));
         services.AddHostedService<PlanInvalidation>();
         if (development)
@@ -290,6 +288,14 @@ public static partial class AiorosHost
     /// Loads the plans file before the host starts, and begins the engine's start when its plans run the app's converters
     /// (ENGINE-487), then renders the first page that runs one (ENGINE-488), stopped with the host.
     /// </summary>
+    private static void Engine(IServiceCollection services)
+    {
+        services.AddSingleton<IPageEngine>(provider => provider.GetRequiredService<DeferredPageEngine>());
+        services.AddSingleton<Pages.IUiThread>(provider => provider.GetRequiredService<DeferredPageEngine>());
+        services.AddSingleton<IEngineDrain>(provider => provider.GetRequiredService<DeferredPageEngine>());
+        services.AddSingleton<IPageCapture>(provider => provider.GetRequiredService<DeferredPageEngine>());
+    }
+
     private sealed class PlanLoad(AiorosApp app, PlanCache cache, SsrOptions options, DeferredPageEngine engine, PageHandler handler, IServiceProvider services, IHostApplicationLifetime lifetime, Microsoft.Extensions.Logging.ILogger<PlanLoad> log) : IHostedLifecycleService
     {
         public async Task StartingAsync(CancellationToken cancellationToken)

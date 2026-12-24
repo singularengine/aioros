@@ -123,7 +123,49 @@ public sealed class DesktopLiveTests(DesktopFixture fixture)
             seen.Add(events.Current);
         }
 
-        Assert.Equal([new LivePageOpened("/live", model), new LivePageClosed("/live", model)], seen);
+        Assert.Equal([new LivePageOpened("/live", model, null), new LivePageClosed("/live", model, null)], seen);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-153")]
+    public async Task ClosingTheWindowAnnouncesTheLivePageItShowedAsClosedAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var live = new PageDefinition("/live", Keyed, Unreachable, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                static (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    return ValueTask.FromResult(new LoaderOutcome(new ItemData("page")));
+                },
+                static (_, data) => new Saving((ItemData)data!, null)),
+        };
+        var bus = new Aioros.Runtime.Events.EventBus();
+        await using var services = new ServiceCollection()
+            .AddSingleton<DataVersions>()
+            .AddSingleton<Aioros.Events.IEventBus>(bus)
+            .AddScoped<PageNavigator>()
+            .AddScoped<INavigator>(static services => services.GetRequiredService<PageNavigator>())
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+        await using var events = bus.SubscribeAsync<object>(bound).GetAsyncEnumerator(bound);
+
+        var model = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: [live]);
+            await navigator.NavigateAsync("/live");
+            var shown = DesktopViewCommandTests.Context(window, 0);
+            window.Close();
+            return shown;
+        });
+        await bus.PublishAsync("end", bound);
+        var seen = new List<object>();
+        while (await events.MoveNextAsync() && events.Current is not "end")
+        {
+            seen.Add(events.Current);
+        }
+
+        Assert.Equal([new LivePageOpened("/live", model, null), new LivePageClosed("/live", model, null)], seen);
     }
 
     [Fact(Timeout = 60_000)]

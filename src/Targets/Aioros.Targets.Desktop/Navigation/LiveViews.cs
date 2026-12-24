@@ -13,7 +13,8 @@ namespace Aioros.Targets.Desktop.Navigation;
 /// in <c>mount</c> and unsubscribes with its process. The navigator owns it on the UI thread, where the invalidations
 /// arrive. The installed app's stream reconnects as the app's <see cref="LiveReconnection"/> says (one from its services,
 /// or one on its clock), woken when the window is reactivated or the network becomes available; a refusal that asks for a
-/// sign-in goes to the navigator's failures, as a refused load does.
+/// sign-in goes to the navigator's failures, as a refused load does. Closing the window stops the watch and announces
+/// the page it showed as closed.
 /// </summary>
 internal sealed class LiveViews
 {
@@ -39,6 +40,14 @@ internal sealed class LiveViews
         _source = ILiveKeys.For(services, reconnection);
         _failed = failed;
         LiveWakeups.Attach(window, reconnection);
+        window.Closed += Closed;
+
+        void Closed(object? sender, EventArgs args)
+        {
+            window.Closed -= Closed;
+            Stop();
+            _ = LeaveAsync();
+        }
     }
 
     /// <summary>
@@ -87,7 +96,7 @@ internal sealed class LiveViews
         }
 
         await LeaveAsync();
-        _opened = new LivePageOpened(request.Path, model);
+        _opened = new LivePageOpened(request.Path, model, null);
         if (_bus is not null)
         {
             await _bus.PublishAsync(_opened, CancellationToken.None);
@@ -105,7 +114,7 @@ internal sealed class LiveViews
         _opened = null;
         if (_bus is not null)
         {
-            await _bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model), CancellationToken.None);
+            await _bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model, null), CancellationToken.None);
         }
     }
 

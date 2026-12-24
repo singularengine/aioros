@@ -21,7 +21,8 @@ namespace Aioros.Targets.Ssr.Live;
 /// Within <see cref="SsrOptions.LiveWindow"/> it gathers invalidations into one event, as Ably conflates a channel's
 /// messages. A stream that names its page and views (<see cref="LiveData"/>) also gets a small view's new answer before
 /// the keys, so the app does not refetch it. A stream that has sent nothing for <see cref="SsrOptions.LiveHeartbeat"/>
-/// sends a <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores.
+/// sends a <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores. A stream that names a live page announces it on
+/// the app's event bus with its user while it is open (<see cref="LivePageOpened"/>), as a browser's stream does.
 /// </summary>
 public static class LiveKeys
 {
@@ -50,7 +51,42 @@ public static class LiveKeys
         var window = new LiveWindow(options?.LiveWindow ?? TimeSpan.Zero, http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
         var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes);
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
-        return TypedResults.ServerSentEvents(EventsAsync(versions, keys, data, window, Heartbeat.For(http), http.RequestAborted, stopping));
+        var presence = Presence(http, pages, query);
+        var events = EventsAsync(versions, keys, data, window, Heartbeat.For(http), http.RequestAborted, stopping);
+        return TypedResults.ServerSentEvents(presence is { } announced ? AnnouncedAsync(events, announced, http.RequestAborted) : events);
+    }
+
+    /// <summary>
+    /// The live page the stream names (<c>page=</c>), announced with the stream's user: the installed app's view model lives
+    /// in its own process, so the server has none to announce; none when the stream names no live page the app has.
+    /// </summary>
+    private static (LivePageOpened Opened, Aioros.Events.IEventBus Bus)? Presence(HttpContext http, LivePages pages, string? query)
+    {
+        if (http.RequestServices.GetService<Aioros.Events.IEventBus>() is not { } bus || LiveData.Parameters(query, "page").FirstOrDefault() is not { Length: > 0 } named)
+        {
+            return null;
+        }
+
+        var target = Uri.UnescapeDataString(named);
+        var path = target.Split('?', 2)[0];
+        return pages.Match(path) is { Page.Live: true } ? (new LivePageOpened(path, null, http.User), bus) : null;
+    }
+
+    private static async IAsyncEnumerable<SseItem<string>> AnnouncedAsync(IAsyncEnumerable<SseItem<string>> events, (LivePageOpened Opened, Aioros.Events.IEventBus Bus) presence, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var (opened, bus) = presence;
+        await bus.PublishAsync(opened, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await foreach (var item in events.WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                yield return item;
+            }
+        }
+        finally
+        {
+            await bus.PublishAsync(new LivePageClosed(opened.Path, null, opened.User), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)

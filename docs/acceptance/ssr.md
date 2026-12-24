@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-360 criteria. Each has an identifier and exactly one test.
+362 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2868,6 +2868,22 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 - **Given** a live page, and an app subscribed on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
 - **When** a browser opens the page's stream, and the stream then ends as the browser leaves
-- **Then** the app receives `LivePageOpened` with the page's address (`/inbox`) and the view model that connection holds, then `LivePageClosed` with the same address and the same model.
+- **Then** the app receives `LivePageOpened` with the page's address (`/inbox`), the view model that connection holds and its user, then `LivePageClosed` with the same address, model and user.
 
 *Precedent: SignalR's `OnConnectedAsync` and `OnDisconnectedAsync`, Phoenix Presence tracking a LiveView from its `mount` until its process ends; found in the lab's Pulse, which could only guess who is online from activity.*
+
+### SSR-610: The installed app's stream announces the live page it watches, with its user
+
+- **Given** a server app with a live page at `/live`, an app subscribed on its `IEventBus` to `LivePageOpened` and `LivePageClosed`, and an installed app signed in as Ada
+- **When** the installed app opens its stream for `/live` (`/_live?keys=sales&page=%2Flive`) and later goes away; and streams naming a page the app does not have or naming none open and close
+- **Then** the app receives `LivePageOpened` for `/live` with Ada as its `User` and no `Model`, since the installed app's view model lives in the app's own process, then `LivePageClosed` the same; the other streams announce nothing; a browser's stream announces its connection's user too (SSR-608).
+
+*Precedent: SignalR's `OnConnectedAsync` and `OnDisconnectedAsync`, which give the hub the connection's `User` and nothing of the client's state; Phoenix Presence, whose tracked metadata is what the server knows of the socket.*
+
+### SSR-609: A live stream renders once for the changes made before the engine's requests drain
+
+- **Given** a live page streamed to a browser, on an app whose page engine queues requests' jobs on its thread
+- **When** the page's model changes, a second change follows while the engine still has requests' jobs waiting, and the queue then drains; and later a third change, after the queue drained again
+- **Then** the stream waits for the engine's queue to drain before it renders, so it pushes the second change alone, once, then the third: the changes other visitors' posts make within the same pass of the engine reach a connection in one push, with no time window to wait out.
+
+*Precedent: React 18's automatic batching, which renders once for every update queued within the same task, and its lanes, which run a passive update after input; Blazor Server's renderer, which processes its render queue once the work in progress on the circuit's synchronization context has run; found in the lab's Pulse, where messages sent together by several visitors reached each other visitor as one push each.*

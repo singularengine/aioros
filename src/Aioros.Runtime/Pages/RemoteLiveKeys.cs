@@ -52,8 +52,8 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(request);
-        var address = Address(PageKeys.All(keys));
-        var views = results is null ? string.Empty : Views(page, request, keys);
+        var address = Address(PageKeys.All(keys)) + "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]);
+        var views = results is null ? string.Empty : Views(page, keys);
         return views.Length == 0
             ? ReadAsync(address, null, cancellationToken)
             : ReadAsync(address + views, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
@@ -69,8 +69,8 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         return data.Length == 0 ? [] : [.. data.Split(',').Select(Uri.UnescapeDataString)];
     }
 
-    /// <summary>The page and the views with the keys each read, as the stream's query names them for data events.</summary>
-    private static string Views(PageDefinition page, PageRequest request, ImmutableArray<ImmutableArray<string>> keys)
+    /// <summary>The views with the keys each read, as the stream's query names them for data events after its page, which the server also announces (<c>LivePageOpened</c>).</summary>
+    private static string Views(PageDefinition page, ImmutableArray<ImmutableArray<string>> keys)
     {
         var views = new StringBuilder();
         for (var view = 0; view < page.Views.Length; view++)
@@ -82,7 +82,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
             }
         }
 
-        return views.Length == 0 ? string.Empty : "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]) + views;
+        return views.ToString();
     }
 
     private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)

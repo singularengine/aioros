@@ -9,6 +9,17 @@
              x:Class="Kartova.App.Views.ResultsView"
              x:DataType="vm:MainViewModel">
 
+  <!-- Application shortcuts, wherever the focus sits in the results. The filter box handles
+       Back, Delete and Ctrl+C itself while the user types, so ordinary editing wins there. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+C" Command="{Binding CopyPathCommand}" />
+    <KeyBinding Gesture="Enter" Command="{Binding ZoomIntoCommand}" CommandParameter="{Binding SelectedNode}" />
+    <KeyBinding Gesture="F5" Command="{Binding RefreshSelectedCommand}" />
+    <KeyBinding Gesture="Back" Command="{Binding ZoomOutCommand}" />
+    <KeyBinding Gesture="Delete" Command="{Binding RequestDeleteToTrashCommand}" />
+    <KeyBinding Gesture="Shift+Delete" Command="{Binding RequestDeletePermanentlyCommand}" />
+  </UserControl.KeyBindings>
+
   <UserControl.Resources>
     <!-- Icons are drawn as geometry rather than glyphs. Symbol characters fall back
          inconsistently across Windows, macOS and Linux; paths render identically. -->
@@ -71,7 +82,11 @@
               ColumnDefinitions="*,Auto">
           <TextBox Grid.Column="0" x:Name="FilterBox" Text="{Binding FilterText}"
                    PlaceholderText="{l:T Results.FilterWatermark}"
-                   ToolTip.Tip="{l:T Results.FilterTooltip}" />
+                   ToolTip.Tip="{l:T Results.FilterTooltip}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Escape" Command="{Binding ClearFilterCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
           <TextBlock Grid.Column="1" Text="{Binding FilterSummary}" Classes="tertiary"
                      FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0"
                      IsVisible="{Binding IsFiltered}" />

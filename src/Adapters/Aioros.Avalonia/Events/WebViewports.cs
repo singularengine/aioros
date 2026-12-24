@@ -25,7 +25,7 @@ internal static class WebViewports
     private static readonly AttachedProperty<EventHandler<EffectiveViewportChangedEventArgs>?> HeldProperty =
         AvaloniaProperty.RegisterAttached<Control, Control, EventHandler<EffectiveViewportChangedEventArgs>?>("AiorosHeldViewports");
 
-    private static readonly AttachedProperty<bool> PendingProperty = AvaloniaProperty.RegisterAttached<Control, Control, bool>("AiorosHoldPending");
+    private static readonly HashSet<Control> Pending = [];
 
     /// <summary>Holds the handlers back after the controls' <c>Loaded</c> handlers, before any layout runs again, on Avalonia's thread once the web engine is set up.</summary>
     public static void Register() => Control.LoadedEvent.AddClassHandler<Control>(static (control, _) => Schedule(control), handledEventsToo: true);
@@ -74,17 +74,18 @@ internal static class WebViewports
             ? root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(HandledEvents.WatchesViewport)
             : [];
 
+    /// <summary>Holds the handlers of the page the control was loaded in once its <c>Loaded</c> handlers have run, on Avalonia's thread, which owns the pages waiting.</summary>
     private static void Schedule(Control control)
     {
-        if (TopLevel.GetTopLevel(control) is not Window { Content: Control root } || root.GetValue(PendingProperty) || !Aioros.Markup.Web.GetIsWritten(root))
+        if (!HandlerSites.All.Any(static site => site.Kind == HandledEvents.Viewport) || TopLevel.GetTopLevel(control) is not Window { Content: Control root }
+            || !Aioros.Markup.Web.GetIsWritten(root) || !Pending.Add(root))
         {
             return;
         }
 
-        root.SetValue(PendingProperty, true);
         Dispatcher.UIThread.Post(() =>
         {
-            root.ClearValue(PendingProperty);
+            Pending.Remove(root);
             Hold(root);
         }, DispatcherPriority.Normal);
     }

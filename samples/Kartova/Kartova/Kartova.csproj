@@ -6,7 +6,6 @@
     <ApplicationIcon>Assets/kartova.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <NoWarn>$(NoWarn);AIOROS066</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

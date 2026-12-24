@@ -653,7 +653,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -677,7 +677,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
         Assert.Contains("class=\"sb900 ", html, StringComparison.Ordinal);
         Assert.Contains("class=\"sb600 ", html, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width:899.98px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:899.98px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -812,6 +812,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     public async Task TheViewportIsAPagesAvailableSizeAsync()
     {
         const string Body = """
+            <Grid ColumnDefinitions="*,60" Margin="10" a:Web.StackBelow="200">
             <Grid RowDefinitions="Auto,*,Auto" Background="#EEEEEE">
               <TextBlock Text="Header" FontSize="20" />
               <Panel Grid.Row="1" ClipToBounds="True" Background="#CCDDFF">
@@ -821,6 +822,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
                 </StackPanel>
               </Panel>
               <Border Grid.Row="2" Height="40" Background="Orange"><TextBlock Text="Transport" /></Border>
+            </Grid>
+            <Border Grid.Column="1" Background="#88AA88" />
             </Grid>
             """;
         var page = await fixture.CompileAsync(Body);

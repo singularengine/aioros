@@ -138,7 +138,7 @@ internal sealed class StyleSheet
         foreach (var width in _stackBelow)
         {
             var name = "sb" + ((int)width).ToString(CultureInfo.InvariantCulture);
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}}}\n");
         }
 
         foreach (var (name, (width, gap)) in _stackGaps)

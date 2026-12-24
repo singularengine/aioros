@@ -62,10 +62,7 @@ internal static class PanelLayouts
     {
         style.Append("display:grid;min-width:0;");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c")};");
-        if (grid.RowDefinitions.Count > 0)
-        {
-            style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
-        }
+        style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 
         style.Append(CultureInfo.InvariantCulture, $"column-gap:{CssValues.Px(grid.ColumnSpacing)};row-gap:{CssValues.Px(grid.RowSpacing)};");
         return CssValues.Join(Stacked(grid, sheet), grid.RowSpacing == 0 && grid.ColumnSpacing > 0 && Web.GetStackBelow(grid) is var stack && !double.IsNaN(stack) ? sheet.StackGap(stack, grid.ColumnSpacing) : null);

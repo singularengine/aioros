@@ -37,7 +37,8 @@ internal static class EffectStyles
         _ => null,
     };
 
-    private static double Sigma(double radius) => radius <= 0 ? 0 : (0.288675f * (float)radius) + 0.5f;
+    /// <summary>The deviation Skia blurs a radius with.</summary>
+    public static double Sigma(double radius) => radius <= 0 ? 0 : (0.288675f * (float)radius) + 0.5f;
 
     /// <summary>The control's opacity mask as the layers of a CSS <c>mask</c>: the brush's paint placed on the box, a solid color as a flat gradient.</summary>
     private static string? Mask(Control control) => control.OpacityMask switch

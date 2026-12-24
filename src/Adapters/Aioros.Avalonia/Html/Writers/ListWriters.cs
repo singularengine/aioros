@@ -25,7 +25,7 @@ internal static class ListWriters
         BoxStyles.Fill(style, list.Background, list.BorderBrush, list.BorderThickness, list.CornerRadius, list.Padding);
         style.Append(Flow(list.ItemsPanelRoot));
         style.Append(double.IsNaN(list.Height) && double.IsInfinity(list.MaxHeight) ? string.Empty : "overflow-y:auto;");
-        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, "c", style)}\">");
+        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, list.ItemsPanelRoot is global::Avalonia.Controls.Primitives.UniformGrid ? null : "c", style)}\">");
         var item = containers.Count > 0 ? ItemClass(context, list, containers[0]) : string.Empty;
         var input = ItemParts.Input(context, multiple) + (list.IsEffectivelyEnabled ? string.Empty : " disabled");
         var markup = new ChoiceMarkup($"<label class=\"{item}\">", $"<label class=\"{item}\">", input, "</label>");
@@ -33,7 +33,7 @@ internal static class ListWriters
         WriteChoices(context, list, containers, markup, container =>
         {
             Named(context, container);
-            ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true);
+            ItemStates.Write(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true));
         }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))]);
         context.Plan.Literal("</div>");
     }
@@ -57,9 +57,18 @@ internal static class ListWriters
     {
         StackPanel { Orientation: Orientation.Horizontal } stack => $"flex-direction:row;gap:{CssValues.Px(stack.Spacing)};",
         StackPanel stack when stack.Spacing > 0 => $"gap:{CssValues.Px(stack.Spacing)};",
-        WrapPanel => "flex-direction:row;flex-wrap:wrap;",
+        WrapPanel wrap => $"flex-direction:row;flex-wrap:wrap;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};",
+        global::Avalonia.Controls.Primitives.UniformGrid uniform => Uniform(uniform),
         _ => string.Empty,
     };
+
+    /// <summary>A list whose items a uniform grid lays out: a grid of equal columns, and of equal rows as tall as its tallest item, as Avalonia's <c>UniformGrid</c> sizes its cells.</summary>
+    private static string Uniform(global::Avalonia.Controls.Primitives.UniformGrid uniform)
+    {
+        var style = new StringBuilder();
+        Panels.PanelSurfaces.LayoutUniform(uniform, style);
+        return style.Append("grid-auto-rows:1fr;").ToString();
+    }
 
     private static void WriteChoices(HtmlContext context, SelectingItemsControl list, IReadOnlyList<Control> containers, ChoiceMarkup markup, Action<Control> write, ImmutableArray<ChoiceMarkup> positions = default)
     {

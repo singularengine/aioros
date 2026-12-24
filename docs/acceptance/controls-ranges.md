@@ -295,3 +295,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Then** the two-way slider's `<input type="range">` carries `data-change data-throttle="100"`, the number box's `<input type="number">` carries `data-change`, the one-way slider carries neither; the post sets the model's value to 180 and its answer shows `Facing 180`.
 
 *Precedent: BUTTONS-129, as a two-way toggle posts; Avalonia's slider updates its source as the thumb moves, and LiveView's `phx-throttle` limits a range's events while it is dragged; found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*
+
+## Dates the model limits
+
+### RANGES-42: A date picker's display range the model gives follows it
+
+*Precedent: found in Ledger, whose account page went to the engine for `CalendarDatePicker DisplayDateStart="{Binding FirstDate}" DisplayDateEnd="{Binding LastDate}"`; the date input's `min` and `max` limit the browser's picker as the display range limits Avalonia's calendar, and an empty `min` sets no limit, as a null range does.*
+
+- **Given** a `CalendarDatePicker` whose `SelectedDate`, `DisplayDateStart` and `DisplayDateEnd` are bound to the model, the end null in one model
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the dates as slots of the input's `min` and `max` (`min="2026-04-01"`, `max=""` for none), the same HTML as a page compiled with that model.

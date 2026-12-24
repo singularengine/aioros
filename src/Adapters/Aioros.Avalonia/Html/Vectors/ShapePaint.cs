@@ -43,10 +43,10 @@ internal static class ShapePaint
 
     public static string Attributes(Shape shape, SvgPaints paints, Rect bounds, Matrix toUser, bool evenOdd, bool nonScaling = false)
     {
-        var fill = paints.Paint(shape.Fill, bounds, toUser);
+        var fill = paints.Followed(shape, Shape.FillProperty) ? paints.Slot(shape, Shape.FillProperty, Plans.ValueFormat.SvgPaint) : paints.Paint(shape.Fill, bounds, toUser);
         var paint = new StringBuilder($" fill=\"{fill ?? "none"}\"");
         var thickness = shape.StrokeThickness;
-        if (thickness > 0 && paints.Paint(shape.Stroke, bounds.Inflate(thickness / 2), toUser) is { } stroke)
+        if (thickness > 0 && (paints.Followed(shape, Shape.StrokeProperty) ? paints.Slot(shape, Shape.StrokeProperty, Plans.ValueFormat.SvgPaint) : paints.Paint(shape.Stroke, bounds.Inflate(thickness / 2), toUser)) is { } stroke)
         {
             paint.Append(CultureInfo.InvariantCulture, $" stroke=\"{stroke}\" stroke-width=\"{CssValues.Num(thickness)}\"");
             if (shape.StrokeDashArray is { Count: > 0 } dashes)

@@ -19,7 +19,7 @@ internal static class ContentTexts
     /// transitioning content control's, which its writer shows from the presenter its code fills.
     /// </summary>
     public static bool Followed(Control control, AvaloniaProperty property) =>
-        property == ContentControl.ContentProperty && ((control is Label { Content: not Control, Target: null }) || (control.GetType() == typeof(Button) && ((Button)control).Content is not Control) || TypedContent.Applies(control)
+        property == ContentControl.ContentProperty && ((control is Label { Content: not Control, Target: null }) || ((control.GetType() == typeof(Button) || control.GetType() == typeof(global::Avalonia.Controls.Primitives.ToggleButton)) && ((ContentControl)control).Content is not Control) || TypedContent.Applies(control)
             || control is TransitioningContentControl { Content: not Control }
             || ChosenContent.Applies(control) || (control is ContentControl owner && Shown(owner)));
 

@@ -92,7 +92,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `LayoutTransformControl` rotating its child by 90 degrees
 - **When** it is rendered
-- **Then** its box has the size of the transformed child as Avalonia measures it, and the child is centered in it and rotated once with `transform:matrix(0,1,-1,0,0,0)` (the render transform Avalonia puts on the child for the layout transform is not written again).
+- **Then** its box has the size of the transformed child as Avalonia measures it, and the child keeps its own size and is rotated once about its corner and moved into the box as Avalonia arranges it, with `transform-origin:0 0` and `transform:matrix(0,1,-1,0,10,0)` (the render transform Avalonia puts on the child for the layout transform is not written again).
 
 ### LAYOUT-14: Separators are rules
 
@@ -580,3 +580,19 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Then** the plan is not reusable and its failure says its source is not a bool or an enum, whose values the plan cannot list.
 
 *Precedent: the learned variants of a bound `ThemeVariant` (LearnedValues), which take the app's declared variants; a converter's domain is its source's.*
+
+### LAYOUT-109: A layout transform's scale the model gives is laid out as Avalonia lays it out
+
+*Precedent: found in Atlas, whose zoomed map landed off its slot (`transform-origin` at the child's center in a box centering it) and sent the page to the engine for its bound `ScaleTransform`; Avalonia's `LayoutTransformControl` measures the transformed child's bounds and arranges the child at its own size with its transform about its corner (`TransformRoot.RenderTransformOrigin` 0,0), moved to the corner of those bounds.*
+
+- **Given** a `LayoutTransformControl` whose `ScaleTransform` takes `ScaleX` and `ScaleY` from the model around a 200 × 100 child, followed by a box, and one scaling its child by a constant 0.5
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the box's size as the child's size times each scale (`width:calc(200px*0.75)`) and the child's `transform:scale(0.75,0.75)` about its corner as slots, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels, the child at the box's corner and the following box right after it; around a child with no fixed size the bound scale keeps failing the plan with the reason named.
+
+### LAYOUT-110: A scroll viewer's offset the model gives scrolls the browser's viewer
+
+*Precedent: found in Atlas, whose map stayed at its top left after the model scrolled it to a place, and whose page went to the engine for `ScrollViewer Offset="{Binding Offset}"`; Avalonia's `Offset` binds one way by default (`ScrollViewer.OffsetProperty` registered `BindingMode.OneWay`), scrolls when the value changes and coerces it to the extent, as the browser clamps `scrollLeft` and `scrollTop`.*
+
+- **Given** a 100 × 80 `ScrollViewer` around a larger box whose `Offset` is bound to the model
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium with the framework's scroll module
+- **Then** the plan is reusable and writes the offset as a slot of the viewer's scrolling element (`data-aioros-offset="40,30"`), the same HTML as a page compiled with that model; the module scrolls the element there (`scrollLeft` 40, `scrollTop` 30), and leaves the visitor's own scrolling alone while the offset it carries does not change.

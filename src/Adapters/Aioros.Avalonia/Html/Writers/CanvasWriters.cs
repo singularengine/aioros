@@ -85,12 +85,12 @@ internal static class CanvasWriters
             if (context.Plan.Planning && context.Plan.BoundFlag(shape, Visual.IsVisibleProperty) is { } visible)
             {
                 context.Plan.Begin(context.Plan.Scope);
-                WriteShape(context, shape, paints);
+                WriteShape(context, shape, paints, area);
                 context.Plan.Add(new ConditionNode(visible.Getter, context.Plan.End()) { Source = visible.Spec });
             }
             else if (!hidden.Contains(shape))
             {
-                WriteShape(context, shape, paints);
+                WriteShape(context, shape, paints, area);
             }
         }
 
@@ -158,25 +158,27 @@ internal static class CanvasWriters
         return size;
     }
 
-    private static void WriteShape(HtmlContext context, Shape shape, SvgPaints paints)
+    private static void WriteShape(HtmlContext context, Shape shape, SvgPaints paints, Rect area)
     {
         var pointed = shape is Polyline or Polygon && shape.Stretch == Stretch.None;
-        ShapeWriters.FailWhenBound(context, shape, pointsFollow: pointed);
+        ShapeWriters.FailWhenBound(context, shape, pointsFollow: pointed, paints: paints);
         var motion = new StringBuilder();
         var animated = MotionStyles.Append(shape, motion, context.Sheet);
         var moving = motion.Length > 0;
-        var placement = moving ? Moving(context, shape, motion, animated) : Placement(shape);
+        var filter = paints.Filter(shape.Effect, Local(shape, area)) is { } effect ? $" filter=\"{effect}\"" : string.Empty;
+        var placement = (moving ? Moving(context, shape, motion, animated) : Placement(shape)) + filter;
         context.Plan.Literal(moving ? $"<g{Position(shape.Bounds)}>" : string.Empty);
         if (pointed)
         {
             var (tag, points, rule) = shape is Polyline polyline ? ("polyline", Polyline.PointsProperty, polyline.FillRule) : ("polygon", Polygon.PointsProperty, ((Polygon)shape).FillRule);
             context.Plan.Literal($"<{tag}{placement} points=\"");
             context.Plan.Value(shape, points, ValueFormat.Points);
-            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd)}/>");
+            context.Plan.Literal("\"");
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd) + "/>");
         }
         else if (ShapeElements.Of(shape.RenderedGeometry, shape.Fill is not null) is { } element)
         {
-            context.Plan.Literal(ShapePaint.Markup(shape, element, paints, placement, element.Bounds, Matrix.Identity));
+            paints.Write(context.Plan, ShapePaint.Markup(shape, element, paints, placement, element.Bounds, Matrix.Identity));
         }
 
         context.Plan.Literal(moving ? "</g>" : string.Empty);
@@ -195,6 +197,16 @@ internal static class CanvasWriters
         var opacity = Entrances.Opacity(shape);
         style.Append(opacity < 1 && !animated.Contains("opacity") ? $"opacity:{CssValues.Num(opacity)};" : string.Empty);
         return $" class=\"{context.Classes(shape, null, style)}\"";
+    }
+
+    /// <summary>The drawing's area in the shape's own space, which its placement moves into the drawing's, where a filter's region is given.</summary>
+    private static Rect Local(Shape shape, Rect area)
+    {
+        var bounds = shape.Bounds;
+        var origin = shape.RenderTransformOrigin.ToPixels(bounds.Size);
+        var offset = Matrix.CreateTranslation(origin.X, origin.Y);
+        var placed = shape.RenderTransform is { Value.IsIdentity: false } transform ? -offset * transform.Value * offset * Matrix.CreateTranslation(bounds.X, bounds.Y) : Matrix.CreateTranslation(bounds.X, bounds.Y);
+        return placed.TryInvert(out var back) ? area.TransformToAABB(back) : area;
     }
 
     private static string Position(Rect bounds) => bounds.Position == default

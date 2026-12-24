@@ -540,3 +540,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Then** each item's button value is its token, `|`, `#` and sixteen hex digits, the same in both, with neither the record's text nor its names in the page; the text parameter is still `7`; both posts run the command with the second record.
 
 *Precedent: React's keys and LiveView's `phx-value-id`, which carry an item's identity rather than the item; found in the lab's Pulse, whose reply and reaction buttons wrote each message's whole `ToString()` (its text and everyone who reacted) into every button.*
+
+## Contents the model gives
+
+### BUTTONS-135: A toggle button's text the model gives follows it
+
+*Precedent: found in Atlas, whose place page went to the engine for `ToggleButton Content="{Binding FavoriteText}"`; Avalonia's presenter shows a text content as a text block, as it does for a `Button`, whose bound text the plan already follows.*
+
+- **Given** a `ToggleButton` whose `Content` is bound to a text of the model, beside one with a constant text
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the model's text in the toggle's label as a slot ("Saved"), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; a toggle whose bound content is a control keeps being written from its control.

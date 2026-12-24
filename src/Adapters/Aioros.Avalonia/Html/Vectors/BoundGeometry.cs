@@ -41,12 +41,13 @@ internal static class BoundGeometry
             return false;
         }
 
-        Writers.ShapeWriters.FailWhenBound(context, shape, pointsFollow: true);
-        Write(context, shape, parent, property);
+        var paints = new SvgPaints { Follows = true };
+        Writers.ShapeWriters.FailWhenBound(context, shape, pointsFollow: true, paints: paints);
+        Write(context, shape, parent, property, paints);
         return true;
     }
 
-    private static void Write(HtmlContext context, Shape shape, ParentKind parent, AvaloniaProperty property)
+    private static void Write(HtmlContext context, Shape shape, ParentKind parent, AvaloniaProperty property, SvgPaints paints)
     {
         var stretched = shape.Stretch != Stretch.None;
         var kind = property == Path.DataProperty ? "path" : property == Polygon.PointsProperty ? "polygon" : "polyline";
@@ -63,12 +64,13 @@ internal static class BoundGeometry
         context.Plan.ModelValue(shape, property, ValueFormat.ShapeView, argument);
         context.Plan.Literal($"\"{preserve} overflow=\"visible\"");
         Writers.ShapeWriters.Classed(context, shape, style);
-        var paints = new SvgPaints();
         if (kind == "path")
         {
             context.Plan.Literal("<path d=\"");
             context.Plan.ModelValue(shape, property, ValueFormat.ShapeData, argument);
-            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false, nonScaling: stretched)} fill-rule=\"");
+            context.Plan.Literal("\"");
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false, nonScaling: stretched));
+            context.Plan.Literal(" fill-rule=\"");
             context.Plan.ModelValue(shape, property, ValueFormat.ShapeRule, argument);
             context.Plan.Literal("\"");
         }
@@ -77,10 +79,13 @@ internal static class BoundGeometry
             var rule = shape is Polygon polygon ? polygon.FillRule : ((Polyline)shape).FillRule;
             context.Plan.Literal($"<{kind} points=\"");
             context.Plan.ModelValue(shape, property, ValueFormat.Points);
-            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, rule == FillRule.EvenOdd, nonScaling: stretched)}");
+            context.Plan.Literal("\"");
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, default, Matrix.Identity, rule == FillRule.EvenOdd, nonScaling: stretched));
         }
 
-        context.Plan.Literal($"/>{paints.Defs}</svg>");
+        context.Plan.Literal("/>");
+        paints.Write(context.Plan);
+        context.Plan.Literal("</svg>");
     }
 
     /// <summary>The formatter of one part of a bound geometry's SVG (<c>width</c>, <c>height</c>, <c>view</c>, <c>data</c> or <c>rule</c>) for the shape the argument describes.</summary>

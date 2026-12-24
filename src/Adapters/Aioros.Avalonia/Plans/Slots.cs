@@ -75,6 +75,8 @@ internal sealed class AdapterFallback : ISlotFallback
     {
         ["points"] = static _ => Points,
         ["color"] = static _ => ColorOf,
+        ["svg-paint"] = static _ => SvgPaintOf,
+        ["offset-vector"] = static _ => static value => value is Vector offset ? $"{CssValues.Num(offset.X)},{CssValues.Num(offset.Y)}" : "0,0",
         ["hex-color"] = static _ => ColorWriters.Hex,
         ["thickness"] = static _ => ThicknessOf,
         ["track"] = static _ => TrackOf,
@@ -208,6 +210,15 @@ internal sealed class AdapterFallback : ISlotFallback
             return null;
         }
     }
+
+    /// <summary>A solid paint as an SVG paint, as <see cref="Html.Vectors.SvgPaints.Paint"/> writes it: its color with its opacity, or none for no brush or a transparent one.</summary>
+    private static string SvgPaintOf(object? value) => value switch
+    {
+        IBrush brush => CssValues.Brush(brush) ?? "none",
+        Color color when color.A > 0 => CssValues.Color(color),
+        string text when Color.TryParse(text, out var parsed) && parsed.A > 0 => CssValues.Color(parsed),
+        _ => "none",
+    };
 
     private static string ColorOf(object? value) => value switch
     {

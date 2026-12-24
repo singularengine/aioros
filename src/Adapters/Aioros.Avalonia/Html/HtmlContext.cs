@@ -321,6 +321,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         OpenInApp(control);
         Flags.WriteMarks(control);
         Plan.Literal(Panels.ScrollEnds.Attributes(control, Sheet));
+        Panels.ScrollOffsets.Write(this, control);
         Plan.Literal(Gestures.Swipes.Attributes(control, Sheet));
         Plan.Literal(Looks.ImageFills.Attributes(control));
         if (control is not global::Avalonia.Controls.Button && Web.GetFlips(control) is { } flips)

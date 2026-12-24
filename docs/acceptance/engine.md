@@ -670,7 +670,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 - **Given** an `Ellipse` and a `Rectangle` with a stroke whose `Fill` is bound to a color text of the model, and an `ItemsControl` whose item template holds an 8 px `Ellipse` whose `Fill` is bound to its row's color text beside the row's label
 - **When** the page is compiled with one model and rendered with another
-- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, the plan is not reusable and its failure names `Ellipse.Fill` and the form a bound fill is followed in, an `Ellipse` or a `Rectangle` drawn as a box ([#117](https://github.com/singularengine/aioros/issues/117)).
+- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, whose model gives a gradient brush, the plan is not reusable and its failure names `Ellipse.Fill` and that its brush is not a solid color ([#117](https://github.com/singularengine/aioros/issues/117)); a solid one is followed as MEDIA-53 states.
 
 *Precedent: `docs/controls.md` draws an `Ellipse` as a CSS box with `border-radius:50%` and a `Rectangle` as a box whose fill is its background, so a bound fill is that box's bound background.*
 
@@ -2453,3 +2453,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** it names the HTML element with its classes and what differs: `the content of a <span class="t">`, `"z-index" in the inline style of a <div class="c">`, `the class of a <div class="c ka">: "background" differs` with both classes' declarations, `the d attribute of a <path>`, and the self-check's failure leads with it before the byte offset (ENGINE-524).
 
 *Precedent: found in Neon and Skies, whose self-check failures named only a byte offset.*
+
+### ENGINE-556: A typed template whose lists hold their own item templates is learned once
+
+- **Given** a `DataTemplate` by `DataType` in a host's `DataTemplates` (a chart layer) that holds `ItemsControl`s with a `Canvas` panel, each with its own typed `ItemTemplate` (shapes), and a `ContentControl` whose bound content takes that template
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the compile finishes and the plan is reusable and writes what Avalonia renders for each model: a list's items are learned only with the templates of the types they can be (its declared item type, its subtypes or its bases), so the host's template of another type is not tried on the inner lists (which recursed until the stack overflowed and took the web server down at startup).
+
+*Precedent: found in Prism; Avalonia's `ContentPresenter` takes `ContentTemplate` when it matches and only then the hosts' templates (`DataTemplateExtensions.FindDataTemplate`), so a template of a type the list cannot hold is never picked.*
+
+### ENGINE-557: A bound property of an app's control that draws nothing keeps the plan
+
+- **Given** a page whose last child is an app's own control deriving from `Control` with no template, no children and no render of its own (a toaster watching the bound list it is given), whose list is bound to the model, beside a bound text
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the control's empty box and the model's text, the same HTML as a page compiled with that model; an app's control that renders the same bound list itself keeps failing the plan with `Marquee.Items is bound, and the plan does not follow it`.
+
+*Precedent: found in Ledger, whose account page went to the engine for its toaster's `Items`; a control that draws nothing is an empty box whatever its own properties hold (Avalonia measures a `Control` without children at nothing), and what it shows elsewhere, a `WindowNotificationManager`'s card, is the engine's (the page's `Notices`).*

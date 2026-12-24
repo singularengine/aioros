@@ -152,8 +152,19 @@ internal static class TextInputWriters
 
     private static void Flags(HtmlContext context, Control control, string? placeholder, int maxLength, AvaloniaProperty<bool>? readOnly)
     {
-        RequireLiteral(context, control, TextBox.PlaceholderTextProperty, TextBox.MaxLengthProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty);
-        context.Plan.Literal(string.IsNullOrEmpty(placeholder) ? string.Empty : $" placeholder=\"{CssValues.Encode(placeholder)}\"");
+        var hint = control is MaskedTextBox ? null : new[] { TextBox.PlaceholderTextProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.FirstOrDefault(property => LocalBindings.IsBound(control, property));
+        RequireLiteral(context, control, [.. new AvaloniaProperty[] { TextBox.PlaceholderTextProperty, TextBox.MaxLengthProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.Where(property => property != hint)]);
+        if (hint is not null)
+        {
+            context.Plan.Literal(" placeholder=\"");
+            context.Plan.Value(control, hint);
+            context.Plan.Literal("\"");
+        }
+        else
+        {
+            context.Plan.Literal(string.IsNullOrEmpty(placeholder) ? string.Empty : $" placeholder=\"{CssValues.Encode(placeholder)}\"");
+        }
+
         context.Plan.Literal(maxLength > 0 ? string.Create(CultureInfo.InvariantCulture, $" maxlength=\"{maxLength}\"") : string.Empty);
         if (readOnly is not null && context.Plan.Planning && context.Plan.FlagPath(control, readOnly) is { } path)
         {

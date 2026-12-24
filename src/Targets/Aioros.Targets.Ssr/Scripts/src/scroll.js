@@ -22,7 +22,15 @@ const doc = document,
     update();
   },
   resizes = new ResizeObserver(keepFollowing),
+  offsets = () => doc.querySelectorAll("[data-aioros-offset]").forEach(s => {
+    const o = s.dataset.aiorosOffset;
+    if (s._o === o) return;
+    s._o = o;
+    const [x, y] = o.split(",").map(Number);
+    s.scrollTo(x, y);
+  }),
   init = () => {
+    offsets();
     doc.querySelectorAll("[data-aioros-scroll-name]").forEach(s => {
       resizes.observe(s);
       s.firstElementChild && resizes.observe(s.firstElementChild);

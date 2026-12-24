@@ -31,7 +31,15 @@ internal static class ToggleWriters
         context.Root(toggle, CssValues.Join(look?.States ?? ToggleStates(context, toggle, "ToggleButton"), own is null ? null : context.Sheet.Rules(own.Rules.Select(static rule => (rule.Selector, string.Concat(rule.Rule.Select(static entry => $"{entry.Key}:{entry.Value};")))))), style, attributes: false);
         context.Plan.Literal(">");
         WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty);
-        WriteContent(context, toggle, toggle.Content);
+        if (toggle.Content is Control)
+        {
+            WriteContent(context, toggle, toggle.Content);
+        }
+        else
+        {
+            context.Content(toggle);
+        }
+
         context.Plan.Literal("</label>");
     }
 

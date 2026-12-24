@@ -18,29 +18,44 @@ internal sealed class SvgPaints
 {
     private readonly StringBuilder _defs = new();
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
-    private readonly List<GradientStop> _bound = [];
+    private readonly List<(AvaloniaObject Target, AvaloniaProperty Property, Plans.ValueFormat Format)> _bound = [];
 
     /// <summary>
-    /// Whether a stop whose color the model gives is written as a slot (<see cref="Write"/>), its color with its alpha in
-    /// <c>stop-color</c>; otherwise its color is the compiled model's and the plan reports the binding it does not follow.
+    /// Whether a stop whose color the model gives, and a shape's solid fill or stroke that it gives, is written as a slot
+    /// (<see cref="Write(Plans.PlanRecorder, string)"/>), a stop's color with its alpha in <c>stop-color</c>; otherwise the
+    /// value is the compiled model's and the plan reports the binding it does not follow.
     /// </summary>
     public bool Follows { get; init; }
 
     /// <summary>Writes the definitions in their <c>&lt;defs&gt;</c>, each stop whose color the model gives a slot.</summary>
-    public void Write(Plans.PlanRecorder plan)
+    public void Write(Plans.PlanRecorder plan) => Write(plan, Defs);
+
+    /// <summary>Writes markup these paints made, each value the model gives (<see cref="Slot"/>) a slot.</summary>
+    public void Write(Plans.PlanRecorder plan, string markup)
     {
-        var defs = Defs;
         var from = 0;
-        for (var mark = defs.IndexOf(Bound, StringComparison.Ordinal); mark >= 0; mark = defs.IndexOf(Bound, from, StringComparison.Ordinal))
+        for (var mark = markup.IndexOf(Bound, StringComparison.Ordinal); mark >= 0; mark = markup.IndexOf(Bound, from, StringComparison.Ordinal))
         {
-            plan.Literal(defs[from..mark]);
-            var end = defs.IndexOf(Bound, mark + 1, StringComparison.Ordinal);
-            plan.Value(_bound[int.Parse(defs.AsSpan(mark + 1, end - mark - 1), CultureInfo.InvariantCulture)], GradientStop.ColorProperty, Plans.ValueFormat.Color);
+            plan.Literal(markup[from..mark]);
+            var end = markup.IndexOf(Bound, mark + 1, StringComparison.Ordinal);
+            var (target, property, format) = _bound[int.Parse(markup.AsSpan(mark + 1, end - mark - 1), CultureInfo.InvariantCulture)];
+            plan.Value(target, property, format);
             from = end + 1;
         }
 
-        plan.Literal(defs[from..]);
+        plan.Literal(markup[from..]);
     }
+
+    /// <summary>The mark of a value the model gives, which <see cref="Write(Plans.PlanRecorder, string)"/> writes as its slot.</summary>
+    public string Slot(AvaloniaObject target, AvaloniaProperty property, Plans.ValueFormat format)
+    {
+        _bound.Add((target, property, format));
+        return string.Create(CultureInfo.InvariantCulture, $"{Bound}{_bound.Count - 1}{Bound}");
+    }
+
+    /// <summary>Whether the shape's paint is followed as a slot: it is bound to the model and its value is a solid color or none, whose SVG paint does not depend on the geometry.</summary>
+    public bool Followed(global::Avalonia.Controls.Shapes.Shape shape, AvaloniaProperty property) =>
+        Follows && Plans.LocalBindings.IsBound(shape, property) && shape.GetValue(property) is null or ISolidColorBrush;
 
     private const string Bound = "\u0001";
 
@@ -57,6 +72,28 @@ internal sealed class SvgPaints
         IImageBrush { Source: Bitmap bitmap } image when target.Width > 0 && target.Height > 0 => $"url(#{Define("vp", Pattern(image, bitmap, target, toUser))})",
         _ => CssValues.Brush(brush),
     };
+
+    /// <summary>
+    /// The reference of an effect on a shape of the drawing as an SVG filter over the region, its blur Skia's deviation
+    /// (<see cref="EffectStyles.Sigma"/>) as the CSS filter of a box writes it, in sRGB as Skia blends; null for none.
+    /// </summary>
+    public string? Filter(IEffect? effect, Rect region)
+    {
+        var primitive = effect switch
+        {
+            IBlurEffect { Radius: > 0 } blur => string.Create(CultureInfo.InvariantCulture, $"<feGaussianBlur stdDeviation=\"{CssValues.Num(EffectStyles.Sigma(blur.Radius))}\"/>"),
+            IDropShadowEffect shadow => string.Create(CultureInfo.InvariantCulture, $"<feDropShadow dx=\"{CssValues.Num(shadow.OffsetX)}\" dy=\"{CssValues.Num(shadow.OffsetY)}\" stdDeviation=\"{CssValues.Num(EffectStyles.Sigma(shadow.BlurRadius))}\" flood-color=\"{CssValues.Color(Color.FromRgb(shadow.Color.R, shadow.Color.G, shadow.Color.B))}\" flood-opacity=\"{CssValues.Num(Math.Clamp(shadow.Color.A / 255.0 * shadow.Opacity, 0, 1))}\"/>"),
+            _ => null,
+        };
+        if (primitive is null)
+        {
+            return null;
+        }
+
+        var reach = effect is IBlurEffect blurred ? 3 * EffectStyles.Sigma(blurred.Radius) : effect is IDropShadowEffect dropped ? (3 * EffectStyles.Sigma(dropped.BlurRadius)) + Math.Max(Math.Abs(dropped.OffsetX), Math.Abs(dropped.OffsetY)) : 0;
+        var area = region.Inflate(reach);
+        return $"url(#{Define("vf", $"<filter id=\"\" filterUnits=\"userSpaceOnUse\" x=\"{CssValues.Num(area.X)}\" y=\"{CssValues.Num(area.Y)}\" width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\" color-interpolation-filters=\"sRGB\">{primitive}</filter>")})";
+    }
 
     public static bool IsGradient(IBrush? brush) => brush is ILinearGradientBrush or IRadialGradientBrush;
 
@@ -182,8 +219,7 @@ internal sealed class SvgPaints
         {
             if (Follows && brush.Opacity >= 1 && stop is GradientStop bound && Plans.LocalBindings.IsBound(bound, GradientStop.ColorProperty))
             {
-                stops.Append(CultureInfo.InvariantCulture, $"<stop offset=\"{CssValues.Num(Math.Clamp(stop.Offset, 0, 1))}\" stop-color=\"{Bound}{_bound.Count}{Bound}\"/>");
-                _bound.Add(bound);
+                stops.Append(CultureInfo.InvariantCulture, $"<stop offset=\"{CssValues.Num(Math.Clamp(stop.Offset, 0, 1))}\" stop-color=\"{Slot(bound, GradientStop.ColorProperty, Plans.ValueFormat.Color)}\"/>");
                 continue;
             }
 

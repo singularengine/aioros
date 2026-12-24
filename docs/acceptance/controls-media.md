@@ -384,3 +384,19 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a grid of two columns stacked below 1000 px (`a:Web.StackBelow="1000"`) whose first cell is a grid of `Auto,*,Auto` rows holding a title, a `Viewbox` with `StretchDirection="DownOnly"` around a 1040 × 520 stage that shows the model's values, and a caption, its second a box 80 px high
 - **When** the plan is rendered for three models and laid out in Chromium at 390 px and at 1200 px with the framework's fit module
 - **Then** the viewbox's fit mark names the room its height gets below the breakpoint (`data-aioros-fit="u d r r 0.5 0.5 1000 f"`): none, so at 390 px the stage is scaled by the width (0.375) and the viewbox is as high as the scaled stage, the stacked cells taking their own heights from the top as a stack's children do (`align-content:start`); the web's pixels at 390 px are the desktop render's of the same cells in a vertical `StackPanel`, and at 1200 px the desktop render's of the grid itself: at most 1% of the sampled pixels differ.
+
+### MEDIA-53: Paints the model gives shapes drawn as SVG follow it
+
+*Precedent: found in Atelier, Prism and Pulse, whose shaded faces (`Polygon` items in a `Canvas` panel with bound `Points`, `Fill` and `Stroke`), color swatches and avatars (`Ellipse.Fill` through a converter) sent each page to the engine; Avalonia draws a solid brush the same whatever the geometry, so its color alone is the SVG paint (`fill`, `stroke`) as the engine writes it.*
+
+- **Given** an `ItemsControl` with a `Canvas` panel whose items are `Polygon`s with bound `Points`, `Fill` (a color text) and `Stroke`, a `Canvas` holding a `Polygon` of constant points and an `Ellipse` whose fills are bound through a converter to a brush, and an `Ellipse` drawn as a box whose fill is bound through that converter
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes each paint as a slot (`fill="#00aa00"`, `stroke="#00aa00"`, `none` for no brush), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; a bound paint whose brush is a gradient keeps failing the plan with its property named and its brush said not to be a solid color (ENGINE-509).
+
+### MEDIA-54: Effects on shapes a canvas draws are SVG filters
+
+*Precedent: found in Atelier, whose soft floor shadow (`Polygon` with a `BlurEffect` of radius 26 in a `Canvas`) was a hard black polygon; a canvas of shapes is one `<svg>`, whose elements take an SVG `filter` (Filter Effects Level 1's `feGaussianBlur` and `feDropShadow`) with the deviation MEDIA-43 gives the CSS filter of a box, over a region in the shape's own space that holds the whole blur.*
+
+- **Given** a `Canvas` holding a `Polygon` whose points the model gives with a `BlurEffect` of radius 26, a `Rectangle` with a `DropShadowEffect`, and an `Ellipse` with no effect
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
+- **Then** the plan is reusable and the polygon is written `filter="url(#vf…)"` referring to a `<filter>` of `<feGaussianBlur stdDeviation="8.006"/>` in sRGB, the rectangle to one of `<feDropShadow>`, the ellipse with none, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels.

@@ -350,8 +350,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         Assert.Matches("^<div class=\"k[0-9a-f]+\"><div class=\"k[0-9a-f]+\"><div class=\"c k[0-9a-f]+\"></div></div></div>$", html);
-        Assert.Contains("align-self:flex-start;flex:1 1 0%;min-height:0;width:10px;height:40px;display:grid;place-items:center;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("{transform:matrix(0,1,-1,0,0,0);}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("align-self:flex-start;flex:1 1 0%;min-height:0;width:10px;height:40px;}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{width:40px;height:10px;transform-origin:0 0;transform:matrix(0,1,-1,0,10,0);}", page.Css, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(page.Css, "matrix\\("));
     }
 

@@ -48,6 +48,10 @@ public static class ServerFunctionCalls
         };
         request.Headers.Add(ServerFunctionGroup.FunctionHeader, "1");
         request.Headers.Add(ServerFunctionGroup.ContractHeader, contract);
+        if (Caching.LoadOrigins.Current is { } loading)
+        {
+            request.Headers.Add(ServerFunctionGroup.LoadHeader, Uri.EscapeDataString(loading));
+        }
         var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (response.IsSuccessStatusCode)
         {

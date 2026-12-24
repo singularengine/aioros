@@ -40,6 +40,35 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         Assert.Equal((false, true), shutDown);
     }
 
+    [Fact(Timeout = 30_000)]
+    [Trait("AC", "DESKTOP-151")]
+    public async Task TheHostsStopShutsTheWindowDownAheadOfAFloodedUiThreadAsync()
+    {
+        using var stopping = new CancellationTokenSource();
+        var lifetime = new Lifetime();
+        var ran = 0;
+        var atShutdown = -1;
+        using var registration = DesktopHost.ShutDownWhenStopping(() =>
+        {
+            atShutdown = ran;
+            lifetime.Shutdown();
+        }, stopping.Token);
+
+        await fixture.OnUiAsync(() =>
+        {
+            for (var job = 0; job < 1000; job++)
+            {
+                global::Avalonia.Threading.Dispatcher.UIThread.Post(() => ran++);
+            }
+
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(stopping.Cancel, global::Avalonia.Threading.DispatcherPriority.Send);
+            return Task.FromResult(true);
+        });
+        await lifetime.ShutDown.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, atShutdown);
+    }
+
     [Fact]
     [Trait("AC", "DESKTOP-115")]
     public async Task AWindowThatFailsToOpenEndsTheAppWithItsErrorAsync()

@@ -202,6 +202,8 @@ The attribute can sit on the method, its class or its interface. A function with
 
 Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sent Events as its data changes. Only the loaders that read the changed data run again, and only what changed is sent.
 
+A view model kept through `Receive` is changed on the thread its page is rendered on, the engine's when the engine renders it, as on the desktop's one UI thread, so the same code is safe for any number of visitors. Do not invalidate data from a loader or from `Receive` (a server function without `[Invalidates]`, or one that invalidates what the page reads): the refresh it would wake would load the page and invalidate again, without end. Such an invalidation still marks the data stale, wakes no live page, and is logged once as `LoadInvalidated`, naming the page; call the function from a command instead, or give it an empty `[Invalidates]` when it changes nothing the pages read.
+
 ## The desktop
 
 `dotnet run -- --desktop` opens the same app in a native window. The XAML runs natively, with no browser and no translation, and the pages, view models and services are the ones the web uses.

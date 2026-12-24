@@ -82,7 +82,10 @@ internal sealed class AdapterFallback : ISlotFallback
         ["corner-radius"] = static _ => CornerRadiusOf,
         ["matrix"] = static _ => MatrixOf,
         ["transform"] = static _ => TransformOf,
-        ["image"] = static _ => ImageFills.Url,
+        ["image"] = static spec => ImageFills.Formatter(spec.Argument),
+        ["image-source"] = static _ => MediaWriters.Source,
+        ["image-width"] = static _ => MediaWriters.Width,
+        ["image-height"] = static _ => MediaWriters.Height,
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

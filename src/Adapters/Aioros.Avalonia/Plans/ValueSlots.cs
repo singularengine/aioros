@@ -11,19 +11,19 @@ namespace Aioros.Avalonia.Plans;
 internal static class ValueSlots
 {
     /// <summary>Writes the slot of a value the plan follows, or reports that it does not follow it.</summary>
-    public static bool Write(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property, ValueFormat format)
+    public static bool Write(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property, ValueFormat format, string? argument = null)
     {
         if (plan.TemplateShown(target, property) is { } shown)
         {
             plan.Follow(target, property);
-            plan.Value(shown.Parent, shown.Property, format);
+            plan.Value(shown.Parent, shown.Property, format, argument);
             return true;
         }
 
         if ((MultiBindings.Of(plan, target, property) ?? BoundConverters.Of(plan, target, property)) is { } converted)
         {
             plan.Follow(target, property);
-            var output = ValueFormats.Of(format);
+            var output = ValueFormats.Of(format, argument);
             plan.Add(new ValueNode(converted.Getter, output.Formatter, Raw: format == ValueFormat.Icon) { Source = converted.Spec, FormatSpec = output.Spec });
             return true;
         }
@@ -33,7 +33,7 @@ internal static class ValueSlots
             var slot = Slots.Path(path);
             var formatted = format == ValueFormat.Text && LocalBindings.Of(target, property) is { } binding && BindingFormats.StringFormat(binding) is { } pattern
                 ? Slots.FormatOf("string-format", pattern)
-                : ValueFormats.Of(format);
+                : ValueFormats.Of(format, argument);
             plan.Add(new ValueNode(slot.Getter, formatted.Formatter, Raw: format == ValueFormat.Icon) { Source = slot.Spec, FormatSpec = formatted.Spec });
             return true;
         }

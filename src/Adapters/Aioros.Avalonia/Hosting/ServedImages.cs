@@ -29,9 +29,27 @@ internal static class ServedImages
 
     private static ImmutableDictionary<PixelKey, string> _addresses = ImmutableDictionary<PixelKey, string>.Empty;
 
-    /// <summary>The source an <c>&lt;img&gt;</c>, a CSS <c>url()</c> or an SVG <c>&lt;image&gt;</c> shows the bitmap from: its file's address, or a PNG data URI.</summary>
-    public static string Source(Bitmap bitmap) =>
-        Pixels(bitmap) is { } key && Find(key) is { } address ? address : "data:image/png;base64," + Drawings.Encode(bitmap).Base64;
+    /// <summary>
+    /// The source an <c>&lt;img&gt;</c>, a CSS <c>url()</c> or an SVG <c>&lt;image&gt;</c> shows the bitmap from, in the
+    /// variant given: its file's address with the variant's query, or the variant as a PNG data URI.
+    /// </summary>
+    public static string Source(Bitmap bitmap, ImageVariant? variant = null)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+        variant ??= ImageVariant.None;
+        if (Pixels(bitmap) is { } key && Find(key) is { } address)
+        {
+            return address + variant.Query;
+        }
+
+        if (variant.IsNone)
+        {
+            return "data:image/png;base64," + Drawings.Encode(bitmap).Base64;
+        }
+
+        using var applied = variant.Apply(bitmap);
+        return "data:image/png;base64," + Drawings.Encode(applied).Base64;
+    }
 
     public static string? ContentType(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
     {

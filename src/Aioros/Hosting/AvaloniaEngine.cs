@@ -26,8 +26,8 @@ internal static class AvaloniaEngine
 
     /// <summary>An image file of an assembly's Avalonia resources under its fingerprint, read without starting Avalonia (the address a page shows it from).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, CancellationToken cancellationToken) =>
-        AvaloniaResourceFiles.ReadImageAsync(fingerprint, assembly, path, cancellationToken);
+    public static ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, string? opacity, string? flip, CancellationToken cancellationToken) =>
+        AvaloniaResourceFiles.ReadImageAsync(fingerprint, assembly, path, opacity, flip, cancellationToken);
 
     /// <summary>Registers what the desktop host runs on: its UI thread.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

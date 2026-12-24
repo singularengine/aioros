@@ -39,3 +39,10 @@ public sealed class DrawnPictures
         return bitmap;
     }
 }
+
+public sealed class AssetPicture
+{
+    public string Texture { get; set; } = "halves";
+
+    public Bitmap Picture => new(AssetLoader.Open(new Uri($"avares://Aioros.Avalonia.Tests/Assets/{Texture}.png")));
+}

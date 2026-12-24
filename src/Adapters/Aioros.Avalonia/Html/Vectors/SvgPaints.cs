@@ -105,8 +105,26 @@ internal sealed class SvgPaints
         var top = brush.AlignmentY switch { AlignmentY.Top => 0, AlignmentY.Bottom => destination.Height - height, _ => (destination.Height - height) / 2 };
         var transform = Transformed(brush, target, Matrix.Identity) * toUser;
         var opacity = brush.Opacity < 1 ? $" opacity=\"{CssValues.Num(brush.Opacity)}\"" : string.Empty;
-        return $"<pattern id=\"\" patternUnits=\"userSpaceOnUse\" x=\"{CssValues.Num(destination.X)}\" y=\"{CssValues.Num(destination.Y)}\" width=\"{CssValues.Num(destination.Width)}\" height=\"{CssValues.Num(destination.Height)}\"{Attribute(transform, "patternTransform")}>"
-            + $"<image href=\"{ServedImages.Source(bitmap)}\" x=\"{CssValues.Num(left - (source.X * scaleX))}\" y=\"{CssValues.Num(top - (source.Y * scaleY))}\" width=\"{CssValues.Num(bitmap.Size.Width * scaleX)}\" height=\"{CssValues.Num(bitmap.Size.Height * scaleY)}\" preserveAspectRatio=\"none\"{opacity}/></pattern>";
+        var image = $"<image href=\"{ServedImages.Source(bitmap)}\" x=\"{CssValues.Num(left - (source.X * scaleX))}\" y=\"{CssValues.Num(top - (source.Y * scaleY))}\" width=\"{CssValues.Num(bitmap.Size.Width * scaleX)}\" height=\"{CssValues.Num(bitmap.Size.Height * scaleY)}\" preserveAspectRatio=\"none\"{opacity}/>";
+        var (flipX, flipY) = (brush.TileMode is TileMode.FlipX or TileMode.FlipXY, brush.TileMode is TileMode.FlipY or TileMode.FlipXY);
+        return $"<pattern id=\"\" patternUnits=\"userSpaceOnUse\" x=\"{CssValues.Num(destination.X)}\" y=\"{CssValues.Num(destination.Y)}\" width=\"{CssValues.Num(destination.Width * (flipX ? 2 : 1))}\" height=\"{CssValues.Num(destination.Height * (flipY ? 2 : 1))}\"{Attribute(transform, "patternTransform")}>"
+            + (flipX || flipY ? Mirrored(image, destination.Size, flipX, flipY) : image) + "</pattern>";
+    }
+
+    /// <summary>
+    /// A flipping tile as Skia's mirror mode draws it: the tile, clipped to its size, then mirrored beside it along each
+    /// flipped axis (<c>FlipX</c> every other column, <c>FlipY</c> every other row, <c>FlipXY</c> both), the pattern twice the
+    /// tile along those axes.
+    /// </summary>
+    private static string Mirrored(string image, Size tile, bool flipX, bool flipY)
+    {
+        var (width, height) = (CssValues.Num(tile.Width), CssValues.Num(tile.Height));
+        var clipped = $"<svg width=\"{width}\" height=\"{height}\">{image}</svg>";
+        var (right, bottom) = (CssValues.Num(tile.Width * 2), CssValues.Num(tile.Height * 2));
+        return clipped
+            + (flipX ? $"<g transform=\"matrix(-1 0 0 1 {right} 0)\">{clipped}</g>" : string.Empty)
+            + (flipY ? $"<g transform=\"matrix(1 0 0 -1 0 {bottom})\">{clipped}</g>" : string.Empty)
+            + (flipX && flipY ? $"<g transform=\"matrix(-1 0 0 -1 {right} {bottom})\">{clipped}</g>" : string.Empty);
     }
 
     private static (double X, double Y) Scaling(Stretch stretch, Size destination, Size source)

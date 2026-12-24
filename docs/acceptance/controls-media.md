@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-33 criteria. Each has an identifier and exactly one test.
+36 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -219,3 +219,26 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** an `Ellipse` whose `ImageBrush.Source` is bound through a converter that opens an asset by name with `AssetLoader` (Orrery's planet textures), shown for models naming two assets, and a `Path` whose image brush source is bound
 - **When** the pages are compiled
 - **Then** the ellipse's page is planned, its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the address of that model's asset in the ellipse's inline background; the path's page, whose fill is drawn as SVG, is not planned, and its reason names `ImageBrush.Source`.
+
+### MEDIA-34: An image brush's opacity fades its background as Avalonia draws it
+
+*Precedent: Avalonia draws an image brush's bitmap with its `Opacity` (`DrawingContextImpl` paints the tile with the brush's alpha); CSS has no opacity for one background layer (`cross-fade()` is not in every engine), so the bitmap is served faded, as Next.js's image optimizer serves the variant its query names.*
+
+- **Given** a `Border` and a `Panel` whose backgrounds are a 40×20 asset's `ImageBrush` with `Opacity="0.5"` (stretched to fill, and tiled in a 20×10 destination), over a white page
+- **When** the page is rendered and laid out in Chromium
+- **Then** each background is the asset's address with the query `?o=0.5`, placed as MEDIA-31 places it, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-35: Flipped tiles are drawn as Avalonia mirrors them
+
+*Precedent: Avalonia maps `TileMode` `FlipX`, `FlipY` and `FlipXY` to Skia's mirror tile mode, which repeats the tile mirrored every other column, row or both, starting from the destination.*
+
+- **Given** rectangles filled with a 40×20 asset's `ImageBrush` in a 20×10 destination with `TileMode` `FlipX`, `FlipY` and `FlipXY`, and a `Path` filled with it with `FlipX`
+- **When** the page is rendered and laid out in Chromium
+- **Then** each box's background is the asset's address with the flip in its query (`?f=x`, `?f=y`, `?f=xy`) repeated over twice the tile along each flipped axis (`40px 10px`, `20px 20px`, `40px 20px`), the path's pattern is twice the tile wide and holds the tile and its mirror, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-36: A bound image source keeps the plan
+
+- **Given** an `Image` whose `Source` is bound through a converter that opens an asset by name, and one bound to a model's `Bitmap` property, each shown for models naming two assets
+- **When** the pages are compiled
+- **Then** each is planned, and its plan and the plan read back from a plans file write for every model what Avalonia's render writes: an `<img>` from the address of that model's asset with its bitmap's width and height.
+

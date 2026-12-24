@@ -17,4 +17,7 @@ internal enum ValueFormat
     Href,
     Track,
     Image,
+    ImageSource,
+    ImageWidth,
+    ImageHeight,
 }

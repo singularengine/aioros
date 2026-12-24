@@ -64,7 +64,7 @@ internal static class BoundStyles
         Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
         if (background is not null && !Bound(control, background) && control.GetValue(background) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty))
         {
-            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image)) { Target = image });
+            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image)) { Target = image, Argument = Hosting.ImageVariant.Of(image).Query });
         }
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
@@ -111,7 +111,7 @@ internal static class BoundStyles
                 }
                 else
                 {
-                    context.Plan.Value(slot.Target ?? control, property, slot.Format);
+                    context.Plan.Value(slot.Target ?? control, property, slot.Format, slot.Argument);
                 }
 
                 context.Plan.Literal(slot.Suffix);
@@ -230,6 +230,9 @@ internal readonly record struct InlineSlot(string Name, AvaloniaProperty? Proper
 {
     /// <summary>The object whose property the slot writes, when it is not the control itself (a grid's row definition).</summary>
     public AvaloniaObject? Target { get; init; }
+
+    /// <summary>What the slot's format needs besides the value: the variant of a bound image brush's bitmap (<see cref="Hosting.ImageVariant"/>).</summary>
+    public string? Argument { get; init; }
 
     /// <summary>Whether a style's setter binds the value, not the control itself (a canvas item's place its container's style binds).</summary>
     public bool Styled { get; init; }

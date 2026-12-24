@@ -469,12 +469,15 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </StackPanel>
             """;
         var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Planets(), new Planets { Selected = Planets.Jupiter });
+        var laid = await fixture.RenderAsync(EngineFixture.Page("Transitioned", "Pages/PlainShell/Layout.axaml"), "light", null, new Planets { Selected = Planets.Jupiter });
         var posted = new Planets();
         var answer = await fixture.PostInOrderAsync(Body, posted, ("_btn", "0|"));
         var shown = EngineFixture.Body(answer.Page!, posted);
 
         Assert.True(planned.Reusable, planned.Failure);
         Assert.Contains(">Jupiter<", EngineFixture.Body(planned, new Planets { Selected = Planets.Jupiter }), StringComparison.Ordinal);
+        Assert.True(laid.Reusable, laid.Failure);
+        Assert.Contains(">Gas giant<", EngineFixture.Body(laid, null, new Planets { Selected = Planets.Jupiter }), StringComparison.Ordinal);
         Assert.Same(Planets.Jupiter, posted.Selected);
         Assert.Contains(">Gas giant<", shown, StringComparison.Ordinal);
         Assert.DoesNotContain(">Rocky<", shown, StringComparison.Ordinal);

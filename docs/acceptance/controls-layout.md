@@ -604,3 +604,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a grid holding a row with a `Button` whose `RenderTransform` is `scale(1)` beside a lime `Border`, and after the row, in the same cell, a red `Border` over it
 - **When** the button is focused from the keyboard in Chromium
 - **Then** the red border still covers the button, as on the desktop: the grid's children, one of which holds a transformed box, are written `z-index:0` without the focus's rise, which the row's children beside each other keep.
+
+### LAYOUT-112: A page stacked below its breakpoint is a document that scrolls
+
+*Precedent: found in Atelier, whose `Auto,*,Auto` page drew its saved looks over its stacked stage at 390 px, and in Atlas, whose stacked map started under the viewport with no way to scroll to it. A stacked page on the web is a document that scrolls, as an app shell's `h-dvh` becomes the content's height on a phone (shadcn/ui's sidebar blocks: `h-svh` from `md`, `min-h-svh` below); the panel of a shell's own scroll container keeps a screen's height, as a map or a feed does when a mobile layout stacks it (`h-dvh` on the stacked panel). Avalonia has no breakpoints, so the decision is the web's (see the architecture's decisions).*
+
+- **Given** a page whose root grid has rows `Auto,*,Auto`, its star row holding a grid of two columns stacked below 600 px, each column a 300 px border, and its last row a 40 px red border; and a page whose root grid of columns `200,*`, stacked below 600 px, holds a 600 px border and a panel with a `ScrollViewer` of 2000 px of content
+- **When** Chromium lays the pages out 390 px wide and 500 px high, and the first 800 px wide
+- **Then** at 390 px the red border starts where the stacked second column ends (640 px) and the document scrolls to 680 px, as the grids holding the stacked grid take their content's height; at 800 px the red border ends at the viewport's bottom (500 px), the star row unchanged; and the stacked scroll viewer starts at 600 px, 500 px high (the viewport's), in a document 1100 px high.

@@ -653,7 +653,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}form:has(.sb600)", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -966,6 +966,46 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.True(await tab.EvaluateAsync<bool>("() => document.activeElement.matches('button:focus-visible')"));
         Assert.True(covered is { Red: > 200, Green: < 40, Blue: < 40 }, covered.ToString());
         Assert.Contains("z-index:0;", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-112")]
+    public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
+    {
+        var rows = await fixture.CompileAsync("""
+            <Grid RowDefinitions="Auto,*,Auto">
+              <Border Height="40" Background="Navy" />
+              <Grid Grid.Row="1" ColumnDefinitions="*,*" a:Web.StackBelow="600">
+                <Border Height="300" Background="Lime" />
+                <Border Grid.Column="1" Height="300" Background="Teal" />
+              </Grid>
+              <Border Grid.Row="2" Classes="foot" Height="40" Background="Red" />
+            </Grid>
+            """);
+        var shell = await fixture.CompileAsync("""
+            <Grid ColumnDefinitions="200,*" a:Web.StackBelow="600">
+              <Border Height="600" Background="Lime" />
+              <Panel Grid.Column="1">
+                <ScrollViewer Classes="map"><Border Height="2000" Background="Teal" /></ScrollViewer>
+              </Panel>
+            </Grid>
+            """);
+        var stacked = await BrowserLayout.EvaluateAsync(rows, EngineFixture.Body(rows), 390, 500, """
+            () => { const r = el => el.getBoundingClientRect(); const foot = document.querySelector('.foot') ?? [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(255, 0, 0)');
+              const teal = [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(0, 128, 128)');
+              return [Math.round(r(teal).bottom), Math.round(r(foot).top), document.scrollingElement.scrollHeight].join(' '); }
+            """);
+        var wide = await BrowserLayout.EvaluateAsync(rows, EngineFixture.Body(rows), 800, 500, """
+            () => String(Math.round([...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(255, 0, 0)').getBoundingClientRect().bottom))
+            """);
+        var map = await BrowserLayout.EvaluateAsync(shell, EngineFixture.Body(shell), 390, 500, """
+            () => { const s = [...document.querySelectorAll('div')].find(e => e.scrollHeight > 1500 && /auto/.test(getComputedStyle(e).overflowY));
+              return [Math.round(s.getBoundingClientRect().top + scrollY), s.clientHeight, document.scrollingElement.scrollHeight].join(' '); }
+            """);
+
+        Assert.Equal("640 640 680", stacked);
+        Assert.Equal("500", wide);
+        Assert.Equal("600 500 1100", map);
     }
 
     [Fact]

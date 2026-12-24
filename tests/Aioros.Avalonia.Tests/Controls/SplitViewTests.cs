@@ -43,7 +43,7 @@ public sealed class SplitViewTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "NAVIGATION-115")]
+    [Trait("AC", "NAVIGATION-117")]
     public async Task APanePlacedOnTheTopOrTheBottomIsLaidOutAsAvaloniaLaysItOutAsync()
     {
         var views = new List<string>();
@@ -74,7 +74,7 @@ public sealed class SplitViewTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "NAVIGATION-114")]
+    [Trait("AC", "NAVIGATION-116")]
     public async Task EscapeClosesAnOpenOverlayPaneAsync()
     {
         var views = string.Concat(Modes.Select(static mode => $"""

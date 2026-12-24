@@ -36,16 +36,16 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** the content beside the pane is clicked in the browser
 - **Then** the pane closes, as Avalonia's pane closes when the pointer is released outside it, and the click reaches nothing under it.
 
-### NAVIGATION-114: Escape closes an open overlay pane
+### NAVIGATION-116: Escape closes an open overlay pane
 
-*Precedent: Avalonia 12.2.1's `SplitView.OnKeyDown`: an Escape the focus inside the split view raises, not handled before, closes the pane with `SetCurrentValue(IsPaneOpenProperty, false)` and is marked handled, only while the pane is open and its display mode is `Overlay` or `CompactOverlay` (`IsInOverlayMode`), so an outer split view sees it only when the inner one did not close; a two-way binding writes the closing back. The web marks the state of such a pane `data-aioros-dismiss`, which the script closes (SSR-533).*
+*Precedent: Avalonia 12.2.1's `SplitView.OnKeyDown`: an Escape the focus inside the split view raises, not handled before, closes the pane with `SetCurrentValue(IsPaneOpenProperty, false)` and is marked handled, only while the pane is open and its display mode is `Overlay` or `CompactOverlay` (`IsInOverlayMode`), so an outer split view sees it only when the inner one did not close; a two-way binding writes the closing back. The web marks the state of such a pane `data-aioros-dismiss`, which the script closes (SSR-534).*
 
 - **Given** split views in each display mode, open, their pane holding a button
 - **When** the page is written
 - **Then** the state of the `Overlay` and `CompactOverlay` panes is marked to close on Escape (`data-aioros-dismiss`), and the `Inline` and `CompactInline` ones are not, as Avalonia's Escape leaves an inline pane open
-- **And** the framework's script closes a marked pane on Escape (SSR-533).
+- **And** the framework's script closes a marked pane on Escape (SSR-534).
 
-### NAVIGATION-115: A pane placed on the top or the bottom is laid out as Avalonia lays it out
+### NAVIGATION-117: A pane placed on the top or the bottom is laid out as Avalonia lays it out
 
 *Precedent: Avalonia 12.2.1's Fluent `SplitView` template has a `:top` and a `:bottom` template: rows instead of columns, the pane's row `PaneRowGridLength` (0 for `Overlay`, `CompactPaneLength` for `CompactOverlay`, `Auto` for the inline modes) and its height `OpenPaneLength` while open and `ClosedPaneHeight` while closed (0, or `CompactPaneLength` for the compact modes), the pane aligned to its edge and drawn over the content in the overlay modes.*
 

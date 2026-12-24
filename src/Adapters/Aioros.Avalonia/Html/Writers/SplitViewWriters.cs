@@ -9,12 +9,12 @@ namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
 /// A split view as Avalonia's template lays it out above its breakpoint (<c>a:Web.CollapseBelow</c>), a drawer below it
-/// (NAVIGATION-01): its pane open or closed in its display mode, on its side (NAVIGATION-111, NAVIGATION-115). The pane's state is a
+/// (NAVIGATION-01): its pane open or closed in its display mode, on its side (NAVIGATION-111, NAVIGATION-117). The pane's state is a
 /// hidden check box before it, checked while open (read from the model by the plan when <c>IsPaneOpen</c> is bound), whose
 /// label is the light-dismiss layer of an overlay mode: a click outside the open pane unchecks it, closing the pane as
 /// Avalonia's pointer released outside does, and posts it as a change when the state is bound two way (NAVIGATION-112,
 /// NAVIGATION-113); the label is marked <c>data-aioros-dismiss</c>, so the script closes the pane on an Escape from inside it
-/// as Avalonia's key handling does (NAVIGATION-114).
+/// as Avalonia's key handling does (NAVIGATION-116).
 /// </summary>
 internal static class SplitViewWriters
 {
@@ -96,7 +96,7 @@ internal static class SplitViewWriters
     /// <summary>
     /// The pane's looks above the breakpoint, closed (<c>.state:not(:has(&gt;:checked))~.pane</c>) and open (<c>.state:has(&gt;:checked)~.pane</c>),
     /// over the open inline look its pane class gives, along the axis of its placement (a pane on the top or the bottom
-    /// takes its length as its height, NAVIGATION-115): an inline pane closes to nothing or, compact, to its compact
+    /// takes its length as its height, NAVIGATION-117): an inline pane closes to nothing or, compact, to its compact
     /// length; an overlay pane is placed over the content at its edge, its compact length kept beside the content, the
     /// light-dismiss layer under it while it is open.
     /// </summary>

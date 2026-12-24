@@ -13,7 +13,7 @@ namespace Aioros.Targets.Ssr.Tests.Pages;
 public sealed class DismissScriptTests
 {
     [Fact]
-    [Trait("AC", "SSR-533")]
+    [Trait("AC", "SSR-534")]
     public async Task EscapeClosesTheOpenPaneAroundTheFocusAsync()
     {
         var model = new Panes();

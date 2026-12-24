@@ -497,22 +497,27 @@ async function adoptStylesheets(d) {
   const q2 = "[data-css]",
     o = [...document.head.querySelectorAll(q2)],
     k = new Set(),
-    w = [];
+    w = [],
+    a = [];
   for (const n of d.head.querySelectorAll(q2)) {
     const e = o.find(x => x.outerHTML === n.outerHTML);
     if (e) {
       k.add(e);
       continue;
     }
-    const y = document.importNode(n, true);
+    const y = document.importNode(n, true),
+      m = y.getAttribute("media");
+    y.media = "not all";
     document.head.appendChild(y);
     k.add(y);
+    a.push(() => m === null ? y.removeAttribute("media") : y.setAttribute("media", m));
     if (y.tagName === "LINK") w.push(new Promise(r => {
       y.onload = y.onerror = r;
     }));
   }
   await Promise.all(w);
   return () => {
+    a.forEach(f => f());
     const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")];
     o.forEach(x => k.has(x) || (c2.some(y => y._y?.includes(x)) ? x.setAttribute("data-aioros-kept", "") : x.remove()));
   };

@@ -52,6 +52,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 StateWorkarounds.Report(output, augmented, pages);
                 UnanimatedKeyFrames.Report(output, augmented, pages);
                 OverriddenTransforms.Report(output, augmented, pages);
+                UnidentifiedLists.Report(output, augmented, pages);
             }
         });
         context.RegisterSourceOutput(files.Combine(directory).Combine(embed), (output, source) =>

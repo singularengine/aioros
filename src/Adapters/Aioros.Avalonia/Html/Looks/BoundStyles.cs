@@ -30,9 +30,21 @@ internal static class BoundStyles
 
     /// <summary>Whether the brush is written in the element's inline style: bound, or an image brush whose source is bound, so the element's class leaves it out.</summary>
     public static bool Inlined(Control control, AvaloniaProperty property) =>
-        Bound(control, property) || (control.GetValue(property) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty));
+        Bound(control, property) || (control.GetValue(property) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty)) || Stopped(control.GetValue(property) as IBrush);
+
+    /// <summary>
+    /// Whether a gradient's stops take their colors from the model (<c>&lt;GradientStop Color="{Binding Tint}"/&gt;</c>), so
+    /// the gradient is written in the element's inline style with a slot for each bound color; its offsets and opacity are
+    /// constants, and its spread pads, so each stop is one CSS stop.
+    /// </summary>
+    public static bool Stopped(IBrush? brush) =>
+        brush is GradientBrush { SpreadMethod: GradientSpreadMethod.Pad, Opacity: 1 } gradient && gradient.GradientStops.Any(static stop => LocalBindings.IsBound(stop, GradientStop.ColorProperty))
+        && !gradient.GradientStops.Any(static stop => LocalBindings.IsBound(stop, GradientStop.OffsetProperty));
 
     public static bool Opacity(Control control) => LocalBindings.IsBound(control, Visual.OpacityProperty) && Inline(control);
+
+    /// <summary>Whether the control's <c>ZIndex</c> is bound, by itself or its container's style, and written as its inline <c>z-index</c>.</summary>
+    public static bool Layer(Control control) => LocalBindings.IsBound(control, Visual.ZIndexProperty) && Inline(control);
 
     public static bool Margin(Control control) =>
         LocalBindings.IsBound(control, Layoutable.MarginProperty) && !BoxStyles.CentersByMaxWidth(control) && Inline(control);
@@ -66,6 +78,11 @@ internal static class BoundStyles
         Add(LocalBindings.IsBound(control, Layoutable.WidthProperty), "width", Layoutable.WidthProperty, ValueFormat.CssNumber, "px");
         var background = Background(control);
         Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
+        if (background is not null && !Bound(control, background) && Stopped(control.GetValue(background) as IBrush))
+        {
+            slots.Add(new InlineSlot("background", null, ValueFormat.Color, string.Empty) { Target = (AvaloniaObject)control.GetValue(background)! });
+        }
+
         if (background is not null && !Bound(control, background) && control.GetValue(background) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty))
         {
             slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image, default, BoxStyles.Sized(control))) { Target = image, Argument = Hosting.ImageVariant.Of(image, default, BoxStyles.Sized(control)).Query });
@@ -74,6 +91,7 @@ internal static class BoundStyles
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);
+        Add(Layer(control), "z-index", Visual.ZIndexProperty, ValueFormat.CssNumber, string.Empty);
         Add(Shadow(control), "box-shadow", Border.BoxShadowProperty, ValueFormat.Shadow, string.Empty);
         var padding = FramePart(control, Decorator.PaddingProperty, TemplatedControl.PaddingProperty);
         Add(padding is not null && LocalBindings.IsBound(control, padding), "padding", padding, ValueFormat.Thickness, string.Empty);
@@ -120,6 +138,10 @@ internal static class BoundStyles
 
                 context.Plan.Literal(slot.Suffix);
             }
+            else if (slot.Target is GradientBrush gradient)
+            {
+                WriteGradient(context, control, gradient, separator);
+            }
             else
             {
                 WriteTransform(context, control, separator);
@@ -127,6 +149,34 @@ internal static class BoundStyles
 
             separator = ";";
         }
+    }
+
+    /// <summary>A gradient whose stops the model colors, as the CSS gradient its class would hold, each bound stop's color a slot.</summary>
+    private static void WriteGradient(HtmlContext context, Control control, GradientBrush brush, string separator)
+    {
+        if (CssGradients.Parts(brush, BoxStyles.Sized(control)) is not { } parts)
+        {
+            return;
+        }
+
+        context.Plan.Literal(separator + "background:" + parts.Open);
+        var stops = brush.GradientStops.OrderBy(static stop => Math.Clamp(stop.Offset, 0, 1)).ToList();
+        for (var index = 0; index < stops.Count; index++)
+        {
+            context.Plan.Literal(index == 0 ? string.Empty : ",");
+            if (LocalBindings.IsBound(stops[index], GradientStop.ColorProperty))
+            {
+                context.Plan.Value(stops[index], GradientStop.ColorProperty, ValueFormat.Color);
+            }
+            else
+            {
+                context.Plan.Literal(CssValues.Color(parts.Stops[index].Color));
+            }
+
+            context.Plan.Literal($" {CssValues.Num(parts.Stops[index].Percent)}%");
+        }
+
+        context.Plan.Literal(")");
     }
 
     private static void WriteTransform(HtmlContext context, Control control, string separator)
@@ -215,8 +265,9 @@ internal static class BoundStyles
     /// <summary>
     /// A render transform the model moves, as the CSS functions it is, each bound member a slot: the whole transform
     /// bound, or a rotation, scale, translation, skew, matrix or 3D rotation with a member bound, a 3D rotation as the
-    /// perspective and rotations Avalonia composes (<c>Rotate3DTransform.Value</c>, MEDIA-45). Null when nothing is
-    /// bound, for a group, or when a bound member has no CSS form (a rotation's center, a 3D rotation's depth or center).
+    /// perspective and rotations Avalonia composes (<c>Rotate3DTransform.Value</c>, MEDIA-45), or a group holding any of
+    /// them (<see cref="Grouped"/>). Null when nothing is bound, or when a bound member has no CSS form (a rotation's
+    /// center, a 3D rotation's depth or center).
     /// </summary>
     private static List<TransformPart>? Transformed(Control control)
     {
@@ -225,10 +276,33 @@ internal static class BoundStyles
             return [new(string.Empty, control, Visual.RenderTransformProperty, ValueFormat.Transform), new(string.Empty)];
         }
 
-        return control.RenderTransform is Transform transform and not TransformGroup && Moved(transform) && Functions(transform) is { } functions ? [.. functions, new(string.Empty)] : null;
+        return control.RenderTransform is Transform transform && Moved(transform) && Functions(transform) is { } functions ? [.. functions, new(string.Empty)] : null;
     }
 
-    private static bool Moved(ITransform transform) => transform is AvaloniaObject owner && Members(transform).Any(property => LocalBindings.IsBound(owner, property));
+    private static bool Moved(ITransform transform) => transform is TransformGroup group
+        ? group.Children.Any(Moved)
+        : transform is AvaloniaObject owner && Members(transform).Any(property => LocalBindings.IsBound(owner, property));
+
+    /// <summary>
+    /// A group as the CSS functions of its children, the last first, since Avalonia applies its children in their order
+    /// (<c>TransformGroup.Value</c> multiplies them from the first) and CSS applies a list from its end; a child the model
+    /// does not move is its constant matrix.
+    /// </summary>
+    private static List<TransformPart>? Grouped(TransformGroup group)
+    {
+        var parts = new List<TransformPart>();
+        foreach (var child in group.Children.Reverse())
+        {
+            if ((Moved(child) ? Functions(child) : [new($"{CssValues.Matrix(child.Value)}")]) is not { } functions)
+            {
+                return null;
+            }
+
+            parts.AddRange(parts.Count == 0 ? functions : [new(" "), .. functions]);
+        }
+
+        return parts;
+    }
 
     private static AvaloniaProperty[] Members(ITransform transform) => transform switch
     {
@@ -255,6 +329,7 @@ internal static class BoundStyles
         SkewTransform skew => [new("matrix(1,", skew, SkewTransform.AngleYProperty, ValueFormat.Tangent), new(",", skew, SkewTransform.AngleXProperty, ValueFormat.Tangent), new(",1,0,0)")],
         MatrixTransform matrix => [new(string.Empty, matrix, MatrixTransform.MatrixProperty, ValueFormat.Matrix)],
         Rotate3DTransform turn => Turned(turn),
+        TransformGroup group => Grouped(group),
         _ => null,
     };
 

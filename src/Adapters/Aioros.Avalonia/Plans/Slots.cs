@@ -86,6 +86,11 @@ internal sealed class AdapterFallback : ISlotFallback
         ["image-source"] = static _ => MediaWriters.Source,
         ["image-width"] = static _ => MediaWriters.Width,
         ["image-height"] = static _ => MediaWriters.Height,
+        ["shape-width"] = static spec => Html.Vectors.BoundGeometry.Formatter("width", spec.Argument),
+        ["shape-height"] = static spec => Html.Vectors.BoundGeometry.Formatter("height", spec.Argument),
+        ["shape-view"] = static spec => Html.Vectors.BoundGeometry.Formatter("view", spec.Argument),
+        ["shape-data"] = static spec => Html.Vectors.BoundGeometry.Formatter("data", spec.Argument),
+        ["shape-rule"] = static spec => Html.Vectors.BoundGeometry.Formatter("rule", spec.Argument),
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

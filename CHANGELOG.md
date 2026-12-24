@@ -21,6 +21,16 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- Plan misses the lab apps found, each now followed by the plan for every model:
+  - Bound gradient stop colors, on boxes (`linear-gradient` slots) and on shapes (SVG `stop-color` slots), as Neon's cards and Aurora's glow bind them through a converter (MEDIA-48).
+  - A bound `Polyline.Points`, `Polygon.Points` or `Path.Data` outside a canvas, its size, view box and geometry computed from each model's value (MEDIA-49).
+  - `Canvas.Left` and `Canvas.Top` bound on a `Line` or another shape, written in its inline style; the failure for one no canvas places names `Canvas.Left on a Border` instead of `Border.Left` (MEDIA-50).
+  - Shapes shown by a bound `IsVisible` inside a canvas, as Skies' weather glyphs (MEDIA-51).
+  - A `ThemeVariantScope.RequestedThemeVariant` bound through a converter from a `bool` or an enum (LAYOUT-108).
+  - A bound `Focusable` on a button, written `tabindex="-1"` (BUTTONS-134), and a bound `ProgressBar.Maximum` (RANGES-41).
+  - A container style binding `ZIndex` with `Opacity` or `IsHitTestVisible`, written in each container's inline style (ITEMS-150).
+  - A `TransformGroup` with bound members, written as CSS functions; only a member with no CSS form, such as a rotation's center, still fails (ENGINE-553).
+- Plan diagnostics: every miss of a page is reported in one build, one `AIOROS010` each and one warm-up log each (ENGINE-554); a self-check failure names the element and what of it differs instead of only a byte offset (ENGINE-555); and `AIOROS033`, a list with fields in its items and no identity, is warned at build from the XAML (GENERATOR-443).
 - Drawing and motion limits the lab apps found:
   - A bound `RotateTransform.Angle` eased by a `DoubleTransition` was written `transform:none` in plan and engine mode, as the transition hid the binding while it ran on the global clock: a bound rotation, translation, scale, skew or 3D rotation is now written inline from the model, the transitions held while the page is written (MOTION-40), and transitions listed on a transform's members are a transition of the element's `transform` (MOTION-41). Skies' sun and moon arms turn again.
   - A `ProgressBar` with a gradient `Foreground` had a transparent fill: the gradient now fills the value, the indeterminate bar included (RANGES-40).

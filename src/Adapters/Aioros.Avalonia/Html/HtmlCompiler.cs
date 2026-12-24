@@ -82,10 +82,8 @@ internal static class HtmlCompiler
         {
             Uploads = writer.Fields.Any(field => field is Aioros.Markup.FilePicker),
             Notices = window.GetVisualDescendants().OfType<WindowNotificationManager>().Any(),
-            FailureAt = recorder.FailureAt,
-            Warnings = recorder.Warnings,
         };
-        return (page, writer.Fields);
+        return (recorder.Reported(page), writer.Fields);
     }
 
     /// <summary>Whether the page lists kept members (<c>a:Web.Keep</c>) on one of its elements, so it writes the post's kept values (<see cref="KeepNode"/>).</summary>

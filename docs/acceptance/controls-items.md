@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-80 criteria. Each has an identifier and exactly one test.
+81 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 
@@ -607,3 +607,13 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a themed date picker whose template's popup holds a `ComboBox` whose `SelectedIndex` is a two-way `TemplateBinding` of the picker's property (as Aioros.Cosmo's presets bind `c:DatePresets.Index`)
 - **When** it is rendered
 - **Then** its `<select>` carries `data-change`, as a selection bound two way to the model does (ITEMS-18), so the framework's script posts it as it changes.
+
+## Containers the model layers
+
+### ITEMS-150: Container styles that layer items follow the model
+
+- **Given** an items control whose panel is a `Canvas` and whose `ContentPresenter` style binds `Canvas.Left`, `ZIndex`, `Opacity` and `IsHitTestVisible` to the item (Aurora's cover flow)
+- **When** the page is compiled for one model and rendered for another with more items in another order, also from the plans file
+- **Then** the plan is reusable, each container writes its item's `z-index` and opacity in its inline style (no class holds a `z-index`), and the second model's page matches its desktop render within 3% of its pixels.
+
+*Precedent: ENGINE-552, a style setter bound to the data context read as a local binding; CSS `z-index` orders positioned boxes and flex items as Avalonia's `ZIndex` orders siblings.*

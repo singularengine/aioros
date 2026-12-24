@@ -26,6 +26,11 @@ internal static class ValueFormats
         ValueFormat.ImageSource => Slots.FormatOf("image-source"),
         ValueFormat.ImageWidth => Slots.FormatOf("image-width"),
         ValueFormat.ImageHeight => Slots.FormatOf("image-height"),
+        ValueFormat.ShapeWidth => Slots.FormatOf("shape-width", argument),
+        ValueFormat.ShapeHeight => Slots.FormatOf("shape-height", argument),
+        ValueFormat.ShapeView => Slots.FormatOf("shape-view", argument),
+        ValueFormat.ShapeData => Slots.FormatOf("shape-data", argument),
+        ValueFormat.ShapeRule => Slots.FormatOf("shape-rule", argument),
         _ => Format.Text,
     };
 

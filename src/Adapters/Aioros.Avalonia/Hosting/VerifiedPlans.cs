@@ -31,17 +31,22 @@ internal static class VerifiedPlans
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return literal with { Failure = error.Message };
+            return literal with { Failure = error.Message, Failures = [new PlanFailure(error.Message, null)] };
         }
 
         if (!planned.Reusable)
         {
-            return literal with { Failure = planned.Failure, FailureAt = planned.FailureAt };
+            return literal with { Failure = planned.Failure, FailureAt = planned.FailureAt, Failures = planned.Failures };
         }
 
-        return Verified(literal, planned, models) is { } reason
-            ? literal with { Failure = "the compiled plan does not reproduce the Avalonia render: " + reason.Text, FailureAt = reason.At is { } at ? Placed(window, root, models, entrances, at) : null }
-            : planned;
+        if (Verified(literal, planned, models) is not { } reason)
+        {
+            return planned;
+        }
+
+        var failure = "the compiled plan does not reproduce the Avalonia render: " + reason.Text;
+        var place = reason.At is { } at ? Placed(window, root, models, entrances, at) : null;
+        return literal with { Failure = failure, FailureAt = place, Failures = [new PlanFailure(failure, place)] };
     }
 
     /// <summary>
@@ -86,7 +91,9 @@ internal static class VerifiedPlans
         var at = expected.WrittenSpan.CommonPrefixLength(actual.WrittenSpan);
         if (at < expected.WrittenCount || at < actual.WrittenCount)
         {
-            return ($"the body differs at byte {at}: Avalonia wrote \"{Excerpt(expected.WrittenSpan, at)}\" and the plan \"{Excerpt(actual.WrittenSpan, at)}\"", System.Text.Encoding.UTF8.GetCharCount(expected.WrittenSpan[..at]));
+            var offset = System.Text.Encoding.UTF8.GetCharCount(expected.WrittenSpan[..at]);
+            var where = RenderDifferences.Describe(System.Text.Encoding.UTF8.GetString(expected.WrittenSpan), System.Text.Encoding.UTF8.GetString(actual.WrittenSpan), offset, literal.Css, planned.Css);
+            return ($"{where} differs from Avalonia's at byte {at}: Avalonia wrote \"{Excerpt(expected.WrittenSpan, at)}\" and the plan \"{Excerpt(actual.WrittenSpan, at)}\"", offset);
         }
 
         if (!written.All.SequenceEqual(contributed.All))

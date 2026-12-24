@@ -31,7 +31,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         var page = await fixture.RenderAsync(EngineFixture.Page("Faded"), "light", new Article("Faded title"));
 
         Assert.False(page.Reusable);
-        Assert.Contains("SkewTransform.AngleX", page.Failure, StringComparison.Ordinal);
+        Assert.Contains("RotateTransform.CenterX", page.Failure, StringComparison.Ordinal);
         Assert.Contains("Faded title", EngineFixture.Body(page, new Article("ignored")), StringComparison.Ordinal);
     }
 
@@ -340,7 +340,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         {
             ("""<Border Height="4" BorderThickness="{Binding Gap}" />""", "Border.BorderThickness"),
             ("""<TextBlock Text="x" Tag="{Binding Mode}" />""", "TextBlock.Tag"),
-            ("""<Border Height="4" Background="Red"><Border.RenderTransform><TransformGroup><SkewTransform AngleX="{Binding Size2}" /></TransformGroup></Border.RenderTransform></Border>""", "SkewTransform.AngleX"),
+            ("""<Border Height="4" Background="Red"><Border.RenderTransform><TransformGroup><RotateTransform Angle="10" CenterX="{Binding Size2}" /></TransformGroup></Border.RenderTransform></Border>""", "RotateTransform.CenterX"),
         })
         {
             var page = await fixture.CompileAsync(xaml, Tile.On);
@@ -632,7 +632,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
 
         foreach (var (xaml, property) in new[]
         {
-            ("""<Border Height="4" Background="Red"><Border.RenderTransform><TransformGroup><SkewTransform AngleX="{Binding AngleX}" /></TransformGroup></Border.RenderTransform></Border>""", "SkewTransform.AngleX"),
+            ("""<Border Height="4" Background="Red"><Border.RenderTransform><TransformGroup><ScaleTransform ScaleX="2" /><RotateTransform Angle="10" CenterX="{Binding AngleX}" /></TransformGroup></Border.RenderTransform></Border>""", "RotateTransform.CenterX"),
             ("""<ListBox RenderTransform="{Binding Transform}"><ListBoxItem>Go</ListBoxItem></ListBox>""", "ListBox.RenderTransform"),
         })
         {

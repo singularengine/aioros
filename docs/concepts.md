@@ -445,12 +445,12 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 
 | Diagnostic | What it reports |
 | --- | --- |
-| `AIOROS010` | A page that cannot become a render plan, with the reason and the XAML element |
+| `AIOROS010` | A page that cannot become a render plan: one error for each reason, each with its XAML element, so every miss of a page shows in one build |
 | `AIOROS012` | A page view model registered as a singleton, which would be shared between users |
 | `AIOROS013` | Static mutable state in a view model |
 | `AIOROS014` | A process-wide messenger or service locator |
 | `AIOROS024` | `[Cached]` on a loader that reads the user or the cookies |
-| `AIOROS033` | A list with fields in its items and no identity |
+| `AIOROS033` | A list with fields in its items and no identity, warned at build from the page's XAML and again by the warm-up |
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |

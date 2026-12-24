@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-82 criteria. Each has an identifier and exactly one test.
+83 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -567,3 +567,16 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Then** the first is 76 px tall with its bottom border at 56 px (one spacing between neighbours, none after the last, as Avalonia measures a dock panel without a filling child), the second keeps its tops at 0 and 28 px and its bottom border at 180 px, and the row is 76 px wide.
 
 *Precedent: Avalonia's `DockPanel.MeasureOverride` (the spacing after the last docked child taken off when no child fills).*
+
+## Themes the model chooses
+
+### LAYOUT-108: Theme scopes switched through a converter follow the model
+
+- **Given** a `ThemeVariantScope` whose `RequestedThemeVariant` is bound to a `bool` through a converter giving the light or the dark variant (Mission Control's theme switch), around a border painted by a theme resource, a text and a button
+- **When** the page is compiled for the dark model and rendered for the light one, also from the plans file
+- **Then**
+  - The plan is reusable: it learns one body for each value of the binding's source (true, false and null for a `bool`, every value of an enum), each written with the variant the converter gives it, so each render writes the scope's variant, and the light page matches its desktop render within 3% of its pixels.
+- **Given** the same scope bound through a converter from a text
+- **Then** the plan is not reusable and its failure says its source is not a bool or an enum, whose values the plan cannot list.
+
+*Precedent: the learned variants of a bound `ThemeVariant` (LearnedValues), which take the app's declared variants; a converter's domain is its source's.*

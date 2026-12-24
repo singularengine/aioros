@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-238 criteria. Each has an identifier and exactly one test.
+241 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -14,7 +14,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 ### ENGINE-02: Unplannable bindings fall back to the literal render
 
-- **Given** a page with a binding the plan cannot model (a bound skew angle inside a `TransformGroup`)
+- **Given** a page with a binding the plan cannot model (a bound rotation center inside a `TransformGroup`)
 - **When** it is rendered
 - **Then** the result is not reusable, the failure names the property, and the literal render still shows the model's values.
 
@@ -126,7 +126,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 ### ENGINE-23: Bindings the plan cannot reproduce are not frozen
 
-- **Given** a binding the plan cannot reproduce (a `MultiBinding`, a converter the plans file cannot rebuild, such as one with settings of its own, or any binding no slot reads: on any property of a written control, such as a border thickness or a `Tag` no style selector reads, or of an object it holds, such as a transform in a `TransformGroup`)
+- **Given** a binding the plan cannot reproduce (a `MultiBinding`, a converter the plans file cannot rebuild, such as one with settings of its own, or any binding no slot reads: on any property of a written control, such as a border thickness or a `Tag` no style selector reads, or of an object it holds, such as a rotation center in a `TransformGroup`)
 - **When** the page is compiled
 - **Then**
   - The plan is not reusable and its failure names the property and the reason, so nothing is frozen into a plan that would write another model's output wrong.
@@ -234,7 +234,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **When** the page is compiled
 - **Then**
   - The plan is reusable and each render writes the matrix Avalonia computes for the model's value in the element's inline style, the same `transform` a page with that transform written in XAML has in its class (text parsed as Avalonia's `TransformConverter` parses it), and the element keeps its `RenderTransformOrigin` as `transform-origin` whatever the compiled model's value, also after the plans file.
-  - A value Avalonia does not convert (a matrix as text, text that is not a transform, null) writes the property's default (the identity matrix, or no transform); given a bound transform inside a `TransformGroup`, or a bound `RenderTransform` on a control written without the shared root writer (a `ListBox`), the plan is not reusable, its failure names the property, and the literal render keeps the value.
+  - A value Avalonia does not convert (a matrix as text, text that is not a transform, null) writes the property's default (the identity matrix, or no transform); given a bound rotation center inside a `TransformGroup` (whose other bound members are inline styles, ENGINE-553), or a bound `RenderTransform` on a control written without the shared root writer (a `ListBox`), the plan is not reusable, its failure names the property, and the literal render keeps the value.
 
 ## Items controls
 
@@ -1249,7 +1249,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a page in the app's XAML whose render reads a value that changes on every read (a model property counting its reads) in a `TextBlock` after a static one
 - **When** the page is compiled
-- **Then** the plan is rejected with `the compiled plan does not reproduce the Avalonia render: the body differs at byte …`, and its failure's place is that `TextBlock`'s line and column in the page's XAML, the element whose output holds the first differing byte, found from the marks of a design render (`data-aioros-src`, ENGINE-306), so the build and the log lead with it.
+- **Then** the plan is rejected with `the compiled plan does not reproduce the Avalonia render: the content of a <…> differs from Avalonia's at byte …` (ENGINE-555), and its failure's place is that `TextBlock`'s line and column in the page's XAML, the element whose output holds the first differing byte, found from the marks of a design render (`data-aioros-src`, ENGINE-306), so the build and the log lead with it.
 
 *Precedent: ENGINE-306, which places the other plan failures; Astro's dev toolbar maps an element back to its source (`data-astro-source-loc`); found in [#219](https://github.com/singularengine/aioros/issues/219), where the rejection named no element.*
 
@@ -2415,3 +2415,25 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is kept and writes for each model what a page compiled with it writes: the dialog `open` and the panel flagged on while `Open` is false
 - **When** the dialog's open state is posted open with its check box and closed without it, and the panel's check box is posted on and as a change, through the engine and through the plan
 - **Then** both give the same answers and leave the same models, `Open` written back negated as ENGINE-547 states.
+
+## Plan misses
+
+### ENGINE-553: Transform groups the model moves are inline styles
+
+- **Given** a `TransformGroup` of a bound scale, a bound rotation and a constant translation
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the group as CSS functions, the last child first as Avalonia applies its children in their order (`matrix(1,0,0,1,10,0) rotate(-35deg) scale(0.7,0.7)`), a constant child as its matrix, and the second model's page matches its desktop render within 3% of its pixels; a group holding a bound member with no CSS form (a rotation's center) keeps failing the plan with that member named (ENGINE-02, ENGINE-23, ENGINE-37).
+
+### ENGINE-554: Every miss of a page is reported at once
+
+- **Given** a page with two bindings no slot reads, on two elements (`Border.BorderThickness`, `TextBlock.Tag`), and one the plan follows
+- **When** it is compiled and its outcome precompiled
+- **Then** the compile's failures list both, in the order the page is written, each with its place in the XAML (the first is the page's failure), and the precompile report has an `error AIOROS010` for each, so the author fixes them all in one build; the warm-up logs each.
+
+### ENGINE-555: A self-check failure names the element and what of it differs
+
+- **Given** Avalonia's render and a plan's that part in an element's text, in a declaration of its inline style, in its class, or in an attribute
+- **When** the difference is described
+- **Then** it names the HTML element with its classes and what differs: `the content of a <span class="t">`, `"z-index" in the inline style of a <div class="c">`, `the class of a <div class="c ka">: "background" differs` with both classes' declarations, `the d attribute of a <path>`, and the self-check's failure leads with it before the byte offset (ENGINE-524).
+
+*Precedent: found in Neon and Skies, whose self-check failures named only a byte offset.*

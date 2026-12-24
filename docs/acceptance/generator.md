@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-89 criteria. Each has an identifier and exactly one test.
+90 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -911,3 +911,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** `Border.spin` and `:is(Control).wobble` are `warning AIOROS065` at their first key frame setter's `Property` attribute, naming the style, the property, the type its selector matches and the style that sets `RenderTransform` (`Border.slide`), saying that Avalonia attaches a style's animations to every control its selector matches the type of, whether or not its classes match, and that its transform animator gives each of them a `TransformGroup` of its own as its `RenderTransform`, so the transform the other style sets, and any transition easing it, never shows; the message says to animate a dedicated element, such as a `Decorator` wrapping the content; the rest report nothing.
 
 *Precedent: measured on Avalonia 12.2.1 with the headless platform: with `Border.spin` animating `RotateTransform.Angle` and `Border.slide` setting a `TranslateTransform`, in either order, the `slide` border, a plain border and a border whose class turns on a transform eased by a `TransformOperationsTransition` all end with a local `TransformGroup` as `RenderTransform` (priority `LocalValue`), and a `Decorator` keeps none. Avalonia's `StyleInstance` applies a style's animations to every control its selector can match, its activator only starting and stopping them, and `TransformAnimator.Apply` sets a new `TransformGroup` (scale, skew, rotate, translate, 3D rotate) as the visual's `RenderTransform` when it has none, before the setters apply; a selector with a combinator attaches only where its ancestors' steps match, so the rule leaves it out rather than guess the tree.*
+
+## Lists without identity
+
+### GENERATOR-443: A list with fields in its items and no identity is reported at build
+
+- **Given** a page whose lists bind `ItemsSource`: one whose item template holds a button for items with no `Id`, a `ListBox` whose items hold a check box, one whose items hold only text, one with `a:Web.ItemKey`, and ones whose items have an `Id` of their own, an inherited `Id`, or are an enum
+- **When** the page registry is generated
+- **Then** the first two are `warning AIOROS033` at their `ItemsSource` attribute, naming the bound path and the item type and saying to give the type an `Id` or set `a:Web.ItemKey`; the others are not reported.
+
+*Precedent: React's warning for a list without keys (`Each child in a list should have a unique "key" prop`), here raised at build as concepts.md lists AIOROS033; the warm-up still reports it from the compiled plan.*

@@ -558,6 +558,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         InlineStyle(control, slots, inline);
     }
 
+    /// <summary>The control's bound place in a canvas, written in the inline style of an element its writer opens itself (a shape drawn as SVG).</summary>
+    public void Placed(Control control, List<InlineSlot> slots) => InlineStyle(control, slots, null);
+
     public void DynamicStyle(Control control) => InlineStyle(control, OwnSlots(control), null);
 
     /// <summary>The bound declarations of the element that carries the control's whole box, written in its inline style.</summary>

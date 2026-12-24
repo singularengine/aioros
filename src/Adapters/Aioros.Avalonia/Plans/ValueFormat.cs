@@ -20,4 +20,9 @@ internal enum ValueFormat
     ImageSource,
     ImageWidth,
     ImageHeight,
+    ShapeWidth,
+    ShapeHeight,
+    ShapeView,
+    ShapeData,
+    ShapeRule,
 }

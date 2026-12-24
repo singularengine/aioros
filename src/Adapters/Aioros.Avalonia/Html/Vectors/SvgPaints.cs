@@ -18,6 +18,31 @@ internal sealed class SvgPaints
 {
     private readonly StringBuilder _defs = new();
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
+    private readonly List<GradientStop> _bound = [];
+
+    /// <summary>
+    /// Whether a stop whose color the model gives is written as a slot (<see cref="Write"/>), its color with its alpha in
+    /// <c>stop-color</c>; otherwise its color is the compiled model's and the plan reports the binding it does not follow.
+    /// </summary>
+    public bool Follows { get; init; }
+
+    /// <summary>Writes the definitions in their <c>&lt;defs&gt;</c>, each stop whose color the model gives a slot.</summary>
+    public void Write(Plans.PlanRecorder plan)
+    {
+        var defs = Defs;
+        var from = 0;
+        for (var mark = defs.IndexOf(Bound, StringComparison.Ordinal); mark >= 0; mark = defs.IndexOf(Bound, from, StringComparison.Ordinal))
+        {
+            plan.Literal(defs[from..mark]);
+            var end = defs.IndexOf(Bound, mark + 1, StringComparison.Ordinal);
+            plan.Value(_bound[int.Parse(defs.AsSpan(mark + 1, end - mark - 1), CultureInfo.InvariantCulture)], GradientStop.ColorProperty, Plans.ValueFormat.Color);
+            from = end + 1;
+        }
+
+        plan.Literal(defs[from..]);
+    }
+
+    private const string Bound = "\u0001";
 
     public string Defs => _defs.Length == 0 ? string.Empty : $"<defs>{_defs}</defs>";
 
@@ -52,7 +77,7 @@ internal sealed class SvgPaints
         return id;
     }
 
-    private static string Linear(ILinearGradientBrush brush, Rect target, Matrix toUser)
+    private string Linear(ILinearGradientBrush brush, Rect target, Matrix toUser)
     {
         var start = brush.StartPoint.ToPixels(target);
         var end = brush.EndPoint.ToPixels(target);
@@ -60,7 +85,7 @@ internal sealed class SvgPaints
         return $"<linearGradient id=\"\" gradientUnits=\"userSpaceOnUse\" x1=\"{CssValues.Num(start.X)}\" y1=\"{CssValues.Num(start.Y)}\" x2=\"{CssValues.Num(end.X)}\" y2=\"{CssValues.Num(end.Y)}\"{Spread(brush)}{Attribute(transform)}>{Stops(brush)}</linearGradient>";
     }
 
-    private static string Radial(IRadialGradientBrush brush, Rect target, Matrix toUser)
+    private string Radial(IRadialGradientBrush brush, Rect target, Matrix toUser)
     {
         var center = brush.Center.ToPixels(target);
         var origin = brush.GradientOrigin.ToPixels(target);
@@ -150,11 +175,18 @@ internal sealed class SvgPaints
         _ => string.Empty,
     };
 
-    private static string Stops(IGradientBrush brush)
+    private string Stops(IGradientBrush brush)
     {
         var stops = new StringBuilder();
         foreach (var stop in brush.GradientStops)
         {
+            if (Follows && brush.Opacity >= 1 && stop is GradientStop bound && Plans.LocalBindings.IsBound(bound, GradientStop.ColorProperty))
+            {
+                stops.Append(CultureInfo.InvariantCulture, $"<stop offset=\"{CssValues.Num(Math.Clamp(stop.Offset, 0, 1))}\" stop-color=\"{Bound}{_bound.Count}{Bound}\"/>");
+                _bound.Add(bound);
+                continue;
+            }
+
             var alpha = stop.Color.A / 255.0 * brush.Opacity;
             stops.Append(CultureInfo.InvariantCulture, $"<stop offset=\"{CssValues.Num(Math.Clamp(stop.Offset, 0, 1))}\" stop-color=\"{CssValues.Color(Color.FromRgb(stop.Color.R, stop.Color.G, stop.Color.B))}\"");
             stops.Append(alpha < 1 ? string.Create(CultureInfo.InvariantCulture, $" stop-opacity=\"{CssValues.Num(alpha)}\"") : string.Empty);

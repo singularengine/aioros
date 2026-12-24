@@ -1172,13 +1172,17 @@ public sealed partial class MainViewModel : ObservableObject
 }
 
 /// <summary>A language offered in the title bar selector.</summary>
-public sealed record LanguageOption(AppLanguage Language, string Code, string Name);
+public sealed record LanguageOption(AppLanguage Language, string Code, string Name)
+{
+    public string Id => Code;
+}
 
 /// <summary>One hop in the treemap zoom trail.</summary>
 public sealed class BreadcrumbViewModel(FileNode node, bool isCurrent)
 {
     public FileNode Node { get; } = node;
     public bool IsCurrent { get; } = isCurrent;
+    public string Id => Node.GetFullPath();
 
     public string Label => Node.IsRoot ? Node.Name : Node.Name;
 }

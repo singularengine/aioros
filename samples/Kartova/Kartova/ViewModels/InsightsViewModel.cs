@@ -28,6 +28,7 @@ public sealed partial class InsightItemViewModel : ObservableObject
     public Insight Insight { get; }
     public FileNode Node => Insight.Node;
     public string FullPath { get; }
+    public string Id => FullPath;
     public string RelativePath { get; }
     public IBrush Swatch { get; }
 
@@ -67,6 +68,8 @@ public sealed partial class InsightGroupViewModel : ObservableObject
     }
 
     public InsightGroup Group { get; }
+
+    public string Id => $"{Group.Kind}/{Group.Category}";
     public ObservableCollection<InsightItemViewModel> Items { get; }
 
     [ObservableProperty] private bool _isExpanded;

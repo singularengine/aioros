@@ -280,8 +280,14 @@ internal static class BoxStyles
         }
 
         style.Append(Clips(control) ? "overflow:hidden;" : string.Empty);
-        style.Append(control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};" : Lifted(control) ? LiftedLayer : string.Empty);
+        style.Append(Layer(control));
     }
+
+    /// <summary>The control's <c>z-index</c>: its <c>ZIndex</c>, or the layer it is lifted to (<see cref="Lifted"/>); none when the model binds it, written in its inline style.</summary>
+    private static string Layer(Control control) =>
+        BoundStyles.Layer(control) ? string.Empty
+        : control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};"
+        : Lifted(control) ? LiftedLayer : string.Empty;
 
     /// <summary>
     /// The z-index of a panel's children when one of them has a render transform (one not the identity, set on it, or

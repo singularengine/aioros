@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-67 criteria. Each has an identifier and exactly one test.
+68 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -512,3 +512,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a templated button whose template's root is a panel holding a 2 px line (no border and no content presenter at its root: Aioros.Cosmo's sidebar rail, a 16 px strip), and a button whose template's root is a named border with a 1 px border
 - **When** they are rendered
 - **Then** the first button's element resets the browser's button border and padding (`border-width:0;padding:0;`), so only its parts show, and the second, whose border's look is its own, is not reset.
+
+## Focus the model sets
+
+### BUTTONS-134: Buttons the model makes unfocusable leave the tab order
+
+- **Given** a button whose `Focusable` is bound, one with `Focusable="False"` and one without, and a list whose item buttons bind `Focusable` to the item (Aurora's covers)
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable, each button Avalonia cannot focus in the model is written `tabindex="-1"` (still clicked, as Avalonia still clicks it), the others are not, and the second model's page matches its desktop render within 3% of its pixels; a theme's or a type's default focusability is left to the part's own writer (a list's options rove their own tab index).
+
+*Precedent: HTML's `tabindex="-1"`, which removes an element from sequential focus navigation and keeps it clickable, as Avalonia's `Focusable="False"` takes a control out of the tab order.*

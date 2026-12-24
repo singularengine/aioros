@@ -29,6 +29,26 @@ internal static class CanvasWriters
     public static void WriteCanvas(HtmlContext context, Canvas canvas, ParentKind parent)
     {
         var filled = Filled(canvas, parent);
+        var hidden = canvas.Children.OfType<Shape>().Where(static child => !child.IsVisible && LocalBindings.IsBound(child, Visual.IsVisibleProperty)).ToHashSet();
+        var shown = hidden.Select(static child => LocalBindings.Override(child, Visual.IsVisibleProperty, true)).ToList();
+        try
+        {
+            Write(context, canvas, parent, filled, hidden);
+        }
+        finally
+        {
+            shown.ForEach(static lease => lease?.Dispose());
+            _ = hidden.Count > 0 ? LayOut(canvas, filled) : default;
+        }
+    }
+
+    /// <summary>
+    /// Writes the canvas with the shapes a bound visibility hides in this model laid out as shown, so its drawing's area is
+    /// the same for every model: a plan writes each shape whose visibility is bound inside a condition, and the page's own
+    /// render leaves out the hidden ones (<paramref name="hidden"/>).
+    /// </summary>
+    private static void Write(HtmlContext context, Canvas canvas, ParentKind parent, (bool Width, bool Height) filled, HashSet<Shape> hidden)
+    {
         var size = LayOut(canvas, filled);
         var children = canvas.Children.OfType<Shape>().Where(child => child.IsVisible).OrderBy(child => child.ZIndex).ToList();
         var background = CssValues.Paint(canvas.Background, size);
@@ -42,7 +62,7 @@ internal static class CanvasWriters
         context.Plan.Literal(">");
         if (children.Count > 0 && Drawn(size, children) is { } area)
         {
-            WriteDrawing(context, children, area, background is not null);
+            WriteDrawing(context, children, area, background is not null, hidden);
         }
 
         context.Plan.Literal("</div>");
@@ -56,7 +76,7 @@ internal static class CanvasWriters
     /// hit-tests that canvas on its own bounds and its children on theirs, where an <c>&lt;svg&gt;</c> in HTML is hit on its
     /// whole box.
     /// </summary>
-    private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, bool hit)
+    private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, bool hit, HashSet<Shape> hidden)
     {
         var placed = new StringBuilder(area.Position == default ? "display:block;overflow:visible;" : $"display:block;margin:{CssValues.Px(area.Y)} 0 0 {CssValues.Px(area.X)};overflow:visible;");
         if (hit)
@@ -66,13 +86,23 @@ internal static class CanvasWriters
 
         var view = area.Position == default ? string.Empty : $" viewBox=\"{CssValues.Num(area.X)} {CssValues.Num(area.Y)} {CssValues.Num(area.Width)} {CssValues.Num(area.Height)}\"";
         context.Plan.Literal($"<svg width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\"{view} class=\"{context.Sheet.Class(hit ? Hit : null, placed)}\">");
-        var paints = new SvgPaints();
+        var paints = new SvgPaints { Follows = true };
         foreach (var shape in children)
         {
-            WriteShape(context, shape, paints);
+            if (context.Plan.Planning && context.Plan.BoundFlag(shape, Visual.IsVisibleProperty) is { } visible)
+            {
+                context.Plan.Begin(context.Plan.Scope);
+                WriteShape(context, shape, paints);
+                context.Plan.Add(new ConditionNode(visible.Getter, context.Plan.End()) { Source = visible.Spec });
+            }
+            else if (!hidden.Contains(shape))
+            {
+                WriteShape(context, shape, paints);
+            }
         }
 
-        context.Plan.Literal($"{paints.Defs}</svg>");
+        paints.Write(context.Plan);
+        context.Plan.Literal("</svg>");
     }
 
     /// <summary>

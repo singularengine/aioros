@@ -25,6 +25,11 @@ internal static class ShapeWriters
 
     public static void WriteGeometry(HtmlContext context, Shape shape, ParentKind parent)
     {
+        if (BoundGeometry.Writes(context, shape, parent))
+        {
+            return;
+        }
+
         FailWhenBound(context, shape);
         var laidOut = shape is Arc or Sector or Rectangle or Ellipse ? LayOut(shape) : (Rect?)null;
         if (ShapeElements.Of(shape is Path path ? path.Data : shape.DefiningGeometry, shape.Fill is not null) is not { } element)
@@ -40,18 +45,33 @@ internal static class ShapeWriters
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
         style.Append(stretched ? Across(shape) : string.Empty);
-        var preserve = (stretched ? shape.Stretch : Stretch.None) switch
-        {
-            Stretch.Fill => " preserveAspectRatio=\"none\"",
-            Stretch.Uniform => " preserveAspectRatio=\"xMinYMin meet\"",
-            Stretch.UniformToFill => " preserveAspectRatio=\"xMinYMin slice\"",
-            _ => string.Empty,
-        };
+        var preserve = Preserve(stretched ? shape.Stretch : Stretch.None);
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
-        var paints = new SvgPaints();
-        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\" class=\"{context.Classes(shape, null, style)}\">");
-        context.Plan.Literal($"{ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched)}{paints.Defs}</svg>");
+        var paints = new SvgPaints { Follows = true };
+        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
+        Classed(context, shape, style);
+        context.Plan.Literal(ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched));
+        paints.Write(context.Plan);
+        context.Plan.Literal("</svg>");
     }
+
+    /// <summary>The class of a shape drawn as SVG, and its place in a canvas that the model binds as its inline style (<see cref="Panels.CanvasPlacement.Slots"/>), closing its opening tag.</summary>
+    public static void Classed(HtmlContext context, Shape shape, StringBuilder style)
+    {
+        var placed = Panels.CanvasPlacement.Slots(shape).ToList();
+        context.Plan.Literal($" class=\"{context.Classes(shape, null, BoundStyles.Strip(style, placed))}\"");
+        context.Placed(shape, placed);
+        context.Plan.Literal(">");
+    }
+
+    /// <summary>The SVG aspect ratio that stretches a shape's view box as its <c>Stretch</c> stretches its geometry.</summary>
+    public static string Preserve(Stretch stretch) => stretch switch
+    {
+        Stretch.Fill => " preserveAspectRatio=\"none\"",
+        Stretch.Uniform => " preserveAspectRatio=\"xMinYMin meet\"",
+        Stretch.UniformToFill => " preserveAspectRatio=\"xMinYMin slice\"",
+        _ => string.Empty,
+    };
 
     public static void WriteBox(HtmlContext context, Shape shape, ParentKind parent)
     {
@@ -146,7 +166,7 @@ internal static class ShapeWriters
     /// </summary>
     public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false)
     {
-        if (context.Plan.Planning && Geometric.FirstOrDefault(property => (!pointsFollow || (property != Polyline.PointsProperty && property != Polygon.PointsProperty)) && (!fillFollows || property != Shape.FillProperty) && context.Plan.ReadsModel(control, property)) is { } bound)
+        if (context.Plan.Planning && Geometric.FirstOrDefault(property => (!pointsFollow || (property != Polyline.PointsProperty && property != Polygon.PointsProperty && property != Path.DataProperty)) && (!fillFollows || property != Shape.FillProperty) && context.Plan.ReadsModel(control, property)) is { } bound)
         {
             context.Plan.Fail(bound == Shape.FillProperty
                 ? $"{control.GetType().Name}.{bound.Name} is bound, and a shape drawn as SVG holds its fill as a constant: a bound fill is followed on an Ellipse or a Rectangle drawn as a box, outside a Canvas, without a gradient or dashes"
@@ -193,7 +213,7 @@ internal static class ShapeWriters
     /// geometry's (the element's <c>height</c> attribute), and only a uniform stretch takes its height from its width
     /// (MEDIA-46).
     /// </summary>
-    private static string Across(Shape shape) =>
+    public static string Across(Shape shape) =>
         !double.IsNaN(shape.Width) || shape.HorizontalAlignment != HorizontalAlignment.Stretch ? string.Empty
         : shape.Stretch == Stretch.Fill || !double.IsNaN(shape.Height) ? "width:100%;" : "width:100%;height:auto;";
 

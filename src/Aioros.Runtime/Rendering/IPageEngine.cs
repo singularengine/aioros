@@ -80,6 +80,19 @@ public sealed record CompiledPage(RenderPlan Plan, string Css, string Background
 
     /// <summary>What the page's author should know about its plan, though it works (<c>AIOROS033</c>).</summary>
     public ImmutableArray<string> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// Every reason the plan could not be kept, each with its place in the XAML when it is known, in the order the page was
+    /// written: <see cref="Failure"/> is the first, and the rest let the author fix them all at once.
+    /// </summary>
+    public ImmutableArray<PlanFailure> Failures { get; init; } = [];
+}
+
+/// <summary>A reason a page's plan could not be kept, and where in the XAML the element it names is, when it is known.</summary>
+public sealed record PlanFailure(string Reason, SourcePosition? At)
+{
+    /// <summary>The reason led by its position, as a diagnostic leads with it (<c>Pages/Page.axaml(12,6): </c>).</summary>
+    public override string ToString() => At is null ? Reason : At + ": " + Reason;
 }
 
 /// <summary>

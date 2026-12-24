@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-47 criteria. Each has an identifier and exactly one test.
+51 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -331,3 +331,48 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** 60×60 boxes over a white page rotated by `Rotate3DTransform` about Y by 50° at a depth of 300, about X by -40° with a center of 30,30,0 at a depth of 200, about all three axes without a depth, in a `TransformGroup` after a `ScaleTransform`, and with a `RenderTransformOrigin` of `0,0`
 - **When** the page is rendered and laid out in Chromium
 - **Then** each box with a depth is written `transform:matrix3d(…)` with the matrix's perspective terms in its fourth column (`matrix3d(0.643,0,0,0.002553,…)` for the first), the rotation without a depth, an affine projection, and a 2D transform stay `matrix(…)`, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+## Model-given drawings
+
+### MEDIA-48: Gradient stops the model colors follow it
+
+- **Given** a list's items each a rounded `Border` whose `LinearGradientBrush` stops take their colors from the item through a converter (`Color="{Binding From, Converter={StaticResource Hex}}"`, Neon's cards), and an `Ellipse` filled by a `RadialGradientBrush` whose stops take the model's accent with an alpha the converter's parameter gives (Aurora's glow)
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then**
+  - The plan is reusable and writes, byte for byte, what Avalonia's render of each model writes: a box's gradient in its inline style with a slot for each bound stop's color, an SVG gradient's bound stops as `stop-color` slots holding their alpha.
+  - The second model's page matches its desktop render within 3% of its pixels.
+- **Given** a bound stop in a gradient whose offsets are bound, whose spread repeats or reflects, or whose brush has an opacity
+- **Then** the plan is not reusable, and its failure names `GradientStop.Color`.
+
+*Precedent: Avalonia's `GradientStop` is an `AvaloniaObject` a binding colors like any brush; CSS gradients and SVG `<stop>` take any color, with alpha in `stop-color` (SVG 2).*
+
+### MEDIA-49: Geometries the model gives follow it
+
+- **Given** a bound `Polyline.Points`, unstretched and stretched to fill a 34 px row (Mission Control's sparklines), a bound `Path.Data` stretched uniformly in 22 px and unstretched (Neon's glyphs), and both in a list's item template beside a `Path.Data` converted from the item (Chess's pieces take their geometry from their kind), outside a canvas of shapes
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then**
+  - The plan is reusable and writes what Avalonia's render of each model writes: the `<svg>`'s size and view box computed from each value's bounds as `Shape.CalculateSizeAndTransform` sizes the shape (from the origin without a stretch, the bounds themselves with one), the points as a `<polyline>`, the path data written from the markup Avalonia parses or the geometry the converter gives, with its fill rule.
+  - The second model's page matches its desktop render within 3% of its pixels.
+- **Given** a bound geometry whose fill or stroke is a gradient or an image
+- **Then** the plan is not reusable and its failure names the bound property (`Polyline.Points is bound`).
+
+*Precedent: Avalonia's `PathMarkupParser` and `IGeometryContext`, which the SVG path data is written through; SVG's `points` and `d` attributes.*
+
+### MEDIA-50: Shapes the model places in a canvas follow it
+
+- **Given** a canvas holding a dashed `Line` whose `Canvas.Left` is bound (Mission Control's chart cursor), a bound polyline and a placed text
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then**
+  - The plan is reusable, the line's `<svg>` takes its bound side in its inline style (`left:120px`), and the second model's page matches its desktop render within 3% of its pixels.
+- **Given** a `Canvas.Left` bound on a control no canvas places
+- **Then** the plan is not reusable and its failure names the attached property by its owner and the control it is set on: `Canvas.Left on a Border is bound`.
+
+### MEDIA-51: Shapes the model shows in a drawing follow it
+
+- **Given** a list's item template drawing a `Canvas` of shapes, two paths each shown by a bound `IsVisible` (`{Binding On}`, `{Binding !On}`, Skies' weather glyphs) beside a constant ellipse
+- **When** the page is compiled for one model and rendered for another whose items show the other path, also from the plans file
+- **Then**
+  - The plan is reusable: the drawing's area is computed with the bound shapes shown for every model, and each bound shape is written inside a condition, so each item draws the path its value shows.
+  - The second model's page matches its desktop render within 3% of its pixels.
+
+*Precedent: ENGINE-03, a bound visibility as a condition around the control; found in Skies, whose self-check failed at the first glyph.*

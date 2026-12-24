@@ -118,7 +118,7 @@
       <TextBlock Classes="muted wrap" Text="Plain XAML, no code-behind: each kind of card has its own DataTemplate, converters turn priorities into colors and dates into words, multi-bindings count stories and work in progress, bound classes mark blocked and late cards, the buttons reach the page's commands through $parent bindings, run on the server, and cards drag between lanes with the a:Drag behavior (or the keyboard: Space, the arrows, Space)." />
     </StackPanel>
 
-    <ItemsControl ItemsSource="{Binding Lanes}">
+    <ItemsControl ItemsSource="{Binding Lanes}" a:Web.ItemKey="Key">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" ColumnSpacing="14" a:Web.StackBelow="900" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="m:LaneView">

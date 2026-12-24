@@ -18,6 +18,9 @@ public static class Warmup
     private static readonly Action<ILogger, string, string, string?, Exception?> PageUnplanned =
         LoggerMessage.Define<string, string, string?>(LogLevel.Warning, new EventId(3, "WarmupPageUnplanned"), "{At}{Route} is answered by the engine: {Reason}");
 
+    private static readonly Action<ILogger, string, string, Exception?> PageUnplannedToo =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(6, "WarmupPageUnplannedToo"), "{Route} also cannot keep its plan: {Reason}");
+
     private static readonly Action<ILogger, string, string, string?, Exception?> FieldDiverges =
         LoggerMessage.Define<string, string, string?>(LogLevel.Warning, new EventId(4, "WarmupFieldDiverges"), "{Route}: the plan answers posts of {Field} otherwise than the engine, so the engine answers them: {Difference}");
 
@@ -55,6 +58,10 @@ public static class Warmup
         foreach (var outcome in outcomes.Where(static outcome => outcome.Unplanned))
         {
             PageUnplanned(log, outcome.Located, outcome.Route, outcome.Reason, null);
+            foreach (var further in outcome.FurtherFailures)
+            {
+                PageUnplannedToo(log, outcome.Route, further, null);
+            }
         }
 
         Finished(log, outcomes.Count(static outcome => !outcome.Skipped && outcome.Error is null && outcome.Reason is null), outcomes.Count, (long)elapsed.TotalMilliseconds, null);
@@ -247,7 +254,7 @@ public static class Warmup
             var entry = await handler.EntryAsync(page, models, theme, cancellationToken);
             if (!entry.Page.Reusable)
             {
-                return (default, default, new WarmupOutcome(page.Route, [], NotReusable + (string.IsNullOrWhiteSpace(entry.Page.Failure) ? "no reason was recorded" : entry.Page.Failure)) { Unplanned = true, At = entry.Page.FailureAt });
+                return (default, default, new WarmupOutcome(page.Route, [], NotReusable + (string.IsNullOrWhiteSpace(entry.Page.Failure) ? "no reason was recorded" : entry.Page.Failure)) { Unplanned = true, At = entry.Page.FailureAt, Failures = entry.Page.Failures });
             }
 
             entries.Add(new WarmedPage(theme, entry) { Culture = PageCultures.Key });
@@ -292,6 +299,12 @@ public sealed record WarmupOutcome(string Route, ImmutableArray<WarmedPage> Entr
 
     /// <summary>Where in the page's XAML the element that kept its plan is, when it is known.</summary>
     public SourcePosition? At { get; init; }
+
+    /// <summary>Every reason the page's plan could not be kept, the first being <see cref="Reason"/>'s, each with its place in the XAML.</summary>
+    public ImmutableArray<PlanFailure> Failures { get; init; } = [];
+
+    /// <summary>The reasons past the first, each led by its position, for a report that names every miss of the page at once.</summary>
+    public IEnumerable<string> FurtherFailures => Failures.Skip(1).Select(static failure => failure.ToString());
 
     /// <summary>The position, as a diagnostic leads with it (<c>Pages/lab/Page.axaml(12,6): </c>), or nothing.</summary>
     public string Located => At is null ? string.Empty : At + ": ";

@@ -65,7 +65,7 @@ public static class AiorosEndpoints
         framework.MapAiorosPages(aioros.Pages, conventions, notFound);
         framework.MapGet(AiorosHost.FontsPath + "/{name}", FontAsync);
         framework.MapGet(AiorosHost.FontsPath + "/r/{assembly}/{**path}", ResourceFontAsync);
-        framework.MapGet(AiorosHost.ImagesPath + "/{fingerprint}/{assembly}/{**path}", ImageAsync);
+        framework.MapMethods(AiorosHost.ImagesPath + "/{fingerprint}/{assembly}/{**path}", [HttpMethods.Get, HttpMethods.Head], ImageAsync);
     }
 
     /// <summary>
@@ -110,17 +110,23 @@ public static class AiorosEndpoints
     /// <summary>
     /// An image of the app's resources under the fingerprint of its bytes, cached for a year (<c>immutable</c>) with the
     /// fingerprint as its entity tag, as Next.js serves <c>/_next/static/media</c> and Blazor's <c>MapStaticAssets</c> serves
-    /// fingerprinted files; another fingerprint names a content the app no longer has and is not found.
+    /// fingerprinted files; another fingerprint names a content the app no longer has and is not found. Its query names the
+    /// variant an image brush draws (<c>o</c> its opacity, <c>f</c> its flipped tile), served as a PNG under its own tag, as
+    /// Next.js's image optimizer serves the width and quality its query names; any other query is not found.
     /// </summary>
     private static async Task<IResult> ImageAsync(string fingerprint, string assembly, string path, HttpContext http)
     {
-        if (await AvaloniaEngine.ReadImageAsync(fingerprint, assembly, path, http.RequestAborted) is not { } image)
+        var (opacity, flip) = ((string?)http.Request.Query["o"], (string?)http.Request.Query["f"]);
+        var canonical = opacity is null && flip is null ? string.Empty : "?" + string.Join('&', new[] { opacity is null ? null : "o=" + opacity, flip is null ? null : "f=" + flip }.OfType<string>());
+        if (!string.Equals(http.Request.QueryString.Value ?? string.Empty, canonical, StringComparison.Ordinal)
+            || await AvaloniaEngine.ReadImageAsync(fingerprint, assembly, path, opacity, flip, http.RequestAborted) is not { } image)
         {
             return Results.NotFound();
         }
 
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        return Results.Bytes(image.Bytes, image.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"" + fingerprint + "\""));
+        var tag = string.Join('-', new[] { fingerprint, opacity is null ? null : "o" + opacity, flip is null ? null : "f" + flip }.OfType<string>());
+        return Results.Bytes(image.Bytes, image.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"" + tag + "\""));
     }
 
     private static async Task<IResult> FontAsync(string name, HttpContext http)

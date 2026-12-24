@@ -20,13 +20,13 @@ internal static class MediaWriters
             return;
         }
 
-        if (context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty))
+        if (image.Source is not Bitmap)
         {
-            context.Plan.Fail("Image.Source is bound");
-        }
+            if (context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty))
+            {
+                context.Plan.Fail("Image.Source is bound to a value that is not a bitmap");
+            }
 
-        if (image.Source is not Bitmap bitmap)
-        {
             return;
         }
 
@@ -40,10 +40,25 @@ internal static class MediaWriters
             _ => string.Empty,
         });
         style.Append(Fit(image.Stretch));
-        context.Plan.Literal($"<img src=\"{ServedImages.Source(bitmap)}\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"{CssValues.Num(bitmap.Size.Width)}\" height=\"{CssValues.Num(bitmap.Size.Height)}\"");
+        context.Plan.Literal("<img src=\"");
+        context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageSource);
+        context.Plan.Literal($"\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"");
+        context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageWidth);
+        context.Plan.Literal("\" height=\"");
+        context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageHeight);
+        context.Plan.Literal("\"");
         context.Root(image, null, style, attributes: false);
         context.Plan.Literal(">");
     }
+
+    /// <summary>The source an image's bitmap is shown from (<see cref="ServedImages.Source"/>), empty for no bitmap.</summary>
+    public static string Source(object? value) => value is Bitmap bitmap ? ServedImages.Source(bitmap) : string.Empty;
+
+    /// <summary>The width of an image's bitmap in device-independent pixels, the <c>width</c> of its <c>&lt;img&gt;</c>.</summary>
+    public static string Width(object? value) => value is Bitmap bitmap ? CssValues.Num(bitmap.Size.Width) : "0";
+
+    /// <summary>The height of an image's bitmap in device-independent pixels, the <c>height</c> of its <c>&lt;img&gt;</c>.</summary>
+    public static string Height(object? value) => value is Bitmap bitmap ? CssValues.Num(bitmap.Size.Height) : "0";
 
     private static void WriteRemoteImage(HtmlContext context, Image image, ParentKind parent)
     {

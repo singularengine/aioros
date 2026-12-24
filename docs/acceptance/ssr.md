@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-274 criteria. Each has an identifier and exactly one test.
+276 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -147,6 +147,20 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** an app whose assembly holds an image among its Avalonia resources (`Assets/halves.png`) and a text file
 - **When** the image is requested at `/_aioros/images/{fingerprint}/{assembly}/{path}` with the first eight bytes of its SHA-256 in hexadecimal as the fingerprint, then again with that fingerprint in `If-None-Match`, then with another fingerprint, then the text file and an assembly that does not exist under the same form
 - **Then** the first is 200 with the file's bytes, `image/png`, `Cache-Control: public, max-age=31536000, immutable` and the fingerprint as its `ETag`; the second is 304; the others are 404.
+
+### SSR-536: An image's address answers HEAD
+
+*Precedent: ASP.NET Core's static file middleware and `MapStaticAssets` answer `HEAD` with the headers of `GET` and no body (RFC 9110, 9.3.2), as caches and link checkers ask for them.*
+
+- **Given** an app image served at its fingerprinted address (SSR-533)
+- **When** it is requested with `HEAD`, then with `HEAD` at another fingerprint
+- **Then** the first is 200 with `image/png`, the file's length as `Content-Length`, the immutable `Cache-Control` and the fingerprint as its `ETag`, and no body; the second is 404.
+
+### SSR-537: An image's address serves the variant its query names
+
+- **Given** an app image served at its fingerprinted address (SSR-533)
+- **When** it is requested with `?o=0.5`, with `?f=x`, with `?o=0.25&f=xy`, then with a query that is not one variant's canonical form (`?o=0.50`, `?o=1`, `?f=z`, `?f=x&o=0.5`, `?o=0.5&w=10`)
+- **Then** the first three are 200 PNGs with the immutable `Cache-Control` and tags of their own (`"{fingerprint}-o0.5"`, `"{fingerprint}-fx"`, `"{fingerprint}-o0.25-fxy"`): the file's pixels at half their alpha, the file beside its mirror at twice its width, and at a quarter of their alpha mirrored into twice its width and height; the others are 404.
 
 ### SSR-441: Aioros is added to a builder the app created
 

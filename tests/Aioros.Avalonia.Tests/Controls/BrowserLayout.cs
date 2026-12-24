@@ -140,8 +140,9 @@ internal static class BrowserLayout
             }
 
             var parts = path.Split('/', 5);
+            var query = System.Web.HttpUtility.ParseQueryString(new Uri(route.Request.Url).Query);
             var image = parts.Length == 5 && path.StartsWith("/_aioros/images/", StringComparison.Ordinal)
-                ? await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(parts[3], Uri.UnescapeDataString(parts[4].Split('/', 2)[0]), Uri.UnescapeDataString(parts[4].Split('/', 2)[1]), CancellationToken.None)
+                ? await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(parts[3], Uri.UnescapeDataString(parts[4].Split('/', 2)[0]), Uri.UnescapeDataString(parts[4].Split('/', 2)[1]), query["o"], query["f"], CancellationToken.None)
                 : null;
             await (image is { } served ? route.FulfillAsync(new() { BodyBytes = served.Bytes, ContentType = served.ContentType }) : route.FulfillAsync(new() { Status = 404 }));
         });

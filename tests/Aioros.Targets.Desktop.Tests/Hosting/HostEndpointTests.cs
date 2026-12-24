@@ -101,6 +101,67 @@ public sealed class HostEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync($"{AiorosHost.ImagesPath}/{fingerprint}/No.Such.Assembly/Assets/halves.png"));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-536")]
+    public async Task AnImagesAddressAnswersHeadAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = Web();
+        app.MapAioros();
+        await app.StartAsync(token);
+        using var client = app.GetTestClient();
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Assets", "halves.png"), token);
+        var fingerprint = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes).AsSpan(0, 8));
+
+        using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, new Uri($"{AiorosHost.ImagesPath}/{fingerprint}/Aioros.Targets.Desktop.Tests/Assets/halves.png", UriKind.Relative)), token);
+        using var missing = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, new Uri($"{AiorosHost.ImagesPath}/0011223344556677/Aioros.Targets.Desktop.Tests/Assets/halves.png", UriKind.Relative)), token);
+
+        Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+        Assert.Equal("image/png", head.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(bytes.Length, head.Content.Headers.ContentLength);
+        Assert.Equal("public, max-age=31536000, immutable", head.Headers.CacheControl?.ToString());
+        Assert.Equal("\"" + fingerprint + "\"", head.Headers.ETag?.Tag);
+        Assert.Empty(await head.Content.ReadAsByteArrayAsync(token));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-537")]
+    public async Task AnImagesAddressServesTheVariantItsQueryNamesAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = Web();
+        app.MapAioros();
+        await app.StartAsync(token);
+        using var client = app.GetTestClient();
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Assets", "halves.png"), token);
+        var fingerprint = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes).AsSpan(0, 8));
+        var address = $"{AiorosHost.ImagesPath}/{fingerprint}/Aioros.Targets.Desktop.Tests/Assets/halves.png";
+        using var original = SkiaSharp.SKBitmap.Decode(bytes);
+        async Task<(HttpStatusCode Status, string? Tag, string? Cache, SkiaSharp.SKBitmap? Image)> GetAsync(string query)
+        {
+            using var response = await client.GetAsync(new Uri(address + query, UriKind.Relative), token);
+            var image = response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "image/png" ? SkiaSharp.SKBitmap.Decode(await response.Content.ReadAsByteArrayAsync(token)) : null;
+            return (response.StatusCode, response.Headers.ETag?.Tag, response.Headers.CacheControl?.ToString(), image);
+        }
+
+        var faded = await GetAsync("?o=0.5");
+        var flipped = await GetAsync("?f=x");
+        var both = await GetAsync("?o=0.25&f=xy");
+        var rejected = new List<HttpStatusCode>();
+        foreach (var query in new[] { "?o=0.50", "?o=1", "?f=z", "?f=x&o=0.5", "?o=0.5&w=10" })
+        {
+            rejected.Add((await GetAsync(query)).Status);
+        }
+
+        Assert.Equal((HttpStatusCode.OK, $"\"{fingerprint}-o0.5\"", "public, max-age=31536000, immutable"), (faded.Status, faded.Tag, faded.Cache));
+        Assert.Equal((40, 20, (byte)128, (byte)255), (faded.Image!.Width, faded.Image.Height, faded.Image.GetPixel(5, 5).Alpha, original.GetPixel(5, 5).Alpha));
+        Assert.Equal((HttpStatusCode.OK, $"\"{fingerprint}-fx\"", 80, 20), (flipped.Status, flipped.Tag, flipped.Image!.Width, flipped.Image.Height));
+        Assert.Equal((original.GetPixel(5, 5), original.GetPixel(34, 5), original.GetPixel(4, 5)), (flipped.Image.GetPixel(5, 5), flipped.Image.GetPixel(45, 5), flipped.Image.GetPixel(75, 5)));
+        Assert.Equal((HttpStatusCode.OK, $"\"{fingerprint}-o0.25-fxy\"", 80, 40, (byte)64), (both.Status, both.Tag, both.Image!.Width, both.Image.Height, both.Image.GetPixel(79, 39).Alpha));
+        Assert.All(rejected, status => Assert.Equal(HttpStatusCode.NotFound, status));
+    }
+
     private static WebApplication Web()
     {
         var builder = AiorosHost.CreateBuilder(["--environment=Production"], App());

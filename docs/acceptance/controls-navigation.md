@@ -464,7 +464,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ### NAVIGATION-114: A bound transitioning content keeps the plan
 
-- **Given** a `TransitioningContentControl` whose `Content` is bound to a model's member, shown through a `ContentTemplate` (`DataTemplate x:DataType`), and the same control after an engine post that changed its content
+- **Given** a `TransitioningContentControl` whose `Content` is bound to a model's member, shown through a `ContentTemplate` (`DataTemplate x:DataType`), in a page and in a page shown by a layout that has no model, and the same control after an engine post that changed its content
 - **When** the page is compiled for models showing different contents, and the post's answer is written
 - **Then** the page is planned and its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the template of that model's content; the post's answer shows the new content, which Avalonia's control holds in its other presenter.
 

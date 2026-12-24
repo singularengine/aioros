@@ -112,14 +112,14 @@ internal sealed class PlanRecorder
 
     public void Add(IPlanNode node) => _builder.Add(node);
 
-    public void Value(AvaloniaObject target, AvaloniaProperty property, ValueFormat format = ValueFormat.Text)
+    public void Value(AvaloniaObject target, AvaloniaProperty property, ValueFormat format = ValueFormat.Text, string? argument = null)
     {
-        if (Planning && ValueSlots.Write(this, target, property, format))
+        if (Planning && ValueSlots.Write(this, target, property, format, argument))
         {
             return;
         }
 
-        var text = ValueFormats.Apply(format, target.GetValue(property));
+        var text = ValueFormats.Apply(format, target.GetValue(property), argument);
         if (format == ValueFormat.Icon)
         {
             Literal(text);

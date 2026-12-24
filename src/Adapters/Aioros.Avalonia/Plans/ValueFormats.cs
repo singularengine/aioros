@@ -6,7 +6,8 @@ internal static class ValueFormats
 {
     public static ValueFormatter? For(ValueFormat format) => Of(format).Formatter;
 
-    public static Format Of(ValueFormat format) => format switch
+    /// <summary>The format of a value; the argument says what the format needs besides it (an image's variant).</summary>
+    public static Format Of(ValueFormat format, string? argument = null) => format switch
     {
         ValueFormat.CssNumber => Slots.FormatOf("css-number"),
         ValueFormat.Points => Slots.FormatOf("points"),
@@ -21,9 +22,12 @@ internal static class ValueFormats
         ValueFormat.HexColor => Slots.FormatOf("hex-color"),
         ValueFormat.Href => Slots.FormatOf("href"),
         ValueFormat.Track => Slots.FormatOf("track"),
-        ValueFormat.Image => Slots.FormatOf("image"),
+        ValueFormat.Image => Slots.FormatOf("image", argument),
+        ValueFormat.ImageSource => Slots.FormatOf("image-source"),
+        ValueFormat.ImageWidth => Slots.FormatOf("image-width"),
+        ValueFormat.ImageHeight => Slots.FormatOf("image-height"),
         _ => Format.Text,
     };
 
-    public static string Apply(ValueFormat format, object? value) => Of(format).Apply(value);
+    public static string Apply(ValueFormat format, object? value, string? argument = null) => Of(format, argument).Apply(value);
 }

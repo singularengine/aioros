@@ -86,16 +86,23 @@ public static class AvaloniaResourceFiles
     /// address; null for any other file, an assembly that is neither loaded nor among the app's own files, or a fingerprint
     /// that is not the file's (<see cref="Fingerprint"/>), so an address names one content for good.
     /// </summary>
-    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, CancellationToken cancellationToken)
+    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, CancellationToken cancellationToken) =>
+        await ReadImageAsync(fingerprint, assembly, path, null, null, cancellationToken);
+
+    /// <summary>
+    /// The variant of an image file its address query names (<see cref="ImageVariant"/>: <c>o</c> its opacity, <c>f</c> its
+    /// flip), as a PNG, or the file itself without one; nothing for a query that is not one variant's canonical form.
+    /// </summary>
+    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, string? opacity, string? flip, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (ServedImages.ContentType(path) is not { } type || Find(assembly) is not { } owner || await ReadAsync(owner, path, cancellationToken) is not { } bytes
+        if (ServedImages.ContentType(path) is not { } type || ImageVariant.Parse(opacity, flip) is not { } variant || Find(assembly) is not { } owner || await ReadAsync(owner, path, cancellationToken) is not { } bytes
             || !string.Equals(Fingerprint(bytes), fingerprint, StringComparison.Ordinal))
         {
             return null;
         }
 
-        return (bytes, type);
+        return variant.IsNone ? (bytes, type) : (variant.Apply(bytes), "image/png");
     }
 
     /// <summary>The fingerprint of a file's bytes in its address: the first eight bytes of their SHA-256, in hexadecimal.</summary>

@@ -133,7 +133,7 @@ public static partial class AiorosHost
         services.AddSingleton(mode);
         services.AddSingleton<IEventBus, EventBus>();
         services.TryAddSingleton(TimeProvider.System);
-        Register(app);
+        GeneratedCode.Register(app);
         if (RoleServices.Add(builder, app, mode))
         {
             return builder;
@@ -241,19 +241,6 @@ public static partial class AiorosHost
     /// <summary>The failure of a builder or an app that Aioros was never added to.</summary>
     internal static InvalidOperationException Missing<T>() =>
         new($"The builder has no {typeof(T).Name}; create it with AiorosApplication.CreateBuilder or add Aioros to it with builder.AddAioros(args).");
-
-    /// <summary>Hands the app's generated code to the runtime: member accessors, types, command shapes, converters, template selectors, slot writers and icons.</summary>
-    private static void Register(AiorosApp app)
-    {
-        MemberAccessors.Register(app.Accessors);
-        MemberAccessors.Defer(app.DeferredAccessors);
-        PlanTypes.Register(app.Types);
-        PlanCommands.Register(app.Commands);
-        PlanConverters.Register(app.Converters);
-        PlanSelectors.Register(app.Selectors);
-        Aioros.Runtime.Rendering.SlotWriters.Register(app.SlotWriters);
-        Aioros.Runtime.Slots.IconSet.Register(app.Icons);
-    }
 
     private static void AddEngine(IServiceCollection services, AiorosApp app, bool watch, bool development, AiorosMode mode, ConfigurationManager configuration)
     {

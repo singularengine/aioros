@@ -448,6 +448,10 @@ public sealed partial class MainViewModel : ObservableObject
     // ------------------------------------------------------------ filtering
 
     [ObservableProperty] private string _filterText = string.Empty;
+
+    /// <summary>Empties the filter; bound to Escape inside the filter box.</summary>
+    [RelayCommand]
+    private void ClearFilter() => FilterText = string.Empty;
     [ObservableProperty] private string _filterSummary = string.Empty;
     [ObservableProperty] private bool _isFiltered;
 
@@ -1029,7 +1033,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ------------------------------------------------------------------- about
 
-    [ObservableProperty] private bool _isAboutOpen;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CloseAboutCommand))]
+    private bool _isAboutOpen;
 
     /// <summary>Set once the details have been copied, so the button can say so.</summary>
     [ObservableProperty] private bool _aboutDetailsCopied;
@@ -1124,7 +1130,8 @@ public sealed partial class MainViewModel : ObservableObject
         IsAboutOpen = true;
     }
 
-    [RelayCommand]
+    /// <summary>Closes the About dialog; also bound to Escape, so it is only enabled while the dialog is open and the key reaches the views otherwise.</summary>
+    [RelayCommand(CanExecute = nameof(IsAboutOpen))]
     private void CloseAbout() => IsAboutOpen = false;
 
     [RelayCommand]

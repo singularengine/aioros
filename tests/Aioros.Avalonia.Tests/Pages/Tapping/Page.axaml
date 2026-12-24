@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.TappingPage">
+  <UserControl.Styles>
+    <Style Selector="Border.on"><Setter Property="Background" Value="Red" /></Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <Border Name="Pad" Width="100" Height="40" Background="Gray" Tapped="OnTapped" />
+    <TextBlock Text="{Binding Pressed, StringFormat='Pressed {0}'}" />
+    <Button Content="Press" Command="{Binding PressCommand}" />
+  </StackPanel>
+</UserControl>

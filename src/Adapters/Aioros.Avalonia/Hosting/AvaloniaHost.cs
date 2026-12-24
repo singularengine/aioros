@@ -168,6 +168,12 @@ public sealed class AvaloniaHost : IAsyncDisposable
             return;
         }
 
+        if (web)
+        {
+            Events.WebDrags.Register();
+            Events.WebViewports.Register();
+        }
+
         Dispatcher.UIThread.UnhandledException += _faults.Contain;
         SystemFaces.Load(Application.Current!);
         Volatile.Write(ref _started, 1);

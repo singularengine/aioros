@@ -11,6 +11,7 @@ The list is not chosen by hand. `tests/Aioros.ArchitectureTests/Parity/ParityInv
 - [Known differences](#known-differences)
 - [Summary](#summary)
 - [The inventory](#controls-control)
+- [Events](#events-event)
 
 ## Statuses
 
@@ -61,7 +62,8 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Transitions and animations | 63 | 0 | 0 | 54 | 9 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 16 | 0 | 6 | 2 | 5 |
-| **Total** | **509** | **71** | **8** | **296** | **72** | **62** |
+| Events | 38 | 0 | 0 | 12 | 25 | 1 |
+| **Total** | **547** | **71** | **8** | **308** | **97** | **63** |
 
 ## Controls (`control`)
 
@@ -652,3 +654,48 @@ Brushes, effects and transforms.
 | `Avalonia.Rendering.Composition.CompositionLinearGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
 | `Avalonia.Rendering.Composition.CompositionRadialGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
 | `Avalonia.Rendering.Composition.CompositionSolidColorBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
+
+## Events (`event`)
+
+Input events a page's own code handles (code-behind, a control of the app's): the discrete ones are sent and raised on the server's page (decision "Events a page's code handles"); the build warns about a handler of any other (`AIOROS066`) and about one on a control it cannot name (`AIOROS067`).
+
+| Construct | Status | Reason | Criteria and evidence |
+| --- | --- | --- | --- |
+| `DragDrop.DragEnter` | unmeasured | Raised on the element under the pointer in a drop target, bubbling, with the drag's data, the position and the allowed effects: when the pointer moves onto the target (one post per change of target) and before a drop | HANDLERS-06, HANDLERS-17, HANDLERS-19 |
+| `DragDrop.DragLeave` | unmeasured | Raised on the element the pointer was over when it moves onto another target or off every target, one post per change of target | HANDLERS-17, HANDLERS-19 |
+| `DragDrop.DragOver` | unmeasured | Raised with DragEnter when the pointer moves onto a target and before the drop, with the drag's data, the position and the allowed effects; not per pixel | HANDLERS-06, HANDLERS-17 |
+| `DragDrop.Drop` | unmeasured | HTML drag and drop, or the pointer on a touch screen, posts once; Avalonia's in-process drag releases on the target, raising Drop and completing DoDragDropAsync with its effect | HANDLERS-06, HANDLERS-07, HANDLERS-12 |
+| `InputElement.ContextCanceled` | not supported | Not sent to the server |  |
+| `InputElement.ContextRequested` | unmeasured | The browser's contextmenu, its default prevented, raises it on the element under the pointer, bubbling, with the position on the control | HANDLERS-04 |
+| `InputElement.DoubleTapped` | unmeasured | The browser's dblclick raises it with the position, the modifiers and the pointer's type | HANDLERS-04 |
+| `InputElement.GettingFocus` | not supported | Focus stays in the browser, which does not send it |  |
+| `InputElement.GotFocus` | not supported | Focus stays in the browser, which does not send it |  |
+| `InputElement.Holding` | not supported | Not sent to the server |  |
+| `InputElement.KeyDown` | not supported | Key bindings run on the web (a KeyBinding's command); a handler of KeyDown does not, KeyUp is sent instead |  |
+| `InputElement.KeyUp` | unmeasured | The browser's keyup raises it on the focused control, bubbling, with Avalonia's key, physical key, symbol and modifiers | HANDLERS-05, HANDLERS-15 |
+| `InputElement.LosingFocus` | not supported | Focus stays in the browser, which does not send it |  |
+| `InputElement.LostFocus` | not supported | Focus stays in the browser, which does not send it |  |
+| `InputElement.Pinch` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.PinchEnded` | not supported | Not sent to the server |  |
+| `InputElement.PointerCaptureLost` | not supported | Not sent to the server |  |
+| `InputElement.PointerEntered` | unmeasured | The browser's pointerenter raises it with the position, the modifiers and the pointer's type | HANDLERS-03 |
+| `InputElement.PointerExited` | unmeasured | The browser's pointerleave raises it with the position, the modifiers and the pointer's type | HANDLERS-03 |
+| `InputElement.PointerMoved` | not supported | Continuous: one server round trip per pointer move; styles (:pointerover, transitions) and a:Web motion run in the browser |  |
+| `InputElement.PointerPressed` | unmeasured | Sent only when its handler starts a drag (DoDragDropAsync), replayed with a left-button press when the drag is dropped | HANDLERS-06, HANDLERS-07 |
+| `InputElement.PointerReleased` | not supported | Not sent to the server |  |
+| `InputElement.PointerTouchPadGestureMagnify` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.PointerTouchPadGestureRotate` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.PointerTouchPadGestureSwipe` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.PointerWheelChanged` | not supported | Continuous: one server round trip per wheel step |  |
+| `InputElement.PullGesture` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.PullGestureEnded` | not supported | Not sent to the server |  |
+| `InputElement.RightTapped` | not supported | Not sent; the context request a right click raises is |  |
+| `InputElement.ScrollGesture` | not supported | Continuous: one server round trip per step |  |
+| `InputElement.ScrollGestureEnded` | not supported | Not sent to the server |  |
+| `InputElement.ScrollGestureInertiaStarting` | not supported | Not sent to the server |  |
+| `InputElement.SwipeGesture` | not supported | Not sent to the server |  |
+| `InputElement.SwipeGestureEnded` | not supported | Not sent to the server |  |
+| `InputElement.Tapped` | unmeasured | The browser's click raises it on the element under the pointer (its `Source`), bubbling to the parents' handlers, with the position, the modifiers and the pointer's type; only on controls the app's code handles it on, a text box included | HANDLERS-04, HANDLERS-14, HANDLERS-16 |
+| `InputElement.TextInput` | not supported | Text fields bind their posted value; typing stays in the browser |  |
+| `InputElement.TextInputMethodClientRequested` | n/a | The platform's input method; the browser's own input method runs |  |
+| `Layoutable.EffectiveViewportChanged` | unmeasured | An IntersectionObserver posts the viewport in the control's coordinates when the control first shows and at each tenth of its visibility, one post at a time, until the handler stops listening; the server's layout never raises it | HANDLERS-02, HANDLERS-09, HANDLERS-11, HANDLERS-18 |

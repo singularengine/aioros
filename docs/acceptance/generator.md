@@ -931,3 +931,25 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** `TextBlock.shine`, `Button.glow` and `:is(Control).aurora` are `warning AIOROS068` at their first gradient key frame setter's `Property` attribute, naming the style, the property, the type its selector matches and the style that sets the property (`TextBlock.title`, `Button.flat`), saying that Avalonia's brush animator starts from the control's value cast to a gradient brush and throws `InvalidCastException` when it is a solid brush, so the desktop window never opens, and to set the gradient on the element itself, not in a style; the rest report nothing.
 
 *Precedent: measured on Avalonia 12.1.2 with the headless platform (a lab app's text shimmer): key frames animating `Foreground` between two `LinearGradientBrush`es throw `InvalidCastException` in `GradientBrushAnimator` when a style sets the text's `Foreground`, gradient or solid, or no style does (the inherited theme foreground is solid), and play when the element sets the gradient itself; for `Background`, a style's gradient plays and a style's solid color throws. Avalonia's `BaseBrushAnimator` turns gradient key frames into a `GradientBrushAnimator`, an `Animator<IGradientBrush>` whose neutral value is the property's value cast to `IGradientBrush`. A `Foreground` no style sets is left unreported: the element may set the gradient itself, which the build cannot see from the style.*
+
+## Events on the web
+
+### GENERATOR-442: A handler of an input event the web does not send is reported
+
+- **Given** an app page whose XAML names handlers of `PointerMoved`, `PointerPressed` (twice: one whose method starts `DragDrop.DoDragDropAsync`, one that does not), `DragDrop.Drop`, `Tapped` and `Click`, whose code-behind subscribes `PointerWheelChanged`, `KeyDown`, `EffectiveViewportChanged` and `PointerEntered` with `+=`, `AddHandler(DragDrop.DragOverEvent, …)` and `AddHandler(InputElement.GotFocusEvent, …)`, and a desktop window whose code-behind subscribes `PointerMoved`
+- **When** the page registry is generated
+- **Then** `PointerMoved`, the press that starts no drag, `PointerWheelChanged`, `KeyDown` and `GotFocus` are each one `warning AIOROS066` at the attribute or the subscription, naming the event and saying that its handler does not run on the web and Aioros does not translate it: the continuous ones because they would cost one round trip per pointer move or wheel step, with styles and `a:Web` motion as the alternative; the press because only a press starting a drag is sent; `KeyDown` pointing to a `KeyBinding` or `KeyUp`; each message lists the events Aioros sends; the drop, the tap, the click, the dragging press, the viewport, the entering pointer, the drag over and the window report nothing.
+
+### GENERATOR-444: The controls the app's code handles events of are named at build time
+
+- **Given** an app page whose XAML names a `Tapped` handler on a border named `Hover` and a `PointerPressed` handler starting `DragDrop.DoDragDropAsync` on another border; whose code-behind subscribes `Hover.PointerEntered`, `AddHandler(DragDrop.DropEvent, …)` on the page itself, and `EffectiveViewportChanged` on each border a `foreach` over `this.GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("reveal"))` picks; and a control of the app's, `Card : Border`, that subscribes its own `PointerExited`
+- **When** the page registry is generated
+- **Then** `Aioros.Generated.AiorosHandlers.All` holds one `HandlerSite` per control and event, and nothing else: `'t'` and `'e'` at the `Hover` border's file, line and column, `'g'` at the dragging border's, `'r'` for the page itself, `'v'` for the page's descendants of type `Border` with the class `reveal`, `'x'` for `Card` itself (the place being the line and column of the element's name, as Avalonia's XAML compiler records it in `XamlSourceInfo`); the app's `AiorosApp` carries them in `HandlerSites`, and the build has no warning.
+
+### GENERATOR-446: A handler on a control the build cannot name is reported
+
+- **Given** an app page whose code-behind subscribes `Tapped` on a border it creates (`var made = new Border(); made.Tapped += …`), `KeyUp` on a control a method returns, and `EffectiveViewportChanged` on each item of a `foreach` over a list it holds
+- **When** the page registry is generated
+- **Then** each is one `warning AIOROS067` at the subscription, naming the event and the expression it is subscribed on and saying that its handler does not run on the web, with the ways to subscribe it that the build can follow; none of them is a `HandlerSite`.
+
+*Precedent: Blazor Server and Phoenix LiveView run a page's handlers on the server for the events the browser sends, and LiveView warns against binding high-frequency events (`phx-throttle`, `phx-debounce`); htmx's `revealed` and `intersect` triggers send an element entering the viewport.*

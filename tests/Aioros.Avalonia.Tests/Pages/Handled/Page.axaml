@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.HandledPage">
+  <UserControl.Styles>
+    <Style Selector="Border.reveal"><Setter Property="Opacity" Value="0.25" /></Style>
+    <Style Selector="Border.reveal.shown"><Setter Property="Opacity" Value="1" /></Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <Border Name="Hover" Width="200" Height="100" Background="Gray"
+            PointerEntered="OnEntered" PointerExited="OnExited" Tapped="OnTapped" DoubleTapped="OnDoubleTapped" KeyUp="OnKeyUp" />
+    <Border Height="1000" />
+    <Border Name="Section" Classes="reveal" AutomationProperties.Name="section" Height="300" Background="Blue" />
+    <Border Name="Menu" Width="100" Height="40" Background="Green">
+      <Border.ContextMenu>
+        <ContextMenu><MenuItem Header="Copy" /></ContextMenu>
+      </Border.ContextMenu>
+    </Border>
+    <TextBox Name="Entry" Width="100" Text="Typed" />
+    <Border Name="Plain" Width="100" Height="40" Background="Red" />
+    <ItemsControl ItemsSource="{Binding Tracks}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="m:Track">
+          <Border Classes="row" DragDrop.AllowDrop="True" Height="40">
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="grip" Width="20" Height="20" Background="Black" PointerPressed="OnGrip" />
+              <TextBlock Text="{Binding Name}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Content="Press" Command="{Binding PressCommand}" />
+  </StackPanel>
+</UserControl>

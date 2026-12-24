@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aioros.Avalonia.Tests.Pages.RevealPage">
+  <UserControl.Styles>
+    <Style Selector="Border.reveal"><Setter Property="Opacity" Value="0" /></Style>
+    <Style Selector="Border.reveal.shown"><Setter Property="Opacity" Value="1" /></Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <Border Height="900" Background="Gray" />
+    <Border Classes="reveal" AutomationProperties.Name="s1" Height="600" Background="Red" />
+    <Border Height="400" />
+    <Border Classes="reveal" AutomationProperties.Name="s2" Height="600" Background="Green" />
+    <Border Height="400" />
+    <Border Classes="reveal" AutomationProperties.Name="s3" Height="600" Background="Blue" />
+    <Border Height="900" />
+  </StackPanel>
+</UserControl>

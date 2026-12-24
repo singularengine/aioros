@@ -11,10 +11,16 @@ public partial class ResultsView : UserControl
     public ResultsView()
     {
         InitializeComponent();
-        AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel);
 
-        // Tunnel, because ListBoxItem handles the bubbling event and would swallow this.
-        AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
+        // Ctrl+F only moves the keyboard focus, which is the view's business: on the desktop it
+        // jumps to the filter box; in a browser the key stays the browser's own find, so this
+        // handler is desktop-only on purpose and Aioros's warning about it is acknowledged here.
+#pragma warning disable AIOROS066
+        AddHandler(KeyDownEvent, OnFindKeyDown, RoutingStrategies.Tunnel);
+#pragma warning restore AIOROS066
+
+        // Tunnel, so the row is selected before the list's context menu opens on the bubble.
+        TreeList.AddHandler(ContextRequestedEvent, OnTreeContextRequested, RoutingStrategies.Tunnel);
 
         // Saving the chart needs the bitmap the control actually rendered, so the view hands
         // the view model a way to reach it rather than re-rendering a second time.
@@ -52,16 +58,16 @@ public partial class ResultsView : UserControl
     }
 
     /// <summary>
-    /// Selects the row under a right-click before the context menu opens.
+    /// Selects the row the context menu was asked for on, before the menu opens.
     /// </summary>
     /// <remarks>
     /// A list does not select on the secondary button by default, so without this the menu
     /// would act on whatever happened to be selected already — which is how a right-click
-    /// on one folder ends up deleting a different one.
+    /// on one folder ends up deleting a different one. The context request comes from the
+    /// element under the pointer (or the focused row, from the keyboard's menu key).
     /// </remarks>
-    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
         if (Tree is not { } tree) return;
 
         // Walk up from whatever was hit to the row that owns it.
@@ -83,57 +89,16 @@ public partial class ResultsView : UserControl
 
     // ------------------------------------------------------------ shortcuts
 
-    /// <summary>
-    /// Application shortcuts. Handled on the tunnel so they fire wherever focus sits, except
-    /// inside a text box, where ordinary typing must win.
-    /// </summary>
-    private void OnShortcutKeyDown(object? sender, KeyEventArgs e)
+    // The application shortcuts are the KeyBindings in ResultsView.axaml, which run on the
+    // desktop and on the web alike. The text box handles Back, Delete and Ctrl+C itself while
+    // the user types, so those reach the bindings only outside it.
+
+    /// <summary>Ctrl+F moves the focus to the filter box.</summary>
+    private void OnFindKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Model is not { } model) return;
+        if (e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
 
-        var typing = e.Source is TextBox;
-
-        switch (e.Key)
-        {
-            case Key.F when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                this.FindControl<TextBox>("FilterBox")?.Focus();
-                e.Handled = true;
-                break;
-
-            // Ctrl+C inside the filter box must still copy the text being edited.
-            case Key.C when e.KeyModifiers.HasFlag(KeyModifiers.Control) && !typing:
-                model.CopyPathCommand.Execute(null);
-                e.Handled = true;
-                break;
-
-            // Enter drills into the selection from anywhere, matching the menu's hint.
-            case Key.Enter when !typing:
-                model.ZoomIntoCommand.Execute(model.SelectedNode);
-                e.Handled = true;
-                break;
-
-            case Key.Escape when typing:
-                model.FilterText = string.Empty;
-                e.Handled = true;
-                break;
-
-            case Key.F5 when !typing:
-                model.RefreshSelectedCommand.Execute(null);
-                e.Handled = true;
-                break;
-
-            case Key.Back when !typing:
-                model.ZoomOutCommand.Execute(null);
-                e.Handled = true;
-                break;
-
-            case Key.Delete when !typing:
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                    model.RequestDeletePermanentlyCommand.Execute(null);
-                else
-                    model.RequestDeleteToTrashCommand.Execute(null);
-                e.Handled = true;
-                break;
-        }
+        this.FindControl<TextBox>("FilterBox")?.Focus();
+        e.Handled = true;
     }
 }

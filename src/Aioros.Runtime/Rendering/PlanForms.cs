@@ -291,7 +291,7 @@ public static class PlanForms
         [.. Fields(plan, models).Fields.Where(static field => !field.Button && field.Field is { Path: { } path } && Slots.LocalPaths.TryRead(path, out var local) && !local.Guaranteed).Select(FieldName).Distinct(StringComparer.Ordinal)];
 
     /// <summary>Whether a posted name is a library's travelling state (<c>_s{n}</c>), which the server seals; an overlay's open state (<c>_m{n}</c>) is not.</summary>
-    public static bool IsSealedState(string name) => IsState(name) && name[1] == 's';
+    public static bool IsSealedState(string name) => (IsState(name) && name[1] == 's') || name == HandlerForms.EffectsField;
 
     /// <summary>
     /// The field the framework's script posts when an open prompt is dismissed in the browser (<c>escape</c> for the
@@ -420,7 +420,7 @@ public static class PlanForms
             return Parse(posted) is { } button ? button.Target : null;
         }
 
-        if (form.TryGetValue(ChangeField, out var changed) && changed.Length > 0)
+        if ((form.TryGetValue(ChangeField, out var changed) && changed.Length > 0) || (form.TryGetValue(HandlerForms.EventField, out changed) && changed.Length > 0))
         {
             return Parse(changed + "|") is { } field ? field.Target : null;
         }

@@ -55,6 +55,9 @@ public static class PlanMisses
     /// <summary>A post carrying a file.</summary>
     public const string FilePost = "file-post";
 
+    /// <summary>A post raising an event a page's code-behind handles, or carrying what such a handler changed, which only the engine runs and writes.</summary>
+    public const string CodeBehind = "code-behind";
+
     /// <summary>A post from an open prompt, whose steps only the engine replays.</summary>
     public const string Prompt = "prompt";
 

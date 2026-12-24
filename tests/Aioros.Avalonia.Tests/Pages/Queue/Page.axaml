@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.QueuePage">
+  <ItemsControl ItemsSource="{Binding Tracks}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="m:Track">
+        <Border Classes="row" DragDrop.AllowDrop="True" Height="48" AutomationProperties.Name="{Binding Id}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Classes="grip" Width="24" Height="24" Background="Black" PointerPressed="OnGrip" />
+            <TextBlock Classes="name" Text="{Binding Name}" />
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

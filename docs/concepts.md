@@ -9,6 +9,7 @@ The handful of ideas you need to build an app with Aioros. It assumes you know s
 - [View models](#view-models)
 - [Loaders](#loaders)
 - [Commands and fields](#commands-and-fields)
+- [Events on the web](#events-on-the-web)
 - [Lists](#lists)
 - [Navigation](#navigation)
 - [Styles and themes](#styles-and-themes)
@@ -111,6 +112,15 @@ A few things follow from this model:
 - **Two-way fields travel with the next post.** A `TextBox` bound two way sends its value when a button is pressed. A selection bound two way, such as a `ComboBox`, a `ListBox` or a `TabControl`, posts as soon as it changes, and so does a toggle whose `IsChecked` is bound two way (a `CheckBox`, `ToggleSwitch`, `RadioButton`, `ToggleButton` or `ToggleSplitButton`), so whatever the model computes from it shows at once, as on the desktop. To post a text box as the user types, set `Delay` on its binding, or `a:Web.Delay` to do that only on the web.
 - **Validation is `INotifyDataErrorInfo`.** A command that leaves errors on the model is treated as failed: the loaders do not run again, and the fields show their messages.
 - **A command navigates through `INavigator`.** See [Navigation](#navigation).
+
+## Events on the web
+
+A page's code-behind runs on the server too. When a page or a control of the app's handles an input event in its `.axaml.cs`, or names a handler in a XAML event attribute, the browser sends that event to the server, which raises it on the page it renders, so the same handler runs as on the desktop, and the page is answered in place as after a command:
+
+- **Sent:** `Tapped`, `DoubleTapped`, `ContextRequested` (a right click), `KeyUp`, `PointerEntered` and `PointerExited`, each with Avalonia's arguments (`GetPosition`, `KeyModifiers`, `Pointer.Type`, `Key`). A tap, a context request and a key are raised on the element under the pointer (or the focused one, for a key), which is their `e.Source`, and bubble up to the parents' handlers, as on the desktop. `EffectiveViewportChanged` is raised with what the browser shows, when the element first shows and as it scrolls into or out of view, a tenth of it at a time; the server's own layout never raises it. Drag and drop: `DragDrop.DoDragDropAsync` started from a `PointerPressed` handler and dropped on an element with `DragDrop.AllowDrop` posts once, on the drop, with the data the handler gave the drag; `DragEnter`, `DragOver` and `DragLeave` handlers run as the pointer moves onto another target and off it, one post per change of target.
+- **Not sent:** continuous events, such as `PointerMoved` and `PointerWheelChanged`, which would cost one round trip per move: show such effects with styles (`:pointerover`, transitions) or `a:Web` motion, which run in the browser. `KeyDown` is not sent either: bind keys with `KeyBinding`s, which the web runs, or handle `KeyUp`. Neither are focus changes, `PointerReleased` and a `PointerPressed` that starts no drag: handle `Tapped`, or give a button a `Command`.
+
+The build finds the controls a handler is subscribed on: an element of the page's XAML (an event attribute, or a C# subscription on its `x:Name`), the page or control itself (`this`, `AddHandler`), or the elements a `foreach` over `this.GetLogicalDescendants()` picks with `OfType<T>()` and `Classes.Contains("name")`. A handler subscribed on a control it cannot name, such as one the code creates, does not run on the web, and warning `AIOROS067` says so at the subscription. Warning `AIOROS066` points at every handler of an event the web does not send, with the reason; a handler that is desktop-only on purpose (a shortcut that moves the focus, which the browser keeps for its own find) acknowledges it with `#pragma warning disable AIOROS066` around the subscription. What a handler changes on its controls, such as a class it adds or a `Canvas.Left` it sets, is kept across the next posts, sealed in the page, so a section revealed once stays revealed. A page whose code handles none of these events loads nothing more.
 
 ## Lists
 

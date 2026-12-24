@@ -10,6 +10,12 @@
         x:DataType="vm:MainViewModel"
         Background="{DynamicResource SurfaceBase}">
 
+  <!-- Escape closes the About dialog. Its command is only enabled while the dialog is open,
+       so otherwise the key falls through to the views underneath. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseAboutCommand}" />
+  </UserControl.KeyBindings>
+
   <Grid RowDefinitions="Auto,*">
 
     <!-- ===================================================== Title bar -->
@@ -119,7 +125,7 @@
 
         <!-- Clicking the scrim dismisses, the way every other overlay in the app behaves. -->
         <Border Background="{DynamicResource ScrimBrush}"
-                PointerPressed="OnAboutScrimPressed" />
+                Tapped="OnAboutScrimTapped" />
 
         <Border Classes="card fade-in" Width="470"
                 HorizontalAlignment="Center" VerticalAlignment="Center"

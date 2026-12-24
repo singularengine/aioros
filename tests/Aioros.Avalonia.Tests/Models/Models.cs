@@ -379,6 +379,8 @@ public static class Shouting
 
 public sealed record PlacedPiece(int Id, double X, double Y);
 
+public sealed record PlacedPlayer(double X, double Y, double Far);
+
 public sealed class PlacedBoard(params PlacedPiece[] pieces)
 {
     public ImmutableArray<PlacedPiece> Pieces { get; } = [.. pieces];

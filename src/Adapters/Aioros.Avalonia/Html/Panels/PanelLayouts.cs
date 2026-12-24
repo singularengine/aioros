@@ -44,7 +44,7 @@ internal static class PanelLayouts
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
                 return (CssValues.Join(CssValues.Join("c", ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
             case Canvas:
-                style.Append("position:relative;");
+                style.Append("position:relative;isolation:isolate;");
                 return (string.Empty, ParentKind.Canvas);
             case Panel docked when DockAreas.Docks(docked):
                 DockAreas.Layout(docked, style);

@@ -525,6 +525,77 @@ public sealed class MediaControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MEDIA-28")]
+    public async Task ACanvasOfControlsPlacesEachChildInABoxAsync()
+    {
+        const string Body = """
+            <Canvas Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top" Background="White">
+              <Rectangle Width="40" Height="40" Fill="Red" Canvas.Left="10" Canvas.Top="10" />
+              <Border Width="30" Height="30" Background="Blue" Canvas.Right="20" Canvas.Bottom="20" />
+              <Canvas Canvas.Left="100" Canvas.Top="60">
+                <Path Data="M0,0 L60,0 L60,40 Z" Fill="Lime" />
+              </Canvas>
+              <TextBlock Canvas.Left="200" Canvas.Top="10" Text="Label" />
+              <Border Width="20" Height="20" Background="Black" Canvas.Left="60" Canvas.Top="100" ZIndex="-1" />
+            </Canvas>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var html = EngineFixture.Body(page);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 400, 300));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new Aioros.Runtime.Rendering.CaptureOptions("light", 400, 300))).Png);
+        static string Color(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) switch
+        {
+            { Red: > 200, Green: < 60, Blue: < 60 } => "red",
+            { Red: < 60, Green: < 60, Blue: > 200 } => "blue",
+            { Red: < 60, Green: > 200, Blue: < 60 } => "lime",
+            { Red: < 60, Green: < 60, Blue: < 60 } => "black",
+            { Red: > 200, Green: > 200, Blue: > 200 } => "white",
+            var pixel => pixel.ToString(),
+        };
+        static string[] Colors(SkiaSharp.SKBitmap bitmap) => [Color(bitmap, 30, 30), Color(bitmap, 265, 165), Color(bitmap, 150, 70), Color(bitmap, 70, 110), Color(bitmap, 120, 150)];
+        Assert.Contains("position:relative;isolation:isolate;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("position:absolute;right:20px;bottom:20px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("position:absolute;left:100px;top:60px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("position:absolute;left:60px;top:100px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("z-index:-1;", page.Css, StringComparison.Ordinal);
+        Assert.Matches("<svg width=\"60\" height=\"40\" class=\"k[0-9a-f]+\"><path ", html);
+        Assert.Contains(">Label<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("foreignObject", html, StringComparison.Ordinal);
+        Assert.Equal(["red", "blue", "lime", "black", "white"], Colors(desktop));
+        Assert.Equal(Colors(desktop), Colors(web));
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-29")]
+    public async Task BoundCanvasPlacesFollowTheModelAsync()
+    {
+        const string Body = """
+            <Canvas Width="300" Height="120" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Canvas Canvas.Left="{Binding Far}" Canvas.Top="60"><Path Data="M0,0 L40,0 L40,40 Z" Fill="Lime" /></Canvas>
+              <Border Width="40" Height="40" Background="Red" Canvas.Left="{Binding X}" Canvas.Top="{Binding Y}">
+                <Border.Transitions><Transitions><DoubleTransition Property="Canvas.Left" Duration="0:0:0.034" /></Transitions></Border.Transitions>
+              </Border>
+            </Canvas>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new PlacedPlayer(10, 20, -40), new PlacedPlayer(150, 70, -90));
+        var html = EngineFixture.Body(page, new PlacedPlayer(150, 70, -90));
+        var player = Regex.Match(html, "<div class=\"c (k[0-9a-f]+)\" style=\"left:150px;top:70px\">");
+        var glides = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, new PlacedPlayer(10, 20, -40)), 400, 300, """
+            () => {
+              const box = document.querySelector('div[style="left:10px;top:20px"]');
+              box.getBoundingClientRect();
+              box.style.left = '150px';
+              return box.getAnimations().map(animation => animation.transitionProperty).join(',');
+            }
+            """);
+
+        Assert.Matches("<div class=\"k[0-9a-f]+\" style=\"left:-90px\"><svg ", html);
+        Assert.True(player.Success, html);
+        Assert.Matches($$"""\.{{player.Groups[1].Value}}\{[^}]*transition:left 34ms linear 0ms;[^}]*position:absolute;[^}]*\}""", page.Css);
+        Assert.Equal("left", glides);
+    }
+
+    [Fact]
     [Trait("AC", "MEDIA-16")]
     public async Task CanvasesPlaceAnyChildInTheirOrderWithTheirLookAsync()
     {
@@ -536,7 +607,6 @@ public sealed class MediaControlsTests(EngineFixture fixture)
               <Rectangle Width="10" Height="10" Fill="Red" ZIndex="2" />
               <Rectangle Width="10" Height="10" Fill="Lime" Opacity="0.5" />
               <Rectangle Canvas.Left="20" Width="10" Height="20" Fill="Blue" RenderTransform="rotate(90deg)" />
-              <TextBlock Canvas.Left="40" Canvas.Top="8" Text="Label" />
             </Canvas>
             """);
         var html = EngineFixture.Body(page, [null]);
@@ -544,7 +614,6 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         Assert.True(html.IndexOf("#00ff00", StringComparison.Ordinal) < html.IndexOf("""fill="#ff0000""", StringComparison.Ordinal), html);
         Assert.Contains("""<rect opacity="0.5" width="10" height="10" fill="#00ff00"/>""", html, StringComparison.Ordinal);
         Assert.Contains("""<rect transform="matrix(0 1 -1 0 35 5)" width="10" height="20" fill="#0000ff"/>""", html, StringComparison.Ordinal);
-        Assert.Matches("""<foreignObject x="40" y="8" width="[0-9.]+" height="[0-9.]+" overflow="visible"><[^>]+>Label<""", html);
         Assert.Contains("background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%);", page.Css, StringComparison.Ordinal);
         Assert.Contains("overflow:visible;", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("overflow:hidden", page.Css, StringComparison.Ordinal);

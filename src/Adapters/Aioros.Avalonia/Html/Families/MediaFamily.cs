@@ -12,7 +12,7 @@ internal static class MediaFamily
     [
         new ControlWriter<Aioros.Avalonia.Controls.Icon>(InputWriters.WriteIcon) { Rooted = true },
         new ControlWriter<Aioros.Avalonia.Controls.Chart>(ChartWriters.WriteChart),
-        new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.HoldsItems(canvas)),
+        new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.Positions(canvas)) { Rooted = true },
         new ControlWriter<PathIcon>(ShapeWriters.WritePathIcon),
         new ControlWriter<Image>(MediaWriters.WriteImage) { Rooted = true },
         new ControlWriter<Viewbox>(MediaWriters.WriteViewbox),

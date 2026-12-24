@@ -92,9 +92,23 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** an `ItemsControl` bound to a board's pieces, with a `Canvas` as its `ItemsPanel`, a `ContentPresenter` style binding `Canvas.Left` and `Canvas.Top` to each piece's `X` and `Y` and easing both with a `DoubleTransition`, an item template of a red 40-pixel `Border`, and a lime `Border` after the items control, over one piece (a chess board's pieces)
 - **When** the page is planned for one board, rendered for another, and Chromium paints it and moves a piece
-- **Then** the canvas is a positioned box (`position:relative`) and each item a box placed in it (`position:absolute`) at its piece's `X` and `Y`, written in its inline style (`left:120px;top:60px`) from the piece the plan reads, so the plan is reusable and writes each board's positions as Avalonia renders them, each item keyed by its piece's `Id`; the items' class eases `left` and `top` as the transitions do (`transition:left 260ms …,top 260ms …`), so a piece whose position changes glides there; Chromium paints each piece where Avalonia draws it and the lime border over the piece it covers, as Avalonia paints the panel's children in their order.
+- **Then** the canvas is a positioned box (`position:relative`) and each item a box placed in it (`position:absolute`, MEDIA-28) at its piece's `X` and `Y`, written in its inline style (`left:120px;top:60px`) from the piece the plan reads, so the plan is reusable and writes each board's positions as Avalonia renders them, each item keyed by its piece's `Id`; the items' class eases `left` and `top` as the transitions do (`transition:left 260ms …,top 260ms …`), so a piece whose position changes glides there; Chromium paints each piece where Avalonia draws it and the lime border over the piece it covers, as Avalonia paints the panel's children in their order.
 
 *Precedent: Avalonia's `Canvas.ArrangeChild` places each child at `Canvas.Left` (else `Right`) and `Canvas.Top` (else `Bottom`), which CSS writes as an absolutely positioned box in a positioned container; Avalonia's `ItemsControl` gives each item's container the item as its data context, which a container style's bindings read.*
+
+### MEDIA-28: A canvas of controls places each child in a box
+
+- **Given** a `Canvas` 300 by 200 with a white background holding a red `Rectangle` at `Canvas.Left`/`Top`, a blue `Border` placed by `Canvas.Right` and `Canvas.Bottom`, an unsized `Canvas` at `Canvas.Left="100"` and `Canvas.Top="60"` holding a lime `Path`, a `TextBlock`, and a black `Border` with `ZIndex="-1"`
+- **When** it is rendered and Chromium paints it
+- **Then** the canvas, which holds controls, is a positioned box of its own layer (`position:relative;isolation:isolate`) and each child is written by its own writer, its box placed where the canvas arranges it (`position:absolute` with `left` and `top`, or `right:20px;bottom:20px`, and its `z-index`), with no `<foreignObject>`; the inner canvas, of shapes alone, is a drawing (MEDIA-01); Chromium paints each child where Avalonia draws it, the one with a negative `ZIndex` above the canvas's background as Avalonia draws it.
+
+*Precedent: Avalonia's `Canvas.ArrangeChild`, and `Panel`'s rendering of its children in `ZIndex` order above its background; CSS places a child of a positioned box with `left`/`top` or `right`/`bottom`, and `isolation:isolate` keeps negative `z-index` children above the box's background.*
+
+### MEDIA-29: Bound canvas places follow the model
+
+- **Given** a `Canvas` holding a `Canvas` of a lime `Path` whose `Canvas.Left` is bound to the model (a far layer moving with a camera) and a red `Border` whose `Canvas.Left` and `Canvas.Top` are bound to the model, eased by a `DoubleTransition` on `Canvas.Left` (a player)
+- **When** the page is planned for one model and rendered for another, and Chromium moves the border
+- **Then** the plan is reusable and writes each model's places as Avalonia renders them, in each child's inline style (`left:-90px`, `left:150px;top:70px`); the border eases `left` as its transition does (`transition:left 34ms linear 0ms`), so it glides between pushes.
 
 ### MEDIA-12: Canvas shapes are their rendered geometry
 
@@ -122,9 +136,9 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 ### MEDIA-16: Canvases place any child in their order with their look
 
-- **Given** a `Canvas` with a gradient background, shapes with a `ZIndex`, an `Opacity` and a `RenderTransform`, and a `TextBlock`
+- **Given** a `Canvas` with a gradient background and shapes with a `ZIndex`, an `Opacity` and a `RenderTransform`
 - **When** it is rendered
-- **Then** the background is the CSS gradient, the children are written in `ZIndex` order, the translucent shape has `opacity`, the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position, and the text is written in a `<foreignObject>` at its arranged bounds; what overflows the canvas stays visible (its `<svg>` is `overflow:visible` and its box does not clip), as Avalonia draws it, unless the canvas clips to its bounds (its box `overflow:hidden`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
+- **Then** the background is the CSS gradient, the shapes are written in `ZIndex` order, the translucent shape has `opacity` and the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position; what overflows the canvas stays visible (its `<svg>` is `overflow:visible` and its box does not clip), as Avalonia draws it, unless the canvas clips to its bounds (its box `overflow:hidden`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
 
 ### MEDIA-17: Sized rectangles and ellipses with gradients are SVG
 

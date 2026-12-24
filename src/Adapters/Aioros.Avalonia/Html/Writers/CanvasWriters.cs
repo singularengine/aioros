@@ -13,14 +13,14 @@ using Avalonia.Media;
 namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
-/// A <see cref="Canvas"/> as a box at the size Avalonia arranges it at, none on a side it gives no size, holding one
-/// <c>&lt;svg&gt;</c> over what its children draw, the canvas's own area and every child's painted bounds (outside the
-/// canvas too, as Avalonia draws them), whose view box starts where that area does so user units are the canvas's CSS
-/// pixels as in Avalonia: each child is placed where the canvas arranges it (<c>Canvas.Left</c>/<c>Top</c>, else
-/// <c>Right</c>/<c>Bottom</c>, else 0), in <c>ZIndex</c> order, with its opacity and render transform; a shape is the
-/// element of its rendered geometry (its stretch and its size applied) and any other control is written in a
-/// <c>&lt;foreignObject&gt;</c> at its arranged bounds, unless the canvas is part of a control template, where the control's
-/// code places its children at run time (Ursa's <c>Marquee</c> moves its content on a timer) and no position is the page's.
+/// A <see cref="Canvas"/> of shapes as a drawing: a box at the size Avalonia arranges it at, none on a side it gives no
+/// size, holding one <c>&lt;svg&gt;</c> over what its shapes draw, the canvas's own area and every shape's painted bounds
+/// (outside the canvas too, as Avalonia draws them), whose view box starts where that area does so user units are the
+/// canvas's CSS pixels as in Avalonia: each shape is the element of its rendered geometry (its stretch and its size
+/// applied), placed where the canvas arranges it (<c>Canvas.Left</c>/<c>Top</c>, else <c>Right</c>/<c>Bottom</c>, else 0),
+/// in <c>ZIndex</c> order, with its opacity and render transform. A canvas holding controls, or shapes placed by a binding,
+/// places boxes instead (<see cref="Panels.CanvasPlacement"/>); a canvas in a control template, whose code places its
+/// other children at run time (Ursa's <c>Marquee</c> moves its content on a timer), draws its shapes alone.
 /// </summary>
 internal static class CanvasWriters
 {
@@ -30,14 +30,16 @@ internal static class CanvasWriters
     {
         var filled = Filled(canvas, parent);
         var size = LayOut(canvas, filled);
-        var children = canvas.Children.Where(child => child.IsVisible && (child is Shape || canvas.TemplatedParent is null)).OrderBy(child => child.ZIndex).ToList();
+        var children = canvas.Children.OfType<Shape>().Where(child => child.IsVisible).OrderBy(child => child.ZIndex).ToList();
         var background = CssValues.Paint(canvas.Background, size);
         var style = context.Box(canvas, parent);
         style.Append("display:flow-root;contain:size;");
         style.Append(canvas.ClipToBounds && !style.ToString().Contains("overflow:hidden", StringComparison.Ordinal) ? "overflow:hidden;" : string.Empty);
         style.Append(background is not null ? $"background:{background};" : "pointer-events:none;");
         style.Append(Sized(canvas, parent, filled));
-        context.Plan.Literal($"<div class=\"{context.Classes(canvas, null, style)}\">");
+        context.Plan.Literal("<div");
+        context.Root(canvas, null, style);
+        context.Plan.Literal(">");
         if (children.Count > 0 && Drawn(size, children) is { } area)
         {
             WriteDrawing(context, children, area, background is not null);
@@ -54,7 +56,7 @@ internal static class CanvasWriters
     /// hit-tests that canvas on its own bounds and its children on theirs, where an <c>&lt;svg&gt;</c> in HTML is hit on its
     /// whole box.
     /// </summary>
-    private static void WriteDrawing(HtmlContext context, List<Control> children, Rect area, bool hit)
+    private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, bool hit)
     {
         var placed = new StringBuilder(area.Position == default ? "display:block;overflow:visible;" : $"display:block;margin:{CssValues.Px(area.Y)} 0 0 {CssValues.Px(area.X)};overflow:visible;");
         if (hit)
@@ -65,19 +67,9 @@ internal static class CanvasWriters
         var view = area.Position == default ? string.Empty : $" viewBox=\"{CssValues.Num(area.X)} {CssValues.Num(area.Y)} {CssValues.Num(area.Width)} {CssValues.Num(area.Height)}\"";
         context.Plan.Literal($"<svg width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\"{view} class=\"{context.Sheet.Class(hit ? Hit : null, placed)}\">");
         var paints = new SvgPaints();
-        foreach (var child in children)
+        foreach (var shape in children)
         {
-            if (child is Shape shape)
-            {
-                WriteShape(context, shape, paints);
-            }
-            else
-            {
-                var bounds = child.Bounds;
-                context.Plan.Literal($"<foreignObject x=\"{CssValues.Num(bounds.X)}\" y=\"{CssValues.Num(bounds.Y)}\" width=\"{CssValues.Num(bounds.Width)}\" height=\"{CssValues.Num(bounds.Height)}\" overflow=\"visible\">");
-                context.Write(child, ParentKind.Single);
-                context.Plan.Literal("</foreignObject>");
-            }
+            WriteShape(context, shape, paints);
         }
 
         context.Plan.Literal($"{paints.Defs}</svg>");
@@ -86,10 +78,10 @@ internal static class CanvasWriters
     /// <summary>
     /// The sides an unsized canvas fills: its width when it stretches across its parent, its height when it stretches in a
     /// cell whose height the parent sets (a grid's, a panel's, a dock's) or as a decorator's only child, where Avalonia
-    /// arranges it at the cell's size.
+    /// arranges it at the cell's size; none in a canvas, which measures its children with no bounds.
     /// </summary>
     private static (bool Width, bool Height) Filled(Canvas canvas, ParentKind parent) =>
-        (double.IsNaN(canvas.Width) && canvas.HorizontalAlignment == HorizontalAlignment.Stretch,
+        (double.IsNaN(canvas.Width) && canvas.HorizontalAlignment == HorizontalAlignment.Stretch && parent != ParentKind.Canvas,
          double.IsNaN(canvas.Height) && canvas.VerticalAlignment == VerticalAlignment.Stretch && parent is ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Single);
 
     /// <summary>
@@ -105,7 +97,7 @@ internal static class CanvasWriters
     /// page's layout sizes a canvas that fills its cell) and the bounds of what each child draws, its geometry widened by its
     /// pen for a shape, turned by its render transform; nothing when none has an area.
     /// </summary>
-    private static Rect? Drawn(Size size, IEnumerable<Control> children)
+    private static Rect? Drawn(Size size, IEnumerable<Shape> children)
     {
         Rect? area = size.Width > 0 && size.Height > 0 ? new Rect(size) : null;
         foreach (var extent in children.Select(Extent).Where(extent => extent.Width > 0 && extent.Height > 0))
@@ -116,12 +108,12 @@ internal static class CanvasWriters
         return area;
     }
 
-    private static Rect Extent(Control child)
+    private static Rect Extent(Shape child)
     {
         var bounds = child.Bounds;
-        var drawn = child is Shape { RenderedGeometry: { } geometry } shape
-            ? shape.Stroke is null ? geometry.Bounds : geometry.GetRenderBounds(new Pen(shape.Stroke, shape.StrokeThickness, null, shape.StrokeLineCap, shape.StrokeJoin, shape.StrokeMiterLimit))
-            : new Rect(bounds.Size);
+        var drawn = child.RenderedGeometry is not { } geometry ? new Rect(bounds.Size)
+            : child.Stroke is null ? geometry.Bounds
+            : geometry.GetRenderBounds(new Pen(child.Stroke, child.StrokeThickness, null, child.StrokeLineCap, child.StrokeJoin, child.StrokeMiterLimit));
         if (child.RenderTransform is { } transform && !transform.Value.IsIdentity)
         {
             var origin = child.RenderTransformOrigin.ToPixels(bounds.Size);

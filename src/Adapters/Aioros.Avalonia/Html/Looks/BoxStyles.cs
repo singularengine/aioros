@@ -317,7 +317,9 @@ internal static class BoxStyles
     /// by its panel alone, as its items are the model's, which the plan writes from one template.
     /// </summary>
     private static bool Escapes(Control control) =>
-        control.GetLogicalChildren().OfType<Control>().Any(held => held.IsVisible && (held is Canvas || held.ZIndex != 0 || Moves(held) || Layered(held) || (held is ItemsControl items ? items.ItemsPanelRoot is Canvas : Escapes(held))));
+        control is ItemsControl items
+            ? items.ItemsPanelRoot is Canvas
+            : control.GetLogicalChildren().OfType<Control>().Any(held => held.IsVisible && (held is Canvas || held.ZIndex != 0 || Moves(held) || Layered(held) || Escapes(held)));
 
     /// <summary>
     /// The layer a lifted child takes: 0, rising to 1 while it is or holds the focused element so no later sibling beside it

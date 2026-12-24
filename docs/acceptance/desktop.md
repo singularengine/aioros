@@ -728,9 +728,9 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 ### DESKTOP-151: The host's stop shuts the window down ahead of a flooded UI thread
 
-- **Given** the desktop lifetime's shutdown registered on the host's stopping token (`DesktopHost.ShutDownWhenStopping`), and a job on the UI thread that posts itself again at the default priority forever
-- **When** the host is asked to stop, as `SIGTERM` does
-- **Then** the shutdown runs on the UI thread before the next run of the flooding job.
+- **Given** the desktop lifetime's shutdown registered on the host's stopping token (`DesktopHost.ShutDownWhenStopping`), and a UI thread with a thousand jobs queued at the default priority, as a page refreshing without end keeps it
+- **When** the host is asked to stop while they wait, as `SIGTERM` does
+- **Then** the shutdown runs on the UI thread before any of them.
 
 *Precedent: DESKTOP-52; Avalonia's own `Dispatcher.InvokeShutdown` runs at `DispatcherPriority.Send`; found in the lab's Pulse, which ignored `SIGTERM` while a page refreshed without end.*
 

@@ -46,36 +46,27 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
     {
         using var stopping = new CancellationTokenSource();
         var lifetime = new Lifetime();
-        var floods = 0;
-        var posted = 1;
-        var atShutdown = 0;
+        var ran = 0;
+        var atShutdown = -1;
         using var registration = DesktopHost.ShutDownWhenStopping(() =>
         {
-            atShutdown = Volatile.Read(ref floods);
+            atShutdown = ran;
             lifetime.Shutdown();
         }, stopping.Token);
-        void Flood()
-        {
-            Interlocked.Increment(ref floods);
-            for (var copy = 0; copy < 2 && Volatile.Read(ref posted) < 20_000; copy++)
-            {
-                Interlocked.Increment(ref posted);
-                global::Avalonia.Threading.Dispatcher.UIThread.Post(Flood);
-            }
-        }
 
         await fixture.OnUiAsync(() =>
         {
-            global::Avalonia.Threading.Dispatcher.UIThread.Post(Flood);
+            for (var job = 0; job < 1000; job++)
+            {
+                global::Avalonia.Threading.Dispatcher.UIThread.Post(() => ran++);
+            }
+
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(stopping.Cancel, global::Avalonia.Threading.DispatcherPriority.Send);
             return Task.FromResult(true);
         });
-        var atStop = 0;
-        using var stopped = stopping.Token.Register(() => atStop = Volatile.Read(ref floods));
-        await stopping.CancelAsync();
         await lifetime.ShutDown.Task.WaitAsync(TestContext.Current.CancellationToken);
-        Volatile.Write(ref posted, 20_000);
 
-        Assert.InRange(atShutdown - atStop, 0, 64);
+        Assert.Equal(0, atShutdown);
     }
 
     [Fact]

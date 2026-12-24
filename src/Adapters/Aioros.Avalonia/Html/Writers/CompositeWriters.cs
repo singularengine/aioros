@@ -10,32 +10,6 @@ namespace Aioros.Avalonia.Html.Writers;
 
 internal static class CompositeWriters
 {
-    public static void WriteSplitView(HtmlContext context, SplitView split, ParentKind parent)
-    {
-        var id = Web.GetId(split) ?? "pane";
-        var width = split.OpenPaneLength;
-        var breakpoint = Web.GetCollapseBelow(split);
-        var background = CssValues.Brush(split.PaneBackground) ?? "transparent";
-        var pane = "pv" + CssValues.Hash($"{width}|{breakpoint}|{background}");
-        context.Sheet.AddRule(pane, PaneCss(pane, width, breakpoint, background));
-        var style = context.Box(split, parent);
-        style.Append("display:flex;flex-direction:row;");
-        context.Plan.Literal($"<div class=\"{context.Classes(split, null, style)}\">");
-        context.Plan.Literal($"<aside popover id=\"{CssValues.Encode(id)}\" class=\"{pane}\">");
-        if (split.Pane is Control content)
-        {
-            context.Write(content, ParentKind.Single);
-        }
-
-        context.Plan.Literal("</aside><div class=\"c\" style=\"flex:1 1 0;min-width:0\">");
-        if (split.Content is Control main)
-        {
-            context.Write(main, ParentKind.Single);
-        }
-
-        context.Plan.Literal("</div></div>");
-    }
-
     public static string PaneCss(string pane, double width, double breakpoint, string background) =>
         $".{pane}{{background:{background};color:inherit;margin:0;border:0;padding:0;flex-direction:column;overflow:auto;width:{CssValues.Px(width)}}}\n" +
         $"@media (min-width:{CssValues.Px(breakpoint)}){{.{pane}{{display:flex;position:sticky;top:0;height:100vh;flex:0 0 {CssValues.Px(width)};inset:auto}}}}\n" +

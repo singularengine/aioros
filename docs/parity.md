@@ -50,8 +50,8 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 
 | Kind | Constructs | equal | different | unmeasured | not supported | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
-| Controls | 136 | 14 | 3 | 95 | 0 | 24 |
-| States | 75 | 0 | 4 | 31 | 17 | 23 |
+| Controls | 136 | 15 | 3 | 94 | 0 | 24 |
+| States | 75 | 4 | 4 | 29 | 15 | 23 |
 | Panels and layout properties | 112 | 18 | 0 | 51 | 34 | 9 |
 | Text | 38 | 3 | 0 | 20 | 15 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
@@ -61,7 +61,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Transitions and animations | 63 | 0 | 0 | 52 | 11 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 12 | 0 | 2 | 10 | 5 |
-| **Total** | **509** | **57** | **8** | **292** | **90** | **62** |
+| **Total** | **509** | **62** | **8** | **289** | **88** | **62** |
 
 ## Controls (`control`)
 
@@ -177,7 +177,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Shapes.Sector` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Slider` | unmeasured | `<input type=range>` bound to `Value` on post, with the Fluent track and thumb | RANGES-01, RANGES-02, RANGES-03 |
 | `Avalonia.Controls.SplitButton` | unmeasured | Submit button plus a chevron button opening its flyout popover | BUTTONS-12 |
-| `Avalonia.Controls.SplitView` | unmeasured | Inline pane, or a popover drawer below a breakpoint | NAVIGATION-01 |
+| `Avalonia.Controls.SplitView` | equal | Above `a:Web.CollapseBelow`, the pane as Avalonia lays it out in each display mode, open or closed, on the left or the right, an overlay pane closed by a click outside it; `IsPaneOpen` bound plain or negated, one way or two way (written back when an overlay pane closes); below the breakpoint, a popover drawer. Escape does not close an overlay pane, and a pane placed on the top or the bottom is written on the left | NAVIGATION-01, NAVIGATION-111, NAVIGATION-112, NAVIGATION-113 |
 | `Avalonia.Controls.StackPanel` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-01, LAYOUT-24 |
 | `Avalonia.Controls.TabControl` | unmeasured | CSS-only tabs: radio labels, the checked label's panel shown; bound tabs take each tab's own look and panel; a two-way selection posts when it changes | ITEMS-05, ITEMS-15, ITEMS-17, ITEMS-18 |
 | `Avalonia.Controls.TabItem` | unmeasured | A tab `<label>` and its `.tp` panel | ITEMS-05 |
@@ -213,7 +213,7 @@ Pseudo-classes declared with `[PseudoClasses]` on Avalonia's public types.
 | Construct | Status | Reason | Criteria and evidence |
 | --- | --- | --- | --- |
 | `:blackout` | not supported | Blackout dates of a `Calendar` are not marked |  |
-| `:bottom` | not supported | SplitView pane placement other than left is not written |  |
+| `:bottom` | not supported | A SplitView pane placed on the top or the bottom is written on the left |  |
 | `:bottomcenter` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |
 | `:bottomleft` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |
 | `:bottomright` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |
@@ -221,8 +221,8 @@ Pseudo-classes declared with `[PseudoClasses]` on Avalonia's public types.
 | `:calendardisabled` | not supported | A disabled `Calendar`'s look is not written |  |
 | `:checked` | unmeasured | The checked look follows a hidden input through `:has(:checked)` | BUTTONS-07, BUTTONS-13, NAVIGATION-11 |
 | `:closed` | unmeasured | The closed pane is the popover drawer's default | NAVIGATION-01 |
-| `:compactinline` | not supported | SplitView compact display modes are not written |  |
-| `:compactoverlay` | not supported | SplitView compact display modes are not written |  |
+| `:compactinline` | equal | The pane keeps its compact column while closed, as Avalonia lays it out | NAVIGATION-111 |
+| `:compactoverlay` | equal | The compact column beside the content, the open pane over it | NAVIGATION-111 |
 | `:dayfocused` | n/a | Keyboard focus inside Avalonia's calendar; the web calendar is a static table |  |
 | `:detail-is-navpage` | not supported | DrawerPage with a NavigationPage detail is written as its parts only |  |
 | `:disabled` | unmeasured | The disabled look is Avalonia's at compile time; the element carries `disabled`, and no state look applies to it | ENGINE-28, ENGINE-57, BUTTONS-01, BUTTONS-19, TEXT-08 |
@@ -254,30 +254,30 @@ Pseudo-classes declared with `[PseudoClasses]` on Avalonia's public types.
 | `:inactive` | unmeasured | Days of other months marked inactive | RANGES-06 |
 | `:indeterminate` | unmeasured |  | BUTTONS-15, RANGES-05 |
 | `:information` | unmeasured | Card color bar by notification type | NAVIGATION-09 |
-| `:inline` | unmeasured | Inline pane above the breakpoint | NAVIGATION-01 |
+| `:inline` | equal | Inline pane above the breakpoint, its column closed to no width | NAVIGATION-01, NAVIGATION-111 |
 | `:last-page` | not supported | The next button is not hidden on the last page |  |
-| `:left` | unmeasured | Expand direction or spinner location, as Avalonia lays it out | NAVIGATION-02, BUTTONS-14 |
-| `:lightDismiss` | unmeasured | Light dismiss is the popover's own behavior | NAVIGATION-01 |
+| `:left` | unmeasured | Expand direction, spinner location or split view pane placement, as Avalonia lays it out | NAVIGATION-02, BUTTONS-14, NAVIGATION-111 |
+| `:lightDismiss` | unmeasured | Light dismiss is the popover's own behavior; an open overlay pane closes on a click outside it, under its light-dismiss fill | NAVIGATION-01, NAVIGATION-113 |
 | `:maximized` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:nav-bar-compact` | not supported | NavigationPage bar modes are not written |  |
 | `:nav-bar-inset` | not supported | NavigationPage bar modes are not written |  |
 | `:normal` | n/a | Window chrome drawn by Avalonia; on the web the browser draws the window |  |
 | `:open` | unmeasured | Popovers open in the browser; the open look of the opener is not written | NAVIGATION-01, NAVIGATION-06, NAVIGATION-08 |
-| `:overlay` | unmeasured | Popover drawer below the breakpoint | NAVIGATION-01 |
+| `:overlay` | equal | The open pane over the content above the breakpoint, a popover drawer below it | NAVIGATION-01, NAVIGATION-111 |
 | `:placement-bottom` | not supported | DrawerPage placement other than the default is not written |  |
 | `:placement-right` | not supported | DrawerPage placement other than the default is not written |  |
 | `:placement-top` | not supported | DrawerPage placement other than the default is not written |  |
 | `:pointerover` | different | Written as `:hover` rules computed by Avalonia with the pseudo-class set, for containers, links and items with state styles; with pointer-over forced on every enabled element the Gallery's text colors match 89.6% against 90.8% in the normal state; the rest is a top-level `MenuItem`, whose highlight follows `:selected` in Avalonia | MOTION-04, TEXT-09, BUTTONS-20, ENGINE-55, ENGINE-57, bench:/controls/buttons |
 | `:pressed` | different | Written as `:active` rules computed by Avalonia with the pseudo-class set, selected items included; forced with pointer-over, the Gallery's text colors match 89.8% and content pixels 97.2% (90.8% and 98.0% normal) | MOTION-04, BUTTONS-20, ITEMS-14, ENGINE-55, bench:/controls/items |
 | `:radio` | not supported | Radio menu items are written as toggles |  |
-| `:right` | unmeasured | Expand direction or spinner location, as Avalonia lays it out | NAVIGATION-02, BUTTONS-14 |
+| `:right` | unmeasured | Expand direction, spinner location or split view pane placement, as Avalonia lays it out | NAVIGATION-02, BUTTONS-14, NAVIGATION-111 |
 | `:selected` | unmeasured | Follows a hidden radio or checkbox, or `aria-selected` on calendar cells | ITEMS-02, ITEMS-05, ITEMS-07, RANGES-06 |
 | `:separator` | unmeasured | Menu separators | NAVIGATION-05 |
 | `:singleitem` | n/a | Internal marker of Avalonia's items control template |  |
 | `:success` | unmeasured | Card color bar by notification type | NAVIGATION-09 |
 | `:today` | unmeasured |  | RANGES-06 |
 | `:toggle` | unmeasured | Menu item toggle | NAVIGATION-05 |
-| `:top` | not supported | SplitView pane placement other than left is not written |  |
+| `:top` | not supported | A SplitView pane placed on the top or the bottom is written on the left |  |
 | `:topcenter` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |
 | `:topleft` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |
 | `:topright` | n/a | Position of a window notification host; cards render through `NotificationCard` |  |

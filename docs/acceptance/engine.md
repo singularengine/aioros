@@ -1723,7 +1723,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a toggle button `toggle` whose `IsChecked` a split view binds two way (`IsPaneOpen="{Binding #toggle.IsChecked, Mode=TwoWay}"`) beside a check box no binding writes back
 - **When** the page is planned
-- **Then** the check box reads a local path and the toggle button records no description, its posts left to the engine: an input another element's binding writes back is not the page's own state, since that element changes it (the split view closing its pane), and the plan never takes it for a constant either.
+- **Then** the check box reads a local path and the toggle button records no description, nor does the split view's pane state it posts (NAVIGATION-112), their posts left to the engine: an input another element's binding writes back is not the page's own state, since that element changes it (the split view closing its pane), and the plan never takes it for a constant either.
 
 ### ENGINE-332: A list of equal items is not the pages own state
 

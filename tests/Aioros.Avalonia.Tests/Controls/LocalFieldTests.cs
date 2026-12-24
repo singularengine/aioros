@@ -257,7 +257,7 @@ public sealed class LocalFieldTests(EngineFixture fixture)
             </StackPanel>
             """, new Profile());
 
-        Assert.Equal(["none", "guaranteed"], Guarantees(page));
+        Assert.Equal(["none", "none", "guaranteed"], Guarantees(page));
     }
 
     [Fact]

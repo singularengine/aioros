@@ -103,11 +103,16 @@ public sealed class DevToolsBrowser : IAsyncDisposable
         return new DevToolsTarget(id, context, _endpoints.Open(id), page);
     }
 
-    /// <summary>Closes a target; its page's pending commands fail with <c>target-gone</c>.</summary>
-    public Task CloseTargetAsync(string target, CancellationToken cancellationToken)
+    /// <summary>Closes a target and answers once its page's session detached, as Chrome acknowledges the close before the target is gone: its pending and later commands fail with <c>target-gone</c> (DEVTOOLS-11).</summary>
+    public async Task CloseTargetAsync(string target, CancellationToken cancellationToken)
     {
         _endpoints.Close(target);
-        return _connection.SendAsync(null, "Target.closeTarget", json => json.WriteString("targetId"u8, target), cancellationToken);
+        var page = _connection.PageOfTarget(target);
+        await _connection.SendAsync(null, "Target.closeTarget", json => json.WriteString("targetId"u8, target), cancellationToken);
+        if (page is not null)
+        {
+            await page.Lost.WaitAsync(cancellationToken);
+        }
     }
 
     /// <summary>Asks the browser to close, answering once it agreed.</summary>

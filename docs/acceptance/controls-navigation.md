@@ -12,6 +12,30 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** it is rendered
 - **Then** its pane is an `<aside popover>` with that id, followed by its content, and its style sheet turns the pane into a drawer below `a:Web.CollapseBelow`.
 
+### NAVIGATION-111: A split view's pane is laid out as Avalonia lays it out in each display mode
+
+*Precedent: Avalonia's `SplitView` and its Fluent template: the pane's column is `OpenPaneLength` while open and the closed width while closed for `Inline` (0) and `CompactInline` (`CompactPaneLength`); `Overlay` keeps no column and `CompactOverlay` a column of `CompactPaneLength`, the pane opening over the content; `PanePlacement="Right"` puts the pane after the content. Above `a:Web.CollapseBelow` the web follows it; below, the pane stays a drawer (NAVIGATION-01).*
+
+- **Given** split views in each display mode (`Inline`, `CompactInline`, `Overlay`, `CompactOverlay`), open and closed, with the pane on the left and on the right
+- **When** the page is laid out by Avalonia and in Chromium at a width above the breakpoint
+- **Then** each pane's text and each content's text is shown in the browser where Avalonia shows it, within a pixel, and a pane Avalonia closes to no width shows no text.
+
+### NAVIGATION-112: A bound split view's pane is planned and posted as Avalonia does
+
+*Precedent: Avalonia's `SplitView` closes an open pane in an overlay mode when the pointer is released outside it or Escape is pressed (`PointerReleasedOutside`, `SetCurrentValue(IsPaneOpenProperty, false)`), which a two-way binding writes back; in an inline mode nothing but the app changes it.*
+
+- **Given** split views whose `IsPaneOpen` is bound to a `bool` two way in `Overlay`, to `!Collapsed` two way in `CompactOverlay`, to `!!Badge` (an object) one way in `Inline`, and to a `bool` one way in `Overlay`
+- **When** the page is compiled and its plan, and the plan read back from a plans file, render a fresh seat, a taken seat and a seat whose badge is a number
+- **Then** the plan is kept and writes for each model what a page compiled with it writes, each pane open as Avalonia converts its value
+- **When** the two-way overlay panes are posted open, closed, and as a change of the first, through the engine and through the plan
+- **Then** both give the same answers and leave the same models, each closed pane written back (negated where its binding negates, ENGINE-547), and the other panes post nothing.
+
+### NAVIGATION-113: An open overlay pane closes on a click outside it
+
+- **Given** an open split view in `Overlay` mode
+- **When** the content beside the pane is clicked in the browser
+- **Then** the pane closes, as Avalonia's pane closes when the pointer is released outside it, and the click reaches nothing under it.
+
 ### NAVIGATION-02: Expanders are details
 
 - **Given** an `Expander`

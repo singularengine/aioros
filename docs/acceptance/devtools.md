@@ -182,7 +182,7 @@ The protocol is followed as Chromium defines it ([`Page.startScreencast`, `Page.
 
 - **Given** a page connection to a target
 - **When** the target is closed and a capture is then requested on that connection
-- **Then** the capture fails with `target-gone` at once, and so does every later command on it.
+- **Then** closing the target answers once its session detached, not when Chrome acknowledges the close, so the capture fails with `target-gone` at once, and so does every later command on it.
 
 ### DEVTOOLS-12: A detached session fails what is pending and takes no more frames
 

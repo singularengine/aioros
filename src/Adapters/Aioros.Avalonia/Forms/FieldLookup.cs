@@ -182,6 +182,7 @@ internal static class FieldLookup
             ToggleButton toggle => !toggle.IsEffectivelyEnabled || toggle.IsChecked == false,
             ToggleSplitButton split => !split.IsEffectivelyEnabled || !split.IsChecked,
             Expander expander => !expander.IsExpanded,
+            SplitView split => !split.IsPaneOpen,
             Panel panel => BrowserFlags.Property(panel) is not { } flag || panel.GetValue(flag) is false,
             ListBox { SelectionMode: var mode } box when mode.HasFlag(SelectionMode.Multiple) => box.Selection.Count == 0,
             TextBox or AutoCompleteBox or NumericUpDown or ColorPicker or ComboBox or SelectingItemsControl or PipsPager or Slider

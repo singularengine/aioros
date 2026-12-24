@@ -34,6 +34,8 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     private int _gone;
 
+    private readonly TaskCompletionSource _lost = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     internal DevToolsPage(DevToolsConnection connection, string? session, DevToolsPage? owner = null, string? target = null, string? context = null)
     {
         _connection = connection;
@@ -52,6 +54,9 @@ public sealed class DevToolsPage : IAsyncDisposable
 
     /// <summary>Whether the page closed or its session detached: every command fails with <c>target-gone</c>.</summary>
     public bool Gone => Volatile.Read(ref _gone) == 1;
+
+    /// <summary>Completes when the page closed or its session detached, once its pending commands failed.</summary>
+    internal Task Lost => _lost.Task;
 
     /// <summary>How many frames were dropped because the sink threw on them; each was still acknowledged.</summary>
     public int FramesDropped { get; private set; }
@@ -464,6 +469,7 @@ public sealed class DevToolsPage : IAsyncDisposable
 
         Volatile.Read(ref _load)?.TrySetException(new DevToolsException(DevToolsException.TargetGone, "The page closed before it loaded."));
         _connection.Lost(this);
+        _lost.TrySetResult();
     }
 
     private Task<JsonElement> SetDeviceMetricsAsync(int width, int height, double scale, bool mobile, CancellationToken cancellationToken) =>

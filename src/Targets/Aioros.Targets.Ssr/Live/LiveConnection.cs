@@ -25,6 +25,14 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     private readonly string _path = PagePath(http.Request.Path.Value) + PageQuery(http.Request.Query);
 
+    private readonly string _address = PagePath(http.Request.Path.Value);
+
+    /// <summary>The path of the page the connection streams.</summary>
+    public string Address => _address;
+
+    /// <summary>The page's own view model as the connection holds it now.</summary>
+    public object? Model => _loaded.Models[page.Layouts.Length];
+
     private readonly PageRequest _request = PageModels.Request(http);
 
     private LoadedPage _loaded = loaded;

@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- A live page announces who has it open: `LivePageOpened` and `LivePageClosed` on the app's `IEventBus`, with the page's path and that visitor's view model, as a browser's stream connects and ends and as the desktop window shows and leaves the page (SSR-608, DESKTOP-152).
 - Data grid headers sort their rows in the browser, as Avalonia's header click sorts the grid's view: a column the user may sort (`CanUserSortColumns`, `CanUserSort`, its `SortMemberPath` or binding path) sorts ascending, then descending, Shift adds a column and Ctrl clears, text by the page's collator and numbers, dates and times as values; the headers carry `aria-sort` and the theme's sort glyph, and the order is kept across answers (ITEMS-151).
 - Data grid headers draw their vertical separators (`SeparatorBrush`, hidden on the last column) and the line under the headers (ITEMS-152).
 - A `Rotate3DTransition` plays in the browser, both pages turned as faces of a cube with Avalonia's angles, easings and depth; it played as a slide (NAVIGATION-119).

@@ -267,6 +267,8 @@ The choices that shape the system, and the reasons for them.
 
 **A page's code that focuses or scrolls as it loads is followed as HTML states it.** A focus a page's code-behind gives a named control as the page loads (`Loaded`, `AttachedToVisualTree`) and `ScrollToEnd` on a named `ScrollViewer` are named by the build (`HandlerSite` kinds `F` and `E`, beside the events of the decision above) and written declaratively: `autofocus`, which the navigation script also honors on a page it shows anew, and the follow-the-end layout of `a:Web.FollowsEnd`. Any other call that moves the focus or the scroll is reported (`AIOROS069`), since it runs on the server only. *Precedent: HTML's `autofocus`, LiveView's `phx-mounted` with `JS.focus()`, CSS's `column-reverse` scroll anchoring; found in Pulse (composer focus, chat feed at its end) and Atelier.*
 
+**A live page announces who has it open.** A live page's stream publishes `LivePageOpened` as it connects and `LivePageClosed` as it ends, on the app's `IEventBus`, with the page's path and the view model that connection holds; the desktop window publishes them for the live page it shows and leaves. The app tracks presence from them without the framework knowing who a member is: the view model is the app's own. *Precedent: SignalR's `OnConnectedAsync` and `OnDisconnectedAsync`, Phoenix Presence tracked from a LiveView's `mount`; found in Pulse, which could only guess who is online from activity.*
+
 **A clear guarantee.** What is guaranteed on the web is the base controls under the Fluent theme, Aioros.Cosmo and Aioros.Pictor, each checked by a test that walks every value an input can take. Third-party themes and libraries work on a best-effort basis, and the build reports what it cannot prove.
 
 ## Security

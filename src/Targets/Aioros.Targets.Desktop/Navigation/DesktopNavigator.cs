@@ -185,6 +185,7 @@ public sealed class DesktopNavigator
         await KeepAsync(scope, services, owners);
         (_page, _request) = (page, request);
         _live.Follow(page, _request, _keys, RefreshLiveAsync);
+        await _live.PresentAsync(page, _request, page is not null && loaded.Models.Length > page.Layouts.Length ? loaded.Models[page.Layouts.Length] : null);
         DesktopRequests.MarkCurrent(_window.Content as Control, route);
         Current = path;
         Navigated?.Invoke(this, path);
@@ -548,6 +549,7 @@ public sealed class DesktopNavigator
     private async Task ShowErrorAsync(string path)
     {
         _live.Stop();
+        await _live.LeaveAsync();
         var (generation, token) = Begin(CancellationToken.None);
         if (_error is not null)
         {
@@ -579,6 +581,7 @@ public sealed class DesktopNavigator
     private async Task ShowBuiltInAsync(Control content)
     {
         _live.Stop();
+        await _live.LeaveAsync();
         PageMounts.Unmount(_window, null);
         _window.Content = content;
         _mounted.Clear();

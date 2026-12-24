@@ -120,6 +120,37 @@ public sealed partial class LiveStateTests
         Assert.Equal([": keep-alive\n\n", "data: <p>Played</p>\n\n"], writes);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-608")]
+    public async Task ALivePagesStreamAnnouncesWhenItOpensAndWhenItClosesAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (site, page, models) = Live();
+        var bus = new Aioros.Runtime.Events.EventBus();
+        await using var services = new ServiceCollection().AddSingleton<Aioros.Events.IEventBus>(bus).BuildServiceProvider();
+        await using var opened = bus.SubscribeAsync<LivePageOpened>(token).GetAsyncEnumerator(token);
+        await using var closed = bus.SubscribeAsync<LivePageClosed>(token).GetAsyncEnumerator(token);
+        var body = new SignalStream();
+        using var abort = new CancellationTokenSource();
+        var http = Site.Http(body: body);
+        http.RequestServices = services;
+        http.RequestAborted = abort.Token;
+        http.Request.Path = "/inbox/live";
+        Sign(http, null, Browser, "test");
+
+        var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+        Assert.True(await opened.MoveNextAsync());
+        await body.Writes.ReadAsync(token);
+        await abort.CancelAsync();
+        await live;
+        Assert.True(await closed.MoveNextAsync());
+
+        Assert.Equal("/inbox", opened.Current.Path);
+        Assert.Same(models[0], opened.Current.Model);
+        Assert.Equal("/inbox", closed.Current.Path);
+        Assert.Same(models[0], closed.Current.Model);
+    }
+
     private static void Sign(HttpContext http, string? user, string? visitor, string scheme)
     {
         if (user is not null)

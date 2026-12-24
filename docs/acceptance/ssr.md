@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-358 criteria. Each has an identifier and exactly one test.
+359 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2850,3 +2850,11 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the answer shows the post's change, the stream writes its keep-alive and then the outside change: nothing is pushed for the post's own change, which the answer showed.
 
 *Precedent: LiveView replies to an event with the render it caused, and nothing more; found in the lab's Ledger, where each post's ~12 KB answer was followed ~100 ms later by a ~67 KB push of the same page.*
+
+### SSR-608: A live page's stream announces when it opens and when it closes
+
+- **Given** a live page, and an app subscribed on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
+- **When** a browser opens the page's stream, and the stream then ends as the browser leaves
+- **Then** the app receives `LivePageOpened` with the page's address (`/inbox`) and the view model that connection holds, then `LivePageClosed` with the same address and the same model.
+
+*Precedent: SignalR's `OnConnectedAsync` and `OnDisconnectedAsync`, Phoenix Presence tracking a LiveView from its `mount` until its process ends; found in the lab's Pulse, which could only guess who is online from activity.*

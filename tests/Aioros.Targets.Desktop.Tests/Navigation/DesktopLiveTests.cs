@@ -76,6 +76,57 @@ public sealed class DesktopLiveTests(DesktopFixture fixture)
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-152")]
+    public async Task TheWindowAnnouncesTheLivePageItShowsAndTheOneItLeavesAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var live = new PageDefinition("/live", Keyed, Unreachable, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                static (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    return ValueTask.FromResult(new LoaderOutcome(new ItemData("page")));
+                },
+                static (_, data) => new Saving((ItemData)data!, null))
+            {
+                Receive = static (model, data) => ((Saving)model).Receive((ItemData)data!),
+            },
+        };
+        var about = new PageDefinition("/about", "Pages/about/Page.axaml", static _ => null, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)]);
+        var bus = new Aioros.Runtime.Events.EventBus();
+        await using var services = new ServiceCollection()
+            .AddSingleton<DataVersions>()
+            .AddSingleton<Aioros.Events.IEventBus>(bus)
+            .AddScoped<PageNavigator>()
+            .AddScoped<INavigator>(static services => services.GetRequiredService<PageNavigator>())
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+        var versions = services.GetRequiredService<DataVersions>();
+        await using var events = bus.SubscribeAsync<object>(bound).GetAsyncEnumerator(bound);
+
+        var model = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: [live, about]);
+            await navigator.NavigateAsync("/live");
+            var shown = DesktopViewCommandTests.Context(window, 0);
+            var refreshed = NextRefreshAsync(navigator, bound);
+            versions.Invalidate("sales");
+            await refreshed;
+            await navigator.NavigateAsync("/about");
+            window.Close();
+            return shown;
+        });
+        await bus.PublishAsync("end", bound);
+        var seen = new List<object>();
+        while (await events.MoveNextAsync() && events.Current is not "end")
+        {
+            seen.Add(events.Current);
+        }
+
+        Assert.Equal([new LivePageOpened("/live", model), new LivePageClosed("/live", model)], seen);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-84")]
     public async Task ReactivatingTheWindowWakesTheLiveReconnectionAsync()
     {

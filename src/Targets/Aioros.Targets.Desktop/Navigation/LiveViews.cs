@@ -27,8 +27,13 @@ internal sealed class LiveViews
 
     private string? _shown;
 
+    private readonly Aioros.Events.IEventBus? _bus;
+
+    private LivePageOpened? _opened;
+
     public LiveViews(IServiceProvider services, Window window, Func<Exception, Task> failed)
     {
+        _bus = services.GetService(typeof(Aioros.Events.IEventBus)) as Aioros.Events.IEventBus;
         var reconnection = services.GetService(typeof(LiveReconnection)) as LiveReconnection
             ?? new LiveReconnection(services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
         _source = ILiveKeys.For(services, reconnection);
@@ -62,6 +67,46 @@ internal sealed class LiveViews
             watching.Dispose();
         });
         _ = RunAsync(_source.WatchAsync(page!, request!, keys, watching.Token), refresh, _failed, watching.Token);
+    }
+
+    /// <summary>
+    /// Announces the live page the window shows (<see cref="LivePageOpened"/>), with its view model, once per path, and
+    /// the one it showed before as closed; a page that is not live announces nothing and closes the one before.
+    /// </summary>
+    public async Task PresentAsync(PageDefinition? page, PageRequest? request, object? model)
+    {
+        if (page is not { Live: true } || request is null)
+        {
+            await LeaveAsync();
+            return;
+        }
+
+        if (_opened?.Path == request.Path)
+        {
+            return;
+        }
+
+        await LeaveAsync();
+        _opened = new LivePageOpened(request.Path, model);
+        if (_bus is not null)
+        {
+            await _bus.PublishAsync(_opened, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Announces the live page the window showed as closed (<see cref="LivePageClosed"/>), when it showed one.</summary>
+    public async Task LeaveAsync()
+    {
+        if (_opened is not { } opened)
+        {
+            return;
+        }
+
+        _opened = null;
+        if (_bus is not null)
+        {
+            await _bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model), CancellationToken.None);
+        }
     }
 
     public void Stop()

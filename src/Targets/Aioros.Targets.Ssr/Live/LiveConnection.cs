@@ -35,6 +35,8 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     private bool _behind;
 
+    private byte[]? _pushed;
+
     private readonly Dictionary<string, string> _sent = [];
 
     private readonly Channel<LivePost> _posts = Channel.CreateUnbounded<LivePost>(new UnboundedChannelOptions { SingleReader = true });
@@ -125,6 +127,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             try
             {
                 _loaded = await post.Answer(_loaded);
+                _pushed = null;
                 Signals.Observe(_loaded.Models[page.Layouts.Length]);
                 post.Answered.SetResult(true);
             }
@@ -168,8 +171,30 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             Event(message, body, styles);
         }
 
+        if (Repeats(message))
+        {
+            message.ResetWrittenCount();
+            return false;
+        }
+
         Pushes++;
         return true;
+    }
+
+    /// <summary>
+    /// Whether the event is the one this connection pushed last, which the browser shows already (no post was answered on
+    /// the connection since), remembering its digest otherwise, as Blazor sends no batch for an empty diff.
+    /// </summary>
+    private bool Repeats(PooledBuffer message)
+    {
+        var digest = System.Security.Cryptography.SHA256.HashData(message.WrittenSpan);
+        if (_pushed is { } last && digest.AsSpan().SequenceEqual(last))
+        {
+            return true;
+        }
+
+        _pushed = digest;
+        return false;
     }
 
     /// <summary>

@@ -2824,3 +2824,21 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** while held the range keeps the value the visitor gave it, and once released its own post sends that value and its answer shows it.
 
 *Precedent: the script already leaves a focused text field the visitor is typing in (SSR-186); found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*
+
+## Live pushes
+
+### SSR-605: A live push leaves the notices the visitor sees
+
+- **Given** a live page whose post answer shows a notice (`<div popover="manual" class="notice">`, a `WindowNotificationManager` card), which the page's own render does not write
+- **When** the visitor posts, the answer shows the notice, and then the stream pushes the page twice: for the post's own change and for a change made outside it
+- **Then** the page shows the pushed change and the notice is still there, open; a push only ever leaves out notices, which only a post's answer writes.
+
+*Precedent: Phoenix LiveView keeps its flash across a LiveView's own renders until it is cleared; found in the lab's Ledger, whose "Transfer sent" toast disappeared 64 ms after the answer, at the push that followed it.*
+
+### SSR-606: A live push identical to the last one is not sent
+
+- **Given** a live page whose stream pushed the page's body for a change of its model
+- **When** the model changes again and back before the stream renders, and then changes to a new value
+- **Then** the stream sends nothing for the render that writes what it last pushed, and sends the new value's body once.
+
+*Precedent: React and Blazor skip a render whose output did not change (React's bail-out on an equal state, Blazor's diff of render trees that sends no batch for an empty diff); found in the lab's Pulse and Ledger, whose pushes repeated the page.*

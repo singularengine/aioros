@@ -131,6 +131,45 @@ public sealed class LiveStateScriptTests
         Assert.Equal("Pressed", await other.TextContentAsync("#title"));
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-605")]
+    public async Task ALivePushLeavesTheNoticesTheVisitorSeesAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var live = new List<Noted>();
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [
+            new LiteralNode("<p id=\"title\">"), new ValueNode(static model => ((Noted)model!).Title),
+            new LiteralNode("</p><button type=\"submit\" name=\"_btn\" value=\"0|\" id=\"go\">Go</button>"),
+        ], []);
+        var answered = new RenderPlan([], [.. site.Engine.Plan.Body, new LiteralNode("<div popover=\"manual\" class=\"notice\" id=\"toast\">Sent</div>")], []);
+        site.Engine.Outcome = new PostOutcome(PostStatus.Rendered, FakeEngine.Page(reusable: false) with { Plan = answered });
+        site.Engine.Command = static models =>
+        {
+            ((Noted)models[0]!).Title = "Pressed";
+            return ValueTask.CompletedTask;
+        };
+        var page = new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ =>
+        {
+            var model = new Noted();
+            live.Add(model);
+            return model;
+        }, [], Live: true);
+        await using var app = await HostAsync(site, page);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var tab = await OpenAsync(browser, app);
+
+        var posted = tab.WaitForResponseAsync(static response => response.Request.Method == "POST");
+        await tab.ClickAsync("#go");
+        await posted.WaitAsync(cancellationToken);
+        await tab.WaitForFunctionAsync("() => document.getElementById('toast')?.matches(':popover-open') && !document.querySelector('form').hasAttribute('aria-busy')", null, new() { PollingInterval = 10 }).WaitAsync(cancellationToken);
+        live.Single(static model => model.Title == "Pressed").Title = "Played";
+        await tab.WaitForFunctionAsync("() => document.getElementById('title').textContent === 'Played'", null, new() { PollingInterval = 10 }).WaitAsync(cancellationToken);
+
+        Assert.True(await tab.EvaluateAsync<bool>("() => document.getElementById('toast')?.matches(':popover-open') ?? false"));
+    }
+
     /// <summary>Opens the page in a tab of its own, once the stream it opens with the page's plan named its connection.</summary>
     private static async Task<IPage> OpenAsync(IBrowser browser, WebApplication app)
     {

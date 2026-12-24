@@ -4,6 +4,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Security
+
+- The repository pins YamlDotNet 18.1.2, which the Showcase sample's Aspire host reaches, past GHSA-r5w3-c3gf-w53h (recursive node hashing could exhaust the stack); 18.1.0 failed the build as a known high severity vulnerability.
+
 ## [0.1.0-preview.18] - 2026-12-14
 
 This version makes the client and server conventions mandatory in every Aioros app, a web-only one included: a server function's implementation, the server's registrations and the server-only libraries live in server code, and the boundary's diagnostics are errors in every build. Before upgrading, follow [Preview.18: the conventions in every app](https://github.com/singularengine/aioros/blob/main/docs/client-server-migration.md#preview18-the-conventions-in-every-app); `<AiorosClient>false</AiorosClient>` lowers the errors to warnings for the time of a migration.

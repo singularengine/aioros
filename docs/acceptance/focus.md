@@ -101,3 +101,21 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Then** the first is `data-aioros-roving="horizontal"` and its nested panel carries no roving mark, the second `vertical`, the third `both`, each with `data-aioros-roving-ends="off"` (Avalonia's arrows move the focus; Home and End are not part of XY navigation), the first two with `data-aioros-roving-tabs="keep"` (every item stays in the tab sequence, as `TabNavigation` other than `Once` keeps it) and the third without (one tab stop), and the last carries no roving mark.
 
 *Precedent: Avalonia's `XYFocus.NavigationModes`, which the desktop runs with the arrow keys, and `KeyboardNavigation.TabNavigation`; Radix's navigation menu (the arrows between its items, each still a tab stop).*
+
+## Enter in a text box
+
+### FOCUS-20: An Enter key binding of a text box fires while the visitor types in it
+
+- **Given** a single-line text field written after its own `KeyBinding Gesture="Enter"` (a scoped key button), a submit button earlier on the page, and a multi-line text area with an Enter binding of its own
+- **When** the visitor presses Enter in the text field, then in the text area
+- **Then** the text field's binding runs once and nothing is posted, as Avalonia tries the focused element's key bindings and its ancestors' for a key the single-line `TextBox` leaves unhandled; Enter in the text area runs no binding (it types a new line, as `AcceptsReturn` handles it).
+
+*Precedent: Avalonia's `KeyBinding` on a `TextBox`; found in the lab's Pulse, whose composer sent nothing on Enter and the browser's implicit submission pressed the first message's reaction instead.*
+
+### FOCUS-21: Enter in a text field presses only the page's default button
+
+- **Given** a text field, a submit button earlier on the page, and, on a second page, a button marked as the default (`data-aioros-default`, from `Button.IsDefault`) after that one
+- **When** the visitor presses Enter in the text field on each page
+- **Then** the first page posts nothing, and the second posts the default button alone (`_btn` naming it), never the first submit button the browser's implicit submission would press.
+
+*Precedent: Avalonia presses a window's `IsDefault` button on an Enter nothing handled and nothing else; the HTML specification's implicit submission presses the form's first submit button, whatever it is.*

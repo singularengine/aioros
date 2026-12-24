@@ -390,7 +390,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        Assert.Matches("^<div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\"><div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Head</div></div><div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Body</div></div></div></div>$", html);
+        Assert.Matches("^<div class=\"c eb k[0-9a-f]+\"><div class=\"eb k[0-9a-f]+\"><div class=\"c eb k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Head</div></div><div class=\"c eb k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Body</div></div></div></div>$", html);
         Assert.Contains("padding:3px 3px 3px 3px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-template-rows:auto minmax(0,1fr);", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-column:1 / span 1;grid-row:2 / span 1;", page.Css, StringComparison.Ordinal);
@@ -1034,8 +1034,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         var html = EngineFixture.Body(page);
-        Assert.Matches("<div class=\"c (k[0-9a-f]+)\"><div class=\"k[0-9a-f]+\">Padded</div></div>", html);
-        var padded = Regex.Match(html, "<div class=\"c (k[0-9a-f]+)\"><div class=\"k[0-9a-f]+\">Padded").Groups[1].Value;
+        Assert.Matches("<div class=\"c eb (k[0-9a-f]+)\"><div class=\"k[0-9a-f]+\">Padded</div></div>", html);
+        var padded = Regex.Match(html, "<div class=\"c eb (k[0-9a-f]+)\"><div class=\"k[0-9a-f]+\">Padded").Groups[1].Value;
         Assert.Contains("padding:6px 0px 6px 12px;", page.Css.Split('\n').Single(rule => rule.StartsWith("." + padded + "{", StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.Matches("<div class=\"k[0-9a-f]+\">Plain</div>", html);
     }
@@ -1131,7 +1131,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         var html = EngineFixture.Body(page);
-        var frame = Regex.Match(html, "<div class=\"c sxw (k[0-9a-f]+)\"><div class=\"c hs (k[0-9a-f]+)\"><div class=\"c k[0-9a-f]+\"></div>");
+        var frame = Regex.Match(html, "<div class=\"c sxw (k[0-9a-f]+)\"><div class=\"c hs eb (k[0-9a-f]+)\"><div class=\"c k[0-9a-f]+\"></div>");
         string Rule(string name) => Regex.Match(page.Css, $"(?m)^\\.{name}\\{{[^}}]*\\}}").Value;
 
         Assert.True(frame.Success, html);
@@ -1178,7 +1178,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
         var html = EngineFixture.Body(page);
-        string Rule(string id) => Regex.Match(page.Css, $@"\.{Regex.Match(html, $"id=\"{id}\"[^>]* class=\"(?:c )?(?:ks )?(?<class>k[0-9a-f]+)").Groups["class"].Value}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
+        string Rule(string id) => Regex.Match(page.Css, $@"\.{Regex.Match(html, $"id=\"{id}\"[^>]* class=\"(?:c )?(?:ks )?(?:eb )?(?<class>k[0-9a-f]+)").Groups["class"].Value}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
 
         Assert.Contains("flex:1 1 0%;min-height:0;", Rule("inner"), StringComparison.Ordinal);
         Assert.Contains("flex:1 0 auto;", Rule("column"), StringComparison.Ordinal);

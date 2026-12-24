@@ -21,7 +21,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Levels { Volume = 75 });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"range\" name=\"f0\"(?: data-aioros-local=\"\")? min=\"0\" max=\"100\" step=\"any\" value=\"75\" class=\"[^\"]+\" style=\"--v:75\">", html);
+        Assert.Matches("<input type=\"range\" name=\"f0\"(?: data-aioros-local=\"\")? min=\"0\" max=\"100\" step=\"any\" value=\"75\" data-change data-throttle=\"100\" class=\"[^\"]+\" style=\"--v:75\">", html);
         Assert.Matches("<input type=\"range\" name=\"f1\"(?: data-aioros-local=\"\")? min=\"-5\" max=\"5\" step=\"0.5\" value=\"2.5\" class=\"[^\"]+\" style=\"--v:2.5\" disabled>", html);
     }
 
@@ -267,7 +267,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("^<div class=\"c ks k[0-9a-f]+\"></div>$", html);
+        Assert.Matches("^<div class=\"c ks eb k[0-9a-f]+\"></div>$", html);
     }
 
     [Fact]
@@ -445,6 +445,30 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         Assert.True(page.Css.Contains("linear-gradient(90deg,var(--f) 0 var(--p),var(--r) 0 calc(100% - 3px),transparent 0)", StringComparison.Ordinal), page.Css[page.Css.IndexOf("slider-runnable-track", StringComparison.Ordinal)..][..300]);
         Assert.Equal(("band", "clear", "clear"), (At(desktop, 290), At(desktop, 298), At(desktop, 299)));
         Assert.Equal(("band", "clear", "clear"), (At(web, 290), At(web, 298), At(web, 299)));
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-60")]
+    public async Task ASliderAndANumberBoxBoundTwoWayPostAsTheyChangeAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <Slider Minimum="0" Maximum="360" Value="{Binding Yaw}" />
+              <Slider Minimum="0" Maximum="360" Value="{Binding Shown, Mode=OneWay}" />
+              <NumericUpDown Value="{Binding Count}" />
+              <TextBlock Text="{Binding Heading}" />
+            </StackPanel>
+            """;
+        var model = new Dial();
+
+        var html = await fixture.OrdinalHtmlAsync(Body, model);
+        var posted = await fixture.PostInOrderAsync(Body, model, ("f0", "180"));
+
+        Assert.Equal(1, Regex.Count(html, "<input type=\"range\"[^>]* data-change data-throttle=\"100\""));
+        Assert.Equal(1, Regex.Count(html, "<input type=\"range\"(?![^>]*data-change)[^>]*>"));
+        Assert.Matches("<input type=\"number\"[^>]* data-change", html);
+        Assert.Equal(180, model.Yaw);
+        Assert.Contains("Facing 180", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
     }
 }
 

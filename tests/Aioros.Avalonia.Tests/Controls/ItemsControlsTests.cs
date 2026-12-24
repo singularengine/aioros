@@ -595,7 +595,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("^<div class=\"c ks k[0-9a-f]+\"><div class=\"c\"></div><div class=\"c\"></div><div class=\"c\"></div></div>$", html);
+        Assert.Matches("^<div class=\"c ks eb k[0-9a-f]+\"><div class=\"c eb\"></div><div class=\"c eb\"></div><div class=\"c eb\"></div></div>$", html);
     }
 
     [Fact]

@@ -31,3 +31,18 @@ public sealed partial class Span : ObservableObject
     [ObservableProperty]
     public partial double High { get; set; } = 800;
 }
+
+public sealed partial class Dial : ObservableObject
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    public partial double Yaw { get; set; } = 20;
+
+    [ObservableProperty]
+    public partial double Shown { get; set; } = 10;
+
+    [ObservableProperty]
+    public partial decimal? Count { get; set; } = 3;
+
+    public string Heading => $"Facing {Yaw:0}";
+}

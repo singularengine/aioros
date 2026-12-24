@@ -72,7 +72,7 @@ const chosen = x => (x.querySelector("option[selected]") || x.querySelector("opt
 function morphValue(current, next, was) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
-  if (field && pendingFields.includes(field.name) || current.dl) return;
+  if (field && pendingFields.includes(field.name) || current.dl || current.tl || current === heldRange) return;
   if (tag === "OPTION") {
     const s = next.hasAttribute("selected");
     if (current.selected !== s && !(field && field.kp)) current.selected = s;
@@ -660,9 +660,22 @@ async function applyAnswer(r) {
   const moved = r.redirected && r.url !== location.href;
   await showAnswer(r, moved, !moved || new URL(r.url).pathname === location.pathname);
 }
+let enterField = null;
+window.addEventListener("keydown", () => enterField = null, true);
+window.addEventListener("keydown", e => {
+  const t = e.target;
+  enterField = e.key === "Enter" && !e.defaultPrevented && !e.isComposing && t.matches && t.matches("input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file])") ? t : null;
+});
+window.addEventListener("keyup", () => enterField = null);
 document.addEventListener("submit", async e => {
   const form = e.target,
-    s = e.submitter;
+    entered = enterField && form === currentForm(),
+    s = entered ? form.querySelector("[data-aioros-default]:not(:disabled)") : e.submitter;
+  enterField = null;
+  if (entered && !s) {
+    e.preventDefault();
+    return;
+  }
   if (form !== currentForm() || e.defaultPrevented || s && s.getAttribute("formmethod") === "get") return;
   if (posting) {
     e.preventDefault();
@@ -704,10 +717,25 @@ document.addEventListener("submit", async e => {
   postPendingFields();
   markBusy(form);
 });
+let heldRange = null;
+document.addEventListener("pointerdown", e => {
+  const t = e.target;
+  if (t.type === "range") heldRange = t;
+}, true);
+["pointerup", "pointercancel"].forEach(n => document.addEventListener(n, () => heldRange = null, true));
+const queueField = n => {
+  pendingFields.includes(n) || pendingFields.push(n);
+  posting || queueRunning || postPendingFields();
+};
 document.addEventListener("input", e => {
   const t = e.target,
-    d = t.dataset && t.dataset.delay;
+    d = t.dataset && t.dataset.delay,
+    th = t.dataset && t.dataset.throttle;
   if (t.type === "range") t.style.setProperty("--v", t.value);
+  if (th && t.name && !t.tl) t.tl = setTimeout(() => {
+    t.tl = 0;
+    queueField(t.name);
+  }, +th);
   if (posting && t.name) typedInPost.add(t.name);
   if (d && t.name) {
     clearTimeout(t.dl);
@@ -763,8 +791,9 @@ document.addEventListener("change", e => {
   if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay) return;
   const own = g.querySelector(":scope>input[type=checkbox][hidden]");
   if (own && own !== t) return;
-  pendingFields.includes(t.name) || pendingFields.push(t.name);
-  posting || queueRunning || postPendingFields();
+  clearTimeout(t.tl);
+  t.tl = 0;
+  queueField(t.name);
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || e.defaultPrevented) return;

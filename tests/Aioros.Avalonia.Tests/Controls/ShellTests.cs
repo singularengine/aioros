@@ -348,7 +348,7 @@ public sealed class ShellTests(EngineFixture fixture)
 
         Assert.Equal("flex-shrink:0;", Rule(page.Css, viewbox, "flex-shrink:0;"));
         Assert.Equal(string.Empty, Rule(page.Css, Owner(html, "Models", 0), "flex-shrink:0;"));
-        Assert.Matches("<div class=\"c hs k[0-9a-f]+\">", html);
+        Assert.Matches("<div class=\"c hs eb k[0-9a-f]+\">", html);
     }
 
     [Fact]

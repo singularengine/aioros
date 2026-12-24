@@ -24,8 +24,6 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class CanvasWriters
 {
-    private const string Hit = "cvh";
-
     public static void WriteCanvas(HtmlContext context, Canvas canvas, ParentKind parent)
     {
         var filled = Filled(canvas, parent);
@@ -62,7 +60,7 @@ internal static class CanvasWriters
         context.Plan.Literal(">");
         if (children.Count > 0 && Drawn(size, children) is { } area)
         {
-            WriteDrawing(context, children, area, background is not null, hidden);
+            WriteDrawing(context, children, area, hidden);
         }
 
         context.Plan.Literal("</div>");
@@ -71,21 +69,16 @@ internal static class CanvasWriters
     /// <summary>
     /// The drawing: an <c>&lt;svg&gt;</c> over the area, in the canvas's flow so the page paints it in its order as Avalonia
     /// does (a positioned one would paint over the siblings after the canvas), its margins placing it where the area starts
-    /// in a box whose size is the canvas's alone (<c>contain:size</c>, as an unsized canvas measures nothing). In a canvas
-    /// with a background it lets the pointer through to the canvas's box and its children take it back, as Avalonia
-    /// hit-tests that canvas on its own bounds and its children on theirs, where an <c>&lt;svg&gt;</c> in HTML is hit on its
-    /// whole box.
+    /// in a box whose size is the canvas's alone (<c>contain:size</c>, as an unsized canvas measures nothing). It lets the
+    /// pointer through to the canvas's box, or past a canvas without a background, and its shapes take it back on what they
+    /// paint, as Avalonia hit-tests a canvas on its own bounds when it has a background and each shape on its geometry, where
+    /// an <c>&lt;svg&gt;</c> in HTML is hit on its whole box (<see cref="Panels.EmptyBoxes"/>).
     /// </summary>
-    private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, bool hit, HashSet<Shape> hidden)
+    private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, HashSet<Shape> hidden)
     {
         var placed = new StringBuilder(area.Position == default ? "display:block;overflow:visible;" : $"display:block;margin:{CssValues.Px(area.Y)} 0 0 {CssValues.Px(area.X)};overflow:visible;");
-        if (hit)
-        {
-            context.Sheet.AddRule(Hit, $".{Hit}{{pointer-events:none}}.{Hit}>*{{pointer-events:auto}}\n");
-        }
-
         var view = area.Position == default ? string.Empty : $" viewBox=\"{CssValues.Num(area.X)} {CssValues.Num(area.Y)} {CssValues.Num(area.Width)} {CssValues.Num(area.Height)}\"";
-        context.Plan.Literal($"<svg width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\"{view} class=\"{context.Sheet.Class(hit ? Hit : null, placed)}\">");
+        context.Plan.Literal($"<svg width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\"{view} class=\"{context.Sheet.Class(Panels.EmptyBoxes.Class(context.Sheet), placed)}\">");
         var paints = new SvgPaints { Follows = true };
         foreach (var shape in children)
         {

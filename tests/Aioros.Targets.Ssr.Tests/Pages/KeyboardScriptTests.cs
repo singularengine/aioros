@@ -263,6 +263,56 @@ public sealed class KeyboardScriptTests
         public string Title => "Keys";
     }
 
+    [Fact]
+    [Trait("AC", "FOCUS-20")]
+    public async Task AnEnterKeyBindingOfATextBoxFiresWhileTheVisitorTypesInItAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <button id="react" type="submit" name="_btn" value="0|">React</button>
+            <button id="send" type="button" hidden data-aioros-scope data-aioros-key="Enter" onclick="hits.push(this.id)"></button><input id="composer" value="hi">
+            <button id="newline" type="button" hidden data-aioros-scope data-aioros-key="Enter" onclick="hits.push(this.id)"></button><textarea id="notes"></textarea>
+            """);
+        var page = stage.Page;
+        var posts = 0;
+        page.Request += (_, request) => posts += request.Method == "POST" ? 1 : 0;
+        await page.EvaluateAsync("() => { window.hits = []; }");
+
+        await page.FocusAsync("#composer");
+        await page.Keyboard.PressAsync("Enter");
+        await page.FocusAsync("#notes");
+        await page.Keyboard.PressAsync("Enter");
+        var hits = await page.EvaluateAsync<string[]>("() => window.hits");
+        var typed = await page.EvaluateAsync<string>("() => document.querySelector('#notes').value");
+
+        Assert.Equal(["send"], hits);
+        Assert.Equal("\n", typed);
+        Assert.Equal(0, posts);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-21")]
+    public async Task EnterInATextFieldPressesOnlyThePagesDefaultButtonAsync()
+    {
+        var posts = new List<string>();
+        await using (var plain = await Stage.StartAsync("""<button id="react" type="submit" name="_btn" value="0|">React</button><input id="search" value="x"><button type="button" hidden data-aioros-key="ctrl+KeyQ"></button>"""))
+        {
+            plain.Page.Request += (_, request) => posts.Add("plain " + Uri.UnescapeDataString(request.Method == "POST" ? request.PostData ?? string.Empty : string.Empty));
+            await plain.Page.FocusAsync("#search");
+            await plain.Page.Keyboard.PressAsync("Enter");
+            await plain.Page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => r(0)))");
+        }
+
+        await using var chosen = await Stage.StartAsync("""<button id="react" type="submit" name="_btn" value="0|">React</button><input id="name" value="x"><button id="join" type="submit" name="_btn" value="1|" data-aioros-default>Join</button><button type="button" hidden data-aioros-key="ctrl+KeyQ"></button>""");
+        var posted = chosen.Page.WaitForRequestAsync(request => request.Method == "POST");
+        await chosen.Page.FocusAsync("#name");
+        await chosen.Page.Keyboard.PressAsync("Enter");
+        var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
+
+        Assert.DoesNotContain(posts, static post => post.Contains("_btn", StringComparison.Ordinal));
+        Assert.Contains("_btn=1|", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("_btn=0|", body, StringComparison.Ordinal);
+    }
+
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page) : IAsyncDisposable
     {
         public IPage Page => page;

@@ -1027,4 +1027,20 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
 
     private static System.Collections.Immutable.ImmutableDictionary<string, string> GatedForm(string html, string pressed, bool edits) =>
         Names.Form(html, edits ? [("f0", "on")] : []).SetItem("_btn", Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|" + pressed + ")\"").Groups[1].Value);
+
+    [Fact]
+    [Trait("AC", "BUTTONS-140")]
+    public async Task ADefaultButtonIsMarkedForTheKeyboardScriptAsync()
+    {
+        var html = await fixture.OrdinalHtmlAsync("""
+            <StackPanel>
+              <Button Content="Join" IsDefault="True" Command="{Binding PingCommand}" />
+              <Button Content="Leave" Command="{Binding PingCommand}" />
+            </StackPanel>
+            """, new Profile());
+
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" data-aioros-default[^>]*>Join</button>", html);
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" class=\"[^\"]+\">Leave</button>", html);
+    }
 }
+

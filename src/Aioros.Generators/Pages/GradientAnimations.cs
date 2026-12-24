@@ -15,7 +15,7 @@ namespace Aioros.Generators.Pages;
 /// foreground the control inherits before any style's gradient applies. The rule holds for a style setter of the same
 /// property in the same file or either of them in the app's styles (a file whose root is <c>Application</c> or
 /// <c>Styles</c>), when one's type is the other's or derives from it as their selectors take it; a gradient the element
-/// sets itself is a local value the animation starts from, and is never reported.
+/// sets itself is a local value the animation starts from: a style whose elements all set it are not reported.
 /// </summary>
 internal static class GradientAnimations
 {
@@ -37,7 +37,7 @@ internal static class GradientAnimations
                 var other = setters.OrderBy(setter => Selector(setter.Style) == Selector(style) ? 0 : 1).FirstOrDefault(setter => setter.Property == property && (setter.Solid || property == "Foreground")
                     && (setter.Path == file.Path || setter.Wide || file.Wide)
                     && setter.Matched.Any(matched => targets.Any(target => StyleSelectors.Overlap((target.Type, target.Derived), (matched.Type, matched.Derived)))));
-                if (other.Style is not null)
+                if (other.Style is not null && !SetLocally(styled.Select(found => found.Root), style, property))
                 {
                     output.ReportDiagnostic(Diagnostic.Create(Diagnostics.AnimatedGradientOverSetter, KeptMembers.At(file.Path, attribute), Selector(style), property, targets[0].Type.Name, Selector(other.Style)));
                 }
@@ -62,6 +62,28 @@ internal static class GradientAnimations
             .Where(found => found.Style is not null)
             .Select(found => (Style: found.Style, Property: Name(found.Setter.Attribute("Property")!.Value), Solid: Solid(found.Setter), Matched: StyleSelectors.Matched(compilation, found.Style).ToList()))
             .Where(found => found.Matched.Count > 0);
+
+    /// <summary>
+    /// Whether the elements of the app's XAML the animating style's classes reach all set the property to a gradient
+    /// themselves (<c>&lt;TextBlock.Foreground&gt;&lt;LinearGradientBrush&gt;</c>), a local value Avalonia's animation
+    /// starts from, and at least one does; a style whose last selector names no class reaches every element of its type,
+    /// which is left to the report.
+    /// </summary>
+    private static bool SetLocally(IEnumerable<XElement> roots, XElement style, string property)
+    {
+        var last = Selector(style).Split([' ', '>'], StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? string.Empty;
+        var type = last.Split('.', ':', '[')[0];
+        var classes = last.Split(':', '[')[0].Split('.').Skip(1).Where(name => name.Length > 0).ToList();
+        if (type.Length == 0 || classes.Count == 0)
+        {
+            return false;
+        }
+
+        var reached = roots.SelectMany(root => root.DescendantsAndSelf())
+            .Where(element => element.Name.LocalName == type && element.Attribute("Classes")?.Value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries) is { } names && classes.All(names.Contains))
+            .ToList();
+        return reached.Count > 0 && reached.All(element => element.Elements().Any(child => child.Name.LocalName == type + "." + property && Gradient(child)));
+    }
 
     private static bool Gradient(XElement setter) =>
         setter.Descendants().Any(element => element.Name.LocalName.EndsWith("GradientBrush", StringComparison.Ordinal));

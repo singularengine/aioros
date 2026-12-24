@@ -88,7 +88,16 @@ public sealed partial class IssueViewModel(IssueData data, IIssueFunctions issue
 }
 ```
 
-A loader can also answer with `LoaderResult.Redirect("/login")`. The loaders of a page and its layouts run in parallel. Marking a loader `[Cached(60)]` declares that its data is the same for every visitor for 60 seconds, so the page can be served from the cache.
+A loader can also answer with `LoaderResult.Redirect("/login")`. A loader that only redirects, and so has no data, returns `LoaderOutcome` (or `Task<LoaderOutcome>`), and its page needs no `x:DataType`:
+
+```csharp
+public sealed class AccountsLoader
+{
+    public LoaderOutcome Load() => LoaderResult.Redirect("/accounts/everyday");
+}
+```
+
+`LoaderResult<object>` does not work there: the build reports that the page declares no view model to take an `object`. The loaders of a page and its layouts run in parallel. Marking a loader `[Cached(60)]` declares that its data is the same for every visitor for 60 seconds, so the page can be served from the cache.
 
 ## Commands and fields
 
@@ -461,7 +470,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 
 | Diagnostic | What it reports |
 | --- | --- |
-| `AIOROS010` | A page that cannot become a render plan: one error for each reason, each with its XAML element, so every miss of a page shows in one build |
+| `AIOROS010` | A page that cannot become a render plan: one error for each reason, each with its XAML element, so every miss of a page shows at once. Reported when `aioros build` precompiles the pages, and in development by the warm-up's log as the app starts (the same text, under `PlanMisses`), not by `dotnet build`: a miss is only known once Avalonia writes the page from the model its loader returns, and `dotnet build` compiles the app without running its startup and loaders, which the editor's and `dotnet watch`'s builds must not do |
 | `AIOROS012` | A page view model registered as a singleton, which would be shared between users |
 | `AIOROS013` | Static mutable state in a view model |
 | `AIOROS014` | A process-wide messenger or service locator |

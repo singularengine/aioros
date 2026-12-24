@@ -258,4 +258,33 @@ public sealed class KeyFrameGeneratorTests
         Assert.StartsWith("The style 'Button.glow' animates 'Background' between gradient brushes in its key frames, and the style 'Button.flat' sets 'Background'", warnings[1].Message, StringComparison.Ordinal);
         Assert.StartsWith("The style ':is(Control).aurora' animates 'Foreground' between gradient brushes in its key frames, and the style 'TextBlock.title' sets 'Foreground'", warnings[2].Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-447")]
+    public void AGradientEveryAnimatedElementSetsItselfIsNotReported()
+    {
+        const string Gradient = """<TextBlock.Foreground><LinearGradientBrush><GradientStop Color="Gold" Offset="0" /></LinearGradientBrush></TextBlock.Foreground>""";
+        var result = new GeneratorHarness()
+            .Source(Transforms)
+            .Xaml("Pages/Page.axaml", $"""
+                <StackPanel>
+                    <StackPanel.Styles>
+                        <Style Selector="TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+                        {Shimmer("TextBlock.headline", "Foreground")}
+                        {Shimmer("TextBlock.banner", "Foreground")}
+                    </StackPanel.Styles>
+                    <TextBlock Classes="headline" Text="Design in motion.">{Gradient}</TextBlock>
+                    <TextBlock Classes="big headline" Text="Again">{Gradient}</TextBlock>
+                    <TextBlock Classes="banner" Text="Sale">{Gradient}</TextBlock>
+                    <TextBlock Classes="banner" Text="Plain" />
+                </StackPanel>
+                """)
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS068").Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).ToList();
+
+        var warning = Assert.Single(warnings);
+        Assert.StartsWith("The style 'TextBlock.banner' animates 'Foreground'", warning, StringComparison.Ordinal);
+        Assert.Contains("so the desktop fails to show the page holding it", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("never opens", warning, StringComparison.Ordinal);
+    }
 }

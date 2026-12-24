@@ -55,7 +55,8 @@ internal static class ShapeWriters
 
     public static void WriteBox(HtmlContext context, Shape shape, ParentKind parent)
     {
-        if ((SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 }) && !double.IsNaN(shape.Width) && !double.IsNaN(shape.Height))
+        if ((SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 } || shape.Fill is IImageBrush { Opacity: < 1 } || shape.Stroke is IImageBrush)
+            && !double.IsNaN(shape.Width) && !double.IsNaN(shape.Height))
         {
             WriteGeometry(context, shape, parent);
             return;

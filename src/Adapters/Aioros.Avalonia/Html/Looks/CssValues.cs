@@ -11,7 +11,7 @@ internal static class CssValues
         ? Color(global::Avalonia.Media.Color.FromArgb((byte)(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B))
         : null;
 
-    public static string? Paint(IBrush? brush, global::Avalonia.Size size = default) => Brush(brush) ?? CssGradients.Of(brush, size);
+    public static string? Paint(IBrush? brush, global::Avalonia.Size size = default) => Brush(brush) ?? CssGradients.Of(brush, size) ?? ImageFills.Of(brush);
 
     public static string Matrix(global::Avalonia.Matrix matrix) =>
         $"matrix({Num(matrix.M11)},{Num(matrix.M12)},{Num(matrix.M21)},{Num(matrix.M22)},{Num(matrix.M31)},{Num(matrix.M32)})";

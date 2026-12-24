@@ -11,7 +11,7 @@ let stream = null,
   pushes = 0,
   answeredPushes = 0;
 function morph(current, next) {
-  let flagChanged;
+  let flagChanged, tr;
   if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
     const x = next.cloneNode(true);
     current.replaceWith(x);
@@ -45,6 +45,7 @@ function morph(current, next) {
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
       k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy(),
       o = morphModule && morphModule.o(current, next);
+    tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
     for (const t of [...current.attributes]) if (!k(t) && !next.hasAttribute(t.name)) current.removeAttribute(t.name);
     o && morphModule.v(current, o);
@@ -52,6 +53,7 @@ function morph(current, next) {
     morphValue(current, next, was);
   }
   morphChildren(current, next);
+  tr && transitionModule.a(current, tr);
   flagChanged !== void 0 && syncFlips(current, flagChanged);
 }
 function syncFlips(panel, on) {
@@ -90,13 +92,13 @@ function morphValue(current, next, was) {
 }
 function morphChildren(current, next) {
   const isDeck = n => n.nodeType === 1 && n.matches(".notice[data-aioros-deck]"),
-    currentNodes = [...current.childNodes].filter(n => !isDeck(n)),
+    currentNodes = [...current.childNodes].filter(n => !isDeck(n) && !(transitionModule && transitionModule.l(n))),
     nextNodes = [...next.childNodes].filter(n => !isDeck(n));
   for (let i = 0; i < nextNodes.length; i++) i < currentNodes.length ? morph(currentNodes[i], nextNodes[i]) : initMorphed(current.appendChild(nextNodes[i].cloneNode(true)));
   for (let i = nextNodes.length; i < currentNodes.length; i++) currentNodes[i].remove();
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
-let morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
+let transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
 const styleSelector = "style[data-aioros-style]",
   styleKey = e => e.dataset.aiorosStyle.split(":")[0],
   adoptStyles = n => {
@@ -139,6 +141,7 @@ const styleSelector = "style[data-aioros-style]",
     scrollerModule || importWhenPresent("[data-aioros-scroller]", "/_aioros/scroller.js", x => scrollerModule = x);
     swipeModule ? swipeModule.i() : importWhenPresent("[data-aioros-deck],[data-aioros-swipe]", "/_aioros/swipe.js", x => swipeModule = x);
     answerModule ? answerModule.i() : importWhenPresent("[data-aioros-needs-answer]", "/_aioros/answer.js", x => answerModule = x);
+    transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
 const currentForm = () => document.querySelector("form");

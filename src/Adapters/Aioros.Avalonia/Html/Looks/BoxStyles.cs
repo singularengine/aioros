@@ -88,7 +88,7 @@ internal static class BoxStyles
     /// </summary>
     public static string? Layered(string? fill, string? border) => fill is null || border is null
         ? null
-        : $"{(fill.Contains("gradient(", StringComparison.Ordinal) ? fill : $"linear-gradient({fill},{fill})")} padding-box,{border} border-box";
+        : $"{(fill.Contains("gradient(", StringComparison.Ordinal) || fill.StartsWith("url(", StringComparison.Ordinal) ? fill : $"linear-gradient({fill},{fill})")} padding-box,{border} border-box";
 
     /// <summary>
     /// The mask that keeps a box's border band and drops its padding box, so a gradient on its border box is a ring with

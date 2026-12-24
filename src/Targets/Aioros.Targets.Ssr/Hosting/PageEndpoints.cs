@@ -145,6 +145,7 @@ public static class PageEndpoints
         endpoints.MapGet(Documents.ScrollScript.Prefix + "{name}", Documents.ScrollScript.ServeAsync);
         endpoints.MapGet(Documents.CopyScript.Prefix + "{name}", Documents.CopyScript.ServeAsync);
         endpoints.MapGet(Documents.RevealScript.Prefix + "{name}", Documents.RevealScript.ServeAsync);
+        endpoints.MapGet(Documents.TransitionScript.Prefix + "{name}", Documents.TransitionScript.ServeAsync);
         endpoints.MapGet(Documents.AnswerScript.Prefix + "{name}", Documents.AnswerScript.ServeAsync);
         endpoints.MapGet(Documents.ModalScript.Prefix + "{name}", Documents.ModalScript.ServeAsync);
         endpoints.MapGet(Documents.ChoiceScript.Prefix + "{name}", Documents.ChoiceScript.ServeAsync);

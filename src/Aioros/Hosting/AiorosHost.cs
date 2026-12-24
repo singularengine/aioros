@@ -24,6 +24,9 @@ public static partial class AiorosHost
 {
     public const string FontsPath = "/_aioros/fonts";
 
+    /// <summary>Where the images of an app's Avalonia resources are served, under the fingerprint of their bytes.</summary>
+    public const string ImagesPath = "/_aioros/images";
+
     /// <summary>
     /// The only settings file an installed client ships and reads, layered over <c>appsettings.json</c> and under the
     /// environment and the command line. Everything in it reaches every user of the installed app, so it holds no secret.

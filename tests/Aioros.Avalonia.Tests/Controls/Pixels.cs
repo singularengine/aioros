@@ -25,6 +25,31 @@ internal static class Pixels
         return bgra ? (bytes[index + 2], bytes[index + 1], bytes[index]) : (bytes[index], bytes[index + 1], bytes[index + 2]);
     }
 
+    /// <summary>The share of the pixels sampled every <paramref name="step"/> pixels over a region whose colors differ between two renders by more than <paramref name="tolerance"/> in a channel.</summary>
+    public static double Differing(byte[] first, byte[] second, int width, int height, int step = 2, int tolerance = 48)
+    {
+        var (one, oneWidth, oneBgra) = Decode(first);
+        var (two, twoWidth, twoBgra) = Decode(second);
+        static (int R, int G, int B) Color(byte[] bytes, int stride, bool bgra, int x, int y)
+        {
+            var index = ((y * stride) + x) * 4;
+            return bgra ? (bytes[index + 2], bytes[index + 1], bytes[index]) : (bytes[index], bytes[index + 1], bytes[index + 2]);
+        }
+
+        var (sampled, differing) = (0, 0);
+        for (var y = 0; y < height; y += step)
+        {
+            for (var x = 0; x < width; x += step)
+            {
+                var (a, b) = (Color(one, oneWidth, oneBgra, x, y), Color(two, twoWidth, twoBgra, x, y));
+                sampled++;
+                differing += Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B))) > tolerance ? 1 : 0;
+            }
+        }
+
+        return (double)differing / sampled;
+    }
+
     private static (byte[] Bytes, int Width, bool Bgra) Decode(byte[] png)
     {
         using var stream = new MemoryStream(png);

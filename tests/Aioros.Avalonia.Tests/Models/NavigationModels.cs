@@ -231,3 +231,18 @@ public sealed class Folds : ItemsControl
         }
     }
 }
+
+public sealed record Planet(string Name, string Kind);
+
+public sealed partial class Planets : ObservableObject
+{
+    public static Planet Earth { get; } = new("Earth", "Rocky");
+
+    public static Planet Jupiter { get; } = new("Jupiter", "Gas giant");
+
+    [ObservableProperty]
+    public partial Planet Selected { get; set; } = Earth;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Pick() => Selected = Jupiter;
+}

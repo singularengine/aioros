@@ -15,6 +15,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="OxyPlot.Core" />
     <PackageReference Include="AsyncImageLoader.Avalonia" />
+    <PackageReference Include="System.IO.Hashing" />
     <ProjectReference Include="..\..\Aioros.Abstractions\Aioros.Abstractions.csproj" />
     <ProjectReference Include="..\..\Aioros.Markup\Aioros.Markup.csproj" />
     <ProjectReference Include="..\..\Aioros.Runtime\Aioros.Runtime.csproj" />

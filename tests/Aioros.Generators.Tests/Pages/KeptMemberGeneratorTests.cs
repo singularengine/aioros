@@ -280,6 +280,120 @@ public sealed class KeptMemberGeneratorTests
         Assert.DoesNotContain(compiled.Diagnostics, diagnostic => diagnostic.Id == "AIOROS044");
     }
 
+    private const string ObservableToolkits = """
+        namespace CommunityToolkit.Mvvm.ComponentModel
+        {
+            [System.AttributeUsage(System.AttributeTargets.Field | System.AttributeTargets.Property)]
+            public sealed class ObservablePropertyAttribute : System.Attribute { }
+        }
+
+        namespace CommunityToolkit.Mvvm.Input
+        {
+            [System.AttributeUsage(System.AttributeTargets.Method)]
+            public sealed class RelayCommandAttribute : System.Attribute { }
+        }
+
+        namespace ReactiveUI.SourceGenerators
+        {
+            public enum AccessModifier { Public, Protected, Internal, Private, InternalProtected, PrivateProtected, Init }
+
+            [System.AttributeUsage(System.AttributeTargets.Field)]
+            public sealed class ReactiveAttribute : System.Attribute { public AccessModifier SetModifier { get; set; } }
+        }
+        """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-440")]
+    public void AKeptMemberMayBeThePropertyOfAnObservableField()
+    {
+        const string Model = """
+            namespace App.Models;
+            using CommunityToolkit.Mvvm.ComponentModel;
+            using ReactiveUI.SourceGenerators;
+            public sealed record Row(string Name);
+            public sealed partial class SystemModel
+            {
+                [ObservableProperty] private string _selectedName = "Earth";
+                [ObservableProperty] private bool m_zoomed;
+                [ObservableProperty] private int count = 2;
+                [Reactive(SetModifier = AccessModifier.Private)] private int _locked;
+                [ObservableProperty] private Row _row = new("a");
+            }
+            """;
+        const string Generated = """
+            namespace App.Models;
+            public sealed partial class SystemModel
+            {
+                public string SelectedName { get => _selectedName; set => _selectedName = value; }
+                public bool Zoomed { get => m_zoomed; set => m_zoomed = value; }
+                public int Count { get => count; set => count = value; }
+                public int Locked { get => _locked; private set => _locked = value; }
+                public Row Row { get => _row; set => _row = value; }
+            }
+            """;
+        var kept = new GeneratorHarness()
+            .Source(ObservableToolkits)
+            .Source(Model)
+            .Generated(Generated)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "SystemModel", " a:Web.Keep=\"SelectedName, Zoomed, Count\"")
+            .Run();
+        var rejected = new GeneratorHarness()
+            .Source(ObservableToolkits)
+            .Source(Model)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "SystemModel", " a:Web.Keep=\"Locked, _selectedName, Row\"")
+            .Run();
+        var page = kept.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.SystemModel")!;
+        var source = Activator.CreateInstance(model)!;
+        model.GetProperty("SelectedName")!.SetValue(source, "Mars");
+        model.GetProperty("Zoomed")!.SetValue(source, true);
+        model.GetProperty("Count")!.SetValue(source, 7);
+        var target = Activator.CreateInstance(model)!;
+
+        Assert.Empty(kept.Diagnostics);
+        Assert.Equal(["SelectedName", "Zoomed", "Count"], page.Kept.Select(member => member.Path));
+        Assert.All(page.Kept, member => Assert.True(member.Write(target, member.Read(source)), member.Path));
+        Assert.Equal(("Mars", true, 7), ((string)model.GetProperty("SelectedName")!.GetValue(target)!, (bool)model.GetProperty("Zoomed")!.GetValue(target)!, (int)model.GetProperty("Count")!.GetValue(target)!));
+        Assert.Single(Errors(rejected, "AIOROS042"), error => error.Message.Contains("'Locked'", StringComparison.Ordinal));
+        Assert.Single(Errors(rejected, "AIOROS041"), error => error.Message.Contains("'_selectedName'", StringComparison.Ordinal) && error.Message.Contains("App.Models.SystemModel", StringComparison.Ordinal));
+        Assert.Single(Errors(rejected, "AIOROS043"), error => error.Message.Contains("App.Models.Row'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-441")]
+    public void ACommandsUnkeptStateOnAnObservableFieldsPropertyIsReported()
+    {
+        const string Board = """
+            namespace App.Models
+            {
+            using CommunityToolkit.Mvvm.ComponentModel;
+            using CommunityToolkit.Mvvm.Input;
+            public sealed partial class BoardModel
+            {
+                [ObservableProperty] private int _page = 1;
+                [ObservableProperty] private bool _isSheetOpen;
+                [RelayCommand] private void Next() => Page++;
+                [RelayCommand] private void OpenSheet() => IsSheetOpen = true;
+            }
+            }
+            """;
+        var result = new GeneratorHarness()
+            .Source(ObservableToolkits)
+            .Source(Board, "Models/BoardModel.cs")
+            .Xaml("Pages/board/Page.axaml", """
+                <StackPanel>
+                    <TextBlock Text="{Binding Page}" /><Border IsVisible="{Binding IsSheetOpen}" />
+                    <Button Command="{Binding NextCommand}" /><Button Command="{Binding OpenSheetCommand}" />
+                </StackPanel>
+                """, "BoardModel", " a:Web.Keep=\"IsSheetOpen\"")
+            .Run();
+
+        var warning = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Id == "AIOROS044");
+        Assert.Contains("'Next' sets 'Page'", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("a:Web.Keep=\"Page\"", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal("/app/Models/BoardModel.cs", warning.Location.GetLineSpan().Path);
+    }
+
     private static List<(string Message, int Line)> Errors(GeneratorResult result, string id) =>
         [.. result.Diagnostics.Where(diagnostic => diagnostic.Id == id)
             .Select(diagnostic => (diagnostic.GetMessage(CultureInfo.InvariantCulture), diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1))

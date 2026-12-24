@@ -107,17 +107,113 @@ public sealed class MediaControlsTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "MEDIA-06")]
-    public async Task ImagesAreDataUriImgsAsync()
+    public async Task ImagesOfAssetsAreShownFromTheirAddressAsync()
     {
         var page = await fixture.CompileAsync("""
             <Image Source="avares://Aioros.Avalonia.Tests/Assets/dot.png" Width="40" Stretch="UniformToFill" AutomationProperties.Name="A red dot" HorizontalAlignment="Left" />
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        var image = Assert.Single(Regex.Matches(html, "^<img src=\"data:image/png;base64,([A-Za-z0-9+/=]+)\" alt=\"A red dot\" width=\"2\" height=\"2\" class=\"(k[0-9a-f]+)\">$"));
-        var png = Convert.FromBase64String(image.Groups[1].Value);
-        Assert.Equal((2, 2), (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20))));
+        var image = Assert.Single(Regex.Matches(html, "^<img src=\"/_aioros/images/([0-9a-f]{16})/Aioros.Avalonia.Tests/Assets/dot.png\" alt=\"A red dot\" width=\"2\" height=\"2\" class=\"(k[0-9a-f]+)\">$"));
+        Assert.Equal(Fingerprint("Assets/dot.png"), image.Groups[1].Value);
         Assert.Contains($".{image.Groups[2].Value}{{width:40px;align-self:flex-start;flex:1 1 0%;min-height:0;height:auto;object-fit:cover;}}", page.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("data:", html, StringComparison.Ordinal);
+        foreach (var format in new[] { "jpg", "gif", "webp", "bmp" })
+        {
+            var other = await fixture.HtmlAsync($"""<Image Source="avares://Aioros.Avalonia.Tests/Assets/halves.{format}" Width="40" HorizontalAlignment="Left" />""");
+            Assert.Contains($"<img src=\"/_aioros/images/{Fingerprint($"Assets/halves.{format}")}/Aioros.Avalonia.Tests/Assets/halves.{format}\" alt=\"\" width=\"40\" height=\"20\"", other, StringComparison.Ordinal);
+        }
+    }
+
+    private static string Fingerprint(string path) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.Read(typeof(MediaControlsTests).Assembly, path)!).AsSpan(0, 8));
+
+    private static string Halves => $"/_aioros/images/{Fingerprint("Assets/halves.png")}/Aioros.Avalonia.Tests/Assets/halves.png";
+
+    [Fact]
+    [Trait("AC", "MEDIA-30")]
+    public async Task ABitmapThatNoAssetDecodesToIsADataUriImageAsync()
+    {
+        var html = await fixture.HtmlAsync("""
+            <StackPanel>
+              <Image Source="{Binding Drawn}" Width="3" HorizontalAlignment="Left" />
+              <Image Source="{Binding Scaled}" Width="20" HorizontalAlignment="Left" />
+            </StackPanel>
+            """, new DrawnPictures());
+
+        Assert.Equal(2, Regex.Count(html, "<img src=\"data:image/png;base64,[A-Za-z0-9+/=]+\""));
+        Assert.DoesNotContain("/_aioros/images/", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-31")]
+    public async Task ImageBrushesFillBoxesAsAvaloniaStretchesAndAlignsThemAsync()
+    {
+        const string Brush = "<ImageBrush Source=\"avares://Aioros.Avalonia.Tests/Assets/halves.png\"";
+        var body = $"""
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Rectangle Width="60" Height="60"><Rectangle.Fill>{Brush} Stretch="Fill" /></Rectangle.Fill></Rectangle>
+              <Rectangle Width="60" Height="60"><Rectangle.Fill>{Brush} Stretch="Uniform" /></Rectangle.Fill></Rectangle>
+              <Rectangle Width="60" Height="60"><Rectangle.Fill>{Brush} Stretch="UniformToFill" /></Rectangle.Fill></Rectangle>
+              <Rectangle Width="60" Height="60"><Rectangle.Fill>{Brush} Stretch="None" AlignmentX="Left" AlignmentY="Bottom" /></Rectangle.Fill></Rectangle>
+              <Rectangle Width="60" Height="60"><Rectangle.Fill>{Brush} Stretch="Fill" TileMode="Tile" DestinationRect="0,0,20,10" /></Rectangle.Fill></Rectangle>
+              <Ellipse Width="60" Height="60"><Ellipse.Fill>{Brush} Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
+              <Border Width="60" Height="60"><Border.Background>{Brush} Stretch="Uniform" AlignmentY="Top" /></Border.Background></Border>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(body);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 520, 80);
+        var desktop = await fixture.CaptureAsync(body, width: 520, height: 80);
+
+        foreach (var placement in new[] { "50% 50%/100% 100% no-repeat", "50% 50%/contain no-repeat", "50% 50%/cover no-repeat", "0% 100%/40px 20px no-repeat", "0px 0px/20px 10px repeat", "50% 0%/contain no-repeat" })
+        {
+            Assert.Contains($"background:url({Halves}) {placement};", page.Css, StringComparison.Ordinal);
+        }
+
+        Assert.InRange(Pixels.Differing(desktop, web, 520, 80), 0, 0.03);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-32")]
+    public async Task ImageBrushesOnDrawnShapesArePatternsAsync()
+    {
+        const string Body = """
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Path Data="M0,0 L60,0 L60,60 L0,60 Z"><Path.Fill><ImageBrush Source="avares://Aioros.Avalonia.Tests/Assets/halves.png" Stretch="UniformToFill" /></Path.Fill></Path>
+              <Rectangle Width="60" Height="60"><Rectangle.Fill><ImageBrush Source="avares://Aioros.Avalonia.Tests/Assets/halves.png" Stretch="Fill" Opacity="0.5" /></Rectangle.Fill></Rectangle>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var html = EngineFixture.Body(page);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 160, 80);
+        var desktop = await fixture.CaptureAsync(Body, width: 160, height: 80);
+
+        Assert.Contains($"<pattern id=\"vp", html, StringComparison.Ordinal);
+        Assert.Contains($"patternUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"60\" height=\"60\"><image href=\"{Halves}\" x=\"-30\" y=\"0\" width=\"120\" height=\"60\" preserveAspectRatio=\"none\"/></pattern>", html, StringComparison.Ordinal);
+        Assert.Contains($"<image href=\"{Halves}\" x=\"0\" y=\"0\" width=\"60\" height=\"60\" preserveAspectRatio=\"none\" opacity=\"0.5\"/>", html, StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 160, 80), 0, 0.03);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-33")]
+    public async Task ABoundImageBrushSourceKeepsThePlanAsync()
+    {
+        const string Resources = "<StackPanel.Resources><m:AssetTextures x:Key=\"Texture\" /></StackPanel.Resources>";
+        var planned = await fixture.PlansLikeAvaloniaAsync($$$"""
+            <StackPanel>{{{Resources}}}
+              <Ellipse Width="40" Height="40" HorizontalAlignment="Left"><Ellipse.Fill><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
+            </StackPanel>
+            """, new TextureModel(), new TextureModel { Texture = "dot" });
+        var drawn = await fixture.CompileAsync($$$"""
+            <StackPanel>{{{Resources}}}
+              <Path Data="M0,0 L40,0 L40,40 Z"><Path.Fill><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" /></Path.Fill></Path>
+            </StackPanel>
+            """, new TextureModel());
+
+        Assert.Contains($"style=\"background:url({Halves}) 50% 50%/cover no-repeat\"", EngineFixture.Body(planned, new TextureModel()), StringComparison.Ordinal);
+        Assert.Contains($"style=\"background:url(/_aioros/images/{Fingerprint("Assets/dot.png")}/Aioros.Avalonia.Tests/Assets/dot.png) 50% 50%/cover no-repeat\"", EngineFixture.Body(planned, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
+        Assert.False(drawn.Reusable);
+        Assert.Contains("ImageBrush.Source", drawn.Failure, StringComparison.Ordinal);
     }
 
     [Fact]

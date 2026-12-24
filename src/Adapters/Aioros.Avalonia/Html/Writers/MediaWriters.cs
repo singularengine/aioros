@@ -1,6 +1,6 @@
 using System.Globalization;
+using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html.Looks;
-using Aioros.Avalonia.Html.Vectors;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Automation;
@@ -30,7 +30,6 @@ internal static class MediaWriters
             return;
         }
 
-        var png = Drawings.Encode(bitmap);
         var style = context.Box(image, parent);
         style.Append((double.IsNaN(image.Width), double.IsNaN(image.Height)) switch
         {
@@ -41,7 +40,7 @@ internal static class MediaWriters
             _ => string.Empty,
         });
         style.Append(Fit(image.Stretch));
-        context.Plan.Literal($"<img src=\"data:image/png;base64,{png.Base64}\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"{png.Width}\" height=\"{png.Height}\"");
+        context.Plan.Literal($"<img src=\"{ServedImages.Source(bitmap)}\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"{CssValues.Num(bitmap.Size.Width)}\" height=\"{CssValues.Num(bitmap.Size.Height)}\"");
         context.Root(image, null, style, attributes: false);
         context.Plan.Literal(">");
     }

@@ -15,7 +15,8 @@ namespace Aioros.Avalonia.Html.Looks;
 /// <summary>
 /// Bound values written as the element's inline style, so each render writes the model's value: the size, the margin,
 /// the opacity, a single rotate, scale, translate, skew or matrix transform or a bound render transform, a frame's
-/// background, padding and corner radius, a box shape's fill (its background), a border's shadow, and the text color
+/// background, padding and corner radius, a box shape's fill (its background), the bound source of an image brush that
+/// fills either, a border's shadow, and the text color
 /// and size of text and of controls with text content. Only elements whose writer opens them with <see cref="HtmlContext.Root"/> (containers, text, icons and
 /// the rooted control writers) take them, and their class leaves those declarations out; elsewhere the value stays in
 /// the class and the plan reports the binding it does not follow.
@@ -61,6 +62,11 @@ internal static class BoundStyles
         Add(LocalBindings.IsBound(control, Layoutable.WidthProperty), "width", Layoutable.WidthProperty, ValueFormat.CssNumber, "px");
         var background = Background(control);
         Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
+        if (background is not null && !Bound(control, background) && control.GetValue(background) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty))
+        {
+            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image)) { Target = image });
+        }
+
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);

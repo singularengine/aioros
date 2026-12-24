@@ -1,0 +1,42 @@
+const transitionAttribute = "data-aioros-transition",
+  leavingAttribute = "data-aioros-leaving",
+  reducedMotion = matchMedia("(prefers-reduced-motion: reduce)"),
+  written = new WeakMap();
+const leaving = n => n.nodeType === 1 && n.hasAttribute(leavingAttribute);
+function init() {
+  document.querySelectorAll(`[${transitionAttribute}]`).forEach(e => written.has(e) || written.set(e, e.innerHTML));
+}
+function before(current, next) {
+  const was = written.has(current) ? written.get(current) : current.innerHTML,
+    now = next.innerHTML;
+  written.set(current, now);
+  if (was === now || reducedMotion.matches || !next.getAttribute(transitionAttribute)) return null;
+  const layer = document.createElement("div");
+  layer.setAttribute(leavingAttribute, "");
+  layer.inert = true;
+  layer.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  current.childNodes.forEach(n => leaving(n) || layer.appendChild(n.cloneNode(true)));
+  layer.querySelectorAll("[name],[id],[form]").forEach(x => ["name", "id", "form"].forEach(a => x.removeAttribute(a)));
+  return layer;
+}
+function after(current, layer) {
+  const entering = [...current.children].filter(n => !leaving(n)),
+    runs = [];
+  current.appendChild(layer);
+  for (const part of current.getAttribute(transitionAttribute).split(";")) {
+    const [kind, duration, out, into, forward] = part.trim().split(" "),
+      d = +duration;
+    if (kind === "fade") {
+      runs.push(layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: d, easing: out, fill: "forwards" }));
+      entering.forEach(n => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, easing: into }));
+    } else {
+      const axis = kind === "slide-y" ? "Y" : "X",
+        side = forward === "0" ? -100 : 100;
+      runs.push(layer.animate([{ transform: `translate${axis}(0)` }, { transform: `translate${axis}(${-side}%)` }], { duration: d, easing: out, fill: "forwards" }));
+      entering.forEach(n => n.animate([{ transform: `translate${axis}(${side}%)` }, { transform: `translate${axis}(0)` }], { duration: d, easing: into }));
+    }
+  }
+  Promise.all(runs.map(a => a.finished)).then(() => layer.remove(), () => layer.remove());
+}
+init();
+export default { i: init, b: before, a: after, l: leaving };

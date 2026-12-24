@@ -82,6 +82,7 @@ internal sealed class AdapterFallback : ISlotFallback
         ["corner-radius"] = static _ => CornerRadiusOf,
         ["matrix"] = static _ => MatrixOf,
         ["transform"] = static _ => TransformOf,
+        ["image"] = static _ => ImageFills.Url,
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -202,7 +203,7 @@ internal sealed class AdapterFallback : ISlotFallback
 
     private static string ColorOf(object? value) => value switch
     {
-        IBrush brush => CssValues.Brush(brush) ?? "transparent",
+        IBrush brush => CssValues.Brush(brush) ?? ImageFills.Of(brush) ?? "transparent",
         Color color => CssValues.Color(color),
         string text when Color.TryParse(text, out var parsed) => CssValues.Color(parsed),
         _ => "transparent",

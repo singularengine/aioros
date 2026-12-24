@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
+using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html.Looks;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 namespace Aioros.Avalonia.Html.Vectors;
 
@@ -10,7 +12,7 @@ namespace Aioros.Avalonia.Html.Vectors;
 /// The paints of one <c>&lt;svg&gt;</c>: a solid brush is its color, a linear or radial gradient brush a gradient in its
 /// <c>&lt;defs&gt;</c> placed as Avalonia's Skia renderer places it, in user space on the target rect (the geometry's
 /// bounds for a fill, inflated by half the thickness for a stroke), with its spread method, its transform about its
-/// transform origin and its opacity folded into the stops.
+/// transform origin and its opacity folded into the stops; an image brush a pattern of its bitmap (<see cref="Pattern"/>).
 /// </summary>
 internal sealed class SvgPaints
 {
@@ -27,6 +29,7 @@ internal sealed class SvgPaints
     {
         ILinearGradientBrush linear when linear.GradientStops.Count > 0 => Reference(Linear(linear, target, toUser)),
         IRadialGradientBrush radial when radial.GradientStops.Count > 0 && target.Width > 0 => Reference(Radial(radial, target, toUser)),
+        IImageBrush { Source: Bitmap bitmap } image when target.Width > 0 && target.Height > 0 => $"url(#{Define("vp", Pattern(image, bitmap, target, toUser))})",
         _ => CssValues.Brush(brush),
     };
 
@@ -75,7 +78,7 @@ internal sealed class SvgPaints
         return $"<radialGradient id=\"\" gradientUnits=\"userSpaceOnUse\" cx=\"{CssValues.Num(center.X)}\" cy=\"{CssValues.Num(center.Y)}\" r=\"{CssValues.Num(radiusX)}\"{focus}{Spread(brush)}{Attribute(transform)}>{Stops(brush)}</radialGradient>";
     }
 
-    private static Matrix Transformed(IGradientBrush brush, Rect target, Matrix inner)
+    private static Matrix Transformed(IBrush brush, Rect target, Matrix inner)
     {
         if (brush.Transform is not { } transform)
         {
@@ -87,9 +90,40 @@ internal sealed class SvgPaints
         return inner * (-offset * transform.Value * offset);
     }
 
-    private static string Attribute(Matrix matrix) => matrix.IsIdentity
+    /// <summary>
+    /// An image brush as a pattern whose tile is the brush's destination on the target, the bitmap in it scaled and aligned
+    /// as Avalonia's <c>TileBrushCalculator</c> places it and clipped to the tile; a brush that does not tile has one tile
+    /// over its destination, which the target's geometry lies in.
+    /// </summary>
+    private static string Pattern(IImageBrush brush, Bitmap bitmap, Rect target, Matrix toUser)
+    {
+        var source = brush.SourceRect.ToPixels(bitmap.Size);
+        var destination = brush.DestinationRect.ToPixels(target.Size).Translate(target.Position);
+        var (scaleX, scaleY) = Scaling(brush.Stretch, destination.Size, source.Size);
+        var (width, height) = (source.Width * scaleX, source.Height * scaleY);
+        var left = brush.AlignmentX switch { AlignmentX.Left => 0, AlignmentX.Right => destination.Width - width, _ => (destination.Width - width) / 2 };
+        var top = brush.AlignmentY switch { AlignmentY.Top => 0, AlignmentY.Bottom => destination.Height - height, _ => (destination.Height - height) / 2 };
+        var transform = Transformed(brush, target, Matrix.Identity) * toUser;
+        var opacity = brush.Opacity < 1 ? $" opacity=\"{CssValues.Num(brush.Opacity)}\"" : string.Empty;
+        return $"<pattern id=\"\" patternUnits=\"userSpaceOnUse\" x=\"{CssValues.Num(destination.X)}\" y=\"{CssValues.Num(destination.Y)}\" width=\"{CssValues.Num(destination.Width)}\" height=\"{CssValues.Num(destination.Height)}\"{Attribute(transform, "patternTransform")}>"
+            + $"<image href=\"{ServedImages.Source(bitmap)}\" x=\"{CssValues.Num(left - (source.X * scaleX))}\" y=\"{CssValues.Num(top - (source.Y * scaleY))}\" width=\"{CssValues.Num(bitmap.Size.Width * scaleX)}\" height=\"{CssValues.Num(bitmap.Size.Height * scaleY)}\" preserveAspectRatio=\"none\"{opacity}/></pattern>";
+    }
+
+    private static (double X, double Y) Scaling(Stretch stretch, Size destination, Size source)
+    {
+        var (x, y) = (source.Width > 0 ? destination.Width / source.Width : 1, source.Height > 0 ? destination.Height / source.Height : 1);
+        return stretch switch
+        {
+            Stretch.Fill => (x, y),
+            Stretch.Uniform => (Math.Min(x, y), Math.Min(x, y)),
+            Stretch.UniformToFill => (Math.Max(x, y), Math.Max(x, y)),
+            _ => (1, 1),
+        };
+    }
+
+    private static string Attribute(Matrix matrix, string name = "gradientTransform") => matrix.IsIdentity
         ? string.Empty
-        : string.Create(CultureInfo.InvariantCulture, $" gradientTransform=\"matrix({CssValues.Num(matrix.M11)} {CssValues.Num(matrix.M12)} {CssValues.Num(matrix.M21)} {CssValues.Num(matrix.M22)} {CssValues.Num(matrix.M31)} {CssValues.Num(matrix.M32)})\"");
+        : string.Create(CultureInfo.InvariantCulture, $" {name}=\"matrix({CssValues.Num(matrix.M11)} {CssValues.Num(matrix.M12)} {CssValues.Num(matrix.M21)} {CssValues.Num(matrix.M22)} {CssValues.Num(matrix.M31)} {CssValues.Num(matrix.M32)})\"");
 
     private static string Spread(IGradientBrush brush) => brush.SpreadMethod switch
     {

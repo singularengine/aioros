@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-25 criteria. Each has an identifier and exactly one test.
+33 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -34,11 +34,15 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **When** they are rendered
 - **Then** each is an `<svg>` with a `<path>` of its geometry (the arc and the sector laid out at their size), with its fill and stroke.
 
-### MEDIA-06: Images are data uri imgs
+### MEDIA-06: Images of assets are shown from their address
+
+*Precedent: Next.js's `next/image` and Blazor's static web assets reference an app's image by a URL the browser caches, never by its bytes in each page.*
 
 - **Given** an `Image` of an `avares://` asset with `AutomationProperties.Name`, a width and `Stretch="UniformToFill"`
 - **When** it is rendered
-- **Then** it is an `<img>` whose source is the bitmap as a PNG data URI, whose `alt` is the name, whose `width` and `height` are the bitmap size, and whose style has the width, `height:auto` and `object-fit:cover`.
+- **Then** it is an `<img>` whose source is the address the app serves the asset's file at, `/_aioros/images/{the first eight bytes of the file's SHA-256 in hexadecimal}/{assembly}/{path}` (SSR-533), whose `alt` is the name, whose `width` and `height` are the bitmap size, and whose style has the width, `height:auto` and `object-fit:cover`; the page holds no data URI
+- **Given** images of a 40×20 JPEG, GIF, WebP and BMP asset
+- **Then** each is shown from its own file's address, with width 40 and height 20.
 
 ### MEDIA-07: Viewboxes scale their child
 
@@ -189,3 +193,29 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Then** the first icon is 12 px on the web (`width="12" height="12"`) and on the desktop, the sized one keeps 20 and the one outside keeps the default 16.
 
 *Precedent: shadcn/ui's `[&_svg:not([class*='size-'])]:size-3` on its `xs` buttons; Avalonia's `TextElement.FontSize`, an attached property its text inherits unless it sets its own.*
+
+### MEDIA-30: A bitmap that no asset decodes to is a data URI image
+
+- **Given** an `Image` whose source is a bitmap its model draws in memory (a `WriteableBitmap`) and one whose source is an asset decoded at another width (`Bitmap.DecodeToWidth`)
+- **When** they are rendered
+- **Then** each is an `<img>` whose source is the bitmap as a PNG data URI, since no file the app serves holds those pixels.
+
+### MEDIA-31: Image brushes fill boxes as Avalonia stretches and aligns them
+
+*Precedent: Avalonia's `TileBrushCalculator` scales the bitmap by its `Stretch` into the destination and aligns it by `AlignmentX` and `AlignmentY` over the room left, which CSS `background-size` (`100% 100%`, `contain`, `cover`) and percentage `background-position` (the share of the room left, CSS Backgrounds 3) resolve the same way.*
+
+- **Given** a 40×20 asset (left half red, right half blue) as the `ImageBrush` filling 60×60 rectangles with each `Stretch` (`Fill`, `Uniform`, `UniformToFill` and `None`, the last aligned left and bottom), a rectangle tiling it in a 20×10 destination (`TileMode="Tile"`), an `Ellipse` and a `Border`'s background
+- **When** the page is rendered and laid out in Chromium
+- **Then** each element's background is the asset's address with Avalonia's placement (`url(…) 50% 50%/100% 100% no-repeat`, `contain`, `cover`, `0% 100%/40px 20px`, `0px 0px/20px 10px repeat`), and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-32: Image brushes on drawn shapes are patterns
+
+- **Given** a `Path` filled with an `ImageBrush` (`Stretch="UniformToFill"`) and a sized `Rectangle` whose image brush has `Opacity="0.5"`
+- **When** the page is rendered and laid out in Chromium
+- **Then** each is SVG filled with a `<pattern>` over the brush's destination holding an `<image>` of the asset's address placed as Avalonia scales and aligns it, the second's with `opacity="0.5"`, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-33: A bound image brush source keeps the plan
+
+- **Given** an `Ellipse` whose `ImageBrush.Source` is bound through a converter that opens an asset by name with `AssetLoader` (Orrery's planet textures), shown for models naming two assets, and a `Path` whose image brush source is bound
+- **When** the pages are compiled
+- **Then** the ellipse's page is planned, its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the address of that model's asset in the ellipse's inline background; the path's page, whose fill is drawn as SVG, is not planned, and its reason names `ImageBrush.Source`.

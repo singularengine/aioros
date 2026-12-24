@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-273 criteria. Each has an identifier and exactly one test.
+274 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -139,6 +139,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Then** such a path is still answered by the not-found page with 404 (SSR-16).
 
 *Precedent: Blazor's and Razor Pages' `MapFallbackToPage` and `MapFallbackToFile`, which the host adds only when it wants them.*
+
+### SSR-533: The app's images are served under their fingerprint
+
+*Precedent: Next.js serves a static import from `/_next/static/media/{name}.{hash}.{ext}` with `Cache-Control: public, max-age=31536000, immutable`, and Blazor's `MapStaticAssets` serves each fingerprinted file with an `ETag` and an immutable cache; an address names one content for good, so a fingerprint the app no longer has is not found rather than answered with another file.*
+
+- **Given** an app whose assembly holds an image among its Avalonia resources (`Assets/halves.png`) and a text file
+- **When** the image is requested at `/_aioros/images/{fingerprint}/{assembly}/{path}` with the first eight bytes of its SHA-256 in hexadecimal as the fingerprint, then again with that fingerprint in `If-None-Match`, then with another fingerprint, then the text file and an assembly that does not exist under the same form
+- **Then** the first is 200 with the file's bytes, `image/png`, `Cache-Control: public, max-age=31536000, immutable` and the fingerprint as its `ETag`; the second is 304; the others are 404.
 
 ### SSR-441: Aioros is added to a builder the app created
 

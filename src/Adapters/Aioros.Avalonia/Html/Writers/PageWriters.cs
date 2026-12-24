@@ -167,49 +167,47 @@ internal static class PageWriters
     public static void WriteRefreshContainer(HtmlContext context, RefreshContainer container, ParentKind parent) =>
         WriteChild(context, container.Content, parent);
 
+    /// <summary>
+    /// A transitioning content control as its content in an element that names its page transition
+    /// (<c>data-aioros-transition</c>), which the browser plays when an answer changes the content, as Avalonia plays it when
+    /// <c>Content</c> changes; the content it opens with enters with no transition, as Avalonia's first content does. The
+    /// content is the one its visible presenter shows, a bound content written in that value's scope like a content
+    /// control's.
+    /// </summary>
     public static void WriteTransitioning(HtmlContext context, TransitioningContentControl control, ParentKind parent)
     {
         var style = context.Box(control, parent);
-        var animations = Animations(context, control.PageTransition).ToList();
-        style.Append(animations.Count > 0 ? $"animation:{string.Join(',', animations)};overflow:hidden;" : string.Empty);
-        context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\">");
-        var presenter = control.GetVisualDescendants().OfType<Control>().FirstOrDefault(child => child.Name == "PART_ContentPresenter");
-        if (presenter is not null)
+        var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
+        style.Append(transition is null ? string.Empty : "position:relative;overflow:hidden;");
+        context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
+        ThemeLooks.ExpandTemplates(control);
+        var shown = control.GetVisualDescendants().OfType<ContentPresenter>()
+            .FirstOrDefault(presenter => presenter.TemplatedParent == control && presenter.IsVisible && ReferenceEquals(presenter.Content, control.Content) && presenter.Name is "PART_ContentPresenter" or "PART_ContentPresenter2");
+        if (control.Content is Control content)
         {
-            context.Write(presenter, ParentKind.Single);
+            context.Write(content, ParentKind.Single);
         }
         else
         {
-            WriteChild(context, control.Content, ParentKind.Single);
+            context.Content(control, shown?.Name ?? "PART_ContentPresenter", ParentKind.Single);
         }
-
         context.Plan.Literal("</div>");
     }
 
-    private static IEnumerable<string> Animations(HtmlContext context, IPageTransition? transition)
+    /// <summary>
+    /// A page transition as the browser plays it: <c>fade</c> or <c>slide-x</c> and <c>slide-y</c>, its duration in
+    /// milliseconds, the CSS easings of the content that leaves and of the one that comes in, and for a slide whether it goes
+    /// forward; a composite transition's parts separated by <c>;</c>, played at once, and any other transition the
+    /// cross-fade Avalonia's control plays by default.
+    /// </summary>
+    private static string? Transition(IPageTransition? transition, bool forward) => transition switch
     {
-        switch (transition)
-        {
-            case null:
-                yield break;
-            case CompositePageTransition composite:
-                foreach (var animation in composite.PageTransitions.SelectMany(child => Animations(context, child)))
-                {
-                    yield return animation;
-                }
-
-                break;
-            case PageSlide slide:
-                var axis = slide.Orientation == PageSlide.SlideAxis.Horizontal ? "X" : "Y";
-                context.Sheet.AddRule("tcs" + axis, $"@keyframes tcs{axis}{{from{{transform:translate{axis}(100%)}}}}\n");
-                yield return $"tcs{axis} {CssValues.Ms(slide.Duration)} {CssValues.Ease(slide.SlideInEasing)} both";
-                break;
-            default:
-                context.Sheet.AddRule("tcf", "@keyframes tcf{from{opacity:0}}\n");
-                yield return $"tcf {CssValues.Ms(transition is CrossFade fade ? fade.Duration : TimeSpan.FromMilliseconds(125))} {CssValues.Ease((transition as CrossFade)?.FadeInEasing)} both";
-                break;
-        }
-    }
+        null => null,
+        CompositePageTransition composite => composite.PageTransitions.Select(part => Transition(part, forward)).OfType<string>().ToList() is { Count: > 0 } parts ? string.Join(';', parts) : null,
+        PageSlide slide => $"slide-{(slide.Orientation == PageSlide.SlideAxis.Vertical ? "y" : "x")} {CssValues.Num(slide.Duration.TotalMilliseconds)} {CssValues.Ease(slide.SlideOutEasing)} {CssValues.Ease(slide.SlideInEasing)} {(forward ? 1 : 0)}",
+        CrossFade fade => $"fade {CssValues.Num(fade.Duration.TotalMilliseconds)} {CssValues.Ease(fade.FadeOutEasing)} {CssValues.Ease(fade.FadeInEasing)}",
+        _ => "fade 125 linear linear",
+    };
 
     private static void WriteNavigationBar(HtmlContext context, NavigationPage navigation, Page? current)
     {

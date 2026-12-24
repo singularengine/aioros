@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Aioros.Avalonia.Hosting;
@@ -43,6 +44,26 @@ public static class AvaloniaResourceFiles
         }
     }
 
+    /// <summary>The bytes of one resource read at once, as the engine reads an image a page shows; null when the assembly has no resource at that path.</summary>
+    public static byte[]? Read(Assembly assembly, string path)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        if (!Index(assembly).TryGetValue(Key(path), out var entry) || assembly.GetManifestResourceStream(Stream) is not { } stream)
+        {
+            return null;
+        }
+
+        using (stream)
+        {
+            var size = new byte[sizeof(int)];
+            stream.ReadExactly(size);
+            stream.Position = sizeof(int) + BitConverter.ToInt32(size) + entry.Offset;
+            var bytes = new byte[entry.Size];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+    }
+
     /// <summary>
     /// A font file (<c>.ttf</c> or <c>.otf</c>) of the Avalonia resources of the app's assembly with that name, as the web
     /// host serves the <c>@font-face</c> sources a page declares; null for any other file, or an assembly that is neither
@@ -58,6 +79,27 @@ public static class AvaloniaResourceFiles
 
         return await ReadAsync(owner, path, cancellationToken);
     }
+
+    /// <summary>
+    /// An image file (<c>.png</c>, <c>.jpg</c>, <c>.gif</c>, <c>.webp</c>, <c>.bmp</c>) of the Avalonia resources of
+    /// the app's assembly with that name, with its content type, as the web host serves the images a page shows by their
+    /// address; null for any other file, an assembly that is neither loaded nor among the app's own files, or a fingerprint
+    /// that is not the file's (<see cref="Fingerprint"/>), so an address names one content for good.
+    /// </summary>
+    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (ServedImages.ContentType(path) is not { } type || Find(assembly) is not { } owner || await ReadAsync(owner, path, cancellationToken) is not { } bytes
+            || !string.Equals(Fingerprint(bytes), fingerprint, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return (bytes, type);
+    }
+
+    /// <summary>The fingerprint of a file's bytes in its address: the first eight bytes of their SHA-256, in hexadecimal.</summary>
+    public static string Fingerprint(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes).AsSpan(0, 8));
 
     private static string Key(string path) => path.TrimStart(Path.AltDirectorySeparatorChar);
 

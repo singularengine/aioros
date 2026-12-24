@@ -127,7 +127,7 @@ internal static class KeptMembers
     {
         var segments = path.Split('.');
         ITypeSymbol owner = model;
-        IPropertySymbol? property = null;
+        (ITypeSymbol Type, bool Settable)? property = null;
         for (var index = 0; index < segments.Length; index++)
         {
             if (index > 0 && owner.IsValueType)
@@ -145,17 +145,17 @@ internal static class KeptMembers
 
             if (index < segments.Length - 1)
             {
-                owner = property.Type;
+                owner = property.Value.Type;
             }
         }
 
-        if (KeptCode.Of(property!.Type) is not { } type)
+        var (memberType, settable) = property!.Value;
+        if (KeptCode.Of(memberType) is not { } type)
         {
-            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedKeptMember, at, name, property.Type.ToDisplayString()));
+            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedKeptMember, at, name, memberType.ToDisplayString()));
             return null;
         }
 
-        var settable = property.SetMethod is { IsInitOnly: false } setter && compilation.IsSymbolAccessibleWithin(setter, compilation.Assembly);
         if (!settable && !KeptCode.Refills(type))
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ReadOnlyKeptMember, at, name, owner.ToDisplayString()));
@@ -171,14 +171,24 @@ internal static class KeptMembers
         return "new global::Aioros.Pages.KeptMember({SLOT}, " + SymbolDisplay.FormatLiteral(path, true) + ", " + read + ", " + write + ")" + (type.Shape == KeptCode.Shape.Scalar ? string.Empty : " { Collection = true }");
     }
 
-    private static IPropertySymbol? Find(Compilation compilation, ITypeSymbol type, string name)
+    /// <summary>
+    /// The type of a readable member and whether it can be set: a declared property, or the property CommunityToolkit.Mvvm
+    /// or ReactiveUI generates from an <c>[ObservableProperty]</c> or <c>[Reactive]</c> field (<c>_selectedName</c> gives
+    /// <c>SelectedName</c>), which another generator's output hides from this one.
+    /// </summary>
+    private static (ITypeSymbol Type, bool Settable)? Find(Compilation compilation, ITypeSymbol type, string name)
     {
         for (var current = type; current is not null; current = current.BaseType)
         {
             if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(property => !property.IsStatic && !property.IsIndexer
                 && property.GetMethod is { } getter && compilation.IsSymbolAccessibleWithin(getter, compilation.Assembly)) is { } found)
             {
-                return found;
+                return (found.Type, found.SetMethod is { IsInitOnly: false } setter && compilation.IsSymbolAccessibleWithin(setter, compilation.Assembly));
+            }
+
+            if (Plans.PlanAccessors.Candidates(current.GetMembers()).FirstOrDefault(candidate => candidate is { Generated: true, Type: not null, Symbol: IFieldSymbol } && candidate.Name == name) is { } generated)
+            {
+                return (generated.Type!, generated.Settable);
             }
         }
 

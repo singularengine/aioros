@@ -16,4 +16,5 @@ internal enum ValueFormat
     HexColor,
     Href,
     Track,
+    Image,
 }

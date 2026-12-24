@@ -268,16 +268,18 @@ public sealed class KeyFrameGeneratorTests
             .Source(Transforms)
             .Xaml("Pages/Page.axaml", $"""
                 <StackPanel>
-                    <StackPanel.Styles>
-                        <Style Selector="TextBlock"><Setter Property="Foreground" Value="White" /></Style>
-                        {Shimmer("TextBlock.headline", "Foreground")}
-                        {Shimmer("TextBlock.banner", "Foreground")}
-                    </StackPanel.Styles>
                     <TextBlock Classes="headline" Text="Design in motion.">{Gradient}</TextBlock>
                     <TextBlock Classes="big headline" Text="Again">{Gradient}</TextBlock>
                     <TextBlock Classes="banner" Text="Sale">{Gradient}</TextBlock>
                     <TextBlock Classes="banner" Text="Plain" />
                 </StackPanel>
+                """)
+            .File("Styles/Neon.axaml", $"""
+                <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Style Selector="TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+                {Shimmer("TextBlock.headline", "Foreground")}
+                {Shimmer("TextBlock.banner", "Foreground")}
+                </Styles>
                 """)
             .Run();
         var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS068").Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).ToList();

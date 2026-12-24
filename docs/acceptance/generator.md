@@ -934,7 +934,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-447: A gradient every animated element sets itself is not reported
 
-- **Given** an app page whose base style `TextBlock` sets a solid `Foreground`, with styles `TextBlock.headline` and `TextBlock.banner` animating `Foreground` between gradients, two `headline` texts that each set a gradient `Foreground` themselves (one with a second class), and two `banner` texts, one setting the gradient itself and one not
+- **Given** an app whose styles file (its root `Styles`) has a base style `TextBlock` setting a solid `Foreground` and styles `TextBlock.headline` and `TextBlock.banner` animating `Foreground` between gradients, and whose page, with no style of its own, has two `headline` texts that each set a gradient `Foreground` themselves (one with a second class), and two `banner` texts, one setting the gradient itself and one not
 - **When** the page registry is generated
 - **Then** only `TextBlock.banner` is `warning AIOROS068`, as one of its texts starts the animation from the solid brush, and the warning says the desktop fails to show the page holding it (its window opens, the page's render throws), not that the window never opens.
 

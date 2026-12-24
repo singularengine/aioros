@@ -29,6 +29,7 @@ internal static class GradientAnimations
             .Select(file => (file.Path, Root: file.Root!, Wide: Array.IndexOf(Scopes, file.Root!.Name.LocalName) >= 0))
             .ToList();
         var setters = styled.SelectMany(file => Setting(compilation, file.Root).Select(found => (file.Path, file.Wide, found.Style, found.Property, found.Solid, found.Matched))).ToList();
+        var roots = files.Select(file => StyleSelectors.Root(file.Text)).Where(root => root is not null).Select(root => root!).ToList();
         foreach (var file in styled)
         {
             foreach (var (style, attribute, property) in Animating(file.Root))
@@ -37,7 +38,7 @@ internal static class GradientAnimations
                 var other = setters.OrderBy(setter => Selector(setter.Style) == Selector(style) ? 0 : 1).FirstOrDefault(setter => setter.Property == property && (setter.Solid || property == "Foreground")
                     && (setter.Path == file.Path || setter.Wide || file.Wide)
                     && setter.Matched.Any(matched => targets.Any(target => StyleSelectors.Overlap((target.Type, target.Derived), (matched.Type, matched.Derived)))));
-                if (other.Style is not null && !SetLocally(styled.Select(found => found.Root), style, property))
+                if (other.Style is not null && !SetLocally(roots, style, property))
                 {
                     output.ReportDiagnostic(Diagnostic.Create(Diagnostics.AnimatedGradientOverSetter, KeptMembers.At(file.Path, attribute), Selector(style), property, targets[0].Type.Name, Selector(other.Style)));
                 }

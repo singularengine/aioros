@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-24 criteria. Each has an identifier and exactly one test.
+25 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -73,6 +73,12 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Then** each is placed where the canvas arranges it, by `transform="translate(x y)"` (none at the origin): an unset side is 0, `Right` and `Bottom` place the child at the canvas size minus its size minus the offset, and no coordinate is `NaN`.
 
 *Precedent: Avalonia's `Canvas.ArrangeChild`.*
+
+### MEDIA-25: An unsized canvas draws its children
+
+- **Given** a `Canvas` with no size stretched in a `Grid` cell before a text, holding a red `Ellipse` placed partly outside it (`Canvas.Left="-20"`, Motion Lab's background), and a `Canvas` with no size in a `StackPanel`, holding a blue one
+- **When** Chromium paints the page
+- **Then** the first canvas fills its cell (`width:100%;height:100%`), as Avalonia arranges it at the cell's size, and the second, which Avalonia gives no height, is one pixel tall with that pixel taken back by its bottom margin (`height:1px;margin-bottom:-1px`), since SVG draws nothing of an `<svg>` with no width or no height; each ellipse is painted where Avalonia draws it, the part outside the canvas too, and the text after the first canvas stays on top.
 
 ### MEDIA-12: Canvas shapes are their rendered geometry
 

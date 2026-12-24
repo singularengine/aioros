@@ -2,7 +2,7 @@
 
 Avalonia animations, transitions and pointer states written as CSS (`src/Adapters/Aioros.Avalonia/Html/Looks/MotionStyles.cs`, `StateStyles.cs`), and the transitions a page is in the middle of when it is written (`Html/Looks/Entrances.cs`). The browser runs them; no script is involved.
 
-37 criteria. Each has an identifier and exactly one test.
+39 criteria. Each has an identifier and exactly one test.
 
 ## Motion
 
@@ -26,9 +26,9 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 
 ### MOTION-04: Pointer styles become hover and active rules
 
-- **Given** styles for `:pointerover` and `:pressed` on a container with classes, and for its descendants (`Border.tile:pointerover TextBlock`)
+- **Given** styles for `:pointerover` and `:pressed` on a container with classes, and for its descendants (`Border.tile:pointerover TextBlock`), and a `Button.link` whose content holds a `TextBlock` and a `Border.underline` with styles for its content in its states (`Button.link:pointerover TextBlock` a foreground, `Button.link:pointerover Border.underline` a `RenderTransform` from `scaleX(0)` to `scaleX(1)` eased by a transition, `Button.link:pressed Border.underline` an opacity; Motion Lab's navigation links)
 - **When** the page is rendered
-- **Then** the container's `:hover` and `:active` rules set the background, border brush, box shadow, opacity and transform those styles give it, and its descendants' rules under the container's `:hover` set their foreground, background, opacity and transform, with the values the styles set even when transitions animate towards them; properties the styles do not change, and properties set locally on the element (which win over styles in Avalonia), are not written.
+- **Then** the container's `:hover` and `:active` rules set the background, border brush, box shadow, opacity and transform those styles give it, and its descendants' rules under the container's `:hover` set their foreground, background, opacity and transform, with the values the styles set even when transitions animate towards them; properties the styles do not change, and properties set locally on the element (which win over styles in Avalonia), are not written; the button's content takes its looks under the button's `:not(:disabled):hover` and `:not(:disabled):active` rules (Avalonia neither points at nor presses a disabled button), on each part's own class beside its transition, while the button's own look in its states stays its theme's, and a button without such styles carries no state class.
 
 ### MOTION-07: Focus styles of containers become focus rules
 
@@ -119,6 +119,12 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a control with a `BoxShadowsTransition` of `BoxShadow`, a `CornerRadiusTransition` of `CornerRadius` and `ThicknessTransition`s of `Padding`, `Margin` and `BorderThickness` (a card that lifts and rounds on hover)
 - **When** the page is rendered
 - **Then** its CSS `transition` lists `box-shadow`, `border-radius`, `padding`, `margin` and `border-width` with each duration, easing and delay, as MOTION-03 writes the others, and the values they move between are written in pixels (`box-shadow`, `border-radius`), which the browser interpolates.
+
+### MOTION-39: Canvas shapes keep the motion their styles give them
+
+- **Given** a `Canvas` holding an `Ellipse` at `Canvas.Left="-220"` and `Canvas.Top="-320"` whose class a style animates (`TranslateTransform.X` and `ScaleTransform.ScaleX` key frames on its `TransformGroup`, Motion Lab's background blobs), a stroked `Ellipse` with `RenderTransformOrigin="0%,0%"` whose style sets `RenderTransform="scale(2) rotate(30deg)"` and eases it, and a still `Ellipse`
+- **When** the page is rendered
+- **Then** each moving shape is placed by a `<g transform="translate(x y)">` around its element, which carries the class of its motion (the `@keyframes` animation, the transition) with its settled render transform as CSS `transform`, about its `RenderTransformOrigin` in its own pixels (`transform-box:view-box;transform-origin:0px 0px`), since a CSS animation of `transform` replaces an SVG `transform` attribute; the still shape keeps its `transform` attribute, and Chromium paints the eased ellipse at the pixels Avalonia draws it at.
 
 ## Button theme
 

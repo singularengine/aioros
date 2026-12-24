@@ -70,12 +70,12 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | Construct | Status | Reason | Criteria and evidence |
 | --- | --- | --- | --- |
 | `Avalonia.Controls.AutoCompleteBox` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-14, TEXT-15 |
-| `Avalonia.Controls.Border` | equal | Flex and CSS grid, borders (a thickness keeps its width without a brush), scrolling | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-27, bench:/border |
-| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-132 |
+| `Avalonia.Controls.Border` | equal | Flex and CSS grid, borders (a thickness keeps its width without a brush; a rounded gradient border around no fill a `::before` ring masked to the border band), scrolling | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-27, LAYOUT-52, bench:/border |
+| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template; its content's looks in the button's states (`Button.link:pointerover TextBlock`) are rules under its `:hover` and `:active` | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-132, MOTION-04 |
 | `Avalonia.Controls.ButtonSpinner` | unmeasured | Box with its content and increase and decrease submit buttons raising `Spin` on post | BUTTONS-14 |
 | `Avalonia.Controls.Calendar` | unmeasured | Static month, year or decade table of the dates Avalonia computed | RANGES-06, RANGES-07 |
 | `Avalonia.Controls.CalendarDatePicker` | unmeasured | `<input type=date>` bound to `SelectedDate` on post | RANGES-08, RANGES-09 |
-| `Avalonia.Controls.Canvas` | equal | One `<svg>` at the canvas size without a view box: each child where the canvas arranges it, in `ZIndex` order, shapes as their rendered geometry, other controls in a `<foreignObject>`; the bench's vectors page matches 99.3% of content pixels (antialiased edges) | MEDIA-01, MEDIA-11, MEDIA-16, MEDIA-18, MEDIA-19, bench:/controls/vectors |
+| `Avalonia.Controls.Canvas` | equal | One `<svg>` at the canvas size without a view box (an unsized canvas fills its cell, and one Avalonia gives no size is a pixel taken back by its margin, since SVG draws nothing of an empty `<svg>`): each child where the canvas arranges it, in `ZIndex` order, shapes as their rendered geometry, a shape its styles animate or ease in a `<g>` with its class, other controls in a `<foreignObject>`; the bench's vectors page matches 99.3% of content pixels (antialiased edges) | MEDIA-01, MEDIA-11, MEDIA-16, MEDIA-18, MEDIA-19, MEDIA-25, MOTION-39, bench:/controls/vectors |
 | `Avalonia.Controls.Carousel` | unmeasured | Horizontal scroll-snap slides; the selected slide is the initial scroll target | ITEMS-08 |
 | `Avalonia.Controls.CarouselPage` | unmeasured | A horizontal scroll-snap strip of pages starting at the selected one | NAVIGATION-19 |
 | `Avalonia.Controls.CheckBox` | equal | `<input type=checkbox>` (Fluent's 20 px box) in a `<label>` at least `MinHeight` tall, the disabled foreground when disabled; three-state as three cycling radios | BUTTONS-03, BUTTONS-15, BUTTONS-18, BUTTONS-19 |
@@ -123,7 +123,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Notifications.WindowNotificationManager` | unmeasured | The cards a post showed, in a manual popover at the manager's corner; cards render through NotificationCard | ENGINE-147, SSR-155 |
 | `Avalonia.Controls.NumericUpDown` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-12, TEXT-13 |
 | `Avalonia.Controls.PageNavigationHost` | unmeasured | Its page in its place | NAVIGATION-20 |
-| `Avalonia.Controls.Panel` | unmeasured | One-cell CSS grid overlaying its children | LAYOUT-07 |
+| `Avalonia.Controls.Panel` | unmeasured | One-cell CSS grid overlaying its children; a child after one a transform may move is lifted to `z-index:0`, so the browser paints them in their order as Avalonia does | LAYOUT-07, LAYOUT-104 |
 | `Avalonia.Controls.PathIcon` | unmeasured | Inline `<svg>` filled with `currentColor` | MEDIA-03 |
 | `Avalonia.Controls.PipsPager` | unmeasured | Hidden radios as pips, previous and next as submit buttons | ITEMS-10 |
 | `Avalonia.Controls.Presenters.ContentPresenter` | n/a | Template plumbing: its content is written in its place |  |
@@ -168,7 +168,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.SelectableTextBlock` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-05 |
 | `Avalonia.Controls.Separator` | unmeasured | `<hr>` with the theme stroke | LAYOUT-14 |
 | `Avalonia.Controls.Shapes.Arc` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
-| `Avalonia.Controls.Shapes.Ellipse` | equal | A CSS box with `border-radius:50%`; an `<svg>` `<ellipse>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-12, MEDIA-15, MEDIA-17, MEDIA-20, bench:/controls/vectors |
+| `Avalonia.Controls.Shapes.Ellipse` | equal | A CSS box with `border-radius:50%` (a gradient stroke without a fill masked to its border band, as a border image would be square); an `<svg>` `<ellipse>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-12, MEDIA-15, MEDIA-17, MEDIA-20, LAYOUT-52, bench:/controls/vectors |
 | `Avalonia.Controls.Shapes.Line` | equal | Inline `<svg>` path of its geometry with Avalonia's pen (miter limit 10, caps, dashes) | MEDIA-05, MEDIA-12, MEDIA-13, bench:/controls/vectors |
 | `Avalonia.Controls.Shapes.Path` | equal | Inline `<svg>` path from the Skia geometry, view box from `Stretch`; its rendered geometry inside a `Canvas`; gradients on Avalonia's targets | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, bench:/controls/vectors |
 | `Avalonia.Controls.Shapes.Polygon` | equal | Inline `<svg>` path of its geometry; a `<polygon>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-12, bench:/controls/vectors |
@@ -391,7 +391,7 @@ Settable styled and attached properties of the layout types.
 | `Visual.OpacityMask` | not supported | Opacity masks are not written (would be `mask-image`) |  |
 | `Visual.RenderTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, ENGINE-37, ENGINE-158 |
 | `Visual.RenderTransformOrigin` | equal | `transform-origin` | LAYOUT-12 |
-| `Visual.ZIndex` | equal | `z-index` | LAYOUT-22 |
+| `Visual.ZIndex` | equal | `z-index`; a child after a sibling a transform may move takes `z-index:0`, since CSS paints a transformed element over later siblings that are not positioned | LAYOUT-22, LAYOUT-104 |
 | `WrapPanel.ItemHeight` | not supported | Uniform item sizes are not written |  |
 | `WrapPanel.ItemSpacing` | unmeasured |  | LAYOUT-03 |
 | `WrapPanel.ItemWidth` | not supported | Uniform item sizes are not written |  |

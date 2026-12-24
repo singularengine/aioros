@@ -385,6 +385,44 @@ public sealed class MediaControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MEDIA-25")]
+    public async Task AnUnsizedCanvasDrawsItsChildrenAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="40,0,0,0">
+              <Grid Height="120">
+                <Canvas>
+                  <Ellipse Width="100" Height="100" Canvas.Left="-20" Canvas.Top="10" Fill="Red" />
+                </Canvas>
+                <Border Width="20" Height="20" Background="Black" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,50,0,0" />
+              </Grid>
+              <Canvas>
+                <Ellipse Width="40" Height="40" Canvas.Left="200" Canvas.Top="-100" Fill="Blue" />
+              </Canvas>
+              <Border Width="20" Height="10" Background="Lime" HorizontalAlignment="Left" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 400, 200));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new Aioros.Runtime.Rendering.CaptureOptions("light", 400, 200))).Png);
+        static string Color(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) switch
+        {
+            { Red: > 200, Green: < 60, Blue: < 60 } => "red",
+            { Red: < 60, Green: < 60, Blue: > 200 } => "blue",
+            { Red: < 60, Green: > 200, Blue: < 60 } => "lime",
+            { Red: < 60, Green: < 60, Blue: < 60 } => "black",
+            { Red: > 200, Green: > 200, Blue: > 200 } => "white",
+            var pixel => pixel.ToString(),
+        };
+        static string[] Colors(SkiaSharp.SKBitmap bitmap) => [Color(bitmap, 30, 60), Color(bitmap, 100, 60), Color(bitmap, 50, 60), Color(bitmap, 260, 40), Color(bitmap, 45, 125), Color(bitmap, 45, 135)];
+
+        Assert.Contains("width:100%;height:100%;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("height:1px;margin-bottom:-1px;", page.Css, StringComparison.Ordinal);
+        Assert.Equal(["red", "red", "black", "blue", "lime", "white"], Colors(desktop));
+        Assert.Equal(Colors(desktop), Colors(web));
+    }
+
+    [Fact]
     [Trait("AC", "MEDIA-16")]
     public async Task CanvasesPlaceAnyChildInTheirOrderWithTheirLookAsync()
     {

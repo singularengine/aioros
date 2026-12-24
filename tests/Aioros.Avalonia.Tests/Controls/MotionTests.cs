@@ -447,6 +447,102 @@ public sealed class MotionTests(EngineFixture fixture)
         Assert.Matches("class=\"[^\"]*" + hover.Groups[1].Value, body);
         Assert.Matches("class=\"[^\"]*" + child.Groups[2].Value, body);
         Assert.DoesNotContain(":hover", page.Css, StringComparison.Ordinal);
+        var links = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="Button.link"><Setter Property="Background" Value="Transparent" /></Style>
+                <Style Selector="Button.link TextBlock">
+                  <Setter Property="Foreground" Value="#9A9AAB" />
+                  <Setter Property="Transitions"><Transitions><BrushTransition Property="Foreground" Duration="0:0:0.2" /></Transitions></Setter>
+                </Style>
+                <Style Selector="Button.link:pointerover TextBlock"><Setter Property="Foreground" Value="#FFFFFF" /></Style>
+                <Style Selector="Button.link Border.underline">
+                  <Setter Property="RenderTransform" Value="scaleX(0)" />
+                  <Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.35" /></Transitions></Setter>
+                </Style>
+                <Style Selector="Button.link:pointerover Border.underline"><Setter Property="RenderTransform" Value="scaleX(1)" /></Style>
+                <Style Selector="Button.link:pressed Border.underline"><Setter Property="Opacity" Value="0.5" /></Style>
+              </StackPanel.Styles>
+              <Button Classes="link">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="Product" />
+                  <Border Classes="underline" Height="2" Background="#A78BFA" />
+                </StackPanel>
+              </Button>
+              <Button Content="Plain" />
+            </StackPanel>
+            """);
+        var linkBody = EngineFixture.Body(links);
+        var text = Regex.Match(links.Css, @"\.(h\w+):not\(:disabled\):hover \.(d\w+)\{color:#ffffff!important;\}");
+        var underline = Regex.Match(links.Css, @"\.(h\w+):not\(:disabled\):hover \.(d\w+)\{transform:scale\(1,1\)!important;\}");
+        var pressed = Regex.Match(links.Css, @"\.(h\w+):not\(:disabled\):active \.(d\w+)\{opacity:0\.5!important;\}");
+
+        Assert.True(text.Success && underline.Success && pressed.Success, links.Css);
+        Assert.Equal([text.Groups[1].Value, text.Groups[1].Value], [underline.Groups[1].Value, pressed.Groups[1].Value]);
+        Assert.Matches($"""<button [^>]*class="[^"]*{text.Groups[1].Value}[^"]*">""", linkBody);
+        Assert.Matches($"""class="{text.Groups[2].Value} (k[0-9a-f]+)">Product<""", linkBody);
+        Assert.Matches($"""class="c {underline.Groups[2].Value} {pressed.Groups[2].Value} k[0-9a-f]+">""", linkBody);
+        Assert.DoesNotMatch($@"\.{text.Groups[1].Value}:not\(:disabled\):hover\{{", links.Css);
+        Assert.Single(Regex.Matches(linkBody, "class=\"[^\"]*h[0-9a-f]{8}"));
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-39")]
+    public async Task CanvasShapesKeepTheMotionTheirStylesGiveThemAsync()
+    {
+        const string Eased = """
+            <Canvas Width="400" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Canvas.Styles>
+                <Style Selector="Ellipse.grow">
+                  <Setter Property="RenderTransform" Value="scale(2) rotate(30deg)" />
+                  <Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" /></Transitions></Setter>
+                </Style>
+              </Canvas.Styles>
+              <Ellipse Classes="grow" Width="100" Height="50" Canvas.Left="100" Canvas.Top="60" Fill="Red" Stroke="Blue" StrokeThickness="6" RenderTransformOrigin="0%,0%" />
+              <Ellipse Width="20" Height="20" Canvas.Left="10" Canvas.Top="10" Fill="Lime" />
+            </Canvas>
+            """;
+        var blob = await fixture.CompileAsync("""
+            <Canvas>
+              <Canvas.Styles>
+                <Style Selector="Ellipse.blob">
+                  <Style.Animations>
+                    <Animation Duration="0:0:14" IterationCount="Infinite" PlaybackDirection="Alternate">
+                      <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="220" /><Setter Property="ScaleTransform.ScaleX" Value="1.25" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </Canvas.Styles>
+              <Ellipse Classes="blob" Width="760" Height="760" Canvas.Left="-220" Canvas.Top="-320" Fill="Red">
+                <Ellipse.RenderTransform><TransformGroup><ScaleTransform /><SkewTransform /><RotateTransform /><TranslateTransform /></TransformGroup></Ellipse.RenderTransform>
+              </Ellipse>
+            </Canvas>
+            """);
+        var page = await fixture.CompileAsync(Eased);
+        var html = EngineFixture.Body(page);
+        var animated = Regex.Match(EngineFixture.Body(blob), """<g transform="translate\(-220 -320\)"><ellipse class="(k[0-9a-f]+)" cx="380" """);
+        var eased = Regex.Match(html, """<g transform="translate\(100 60\)"><ellipse class="(k[0-9a-f]+)" cx="50" """);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 400, 300));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Eased, new Aioros.Runtime.Rendering.CaptureOptions("light", 400, 300))).Png);
+        var differing = 0;
+        for (var y = 0; y < 300; y++)
+        {
+            for (var x = 0; x < 400; x++)
+            {
+                var (a, b) = (desktop.GetPixel(x, y), web.GetPixel(x, y));
+                differing += Math.Max(Math.Abs(a.Red - b.Red), Math.Max(Math.Abs(a.Green - b.Green), Math.Abs(a.Blue - b.Blue))) > 96 ? 1 : 0;
+            }
+        }
+
+        Assert.True(animated.Success, EngineFixture.Body(blob));
+        Assert.Matches($$"""\.{{animated.Groups[1].Value}}\{animation:a[0-9a-f]+ 14000ms linear 0ms infinite alternate none;transform-box:view-box;transform-origin:380px 380px;\}""", blob.Css);
+        Assert.Contains("100%{transform:scale(1.25,1) skew(0deg,0deg) rotate(0deg) translate(220px,0px);}", blob.Css, StringComparison.Ordinal);
+        Assert.True(eased.Success, html);
+        Assert.Matches($$"""\.{{eased.Groups[1].Value}}\{transition:transform 300ms linear 0ms;transform-box:view-box;transform-origin:0px 0px;transform:matrix\(1\.732,1,-1,1\.732,0,0\);\}""", page.Css);
+        Assert.Contains("""<ellipse transform="translate(10 10)" cx="10" cy="10" rx="10" ry="10" fill="#00ff00"/>""", html, StringComparison.Ordinal);
+        Assert.Equal((255, 0, 0), (desktop.GetPixel(150, 150).Red, desktop.GetPixel(150, 150).Green, desktop.GetPixel(150, 150).Blue));
+        Assert.True(differing < 40, $"{differing} pixels differ");
     }
 
     [Fact]

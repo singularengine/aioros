@@ -16,6 +16,9 @@ internal static class StateStyles
 {
     private static readonly (string Pseudo, string Selector)[] States = [(":pointerover", ":hover"), (":pressed", ":active"), (":current", "[aria-current=\"page\"]"), (":focus-within", ":focus-within"), (":focus-visible", ":focus-visible")];
 
+    /// <summary>The states of a button, which Avalonia never points at or presses while it is disabled.</summary>
+    private static readonly (string Pseudo, string Selector)[] ButtonStates = [(":pointerover", ":not(:disabled):hover"), (":pressed", ":not(:disabled):active"), .. States[2..]];
+
     public static void Register(HtmlContext context, Control container)
     {
         context.ForgetStateClasses(container);
@@ -29,6 +32,31 @@ internal static class StateStyles
         try
         {
             Register(context, container, elements, States);
+        }
+        finally
+        {
+            still.ForEach(release => release?.Dispose());
+        }
+    }
+
+    /// <summary>
+    /// The looks a button's styles give its content in its states (<c>Button.link:pointerover TextBlock</c>), as rules on
+    /// its element for the content written inside it (MOTION-04); the button's own look in its states is its theme's
+    /// (<see cref="ThemeLooks"/>), so no rule is written for the button itself.
+    /// </summary>
+    public static void RegisterContent(HtmlContext context, Control container)
+    {
+        context.ForgetStateClasses(container);
+        if (!HasStateStyles(container))
+        {
+            return;
+        }
+
+        var elements = container.GetLogicalDescendants().OfType<Control>().Prepend(container).ToList();
+        var still = elements.Select(element => element.SetValue(Animatable.TransitionsProperty, null, global::Avalonia.Data.BindingPriority.Animation)).ToList();
+        try
+        {
+            Register(context, container, elements, ButtonStates, Toggle(container), own: false);
         }
         finally
         {
@@ -91,20 +119,9 @@ internal static class StateStyles
     }
 
     private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states) =>
-        Register(context, container, elements, states, (on, pseudo) =>
-        {
-            var classes = (IPseudoClasses)container.Classes;
-            if (on)
-            {
-                classes.Add(pseudo);
-            }
-            else
-            {
-                classes.Remove(pseudo);
-            }
-        });
+        Register(context, container, elements, states, Toggle(container));
 
-    private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states, Action<bool, string> toggle)
+    private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states, Action<bool, string> toggle, bool own = true)
     {
         var normal = elements.Select(Snapshot).ToList();
         var rules = new StringBuilder();
@@ -124,7 +141,7 @@ internal static class StateStyles
 
                 if (index == 0)
                 {
-                    rules.Append(Rule(selector, "{0}", difference));
+                    rules.Append(own ? Rule(selector, "{0}", difference) : string.Empty);
                 }
                 else
                 {
@@ -155,6 +172,19 @@ internal static class StateStyles
         context.Sheet.AddRule(name, rules.ToString().Replace("{0}", name, StringComparison.Ordinal) + "\n");
         context.AddStateClass(container, name, container);
     }
+
+    private static Action<bool, string> Toggle(Control container) => (on, pseudo) =>
+    {
+        var classes = (IPseudoClasses)container.Classes;
+        if (on)
+        {
+            classes.Add(pseudo);
+        }
+        else
+        {
+            classes.Remove(pseudo);
+        }
+    };
 
     private static string Rule(string selector, string target, string difference) =>
         "." + target.Replace("{0}", "{0}" + selector, StringComparison.Ordinal) + "{" + difference + "}";

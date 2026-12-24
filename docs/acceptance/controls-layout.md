@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-73 criteria. Each has an identifier and exactly one test.
+79 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -220,9 +220,9 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 ### LAYOUT-52: Gradient border brushes and strokes are CSS gradients
 
-- **Given** a `Border` with a background, a corner radius and a `LinearGradientBrush` border brush, one with a gradient border brush and no background, and a `Rectangle` without a size with a fill and a gradient stroke
+- **Given** a `Border` with a background, a corner radius and a `LinearGradientBrush` border brush, one with a gradient border brush and no background, one with a corner radius, a gradient border brush, no background and a text, a `Rectangle` without a size with a fill and a gradient stroke, and an `Ellipse` and a rounded `Rectangle` without a size, stroked with a gradient and without a fill (Motion Lab's orbit ring)
 - **When** they are rendered
-- **Then** each border is transparent and shows the gradient: under a fill, as a background layer on the border box below the fill clipped to the padding box (`linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(...) border-box`, keeping the corner radii), and without one as `border-image` with a slice of 1.
+- **Then** each border is transparent and shows the gradient: under a fill, as a background layer on the border box below the fill clipped to the padding box (`linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(...) border-box`, keeping the corner radii), and without one as `border-image` with a slice of 1 while its corners are square; a rounded one without a fill keeps its corner radii, inside and out, which CSS drops from a border image: the ellipse and the rectangle are their gradient on the border box masked to the border band (`mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)`), and the border, whose children a mask would hide, is `position:relative` under a `::before` layer as large as its border box with its corner radii, the gradient masked to the band; Chromium draws the ellipse round and leaves each rounded corner empty outside its curve, as Avalonia does.
 
 ### LAYOUT-53: Self drawn gradients are SVG gradients
 
@@ -387,6 +387,14 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
   - Each hint reads "narrower than" as its documentation says: `HideAbove` hides at `min-width:768px`, and `HideBelow`, `StackBelow` and `CollapseBelow` act at `max-width:767.98px`, the split view's pane docked at `min-width:768px`; so exactly one side of each applies at every width, and a `DrawerPage`'s menu button (hidden above its breakpoint) shows exactly when its pane is an overlay.
 
 *Precedent: Tailwind's breakpoints (`md:` is `min-width:768px`, `max-md:` is `max-width:767.98px`); Bootstrap's `media-breakpoint-down` subtracting 0.02 px.*
+
+### LAYOUT-104: Later siblings paint over a transformed sibling
+
+- **Given** a `Panel` holding a red `Border` whose style sets `RenderTransform="translateX(0px)"` and eases it with a `TransformOperationsTransition` (Motion Lab's tab pill), then a smaller blue `Border` over it, and a `StackPanel` whose first child, a red border, is moved down over its second, a blue one, by `RenderTransform="translateY(10px)"`
+- **When** Chromium paints the page
+- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: a child after one whose render transform may move it (a transform of its own, or one its styles ease) is lifted to `z-index:0`, the layer CSS paints a transformed element in, where the browser paints them in document order; a child before it and the children of a panel without one are not lifted.
+
+*Precedent: CSS 2.1 Appendix E (a transformed element paints with the positioned descendants, after the in-flow blocks), CSS Grid and Flexbox (`z-index` applies to an item without `position`), Avalonia's `Visual.ZIndex` (children painted in order within one `ZIndex`).*
 
 ## Split script
 

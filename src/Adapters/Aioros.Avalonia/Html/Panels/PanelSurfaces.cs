@@ -19,16 +19,15 @@ namespace Aioros.Avalonia.Html.Panels;
 
 internal static class PanelSurfaces
 {
-    public static void Surface(Control control, StringBuilder style)
+    /// <summary>The surface of a border, a framed presenter or a panel; the class of the ring a rounded gradient border around no fill is drawn by, or null.</summary>
+    public static string? Surface(Control control, StringBuilder style, StyleSheet sheet)
     {
         if (control is Border border)
         {
-            var radius = BoundStyles.Radius(border) ? default : border.CornerRadius;
-            var padding = BoundStyles.Padding(border) ? default : border.Padding;
-            BoxStyles.Fill(style, BoundStyles.Bound(border, Border.BackgroundProperty) ? null : border.Background, border.BorderBrush, border.BorderThickness, radius, padding, resetBorder: false, size: BoxStyles.Sized(border));
-            style.Append(border.BoxShadow.Count > 0 && !BoundStyles.Shadow(border) ? "box-shadow:" + BoxStyles.Shadow(border.BoxShadow) + ";" : string.Empty);
+            return Bordered(border, style, sheet);
         }
-        else if (control is ContentPresenter presenter && Framed(presenter))
+
+        if (control is ContentPresenter presenter && Framed(presenter))
         {
             Presented(presenter, style);
         }
@@ -36,7 +35,29 @@ internal static class PanelSurfaces
         {
             style.Append("background:").Append(background).Append(';');
         }
+
+        return null;
     }
+
+    private static string? Bordered(Border border, StringBuilder style, StyleSheet sheet)
+    {
+        var radius = BoundStyles.Radius(border) ? default : border.CornerRadius;
+        var padding = BoundStyles.Padding(border) ? default : border.Padding;
+        var background = BoundStyles.Bound(border, Border.BackgroundProperty) ? null : border.Background;
+        var size = BoxStyles.Sized(border);
+        BoxStyles.Fill(style, background, border.BorderBrush, border.BorderThickness, radius, padding, resetBorder: false, size: size, ringed: true);
+        style.Append(border.BoxShadow.Count > 0 && !BoundStyles.Shadow(border) ? "box-shadow:" + BoxStyles.Shadow(border.BoxShadow) + ";" : string.Empty);
+        if (BoxStyles.RingGradient(background, border.BorderBrush, border.BorderThickness, radius, size) is not { } gradient)
+        {
+            return null;
+        }
+
+        style.Append(style.ToString().Contains("position:", StringComparison.Ordinal) ? string.Empty : "position:relative;");
+        var name = "rg" + CssValues.Hash(gradient + BoxStyles.Edges(border.BorderThickness));
+        sheet.AddRule(name, BoxStyles.Ring(name, gradient, border.BorderThickness));
+        return name;
+    }
+
     public static void LayoutUniform(UniformGrid uniform, StringBuilder style)
     {
         style.Append("display:grid;min-width:0;");

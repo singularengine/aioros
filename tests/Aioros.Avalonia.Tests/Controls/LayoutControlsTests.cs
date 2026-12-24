@@ -773,6 +773,80 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.Contains("background:linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(90deg,#ff0000 0%,#0000ff 100%) border-box;border-color:transparent;border-width:2px 2px 2px 2px;border-style:solid;", page.Css, StringComparison.Ordinal);
         Assert.Contains("border-color:transparent;border-width:3px 3px 3px 3px;border-style:solid;border-image:linear-gradient(180deg,#ff0000 0%,#0000ff 100%) 1;", page.Css, StringComparison.Ordinal);
         Assert.Contains("background:linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(90deg,#ff0000 0%,#00ff00 100%) border-box;border:2px solid transparent;", page.Css, StringComparison.Ordinal);
+        const string Rounded = """
+            <StackPanel Spacing="10" HorizontalAlignment="Left">
+              <Panel Width="110" Height="110">
+                <Ellipse StrokeThickness="4">
+                  <Ellipse.Stroke><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Offset="0" Color="Red" /><GradientStop Offset="1" Color="Blue" /></LinearGradientBrush></Ellipse.Stroke>
+                </Ellipse>
+              </Panel>
+              <Panel Width="80" Height="40">
+                <Rectangle StrokeThickness="4" RadiusX="16" RadiusY="16">
+                  <Rectangle.Stroke><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Offset="0" Color="Red" /><GradientStop Offset="1" Color="Blue" /></LinearGradientBrush></Rectangle.Stroke>
+                </Rectangle>
+              </Panel>
+              <Border Width="80" Height="40" CornerRadius="16" BorderThickness="4">
+                <Border.BorderBrush><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Offset="0" Color="Red" /><GradientStop Offset="1" Color="Blue" /></LinearGradientBrush></Border.BorderBrush>
+                <TextBlock Text="Ring" />
+              </Border>
+            </StackPanel>
+            """;
+        var rounded = await fixture.CompileAsync(Rounded);
+        var ring = Regex.Match(EngineFixture.Body(rounded), """<div class="c (rg[0-9a-f]+) (k[0-9a-f]+)"><div[^>]*>Ring</div>""");
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(rounded, 200, 240));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Rounded, new Aioros.Runtime.Rendering.CaptureOptions("light", 200, 240))).Png);
+        static string Paint(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) is { Red: > 230, Green: > 230, Blue: > 230 } ? "clear" : "ring";
+        static string[] Paints(SkiaSharp.SKBitmap bitmap) => [Paint(bitmap, 6, 6), Paint(bitmap, 1, 55), Paint(bitmap, 55, 55), Paint(bitmap, 2, 122), Paint(bitmap, 40, 121), Paint(bitmap, 2, 172), Paint(bitmap, 40, 171)];
+
+        Assert.Equal(2, Regex.Count(rounded.Css, """background:linear-gradient\(90deg,#ff0000 0%,#0000ff 100%\) border-box;border:4px solid transparent;mask:linear-gradient\(#000 0 0\) padding-box exclude,linear-gradient\(#000 0 0\);"""));
+        Assert.True(ring.Success, EngineFixture.Body(rounded));
+        Assert.Contains($$""".{{ring.Groups[1].Value}}::before{content:"";position:absolute;inset:-4px -4px -4px -4px;padding:4px 4px 4px 4px;border-radius:inherit;background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%) border-box;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}""", rounded.Css, StringComparison.Ordinal);
+        Assert.Matches($$"""\.{{ring.Groups[2].Value}}\{[^}]*border-color:transparent;border-width:4px 4px 4px 4px;border-style:solid;border-radius:16px 16px 16px 16px;[^}]*position:relative;""", rounded.Css);
+        Assert.DoesNotContain("border-image", rounded.Css, StringComparison.Ordinal);
+        Assert.Equal(["clear", "ring", "clear", "clear", "ring", "clear", "ring"], Paints(desktop));
+        Assert.Equal(Paints(desktop), Paints(web));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-104")]
+    public async Task LaterSiblingsPaintOverATransformedSiblingAsync()
+    {
+        const string Body = """
+            <StackPanel HorizontalAlignment="Left" Width="100">
+              <StackPanel.Styles>
+                <Style Selector="Border.pill">
+                  <Setter Property="RenderTransform" Value="translateX(0px)" />
+                  <Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.6" /></Transitions></Setter>
+                </Style>
+              </StackPanel.Styles>
+              <Panel Height="40">
+                <Border Classes="pill" Background="Red" />
+                <Border Width="40" Height="20" Background="Blue" />
+              </Panel>
+              <StackPanel>
+                <Border Height="20" Background="Red" RenderTransform="translateY(10px)" />
+                <Border Height="20" Background="Blue" />
+              </StackPanel>
+              <Panel Height="20">
+                <Border Background="Red" />
+                <Border Width="40" Background="Blue" />
+              </Panel>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 200, 120));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new Aioros.Runtime.Rendering.CaptureOptions("light", 200, 120))).Png);
+        static string Paint(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) switch
+        {
+            { Red: > 200, Blue: < 60 } => "red",
+            { Red: < 60, Blue: > 200 } => "blue",
+            var pixel => pixel.ToString(),
+        };
+        static string[] Paints(SkiaSharp.SKBitmap bitmap) => [Paint(bitmap, 50, 20), Paint(bitmap, 5, 20), Paint(bitmap, 50, 65), Paint(bitmap, 50, 55), Paint(bitmap, 50, 90), Paint(bitmap, 5, 90)];
+
+        Assert.Equal(2, Regex.Count(page.Css, "z-index:0;"));
+        Assert.Equal(["blue", "red", "blue", "red", "blue", "red"], Paints(desktop));
+        Assert.Equal(Paints(desktop), Paints(web));
     }
 
     [Fact]

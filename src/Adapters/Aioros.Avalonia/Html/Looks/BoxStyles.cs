@@ -90,7 +90,27 @@ internal static class BoxStyles
         ? null
         : $"{(fill.Contains("gradient(", StringComparison.Ordinal) ? fill : $"linear-gradient({fill},{fill})")} padding-box,{border} border-box";
 
-    public static void Fill(StringBuilder style, IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Thickness padding, bool resetBorder = true, Size size = default)
+    /// <summary>
+    /// The mask that keeps a box's border band and drops its padding box, so a gradient on its border box is a ring with
+    /// the box's corner radii, inside and out, where a border image keeps square corners.
+    /// </summary>
+    public const string RingMask = "mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0);";
+
+    /// <summary>
+    /// The gradient of a rounded border around no fill, which a border image cannot draw (CSS ignores the corner radii of
+    /// a border image) and its element draws as a ring (<see cref="Ring"/>); null for any other border.
+    /// </summary>
+    public static string? RingGradient(IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Size size = default) =>
+        radius != default && thickness != default && CssValues.Paint(background, size) is null && CssValues.Brush(border) is null ? CssGradients.Of(border, size) : null;
+
+    /// <summary>
+    /// The rule of a ring drawn over its element's border band, by a <c>::before</c> layer as large as the border box
+    /// with the element's corner radii, masked to the band, so the element's children are not masked.
+    /// </summary>
+    public static string Ring(string name, string gradient, Thickness thickness) =>
+        $".{name}::before{{content:\"\";position:absolute;inset:{Edges(new Thickness(-thickness.Left, -thickness.Top, -thickness.Right, -thickness.Bottom))};padding:{Edges(thickness)};border-radius:inherit;background:{gradient} border-box;{RingMask.Replace("padding-box", "content-box", StringComparison.Ordinal)}pointer-events:none}}\n";
+
+    public static void Fill(StringBuilder style, IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Thickness padding, bool resetBorder = true, Size size = default, bool ringed = false)
     {
         var fill = CssValues.Paint(background, size);
         var gradient = thickness != default && CssValues.Brush(border) is null ? CssGradients.Of(border, size) : null;
@@ -106,7 +126,7 @@ internal static class BoxStyles
         if (thickness != default)
         {
             style.Append(CultureInfo.InvariantCulture, $"border-color:{CssValues.Brush(border) ?? "transparent"};border-width:{Edges(thickness)};border-style:solid;");
-            style.Append(gradient is not null && fill is null ? $"border-image:{gradient} 1;" : string.Empty);
+            style.Append(gradient is not null && fill is null && !(ringed && radius != default) ? $"border-image:{gradient} 1;" : string.Empty);
         }
         else if (resetBorder)
         {
@@ -259,8 +279,41 @@ internal static class BoxStyles
         }
 
         style.Append(Clips(control) ? "overflow:hidden;" : string.Empty);
-        style.Append(control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};" : string.Empty);
+        style.Append(control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};" : Over(control) ? "z-index:0;" : string.Empty);
     }
+
+    /// <summary>
+    /// Whether the control follows a sibling its render transform may move (a transform of its own, or one its styles
+    /// animate or ease): CSS paints a transformed element over the siblings after it that are not positioned, where
+    /// Avalonia paints children in their order, so a later sibling is lifted to the same layer (<c>z-index:0</c>, which a
+    /// grid's or a flex box's item takes), where the browser paints them in their order too (LAYOUT-104).
+    /// </summary>
+    private static bool Over(Control control)
+    {
+        if (control.GetVisualParent() is not Panel panel || panel is Canvas)
+        {
+            return false;
+        }
+
+        foreach (var child in panel.Children)
+        {
+            if (ReferenceEquals(child, control))
+            {
+                return false;
+            }
+
+            if (child.ZIndex == 0 && Moves(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Moves(Control control) =>
+        control.RenderTransform is not null
+        || control.Transitions?.OfType<global::Avalonia.Animation.TransitionBase>().Any(transition => transition.Property == Visual.RenderTransformProperty) == true;
 
     private static bool Clips(Control control) =>
         control.ClipToBounds

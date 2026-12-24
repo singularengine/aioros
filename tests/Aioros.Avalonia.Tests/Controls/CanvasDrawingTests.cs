@@ -154,6 +154,38 @@ public sealed class CanvasDrawingTests(EngineFixture fixture)
     }
 
     /// <summary>Checks that the page plans like Avalonia for two models and that its plan, given the second, draws what Avalonia draws for it.</summary>
+    [Fact]
+    [Trait("AC", "MEDIA-56")]
+    public async Task GradientsTheModelGivesShapesInAListFollowItInTheShapesBoxAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" Spacing="6" HorizontalAlignment="Left">
+              <ItemsControl ItemsSource="{Binding Facets}" Width="120" Height="60" HorizontalAlignment="Left">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Facet"><Polygon Points="{Binding Points}" Fill="{Binding Paint}" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Polygon Points="{Binding Lid}" HorizontalAlignment="Left"><Polygon.Fill><LinearGradientBrush EndPoint="0%,100%"><GradientStop Color="Gold" /><GradientStop Offset="1" Color="Purple" /></LinearGradientBrush></Polygon.Fill></Polygon>
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Turntable(), Turntable.Other);
+        var desktop = await fixture.CaptureAsync(Body, Turntable.Other, 160, 140);
+        var web = await BrowserLayout.ScreenshotAsync(planned, EngineFixture.Body(planned, Turntable.Other), 160, 140);
+        var striped = EngineFixture.Body(planned, new Turntable());
+        var angled = await fixture.CompileAsync(Body, Turntable.Angled);
+        var stripedDesktop = await fixture.CaptureAsync(Body, new Turntable(), 160, 140);
+        var stripedWeb = await BrowserLayout.ScreenshotAsync(planned, striped, 160, 140);
+
+        Assert.InRange(Pixels.Differing(desktop, web, 160, 140), 0, 0.03);
+        Assert.InRange(Pixels.Differing(stripedDesktop, stripedWeb, 160, 140), 0, 0.03);
+        Assert.Matches("fill=\"url\\(#vb[0-9a-f]+\\)\"[^>]*/><defs><linearGradient id=\"vb[0-9a-f]+\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"0\" x2=\"6\" y2=\"6\" spreadMethod=\"repeat\">", striped);
+        Assert.Contains("fill=\"#000080\"", striped, StringComparison.Ordinal);
+        Assert.Contains("<radialGradient", EngineFixture.Body(planned, Turntable.Other), StringComparison.Ordinal);
+        Assert.False(angled.Reusable);
+        Assert.Equal("the compiled plan does not reproduce the Avalonia render: a shape's fill the model gives as a brush whose SVG paint depends on the shape's geometry: a gradient at an angle across the shape's box, a stroke's gradient in it, a transform, an image or a conic gradient", angled.Failure);
+    }
+
     private async Task<CompiledPage> FollowsAsync(string body, int width, int height)
     {
         var planned = await fixture.PlansLikeAvaloniaAsync(body, First, Studio.Other);

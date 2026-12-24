@@ -27,5 +27,6 @@ internal enum ValueFormat
     ShapeRule,
     Parameter,
     SvgPaint,
+    SvgPaintDefs,
     Offset,
 }

@@ -174,7 +174,7 @@ internal static class CanvasWriters
             context.Plan.Literal($"<{tag}{placement} points=\"");
             context.Plan.Value(shape, points, ValueFormat.Points);
             context.Plan.Literal("\"");
-            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd) + "/>");
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd) + "/>" + paints.Beside());
         }
         else if (ShapeElements.Of(shape.RenderedGeometry, shape.Fill is not null) is { } element)
         {

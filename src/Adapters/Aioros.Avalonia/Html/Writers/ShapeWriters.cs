@@ -173,7 +173,7 @@ internal static class ShapeWriters
         if (context.Plan.Planning && Geometric.FirstOrDefault(property => !Follows(property) && context.Plan.ReadsModel(control, property)) is { } bound)
         {
             context.Plan.Fail((bound == Shape.FillProperty || bound == Shape.StrokeProperty) && control.GetValue(bound) is IBrush and not ISolidColorBrush
-                ? $"{control.GetType().Name}.{bound.Name} is bound to a brush that is not a solid color, whose SVG paint depends on the shape's geometry"
+                ? $"{control.GetType().Name}.{bound.Name} is bound to a brush whose SVG paint depends on the shape's geometry: {BoxedGradients.Unboxed}"
                 : $"{control.GetType().Name}.{bound.Name} is bound");
         }
     }

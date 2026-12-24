@@ -116,6 +116,6 @@ public sealed class RootedStylesTests(EngineFixture fixture)
         var drawn = await fixture.CompileAsync("""<Canvas Width="20" Height="20"><Ellipse Width="8" Height="8" Fill="{Binding Fill}" /></Canvas>""", new Painted(new global::Avalonia.Media.Immutable.ImmutableLinearGradientBrush([new(0, global::Avalonia.Media.Colors.Red), new(1, global::Avalonia.Media.Colors.Blue)])));
         Assert.False(drawn.Reusable);
         Assert.Contains("Ellipse.Fill is bound", drawn.Failure, StringComparison.Ordinal);
-        Assert.Contains("not a solid color", drawn.Failure, StringComparison.Ordinal);
+        Assert.Contains("a gradient at an angle across the shape's box", drawn.Failure, StringComparison.Ordinal);
     }
 }

@@ -97,3 +97,30 @@ public sealed class Marquee : global::Avalonia.Controls.Control
 
     public override void Render(global::Avalonia.Media.DrawingContext context) => context.DrawRectangle(Brushes.Red, null, new Rect(0, 0, 10 * (Items?.Count() ?? 0), 10));
 }
+
+/// <summary>A turntable of faces the model paints with its materials' gradients, as Atelier's stage does.</summary>
+public sealed class Turntable
+{
+    private static readonly IBrush Stripes = new global::Avalonia.Media.Immutable.ImmutableLinearGradientBrush(
+        [new(0, Colors.Orange), new(0.5, Colors.Orange), new(0.5, Colors.Brown), new(1, Colors.Brown)],
+        spreadMethod: GradientSpreadMethod.Repeat,
+        startPoint: new RelativePoint(0, 0, RelativeUnit.Absolute),
+        endPoint: new RelativePoint(6, 6, RelativeUnit.Absolute));
+
+    private static readonly IBrush Glow = new global::Avalonia.Media.Immutable.ImmutableRadialGradientBrush([new(0, Colors.White), new(1, Colors.Teal)], radiusX: new RelativeScalar(0.5, RelativeUnit.Relative), radiusY: new RelativeScalar(0.5, RelativeUnit.Relative));
+
+    private static readonly IBrush Across = new global::Avalonia.Media.Immutable.ImmutableLinearGradientBrush([new(0, Colors.Red), new(1, Colors.Blue)]);
+
+    public static Turntable Other { get; } = new() { Facets = [new(Glow, [new(0, 0), new(60, 0), new(60, 50), new(0, 50)]), new(Brushes.Green, [new(70, 0), new(110, 20), new(70, 50)])] };
+
+    public static Turntable Angled { get; } = new() { Facets = [new(Brushes.Green, [new(0, 0), new(40, 0), new(20, 30)]), new(Across, [new(50, 0), new(90, 0), new(70, 30)])] };
+
+    public List<Facet> Facets { get; init; } = [new(Stripes, [new(0, 0), new(60, 0), new(60, 50), new(0, 50)]), new(Brushes.Navy, [new(70, 0), new(110, 20), new(70, 50)])];
+
+    public AvaloniaList<Point> Lid { get; init; } = [new(0, 0), new(100, 0), new(50, 30)];
+}
+
+public sealed record Facet(IBrush Paint, List<Point> Corners)
+{
+    public AvaloniaList<Point> Points => [.. Corners];
+}

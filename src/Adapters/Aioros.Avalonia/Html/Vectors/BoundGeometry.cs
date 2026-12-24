@@ -31,7 +31,7 @@ internal static class BoundGeometry
     };
 
     /// <summary>Whether the shape's paint is the same whatever its bounds: no paint, or solid colors.</summary>
-    public static bool Paintable(Shape shape) => shape.Fill is null or ISolidColorBrush && shape.Stroke is null or ISolidColorBrush;
+    public static bool Paintable(Shape shape) => (shape.Fill is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.FillProperty)) && (shape.Stroke is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.StrokeProperty));
 
     /// <summary>Writes the shape when the model gives its geometry and its paint does not depend on its bounds, and says whether it did.</summary>
     public static bool Writes(HtmlContext context, Shape shape, ParentKind parent)
@@ -84,6 +84,7 @@ internal static class BoundGeometry
         }
 
         context.Plan.Literal("/>");
+        paints.Write(context.Plan, paints.Beside());
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }

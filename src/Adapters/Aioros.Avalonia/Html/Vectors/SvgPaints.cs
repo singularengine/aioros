@@ -13,12 +13,14 @@ namespace Aioros.Avalonia.Html.Vectors;
 /// <c>&lt;defs&gt;</c> placed as Avalonia's Skia renderer places it, in user space on the target rect (the geometry's
 /// bounds for a fill, inflated by half the thickness for a stroke), with its spread method, its transform about its
 /// transform origin and its opacity folded into the stops; an image brush a pattern of its bitmap (<see cref="Pattern"/>).
+/// A paint the model gives a shape is a slot, a gradient in the shape's box with its definition beside the shape
+/// (<see cref="BoxedGradients"/>).
 /// </summary>
 internal sealed class SvgPaints
 {
     private readonly StringBuilder _defs = new();
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
-    private readonly List<(AvaloniaObject Target, AvaloniaProperty Property, Plans.ValueFormat Format)> _bound = [];
+    private readonly List<(AvaloniaObject Target, AvaloniaProperty Property, Plans.ValueFormat Format, string? Argument)> _bound = [];
 
     /// <summary>
     /// Whether a stop whose color the model gives, and a shape's solid fill or stroke that it gives, is written as a slot
@@ -38,8 +40,8 @@ internal sealed class SvgPaints
         {
             plan.Literal(markup[from..mark]);
             var end = markup.IndexOf(Bound, mark + 1, StringComparison.Ordinal);
-            var (target, property, format) = _bound[int.Parse(markup.AsSpan(mark + 1, end - mark - 1), CultureInfo.InvariantCulture)];
-            plan.Value(target, property, format);
+            var (target, property, format, argument) = _bound[int.Parse(markup.AsSpan(mark + 1, end - mark - 1), CultureInfo.InvariantCulture)];
+            plan.Value(target, property, format, argument);
             from = end + 1;
         }
 
@@ -47,15 +49,46 @@ internal sealed class SvgPaints
     }
 
     /// <summary>The mark of a value the model gives, which <see cref="Write(Plans.PlanRecorder, string)"/> writes as its slot.</summary>
-    public string Slot(AvaloniaObject target, AvaloniaProperty property, Plans.ValueFormat format)
+    public string Slot(AvaloniaObject target, AvaloniaProperty property, Plans.ValueFormat format, string? argument = null)
     {
-        _bound.Add((target, property, format));
+        _bound.Add((target, property, format, argument));
         return string.Create(CultureInfo.InvariantCulture, $"{Bound}{_bound.Count - 1}{Bound}");
     }
 
     /// <summary>Whether the shape's paint is followed as a slot: it is bound to the model and its value is a solid color or none, whose SVG paint does not depend on the geometry.</summary>
     public bool Followed(global::Avalonia.Controls.Shapes.Shape shape, AvaloniaProperty property) =>
-        Follows && Plans.LocalBindings.IsBound(shape, property) && shape.GetValue(property) is null or ISolidColorBrush;
+        Follows && Plans.LocalBindings.IsBound(shape, property) && shape.GetValue(property) is var value && (value is null or ISolidColorBrush || BoxedGradients.Boxed(shape, property));
+
+    private readonly List<string> _pending = [];
+
+    /// <summary>The slot of a followed paint's definitions (<see cref="BoxedGradients"/>), written beside the shape by <see cref="Beside"/>.</summary>
+    public string FollowedPaint(global::Avalonia.Controls.Shapes.Shape shape, AvaloniaProperty property)
+    {
+        var argument = BoxedGradients.Argument(shape, property);
+        _pending.Add(Slot(shape, property, Plans.ValueFormat.SvgPaintDefs, argument));
+        return Slot(shape, property, Plans.ValueFormat.SvgPaint, argument);
+    }
+
+    /// <summary>The paint of a constant gradient on a shape whose geometry the model gives, in the shape's box, its definitions written beside the shape; null for another brush.</summary>
+    public string? Boxed(global::Avalonia.Controls.Shapes.Shape shape, AvaloniaProperty property)
+    {
+        var argument = BoxedGradients.Argument(shape, property);
+        if (BoxedGradients.Paint(shape.GetValue(property), argument) is not { } paint)
+        {
+            return null;
+        }
+
+        _pending.Add(BoxedGradients.Defs(shape.GetValue(property), argument));
+        return paint;
+    }
+
+    /// <summary>The definitions of the paints followed since the last call, to write after the shape's element.</summary>
+    public string Beside()
+    {
+        var beside = string.Concat(_pending);
+        _pending.Clear();
+        return beside;
+    }
 
     private const string Bound = "\u0001";
 

@@ -8,7 +8,7 @@ using Avalonia.Controls;
 
 namespace Aioros.Avalonia.Tests.Events;
 
-/// <summary>The handler sites of the test pages, as the Aioros generator emits them for an app (GENERATOR-443): this project does not run it.</summary>
+/// <summary>The handler sites of the test pages, as the Aioros generator emits them for an app (GENERATOR-444): this project does not run it.</summary>
 internal static class TestSites
 {
     public static void Register() => HandlerSites.Register(

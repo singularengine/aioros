@@ -208,7 +208,7 @@ public sealed class WebEventGeneratorTests
         """;
 
     [Fact]
-    [Trait("AC", "GENERATOR-443")]
+    [Trait("AC", "GENERATOR-444")]
     public void TheControlsTheAppsCodeHandlesEventsOfAreNamedAtBuildTime()
     {
         var result = new GeneratorHarness()
@@ -240,7 +240,7 @@ public sealed class WebEventGeneratorTests
     }
 
     [Fact]
-    [Trait("AC", "GENERATOR-444")]
+    [Trait("AC", "GENERATOR-445")]
     public void AHandlerOnAControlTheBuildCannotNameIsReported()
     {
         var result = new GeneratorHarness()

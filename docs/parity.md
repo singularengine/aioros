@@ -53,15 +53,15 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Controls | 136 | 15 | 3 | 94 | 0 | 24 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
 | Panels and layout properties | 112 | 18 | 0 | 51 | 34 | 9 |
-| Text | 38 | 3 | 0 | 20 | 15 | 0 |
+| Text | 38 | 4 | 0 | 20 | 14 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
 | Transitions and animations | 63 | 0 | 0 | 52 | 11 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
-| Brushes, effects and transforms | 29 | 12 | 0 | 2 | 10 | 5 |
-| **Total** | **509** | **64** | **8** | **289** | **86** | **62** |
+| Brushes, effects and transforms | 29 | 12 | 0 | 3 | 9 | 5 |
+| **Total** | **509** | **65** | **8** | **290** | **84** | **62** |
 
 ## Controls (`control`)
 

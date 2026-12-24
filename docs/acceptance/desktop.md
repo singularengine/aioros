@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-97 criteria. Each has an identifier and exactly one test.
+98 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -763,3 +763,11 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Then** showing `/` plays nothing; the navigation to `/place` starts the transition forward, from a picture of the page it leaves (an image the size of the outlet, which takes no clicks) to the presenter that shows `/place`; the picture is hidden once the transition ends; going back starts it reversed; and the outlet that sets none keeps `ContentControl`'s template, with no picture.
 
 *Precedent: Avalonia's `TransitioningContentControl`, which plays its `PageTransition` between the content it leaves and the new one, reversed by `IsTransitionReversed`; the View Transitions API, which animates a picture of the old state.*
+
+### DESKTOP-156: A link inside a flyout navigates the window
+
+- **Given** a page whose button opens a `Flyout` holding a button with `a:Web.Href="/about"`, as the lab's Atlas opens a place's summary from its pin
+- **When** the user opens the flyout and clicks the button inside it
+- **Then** the window navigates to `/about`: Avalonia routes the events raised in a popup from its host to the popup and on along the popup's visual parents, and a flyout's popup has none, so the click never reached the window; the window now follows the links in its popups as it follows its own.
+
+*Precedent: Avalonia's `Popup.PlacementTarget`, which ties a popup to the window it opens from; a browser follows a link wherever it is drawn, a popover included. Found driving the lab's Atlas, whose pin summary's "Open the guide" never reached the window on the desktop.*

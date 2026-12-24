@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="https://aioros.dev">
+  <Button Name="Opener" Content="Places">
+    <Button.Flyout>
+      <Flyout>
+        <Button a:Web.Href="/about" Content="Open the guide" />
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

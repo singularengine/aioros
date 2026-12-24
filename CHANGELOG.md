@@ -35,6 +35,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Fixed
 
 - A live stream rendered by the engine waits for the engine's requests to drain before it renders, so the changes those posts make reach it in one push (ENGINE-572, SSR-609).
+- A link inside a flyout or another popup outside the window's tree navigates the desktop window; the click ended at the popup (DESKTOP-156).
 
 - A box that draws nothing (a panel, border, presenter or templated control without a background, an app's control with no visuals) lets the pointer through to what is under it while its children take it, as Avalonia's hit test does; it took every click it covered on the web (the lab's Ledger toaster, Atlas pins, Prism labels). A drawing's `<svg>` box is hit only on its painted shapes (ENGINE-570, ENGINE-571, MEDIA-26).
 - A slider bound two way posts the value it reaches at most every 100 ms while dragged and its final value on release, a number box bound two way posts on change, and an answer or a live push no longer moves a range the visitor holds (RANGES-60, SSR-603, SSR-604).

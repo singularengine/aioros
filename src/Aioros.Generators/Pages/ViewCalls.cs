@@ -46,21 +46,21 @@ internal static class ViewCalls
                 }
 
                 var targets = new HandlerTargets(model, owner, classes.FirstOrDefault(file => file.Class == owner.ToDisplayString()));
-                foreach (var (invocation, method) in type.DescendantNodes().OfType<InvocationExpressionSyntax>().Select(invocation => (invocation, Called(model, invocation))).Where(static found => found.Item2 is not null))
+                foreach (var (invocation, move) in type.DescendantNodes().OfType<InvocationExpressionSyntax>().Select(invocation => (invocation, Called(compilation, model, targets, invocation))).Where(static found => found.Item2 is not null))
                 {
-                    yield return Judge(model, type, targets, invocation, method!);
+                    yield return Judge(model, type, targets, invocation, move!);
                 }
             }
         }
     }
 
-    private static ViewCall Judge(SemanticModel model, ClassDeclarationSyntax type, HandlerTargets targets, InvocationExpressionSyntax invocation, IMethodSymbol method)
+    private static ViewCall Judge(SemanticModel model, ClassDeclarationSyntax type, HandlerTargets targets, InvocationExpressionSyntax invocation, Move method)
     {
         var receiver = (invocation.Expression as MemberAccessExpressionSyntax)?.Expression;
         var call = (receiver is null ? string.Empty : receiver + ".") + method.Name + "()";
         var target = targets.Of(receiver);
         var named = target is not null;
-        if (method.Name == "ScrollToEnd" && named && Of(method.ContainingType, "ScrollViewer"))
+        if (method.Name == "ScrollToEnd" && named && method.OnScrollViewer)
         {
             return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
         }
@@ -83,19 +83,34 @@ internal static class ViewCalls
         return new ViewCall(invocation.GetLocation(), call, null, reason);
     }
 
-    private static IMethodSymbol? Called(SemanticModel model, InvocationExpressionSyntax invocation) =>
-        invocation.Expression switch
+    /// <summary>
+    /// The move an invocation makes: an Avalonia method's, or one called on an element of the XAML by its name when the
+    /// compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>), judged by the element's type.
+    /// </summary>
+    private static Move? Called(Compilation compilation, SemanticModel model, HandlerTargets targets, InvocationExpressionSyntax invocation)
+    {
+        var (name, receiver) = invocation.Expression switch
         {
-            MemberAccessExpressionSyntax member when Array.IndexOf(Moves, member.Name.Identifier.ValueText) >= 0 => FromAvalonia(model, invocation),
-            IdentifierNameSyntax name when Array.IndexOf(Moves, name.Identifier.ValueText) >= 0 => FromAvalonia(model, invocation),
-            _ => null,
+            MemberAccessExpressionSyntax member => (member.Name.Identifier.ValueText, member.Expression),
+            IdentifierNameSyntax identifier => (identifier.Identifier.ValueText, null),
+            _ => (string.Empty, null),
         };
+        if (Array.IndexOf(Moves, name) < 0)
+        {
+            return null;
+        }
 
-    private static IMethodSymbol? FromAvalonia(SemanticModel model, InvocationExpressionSyntax invocation) =>
-        model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false } method && method.ContainingType?.ContainingNamespace?.ToDisplayString() is { } space
-        && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal))
-            ? method
+        if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false } method)
+        {
+            return method.ContainingType?.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal))
+                ? new Move(name, Of(method.ContainingType, "ScrollViewer"))
+                : null;
+        }
+
+        return targets.Unresolved(receiver) is { } element
+            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"))
             : null;
+    }
 
     private static bool Of(INamedTypeSymbol? type, string name)
     {
@@ -127,7 +142,8 @@ internal static class ViewCalls
             {
                 return Array.IndexOf(LoadOverrides, method.Identifier.ValueText) >= 0 && method.Modifiers.Any(SyntaxKind.OverrideKeyword)
                     || (model.GetDeclaredSymbol(method) is { } declared && type.DescendantNodes().OfType<AssignmentExpressionSyntax>()
-                        .Any(assignment => LoadSubscription(model, assignment) && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(assignment.Right).Symbol, declared)));
+                        .Any(assignment => LoadSubscription(model, assignment) && model.GetSymbolInfo(assignment.Right) is var info
+                            && SymbolEqualityComparer.Default.Equals(info.Symbol ?? info.CandidateSymbols.FirstOrDefault(), declared)));
             }
 
             if (node is ConstructorDeclarationSyntax or ClassDeclarationSyntax)
@@ -143,8 +159,21 @@ internal static class ViewCalls
         lambda.Parent is AssignmentExpressionSyntax assignment && assignment.Right == lambda && LoadSubscription(model, assignment);
 
     private static bool LoadSubscription(SemanticModel model, AssignmentExpressionSyntax assignment) =>
-        assignment.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol { } subscribed
-        && Array.IndexOf(Loads, subscribed.Name) >= 0;
+        assignment.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(assignment.Left).Symbol switch
+        {
+            IEventSymbol subscribed => Array.IndexOf(Loads, subscribed.Name) >= 0,
+            null => assignment.Left is MemberAccessExpressionSyntax member && Array.IndexOf(Loads, member.Name.Identifier.ValueText) >= 0
+                && model.GetSymbolInfo(member.Expression).Symbol is null,
+            _ => false,
+        };
+
+    /// <summary>A call that moves the focus or the scroll: its method's name, and whether it is a scroll viewer's.</summary>
+    private sealed class Move(string name, bool onScrollViewer)
+    {
+        public string Name { get; } = name;
+
+        public bool OnScrollViewer { get; } = onScrollViewer;
+    }
 }
 
 /// <summary>A call that moves the focus or the scroll: the site the web follows it by, or why it does not.</summary>

@@ -270,10 +270,6 @@ public sealed class WebEventGeneratorTests
 
                 public partial class HomePage : UserControl
                 {
-                    private readonly TextBox Composer = new();
-                    private readonly TextBox Search = new();
-                    private readonly ScrollViewer Scroller = new();
-
                     public HomePage()
                     {
                         Composer.Loaded += (_, _) => Composer.Focus();
@@ -311,6 +307,40 @@ public sealed class WebEventGeneratorTests
             ],
             sites);
         Assert.Empty(result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS067" or "AIOROS069"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-450")]
+    public void ASubscriptionOnAnElementsNameThatAvaloniasGeneratorDeclaresIsFollowed()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    public HomePage()
+                    {
+                        Pad.Tapped += (_, _) => { };
+                        Pad.PointerMoved += (_, _) => { };
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                  <Border Name="Pad" />
+                </StackPanel>
+                """, extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+        var sites = generated.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("new(typeof(", StringComparison.Ordinal)).ToList();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS066").Select(static diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1).ToList();
+
+        Assert.Equal(["new(typeof(global::App.Pages.HomePage), 't') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },"], sites);
+        Assert.Equal([10], warnings);
     }
 
     [Fact]

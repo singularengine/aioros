@@ -174,7 +174,7 @@ internal static class WebEvents
                 }
 
                 var targets = new HandlerTargets(model, owner, classes.FirstOrDefault(file => file.Class == owner.ToDisplayString()));
-                foreach (var (node, kind, handler, receiver) in Subscriptions(model, type))
+                foreach (var (node, kind, handler, receiver) in Subscriptions(compilation, model, targets, type))
                 {
                     yield return new Found(node.GetLocation(), kind, StartsDrag(model, handler), targets.Of(receiver), receiver?.ToString() ?? "this");
                 }
@@ -246,7 +246,7 @@ internal static class WebEvents
     /// The input events a class's code subscribes to, each with the handler it gives and the control it is subscribed on:
     /// nothing for the class itself (<c>this</c>, or no receiver).
     /// </summary>
-    private static IEnumerable<(SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)> Subscriptions(SemanticModel model, ClassDeclarationSyntax type)
+    private static IEnumerable<(SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)> Subscriptions(Compilation compilation, SemanticModel model, HandlerTargets targets, ClassDeclarationSyntax type)
     {
         foreach (var node in type.DescendantNodes())
         {
@@ -254,6 +254,10 @@ internal static class WebEvents
                 && model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol { } subscribed && OfAvalonia(subscribed.ContainingType))
             {
                 yield return (assignment, subscribed.Name, assignment.Right, (assignment.Left as MemberAccessExpressionSyntax)?.Expression);
+            }
+            else if (node is AssignmentExpressionSyntax named && Unresolved(compilation, model, targets, named) is { } kind)
+            {
+                yield return (named, kind, named.Right, ((MemberAccessExpressionSyntax)named.Left).Expression);
             }
             else if (node is InvocationExpressionSyntax invocation && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol method && OfAvalonia(method.ContainingType)
                 && Routed(model, method, invocation) is { } routed)
@@ -264,6 +268,17 @@ internal static class WebEvents
             }
         }
     }
+
+    /// <summary>
+    /// The event a <c>+=</c> subscribes to on an element of the XAML by its name when the compilation cannot resolve that
+    /// name (the field Avalonia's name generator declares, <see cref="HandlerTargets.Unresolved"/>), when the element's type declares it.
+    /// </summary>
+    private static string? Unresolved(Compilation compilation, SemanticModel model, HandlerTargets targets, AssignmentExpressionSyntax assignment) =>
+        assignment.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(assignment.Left).Symbol is null && assignment.Left is MemberAccessExpressionSyntax member
+        && targets.Unresolved(member.Expression) is { } element && StyleSelectors.Type(compilation, element.Name.LocalName) is { } owner
+        && member.Name.Identifier.ValueText is var kind && Declares(owner, kind)
+            ? kind
+            : null;
 
     /// <summary>The event an <c>AddHandler(XEvent, …)</c> or a <c>DragDrop.AddXHandler(control, …)</c> call subscribes to.</summary>
     private static string? Routed(SemanticModel model, IMethodSymbol method, InvocationExpressionSyntax invocation)

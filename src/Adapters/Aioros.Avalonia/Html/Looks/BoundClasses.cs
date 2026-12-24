@@ -37,10 +37,11 @@ internal static class BoundClasses
         }
 
         var had = control.Classes.Contains(bound.Name);
+        var kept = LocalValues.Of(control);
         try
         {
-            var on = Variant(plan, control, bound.Name, true, write);
-            var off = Variant(plan, control, bound.Name, false, write);
+            var on = Variant(plan, control, bound.Name, true, kept, write);
+            var off = Variant(plan, control, bound.Name, false, kept, write);
             if (inverse is not null)
             {
                 var yes = Flags.Of(inverse, negate: true, fallback: false);
@@ -63,16 +64,23 @@ internal static class BoundClasses
         }
         finally
         {
-            Toggle(control, bound.Name, had);
+            Toggle(control, bound.Name, had, kept);
             expanding.Remove((control, bound.Property));
         }
     }
 
-    private static void Toggle(Control control, string name, bool value) => Settled.Change(control, () => control.Classes.Set(name, value));
-
-    private static ImmutableArray<IPlanNode> Variant(PlanRecorder plan, Control control, string name, bool value, Action write)
+    private static void Toggle(Control control, string name, bool value, LocalValues kept) => Settled.Change(control, () =>
     {
-        Toggle(control, name, value);
+        control.Classes.Set(name, value);
+        if (!value)
+        {
+            kept.Restore();
+        }
+    });
+
+    private static ImmutableArray<IPlanNode> Variant(PlanRecorder plan, Control control, string name, bool value, LocalValues kept, Action write)
+    {
+        Toggle(control, name, value, kept);
         plan.Begin(plan.Scope);
         write();
         return plan.End();

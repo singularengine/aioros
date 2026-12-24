@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-86 criteria. Each has an identifier and exactly one test.
+87 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -871,3 +871,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a page whose model's source is in the app, with commands its buttons bind that step an `int` the page shows, set a `bool` the page shows and keeps, clear a string bound to a text box, set a `bool` the page does not show and set a string message the page shows; and the same page with its model compiled in another assembly
 - **When** the page registry is generated
 - **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.
+
+## Key frames
+
+### GENERATOR-437: A key frame Avalonia cannot animate is reported
+
+- **Given** an app's XAML whose style animations' key frames set, on the type the style's selector ends with (`Border.spin`, `:is(Control).e1`), `RenderTransform` to a transform text (`rotate(360deg)`) and an enum property (`HorizontalAlignment`); and, valid, `Opacity` (a number), `RotateTransform.Angle` (a number on a transform), `Background` (a brush) and `Margin` (a thickness), a style's own `RenderTransform` setter outside any key frame, and a key frame in a style whose selector names a type the build does not know
+- **When** the page registry is generated
+- **Then** the first two are `warning AIOROS064` at each setter's `Property` attribute, naming the property and its type and saying that Avalonia throws "No animator registered for the property" when the style applies, so the desktop window never opens; the message for `RenderTransform` says to animate the members of a `TransformGroup` instead (`RotateTransform.Angle`, `ScaleTransform.ScaleX`, `TranslateTransform.X`); the rest report nothing.
+
+*Precedent: Avalonia's `Animation` picks an animator by the property's type (numbers, and `Color`, `IBrush`, `Thickness`, `CornerRadius`, `Point`, `Size`, `Vector`, `Rect`, `RelativePoint`, `BoxShadow`, `BoxShadows`, `IEffect` and the other registered types) and throws for any other when it applies; Avalonia's own XAML compiler resolves a setter's property on the selector's target type the same way.*

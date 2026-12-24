@@ -57,3 +57,4 @@ AIOROS060 | Aioros | Error | ServerRegistrationAnalyzer
 AIOROS061 | Aioros | Error | BoundaryAnalyzer
 AIOROS062 | Aioros | Warning | BoundaryAnalyzer
 AIOROS063 | Aioros | Error | BoundaryAnalyzer
+AIOROS064 | Aioros | Warning | Diagnostics

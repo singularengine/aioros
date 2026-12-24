@@ -7,6 +7,16 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Security
 
 - The repository pins YamlDotNet 18.1.2, which the Showcase sample's Aspire host reaches, past GHSA-r5w3-c3gf-w53h (recursive node hashing could exhaust the stack); 18.1.0 failed the build as a known high severity vulnerability.
+### Added
+
+- The build warns about a style animation's key frame that sets a property Avalonia cannot animate, such as `RenderTransform` set to a transform text (`rotate(360deg)`) or an enum property: Avalonia throws "No animator registered for the property" when the style applies and the desktop window never opens. `AIOROS064`, at the setter, names the property and its type and, for a transform, says to animate the members of a `TransformGroup` instead (`RotateTransform.Angle`, `ScaleTransform.ScaleX`, `TranslateTransform.X`) (GENERATOR-437).
+
+### Fixed
+
+- A desktop window whose opening failed, a style Avalonia refused during its first layout or a host that did not start, left the process running with no window and no word: the failure is now logged as critical through the app's logging and the app exits with code `1` (DESKTOP-115).
+- The desktop's marquees (`a:Web.Marquee`) and swept gradients (`a:Web.Sweep`) played through Avalonia's `Animation.RunAsync`, which faults the task of an animation without end ("Looping animations must not use the Run method") while still playing it, so every one left an unobserved faulted task: they now move on the window's animation frames and stop when their page leaves (DESKTOP-116).
+- A page with a bound class that starts a style animation held at its end (`Classes.liked="{Binding IsLiked}"` turning on an animation with `FillMode="Forward"`, as a like button's burst) could not keep a plan, so the engine rendered every request of it: Avalonia stops such an animation by setting its last value as the control's own, which the look written without the class then kept. The plan's variants now put back the values the control and its transforms had, and Motion Lab's page went from 0% to 100% of its requests on the plan (ENGINE-542).
+- `docs/parity.md` listed `BoxShadowsTransition`, `CornerRadiusTransition` and `ThicknessTransition` as not supported, though the web writes them as `box-shadow`, `border-radius`, `padding`, `margin` and `border-width` transitions; they are now listed with their criteria (MOTION-38).
 
 ## [0.1.0-preview.18] - 2026-12-14
 

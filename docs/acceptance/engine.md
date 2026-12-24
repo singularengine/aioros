@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-237 criteria. Each has an identifier and exactly one test.
+238 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -139,6 +139,14 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **Then** the plan is reusable and writes for each model what Avalonia renders: a card of a lane that is not done shows its due date and no "Completed" note, and a card of a done lane shows the note and no due date, the plan choosing each card's looks by its own lane's class rather than by the lane the card's template was first written in.
 
 *Precedent: ENGINE-24, which writes a control with its bound class and without it, its descendants included; Avalonia's style matching, which reevaluates a descendant selector for every element under the element whose class changed. Issue #197, whose mismatch came from a build mixing a stale, locally packed Aioros.Pictor and an unpublished Aioros.Runtime: the demo's own page plans as the engine renders on preview.14 and on main.*
+
+### ENGINE-542: A bound class that starts a style animation leaves nothing behind for the other value
+
+- **Given** an `Ellipse` with `Classes="ring"` and `Classes.liked="{Binding Show}"`, the style `Ellipse.ring` (hidden, `Opacity` 0) and the style `Ellipse.ring.liked` whose animation, held at its end (`FillMode="Forward"`), plays `ScaleTransform.ScaleX` and `Opacity`, once with an inline `TransformGroup` render transform and once without one, as Motion Lab's like button
+- **When** the page is compiled with `Show` false and with `Show` true, and each plan, and each plan read back from a plans file, renders both values
+- **Then** each plan is kept and writes for each value what Avalonia renders for a page compiled with it: the ring hidden with no transform and no animation without the class, and the animation with the class; writing the class's look first does not leave the value Avalonia sets as the control's own when it stops a held animation (its last value, `0` before any frame, on the control's opacity and on the scale of its transform) on the look written without it.
+
+*Precedent: ENGINE-24. Avalonia's `AnimationInstance` stops a `Forward` or `Both` animation by setting its last value as the target's local value; the variants restore the local values the control and its transforms had before the class was toggled, as a page compiled with that value has them.*
 
 ### ENGINE-25: Converters run as Avalonia runs them
 

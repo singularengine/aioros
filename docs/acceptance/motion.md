@@ -2,7 +2,7 @@
 
 Avalonia animations, transitions and pointer states written as CSS (`src/Adapters/Aioros.Avalonia/Html/Looks/MotionStyles.cs`, `StateStyles.cs`), and the transitions a page is in the middle of when it is written (`Html/Looks/Entrances.cs`). The browser runs them; no script is involved.
 
-36 criteria. Each has an identifier and exactly one test.
+37 criteria. Each has an identifier and exactly one test.
 
 ## Motion
 
@@ -113,6 +113,12 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a style animation whose key frames set `Width` and `Height` (a bar that grows, a line that types)
 - **When** the page is written
 - **Then** each key frame writes them in pixels (`height:16px`, `width:345px`), so the browser plays them.
+
+### MOTION-38: Shadow, corner and spacing transitions become CSS transitions
+
+- **Given** a control with a `BoxShadowsTransition` of `BoxShadow`, a `CornerRadiusTransition` of `CornerRadius` and `ThicknessTransition`s of `Padding`, `Margin` and `BorderThickness` (a card that lifts and rounds on hover)
+- **When** the page is rendered
+- **Then** its CSS `transition` lists `box-shadow`, `border-radius`, `padding`, `margin` and `border-width` with each duration, easing and delay, as MOTION-03 writes the others, and the values they move between are written in pixels (`box-shadow`, `border-radius`), which the browser interpolates.
 
 ## Button theme
 

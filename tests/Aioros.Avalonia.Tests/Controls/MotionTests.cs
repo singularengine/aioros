@@ -386,6 +386,29 @@ public sealed class MotionTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MOTION-38")]
+    public async Task ShadowCornerAndSpacingTransitionsBecomeCssTransitionsAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Border Width="40" Height="40" Background="Red" BorderBrush="Gray" BorderThickness="1" CornerRadius="8" BoxShadow="0 4 12 0 #40000000" Padding="4" Margin="2">
+              <Border.Transitions>
+                <Transitions>
+                  <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                  <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.3" />
+                  <ThicknessTransition Property="Padding" Duration="0:0:0.1" Delay="0:0:0.05" />
+                  <ThicknessTransition Property="Margin" Duration="0:0:0.15" />
+                  <ThicknessTransition Property="BorderThickness" Duration="0:0:0.05" />
+                </Transitions>
+              </Border.Transitions>
+            </Border>
+            """);
+
+        Assert.Contains("transition:box-shadow 200ms cubic-bezier(.33,1,.68,1) 0ms,border-radius 300ms linear 0ms,padding 100ms linear 50ms,margin 150ms linear 0ms,border-width 50ms linear 0ms;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("border-radius:8px 8px 8px 8px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("box-shadow:0px 4px 12px 0px", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "MOTION-04")]
     public async Task PointerStylesBecomeHoverAndActiveRulesAsync()
     {

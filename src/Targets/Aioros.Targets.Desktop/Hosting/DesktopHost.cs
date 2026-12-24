@@ -8,7 +8,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
-using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
 using Avalonia.Threading;
 
@@ -35,7 +34,7 @@ public static class DesktopHost
 
         var builder = AppBuilder.Configure(() => (Application)Activator.CreateInstance(app.ApplicationType ?? typeof(DefaultApplication))!)
             .WithInterFont()
-            .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = renderer is null ? OpenAsync(app, args, instance) : RenderAsync(app, renderer)));
+            .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = DesktopOpening.OrExitAsync(() => renderer is null ? OpenAsync(app, args, instance) : RenderAsync(app, renderer), app.Services)));
         if (headless)
         {
             builder = AvaloniaHeadlessPlatformExtensions.UseHeadless(builder.UseSkia().UseHarfBuzz(), new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
@@ -130,7 +129,7 @@ public static class DesktopHost
         }
         if (Environment.GetEnvironmentVariable(CaptureVariable) is { Length: > 0 } capture)
         {
-            await CaptureAsync(window, capture, app.Services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
+            await WindowCapture.SaveAsync(window, capture, app.Services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
         }
     }
 
@@ -194,41 +193,4 @@ public static class DesktopHost
     /// </summary>
     public static CancellationTokenRegistration ShutDownWhenStopping(Action shutDown, CancellationToken stopping) =>
         stopping.Register(() => Dispatcher.UIThread.Post(shutDown));
-
-    /// <summary>
-    /// Saves the window's frame once the page has settled (<see cref="SettledFrames"/>): each frame comes a display frame
-    /// after the last, on the app's clock, so its animations move on as they would on screen.
-    /// </summary>
-    private static async Task CaptureAsync(Window window, string path, TimeProvider time)
-    {
-        using var frame = await SettledFrames.WaitAsync(
-            () => window.CaptureRenderedFrame() is { } bitmap ? new CapturedFrame(bitmap) : null,
-            static (a, b) => a.Pixels.AsSpan().SequenceEqual(b.Pixels),
-            static () => PendingAnimations.Active,
-            async () =>
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(16), time);
-                Dispatcher.UIThread.RunJobs();
-            });
-        frame?.Bitmap.Save(path, PngBitmapEncoderOptions.Default);
-        window.Close();
-    }
-
-    /// <summary>A rendered frame and a copy of its pixels to compare.</summary>
-    private sealed class CapturedFrame : IDisposable
-    {
-        public CapturedFrame(global::Avalonia.Media.Imaging.WriteableBitmap bitmap)
-        {
-            Bitmap = bitmap;
-            using var locked = bitmap.Lock();
-            Pixels = new byte[locked.RowBytes * locked.Size.Height];
-            System.Runtime.InteropServices.Marshal.Copy(locked.Address, Pixels, 0, Pixels.Length);
-        }
-
-        public global::Avalonia.Media.Imaging.WriteableBitmap Bitmap { get; }
-
-        public byte[] Pixels { get; }
-
-        public void Dispose() => Bitmap.Dispose();
-    }
 }

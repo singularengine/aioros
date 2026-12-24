@@ -267,4 +267,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnanimatedKeyFrame = new(
+        "AIOROS064",
+        "A key frame sets a property Avalonia cannot animate",
+        "A key frame sets '{0}', of type '{1}', which Avalonia's animations cannot play: applying the style throws \"No animator registered for the property {0}\" during the window's first layout, so the desktop window never opens. {2}.",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

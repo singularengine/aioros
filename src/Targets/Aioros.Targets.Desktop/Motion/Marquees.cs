@@ -1,33 +1,19 @@
 using Aioros.Markup;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Styling;
 
 namespace Aioros.Targets.Desktop.Motion;
 
 /// <summary>
 /// Moves a panel marked <c>a:Web.Marquee</c> left by half its width every period, without end, as the web does
-/// (DESKTOP-103): an Avalonia animation of its translation, started again when its width changes.
+/// (DESKTOP-103): its translation follows the window's animation frames, started again when its width changes or it
+/// comes back after leaving its window, where it stops (DESKTOP-116).
 /// </summary>
 internal sealed class Marquees
 {
-    private static readonly AttachedProperty<double> OffsetProperty = AvaloniaProperty.RegisterAttached<Marquees, Control, double>("Offset");
-
-    private static readonly AttachedProperty<CancellationTokenSource?> RunningProperty = AvaloniaProperty.RegisterAttached<Marquees, Control, CancellationTokenSource?>("Running");
-
     private static readonly AttachedProperty<double> WidthProperty = AvaloniaProperty.RegisterAttached<Marquees, Control, double>("Width");
-
-    static Marquees() => OffsetProperty.Changed.AddClassHandler<Control>(static (control, change) =>
-    {
-        if (control.RenderTransform is TranslateTransform move)
-        {
-            move.X = change.GetNewValue<double>();
-            control.InvalidateVisual();
-        }
-    });
 
     private Marquees()
     {
@@ -36,7 +22,7 @@ internal sealed class Marquees
     public static void Attach(Window window) =>
         window.LayoutUpdated += (_, _) =>
         {
-            foreach (var panel in window.GetLogicalDescendants().OfType<Control>().Where(control => Web.GetMarquee(control) > 0 && control.Bounds.Width > 0 && Math.Abs(control.GetValue(WidthProperty) - control.Bounds.Width) > 0.5))
+            foreach (var panel in window.GetLogicalDescendants().OfType<Control>().Where(control => Web.GetMarquee(control) > 0 && control.IsEffectivelyVisible && control.Bounds.Width > 0 && Math.Abs(control.GetValue(WidthProperty) - control.Bounds.Width) > 0.5))
             {
                 Start(panel);
             }
@@ -44,22 +30,19 @@ internal sealed class Marquees
 
     private static void Start(Control panel)
     {
-        panel.GetValue(RunningProperty)?.Cancel();
-        panel.SetValue(WidthProperty, panel.Bounds.Width);
-        panel.RenderTransform = new TranslateTransform();
-        var loop = new Animation
-        {
-            Duration = TimeSpan.FromSeconds(Web.GetMarquee(panel)),
-            IterationCount = IterationCount.Infinite,
-            Children =
+        var width = panel.Bounds.Width;
+        panel.SetValue(WidthProperty, width);
+        var move = new TranslateTransform();
+        panel.RenderTransform = move;
+        Loops.Play(
+            panel,
+            TimeSpan.FromSeconds(Web.GetMarquee(panel)),
+            () => ReferenceEquals(panel.RenderTransform, move),
+            share =>
             {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OffsetProperty, 0d) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OffsetProperty, -panel.Bounds.Width / 2) } },
+                move.X = -share * width / 2;
+                panel.InvalidateVisual();
             },
-        };
-        var running = new CancellationTokenSource();
-        panel.SetValue(RunningProperty, running);
-        panel.DetachedFromLogicalTree += (_, _) => running.Cancel();
-        _ = loop.RunAsync(panel, running.Token);
+            () => panel.SetValue(WidthProperty, 0d));
     }
 }

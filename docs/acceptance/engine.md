@@ -2364,6 +2364,22 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is compiled and its plan, and the plan read back from a plans file, render a game being played, a game over and a game whose winner is a number
 - **Then** the plan is kept and writes for each model what a page compiled with it writes: the hidden overlay lets the pointer through to the board and the shown one takes it, the negated border the other way around, and the doubly negated one follows the winner converted as Avalonia's logical not converts it.
 
+### ENGINE-570: A box that draws nothing lets the pointer through to what is under it
+
+- **Given** a grid holding a button and, over it, a `Panel` without a background holding a button, a `Border` without a background or a border brush, an `ItemsControl` whose panel is a `Canvas` without a background and whose items are texts, and an app's own `Control` with no visuals (the lab's toaster); beside them a `Panel` with `Background="Transparent"`, a `Border` with a border brush, a `ScrollViewer` and a `StackPanel` with `a:Web.Href`
+- **When** the page is compiled
+- **Then** the panel, the border, the items control's boxes (its own and its canvas) and the app's control each carry the class whose rule is `.eb>*{pointer-events:auto}.eb{pointer-events:none}`, so the pointer passes through each box to the button under it while their children take it back; the transparent panel, the bordered border, the scroll viewer, the link and a drop target (`DragDrop.AllowDrop`, which a web drop zone takes on its whole box) carry no such class.
+
+*Precedent: Avalonia's hit test reaches only a visual that drew something under the pointer (the composition visual's draw list), so `Panel` with a null `Background` is passed through and `Background="Transparent"` is the idiom that makes one hit; the web's `pointer-events:none` on the box with `pointer-events:auto` on its children. Found by the lab's Ledger, whose toaster control took every click on the page, Atlas, whose pins layer hid the map's double tap, and Prism, whose labels layer hid the chart's faces.*
+
+### ENGINE-571: A shape is hit on what it paints
+
+- **Given** a `Polygon` with a fill drawn on its own, a `Canvas` without a background drawing a rectangle, and a `Canvas` with a background drawing an ellipse
+- **When** the page is compiled
+- **Then** each `<svg>` carries the class whose rule passes the pointer through its box and gives it back to its painted elements (`pointer-events:auto` is SVG's `visiblePainted`), so a pointer between the faces of a chart reaches the face under it; the canvas without a background lets the pointer through its own box.
+
+*Precedent: Avalonia hit-tests a shape on its geometry (`Shape.HitTestCore` reads its rendered geometry, its stroke too); SVG's `pointer-events` default `visiblePainted`. Found by the lab's Prism, whose polygon faces were each written as an `<svg>` box from the canvas's origin, so the pointer over one face opened the tool tip of another.*
+
 ## Negated binding
 
 *Precedent: Avalonia's binding path syntax, where `!` negates a value converted to `bool` (`LogicalNotNode`: a `bool`, a text `bool.TryParse` reads, or `Convert.ToBoolean`, a value it cannot convert being an error that leaves the property's default) and `!!` negates it back, the idiom for reading any value as a flag; ENGINE-03 and ENGINE-33, which plan a negated visibility. Found by a chess app whose resign button with `IsEnabled="{Binding !IsOver}"` cost its page the plan.*

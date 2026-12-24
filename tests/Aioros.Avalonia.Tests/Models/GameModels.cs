@@ -85,3 +85,8 @@ public sealed partial class GameSeat : ObservableObject
     [RelayCommand]
     private void Play(string square) => Moves = Moves.Add(square);
 }
+
+public sealed class Toaster : global::Avalonia.Controls.Control
+{
+    public int Shown { get; set; }
+}

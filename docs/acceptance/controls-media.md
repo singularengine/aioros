@@ -87,8 +87,8 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 ### MEDIA-26: A canvas with a background is hit on its box and its children only
 
 - **Given** a `Canvas` 100 by 50 with a background, holding a `Rectangle` placed partly outside it (`Canvas.Left="80"`, 40 wide), beside a `Canvas` of the same size and child with no background
-- **When** Chromium hit-tests the page at a point of the first canvas the rectangle does not cover, at a point of the rectangle outside the canvas, and at a point outside both inside the area its `<svg>` covers
-- **Then** the first point hits the canvas's box, the second the rectangle and the third neither (the page behind it), as Avalonia hit-tests a canvas on its bounds and each child on its own; the `<svg>` of the first canvas lets the pointer through and its children take it back, and the canvas without a background lets the pointer through everywhere (MEDIA-01).
+- **When** Chromium hit-tests the page at a point of the first canvas the rectangle does not cover, at a point of the rectangle outside the canvas, and at a point outside both inside the area its `<svg>` covers; then the second canvas at a point its rectangle does not cover and at a point of its rectangle
+- **Then** the first point hits the canvas's box, the second the rectangle, the third neither (the page behind it), the fourth the page and the fifth the second rectangle, as Avalonia hit-tests a canvas on its bounds and each child on its own; the `<svg>` of the first canvas lets the pointer through and its children take it back, and the canvas without a background lets the pointer through its own box while its rectangle takes it back (MEDIA-01, ENGINE-571).
 
 *Precedent: Avalonia's `Panel` is hit-tested on its bounds only with a background, and a child outside its parent's bounds keeps its own hit-testing unless the parent clips (`Visual.ClipToBounds`); an outer `<svg>` in HTML is hit on its whole box (Blink's `LayoutSVGRoot::NodeAtPoint`).*
 

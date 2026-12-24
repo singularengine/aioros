@@ -55,11 +55,11 @@ internal static class ShapeWriters
         context.Plan.Literal("</svg>");
     }
 
-    /// <summary>The class of a shape drawn as SVG, and its place in a canvas that the model binds as its inline style (<see cref="Panels.CanvasPlacement.Slots"/>), closing its opening tag.</summary>
+    /// <summary>The class of a shape drawn as SVG, hit on its painted geometry alone as Avalonia hits a shape (<see cref="Panels.EmptyBoxes"/>), and its place in a canvas that the model binds as its inline style (<see cref="Panels.CanvasPlacement.Slots"/>), closing its opening tag.</summary>
     public static void Classed(HtmlContext context, Shape shape, StringBuilder style)
     {
         var placed = Panels.CanvasPlacement.Slots(shape).ToList();
-        context.Plan.Literal($" class=\"{context.Classes(shape, null, BoundStyles.Strip(style, placed))}\"");
+        context.Plan.Literal($" class=\"{context.Classes(shape, Panels.EmptyBoxes.Class(context.Sheet), BoundStyles.Strip(style, placed))}\"");
         context.Placed(shape, placed);
         context.Plan.Literal(">");
     }

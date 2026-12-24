@@ -210,7 +210,7 @@ public sealed class ContainerQueryTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
         Assert.True(workspace.Wide);
-        Assert.StartsWith("<div class=\"vf ", html, StringComparison.Ordinal);
+        Assert.StartsWith("<div class=\"eb vf ", html, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Count(html, "class=\"[^\"]*\\bvs\\b"));
         Assert.Contains("@container a-toolbar (max-width:1400px)", page.Css, StringComparison.Ordinal);
     }

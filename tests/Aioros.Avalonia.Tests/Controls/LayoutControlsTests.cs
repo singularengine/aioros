@@ -823,7 +823,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
               </Panel>
               <Border Grid.Row="2" Height="40" Background="Orange"><TextBlock Text="Transport" /></Border>
             </Grid>
-            <Border Grid.Column="1" Background="#88AA88" />
+            <Border Grid.Column="1" Height="80" Background="#88AA88" />
             </Grid>
             """;
         var page = await fixture.CompileAsync(Body);
@@ -833,8 +833,11 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var scrolled = await BrowserLayout.EvaluateAsync(stack, EngineFixture.Body(stack), 300, 300,
             "() => [document.querySelector('form').getBoundingClientRect().height, Math.round(document.getElementById('tall').getBoundingClientRect().height), document.scrollingElement.scrollHeight >= 3000].join()");
 
+        var stacked = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 150, 300, "() => String(document.scrollingElement.scrollHeight > 500)");
+
         Assert.InRange(Pixels.Differing(desktop, web, 300, 300), 0, 0.03);
         Assert.Equal("300,3000,true", scrolled);
+        Assert.Equal("true", stacked);
     }
 
     [Fact]

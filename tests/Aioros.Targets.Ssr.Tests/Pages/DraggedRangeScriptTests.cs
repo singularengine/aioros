@@ -60,6 +60,7 @@ public sealed class DraggedRangeScriptTests
         var page = await browser.NewPageAsync();
         await page.Clock.InstallAsync(new() { TimeDate = DateTime.UnixEpoch });
         await page.GotoAsync(Address(app) + "/turn");
+        await page.Clock.PauseAtAsync(DateTime.UnixEpoch.AddHours(1));
         var box = (await page.Locator("#yaw").BoundingBoxAsync())!;
 
         await page.Mouse.MoveAsync(box.X + (box.Width * 0.7f), box.Y + (box.Height / 2));

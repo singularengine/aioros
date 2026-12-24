@@ -819,7 +819,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
               </ItemsControl>
             </StackPanel>
             """;
-        var second = ("_btn", "1|" + typeof(MenuRow).FullName);
+        var second = ("_btn", "1|" + Aioros.Runtime.Rendering.PlanValues.Parameter(new MenuRow("Second")));
         var rendered = new MenuRows();
         var page = await fixture.CompileAsync(Body, rendered);
         var posted = new MenuRows();

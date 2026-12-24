@@ -265,3 +265,27 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** 60×60 borders whose backgrounds are a 40×20 asset's `ImageBrush` (its left half red, its right half blue) showing a part of it: its left square (`SourceRect="0,0,20,20"`) stretched `Fill`, its middle square (`10,0,20,20`) `Uniform`, its right half as a relative source (`50%,0%,50%,100%`) `None`, its left square `UniformToFill` in a 40×40 destination at 10,10, and its middle square `Fill` tiled in a 20×20 destination, over a white page, and a border whose image brush source is bound with a source, shown for models naming two assets
 - **When** the page is rendered and laid out in Chromium
 - **Then** each background is the asset's address with the tile's query naming the source (`?t=60x60&s=f&a=cc&r=a0,0,20,20`, `&r=r0.5,0,0.5,1` for the relative one), the whole box's tile at the box's corner and a smaller destination's tile placed as MEDIA-38 places it, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ; the bound border is planned, its plan writing that model's asset with the source in its query; the 40×40 tile of the left square stretched `Fill` is red throughout; an address whose source has no size, names no unit, or comes with `Fill` without a source is not found.
+
+### MEDIA-40: A viewbox without a length is placed as Avalonia places it in every parent
+
+*Precedent: Avalonia measures a viewbox with the room its parent gives it, unbounded along a stack panel's orientation, in a canvas, a viewbox, a scrolling presenter and a grid's automatic tracks (their `MeasureOverride`s), and `Layoutable.ArrangeCore` gives it the scaled child's size within its slot, centered where it is stretched and placed by its alignment otherwise.*
+
+- **Given** viewboxes with neither `Width` nor `Height` whose child shows a bound width of the model, in a grid's star and automatic columns, in a horizontal stack panel stretched and aligned to the top, in a wrap panel, in a canvas, docked left and filling a dock panel aligned right, and in a border aligned left
+- **When** the page is compiled, and its plan renders models of different lengths, laid out in Chromium with the framework's fit module
+- **Then** the page is planned, each viewbox marked with how each axis gets its room (`f` unbounded, `r` its stretched slot, `a` its slot measured, `g` its own length: `data-aioros-fit="u b f r 0.5 0.5"` in the automatic column, `"u b a f 0.5 0.5"` in the wrap panel), and each model's render matches the desktop render within 1 % of its pixels.
+
+### MEDIA-41: An image brush in a box without a length is drawn at the size layout gives
+
+*Precedent: Avalonia's tile brush works out a relative destination and the tile from the box it fills (`RelativeRect.ToPixels(targetSize)` in `TileBrushCalculator`), a size a box without a length of its own only has once laid out; the web learns it the same way, from layout, as `ResizeObserver`-driven responsive images (`sizes="auto"`) do.*
+
+- **Given** borders without a width or a height of their own, sized by the star cells of a grid, whose backgrounds are a 40×20 asset's `ImageBrush` showing a part of it (`SourceRect` in pixels stretched `Fill` and `Uniform`, a relative `SourceRect` unstretched), stretched `Uniform` into a relative destination, tiled and flipped (`FlipX`) in a relative destination, and tiled with a source and an `Opacity` in a relative destination, and a border without a length whose image brush source is bound with a relative source, shown for models naming two assets
+- **When** the page is rendered and laid out in Chromium with the framework's tile module and its image addresses served
+- **Then** each box is marked with its destination, whether it tiles, the variant and the tile's stretch, alignment and source (`data-aioros-tile="r0,0,1,1 0 - s=f&a=cc&r=a0,0,20,20"`, `"r0,0,0.5,0.5 1 o=0.5 s=f&a=cc&r=a10,0,20,20"`), the module sets each background to the served tile of the destination's laid-out size, and the web's pixels are the desktop render's: at most 3 % of the sampled pixels differ; the bound box is planned and carries the mark for every model.
+
+### MEDIA-42: An unstretched viewbox is placed without the script
+
+*Precedent: an unstretched viewbox scales its child by 1 (`Stretch.None` in `CalculateScaling`), so only its place depends on the child's size, which CSS flex alignment gives with `safe` keeping an overflowing child at the start, as Avalonia arranges it from its origin.*
+
+- **Given** unstretched viewboxes whose child shows a bound width of the model: without a length in a stack panel, with a height aligned right and bottom, with a width and a height smaller than some models' child and clipped, and aligned right and top in a grid's star column
+- **When** the page is compiled, and its plan renders models of different lengths, laid out in Chromium without the framework's script
+- **Then** the page is planned, no viewbox carries the fit module's mark, and each model's render matches the desktop render within 1 % of its pixels.

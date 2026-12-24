@@ -98,7 +98,7 @@ function morphChildren(current, next) {
   for (let i = nextNodes.length; i < currentNodes.length; i++) currentNodes[i].remove();
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
-let fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
+let tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
 const styleSelector = "style[data-aioros-style]",
   styleKey = e => e.dataset.aiorosStyle.split(":")[0],
   adoptStyles = n => {
@@ -143,6 +143,7 @@ const styleSelector = "style[data-aioros-style]",
     answerModule ? answerModule.i() : importWhenPresent("[data-aioros-needs-answer]", "/_aioros/answer.js", x => answerModule = x);
     transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
     fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit]", "/_aioros/fit.js", x => fitModule = x);
+    tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
 const currentForm = () => document.querySelector("form");

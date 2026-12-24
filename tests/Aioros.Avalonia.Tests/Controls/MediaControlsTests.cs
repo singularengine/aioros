@@ -926,13 +926,80 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             new Painted(global::Avalonia.Media.Brushes.Red),
             new Painted(global::Avalonia.Media.Brushes.Blue));
 
-        Assert.Contains("data-aioros-fit=\"u b wh 0.5 0.5\"", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-fit=\"u b g g 0.5 0.5\"", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
         Assert.Contains("<svg viewBox=\"0 0 20 10\"", EngineFixture.Body(painted, new Painted(global::Avalonia.Media.Brushes.Blue)), StringComparison.Ordinal);
         foreach (var model in models)
         {
             var web = await BrowserLayout.ScriptedScreenshotAsync(planned, EngineFixture.Body(planned, model), 240, 420, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
             var desktop = await fixture.CaptureAsync(Body, model, 240, 420);
             Assert.InRange(Pixels.Differing(desktop, web, 240, 420), 0, 0.01);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-40")]
+    public async Task AViewboxWithoutALengthIsPlacedAsAvaloniaPlacesItInEveryParentAsync()
+    {
+        const string Bar = """<StackPanel Orientation="Horizontal"><Border Width="{Binding Level}" Height="10" Background="Red" /><Border Width="10" Height="20" Background="Blue" /></StackPanel>""";
+        const string Body = $$"""
+            <StackPanel Width="300" Margin="10" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Grid ColumnDefinitions="*,Auto" Height="60">
+                <Viewbox>{{Bar}}</Viewbox>
+                <Viewbox Grid.Column="1">{{Bar}}</Viewbox>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Height="40" Spacing="4">
+                <Viewbox>{{Bar}}</Viewbox>
+                <Viewbox VerticalAlignment="Top" Stretch="None">{{Bar}}</Viewbox>
+              </StackPanel>
+              <WrapPanel><Viewbox>{{Bar}}</Viewbox></WrapPanel>
+              <Canvas Height="24"><Viewbox Canvas.Left="20" Stretch="None">{{Bar}}</Viewbox></Canvas>
+              <DockPanel Height="40">
+                <Viewbox DockPanel.Dock="Left" Stretch="None" VerticalAlignment="Bottom">{{Bar}}</Viewbox>
+                <Viewbox HorizontalAlignment="Right">{{Bar}}</Viewbox>
+              </DockPanel>
+              <Border Height="50" BorderBrush="Gray" BorderThickness="1">
+                <Viewbox HorizontalAlignment="Left">{{Bar}}</Viewbox>
+              </Border>
+            </StackPanel>
+            """;
+        Crew[] models = [new Crew(), new Crew { Level = 90 }, new Crew { Level = 4 }];
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
+
+        Assert.Contains("data-aioros-fit=\"u b f r 0.5 0.5\"", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-fit=\"u b a f 0.5 0.5\"", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
+        foreach (var model in models)
+        {
+            var web = await BrowserLayout.ScriptedScreenshotAsync(planned, EngineFixture.Body(planned, model), 320, 460, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+            var desktop = await fixture.CaptureAsync(Body, model, 320, 460);
+            Assert.InRange(Pixels.Differing(desktop, web, 320, 460), 0, 0.01);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-42")]
+    public async Task AnUnstretchedViewboxIsPlacedWithoutTheScriptAsync()
+    {
+        const string Bar = """<StackPanel Orientation="Horizontal"><Border Width="{Binding Level}" Height="10" Background="Red" /><Border Width="10" Height="20" Background="Blue" /></StackPanel>""";
+        const string Led = """<StackPanel Orientation="Horizontal"><Border Width="40" Height="30" Background="Blue" /><Border Width="{Binding Level}" Height="10" Background="Red" /></StackPanel>""";
+        const string Body = $$"""
+            <StackPanel Width="300" Margin="10" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Viewbox Stretch="None">{{Bar}}</Viewbox>
+              <Viewbox Stretch="None" Height="40" VerticalAlignment="Bottom" HorizontalAlignment="Right">{{Bar}}</Viewbox>
+              <Viewbox Stretch="None" Width="60" Height="30" ClipToBounds="True">{{Led}}</Viewbox>
+              <Grid ColumnDefinitions="*,*" Height="40">
+                <Viewbox Grid.Column="1" Stretch="None" HorizontalAlignment="Right" VerticalAlignment="Top">{{Bar}}</Viewbox>
+              </Grid>
+            </StackPanel>
+            """;
+        Crew[] models = [new Crew(), new Crew { Level = 90 }, new Crew { Level = 4 }];
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
+
+        Assert.DoesNotContain("data-aioros-fit", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
+        foreach (var model in models)
+        {
+            var web = await BrowserLayout.ScreenshotAsync(planned, EngineFixture.Body(planned, model), 320, 200);
+            var desktop = await fixture.CaptureAsync(Body, model, 320, 200);
+            Assert.InRange(Pixels.Differing(desktop, web, 320, 200), 0, 0.01);
         }
     }
 }

@@ -134,6 +134,35 @@ public sealed class ImageVariantTests(EngineFixture fixture)
         }
     }
 
+    [Fact]
+    [Trait("AC", "MEDIA-41")]
+    public async Task AnImageBrushInABoxWithoutALengthIsDrawnAtTheSizeLayoutGivesAsync()
+    {
+        static string Cell(int column, int row, string brush) => $"""<Border Grid.Column="{column}" Grid.Row="{row}" Margin="5"><Border.Background><ImageBrush Source="{Asset}" {brush} /></Border.Background></Border>""";
+        var body = $"""
+            <Grid Width="300" Height="140" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" ColumnDefinitions="*,*,*,*" RowDefinitions="*,*">
+              {Cell(0, 0, """SourceRect="0,0,20,20" Stretch="Fill" """)}
+              {Cell(1, 0, """SourceRect="10,0,20,20" Stretch="Uniform" """)}
+              {Cell(2, 0, """SourceRect="50%,0%,50%,100%" Stretch="None" """)}
+              {Cell(3, 0, """DestinationRect="25%,25%,50%,50%" Stretch="Uniform" """)}
+              {Cell(0, 1, """DestinationRect="0%,0%,50%,50%" Stretch="UniformToFill" TileMode="FlipX" """)}
+              {Cell(1, 1, """SourceRect="10,0,20,20" DestinationRect="0%,0%,50%,50%" Stretch="Fill" TileMode="Tile" Opacity="0.5" """)}
+            </Grid>
+            """;
+        var page = await fixture.CompileAsync(body);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 320, 160, [Aioros.Targets.Ssr.Documents.TileScript.Bytes]);
+        var desktop = await fixture.CaptureAsync(body, width: 320, height: 160);
+        var bound = await fixture.PlansLikeAvaloniaAsync(
+            """<Grid Width="80" Height="60"><Grid.Resources><m:AssetTextures x:Key="Texture" /></Grid.Resources><Border><Border.Background><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" SourceRect="0%,0%,50%,100%" Stretch="Uniform" /></Border.Background></Border></Grid>""",
+            new TextureModel(),
+            new TextureModel { Texture = "dot" });
+
+        Assert.Contains("data-aioros-tile=\"r0,0,1,1 0 - s=f&amp;a=cc&amp;r=a0,0,20,20\"", EngineFixture.Body(page), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-tile=\"r0,0,0.5,0.5 1 o=0.5 s=f&amp;a=cc&amp;r=a10,0,20,20\"", EngineFixture.Body(page), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-tile=\"r0,0,1,1 0 - s=u&amp;a=cc&amp;r=r0,0,0.5,1\"", EngineFixture.Body(bound, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 320, 160), 0, 0.03);
+    }
+
     private static async Task<(byte[] Bytes, string ContentType)?> ServedAsync(string query) =>
         await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(Halves.Split('/')[3], "Aioros.Avalonia.Tests", "Assets/halves.png", query, TestContext.Current.CancellationToken);
 

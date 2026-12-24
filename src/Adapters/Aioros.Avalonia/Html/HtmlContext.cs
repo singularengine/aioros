@@ -318,6 +318,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         Flags.WriteMarks(control);
         Plan.Literal(Panels.ScrollEnds.Attributes(control, Sheet));
         Plan.Literal(Gestures.Swipes.Attributes(control, Sheet));
+        Plan.Literal(Looks.ImageFills.Attributes(control));
         if (control is not global::Avalonia.Controls.Button && Web.GetFlips(control) is { } flips)
         {
             Plan.Literal($" data-aioros-flips=\"{CssValues.Encode(flips)}\"");

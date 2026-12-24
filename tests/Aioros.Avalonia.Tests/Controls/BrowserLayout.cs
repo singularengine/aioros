@@ -136,9 +136,10 @@ internal static class BrowserLayout
 
     /// <summary>
     /// The page laid out in Chromium at a viewport size, as a PNG, opened from an origin that answers the framework's image
-    /// addresses (<c>/_aioros/images/…</c>) with the app's files, as the web host serves them.
+    /// addresses (<c>/_aioros/images/…</c>) with the app's files, as the web host serves them, with the given modules of the
+    /// framework's script loaded into it.
     /// </summary>
-    public static async Task<byte[]> ServedScreenshotAsync(CompiledPage page, int width, int height)
+    public static async Task<byte[]> ServedScreenshotAsync(CompiledPage page, int width, int height, IEnumerable<ReadOnlyMemory<byte>>? modules = null)
     {
         const string Origin = "https://app.aioros.test";
         using var playwright = await Playwright.CreateAsync();
@@ -161,6 +162,11 @@ internal static class BrowserLayout
             await (image is { } served ? route.FulfillAsync(new() { BodyBytes = served.Bytes, ContentType = served.ContentType }) : route.FulfillAsync(new() { Status = 404 }));
         });
         await tab.GotoAsync(Origin + "/");
+        foreach (var module in modules ?? [])
+        {
+            await tab.AddScriptTagAsync(new() { Content = Encoding.UTF8.GetString(module.Span), Type = "module" });
+        }
+
         await tab.EvaluateAsync("""
             () => {
               const urls = new Set([...document.querySelectorAll('*')].flatMap(e => [...getComputedStyle(e).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map(m => m[1]))

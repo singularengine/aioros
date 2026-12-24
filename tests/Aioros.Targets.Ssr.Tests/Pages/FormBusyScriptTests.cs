@@ -38,6 +38,7 @@ public sealed class FormBusyScriptTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+        await page.RouteAsync("**/plan/**", route => route.AbortAsync());
         await page.GotoAsync(Address(app) + "/choices");
         await page.EvaluateAsync("() => { const f = document.querySelector('form'); window.idle = []; new MutationObserver(() => f.hasAttribute('aria-busy') || window.idle.push([document.getElementById('a').checked, document.getElementById('b').checked].join())).observe(f, { attributes: true, attributeFilter: ['aria-busy'] }) }");
         var posts = 0;

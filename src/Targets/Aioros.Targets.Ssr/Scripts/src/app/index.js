@@ -43,7 +43,7 @@ function morph(current, next) {
     }
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
-      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized"),
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy(),
       o = morphModule && morphModule.o(current, next);
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
     for (const t of [...current.attributes]) if (!k(t) && !next.hasAttribute(t.name)) current.removeAttribute(t.name);
@@ -595,8 +595,9 @@ const shapeMarks = form => [...form.querySelectorAll("input[name^=_shape]")].map
   heldPress = null;
   b && form.requestSubmit(b);
 };
-const markBusy = form => {
-  if (form) posting || queueRunning || pendingFields.length && !retryTimer ? form.setAttribute("aria-busy", "true") : form.removeAttribute("aria-busy");
+const formBusy = () => posting || queueRunning || pendingFields.length && !retryTimer,
+  markBusy = form => {
+  if (form) formBusy() ? form.setAttribute("aria-busy", "true") : form.removeAttribute("aria-busy");
 };
 const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
 async function applyAnswer(r) {

@@ -1913,7 +1913,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-243: A form stays busy until its queued changes are answered
 
-- **Given** a form whose fields post when they change (`data-change`) and a server holding the answer to the first change
+- **Given** a form whose fields post when they change (`data-change`), a server holding the answer to the first change, and a page that has not received its plan's template, so each answer is the whole page morphed into the form
 - **When** a second field changes while that post is in flight and the answer is then released
 - **Then**
   - The form carries `aria-busy` from the first post until the answer to the queued second change is applied and loses it once, with both fields as the last answer wrote them; and a post that fails for the network leaves the form not busy.

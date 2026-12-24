@@ -89,7 +89,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.PageNavigationHost` | Navigation | Its page in its place | done | NAVIGATION-20 |
 | `Avalonia.Controls.RefreshContainer` | Navigation | Its content only: pull to refresh is the browser's reload, which renders the page again | done | NAVIGATION-14 |
 | `Avalonia.Controls.RefreshVisualizer` | Navigation | Pull-to-refresh indicator: the browser draws its own when the page is pulled to reload | n/a | |
-| `Avalonia.Controls.SplitView` | Navigation | Inline pane, or a popover drawer below a breakpoint | done | NAVIGATION-01 |
+| `Avalonia.Controls.SplitView` | Navigation | The pane as Avalonia lays it out in each display mode, open or closed, its state bound or not and closed by a click outside an overlay pane; a popover drawer below a breakpoint | done | NAVIGATION-01, NAVIGATION-111, NAVIGATION-112, NAVIGATION-113 |
 | `Avalonia.Controls.TabbedPage` | Navigation | CSS-only tabs: radio buttons of one field, the checked one shows its page | done | NAVIGATION-17 |
 | `Avalonia.Controls.ToolTip` | Navigation | `role="tooltip"` the control is `aria-describedby`, placed by `ToolTip.Placement`, with its theme's bubble and arrow, shown by CSS on hover and `:focus-visible`; Escape and the skip delay in the overlay module | done | NAVIGATION-08, NAVIGATION-85, OVERLAY-08 |
 | `Avalonia.Controls.TransitioningContentControl` | Navigation | Content with a CSS enter animation from its `PageTransition` | done | NAVIGATION-12 |

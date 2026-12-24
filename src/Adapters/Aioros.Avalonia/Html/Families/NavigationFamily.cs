@@ -10,7 +10,7 @@ internal static class NavigationFamily
 {
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
-        new ControlWriter<SplitView>(CompositeWriters.WriteSplitView),
+        new ControlWriter<SplitView>(SplitViewWriters.Write),
         new ControlWriter<Expander>(CompositeWriters.WriteExpander),
         new ControlWriter<Menu>(MenuWriters.WriteMenu),
         new ControlWriter<FlyoutPresenter>(FlyoutWriters.WritePresenter),
@@ -33,6 +33,7 @@ internal static class NavigationFamily
     [
         new FieldBinder<CommandBarToggleButton>((toggle, value) => toggle.IsChecked = value is not null),
         new FieldBinder<Expander>(Html.Writers.ExpanderWriters.Bind),
+        new FieldBinder<SplitView>(SplitViewWriters.Bind),
         new FieldBinder<TabbedPage>((tabbed, value) => tabbed.SelectedIndex = int.TryParse(value, CultureInfo.InvariantCulture, out var index) ? index : tabbed.SelectedIndex),
     ];
 }

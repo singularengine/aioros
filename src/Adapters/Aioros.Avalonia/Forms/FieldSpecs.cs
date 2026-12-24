@@ -59,6 +59,7 @@ internal static class FieldSpecs
         PipsPager pager => Page(plan, pager),
         Panel panel when Html.Variants.BrowserFlags.Property(panel) is { } flag => WrittenFlag(plan, panel, flag) is { } path ? new SlotSpec("toggle", path, "on") : null,
         Expander expander => WrittenFlag(plan, expander, Expander.IsExpandedProperty) is { } open ? new SlotSpec("toggle", open, "on") : null,
+        SplitView split when SplitViewWriters.Posted(split) => WrittenFlag(plan, split, SplitView.IsPaneOpenProperty) is { } open ? new SlotSpec("toggle", open, "on") : null,
         TabbedPage tabbed => Tabs(plan, tabbed),
         SelectingItemsControl list => Choice(plan, list),
         Button { TemplatedParent: PipsPager pager } button when PagerWriters.IsStep(button) => Step(plan, pager, button),

@@ -34,10 +34,16 @@ internal static class MarkLooks
 
     /// <summary>
     /// The mark of a control as its theme draws it: from the whole template, or only from the part named
-    /// <paramref name="mark"/> and what it holds (a choice card's indicator, beside the card's other sized parts).
+    /// <paramref name="mark"/> and what it holds (a choice card's indicator, beside the card's other sized parts). A control
+    /// whose content is not a text is resolved each time, since where the mark stands depends on the size that content takes.
     /// </summary>
     public static MarkLook? Of(TemplatedControl control, IReadOnlyList<WebState> states, string? mark = null)
     {
+        if (control is ContentControl { Content: not (null or string) })
+        {
+            return Resolve(control, states, mark);
+        }
+
         var content = control is ContentControl { Content: not null };
         var key = $"{control.GetType().FullName}.{string.Join('.', control.Classes.Where(name => !name.StartsWith(':')))}.{control.IsEffectivelyEnabled}.{control.ActualThemeVariant}.{StyleContext.Own(control)}.{content}.{string.Join(',', states.Select(state => state.Pseudo))}.{mark}"
             + $".{BoxStyles.Edges(control.Padding)}|{BoxStyles.Edges(control.BorderThickness)}|{BoxStyles.Corners(control.CornerRadius)}|{CssValues.Paint(control.Background)}|{CssValues.Brush(control.BorderBrush)}|{CssValues.Brush(control.Foreground)}|{Measured(control)}|{StyleContext.Of(control)}";

@@ -529,6 +529,23 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "BUTTONS-133")]
+    public async Task ACheckBoxLookDoesNotTakeAnotherCheckBoxContentAsync()
+    {
+        await fixture.CompileAsync("""<StackPanel><CheckBox FontStyle="Italic"><Image /></CheckBox></StackPanel>""");
+
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <CheckBox Content="Agree" />
+              <CheckBox Content="Tall" MinHeight="40" />
+            </StackPanel>
+            """);
+
+        Assert.Matches("\\{[^}]*display:flex;flex-direction:row;align-items:center;gap:8px;min-height:32px;", page.Css);
+        Assert.DoesNotContain("margin:6px 0 6px 0", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-129")]
     public async Task ABoxAnotherControlFollowsPostsAsItChangesAsync()
     {

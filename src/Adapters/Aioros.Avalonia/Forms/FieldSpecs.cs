@@ -32,7 +32,7 @@ internal static class FieldSpecs
     private static bool FollowsInput(PlanRecorder plan, Control control) =>
         global::Avalonia.VisualTree.VisualExtensions.GetSelfAndVisualAncestors(control).OfType<Control>().Any(element =>
             LocalBindings.Of(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not null
-            && (plan.BoundPath(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not { } path || LocalPaths.TryRead(path, out _)));
+            && (plan.FlagPath(element, global::Avalonia.Input.InputElement.IsEnabledProperty) is not { } path || LocalPaths.TryRead(path.TrimStart('!'), out _)));
 
     /// <summary>A button's, menu item's or drop target's field, under the kind that runs nothing when the control is written disabled (SSR-491).</summary>
     private static SlotSpec? Pressable(Control control, SlotSpec? spec) =>
@@ -153,7 +153,7 @@ internal static class FieldSpecs
     private static SlotSpec? TextField(PlanRecorder plan, Control control)
     {
         var readOnly = control is NumericUpDown ? NumericUpDown.IsReadOnlyProperty : control is TextBox ? TextBox.IsReadOnlyProperty : null;
-        var flag = readOnly is null ? null : plan.BoundPath(control, readOnly);
+        var flag = readOnly is null ? null : plan.FlagPath(control, readOnly);
         var value = TextValue(plan, control);
         if (value is { Path: not null } && (Follows(control) || (readOnly is not null && flag is null && LocalBindings.Of(control, readOnly) is not null)))
         {

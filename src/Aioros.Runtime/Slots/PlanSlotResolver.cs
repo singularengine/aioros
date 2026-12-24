@@ -230,7 +230,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     /// <summary>Whether the scope enables the control: its <c>IsEnabled</c> path is true and its command can execute.</summary>
     private ValueGetter Enabled(SlotSpec spec)
     {
-        var enabled = spec.Path is { } path ? Paths.Getter(path) : null;
+        var enabled = spec.Path is { } path ? LogicalFlag(path, fallback: true) : null;
         var command = spec.Argument is { } commandPath ? Paths.Getter(commandPath) : null;
         var parameter = spec.Values[0] switch
         {
@@ -241,27 +241,44 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         var negate = spec.Values.Length > 2;
         return scope =>
         {
-            var on = (enabled is null || enabled(scope) is true)
+            var on = (enabled is null || enabled(scope))
                 && (command is null || command(scope) is not ICommand executable || executable.CanExecute(parameter(scope)));
             return Boxed(on != negate);
         };
     }
 
     /// <summary>
+    /// The state a bound flag such as <c>IsEnabled</c> or <c>IsReadOnly</c> gives: a plain path holds while its value is
+    /// true, and a negated one (<c>!Path</c>, <c>!!Path</c>) converts it as Avalonia's logical not does, a value it cannot
+    /// convert leaving the property's default, <paramref name="fallback"/>.
+    /// </summary>
+    internal Func<object?, bool> LogicalFlag(string path, bool fallback)
+    {
+        var negations = path.Length - path.TrimStart('!').Length;
+        var get = Paths.Getter(path[negations..]);
+        return negations == 0 ? scope => get(scope) is true : scope => Logical(get(scope)) is { } logical ? logical != (negations % 2 == 1) : fallback;
+    }
+
+    /// <summary>
     /// A bound value read as a flag the way an Avalonia binding gives it to a <c>bool</c> property: a <c>!</c> negates the
-    /// value after converting it as Avalonia's logical not does, a plain path converts it as Avalonia's default converter
-    /// does, and a value neither can convert leaves the property's default.
+    /// value after converting it as Avalonia's logical not does, <c>!!</c> converts it so and negates it back, a plain path
+    /// converts it as Avalonia's default converter does, and a value none can convert leaves the property's default.
     /// </summary>
     private ValueGetter Flag(SlotSpec spec)
     {
         var get = Paths.Getter(spec.Path!);
-        var negate = spec.Values[0] == "not";
+        var negations = spec.Values[0];
         var fallbackValue = spec.Values[1] == "true";
         var complement = spec.Values[2] == "complement";
         return scope =>
         {
             var value = get(scope);
-            var flag = negate ? (Logical(value) is { } logical ? !logical : fallbackValue) : Plain(value) ?? fallbackValue;
+            var flag = negations switch
+            {
+                "not" => Logical(value) is { } logical ? !logical : fallbackValue,
+                "not-not" => Logical(value) ?? fallbackValue,
+                _ => Plain(value) ?? fallbackValue,
+            };
             return Boxed(flag != complement);
         };
     }

@@ -23,7 +23,7 @@ public static class ParityInventory
 
     private static readonly Type[] LayoutOwners =
     [
-        typeof(Visual), typeof(Layoutable), typeof(Panel), typeof(Grid), typeof(DefinitionBase), typeof(ColumnDefinition), typeof(RowDefinition),
+        typeof(Visual), typeof(Layoutable), typeof(Avalonia.Input.InputElement), typeof(Panel), typeof(Grid), typeof(DefinitionBase), typeof(ColumnDefinition), typeof(RowDefinition),
         typeof(DockPanel), typeof(StackPanel), typeof(WrapPanel), typeof(UniformGrid), typeof(RelativePanel), typeof(Canvas),
         typeof(Border), typeof(Decorator), typeof(Viewbox), typeof(ScrollViewer), typeof(LayoutTransformControl),
     ];

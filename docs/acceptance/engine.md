@@ -2333,3 +2333,39 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the same pages and presses, served by a web target whose engine does not run commands, so the page's plan answers its posts
 - **When** each press is posted from the last answer
 - **Then** no post reaches the engine, every post answers 200, and the last answer shows the same state as the engine's.
+
+## Hit testing
+
+*Precedent: Avalonia's hit test, whose filter (`InputExtensions.InputHitTest`, `IsHitTestVisible`) leaves out a visual "and all its children" when it refuses it, so a descendant cannot take the pointer back; the web's `pointer-events:none`, which lets the pointer through to what is under the element (CSS Basic User Interface, `pointer-events`), applied to the descendants with `!important` since an author's `pointer-events:auto` on a descendant would otherwise take it back. Found by a chess app whose overlay, hidden with `Opacity` 0 and `IsHitTestVisible="{Binding IsOver}"`, swallowed every click on the board under it on the web.*
+
+### ENGINE-543: A control hit testing skips lets the pointer through
+
+- **Given** a grid holding a button and, over it, a `Border` with `IsHitTestVisible="False"` and a background holding a text, a button and a slider (whose thumb the web writes with `pointer-events:auto`), beside a `Border` with `IsHitTestVisible="True"`
+- **When** the page is compiled
+- **Then** the border that hit testing skips, and only it, carries the class whose rule is `.nht,.nht *{pointer-events:none!important}`, so the pointer passes through it and every descendant to the button under it as on the desktop, keyboard focus untouched; a control hit testing reaches writes no such class and a page without one writes no such rule.
+
+### ENGINE-544: A bound hit test is planned as Avalonia hits it
+
+- **Given** the chess app's overlay over a board button: a `Border` with `Classes.shown="{Binding IsOver}"` and `IsHitTestVisible="{Binding IsOver}"` whose style hides it with `Opacity` 0 and a transition until it is shown, a `Border` with `IsHitTestVisible="{Binding !IsOver}"` and one with `IsHitTestVisible="{Binding !!Winner}"` (an object: null, text or a number)
+- **When** the page is compiled and its plan, and the plan read back from a plans file, render a game being played, a game over and a game whose winner is a number
+- **Then** the plan is kept and writes for each model what a page compiled with it writes: the hidden overlay lets the pointer through to the board and the shown one takes it, the negated border the other way around, and the doubly negated one follows the winner converted as Avalonia's logical not converts it.
+
+## Negated binding
+
+*Precedent: Avalonia's binding path syntax, where `!` negates a value converted to `bool` (`LogicalNotNode`: a `bool`, a text `bool.TryParse` reads, or `Convert.ToBoolean`, a value it cannot convert being an error that leaves the property's default) and `!!` negates it back, the idiom for reading any value as a flag; ENGINE-03 and ENGINE-33, which plan a negated visibility. Found by a chess app whose resign button with `IsEnabled="{Binding !IsOver}"` cost its page the plan.*
+
+### ENGINE-545: A negated enabled state is planned as Avalonia renders it
+
+- **Given** buttons with a command whose `IsEnabled` is bound to `!IsOver` and `!!IsOver` (a `bool`) and to `!Winner` (an object), a button without a command bound to `!!Winner`, and a text shown by `IsVisible="{Binding !!Winner}"`
+- **When** the page is compiled for a game being played, and its plan, and the plan read back from a plans file, render a game being played, a game over and a game whose winner is a number
+- **Then** the plan is kept and writes for each model what a page compiled with it writes, each button enabled or `disabled` with its `:disabled` look as Avalonia converts the value
+- **When** the resign button (`!IsOver`) and the rematch button (`!!IsOver`) are pressed in each game, through the engine and through the plan
+- **Then** both give the same answers: the enabled press runs its command and the disabled one is refused with `409`, running nothing.
+
+### ENGINE-546: A negated read-only flag is planned as Avalonia renders it
+
+- **Given** a `TextBox` with `IsReadOnly="{Binding !IsOver}"` and a `NumericUpDown` with `IsReadOnly="{Binding !!IsOver}"`, both bound two way, and a button
+- **When** the page is compiled and its plan, and the plan read back from a plans file, render a game being played, a game over and a game whose winner is a number
+- **Then** the plan is kept and writes for each model what a page compiled with it writes, the read-only box with `readonly`
+- **When** both boxes are posted with new values and the button pressed, in a game being played and in a game over, through the engine and through the plan
+- **Then** both leave the same models: the box the negation makes read-only keeps its value and the editable one takes the posted value.

@@ -52,7 +52,7 @@ internal static class ValueSlots
         return false;
     }
 
-    /// <summary>The flag a bound boolean property reads, negated for <c>{Binding !Path}</c>, or nothing when it is not bound.</summary>
+    /// <summary>The flag a bound boolean property reads, negated for <c>{Binding !Path}</c> and converted by the logical not for <c>{Binding !!Path}</c>, or nothing when it is not bound.</summary>
     public static Slot? Flag(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property)
     {
         if (plan.TemplateShown(target, property) is { } shown)
@@ -68,12 +68,7 @@ internal static class ValueSlots
         }
 
         var fallback = (property.GetMetadata(target.GetType()) as IStyledPropertyMetadata)?.DefaultValue is true;
-        if (plan.NegatedPath(target, property) is { } negated)
-        {
-            return Flags.Of(negated, negate: true, fallback);
-        }
-
-        return plan.BoundPath(target, property) is { } path ? Flags.Of(path, negate: false, fallback) : null;
+        return plan.FlagPath(target, property) is { } path ? Flags.Logical(path, fallback) : null;
     }
 
     /// <summary>

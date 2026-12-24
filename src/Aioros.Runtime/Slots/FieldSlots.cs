@@ -39,7 +39,7 @@ internal static class FieldSlots
 
         if (field.Kind is "text" or "number" or "masked" && field.Argument is { } locked)
         {
-            return Unless(Binding(field with { Argument = null }, slots), slots.Paths.Getter(locked));
+            return Unless(Binding(field with { Argument = null }, slots), slots.LogicalFlag(locked, fallback: false));
         }
 
         var paths = slots.Paths;
@@ -68,9 +68,9 @@ internal static class FieldSlots
     }
 
     /// <summary>A box's binding that binds nothing while its read-only flag, bound to the model, holds (SSR-473).</summary>
-    private static FieldBinding? Unless(FieldBinding? binding, ValueGetter readOnly) => binding is null ? null : (scope, value) =>
+    private static FieldBinding? Unless(FieldBinding? binding, Func<object?, bool> readOnly) => binding is null ? null : (scope, value) =>
     {
-        if (readOnly(scope) is not true)
+        if (!readOnly(scope))
         {
             binding(scope, value);
         }

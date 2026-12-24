@@ -154,9 +154,10 @@ internal static class TextInputWriters
         RequireLiteral(context, control, TextBox.PlaceholderTextProperty, TextBox.MaxLengthProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty);
         context.Plan.Literal(string.IsNullOrEmpty(placeholder) ? string.Empty : $" placeholder=\"{CssValues.Encode(placeholder)}\"");
         context.Plan.Literal(maxLength > 0 ? string.Create(CultureInfo.InvariantCulture, $" maxlength=\"{maxLength}\"") : string.Empty);
-        if (readOnly is not null && context.Plan.Planning && context.Plan.BoundPath(control, readOnly) is { } path)
+        if (readOnly is not null && context.Plan.Planning && context.Plan.FlagPath(control, readOnly) is { } path)
         {
-            context.Plan.Add(new ConditionNode(PropertyPaths.Getter(path), [new LiteralNode(" readonly")]) { Source = SlotSpec.Bound(path) });
+            var locked = path.StartsWith('!') ? Plans.Flags.Logical(path, fallback: false) : new Slot(PropertyPaths.Getter(path), SlotSpec.Bound(path));
+            context.Plan.Add(new ConditionNode(locked.Getter, [new LiteralNode(" readonly")]) { Source = locked.Spec });
         }
         else if (readOnly is not null && control.GetValue(readOnly) is true)
         {

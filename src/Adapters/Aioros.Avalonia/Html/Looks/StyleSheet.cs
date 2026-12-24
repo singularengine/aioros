@@ -100,6 +100,24 @@ internal sealed class StyleSheet
         return name;
     }
 
+    /// <summary>
+    /// The class of an element whose control Avalonia's hit testing skips (<c>IsHitTestVisible="False"</c>), or nothing for
+    /// one it hits: the pointer passes through it and every descendant to what is under it, as Avalonia's hit test leaves
+    /// out the whole subtree of an element its filter refuses, so the descendants take <c>pointer-events:none</c> with
+    /// <c>!important</c>, which their own <c>pointer-events:auto</c> does not turn back on. Keyboard focus is untouched on
+    /// both sides.
+    /// </summary>
+    public string? PassThrough(bool hit)
+    {
+        if (hit)
+        {
+            return null;
+        }
+
+        AddRule("nht", ".nht,.nht *{pointer-events:none!important}\n");
+        return "nht";
+    }
+
     public string HideAbove(double width)
     {
         Log?.Add(new WriteEntry(WriteEvent.HideAbove, Width: width));

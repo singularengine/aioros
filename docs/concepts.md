@@ -124,11 +124,19 @@ Items without any identity can only be counted. The build warns about those list
 
 Links are written with `HyperlinkButton` and its `NavigateUri`, or with `a:Web.Href` on any control. The script fetches the new page and swaps in what changed. A link written with `a:Web.Href` is marked when it points to the current page, so a `:current` style can highlight it.
 
-From a view model, take `INavigator` through the constructor:
+From a view model, take `INavigator` (namespace `Aioros.Navigation`) through the constructor and go to a path with `GoToAsync`:
 
 ```csharp
-await navigator.GoToAsync("/issues");
+using Aioros.Navigation;
+
+public sealed partial class NewIssueViewModel(INavigator navigator) : ObservableObject
+{
+    [RelayCommand]
+    private async Task SaveAsync() => await navigator.GoToAsync("/issues");
+}
 ```
+
+A relative path (`edit`, `?page=2`) resolves against the current page. `GoToAsync` is shorthand for `NavigateAsync(new NavigationRequest(path), cancellationToken)`.
 
 ## Styles and themes
 

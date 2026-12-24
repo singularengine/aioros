@@ -141,6 +141,18 @@ internal sealed class PlanRecorder
     /// <summary>The path of a binding that negates it (<c>{Binding !Path}</c>), followed, or nothing for any other binding.</summary>
     public string? NegatedPath(AvaloniaObject target, AvaloniaProperty property) => _paths.NegatedPath(target, property);
 
+    /// <summary>The path of a binding that negates it twice (<c>{Binding !!Path}</c>), followed, or nothing for any other binding.</summary>
+    public string? DoublyNegatedPath(AvaloniaObject target, AvaloniaProperty property) => _paths.DoublyNegatedPath(target, property);
+
+    /// <summary>
+    /// The path a bound flag reads, with the negations Avalonia applies to it (<see cref="Flags.Logical"/>): <c>!Path</c>
+    /// for a negated binding, <c>!!Path</c> for a doubly negated one, and the bound path otherwise.
+    /// </summary>
+    public string? FlagPath(AvaloniaObject target, AvaloniaProperty property) =>
+        NegatedPath(target, property) is { } negated ? "!" + negated
+        : DoublyNegatedPath(target, property) is { } doubled ? "!!" + doubled
+        : BoundPath(target, property);
+
     public string? BoundPath(AvaloniaObject target, AvaloniaProperty property) => _paths.BoundPath(target, property) ?? LocalPath(target, property);
 
     /// <summary>The bound path without its converter, for the slots that run the converter themselves.</summary>

@@ -80,3 +80,12 @@ public sealed class LightSwitch : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>A piece's shape from whether it is on, as Chess's pieces take their geometry from their kind.</summary>
+public sealed class Shape : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+        Geometry.Parse(value is true ? "M10,0 L20,30 L0,30 Z" : "M0,0 L40,0 L40,10 L0,10 Z");
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}

@@ -64,6 +64,8 @@ public sealed class FollowedBindingTests(EngineFixture fixture)
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="m:Probe">
                     <StackPanel Orientation="Horizontal" Spacing="4">
+                      <StackPanel.Resources><m:Shape x:Key="Shape" /></StackPanel.Resources>
+                      <Path Data="{Binding On, Converter={StaticResource Shape}}" Fill="Teal" Width="24" Height="24" Stretch="Uniform" />
                       <Path Data="{Binding Glyph}" Fill="Purple" />
                       <Polyline Points="{Binding Spark}" Stroke="Black" StrokeThickness="1" />
                     </StackPanel>
@@ -72,7 +74,7 @@ public sealed class FollowedBindingTests(EngineFixture fixture)
               </ItemsControl>
             </StackPanel>
             """;
-        var planned = await FollowsAsync(Body, 200, 320);
+        var planned = await FollowsAsync(Body, 200, 380);
         var gradient = await fixture.CompileAsync("""<Polyline Points="{Binding Spark}" Stroke="Blue"><Polyline.Fill><LinearGradientBrush><GradientStop Color="Red" /><GradientStop Offset="1" Color="Blue" /></LinearGradientBrush></Polyline.Fill></Polyline>""", First);
 
         Assert.Contains("<polyline points=\"0,0 10,30 60,5 80,25\"", EngineFixture.Body(planned, Telemetry.Other), StringComparison.Ordinal);

@@ -68,8 +68,9 @@ internal static class BoundGeometry
         {
             context.Plan.Literal("<path d=\"");
             context.Plan.ModelValue(shape, property, ValueFormat.ShapeData, argument);
-            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false, nonScaling: stretched)}");
+            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false, nonScaling: stretched)} fill-rule=\"");
             context.Plan.ModelValue(shape, property, ValueFormat.ShapeRule, argument);
+            context.Plan.Literal("\"");
         }
         else
         {
@@ -94,7 +95,7 @@ internal static class BoundGeometry
             "height" => value => CssValues.Num(double.IsNaN(height) ? View(Bounds(kind, value), stretched).Height : height),
             "view" => value => ViewBox(Flat(View(Bounds(kind, value), stretched))),
             "data" => value => Svg(value).Data,
-            _ => value => filled && Svg(value).EvenOdd ? " fill-rule=\"evenodd\"" : string.Empty,
+            _ => value => filled && Svg(value).EvenOdd ? "evenodd" : "nonzero",
         };
     }
 

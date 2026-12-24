@@ -348,10 +348,10 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 ### MEDIA-49: Geometries the model gives follow it
 
-- **Given** a bound `Polyline.Points`, unstretched and stretched to fill a 34 px row (Mission Control's sparklines), a bound `Path.Data` stretched uniformly in 22 px and unstretched (Neon's glyphs), and both in a list's item template, outside a canvas of shapes
+- **Given** a bound `Polyline.Points`, unstretched and stretched to fill a 34 px row (Mission Control's sparklines), a bound `Path.Data` stretched uniformly in 22 px and unstretched (Neon's glyphs), and both in a list's item template beside a `Path.Data` converted from the item (Chess's pieces take their geometry from their kind), outside a canvas of shapes
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then**
-  - The plan is reusable and writes what Avalonia's render of each model writes: the `<svg>`'s size and view box computed from each value's bounds as `Shape.CalculateSizeAndTransform` sizes the shape (from the origin without a stretch, the bounds themselves with one), the points as a `<polyline>`, the path data written from the markup Avalonia parses with its fill rule.
+  - The plan is reusable and writes what Avalonia's render of each model writes: the `<svg>`'s size and view box computed from each value's bounds as `Shape.CalculateSizeAndTransform` sizes the shape (from the origin without a stretch, the bounds themselves with one), the points as a `<polyline>`, the path data written from the markup Avalonia parses or the geometry the converter gives, with its fill rule.
   - The second model's page matches its desktop render within 3% of its pixels.
 - **Given** a bound geometry whose fill or stroke is a gradient or an image
 - **Then** the plan is not reusable and its failure names the bound property (`Polyline.Points is bound`).

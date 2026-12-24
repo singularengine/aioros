@@ -146,7 +146,8 @@ internal sealed class PlanRecorder
             return;
         }
 
-        var value = target is StyledElement { DataContext: { } scope } && LocalBindings.Of(target, property) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path)
+        var binding = LocalBindings.Of(target, property);
+        var value = target is StyledElement { DataContext: { } scope } && binding is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path) && BindingFormats.Converter(binding) is null
             ? Slots.Path(path).Getter(scope)
             : target.GetValue(property);
         Text(ValueFormats.Apply(format, value, argument));

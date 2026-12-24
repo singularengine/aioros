@@ -149,6 +149,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         using var rendered = scripted && entry.Page.Plan.HasSlotRegions ? SlotAnswers.Render(http, entry, loaded) : null;
         if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known))
         {
+            Live.LiveStates.AnsweredWhole(http);
             return loaded;
         }
 

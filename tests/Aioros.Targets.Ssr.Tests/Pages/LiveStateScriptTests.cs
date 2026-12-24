@@ -110,7 +110,6 @@ public sealed class LiveStateScriptTests
         var first = held.Next();
         await tab.ClickAsync("#go");
         await first.Answered.Task.WaitAsync(cancellationToken);
-        await tab.WaitForFunctionAsync("() => document.getElementById('title').textContent === 'Pressed'", null, new() { PollingInterval = 10 });
         live.Single(static model => model.Title == "Pressed").Title = "Played";
         await tab.WaitForFunctionAsync("() => document.getElementById('title').textContent === 'Played'", null, new() { PollingInterval = 10 });
         first.Release.SetResult();
@@ -127,7 +126,7 @@ public sealed class LiveStateScriptTests
         await other.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')", null, new() { PollingInterval = 10 }).WaitAsync(cancellationToken);
 
         Assert.Equal("Played", afterHeld);
-        Assert.Equal(["0", "2"], kept);
+        Assert.Equal(["0", "1"], kept);
         Assert.Equal("Pressed", await other.TextContentAsync("#title"));
     }
 

@@ -234,10 +234,10 @@ public sealed class PageHandler
             return;
         }
 
-        if (Live.Of(http, page) is { } connection && await connection.PostAsync(held =>
+        if (Live.Of(http, page) is { } connection && await connection.PostAsync(async held =>
             {
                 http.Response.Headers[LiveStates.KeptHeader] = connection.Pushes.ToString(CultureInfo.InvariantCulture);
-                return _posts.AnswerAsync(http, page, posted, opened, held, connection.Services);
+                return (await _posts.AnswerAsync(http, page, posted, opened, held, connection.Services), LiveStates.Whole(http));
             }))
         {
             return;

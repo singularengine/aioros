@@ -5,6 +5,7 @@ using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Live;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
 
@@ -77,6 +78,48 @@ public sealed partial class LiveStateTests
         return http;
     }
 
+    private static async Task<string> AnswerAsync(HttpContext http, CancellationToken cancellationToken)
+    {
+        http.Response.Body.Position = 0;
+        return await new StreamReader(http.Response.Body).ReadToEndAsync(cancellationToken);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-607")]
+    public async Task APostAnsweredWithTheWholePageIsNotPushedBackToItsConnectionAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (site, page, models) = Live();
+        var clock = new TimerClock();
+        await using var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(clock)
+            .AddSingleton(new Aioros.Targets.Ssr.Hosting.SsrOptions { LiveHeartbeat = TimeSpan.FromSeconds(15) })
+            .BuildServiceProvider();
+        var body = new SignalStream();
+        using var abort = new CancellationTokenSource();
+        var http = Site.Http(body: body);
+        http.RequestServices = services;
+        http.RequestAborted = abort.Token;
+        http.Request.Path = "/inbox/live";
+        Sign(http, null, Browser, "test");
+        var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+        var name = Named().Match(await body.Writes.ReadAsync(token)).Groups[1].Value;
+        await clock.Timers.Reader.ReadAsync(token);
+        var writes = new List<string>();
+
+        var answer = await PostAsync(site, page, name);
+        clock.Advance(TimeSpan.FromSeconds(15));
+        writes.Add(await body.Writes.ReadAsync(token));
+        await clock.Timers.Reader.ReadAsync(token);
+        models[0].Title = "Played";
+        writes.Add(await body.Writes.ReadAsync(token));
+        await abort.CancelAsync();
+        await live;
+
+        Assert.Contains("<p>Pressed</p>", await AnswerAsync(answer, token), StringComparison.Ordinal);
+        Assert.Equal([": keep-alive\n\n", "data: <p>Played</p>\n\n"], writes);
+    }
+
     private static void Sign(HttpContext http, string? user, string? visitor, string scheme)
     {
         if (user is not null)
@@ -107,13 +150,12 @@ public sealed partial class LiveStateTests
         };
         var refused = models.Take(2).Select(static model => model.Title).ToList();
         var own = await PostAsync(site, page, name, null, Browser);
-        var pushed = await anonymous.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["Start", "Start"], refused);
         Assert.All(answers, static answer => Assert.False(answer.Response.Headers.ContainsKey(LiveStates.KeptHeader)));
         Assert.Equal("0", own.Response.Headers[LiveStates.KeptHeader].ToString());
         Assert.Equal("Pressed", models[0].Title);
-        Assert.Contains("<p>Pressed</p>", pushed, StringComparison.Ordinal);
+        Assert.Contains("<p>Pressed</p>", await AnswerAsync(own, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.False(signed.Body.Writes.TryRead(out _));
     }
 
@@ -145,11 +187,10 @@ public sealed partial class LiveStateTests
         await using var secondStream = second;
 
         var answer = await PostAsync(site, page, name);
-        var pushed = await first.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         Assert.Matches("^[0-9a-f]{32}$", name);
         Assert.Equal(["Pressed", "Start"], models.Select(static model => model.Title));
-        Assert.Contains("<p>Pressed</p>", pushed, StringComparison.Ordinal);
+        Assert.Contains("<p>Pressed</p>", await AnswerAsync(answer, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Equal("0", answer.Response.Headers[LiveStates.KeptHeader].ToString());
         Assert.False(second.Body.Writes.TryRead(out _));
     }
@@ -237,14 +278,13 @@ public sealed partial class LiveStateTests
         await using var live = stream;
 
         var answer = await PostAsync(site, page, name);
-        var reloaded = await live.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         models[^1].Title = "Changed";
         var pushed = await live.Body.Writes.ReadAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("0", answer.Response.Headers[LiveStates.KeptHeader].ToString());
         Assert.Equal(["Pressed", "Changed"], models.Select(static model => model.Title));
-        Assert.Contains("<p>run 2</p>", reloaded, StringComparison.Ordinal);
+        Assert.Contains("<p>run 2</p>", await AnswerAsync(answer, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Contains("<p>Changed</p>", pushed, StringComparison.Ordinal);
     }
 

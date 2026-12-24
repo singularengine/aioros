@@ -102,7 +102,7 @@ public sealed class HostEndpointTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-534")]
+    [Trait("AC", "SSR-536")]
     public async Task AnImagesAddressAnswersHeadAsync()
     {
         var token = TestContext.Current.CancellationToken;
@@ -126,7 +126,7 @@ public sealed class HostEndpointTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-535")]
+    [Trait("AC", "SSR-537")]
     public async Task AnImagesAddressServesTheVariantItsQueryNamesAsync()
     {
         var token = TestContext.Current.CancellationToken;

@@ -148,7 +148,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the image is requested at `/_aioros/images/{fingerprint}/{assembly}/{path}` with the first eight bytes of its SHA-256 in hexadecimal as the fingerprint, then again with that fingerprint in `If-None-Match`, then with another fingerprint, then the text file and an assembly that does not exist under the same form
 - **Then** the first is 200 with the file's bytes, `image/png`, `Cache-Control: public, max-age=31536000, immutable` and the fingerprint as its `ETag`; the second is 304; the others are 404.
 
-### SSR-534: An image's address answers HEAD
+### SSR-536: An image's address answers HEAD
 
 *Precedent: ASP.NET Core's static file middleware and `MapStaticAssets` answer `HEAD` with the headers of `GET` and no body (RFC 9110, 9.3.2), as caches and link checkers ask for them.*
 
@@ -156,7 +156,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** it is requested with `HEAD`, then with `HEAD` at another fingerprint
 - **Then** the first is 200 with `image/png`, the file's length as `Content-Length`, the immutable `Cache-Control` and the fingerprint as its `ETag`, and no body; the second is 404.
 
-### SSR-535: An image's address serves the variant its query names
+### SSR-537: An image's address serves the variant its query names
 
 - **Given** an app image served at its fingerprinted address (SSR-533)
 - **When** it is requested with `?o=0.5`, with `?f=x`, with `?o=0.25&f=xy`, then with a query that is not one variant's canonical form (`?o=0.50`, `?o=1`, `?f=z`, `?f=x&o=0.5`, `?o=0.5&w=10`)

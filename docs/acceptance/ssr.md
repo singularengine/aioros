@@ -1873,6 +1873,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: `use-stick-to-bottom` (StackBlitz), which `@shadcn/react`'s `MessageScroller` follows, re-pinning the end in a `ResizeObserver` while the viewer was at its end.*
 
+### SSR-650: A viewer's overlaid thumb drags and pages it as Fluent's scroll bar does
+
+*Precedent: Avalonia's Fluent `ScrollBar`, whose `Track` moves the content as its `Thumb` is dragged, in proportion to the content's extent over the track's free length, and pages by the viewport (`LargeChange`) when its track is pressed above or below the thumb; the web's own scroll bars behave alike. The thumb a shell's viewer draws over its content (`vo`, LAYOUT-113) is a pseudo-element no pointer reaches, so the scroll module reads presses on the viewer's right edge (the 10 px strip its 6 px thumb sits in, 2 px from the edge) and leaves touch to the browser, which scrolls the viewer natively, as it does the wheel and the keyboard.*
+
+- **Given** a viewer with the class `vo`, 200 px tall over 1000 px of content, and the scroll module
+- **When** the mouse presses its right edge on the thumb and drags it down 39 px, then presses the track below the thumb, then above it, and a press 20 px inside the edge
+- **Then**
+  - The drag scrolls the viewer by 39 px times 800 over the track's 156 free pixels (200 px), keeping the thumb shown (`data-aioros-dragging`) until the button is released.
+  - The press below the thumb scrolls the viewer down by its 200 px height, the press above it back up by 200 px, and the press inside the edge does not scroll it.
+
 ## Copy script
 
 ### SSR-232: Buttons copy their text in the browser

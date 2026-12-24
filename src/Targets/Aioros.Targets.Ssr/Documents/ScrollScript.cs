@@ -11,7 +11,8 @@ namespace Aioros.Targets.Ssr.Documents;
 /// viewer (<c>data-aioros-follow</c>) that was at its end when its content grows is brought back to it, as
 /// <c>use-stick-to-bottom</c> re-pins the end, where the browser's scroll anchoring would keep the old content in view.
 /// A viewer whose offset the model gives (<c>data-aioros-offset</c>) is scrolled there when the page loads and whenever
-/// an answer changes it, as Avalonia's bound <c>ScrollViewer.Offset</c> scrolls only when its value changes.
+/// an answer changes it, as Avalonia's bound <c>ScrollViewer.Offset</c> scrolls only when its value changes. The thumb
+/// a shell's viewer overlays (<c>vo</c>) drags it and its track pages it by its height, as Fluent's scroll bar does.
 /// </summary>
 public static class ScrollScript
 {

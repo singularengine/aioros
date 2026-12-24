@@ -45,14 +45,14 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - `SIGTERM` stops the desktop app while its UI thread is flooded: the shutdown is posted ahead of the queued work (DESKTOP-151).
 - Drawing and plans the second round of lab apps found:
   - An implicit `DataTemplate` holding items controls overflowed the stack at startup (Prism): a template is only learned for the items it can hold (ENGINE-556).
-  - Bound `Fill` and `Stroke` of shapes a canvas draws, through converters, are followed as SVG paint slots; a bound gradient still fails, naming it (MEDIA-53).
+  - Bound `Fill` and `Stroke` of shapes a canvas draws, through converters, are followed as SVG paint slots (MEDIA-53); a gradient the model gives a shape in a list (Atelier's knit faces) is a definition beside it, in the geometry's coordinates or its box, and one that needs the geometry fails naming it, not only where the bytes part (MEDIA-56).
   - A bound `ToggleButton.Content`, `PlaceholderText`, `CalendarDatePicker.DisplayDateStart`/`End`, `ScrollViewer.Offset` (scrolled to by the browser) and `ScaleTransform` in a `LayoutTransformControl` around a sized child are followed (BUTTONS-135, TEXT-101, RANGES-42, LAYOUT-110, LAYOUT-109); a `LayoutTransformControl` places its child as Avalonia arranges it, from its corner (LAYOUT-13).
   - A bound property of an app's control that draws nothing (Ledger's toaster) keeps the plan (ENGINE-557).
   - Looks a list item's `:selected` or `:pointerover` gives its content (`ListBoxItem:selected Ellipse.ring`) are rules of that state, so the plan's self-check passes (ITEMS-154); a list box lays its items out as its `UniformGrid` or `WrapPanel` does (ITEMS-153).
   - Effects on shapes a canvas draws are SVG filters (MEDIA-54); a shrinking `Viewbox` in a stack sized by its content keeps its child's size (MEDIA-55).
   - A toggle button in a list item is no label inside a label (BUTTONS-136).
-  - Overlapping children paint in their order whatever they hold or focus: a focused field no longer rises over a modal, nor a transformed box over a later sibling (LAYOUT-111).
-  - A page stacked below its breakpoint is a document that scrolls, its stacked shell scroller a screen high (LAYOUT-112); a shell's scroll viewer whose bar hides overlays a thin thumb instead of taking the classic bar's width (LAYOUT-113).
+  - Overlapping children paint in their order whatever they hold or focus: a focused field no longer rises over a modal, nor a transformed box over a later sibling, nor a transformed item of a list in an overlapping cell (LAYOUT-111, LAYOUT-114).
+  - A page stacked below its breakpoint is a document that scrolls, its stacked shell scroller a screen high (LAYOUT-112); a shell's scroll viewer whose bar hides overlays a thin thumb instead of taking the classic bar's width, which drags it and whose track pages it, as Fluent's bar does, and a browser without scroll timelines keeps its own bar (LAYOUT-113, SSR-650).
   - `AIOROS068` no longer reports a gradient every animated element sets itself, nor says the desktop window never opens (GENERATOR-447); the concepts guide says where `AIOROS010` is reported, and shows a loader that only redirects returning `LoaderOutcome`.
 - Plan misses the lab apps found, each now followed by the plan for every model:
   - Bound gradient stop colors, on boxes (`linear-gradient` slots) and on shapes (SVG `stop-color` slots), as Neon's cards and Aurora's glow bind them through a converter (MEDIA-48).

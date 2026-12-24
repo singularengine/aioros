@@ -100,7 +100,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Shapes.Ellipse` | Media | A CSS box with `border-radius:50%`, a bound fill its inline background, a gradient stroke without a fill masked to its border band; an SVG `<ellipse>` inside a `Canvas` or with a size and a gradient | done | MEDIA-04, MEDIA-12, MEDIA-17, MEDIA-20, ENGINE-509, LAYOUT-52 |
 | `Avalonia.Controls.Shapes.Line` | Media | Inline `<svg>` path of its geometry with Avalonia's pen; SVG inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-13, MEDIA-46, MEDIA-50 |
 | `Avalonia.Controls.Shapes.Path` | Media | Inline `<svg>` path from the Skia geometry, view box from `Stretch`, gradient paints; its rendered geometry inside a `Canvas`; bound data followed | done | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, MEDIA-46, MEDIA-49, MEDIA-51 |
-| `Avalonia.Controls.Shapes.Polygon` | Media | Inline `<svg>` path of its geometry; a `<polygon>` inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-53, MEDIA-54 |
+| `Avalonia.Controls.Shapes.Polygon` | Media | Inline `<svg>` path of its geometry; a `<polygon>` inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-53, MEDIA-54, MEDIA-56 |
 | `Avalonia.Controls.Shapes.Polyline` | Media | Inline `<svg>` path of its geometry; a `<polyline>` inside a `Canvas`, bound points followed | done | MEDIA-05, MEDIA-13, MEDIA-19, MEDIA-46, MEDIA-49 |
 | `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52, ENGINE-509 |
 | `Avalonia.Controls.Shapes.Sector` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
@@ -111,7 +111,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Decorator` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06 |
 | `Avalonia.Controls.DockPanel` | Layout | CSS grid with a track per docked child | done | LAYOUT-08 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | Layout | Material colors with `backdrop-filter:blur()` | done | LAYOUT-18 |
-| `Avalonia.Controls.Grid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-02, LAYOUT-55, LAYOUT-111, LAYOUT-112 |
+| `Avalonia.Controls.Grid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-02, LAYOUT-55, LAYOUT-111, LAYOUT-112, LAYOUT-114 |
 | `Avalonia.Controls.GridSplitter` | Layout | The WAI-ARIA window splitter: a focusable `role="separator"` with its value and limits, holding its template's parts, resized by the split module with the pointer and the keys and kept across answers | done | LAYOUT-11, LAYOUT-59, LAYOUT-62, LAYOUT-61 |
 | `Avalonia.Controls.GroupBox` | Layout | `<fieldset>` with a `<legend>` | done | LAYOUT-15 |
 | `Avalonia.Controls.LayoutTransformControl` | Layout | A box of the transformed size with the child transformed inside | done | LAYOUT-13, LAYOUT-109 |
@@ -121,7 +121,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Primitives.UniformGrid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-03 |
 | `Avalonia.Controls.RelativePanel` | Layout | Absolute positioning with CSS anchors; anchors precede their dependents | done | LAYOUT-09 |
 | `Avalonia.Controls.ReversibleStackPanel` | Layout | Flex with a reversed direction | done | LAYOUT-10 |
-| `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60, LAYOUT-110, LAYOUT-113 |
+| `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60, LAYOUT-110, LAYOUT-113, SSR-650 |
 | `Avalonia.Controls.Separator` | Layout | `<hr>` with the theme stroke | done | LAYOUT-14 |
 | `Avalonia.Controls.StackPanel` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-01, LAYOUT-24, LAYOUT-107 |
 | `Avalonia.Controls.ThemeVariantScope` | Layout | Its subtree resolved in its variant, with `color-scheme`; a variant bound through a converter learned per value | done | LAYOUT-17, LAYOUT-108 |

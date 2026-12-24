@@ -146,7 +146,7 @@ const styleSelector = "style[data-aioros-style]",
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);
     flagsModule ? flagsModule.i() : importWhenPresent("[data-aioros-flips]", "/_aioros/flags.js", x => flagsModule = x);
-    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset]", "/_aioros/scroll.js", x => scrollModule = x);
+    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset],.vo", "/_aioros/scroll.js", x => scrollModule = x);
     copyModule || importWhenPresent("[data-aioros-copies]", "/_aioros/copy.js", x => copyModule = x);
     choiceModule || importWhenPresent("[data-aioros-chooses]", "/_aioros/choice.js", x => choiceModule = x);
     modalModule ? modalModule.i() : importWhenPresent("[data-aioros-modal]", "/_aioros/modal.js", x => modalModule = x);

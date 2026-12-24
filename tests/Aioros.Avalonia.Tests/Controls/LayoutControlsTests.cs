@@ -1053,6 +1053,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var tab = await BrowserLayout.ShowAsync(browser, hiding, EngineFixture.Body(hiding), new() { ViewportSize = new() { Width = 400, Height = 300 } });
         const string Layout = "() => { const s = document.querySelector('.vs'); const cards = [...s.querySelectorAll('div')].filter(e => e.getBoundingClientRect().width === 100); return [s.clientWidth, new Set(cards.map(e => e.getBoundingClientRect().top)).size].join(' '); }";
         var overlaid = await tab.EvaluateAsync<string>(Layout);
+        var guarded = await tab.EvaluateAsync<string>("() => { const rules = [...document.styleSheets].flatMap(s => [...s.cssRules]); return [rules.some(r => r instanceof CSSSupportsRule && r.conditionText.includes('animation-timeline') && [...r.cssRules].some(x => x.selectorText === '.vo')), rules.some(r => r.selectorText === '.vo')].join(' '); }");
         await tab.EvaluateAsync("() => document.querySelector('.vs').scrollTo(0, 1200)");
         await tab.Mouse.MoveAsync(200, 150);
         await tab.EvaluateAsync("() => new Promise(done => getComputedStyle(document.querySelector('.vs'), '::before').opacity === '1' ? done() : document.querySelector('.vs').addEventListener('transitionend', done, { once: true }))");
@@ -1062,6 +1063,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var classic = await (await BrowserLayout.ShowAsync(browser, kept, EngineFixture.Body(kept), new() { ViewportSize = new() { Width = 400, Height = 300 } })).EvaluateAsync<string>(Layout);
 
         Assert.Equal("400 1", overlaid);
+        Assert.Equal("true false", guarded);
         Assert.True(thumb.Red < 200 && thumb.Red == thumb.Green && thumb.Green == thumb.Blue, thumb.ToString());
         Assert.Equal(SkiaSharp.SKColors.White, top);
         Assert.NotEqual("400 1", classic);

@@ -48,6 +48,34 @@ doc.addEventListener("click", e => {
     behavior: "smooth"
   });
 });
+doc.addEventListener("pointerdown", e => {
+  const s = e.button || e.pointerType === "touch" ? null : e.target.closest?.(".vo");
+  if (!s || !CSS.supports("animation-timeline:scroll()")) return;
+  const r = s.getBoundingClientRect(),
+    h = s.clientHeight,
+    m = s.scrollHeight - h,
+    top = r.top + 2 + s.scrollTop / m * (h - 44);
+  if (!(m > 0) || e.clientX < r.right - 10 || e.clientX > r.right) return;
+  e.preventDefault();
+  if (e.clientY < top || e.clientY > top + 40) {
+    s.scrollBy(0, e.clientY < top ? -h : h);
+    return;
+  }
+  const y = e.clientY,
+    t = s.scrollTop,
+    move = v => s.scrollTop = t + (v.clientY - y) * m / (h - 44),
+    end = () => {
+      s.removeEventListener("pointermove", move);
+      s.removeEventListener("pointerup", end);
+      s.removeEventListener("lostpointercapture", end);
+      s.removeAttribute("data-aioros-dragging");
+    };
+  s.setPointerCapture(e.pointerId);
+  s.setAttribute("data-aioros-dragging", "");
+  s.addEventListener("pointermove", move);
+  s.addEventListener("pointerup", end);
+  s.addEventListener("lostpointercapture", end);
+});
 init();
 var module = {
   i: init

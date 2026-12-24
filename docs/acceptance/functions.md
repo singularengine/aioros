@@ -2,7 +2,7 @@
 
 Service interfaces whose implementation always runs on the server: called in process on the web, and through a generated HTTP client from the installed app (`Aioros.Runtime/Functions`, the generator, and the dispatcher in `Aioros.Targets.Ssr/Functions`). An interface becomes server functions where it is registered, `builder.AddServerFunction<IOrders, Orders>("orders")`, which the generator finds at build time as ASP.NET Core's Request Delegate Generator finds `MapGet` calls and the configuration binder generator finds `Bind` calls; the contract references neither Aioros nor ASP.NET Core (principle 15), and who may call each function is `[Authorize]` on the server implementation, as on a controller action, or `[AllowAnonymous]` when anyone may: every route is a public HTTP endpoint, so a function with neither is reported (`AIOROS046`). Designed from the source of Leptos `#[server]`, TanStack Start `createServerFn` and SolidStart.
 
-34 criteria. Each has an identifier and exactly one test.
+36 criteria. Each has an identifier and exactly one test.
 
 ## Composition
 

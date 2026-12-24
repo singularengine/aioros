@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-90 criteria. Each has an identifier and exactly one test.
+93 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 

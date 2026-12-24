@@ -2,7 +2,7 @@
 
 Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/Adapters/Aioros.Avalonia/Html/Families/RangesFamily.cs`). Each control is the native element the web has for it (`<input type="range">`, `<progress>`, `<input type="date">`, `<input type="time">`) with the Fluent look read from the realized template. Fluent's calendar is a static table of the month Avalonia computed; a calendar of another theme is written through its template, its navigation, caption and days posting their clicks and its arrows moving the focus in the keyboard module.
 
-41 criteria. Each has an identifier and exactly one test.
+42 criteria. Each has an identifier and exactly one test.
 
 ## Range controls
 

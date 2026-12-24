@@ -122,6 +122,8 @@ A page's code-behind runs on the server too. When a page or a control of the app
 
 The build finds the controls a handler is subscribed on: an element of the page's XAML (an event attribute, or a C# subscription on its `x:Name`), the page or control itself (`this`, `AddHandler`), or the elements a `foreach` over `this.GetLogicalDescendants()` picks with `OfType<T>()` and `Classes.Contains("name")`. A handler subscribed on a control it cannot name, such as one the code creates, does not run on the web, and warning `AIOROS067` says so at the subscription. Warning `AIOROS066` points at every handler of an event the web does not send, with the reason; a handler that is desktop-only on purpose (a shortcut that moves the focus, which the browser keeps for its own find) acknowledges it with `#pragma warning disable AIOROS066` around the subscription. What a handler changes on its controls, such as a class it adds or a `Canvas.Left` it sets, is kept across the next posts, sealed in the page, so a section revealed once stays revealed. A page whose code handles none of these events loads nothing more.
 
+Two calls of a page's code that move the focus or the scroll are followed as HTML and CSS state them: a named control (or the page itself) focused as the page loads, in a `Loaded` or `AttachedToVisualTree` handler or their overrides (`Composer.Loaded += (_, _) => Composer.Focus()`), is written with `autofocus`, which the browser honors on a page it loads and the navigation script on a page it shows anew; and `ScrollToEnd()` on a named `ScrollViewer`, wherever the code calls it, makes the viewer follow its end as `a:Web.FollowsEnd` does, so a chat opens at its newest message and stays there as messages arrive. Any other such call, a focus a handler gives once the page is shown, `ScrollIntoView`, `BringIntoView`, `ScrollToHome`, or a call on a control the build cannot name, does not run in the browser, and warning `AIOROS069` says so at the call.
+
 ## Lists
 
 Bind an `ItemsControl`, `ListBox`, `TabControl` or data grid to a collection as usual. Fields and buttons inside a list item are tied to that item by a key: `a:Web.ItemKey` on the list if you set one, otherwise the item's `Id`, otherwise the item itself when it is a text or a number.
@@ -206,7 +208,7 @@ A view model kept through `Receive` is changed on the thread its page is rendere
 
 ## The desktop
 
-`dotnet run -- --desktop` opens the same app in a native window. The XAML runs natively, with no browser and no translation, and the pages, view models and services are the ones the web uses.
+`dotnet run -- --desktop` opens the same app in a native window. The XAML runs natively, with no browser and no translation, and the pages, view models and services are the ones the web uses. `--path=` opens it at a page other than `/`, with its parameters and query as the address bar would carry them: `dotnet run -- --desktop --path=/place/saltglass-lagoon` runs that route's loader with `id` = `saltglass-lagoon`, as a visit to that address does on the web.
 
 `aioros build --installer` builds an installer for it in one of two shapes. Without `--server`, the desktop app runs your server in process, as `dotnet run -- --desktop` does, and ships your configuration. With `--server=https://your.site`, it builds the installed client, which works against your website and is compiled without your server code: see [client and server code](#client-and-server-code).
 

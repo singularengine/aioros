@@ -42,6 +42,58 @@ public sealed class SplitViewTests(EngineFixture fixture)
         Assert.Equal(desktop, web);
     }
 
+    [Fact]
+    [Trait("AC", "NAVIGATION-115")]
+    public async Task APanePlacedOnTheTopOrTheBottomIsLaidOutAsAvaloniaLaysItOutAsync()
+    {
+        var views = new List<string>();
+        foreach (var placement in (string[])["Top", "Bottom"])
+        {
+            foreach (var mode in Modes)
+            {
+                foreach (var open in (bool[])[true, false])
+                {
+                    var n = views.Count.ToString(CultureInfo.InvariantCulture);
+                    views.Add($"""
+                        <SplitView DisplayMode="{mode}" IsPaneOpen="{open}" PanePlacement="{placement}" OpenPaneLength="60" CompactPaneLength="24" a:Web.CollapseBelow="400" Height="120">
+                          <SplitView.Pane><TextBlock Text="P{n}" /></SplitView.Pane>
+                          <TextBlock Text="M{n}" />
+                        </SplitView>
+                        """);
+                }
+            }
+        }
+
+        var body = $"<StackPanel Width=\"600\" HorizontalAlignment=\"Left\">{string.Concat(views)}</StackPanel>";
+        var page = await fixture.CompileAsync(body);
+
+        var desktop = Rows((await fixture.CaptureInAsync(body, new CaptureOptions("light", 800, 2000))).Texts);
+        var web = Rows(await BrowserLayout.TextsAsync(page, 800, 2000));
+
+        Assert.Equal(desktop, web);
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-114")]
+    public async Task EscapeClosesAnOpenOverlayPaneAsync()
+    {
+        var views = string.Concat(Modes.Select(static mode => $"""
+            <SplitView DisplayMode="{mode}" IsPaneOpen="True" OpenPaneLength="200" Height="60">
+              <SplitView.Pane><Button Content="{mode}" /></SplitView.Pane>
+              <TextBlock Text="Main" />
+            </SplitView>
+            """));
+        var page = await fixture.CompileAsync($"<StackPanel>{views}</StackPanel>");
+
+        var marked = Regex.Matches(EngineFixture.Body(page), "<label class=\"ps[0-9a-f]+\"( data-aioros-dismiss)?").Select(static match => match.Groups[1].Success);
+
+        Assert.Equal([false, false, true, true], marked);
+        Assert.Contains("[data-aioros-dismiss]", System.Text.Encoding.UTF8.GetString(Aioros.Targets.Ssr.Documents.Scripts.Bytes.Span), StringComparison.Ordinal);
+    }
+
+    private static ImmutableSortedDictionary<string, long> Rows(IEnumerable<LaidOutText> texts) =>
+        texts.Where(static text => Regex.IsMatch(text.Text, "^[PM][0-9]+$")).ToImmutableSortedDictionary(static text => text.Text, static text => (long)Math.Round(text.Y), StringComparer.Ordinal);
+
     private static ImmutableSortedDictionary<string, long> Places(IEnumerable<LaidOutText> texts) =>
         texts.Where(static text => Regex.IsMatch(text.Text, "^[PM][0-9]+$")).ToImmutableSortedDictionary(static text => text.Text, static text => (long)Math.Round(text.X), StringComparer.Ordinal);
 

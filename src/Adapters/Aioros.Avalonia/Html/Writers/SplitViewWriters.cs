@@ -9,11 +9,12 @@ namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
 /// A split view as Avalonia's template lays it out above its breakpoint (<c>a:Web.CollapseBelow</c>), a drawer below it
-/// (NAVIGATION-01): its pane open or closed in its display mode, on its side (NAVIGATION-111). The pane's state is a
+/// (NAVIGATION-01): its pane open or closed in its display mode, on its side (NAVIGATION-111, NAVIGATION-115). The pane's state is a
 /// hidden check box before it, checked while open (read from the model by the plan when <c>IsPaneOpen</c> is bound), whose
 /// label is the light-dismiss layer of an overlay mode: a click outside the open pane unchecks it, closing the pane as
 /// Avalonia's pointer released outside does, and posts it as a change when the state is bound two way (NAVIGATION-112,
-/// NAVIGATION-113).
+/// NAVIGATION-113); the label is marked <c>data-aioros-dismiss</c>, so the script closes the pane on an Escape from inside it
+/// as Avalonia's key handling does (NAVIGATION-114).
 /// </summary>
 internal static class SplitViewWriters
 {
@@ -25,15 +26,21 @@ internal static class SplitViewWriters
         var background = CssValues.Brush(split.PaneBackground) ?? "transparent";
         var pane = "pv" + CssValues.Hash($"{width}|{breakpoint}|{background}");
         context.Sheet.AddRule(pane, CompositeWriters.PaneCss(pane, width, breakpoint, background));
-        var right = split.PanePlacement == SplitViewPanePlacement.Right;
+        var placement = split.PanePlacement;
         var dismiss = split.UseLightDismissOverlayMode ? ThemeResources.Css(split, "SplitViewLightDismissOverlayBackground", "transparent") : "transparent";
-        var key = string.Create(CultureInfo.InvariantCulture, $"{pane}|{split.DisplayMode}|{split.CompactPaneLength}|{right}|{dismiss}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"{pane}|{split.DisplayMode}|{split.CompactPaneLength}|{placement}|{dismiss}");
         var state = "ps" + CssValues.Hash(key);
-        context.Sheet.AddRule(state, StateCss(state, pane, split, breakpoint, right, dismiss));
+        context.Sheet.AddRule(state, StateCss(state, pane, split, breakpoint, dismiss));
         var style = context.Box(split, parent);
-        style.Append(right ? "display:flex;flex-direction:row-reverse;" : "display:flex;flex-direction:row;");
+        style.Append(placement switch
+        {
+            SplitViewPanePlacement.Right => "display:flex;flex-direction:row-reverse;",
+            SplitViewPanePlacement.Top => "display:flex;flex-direction:column;",
+            SplitViewPanePlacement.Bottom => "display:flex;flex-direction:column-reverse;",
+            _ => "display:flex;flex-direction:row;",
+        });
         style.Append(Overlays(split) ? "position:relative;" : string.Empty);
-        context.Plan.Literal($"<div class=\"{context.Classes(split, null, style)}\"><label class=\"{state}\"{(Posted(split) ? " data-change" : string.Empty)}><input type=\"checkbox\" hidden");
+        context.Plan.Literal($"<div class=\"{context.Classes(split, null, style)}\"><label class=\"{state}\"{(Overlays(split) ? " data-aioros-dismiss" : string.Empty)}{(Posted(split) ? " data-change" : string.Empty)}><input type=\"checkbox\" hidden");
         if (Posted(split))
         {
             context.Plan.Literal(" name=\"f");
@@ -88,24 +95,36 @@ internal static class SplitViewWriters
 
     /// <summary>
     /// The pane's looks above the breakpoint, closed (<c>.state:not(:has(&gt;:checked))~.pane</c>) and open (<c>.state:has(&gt;:checked)~.pane</c>),
-    /// over the open inline look its pane class gives: an inline pane closes to no width or, compact, to its compact
-    /// column; an overlay pane is placed over the content, its compact column kept beside the content, the light-dismiss
-    /// layer under it while it is open.
+    /// over the open inline look its pane class gives, along the axis of its placement (a pane on the top or the bottom
+    /// takes its length as its height, NAVIGATION-115): an inline pane closes to nothing or, compact, to its compact
+    /// length; an overlay pane is placed over the content at its edge, its compact length kept beside the content, the
+    /// light-dismiss layer under it while it is open.
     /// </summary>
-    private static string StateCss(string state, string pane, SplitView split, double breakpoint, bool right, string dismiss)
+    private static string StateCss(string state, string pane, SplitView split, double breakpoint, string dismiss)
     {
+        var placement = split.PanePlacement;
+        var vertical = placement is SplitViewPanePlacement.Top or SplitViewPanePlacement.Bottom;
+        var size = vertical ? "height" : "width";
         var compact = CssValues.Px(split.CompactPaneLength);
-        var side = right ? "inset:0 0 0 auto" : "inset:0 auto 0 0";
-        var placed = $"position:absolute;{side};height:auto;z-index:2;";
+        var length = CssValues.Px(split.OpenPaneLength);
+        var (inset, edge) = placement switch
+        {
+            SplitViewPanePlacement.Right => ("0 0 0 auto", "right"),
+            SplitViewPanePlacement.Top => ("0 0 auto 0", "top"),
+            SplitViewPanePlacement.Bottom => ("auto 0 0 0", "bottom"),
+            _ => ("0 auto 0 0", "left"),
+        };
+        var placed = $"position:absolute;inset:{inset};{(vertical ? "width" : "height")}:auto;z-index:2;";
         var (closed, open, content) = split.DisplayMode switch
         {
-            SplitViewDisplayMode.CompactInline => ($"flex:0 0 {compact};width:{compact};overflow:hidden", string.Empty, string.Empty),
-            SplitViewDisplayMode.Overlay => ("display:none", placed + $"width:{CssValues.Px(split.OpenPaneLength)}", string.Empty),
-            SplitViewDisplayMode.CompactOverlay => (placed + $"width:{compact};overflow:hidden", placed + $"width:{CssValues.Px(split.OpenPaneLength)};overflow:auto", $".{state}~.c{{margin-{(right ? "right" : "left")}:{compact}!important}}"),
+            SplitViewDisplayMode.CompactInline => ($"flex:0 0 {compact};{size}:{compact};overflow:hidden", string.Empty, string.Empty),
+            SplitViewDisplayMode.Overlay => ("display:none", placed + $"{size}:{length}", string.Empty),
+            SplitViewDisplayMode.CompactOverlay => (placed + $"{size}:{compact};overflow:hidden", placed + $"{size}:{length};overflow:auto", $".{state}~.c{{margin-{edge}:{compact}!important}}"),
             _ => ("display:none", string.Empty, string.Empty),
         };
+        var across = vertical ? $".{state}~.{pane}{{position:relative;width:auto;height:{length};flex:0 0 {length}}}" : string.Empty;
         var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:1;background:{dismiss}}}" : string.Empty;
-        return $".{state}{{display:none}}\n@media (min-width:{CssValues.Px(breakpoint)}){{.{state}:not(:has(>:checked))~.{pane}{{{closed}}}"
+        return $".{state}{{display:none}}\n@media (min-width:{CssValues.Px(breakpoint)}){{{across}.{state}:not(:has(>:checked))~.{pane}{{{closed}}}"
             + (open.Length > 0 ? $".{state}:has(>:checked)~.{pane}{{{open}}}" : string.Empty)
             + content + layer + "}\n";
     }

@@ -1889,6 +1889,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Phoenix LiveView and React keep a client's state unless the server's value changes.*
 
+### SSR-533: Escape closes the open pane around the focus
+
+*Precedent: Avalonia's `SplitView.OnKeyDown` (NAVIGATION-114), which closes the innermost open overlay pane around the focus and marks the key handled.*
+
+- **Given** a pane state marked `data-aioros-dismiss` (a hidden check box in a label) inside another marked one, both checked, the inner one posted when it changes (`data-change`, `name="f0"`), and a third marked state checked outside them
+- **When** Escape is pressed with the focus inside the inner pane
+- **Then** the inner state is unchecked and posted as a change (`_chg=0`), the outer and the third stay checked
+- **When** Escape is pressed again, there
+- **Then** the outer state is unchecked, as the inner one is no longer open; and an Escape a script already handled (`preventDefault`), or pressed with the focus outside every marked pane, closes nothing.
+
 ## Dialog post
 
 ### SSR-237: A notice is shown without JavaScript

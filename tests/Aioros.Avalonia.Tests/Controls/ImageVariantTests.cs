@@ -55,6 +55,50 @@ public sealed class ImageVariantTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MEDIA-38")]
+    public async Task AnImageBrushStretchesAndAlignsItsBitmapInsideASmallerDestinationAsAvaloniaDoesAsync()
+    {
+        static string Box(string brush) => $"""<Border Width="60" Height="60"><Border.Background><ImageBrush Source="{Asset}" {brush} /></Border.Background></Border>""";
+        var body = $"""
+            <WrapPanel Width="290" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <WrapPanel.Styles><Style Selector="Border"><Setter Property="Margin" Value="0,0,10,10" /></Style></WrapPanel.Styles>
+              {Box("""DestinationRect="10,10,40,40" Stretch="None" AlignmentX="Right" AlignmentY="Bottom" """)}
+              {Box("""DestinationRect="10,10,40,40" Stretch="Uniform" """)}
+              {Box("""DestinationRect="10,10,40,40" Stretch="UniformToFill" AlignmentX="Left" AlignmentY="Top" """)}
+              {Box("""DestinationRect="5,5,30,30" Stretch="Uniform" TileMode="Tile" """)}
+              {Box("""DestinationRect="0,0,20,20" Stretch="UniformToFill" TileMode="FlipX" """)}
+              {Box("""DestinationRect="0%,0%,50%,50%" Stretch="Uniform" TileMode="Tile" """)}
+            </WrapPanel>
+            """;
+        var page = await fixture.CompileAsync(body);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 310, 160);
+        var desktop = await fixture.CaptureAsync(body, width: 310, height: 160);
+
+        Assert.Contains($"background:url({Halves}?t=40x40&s=n&a=rb) 10px 10px/40px 40px no-repeat;", page.Css, StringComparison.Ordinal);
+        Assert.Contains($"background:url({Halves}?t=40x40&s=u&a=cc) 10px 10px/40px 40px no-repeat;", page.Css, StringComparison.Ordinal);
+        Assert.Contains($"background:url({Halves}?t=40x40&s=c&a=lt) 10px 10px/40px 40px no-repeat;", page.Css, StringComparison.Ordinal);
+        Assert.Contains($"background:url({Halves}?t=30x30&s=u&a=cc) -5px -5px/30px 30px repeat;", page.Css, StringComparison.Ordinal);
+        Assert.Contains($"background:url({Halves}?f=x&t=20x20&s=c&a=cc) 0px 0px/40px 20px repeat;", page.Css, StringComparison.Ordinal);
+        Assert.Contains($"background:url({Halves}?t=30x30&s=u&a=cc) 0px 0px/30px 30px repeat;", page.Css, StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 310, 160), 0, 0.03);
+        var bound = await fixture.PlansLikeAvaloniaAsync(
+            """<Border Width="60" Height="60"><Border.Resources><m:AssetTextures x:Key="Texture" /></Border.Resources><Border.Background><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" DestinationRect="10,10,40,40" Stretch="Uniform" /></Border.Background></Border>""",
+            new TextureModel(),
+            new TextureModel { Texture = "dot" });
+        Assert.Contains($"background:url({Address("dot")}?t=40x40&amp;s=u&amp;a=cc) 10px 10px/40px 40px no-repeat", EngineFixture.Body(bound, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
+        var tile = await ServedAsync("?t=40x40&s=u&a=cc");
+        using var drawn = SkiaSharp.SKBitmap.Decode(tile!.Value.Bytes);
+        Assert.Equal((40, 40, (byte)0, SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Blue), (drawn.Width, drawn.Height, drawn.GetPixel(5, 5).Alpha, drawn.GetPixel(5, 20), drawn.GetPixel(35, 20)));
+        foreach (var query in new[] { "?t=40x40", "?t=40x40&s=f&a=cc", "?t=0x40&s=u&a=cc", "?t=5000x40&s=u&a=cc", "?s=u&t=40x40&a=cc", "?t=40.0x40&s=u&a=cc", "?t=40x40&s=u&a=cc&f=x" })
+        {
+            Assert.Null(await ServedAsync(query));
+        }
+    }
+
+    private static async Task<(byte[] Bytes, string ContentType)?> ServedAsync(string query) =>
+        await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(Halves.Split('/')[3], "Aioros.Avalonia.Tests", "Assets/halves.png", query, TestContext.Current.CancellationToken);
+
+    [Fact]
     [Trait("AC", "MEDIA-36")]
     public async Task ABoundImageSourceKeepsThePlanAsync()
     {

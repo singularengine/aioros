@@ -345,4 +345,26 @@ public sealed class PlanReachTests(EngineFixture fixture)
         Assert.True(planned.Reusable, planned.Failure);
         Assert.False(bound.Reusable);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-552")]
+    public async Task AStylesSetterBoundToTheModelThatThePlanDoesNotFollowFailsThePlanAsync()
+    {
+        var named = new Crew { Name = "Linus" };
+        var hidden = new Crew { Shown = false };
+        var text = await fixture.CompileAsync("""<StackPanel><StackPanel.Styles><Style Selector="TextBlock.n"><Setter Property="Text" Value="{Binding Name}" /></Style></StackPanel.Styles><TextBlock Classes="n" /></StackPanel>""", named);
+        const string Shown = """<StackPanel><StackPanel.Styles><Style Selector="Border.n"><Setter Property="IsVisible" Value="{Binding Shown}" /></Style></StackPanel.Styles><Border Classes="n"><TextBlock Text="inside" /></Border></StackPanel>""";
+        var shown = await fixture.CompileAsync(Shown, new Crew());
+        var left = await fixture.CompileAsync(Shown, hidden);
+
+        Assert.False(text.Reusable);
+        Assert.Contains("TextBlock.Text is bound by a style's setter, and the plan does not follow it", text.Failure, StringComparison.Ordinal);
+        Assert.Contains(">Linus<", EngineFixture.Body(text, named), StringComparison.Ordinal);
+        Assert.False(shown.Reusable);
+        Assert.Contains("Border.IsVisible is bound by a style's setter, and the plan does not follow it", shown.Failure, StringComparison.Ordinal);
+        Assert.Contains(">inside<", EngineFixture.Body(shown, new Crew()), StringComparison.Ordinal);
+        Assert.False(left.Reusable);
+        Assert.Contains("Border.IsVisible is bound by a style's setter", left.Failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(">inside<", EngineFixture.Body(left, hidden), StringComparison.Ordinal);
+    }
 }

@@ -46,6 +46,7 @@ internal static class Hierarchies
         var children = plan.BoundPath(container, ItemsControl.ItemsSourceProperty);
         var flags = StyleFlags(container);
         plan.End();
+        flags.ForEach(flag => plan.Follow(container, flag.Property));
         if (children is null)
         {
             plan.Fail($"{container.GetType().Name}.ItemsSource is bound to a path the plan cannot follow");

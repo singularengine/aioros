@@ -216,9 +216,9 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 ### MEDIA-33: A bound image brush source keeps the plan
 
-- **Given** an `Ellipse` whose `ImageBrush.Source` is bound through a converter that opens an asset by name with `AssetLoader` (Orrery's planet textures), shown for models naming two assets, and a `Path` whose image brush source is bound
+- **Given** an `Ellipse` and a `Border`'s background whose `ImageBrush.Source` is bound through a converter that opens an asset by name with `AssetLoader` (Orrery's planet textures), shown for models naming two assets, and a `Path` whose image brush source is bound
 - **When** the pages are compiled
-- **Then** the ellipse's page is planned, its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the address of that model's asset in the ellipse's inline background; the path's page, whose fill is drawn as SVG, is not planned, and its reason names `ImageBrush.Source`.
+- **Then** the ellipse's page is planned, its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the address of that model's asset in the ellipse's and the border's inline background, which the border's class leaves out; the path's page, whose fill is drawn as SVG, is not planned, and its reason names `ImageBrush.Source`.
 
 ### MEDIA-34: An image brush's opacity fades its background as Avalonia draws it
 
@@ -241,4 +241,18 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** an `Image` whose `Source` is bound through a converter that opens an asset by name, and one bound to a model's `Bitmap` property, each shown for models naming two assets
 - **When** the pages are compiled
 - **Then** each is planned, and its plan and the plan read back from a plans file write for every model what Avalonia's render writes: an `<img>` from the address of that model's asset with its bitmap's width and height.
+
+### MEDIA-38: An image brush stretches and aligns its bitmap inside a smaller destination as Avalonia does
+
+*Precedent: Avalonia's `TileBrushCalculator` draws the bitmap into the destination scaled by its `Stretch`, aligned by `AlignmentX` and `AlignmentY` over the room left and cut to the destination, then Skia repeats that tile from minus the destination's offset (`DrawingContextImpl.ConfigureTileBrush`); CSS sizes a background layer to its box, never to a tile inside it, so the tile is served drawn, as Next.js's image optimizer serves the variant its query names.*
+
+- **Given** 60×60 borders whose backgrounds are a 40×20 asset's `ImageBrush` in a 40×40 destination at 10,10, not tiled, with `Stretch` `None` (aligned right and bottom), `Uniform` and `UniformToFill` (aligned left and top), the same asset tiled `Uniform` in a 30×30 destination at 5,5, tiled `UniformToFill` and flipped (`FlipX`) in a 20×20 destination, and tiled `Uniform` in a relative destination of half the box, over a white page, and a border whose image brush source is bound, shown for models naming two assets
+- **When** the page is rendered and laid out in Chromium
+- **Then** each background is the asset's address with the tile's query (`?t=40x40&s=u&a=cc`), placed at the destination when it does not tile and at minus its offset when it does, sized to the destination (twice its width when flipped), and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ; the bound border is planned, its plan writing that model's asset with the tile's query, the tile drawn from the served file; the tile of the 40×20 asset `Uniform` in 40×40 is 40×40, transparent above and below the asset; an address with a tile that names no stretch, a size of 0 or over 4096, or values out of their canonical order is not found.
+
+### MEDIA-37: A viewbox whose child shows the model's values is not planned
+
+- **Given** a `Viewbox` whose child is a `TextBlock` bound to a member of the model, and one whose child is a `Border` of a fixed size whose `Background` is bound
+- **When** each page is compiled
+- **Then** the first is not planned, the failure saying the viewbox scales its child by the size Avalonia measures for it, and the page writes the view box of the model's own text (`0 0 35 17` for `Linus` where the plan wrote `Ada`'s `0 0 27 17`); the second is planned and its plan writes for every model what Avalonia's render writes, the view box of the border's size and the model's color.
 

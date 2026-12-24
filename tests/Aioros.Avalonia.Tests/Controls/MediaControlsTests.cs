@@ -202,6 +202,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         var planned = await fixture.PlansLikeAvaloniaAsync($$$"""
             <StackPanel>{{{Resources}}}
               <Ellipse Width="40" Height="40" HorizontalAlignment="Left"><Ellipse.Fill><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
+              <Border Width="40" Height="40" HorizontalAlignment="Left"><Border.Background><ImageBrush Source="{Binding Texture, Converter={StaticResource Texture}}" Stretch="Uniform" /></Border.Background></Border>
             </StackPanel>
             """, new TextureModel(), new TextureModel { Texture = "dot" });
         var drawn = await fixture.CompileAsync($$$"""
@@ -212,6 +213,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
 
         Assert.Contains($"style=\"background:url({Halves}) 50% 50%/cover no-repeat\"", EngineFixture.Body(planned, new TextureModel()), StringComparison.Ordinal);
         Assert.Contains($"style=\"background:url(/_aioros/images/{Fingerprint("Assets/dot.png")}/Aioros.Avalonia.Tests/Assets/dot.png) 50% 50%/cover no-repeat\"", EngineFixture.Body(planned, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
+        Assert.Contains($"style=\"background:url(/_aioros/images/{Fingerprint("Assets/dot.png")}/Aioros.Avalonia.Tests/Assets/dot.png) 50% 50%/contain no-repeat\"", EngineFixture.Body(planned, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
         Assert.False(drawn.Reusable);
         Assert.Contains("ImageBrush.Source", drawn.Failure, StringComparison.Ordinal);
     }
@@ -899,5 +901,23 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         Assert.Contains("width:100%;height:100%;object-fit:cover;", Rule("Cover"), StringComparison.Ordinal);
         Assert.Contains("width:100%;height:100%;object-fit:fill;", Rule("Fill"), StringComparison.Ordinal);
         Assert.Contains("max-width:100%;height:auto;object-fit:cover;", Rule("Stacked"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-37")]
+    public async Task AViewboxWhoseChildShowsTheModelsValuesIsNotPlannedAsync()
+    {
+        var text = await fixture.CompileAsync("""<Viewbox Width="100" Height="50"><TextBlock Text="{Binding Name}" /></Viewbox>""", new Crew());
+        var named = await fixture.CompileAsync("""<Viewbox Width="100" Height="50"><TextBlock Text="{Binding Name}" /></Viewbox>""", new Crew { Name = "Linus" });
+        var painted = await fixture.PlansLikeAvaloniaAsync(
+            """<Viewbox Width="100" Height="50"><Border Width="20" Height="10" Background="{Binding Fill}" /></Viewbox>""",
+            new Painted(global::Avalonia.Media.Brushes.Red),
+            new Painted(global::Avalonia.Media.Brushes.Blue));
+
+        Assert.False(text.Reusable);
+        Assert.Contains("a Viewbox scales its child by the size Avalonia measures for it", text.Failure, StringComparison.Ordinal);
+        Assert.Contains("<svg viewBox=\"0 0 27 17\"", EngineFixture.Body(text, new Crew()), StringComparison.Ordinal);
+        Assert.Contains("<svg viewBox=\"0 0 35 17\"", EngineFixture.Body(named, new Crew { Name = "Linus" }), StringComparison.Ordinal);
+        Assert.Contains("<svg viewBox=\"0 0 20 10\"", EngineFixture.Body(painted, new Painted(global::Avalonia.Media.Brushes.Blue)), StringComparison.Ordinal);
     }
 }

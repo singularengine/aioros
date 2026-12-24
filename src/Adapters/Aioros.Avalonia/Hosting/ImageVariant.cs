@@ -13,33 +13,34 @@ namespace Aioros.Avalonia.Hosting;
 /// draws the bitmap with, and a flipping <c>TileMode</c>, whose tiles Skia mirrors every other column (<c>FlipX</c>), row
 /// (<c>FlipY</c>) or both (<c>FlipXY</c>). The variant is the bitmap with the opacity applied to its premultiplied pixels,
 /// and for a flip the tile CSS and SVG repeat as they are: the bitmap and its mirror side by side, the tile twice the size
-/// along each flipped axis. A served image carries it as the query of its address (<c>?o=0.5&amp;f=x</c>), written in one
-/// canonical form so that each variant has one address.
+/// along each flipped axis, drawn first into the brush's tile when it does not fill its destination (<see cref="ImageTile"/>).
+/// A served image carries it as the query of its address (<c>?o=0.5&amp;f=x&amp;t=20x10&amp;s=u&amp;a=cc</c>), written in
+/// one canonical form so that each variant has one address.
 /// </summary>
-internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY)
+internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY, ImageTile? Tile = null)
 {
     public static ImageVariant None { get; } = new(1, false, false);
 
-    public bool IsNone => Opacity >= 1 && !FlipX && !FlipY;
+    public bool IsNone => Opacity >= 1 && !FlipX && !FlipY && Tile is null;
 
-    /// <summary>The variant an image brush draws its bitmap with: its opacity, and its flips when it tiles.</summary>
-    public static ImageVariant Of(ITileBrush brush)
+    /// <summary>
+    /// The variant an image brush draws its bitmap with: its opacity, its flips when it tiles, and its tile when the bitmap,
+    /// of this pixel size when it is known (Avalonia's tile brush measures a bitmap by its pixels), does not fill its
+    /// destination in a box of this size.
+    /// </summary>
+    public static ImageVariant Of(ITileBrush brush, Size image = default, Size box = default)
     {
         ArgumentNullException.ThrowIfNull(brush);
         var tiled = brush.DestinationRect != RelativeRect.Fill;
-        return new(Math.Clamp(Math.Round(brush.Opacity, 3), 0, 1), tiled && brush.TileMode is TileMode.FlipX or TileMode.FlipXY, tiled && brush.TileMode is TileMode.FlipY or TileMode.FlipXY);
+        return new(Math.Clamp(Math.Round(brush.Opacity, 3), 0, 1), tiled && brush.TileMode is TileMode.FlipX or TileMode.FlipXY, tiled && brush.TileMode is TileMode.FlipY or TileMode.FlipXY, ImageTile.Of(brush, image, box));
     }
 
     /// <summary>The variant an address query names (<see cref="Query"/>), the bitmap as it is for none.</summary>
-    public static ImageVariant FromQuery(string? query)
-    {
-        var parts = (query ?? string.Empty).TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(static part => part.Split('=', 2)).Where(static part => part.Length == 2).ToDictionary(static part => part[0], static part => part[1], StringComparer.Ordinal);
-        return Parse(parts.GetValueOrDefault("o"), parts.GetValueOrDefault("f")) ?? None;
-    }
+    public static ImageVariant FromQuery(string? query) => Parse(query) ?? None;
 
     /// <summary>The query of the variant's address, empty for the bitmap as it is.</summary>
     public string Query => IsNone ? string.Empty
-        : "?" + string.Join('&', new[] { Opacity < 1 ? "o=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture) : null, Flip is { } flip ? "f=" + flip : null }.OfType<string>());
+        : "?" + string.Join('&', new[] { Opacity < 1 ? "o=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture) : null, Flip is { } flip ? "f=" + flip : null, Tile?.Query }.OfType<string>());
 
     private string? Flip => (FlipX, FlipY) switch
     {
@@ -49,26 +50,42 @@ internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY)
         _ => null,
     };
 
-    /// <summary>The variant a query names, or null for a query that is not one variant's canonical form.</summary>
-    public static ImageVariant? Parse(string? opacity, string? flip)
+    /// <summary>The variant an address query names (<c>?o=0.5&amp;f=x</c>), or null for a query that is not one variant's canonical form.</summary>
+    public static ImageVariant? Parse(string? query)
     {
-        var parsed = opacity is null ? 1 : double.TryParse(opacity, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : -1;
-        if (parsed is < 0 or >= 1 && opacity is not null)
+        if (Values(query) is not { } values)
         {
             return null;
         }
 
-        if (flip is not (null or "x" or "y" or "xy"))
+        var (opacity, flip) = (values.GetValueOrDefault("o"), values.GetValueOrDefault("f"));
+        var tiled = values.ContainsKey("t") || values.ContainsKey("s") || values.ContainsKey("a");
+        var tile = tiled ? ImageTile.Parse(values.GetValueOrDefault("t"), values.GetValueOrDefault("s"), values.GetValueOrDefault("a")) : null;
+        if (Faded(opacity) is not { } faded || flip is not (null or "x" or "y" or "xy") || (tiled && tile is null))
         {
             return null;
         }
 
-        var variant = new ImageVariant(parsed, flip is "x" or "xy", flip is "y" or "xy");
-        var given = string.Join('&', new[] { opacity is null ? null : "o=" + opacity, flip is null ? null : "f=" + flip }.OfType<string>());
-        return variant.Query == (given.Length == 0 ? string.Empty : "?" + given) ? variant : null;
+        var variant = new ImageVariant(faded, flip is "x" or "xy", flip is "y" or "xy", tile);
+        return variant.Query == (query ?? string.Empty) ? variant : null;
     }
 
-    /// <summary>The bitmap as the variant draws it: its premultiplied pixels faded by the opacity, mirrored into the flipped tile.</summary>
+    /// <summary>A query's values by name, or null when it names anything but a variant's values or one of them twice.</summary>
+    private static Dictionary<string, string>? Values(string? query)
+    {
+        var parts = (query ?? string.Empty).TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(static part => part.Split('=', 2)).ToList();
+        return parts.Exists(static part => part.Length != 2 || part[0] is not ("o" or "f" or "t" or "s" or "a")) || parts.DistinctBy(static part => part[0]).Count() != parts.Count
+            ? null
+            : parts.ToDictionary(static part => part[0], static part => part[1], StringComparer.Ordinal);
+    }
+
+    /// <summary>The opacity a query's value names, 1 for none, or null for a value that is not one below 1.</summary>
+    private static double? Faded(string? opacity) =>
+        opacity is null ? 1
+        : double.TryParse(opacity, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) && value is >= 0 and < 1 ? value
+        : null;
+
+    /// <summary>The bitmap as the variant draws it: its premultiplied pixels drawn into its tile, faded by the opacity, mirrored into the flipped tile.</summary>
     public Bitmap Apply(Bitmap bitmap)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
@@ -111,8 +128,12 @@ internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY)
         }
     }
 
-    private (byte[] Pixels, int Width, int Height) Transform(byte[] source, int sourceWidth, int sourceHeight)
+    private (byte[] Pixels, int Width, int Height) Transform(byte[] pixels, int width, int height) =>
+        Tile is { } tile ? Mirrored(tile.Draw(pixels, width, height)) : Mirrored((pixels, width, height));
+
+    private (byte[] Pixels, int Width, int Height) Mirrored((byte[] Pixels, int Width, int Height) drawn)
     {
+        var (source, sourceWidth, sourceHeight) = drawn;
         var (width, height) = (sourceWidth * (FlipX ? 2 : 1), sourceHeight * (FlipY ? 2 : 1));
         var target = new byte[width * height * 4];
         for (var y = 0; y < height; y++)

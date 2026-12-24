@@ -87,16 +87,17 @@ public static class AvaloniaResourceFiles
     /// that is not the file's (<see cref="Fingerprint"/>), so an address names one content for good.
     /// </summary>
     public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, CancellationToken cancellationToken) =>
-        await ReadImageAsync(fingerprint, assembly, path, null, null, cancellationToken);
+        await ReadImageAsync(fingerprint, assembly, path, null, cancellationToken);
 
     /// <summary>
     /// The variant of an image file its address query names (<see cref="ImageVariant"/>: <c>o</c> its opacity, <c>f</c> its
-    /// flip), as a PNG, or the file itself without one; nothing for a query that is not one variant's canonical form.
+    /// flip, <c>t</c>, <c>s</c> and <c>a</c> its tile), as a PNG, or the file itself without one; nothing for a query that is
+    /// not one variant's canonical form.
     /// </summary>
-    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, string? opacity, string? flip, CancellationToken cancellationToken)
+    public static async ValueTask<(byte[] Bytes, string ContentType)?> ReadImageAsync(string fingerprint, string assembly, string path, string? query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (ServedImages.ContentType(path) is not { } type || ImageVariant.Parse(opacity, flip) is not { } variant || Find(assembly) is not { } owner || await ReadAsync(owner, path, cancellationToken) is not { } bytes
+        if (ServedImages.ContentType(path) is not { } type || ImageVariant.Parse(query) is not { } variant || Find(assembly) is not { } owner || await ReadAsync(owner, path, cancellationToken) is not { } bytes
             || !string.Equals(Fingerprint(bytes), fingerprint, StringComparison.Ordinal))
         {
             return null;

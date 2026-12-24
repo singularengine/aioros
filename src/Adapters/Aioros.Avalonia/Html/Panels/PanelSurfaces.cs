@@ -31,7 +31,7 @@ internal static class PanelSurfaces
         {
             Presented(presenter, style);
         }
-        else if (control is Panel panel && !BoundStyles.Bound(panel, Panel.BackgroundProperty) && CssValues.Paint(panel.Background, BoxStyles.Sized(panel)) is { } background)
+        else if (control is Panel panel && !BoundStyles.Inlined(panel, Panel.BackgroundProperty) && CssValues.Paint(panel.Background, BoxStyles.Sized(panel)) is { } background)
         {
             style.Append("background:").Append(background).Append(';');
         }
@@ -43,7 +43,7 @@ internal static class PanelSurfaces
     {
         var radius = BoundStyles.Radius(border) ? default : border.CornerRadius;
         var padding = BoundStyles.Padding(border) ? default : border.Padding;
-        var background = BoundStyles.Bound(border, Border.BackgroundProperty) ? null : border.Background;
+        var background = BoundStyles.Inlined(border, Border.BackgroundProperty) ? null : border.Background;
         var size = BoxStyles.Sized(border);
         BoxStyles.Fill(style, background, border.BorderBrush, border.BorderThickness, radius, padding, resetBorder: false, size: size, ringed: true);
         style.Append(border.BoxShadow.Count > 0 && !BoundStyles.Shadow(border) ? "box-shadow:" + BoxStyles.Shadow(border.BoxShadow) + ";" : string.Empty);
@@ -85,7 +85,7 @@ internal static class PanelSurfaces
 
     private static void Presented(ContentPresenter presenter, StringBuilder style)
     {
-        BoxStyles.Fill(style, BoundStyles.Bound(presenter, ContentPresenter.BackgroundProperty) ? null : presenter.Background, presenter.BorderBrush, presenter.BorderThickness, presenter.CornerRadius, presenter.Padding, resetBorder: false, size: BoxStyles.Sized(presenter));
+        BoxStyles.Fill(style, BoundStyles.Inlined(presenter, ContentPresenter.BackgroundProperty) ? null : presenter.Background, presenter.BorderBrush, presenter.BorderThickness, presenter.CornerRadius, presenter.Padding, resetBorder: false, size: BoxStyles.Sized(presenter));
         style.Append(presenter.BoxShadow.Count > 0 ? "box-shadow:" + BoxStyles.Shadow(presenter.BoxShadow) + ";" : string.Empty);
     }
 

@@ -42,6 +42,12 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **When** they are rendered
 - **Then** the page is written inside the layout, and the layout's and the page's bindings each read their own model, also through the plan.
 
+### ENGINE-551: A page behind a layout with no model plans as it does alone
+
+- **Given** a page (`Pages/Unshelled`) showing its model through bound text, string formats and runs, content controls with a content template, typed data templates, an app's template selector and a `bool`, buttons, labels, a headered content, a hyperlink, transitioning contents (one in an item template), items controls, list boxes with a bound selection, combo boxes, a tab control, a carousel, a tree view, a text box, a check box, a toggle switch, a slider, a progress bar, a numeric up-down, bound and negated visibility, a converter, bound classes, width, enabled state, opacity and `a:Web.Current`, a tooltip, an expander, a bound data context and a `$parent` binding
+- **When** it is compiled alone, and behind a layout that has no model (`Pages/PlainShell`, models `[null, page model]`), and each plan renders another model
+- **Then** both are planned and write for each model what Avalonia's render writes: Avalonia's render reads no binding's path (a path is the plan's, read from the scopes the plan enters), so it never depends on a scope the layout leaves empty, where a transitioning content lost its plan (NAVIGATION-114).
+
 ### ENGINE-07: Posted fields reach the model and run the command
 
 - **Given** a form post with a text field and the clicked button
@@ -759,6 +765,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a templated control whose properties a page style sets to bindings of named elements that hold constants of the page (`<Setter Property="IsAlphaVisible" Value="{Binding #alpha.IsChecked}" />` for a `ColorView`, as Semi's color picker page drives its views from check boxes), read by its template's `MultiBinding`s of `TemplateBinding`s
 - **When** the page is planned
 - **Then** the plan is reusable and writes the control byte for byte as Avalonia renders it; the same setter bound to an element whose own value reads the model still fails the plan.
+
+### ENGINE-552: A style's setter bound to the model that the plan does not follow fails the plan
+
+- **Given** a page style whose setter binds a `TextBlock`'s `Text` to a member of the page's model (`<Setter Property="Text" Value="{Binding Name}" />`), and one whose setter binds a `Border`'s `IsVisible` (`{Binding Shown}`)
+- **When** each page is compiled
+- **Then** neither is planned, the failure naming the property (`TextBlock.Text is bound by a style's setter, and the plan does not follow it`), whether the border is shown or hidden when it is compiled, and the page writes Avalonia's render, the model's name and the border shown or left out, where the plan wrote the compiled model's value for every model; a style's setter the plan follows (`Canvas.Left`, MEDIA-27), reads per level (ITEMS-80) or binds a constant element (ENGINE-179) still plans.
 
 ## Learned plan
 

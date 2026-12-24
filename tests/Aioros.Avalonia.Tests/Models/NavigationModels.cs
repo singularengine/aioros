@@ -246,3 +246,23 @@ public sealed partial class Planets : ObservableObject
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Pick() => Selected = Jupiter;
 }
+
+public sealed partial class Crew : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Name { get; set; } = "Ada";
+
+    [ObservableProperty]
+    public partial bool Shown { get; set; } = true;
+
+    [ObservableProperty]
+    public partial double Level { get; set; } = 40;
+
+    public System.Collections.ObjectModel.ObservableCollection<string> Names { get; init; } = ["Grace", "Linus"];
+
+    public Planet Planet { get; init; } = Planets.Jupiter;
+
+    public IReadOnlyList<Planet> Worlds { get; init; } = [Planets.Earth, Planets.Jupiter];
+
+    public Mood Mood { get; init; } = Mood.Busy;
+}

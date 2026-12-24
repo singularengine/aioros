@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-90 criteria. Each has an identifier and exactly one test.
+121 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -921,3 +921,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** the first two are `warning AIOROS033` at their `ItemsSource` attribute, naming the bound path and the item type and saying to give the type an `Id` or set `a:Web.ItemKey`; the others are not reported.
 
 *Precedent: React's warning for a list without keys (`Each child in a list should have a unique "key" prop`), here raised at build as concepts.md lists AIOROS033; the warm-up still reports it from the compiled plan.*
+
+## Gradient key frames
+
+### GENERATOR-445: A key frame animation between gradients over a style's brush is reported
+
+- **Given** an app's XAML with, in a page, a style `TextBlock.shine` whose key frames set `Foreground` to linear gradients and a style `TextBlock.title` that sets a gradient `Foreground`, a style `Button.glow` animating `Background` between gradients and a style `Button.flat` that sets `Background` to `Red`; in an app-wide styles file (its root `Styles`), a style `:is(Control).aurora` animating `Foreground` between gradients; and, valid, `Grid.wash` animating `Background` between gradients beside `Grid.tint` setting a gradient `Background` (a gradient over no inherited value), `Decorator.fade` animating `Opacity` beside `Decorator.ink` setting it, and in another page `Button.wave` animating `Background` between gradients (the first page's `Button.flat` does not reach it)
+- **When** the page registry is generated
+- **Then** `TextBlock.shine`, `Button.glow` and `:is(Control).aurora` are `warning AIOROS068` at their first gradient key frame setter's `Property` attribute, naming the style, the property, the type its selector matches and the style that sets the property (`TextBlock.title`, `Button.flat`), saying that Avalonia's brush animator starts from the control's value cast to a gradient brush and throws `InvalidCastException` when it is a solid brush, so the desktop window never opens, and to set the gradient on the element itself, not in a style; the rest report nothing.
+
+*Precedent: measured on Avalonia 12.1.2 with the headless platform (a lab app's text shimmer): key frames animating `Foreground` between two `LinearGradientBrush`es throw `InvalidCastException` in `GradientBrushAnimator` when a style sets the text's `Foreground`, gradient or solid, or no style does (the inherited theme foreground is solid), and play when the element sets the gradient itself; for `Background`, a style's gradient plays and a style's solid color throws. Avalonia's `BaseBrushAnimator` turns gradient key frames into a `GradientBrushAnimator`, an `Animator<IGradientBrush>` whose neutral value is the property's value cast to `IGradientBrush`. A `Foreground` no style sets is left unreported: the element may set the gradient itself, which the build cannot see from the style.*

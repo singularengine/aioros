@@ -63,6 +63,7 @@ internal static class CommandBarWriters
         context.Plan.Literal($"<label class=\"{CssValues.Join(classes, name)}\"><input type=\"checkbox\" class=\"cbx\" name=\"f");
         context.Field(toggle);
         context.Plan.Literal("\" value=\"on\"");
+        context.Plan.Literal(ChangedFields.Checked(toggle));
         var negated = NegatedStates.Write(context, toggle, ToggleButton.IsCheckedProperty, " checked");
         if (!negated && context.Plan.Planning && context.Plan.BoundPath(toggle, ToggleButton.IsCheckedProperty) is { } path)
         {

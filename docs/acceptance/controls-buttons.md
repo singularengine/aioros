@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-68 criteria. Each has an identifier and exactly one test.
+74 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -154,13 +154,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** it is rendered
 - **Then** its checkbox `<input>` is `disabled` and its `<label>` has Fluent's disabled foreground for its state (`CheckBoxForegroundUncheckedDisabled` or `CheckBoxForegroundCheckedDisabled`, `rgba(0,0,0,0.4)` for both in the light theme), as a disabled `RadioButton` does, instead of the enabled black.
 
-### BUTTONS-129: A box another control follows posts as it changes
+### BUTTONS-129: A toggle bound two way posts as it changes
 
-- **Given** a form whose `CheckBox`, `ToggleSwitch` and `ToggleButton` each bind `IsChecked` two way to a member of the model that another control of the page reads (a text box shown with `IsVisible="{Binding Open}"`, a text hidden by a negated flag), beside a check box bound two way to a member nothing else reads
-- **When** the page is rendered with the boxes unticked, and the first box is posted ticked
-- **Then** each followed box's `<input>` carries `data-change`, so the browser posts it as it changes, as Avalonia shows the field at once; the box nothing follows carries none and waits for the form's post; and the answer to the post writes the text box, as Avalonia renders it.
+- **Given** a form whose `CheckBox`, `ToggleSwitch`, `ToggleButton`, three-state `CheckBox`, `ToggleSplitButton` and two `RadioButton`s each bind `IsChecked` two way to a member of the model (the switch's `Yearly`, which a computed price follows, as Neon's pricing switch), beside a check box bound one way and one bound to nothing
+- **When** the page is rendered, and the switch is posted on
+- **Then** every input of a two-way toggle carries `data-change` (the three radios of the three-state box, each radio button's), so the browser posts it as it changes, as Avalonia updates the source at once; the one-way and the unbound boxes carry none and wait for the form's post; and the answer to the post writes the price the model computes from the switch, as Avalonia renders it.
 
-*Precedent: an `Expander` bound two way posts as it changes (`ExpanderWriters`); Phoenix LiveView's `phx-change` on a form whose state other parts render.*
+*Precedent: Avalonia's `ToggleButton.IsChecked`, bound two way by default, writes its source as soon as it is toggled; a two-way selection posts as it changes (ITEMS-18); an `Expander` bound two way posts as it changes (`ExpanderWriters`); Phoenix LiveView's `phx-change` on a form whose state other parts render.*
 
 ### BUTTONS-20: Hyperlink buttons have their state looks
 

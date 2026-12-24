@@ -28,8 +28,10 @@ function fit(box) {
   const content = box && box.firstElementChild;
   if (!content) return;
   content.style.transform = "none";
-  const [stretch, direction, across, down, alignX, alignY] = box.getAttribute(fitAttribute).split(" "),
-    measured = content.getBoundingClientRect(),
+  const [stretch, direction, across, unstacked, alignX, alignY, below, stacked] = box.getAttribute(fitAttribute).split(" "),
+    down = below && matchMedia(`(max-width:${below - 0.02}px)`).matches ? stacked : unstacked;
+  if (down === "g" || down === "r") box.style.height = "";
+  const measured = content.getBoundingClientRect(),
     natural = Math.ceil(measured.width - 0.001),
     tall = Math.ceil(measured.height - 0.001),
     width = room(box, across, "width"),
@@ -43,8 +45,11 @@ function fit(box) {
     top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
   content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;
 }
+const breakpoints = new Set();
 function init() {
   document.querySelectorAll(`[${fitAttribute}]`).forEach(box => {
+    const below = box.getAttribute(fitAttribute).split(" ")[6];
+    below && !breakpoints.has(below) && (breakpoints.add(below), matchMedia(`(max-width:${below - 0.02}px)`).addEventListener("change", () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit)));
     fit(box);
     [box, box.firstElementChild].forEach(e => e && !watched.has(e) && (watched.add(e), observer.observe(e)));
   });

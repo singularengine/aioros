@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Html.Templating;
@@ -6,6 +7,8 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -24,24 +27,27 @@ internal static class DataGridWriters
     {
         using var realized = Realized(grid);
         var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
+        var rows = Rows(grid);
+        var headers = DataGridHeaders.Realized(grid, columns.Count);
+        var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
         var style = context.Box(grid, parent);
         BoxStyles.Font(style, grid.FontSize, grid.FontWeight, grid.Foreground);
         BoxStyles.Fill(style, grid.Background, grid.BorderBrush, grid.BorderThickness, grid.CornerRadius, default);
         style.Append("overflow:auto;");
-        var table = TableClass(context, grid);
+        var table = TableClass(context, grid, headers, sorts.Exists(sort => sort is not null));
         context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\"><table class=\"{table}\">{ColumnGroup(columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
-            WriteHeaders(context, columns);
+            DataGridHeaders.Write(context, columns, headers, sorts);
         }
 
         context.Plan.Literal("<tbody>");
-        WriteRows(context, grid, columns);
+        WriteRows(context, grid, rows, columns, sorts);
 
         context.Plan.Literal("</tbody></table></div>");
     }
 
-    private static void WriteLiteralRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, IReadOnlyList<DataGridColumn> columns)
+    private static void WriteLiteralRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts)
     {
         var bound = !context.Plan.Planning && LocalBindings.IsBound(grid, DataGrid.ItemsSourceProperty);
         var key = bound ? ItemIdentity.Getter(ItemIdentity.Path(grid, rows.FirstOrDefault()?.DataContext)) : null;
@@ -54,7 +60,7 @@ internal static class DataGridWriters
                 context.EnterListItem(outer, key, row.DataContext);
             }
 
-            WriteRow(context, row, columns);
+            WriteRow(context, row, columns, sorts, planned: false);
         }
 
         if (bound)
@@ -64,13 +70,12 @@ internal static class DataGridWriters
         }
     }
 
-    private static void WriteRows(HtmlContext context, DataGrid grid, IReadOnlyList<DataGridColumn> columns)
+    private static void WriteRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts)
     {
-        var rows = Rows(grid);
         var shown = context.Plan.Planning ? context.Plan.TemplateShown(grid, DataGrid.ItemsSourceProperty) : null;
         if (!context.Plan.Planning || (!LocalBindings.IsBound(grid, DataGrid.ItemsSourceProperty) && shown is null))
         {
-            WriteLiteralRows(context, grid, rows, columns);
+            WriteLiteralRows(context, grid, rows, columns, sorts);
             return;
         }
 
@@ -93,7 +98,7 @@ internal static class DataGridWriters
         }
 
         context.Plan.Begin(first.DataContext);
-        WriteRow(context, first, columns);
+        WriteRow(context, first, columns, sorts, planned: true);
         var source = SlotSpec.Bound(path);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new RepeatNode(PropertyPaths.Getter(path), context.Plan.End()) { Source = source }, ItemIdentity.Path(grid, first.DataContext)));
     }
@@ -132,12 +137,15 @@ internal static class DataGridWriters
         }
     }
 
-    private static void WriteRow(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns)
+    private static void WriteRow(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts, bool planned)
     {
         context.Plan.Literal($"<tr class=\"{RowClass(context, row, columns)}\">");
-        foreach (var column in columns)
+        for (var index = 0; index < columns.Count; index++)
         {
-            context.Plan.Literal("<td>");
+            var column = columns[index];
+            context.Plan.Literal("<td");
+            DataGridHeaders.WriteSortKey(context, sorts[index], row.DataContext, planned);
+            context.Plan.Literal(">");
             switch (column.GetCellContent(row))
             {
                 case TextBlock text when column is DataGridTextColumn:
@@ -191,15 +199,24 @@ internal static class DataGridWriters
         return $"|>td:nth-child({place}){{padding:{Padding(padding)};{font}}}";
     }
 
-    private static string TableClass(HtmlContext context, DataGrid grid)
+    /// <summary>
+    /// The table's look: its cells', its headers' from the first header Avalonia realized (its font, height, padding and
+    /// colors, and the room its template keeps at the right for the sort glyph and the separator), each header's separator
+    /// as its template draws it (a 1 px line of its <c>SeparatorBrush</c> at its right edge, where <c>AreSeparatorsVisible</c>,
+    /// which Avalonia turns off for the last column), and, where a column sorts, the glyph of its direction.
+    /// </summary>
+    private static string TableClass(HtmlContext context, DataGrid grid, List<DataGridColumnHeader?> headers, bool sorted)
     {
-        var header = grid.GetVisualDescendants().OfType<DataGridColumnHeader>().FirstOrDefault(part => part.IsVisible);
+        var header = headers.FirstOrDefault(part => part is not null) ?? grid.GetVisualDescendants().OfType<DataGridColumnHeader>().FirstOrDefault(part => part.IsVisible);
         var lines = grid.GridLinesVisibility.HasFlag(DataGridGridLinesVisibility.Horizontal) ? CssValues.Brush(grid.HorizontalGridLinesBrush) : null;
+        var padding = (header?.Padding ?? default) + new Thickness(0, 0, DataGridHeaders.GlyphRoom(header) + (header is { AreSeparatorsVisible: true } ? 1 : 0), 0);
         var css =
             "{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}" +
             "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;vertical-align:middle}" +
-            $"| th{{font-weight:{(int)(header?.FontWeight ?? FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header?.Padding ?? default)};" +
+            $"| th{{font-weight:{(int)(header?.FontWeight ?? FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header is null ? default : padding)};" +
             $"background:{CssValues.Brush(header?.Background) ?? "transparent"};color:{CssValues.Brush(header?.Foreground) ?? "inherit"}}}" +
+            DataGridHeaders.Separators(grid, headers) +
+            (sorted ? DataGridHeaders.Glyphs(grid, header) : string.Empty) +
             (lines is null ? string.Empty : $"| tr{{border-bottom:1px solid {lines}}}");
         var name = "dg" + CssValues.Hash(css);
         context.Sheet.AddRule(name, string.Concat(css.Split('|').Select(rule => "." + name + rule)) + "\n");
@@ -224,26 +241,5 @@ internal static class DataGridWriters
         }
 
         return html.Append("</colgroup>").ToString();
-    }
-
-    private static void WriteHeaders(HtmlContext context, IReadOnlyList<DataGridColumn> columns)
-    {
-        context.Plan.Literal("<thead><tr>");
-        foreach (var header in columns.Select(column => column.Header))
-        {
-            context.Plan.Literal("<th>");
-            if (header is Control content)
-            {
-                context.Write(content, ParentKind.Single);
-            }
-            else
-            {
-                context.Plan.Text(PlanValues.Format(header));
-            }
-
-            context.Plan.Literal("</th>");
-        }
-
-        context.Plan.Literal("</tr></thead>");
     }
 }

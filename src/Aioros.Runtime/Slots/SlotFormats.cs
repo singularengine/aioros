@@ -22,6 +22,7 @@ internal static class SlotFormats
         ["icon"] = static (_, _) => static value => IconSet.Markup(value as string),
         ["href"] = static (_, _) => static value => LinkSchemes.Safe(Convert.ToString(value, CultureInfo.InvariantCulture)),
         ["invariant"] = static (_, _) => Invariant,
+        ["sort-key"] = static (_, _) => SortKey,
         ["string-format"] = static (spec, _) => value => string.Format(CultureInfo.CurrentCulture, spec.Argument!, value),
         ["identity"] = static (_, _) => PlanValues.Format,
         ["access"] = static (_, _) => static value => AccessText(value as string),
@@ -91,6 +92,26 @@ internal static class SlotFormats
         paths.Fallback ?? throw new InvalidOperationException($"The '{spec.Kind}' slot needs a fallback that evaluates it, and none was given.");
 
     private static string CssNumber(object? value) => value is IConvertible convertible ? CssText.Num(convertible.ToDouble(CultureInfo.InvariantCulture)) : "0";
+
+    /// <summary>
+    /// A value as a data grid's column sorts by it in the browser (the framework's sort module): a number, a date, a
+    /// duration, a flag or an enum as an invariant number that orders as Avalonia's comparer orders the value (a date by its
+    /// ticks), any other value as its text, nothing for none, which sorts first as Avalonia sorts a null.
+    /// </summary>
+    public static string SortKey(object? value) => value switch
+    {
+        null => string.Empty,
+        string text => text,
+        bool flag => flag ? "1" : "0",
+        DateTime date => date.Ticks.ToString(CultureInfo.InvariantCulture),
+        DateTimeOffset date => date.UtcTicks.ToString(CultureInfo.InvariantCulture),
+        TimeSpan time => time.Ticks.ToString(CultureInfo.InvariantCulture),
+        Enum choice => Convert.ToDecimal(choice, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+        double number => number.ToString("R", CultureInfo.InvariantCulture),
+        float number => number.ToString("R", CultureInfo.InvariantCulture),
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? string.Empty,
+    };
 
     private static string Invariant(object? value) => value switch
     {

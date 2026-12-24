@@ -2,7 +2,7 @@
 
 The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aioros.Cli`. Each command is planned as a `dotnet` invocation, so the plan is tested without running it.
 
-21 criteria. Each has an identifier and exactly one test.
+22 criteria. Each has an identifier and exactly one test.
 
 ## Planner
 
@@ -194,3 +194,11 @@ The `aioros` tool (`src/Aioros.Cli`), installed with `dotnet tool install -g Aio
 - **Given** a page served in development, whose script keeps the development channel open
 - **When** a headless browser that no one drives renders it (`chromium --headless --virtual-time-budget=1000 --dump-dom`, whose user agent says `HeadlessChrome` and whose `navigator.webdriver` is false)
 - **Then** the script does not open the channel, so nothing keeps the browser's capture from finishing; a browser whose user agent is an ordinary one opens it, and one driven by a tool (Playwright, `navigator.webdriver` true) still gets it (SSR-285), and connecting after `load` is not enough, since Chromium's virtual time waits for any open request.
+
+### CLI-50: The template's launch profile leaves the address to the environment
+
+*Precedent: `dotnet run` sets a launch profile's `applicationUrl` as `ASPNETCORE_URLS` over the one the shell gives (measured with SDK 11.0.101), so a template that names its address there cannot be moved by the environment, as a deployment or a second instance does; `next dev` listens on 3000 unless `PORT` or `-p` names another, and ASP.NET Core takes `--urls`, `ASPNETCORE_URLS`, `Urls` in the settings, `ASPNETCORE_HTTP_PORTS` and Kestrel's endpoints.*
+
+- **Given** an app created from the packed template and built
+- **When** it is run with `dotnet run` (its launch profile, in development) once with `ASPNETCORE_URLS=http://127.0.0.1:0` and once with no address named anywhere
+- **Then** its launch profiles name no `applicationUrl`; the first run listens on the address the environment names, a free port of 127.0.0.1, not 3000; and the second listens on the framework's development address, `http://localhost:3000` (`DevelopmentAddress.Url`), the port `aioros dev` also takes without a launch profile.

@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-81 criteria. Each has an identifier and exactly one test.
+83 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 
@@ -179,6 +179,25 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a `DataGrid` with horizontal grid lines bound to three products, styled with a `DataGridCell` font size of 13, with a 120 px text column and a template column whose cell is a `Border` of the `chip` class, aligned left and centered by its style, holding the stock
 - **When** the plan is rendered and laid out in Chromium
 - **Then** the plan is reusable, each row's cells are 33 px high (the cell's 32 and its line), the text column's cells have a padding of 12 px on each side and a font size of 13 px, the template cell holds its content in a flex column (`<td><div class="c">`) so the chip is as wide as its text and at the cell's left, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### ITEMS-151: Data grid headers sort their rows in the browser
+
+*Precedent: Avalonia's `DataGridColumnHeader.ProcessSort`, read with ilspycmd: a click clears the view's sort descriptions unless Shift is held, Ctrl (Cmd) leaves them cleared, a column already sorted switches its direction and any other is added ascending; the column sorts by `SortMemberPath` or its binding's path when the grid's `CanUserSortColumns` and the column's `CanUserSort` allow it (a comparable member), strings by the culture's comparer and other values by their own, a null first; each header whose column's path is sorted shows `:sortascending` or `:sortdescending` and its template's `SortIcon` (12 px high, centered in a column of `DataGridSortIconMinWidth`, 32). The rows the server wrote are the model's, so the sort is the visitor's, as the view's is on the desktop, like a sortable table's (`aria-sort`, the WAI-ARIA sortable table pattern).*
+
+- **Given** a `DataGrid` bound to four products (`Pens` 12, `Ink` 3, `Paper` 500, `Clips` 12) with a text column `Name`, a template column `Stock` with `SortMemberPath="Stock"` and a text column `Fixed` bound to `Name` with `CanUserSort="False"`, planned, and the same grid with `CanUserSortColumns="False"`
+- **When** the rows are written and laid out in Chromium with the framework's sort module, and the visitor clicks `Name`, `Name` again, `Stock`, `Name` with Shift, `Fixed`, then an answer writes the rows again in the model's order, then `Name` with Ctrl
+- **Then**
+  - The plan is reusable; `Name`'s header is `<th data-aioros-sort="t">`, `Stock`'s `<th data-aioros-sort="n">` (its values are numbers) and `Fixed`'s plain, the two headers sorting by `Name` sharing `data-aioros-sort-as="0"`; each cell of a sorted column carries its row's value as `data-aioros-sort-key` (`Clips`, `12`); the grid that does not let the user sort carries no sort mark.
+  - The rows are `Clips, Ink, Paper, Pens` with `aria-sort="ascending"` on both headers of `Name`, then `Pens, Paper, Ink, Clips` descending, then `Ink, Pens, Clips, Paper` by stock as numbers (equal stocks in the model's order), then `Ink, Clips, Pens, Paper` by stock then name; the `Fixed` header does nothing; the answer's rows are sorted again the same way; and Ctrl clears the sort, back to the model's order with no `aria-sort`.
+  - The web's pixels after the first and the second click are the desktop render's of the grid whose view is sorted by `Name` ascending and descending, glyphs included: at most 3% of the sampled pixels differ.
+
+### ITEMS-152: Data grid headers draw their separators
+
+*Precedent: Avalonia's Fluent `DataGridColumnHeader` template, read with ilspycmd: a `VerticalSeparator` 1 px wide in the header's last, automatic column, filled with its `SeparatorBrush` (`DataGridGridLinesBrush`) and shown by `AreSeparatorsVisible`, which `UpdateSeparatorVisibility` turns off for the last visible column when no filler column follows; and the grid's `PART_ColumnHeadersAndRowsSeparator`, 1 px high at the bottom of the header row, in `DataGridGridLinesBrush`.*
+
+- **Given** a `DataGrid` with three columns (120 px, 100 px and a star) whose header style sets `SeparatorBrush` to red
+- **When** it is written and laid out in Chromium
+- **Then** the first two headers draw a 1 px red line at their right edge and the last none (`box-shadow:inset -1px 0 0`, which takes no room), every header the grid's 1 px line at its bottom; the web's pixels on each header's right edge and along the header row's last line are the desktop render's, and at most 3% of all the sampled pixels differ.
 
 ### ITEMS-98: Bound selected items are planned
 

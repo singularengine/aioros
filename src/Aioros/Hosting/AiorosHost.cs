@@ -139,6 +139,7 @@ public static partial class AiorosHost
             return builder;
         }
 
+        DevelopmentAddress.Add(builder, development);
         var options = Options(app, development, builder.Configuration[PageCacheSetting], builder.Configuration[DownloadSetting]);
         options.Icon = Icon(builder.Environment);
         options.UploadLimit = Bytes(builder.Configuration[UploadLimitSetting], SsrOptions.DefaultUploadLimit);

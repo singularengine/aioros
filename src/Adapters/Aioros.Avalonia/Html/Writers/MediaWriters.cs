@@ -196,7 +196,8 @@ internal static class MediaWriters
             across.ToString(),
             down.ToString(),
             viewbox.HorizontalAlignment switch { HorizontalAlignment.Left => "0", HorizontalAlignment.Right => "1", _ => "0.5" },
-            viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" });
+            viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" })
+            + Stacked(viewbox, down);
         context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
         context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
         context.Write(child, ParentKind.Single);
@@ -204,6 +205,16 @@ internal static class MediaWriters
     }
 
     private const string FittedChild = "vbf";
+
+    /// <summary>
+    /// The room a fitted viewbox's height gets below the width at which a grid it fills stacks its cells, when it is not the
+    /// room it gets above: the breakpoint and <c>f</c> (none, as Avalonia measures a stack's children), or <c>g</c> for a
+    /// viewbox with a height of its own; nothing where no stacking grid gives it its height.
+    /// </summary>
+    private static string Stacked(Viewbox viewbox, char down) =>
+        MeasureRoom.StackedBelow(viewbox) is var below && !double.IsNaN(below) && Room(viewbox.Height, unbounded: true, stretched: false) is var stacked && stacked != down
+            ? string.Create(CultureInfo.InvariantCulture, $" {CssValues.Num(below)} {stacked}")
+            : string.Empty;
 
     /// <summary>
     /// An unstretched viewbox, which scales its child by 1 whatever its size: no script, the child at its own size in a

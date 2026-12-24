@@ -99,7 +99,7 @@ public sealed partial class DataTableTests(EngineFixture fixture)
 
         Assert.DoesNotContain("Avalonia.Controls", html, StringComparison.Ordinal);
         Assert.Equal(5, headers.Count);
-        Assert.Matches("<input type=\"checkbox\" aria-label=\"Select all\" name=\"f1\" value=\"on\" checked", headers[0].Item2);
+        Assert.Matches("<input type=\"checkbox\" aria-label=\"Select all\" name=\"f1\" value=\"on\" data-change checked", headers[0].Item2);
         Assert.Equal(("", "Status"), headers[1]);
         Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"[0-9]+\\|email\"[^>]*>.*Email", headers[2].Item2);
         Assert.Equal(" class=\"r\"", headers[3].Item1);

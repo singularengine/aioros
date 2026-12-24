@@ -93,12 +93,24 @@ function morphValue(current, next, was) {
 function morphChildren(current, next) {
   const isDeck = n => n.nodeType === 1 && n.matches(".notice[data-aioros-deck]"),
     currentNodes = [...current.childNodes].filter(n => !isDeck(n) && !(transitionModule && transitionModule.l(n))),
-    nextNodes = [...next.childNodes].filter(n => !isDeck(n));
-  for (let i = 0; i < nextNodes.length; i++) i < currentNodes.length ? morph(currentNodes[i], nextNodes[i]) : initMorphed(current.appendChild(nextNodes[i].cloneNode(true)));
-  for (let i = nextNodes.length; i < currentNodes.length; i++) currentNodes[i].remove();
+    nextNodes = [...next.childNodes].filter(n => !isDeck(n)),
+    cl = currentNodes.length,
+    nl = nextNodes.length,
+    m = Math.min(cl, nl),
+    same = (a, b) => a.nodeType === b.nodeType && (a.nodeType === 1 ? a.outerHTML === b.outerHTML : a.nodeType === 3 && a.data === b.data);
+  let p = 0,
+    s = 0;
+  if (cl !== nl) {
+    while (p < m && same(currentNodes[p], nextNodes[p])) p++;
+    while (s < m - p && same(currentNodes[cl - 1 - s], nextNodes[nl - 1 - s])) s++;
+  }
+  const anchor = s ? currentNodes[cl - s] : null;
+  for (let i = 0; i < nl - s; i++) i < cl - s ? morph(currentNodes[i], nextNodes[i]) : initMorphed(current.insertBefore(nextNodes[i].cloneNode(true), anchor));
+  for (let i = nl - s; i < cl - s; i++) currentNodes[i].remove();
+  for (let i = 0; i < s; i++) morph(currentNodes[cl - s + i], nextNodes[nl - s + i]);
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
-let tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
+let sortModule, tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule;
 const styleSelector = "style[data-aioros-style]",
   styleKey = e => e.dataset.aiorosStyle.split(":")[0],
   adoptStyles = n => {
@@ -144,6 +156,7 @@ const styleSelector = "style[data-aioros-style]",
     transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
     fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit]", "/_aioros/fit.js", x => fitModule = x);
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
+    sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
 const currentForm = () => document.querySelector("form");

@@ -10,6 +10,11 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- Data grid headers sort their rows in the browser, as Avalonia's header click sorts the grid's view: a column the user may sort (`CanUserSortColumns`, `CanUserSort`, its `SortMemberPath` or binding path) sorts ascending, then descending, Shift adds a column and Ctrl clears, text by the page's collator and numbers, dates and times as values; the headers carry `aria-sort` and the theme's sort glyph, and the order is kept across answers (ITEMS-151).
+- Data grid headers draw their vertical separators (`SeparatorBrush`, hidden on the last column) and the line under the headers (ITEMS-152).
+- A `Rotate3DTransition` plays in the browser, both pages turned as faces of a cube with Avalonia's angles, easings and depth; it played as a slide (NAVIGATION-119).
+- The build warns about a style animation whose key frames move a brush between gradients over a brush a style sets (`AIOROS068`): Avalonia's brush animator throws `InvalidCastException` when the control's value is a solid brush, so the desktop window never opens; set the gradient on the element itself (GENERATOR-445).
+
 - The build warns about a style animation whose key frames set a transform's member (`RotateTransform.Angle`, `ScaleTransform.ScaleX`) on controls of a type another style sets `RenderTransform` on (`AIOROS065`): Avalonia attaches a style's animations to every control its selector matches the type of, whatever its classes, and its transform animator gives each a `TransformGroup` of its own, so the other style's transform and its transitions never show. The message says to animate a dedicated element, such as a `Decorator` wrapping the content. The Showcase's equalizer, which took the hover lift from the music page's tiles and play button, now animates decorators (GENERATOR-439).
 - The list of value types Avalonia animates, which `AIOROS064` reads, is now checked against the animators the referenced Avalonia registers, so an Avalonia upgrade that changes them fails the build until the list follows (GENERATOR-438).
 - The build warns about a style animation's key frame that sets a property Avalonia cannot animate, such as `RenderTransform` set to a transform text (`rotate(360deg)`) or an enum property: Avalonia throws "No animator registered for the property" when the style applies and the desktop window never opens. `AIOROS064`, at the setter, names the property and its type and, for a transform, says to animate the members of a `TransformGroup` instead (`RotateTransform.Angle`, `ScaleTransform.ScaleX`, `TranslateTransform.X`) (GENERATOR-437).
@@ -31,6 +36,13 @@ Every notable change to Aioros, its packages and its templates. The format follo
   - A container style binding `ZIndex` with `Opacity` or `IsHitTestVisible`, written in each container's inline style (ITEMS-150).
   - A `TransformGroup` with bound members, written as CSS functions; only a member with no CSS form, such as a rotation's center, still fails (ENGINE-553).
 - Plan diagnostics: every miss of a page is reported in one build, one `AIOROS010` each and one warm-up log each (ENGINE-554); a self-check failure names the element and what of it differs instead of only a byte offset (ENGINE-555); and `AIOROS033`, a list with fields in its items and no identity, is warned at build from the XAML (GENERATOR-443).
+- Interactions and tooling the lab apps found:
+  - An answer that inserts an item at the top of a list morphed every row into its neighbor, so the entrance played on the last row: answers that add or remove children keep the ones they share (SSR-538).
+  - A two-way `ToggleSwitch`, `CheckBox`, `RadioButton`, `ToggleButton`, `ToggleSplitButton` or `CommandBarToggleButton` waited for the next post: it now posts as it changes (BUTTONS-129).
+  - A `Viewbox` in a star row of a grid stacked by `a:Web.StackBelow` collapsed to about 12 px on a phone: below the breakpoint it is scaled by its width, and stacked cells start at the top (MEDIA-52).
+  - The template's launch profile named `http://localhost:3000`, which `dotnet run` sets over `ASPNETCORE_URLS`: it names no address now, and a website in development listens on 3000 only when nothing names one. An existing app can remove `applicationUrl` from its `Properties/launchSettings.json` to let the environment choose (CLI-50).
+  - The parity table said an inner vertical `ScrollViewer` is not written; it is.
+
 - Drawing and motion limits the lab apps found:
   - A bound `RotateTransform.Angle` eased by a `DoubleTransition` was written `transform:none` in plan and engine mode, as the transition hid the binding while it ran on the global clock: a bound rotation, translation, scale, skew or 3D rotation is now written inline from the model, the transitions held while the page is written (MOTION-40), and transitions listed on a transform's members are a transition of the element's `transform` (MOTION-41). Skies' sun and moon arms turn again.
   - A `ProgressBar` with a gradient `Foreground` had a transparent fill: the gradient now fills the value, the indeterminate bar included (RANGES-40).

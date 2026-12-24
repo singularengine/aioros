@@ -14,7 +14,8 @@ function before(current, next) {
   const layer = document.createElement("div");
   layer.setAttribute(leavingAttribute, "");
   layer.inert = true;
-  layer.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  layer.className = current.className;
+  layer.style.cssText = "position:absolute;inset:0;width:auto;height:auto;margin:0;pointer-events:none";
   current.childNodes.forEach(n => leaving(n) || layer.appendChild(n.cloneNode(true)));
   layer.querySelectorAll("[name],[id],[form]").forEach(x => ["name", "id", "form"].forEach(a => x.removeAttribute(a)));
   return layer;
@@ -24,9 +25,17 @@ function after(current, layer) {
     runs = [];
   current.appendChild(layer);
   for (const part of current.getAttribute(transitionAttribute).split(";")) {
-    const [kind, duration, out, into, forward] = part.trim().split(" "),
+    const [kind, duration, out, into, forward, depth] = part.trim().split(" "),
       d = +duration;
-    if (kind === "fade") {
+    if (kind === "turn-x" || kind === "turn-y") {
+      const across = kind === "turn-x",
+        box = current.getBoundingClientRect(),
+        length = across ? box.width : box.height,
+        side = forward === "0" ? -90 : 90,
+        turn = angle => `perspective(${depth === "_" ? length : +depth}px) translateZ(${-length / 2}px) rotate${across ? "Y" : "X"}(${angle}deg) translateZ(${length / 2}px)`;
+      runs.push(layer.animate([{ transform: turn(0) }, { transform: turn(-side) }], { duration: d, easing: out, fill: "forwards" }));
+      entering.forEach(n => n.animate([{ transform: turn(side) }, { transform: turn(0) }], { duration: d, easing: into }));
+    } else if (kind === "fade") {
       runs.push(layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: d, easing: out, fill: "forwards" }));
       entering.forEach(n => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, easing: into }));
     } else {

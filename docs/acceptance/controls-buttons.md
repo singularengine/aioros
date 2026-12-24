@@ -532,3 +532,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Then** the first button's element carries `data-aioros-default` and the second's does not.
 
 *Precedent: FOCUS-21; Avalonia's `Button.IsDefault`.*
+
+### BUTTONS-141: A button bound to an item posts the item's digest, not its text
+
+- **Given** an items control of records (an id, a text and the names of who reacted) whose template holds a `Button` with `CommandParameter="{Binding}"` and a command of the page's that takes the record, beside a button whose parameter is the text `7`
+- **When** the page is written by the engine and by its plan (read back from a plans file), and the second item's button is posted to the engine and to the plan
+- **Then** each item's button value is its token, `|`, `#` and sixteen hex digits, the same in both, with neither the record's text nor its names in the page; the text parameter is still `7`; both posts run the command with the second record.
+
+*Precedent: React's keys and LiveView's `phx-value-id`, which carry an item's identity rather than the item; found in the lab's Pulse, whose reply and reaction buttons wrote each message's whole `ToString()` (its text and everyone who reacted) into every button.*

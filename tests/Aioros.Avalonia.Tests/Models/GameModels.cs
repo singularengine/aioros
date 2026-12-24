@@ -90,3 +90,20 @@ public sealed class Toaster : global::Avalonia.Controls.Control
 {
     public int Shown { get; set; }
 }
+
+public sealed record Note(int Id, string Text, string Who);
+
+public sealed partial class Conversation : ObservableObject
+{
+    public System.Collections.ObjectModel.ObservableCollection<Note> Notes { get; } = [new(1, "Fog is just a cloud", "Juno"), new(2, "Rain later", "Tavi Ren")];
+
+    public Note? Replied { get; private set; }
+
+    public string? Pinged { get; private set; }
+
+    [RelayCommand]
+    private void Reply(Note note) => Replied = note;
+
+    [RelayCommand]
+    private void Ping(string value) => Pinged = value;
+}

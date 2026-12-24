@@ -1042,5 +1042,41 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" data-aioros-default[^>]*>Join</button>", html);
         Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" class=\"[^\"]+\">Leave</button>", html);
     }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-141")]
+    public async Task AButtonBoundToAnItemPostsTheItemsDigestNotItsTextAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Notes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Note">
+                    <Button Content="Reply" Command="{Binding $parent[ItemsControl].((m:Conversation)DataContext).ReplyCommand}" CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Ping" Command="{Binding PingCommand}" CommandParameter="7" />
+            </StackPanel>
+            """;
+        var model = new Conversation();
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, model);
+        var html = EngineFixture.Body(page, model);
+        var values = Regex.Matches(html, "name=\"_btn\" value=\"[^|\"]*\\|([^\"]*)\"").Select(static match => match.Groups[1].Value).ToList();
+        var engine = new Conversation();
+        var planned = new Conversation();
+
+        await fixture.PostInOrderAsync(Body, engine, ("_btn", "1|" + values[1]));
+        await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, ("_btn", "1|" + values[1])), new Plans.AdapterSlotResolver());
+
+        Assert.Equal(3, values.Count);
+        Assert.All(values.Take(2), static value => Assert.Matches("^#[0-9a-f]{16}$", value));
+        Assert.NotEqual(values[0], values[1]);
+        Assert.Equal("7", values[2]);
+        Assert.DoesNotContain("Fog is just", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tavi", html, StringComparison.Ordinal);
+        Assert.Equal(2, engine.Replied?.Id);
+        Assert.Equal(2, planned.Replied?.Id);
+    }
 }
 

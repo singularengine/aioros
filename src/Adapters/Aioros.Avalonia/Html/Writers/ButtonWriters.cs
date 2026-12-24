@@ -107,7 +107,7 @@ internal static class ButtonWriters
         context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
         context.Button(button);
         context.Plan.Literal("|");
-        context.Plan.Value(button, Button.CommandParameterProperty);
+        context.Plan.Value(button, Button.CommandParameterProperty, ValueFormat.Parameter);
         context.Plan.Literal("\"" + HotKeys.Attributes(button) + (button.IsDefault ? " data-aioros-default" : string.Empty));
         Unfocusable(context, button);
         context.Root(button, context.Sheet.States(look), style);

@@ -15,7 +15,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.NumericUpDown` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-12, TEXT-13 |
 | `Avalonia.Controls.Primitives.AccessText` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-06 |
 | `Avalonia.Controls.SelectableTextBlock` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-05 |
-| `Avalonia.Controls.TextBlock` | Text | Text element (`div`, `h1`, `h2` by class); inlines as spans, a run or a span with `a:Web.Href` as an `<a href>` in its text; `MaxLines` as a line clamp | done | TEXT-01, TEXT-39, TEXT-40, TEXT-42 |
+| `Avalonia.Controls.TextBlock` | Text | Text element (`div`, `h1`, `h2` by class); inlines as spans, a run or a span with `a:Web.Href` as an `<a href>` in its text; `MaxLines` as a line clamp; its background over its box | done | TEXT-01, TEXT-39, TEXT-40, TEXT-42, TEXT-100 |
 | `Avalonia.Controls.TextBox` | Text | `<input>` or `<textarea>` with its theme's border part (fill, border, shadow, states, transitions); `aria-invalid` with its messages; two-way bound on post | done | TEXT-02, TEXT-03, TEXT-34, TEXT-35, TEXT-36, TEXT-37, TEXT-38 |
 | `Avalonia.Controls.Button` | Buttons | `<button type=submit>` running the command on post (a bound command, a method, or an MVVM framework's command action); unbound content takes its typed template | done | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-78, BUTTONS-79, BUTTONS-80, BUTTONS-81, BUTTONS-83, BUTTONS-84, BUTTONS-85, ENGINE-63, ENGINE-64, BUTTONS-91, BUTTONS-95, BUTTONS-96, BUTTONS-99, BUTTONS-100, NAVIGATION-94, ENGINE-230, BUTTONS-111 |
 | `Aioros.Avalonia.Controls.FilePicker` | Buttons | `<label>` with the button look around a hidden `<input type=file>` (`multiple` for `Files`, `accept` from `FileTypes`); posts as multipart and binds Avalonia's `IStorageFile`; on the desktop it opens `StorageProvider.OpenFilePickerAsync` (an Aioros control: Avalonia has no file-picking control) | done | BUTTONS-63, BUTTONS-64, BUTTONS-65, BUTTONS-66, BUTTONS-67 |
@@ -115,7 +115,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.GridSplitter` | Layout | The WAI-ARIA window splitter: a focusable `role="separator"` with its value and limits, holding its template's parts, resized by the split module with the pointer and the keys and kept across answers | done | LAYOUT-11, LAYOUT-59, LAYOUT-62, LAYOUT-61 |
 | `Avalonia.Controls.GroupBox` | Layout | `<fieldset>` with a `<legend>` | done | LAYOUT-15 |
 | `Avalonia.Controls.LayoutTransformControl` | Layout | A box of the transformed size with the child transformed inside | done | LAYOUT-13 |
-| `Avalonia.Controls.Panel` | Layout | One-cell CSS grid overlaying its children, painted in their order over a transformed one | done | LAYOUT-07, LAYOUT-104 |
+| `Avalonia.Controls.Panel` | Layout | One-cell CSS grid overlaying its children, painted in their order over a transformed one, a focused one's ring above them | done | LAYOUT-07, LAYOUT-104, LAYOUT-105 |
 | `Avalonia.Controls.Primitives.HeaderedContentControl` | Layout | Its Fluent template (header row above content) | done | LAYOUT-16 |
 | `Avalonia.Controls.Primitives.TemplatedControl` | Layout | Any control: its template is rendered, its clipping parts with their radius | done | LAYOUT-20, LAYOUT-57 |
 | `Avalonia.Controls.Primitives.UniformGrid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-03 |

@@ -300,12 +300,14 @@ internal static class BoxStyles
     /// The rules a lifted child's layer reads, added once to a page that has one: a registered property that is not
     /// inherited, so a focused element's siblings keep 0, set to 1 on the focused element and every element holding it.
     /// </summary>
-    public static void FocusLayer(StringBuilder style, StyleSheet sheet)
+    public static StringBuilder FocusLayer(StringBuilder style, StyleSheet sheet)
     {
         if (style.ToString().Contains(LiftedLayer, StringComparison.Ordinal))
         {
             sheet.AddRule("aioros-focus", "@property --aioros-focus{syntax:\"<integer>\";inherits:false;initial-value:0}\n:focus-visible,:has(:focus-visible){--aioros-focus:1}\n");
         }
+
+        return style;
     }
 
     private static bool Clips(Control control) =>

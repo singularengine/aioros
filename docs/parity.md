@@ -123,7 +123,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Notifications.WindowNotificationManager` | unmeasured | The cards a post showed, in a manual popover at the manager's corner; cards render through NotificationCard | ENGINE-147, SSR-155 |
 | `Avalonia.Controls.NumericUpDown` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-12, TEXT-13 |
 | `Avalonia.Controls.PageNavigationHost` | unmeasured | Its page in its place | NAVIGATION-20 |
-| `Avalonia.Controls.Panel` | unmeasured | One-cell CSS grid overlaying its children; a child after one a transform may move is lifted to `z-index:0`, so the browser paints them in their order as Avalonia does | LAYOUT-07, LAYOUT-104 |
+| `Avalonia.Controls.Panel` | unmeasured | One-cell CSS grid overlaying its children; the children of a panel holding one with a render transform are lifted to its layer (`z-index:var(--aioros-focus)`, 0 at rest), so the browser paints them in their order as Avalonia does, and the one that is or holds the focused element takes 1, so its focus ring stays visible | LAYOUT-07, LAYOUT-104, LAYOUT-105 |
 | `Avalonia.Controls.PathIcon` | unmeasured | Inline `<svg>` filled with `currentColor` | MEDIA-03 |
 | `Avalonia.Controls.PipsPager` | unmeasured | Hidden radios as pips, previous and next as submit buttons | ITEMS-10 |
 | `Avalonia.Controls.Presenters.ContentPresenter` | n/a | Template plumbing: its content is written in its place |  |
@@ -391,7 +391,7 @@ Settable styled and attached properties of the layout types.
 | `Visual.OpacityMask` | not supported | Opacity masks are not written (would be `mask-image`) |  |
 | `Visual.RenderTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, ENGINE-37, ENGINE-158 |
 | `Visual.RenderTransformOrigin` | equal | `transform-origin` | LAYOUT-12 |
-| `Visual.ZIndex` | equal | `z-index`; a child after a sibling a transform may move takes `z-index:0`, since CSS paints a transformed element over later siblings that are not positioned | LAYOUT-22, LAYOUT-104 |
+| `Visual.ZIndex` | equal | `z-index`; the children of a panel holding one with a render transform take `z-index:var(--aioros-focus)` (0, or 1 for the one holding focus), since CSS paints a transformed element over later siblings that are not positioned | LAYOUT-22, LAYOUT-104, LAYOUT-105 |
 | `WrapPanel.ItemHeight` | not supported | Uniform item sizes are not written |  |
 | `WrapPanel.ItemSpacing` | unmeasured |  | LAYOUT-03 |
 | `WrapPanel.ItemWidth` | not supported | Uniform item sizes are not written |  |
@@ -412,7 +412,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `Avalonia.Controls.Documents.Run` | unmeasured |  | TEXT-04 |
 | `Avalonia.Controls.Documents.Span` | unmeasured | `<span>` | TEXT-04 |
 | `Avalonia.Controls.Documents.Underline` | unmeasured | `<u>` | TEXT-04 |
-| `TextBlock.Background` | not supported | Not written on a text block |  |
+| `TextBlock.Background` | equal | `background` over the text's box, its padding included, as `TextBlock.Render` fills its bounds; a bound one in its inline style | TEXT-100 |
 | `TextBlock.BaselineOffset` | not supported | Not written |  |
 | `TextBlock.FontFamily` | not supported | The page font is Inter, as Avalonia's default; other families are not written |  |
 | `TextBlock.FontFeatures` | not supported | Not written (would be `font-feature-settings`) |  |

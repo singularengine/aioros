@@ -522,3 +522,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Then** the plan is reusable, each button Avalonia cannot focus in the model is written `tabindex="-1"` (still clicked, as Avalonia still clicks it), the others are not, and the second model's page matches its desktop render within 3% of its pixels; a theme's or a type's default focusability is left to the part's own writer (a list's options rove their own tab index).
 
 *Precedent: HTML's `tabindex="-1"`, which removes an element from sequential focus navigation and keeps it clickable, as Avalonia's `Focusable="False"` takes a control out of the tab order.*
+
+## Default buttons
+
+### BUTTONS-140: A default button is marked for the keyboard script
+
+- **Given** a `Button` with `IsDefault="True"` and one without
+- **When** the page is rendered
+- **Then** the first button's element carries `data-aioros-default` and the second's does not.
+
+*Precedent: FOCUS-21; Avalonia's `Button.IsDefault`.*

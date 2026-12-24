@@ -108,7 +108,7 @@ internal static class ButtonWriters
         context.Button(button);
         context.Plan.Literal("|");
         context.Plan.Value(button, Button.CommandParameterProperty);
-        context.Plan.Literal("\"" + HotKeys.Attributes(button));
+        context.Plan.Literal("\"" + HotKeys.Attributes(button) + (button.IsDefault ? " data-aioros-default" : string.Empty));
         Unfocusable(context, button);
         context.Root(button, context.Sheet.States(look), style);
         context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");

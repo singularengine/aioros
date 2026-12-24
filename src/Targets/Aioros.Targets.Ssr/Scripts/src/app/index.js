@@ -660,9 +660,22 @@ async function applyAnswer(r) {
   const moved = r.redirected && r.url !== location.href;
   await showAnswer(r, moved, !moved || new URL(r.url).pathname === location.pathname);
 }
+let enterField = null;
+window.addEventListener("keydown", () => enterField = null, true);
+window.addEventListener("keydown", e => {
+  const t = e.target;
+  enterField = e.key === "Enter" && !e.defaultPrevented && !e.isComposing && t.matches && t.matches("input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file])") ? t : null;
+});
+window.addEventListener("keyup", () => enterField = null);
 document.addEventListener("submit", async e => {
   const form = e.target,
-    s = e.submitter;
+    entered = enterField && form === currentForm(),
+    s = entered ? form.querySelector("[data-aioros-default]:not(:disabled)") : e.submitter;
+  enterField = null;
+  if (entered && !s) {
+    e.preventDefault();
+    return;
+  }
   if (form !== currentForm() || e.defaultPrevented || s && s.getAttribute("formmethod") === "get") return;
   if (posting) {
     e.preventDefault();

@@ -138,6 +138,7 @@ internal static class TextWriters
         style.Append(text.TextWrapping == TextWrapping.NoWrap ? "white-space:pre;" : "white-space:pre-wrap;overflow-wrap:anywhere;");
         style.Append(TextWrap(text));
         style.Append(text.Padding == default || LocalBindings.IsBound(text, TextBlock.PaddingProperty) ? string.Empty : $"padding:{BoxStyles.Edges(text.Padding)};");
+        style.Append(CssValues.Paint(text.Background, text.Bounds.Size) is { } background ? $"background:{background};" : string.Empty);
         style.Append(Clamp(text));
         style.Append(text.TextAlignment switch
         {

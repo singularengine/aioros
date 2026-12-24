@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-73 criteria. Each has an identifier and exactly one test.
+80 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -220,9 +220,9 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 ### LAYOUT-52: Gradient border brushes and strokes are CSS gradients
 
-- **Given** a `Border` with a background, a corner radius and a `LinearGradientBrush` border brush, one with a gradient border brush and no background, and a `Rectangle` without a size with a fill and a gradient stroke
+- **Given** a `Border` with a background, a corner radius and a `LinearGradientBrush` border brush, one with a gradient border brush and no background, one with a corner radius, a gradient border brush, no background and a text, a `Rectangle` without a size with a fill and a gradient stroke, and an `Ellipse` and a rounded `Rectangle` without a size, stroked with a gradient and without a fill (Motion Lab's orbit ring)
 - **When** they are rendered
-- **Then** each border is transparent and shows the gradient: under a fill, as a background layer on the border box below the fill clipped to the padding box (`linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(...) border-box`, keeping the corner radii), and without one as `border-image` with a slice of 1.
+- **Then** each border is transparent and shows the gradient: under a fill, as a background layer on the border box below the fill clipped to the padding box (`linear-gradient(#ffffff,#ffffff) padding-box,linear-gradient(...) border-box`, keeping the corner radii), and without one as `border-image` with a slice of 1 while its corners are square; a rounded one without a fill keeps its corner radii, inside and out, which CSS drops from a border image: the ellipse and the rectangle are their gradient on the border box masked to the border band (`mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)`), and the border, whose children a mask would hide, is `position:relative` under a `::before` layer as large as its border box with its corner radii, the gradient masked to the band; Chromium draws the ellipse round and leaves each rounded corner empty outside its curve, as Avalonia does.
 
 ### LAYOUT-53: Self drawn gradients are SVG gradients
 
@@ -387,6 +387,22 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
   - Each hint reads "narrower than" as its documentation says: `HideAbove` hides at `min-width:768px`, and `HideBelow`, `StackBelow` and `CollapseBelow` act at `max-width:767.98px`, the split view's pane docked at `min-width:768px`; so exactly one side of each applies at every width, and a `DrawerPage`'s menu button (hidden above its breakpoint) shows exactly when its pane is an overlay.
 
 *Precedent: Tailwind's breakpoints (`md:` is `min-width:768px`, `max-md:` is `max-width:767.98px`); Bootstrap's `media-breakpoint-down` subtracting 0.02 px.*
+
+### LAYOUT-104: Later siblings paint over a transformed sibling
+
+- **Given** a `Panel` holding a red `Border` whose style sets `RenderTransform="translateX(0px)"` and eases it with a `TransformOperationsTransition` (Motion Lab's tab pill), then a smaller blue `Border` over it, and a `StackPanel` whose first child, a red border, is moved down over its second, a blue one, by `RenderTransform="translateY(10px)"`
+- **When** Chromium paints the page
+- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: the children of a panel holding one with a render transform (its own, or one its styles set or animate) are lifted to the layer CSS paints a transformed element in (`z-index:var(--aioros-focus)`, 0 at rest), where the browser paints them in document order; the children of a panel without one, a panel whose children only ease a transform their states set (a Fluent button's press), are not lifted.
+
+*Precedent: CSS 2.1 Appendix E (a transformed element paints with the positioned descendants, after the in-flow blocks), CSS Grid and Flexbox (`z-index` applies to an item without `position`), Avalonia's `Visual.ZIndex` (children painted in order within one `ZIndex`).*
+
+### LAYOUT-105: A focused control's ring is not covered by a later sibling
+
+- **Given** a row holding a `Button` with `RenderTransform="scale(1)"` (Motion Lab's primary button) and, right after it, a lime `Border` as tall as the row
+- **When** the button is focused from the keyboard in Chromium
+- **Then** its focus ring is painted over the border beside it, as Avalonia draws focus in its adorner layer above the panel's children: a lifted child that is or holds the focused element (`:focus-visible`, `:has(:focus-visible)`) takes the registered `--aioros-focus` property's 1 instead of 0 (`@property` without inheritance, so its siblings keep 0), and the page writes that rule once.
+
+*Precedent: WCAG 2.2 2.4.11 Focus Not Obscured, Avalonia's `AdornerLayer` (the focus adorner over the visual tree), CSS Properties and Values API (`@property` with `inherits: false`).*
 
 ## Split script
 

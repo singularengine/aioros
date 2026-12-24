@@ -10,7 +10,7 @@ using Avalonia.Styling;
 
 namespace Aioros.Avalonia.Html.Looks;
 
-internal static class MotionStyles
+internal static partial class MotionStyles
 {
     private static readonly FrozenDictionary<string, string> CssProperties = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -207,7 +207,25 @@ internal static class MotionStyles
         _ => "none",
     };
 
-    private static IEnumerable<Style> StylesFor(Control control)
+    private static IEnumerable<Style> StylesFor(Control control) =>
+        Flatten(Sources(control)).OfType<Style>().Where(style => style.Animations.Count > 0 && Matches(style, control));
+
+    /// <summary>
+    /// Whether the app's styles, not the control's theme, set or animate its render transform in any of its states (a
+    /// tab pill moved by its classes, a card lifted while it is pointed at), so the web may paint it transformed.
+    /// </summary>
+    public static bool Transforms(Control control) =>
+        Nested(Flatten(Sources(control)).OfType<Style>()).Any(style => Moves(style) && style.Selector?.ToString() is { } selector && SelectorText.Matches(States().Replace(selector, string.Empty), control));
+
+    private static bool Moves(Style style) =>
+        style.Setters.OfType<Setter>().Any(setter => setter.Property == Visual.RenderTransformProperty)
+        || style.Animations.OfType<Animation>().SelectMany(animation => animation.Children).SelectMany(frame => frame.Setters.OfType<Setter>())
+            .Any(setter => setter.Property is { } property && (property == Visual.RenderTransformProperty || typeof(Transform).IsAssignableFrom(property.OwnerType)));
+
+    private static IEnumerable<Style> Nested(IEnumerable<Style> styles) =>
+        styles.SelectMany(style => Nested(style.Children.OfType<Style>()).Prepend(style));
+
+    private static List<IStyle> Sources(Control control)
     {
         var sources = new List<IStyle>();
         for (StyledElement? element = control; element is not null; element = element.Parent as StyledElement)
@@ -220,8 +238,11 @@ internal static class MotionStyles
             sources.AddRange(application.Styles);
         }
 
-        return Flatten(sources).OfType<Style>().Where(style => style.Animations.Count > 0 && Matches(style, control));
+        return sources;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@":(?!not\(|nth-|is\()[a-z-]+(?!\()")]
+    private static partial System.Text.RegularExpressions.Regex States();
 
     private static IEnumerable<IStyle> Flatten(IEnumerable<IStyle> styles) =>
         styles.SelectMany(style => style is Styles nested ? Flatten(nested) : [style]);

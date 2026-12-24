@@ -44,6 +44,7 @@ internal static class ButtonWriters
 
     public static void WriteButton(HtmlContext context, Button button, ParentKind parent)
     {
+        StateStyles.RegisterContent(context, button);
         if (Command(context, button) is { } command)
         {
             WriteScripted(context, button, parent, command, () => context.Plan.Literal(HotKeys.Attributes(button)));

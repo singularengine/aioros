@@ -90,7 +90,27 @@ internal static class BoxStyles
         ? null
         : $"{(fill.Contains("gradient(", StringComparison.Ordinal) ? fill : $"linear-gradient({fill},{fill})")} padding-box,{border} border-box";
 
-    public static void Fill(StringBuilder style, IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Thickness padding, bool resetBorder = true, Size size = default)
+    /// <summary>
+    /// The mask that keeps a box's border band and drops its padding box, so a gradient on its border box is a ring with
+    /// the box's corner radii, inside and out, where a border image keeps square corners.
+    /// </summary>
+    public const string RingMask = "mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0);";
+
+    /// <summary>
+    /// The gradient of a rounded border around no fill, which a border image cannot draw (CSS ignores the corner radii of
+    /// a border image) and its element draws as a ring (<see cref="Ring"/>); null for any other border.
+    /// </summary>
+    public static string? RingGradient(IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Size size = default) =>
+        radius != default && thickness != default && CssValues.Paint(background, size) is null && CssValues.Brush(border) is null ? CssGradients.Of(border, size) : null;
+
+    /// <summary>
+    /// The rule of a ring drawn over its element's border band, by a <c>::before</c> layer as large as the border box
+    /// with the element's corner radii, masked to the band, so the element's children are not masked.
+    /// </summary>
+    public static string Ring(string name, string gradient, Thickness thickness) =>
+        $".{name}::before{{content:\"\";position:absolute;inset:{Edges(new Thickness(-thickness.Left, -thickness.Top, -thickness.Right, -thickness.Bottom))};padding:{Edges(thickness)};border-radius:inherit;background:{gradient} border-box;{RingMask.Replace("padding-box", "content-box", StringComparison.Ordinal)}pointer-events:none}}\n";
+
+    public static void Fill(StringBuilder style, IBrush? background, IBrush? border, Thickness thickness, CornerRadius radius, Thickness padding, bool resetBorder = true, Size size = default, bool ringed = false)
     {
         var fill = CssValues.Paint(background, size);
         var gradient = thickness != default && CssValues.Brush(border) is null ? CssGradients.Of(border, size) : null;
@@ -106,7 +126,7 @@ internal static class BoxStyles
         if (thickness != default)
         {
             style.Append(CultureInfo.InvariantCulture, $"border-color:{CssValues.Brush(border) ?? "transparent"};border-width:{Edges(thickness)};border-style:solid;");
-            style.Append(gradient is not null && fill is null ? $"border-image:{gradient} 1;" : string.Empty);
+            style.Append(gradient is not null && fill is null && !(ringed && radius != default) ? $"border-image:{gradient} 1;" : string.Empty);
         }
         else if (resetBorder)
         {
@@ -259,7 +279,44 @@ internal static class BoxStyles
         }
 
         style.Append(Clips(control) ? "overflow:hidden;" : string.Empty);
-        style.Append(control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};" : string.Empty);
+        style.Append(control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};" : Lifted(control) ? LiftedLayer : string.Empty);
+    }
+
+    /// <summary>
+    /// The z-index of a panel's children when one of them has a render transform (one not the identity, set on it, or
+    /// one the app's styles set or animate): CSS paints a transformed element over the siblings after it that are not positioned, where Avalonia paints
+    /// children in their order, so each child is lifted to the transformed one's layer (0, which a grid's or a flex box's
+    /// item takes without <c>position</c>), where the browser paints them in their order too (LAYOUT-104); the child that is
+    /// or holds the focused element takes 1 there, so no later sibling covers its focus ring (<see cref="FocusLayer"/>,
+    /// LAYOUT-105).
+    /// </summary>
+    private static bool Lifted(Control control) =>
+        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && Moves(child));
+
+    /// <summary>
+    /// Whether the web may paint the control transformed: a render transform that is not the identity, set on it, or set
+    /// or animated by the app's styles; a theme's identity transform that only its press scales (Fluent's button) is not,
+    /// as a press shrinks it inside its box.
+    /// </summary>
+    private static bool Moves(Control control) =>
+        control.RenderTransform is { } transform
+        && (Entrances.Matrix(transform) is { IsIdentity: false } || control.GetDiagnostic(Visual.RenderTransformProperty).Priority == BindingPriority.LocalValue || MotionStyles.Transforms(control));
+
+    /// <summary>The declaration of a lifted child (<see cref="Lifted"/>), its layer 0 at rest and 1 while it is or holds the focused element.</summary>
+    public const string LiftedLayer = "z-index:var(--aioros-focus);";
+
+    /// <summary>
+    /// The rules a lifted child's layer reads, added once to a page that has one: a registered property that is not
+    /// inherited, so a focused element's siblings keep 0, set to 1 on the focused element and every element holding it.
+    /// </summary>
+    public static StringBuilder FocusLayer(StringBuilder style, StyleSheet sheet)
+    {
+        if (style.ToString().Contains(LiftedLayer, StringComparison.Ordinal))
+        {
+            sheet.AddRule("aioros-focus", "@property --aioros-focus{syntax:\"<integer>\";inherits:false;initial-value:0}\n:focus-visible,:has(:focus-visible){--aioros-focus:1}\n");
+        }
+
+        return style;
     }
 
     private static bool Clips(Control control) =>

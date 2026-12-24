@@ -83,23 +83,30 @@ internal static class ShapeWriters
 
     /// <summary>
     /// A box shape's fill as its background and its stroke as its border; a gradient stroke is the transparent border
-    /// showing a gradient layer under the fill (or a border image without a fill). Whether it has a stroke.
+    /// showing a gradient layer under the fill, or without a fill a border image, or a gradient masked to the border band
+    /// for a rounded shape, whose corners a border image would square. Whether it has a stroke.
     /// </summary>
     private static bool BoxPaint(StringBuilder style, Shape shape)
     {
         var size = BoxStyles.Sized(shape);
         var fill = CssValues.Paint(shape.Fill, size);
         var gradient = shape.StrokeThickness > 0 && CssValues.Brush(shape.Stroke) is null ? CssGradients.Of(shape.Stroke, size) : null;
-        style.Append((BoxStyles.Layered(fill, gradient) ?? fill) is { } background ? $"background:{background};" : string.Empty);
+        var ring = gradient is not null && fill is null && Rounded(shape);
+        style.Append((BoxStyles.Layered(fill, gradient) ?? fill ?? (ring ? $"{gradient} border-box" : null)) is { } background ? $"background:{background};" : string.Empty);
         if ((shape.StrokeThickness > 0 ? CssValues.Brush(shape.Stroke) ?? (gradient is null ? null : "transparent") : null) is not { } stroke)
         {
             return false;
         }
 
         style.Append(CultureInfo.InvariantCulture, $"border:{CssValues.Px(shape.StrokeThickness)} {LineStyle(shape)} {stroke};");
-        style.Append(gradient is not null && fill is null ? $"border-image:{gradient} 1;" : string.Empty);
+        style.Append(Unfilled(gradient, fill, ring));
         return true;
     }
+
+    private static string Unfilled(string? gradient, string? fill, bool ring) =>
+        ring ? BoxStyles.RingMask : gradient is not null && fill is null ? $"border-image:{gradient} 1;" : string.Empty;
+
+    private static bool Rounded(Shape shape) => shape is Ellipse || shape is Rectangle { RadiusX: > 0 } || shape is Rectangle { RadiusY: > 0 };
 
     /// <summary>
     /// The CSS line style of a box's stroke: solid without dashes, dotted for dashes no longer than

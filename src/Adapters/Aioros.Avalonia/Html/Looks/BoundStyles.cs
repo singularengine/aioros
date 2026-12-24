@@ -165,6 +165,7 @@ internal static class BoundStyles
     {
         Border => Border.BackgroundProperty,
         Panel => Panel.BackgroundProperty,
+        TextBlock => TextBlock.BackgroundProperty,
         Shape shape when ShapeWriters.FillsBox(shape) => Shape.FillProperty,
         TemplatedControl when Frames(control) => TemplatedControl.BackgroundProperty,
         _ => null,

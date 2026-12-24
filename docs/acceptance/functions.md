@@ -277,3 +277,19 @@ Service interfaces whose implementation always runs on the server: called in pro
 - **Then** `issues` and `issue:7` are invalidated while the watcher has not read yet, then everything at once (`InvalidateAll`, a function without key information), then the watcher receives `sales` alone, then `issues` and `issue:7` together in one batch, then a batch marked as everything; once its token is cancelled it is removed at once (`Watchers` drops to 0) and later invalidations reach no one.
 
 *Precedent: Phoenix.PubSub subscribes each process; Turbo 8 debounces the refreshes a burst of broadcasts causes.*
+
+### FUNCTIONS-50: An invalidation made while a page loads wakes no live page
+
+- **Given** a watcher of the app's data versions and a logger
+- **When** a page's load (`LoadOrigins.Enter("/r/{room}")`) starts a call it does not await that invalidates `rooms` after the load returned, then everything (`InvalidateAll`), then `rooms` again, and code outside any load invalidates `typing`
+- **Then** the watcher receives `typing` alone; the reads of `rooms` stamped before are stale all the same (`Current` is `false`); and the log holds one `LoadInvalidated` warning for `rooms` and one for every key, naming the page, not one per invalidation.
+
+*Precedent: React stops an update loop during render past its nested update limit (`Maximum update depth exceeded`) and Next.js refuses `revalidateTag` during render; found in the lab's Pulse, whose `Receive` called a server function that invalidated what the page reads, so on the desktop the page refreshed without end at 200% CPU and 14.5 GB.*
+
+### FUNCTIONS-51: A call from a load on the installed app carries the load to the server
+
+- **Given** a server function served over HTTP
+- **When** the generated client calls it inside a page's load (`LoadOrigins.Enter("/r/{room}")`), then outside any load
+- **Then** the first request carries `X-Aioros-Load: %2Fr%2F%7Broom%7D` and the function runs on the server inside the load of `/r/{room}` (`LoadOrigins.Current`), so what it invalidates wakes no live page there either; the second carries no such header and runs outside any load.
+
+*Precedent: FUNCTIONS-50; the call's other markers travel the same way (`X-Aioros-Fn`, `X-Aioros-Contract`).*

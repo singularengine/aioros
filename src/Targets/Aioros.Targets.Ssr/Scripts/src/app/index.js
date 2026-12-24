@@ -172,6 +172,8 @@ function openLiveStream() {
     t = templates.get(p);
   const q2 = new URLSearchParams(location.search);
   if (t) q2.set("plan", p);
+  const at = document.querySelector("meta[name=aioros-live-at]");
+  if (at) q2.set("_at", at.content);
   const qs = q2.toString();
   stream = new EventSource(location.pathname.replace(/\/$/, "") + "/live" + (qs ? "?" + qs : ""));
   stream.addEventListener("connection", e => {
@@ -356,7 +358,7 @@ async function showAnswer(r, push, keep) {
   document.title = d.title;
   await adoptStylesheets(d);
   document.body.style.cssText = d.body.style.cssText;
-  for (const n of ["aioros-live", "aioros-plan", "aioros-layout", "aioros-slots", "aioros-sources"]) {
+  for (const n of ["aioros-live", "aioros-live-at", "aioros-plan", "aioros-layout", "aioros-slots", "aioros-sources"]) {
     const o = document.querySelector("meta[name=" + n + "]"),
       x = d.querySelector("meta[name=" + n + "]");
     if (o) o.remove();

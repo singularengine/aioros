@@ -715,3 +715,22 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
   - with neither, or with a blank setting, it is the app's assembly name, the name Avalonia itself defaults to;
   - an empty or blank class passed to `DesktopWindowClass` is refused with an `ArgumentException`;
   - the desktop host applies the class to the window's `WM_CLASS` on X11 and `app_id` on Wayland (PLATFORM-04).
+
+## Live loops
+
+### DESKTOP-150: A live page whose Receive invalidates what it reads refreshes once
+
+- **Given** a live page on the desktop whose loader reads `rooms` and whose view model's `Receive` calls code that invalidates everything (a server function without key information) without awaiting it
+- **When** `rooms` is invalidated and the page refreshes, twice
+- **Then** `Receive` ran exactly twice, the page's own invalidation woke no refresh, and the log holds one `LoadInvalidated` warning naming the page.
+
+*Precedent: FUNCTIONS-50; found in the lab's Pulse, whose desktop window refreshed without end and ignored `SIGTERM`.*
+
+### DESKTOP-151: The host's stop shuts the window down ahead of a flooded UI thread
+
+- **Given** the desktop lifetime's shutdown registered on the host's stopping token (`DesktopHost.ShutDownWhenStopping`), and a job on the UI thread that posts itself again at the default priority forever
+- **When** the host is asked to stop, as `SIGTERM` does
+- **Then** the shutdown runs on the UI thread before the next run of the flooding job.
+
+*Precedent: DESKTOP-52; Avalonia's own `Dispatcher.InvokeShutdown` runs at `DispatcherPriority.Send`; found in the lab's Pulse, which ignored `SIGTERM` while a page refreshed without end.*
+

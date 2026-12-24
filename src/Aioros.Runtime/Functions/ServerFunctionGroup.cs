@@ -49,6 +49,12 @@ public sealed record ServerFunctionGroup(Type Interface, string Group, string Co
     /// <summary>The keys a successful call invalidated, each escaped as a URI component, separated by commas (SolidStart's <c>X-Revalidate</c>).</summary>
     public const string RevalidateHeader = "X-Aioros-Revalidate";
 
+    /// <summary>
+    /// The header on a call made while a page loads its data on the installed app, naming the page: what the call
+    /// invalidates on the server wakes no live page (<see cref="Caching.LoadOrigins"/>), as it would not in process.
+    /// </summary>
+    public const string LoadHeader = "X-Aioros-Load";
+
     /// <summary>Wraps the implementation in the generated in-process caller, which fails as the client would.</summary>
     public Func<object, object>? InProcess { get; init; }
 

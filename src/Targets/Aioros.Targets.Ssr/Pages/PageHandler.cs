@@ -108,6 +108,11 @@ public sealed class PageHandler
         }
 
         page = designed;
+        if (page.Live)
+        {
+            LiveStamps.Note(http);
+        }
+
         var loaded = await LoadAsync(http, page, theme);
         if (await AnsweredAsync(http, PageLoader.Answer(http.RequestServices, loaded), StatusCodes.Status302Found))
         {
@@ -290,6 +295,16 @@ public sealed class PageHandler
 
     internal ValueTask<LoadedPage> LoadAsync(HttpContext http, PageDefinition page, string theme) =>
         LoadAsync(http.RequestServices, page, PageModels.Request(http), theme, http.RequestAborted);
+
+    /// <summary>
+    /// The thread the engine renders the page's models on, where whatever changes them must run once the engine has bound
+    /// them (Avalonia's weak events and bindings belong to its one UI thread); nothing when the page's plan renders it.
+    /// </summary>
+    internal IModelThread? ModelThread(PageDefinition page, string theme) =>
+        _cache.TryGet(page.Route, theme, out _) ? null : Engine;
+
+    /// <summary>The engine's model thread, whatever renders the page.</summary>
+    internal IModelThread? Engine => _engine as IModelThread;
 
     /// <summary>The open live connections of the pages this handler answers.</summary>
     public LiveStates Live { get; } = new();

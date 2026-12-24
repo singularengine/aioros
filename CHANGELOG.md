@@ -31,6 +31,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- Two visitors of a live page the engine renders no longer crash each other's stream: their refreshes changed kept view models on two threads at once, and the collections bound to them corrupted Avalonia's weak events (`NullReferenceException` in `WeakEvent.Subscription.OnEvent`, then `409` on every post until a reload). A live connection now changes its models on the engine's thread once the engine has rendered them (SSR-600, SSR-601).
+- A `Receive` or a loader that invalidates what its page reads (a server function without `[Invalidates]`, called from `Receive`) no longer refreshes the page without end: the invalidation still marks the data stale, wakes no live page, and is logged once as `LoadInvalidated` naming the page, on the web, the desktop and through the installed app's calls (FUNCTIONS-50, FUNCTIONS-51, DESKTOP-150).
+- A live page brings itself up to date when its data changed between its answer and its stream's opening: the page writes the data clock it was loaded at (`<meta name="aioros-live-at">`), and a stream whose page read a key invalidated since pushes the page at once. Ledger's statement stayed on its skeleton in a fresh browser window, as it was assembled before the stream opened (SSR-602).
+- `SIGTERM` stops the desktop app while its UI thread is flooded: the shutdown is posted ahead of the queued work (DESKTOP-151).
 - Plan misses the lab apps found, each now followed by the plan for every model:
   - Bound gradient stop colors, on boxes (`linear-gradient` slots) and on shapes (SVG `stop-color` slots), as Neon's cards and Aurora's glow bind them through a converter (MEDIA-48).
   - A bound `Polyline.Points`, `Polygon.Points` or `Path.Data` outside a canvas, its size, view box and geometry computed from each model's value (MEDIA-49).

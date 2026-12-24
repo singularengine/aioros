@@ -65,6 +65,10 @@ public static class ServerFunctionEndpoints
             : await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: http.RequestAborted);
         var service = http.RequestServices.GetRequiredService(functions.Interface);
         var changes = route.Keyed ? DataKeys.Begin() : null;
+        if (http.Request.Headers[ServerFunctionGroup.LoadHeader].ToString() is { Length: > 0 } loading)
+        {
+            Runtime.Caching.LoadOrigins.Enter(Uri.UnescapeDataString(loading));
+        }
         object? result;
         try
         {

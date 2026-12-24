@@ -2780,3 +2780,29 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the first request of the first page logs one warning (`PlanUnkept`, category `Aioros.Pages.PlanMisses`) with its place, its route and the reason (`Pages/lab/Page.axaml(12,6): /lab cannot keep a plan, so the engine renders every request of it: …`), and the later requests log no other; the second page logs none.
 
 *Precedent: Next.js names a page that opts out of static rendering and why (`Dynamic server usage` with its cause); the warm-up's own `WarmupPageUnplanned` warning, which a page compiled on its first request never met; found in [#219](https://github.com/singularengine/aioros/issues/219).*
+
+## Live threads
+
+### SSR-600: A live page the engine renders changes its models on the engine's thread
+
+- **Given** a live page the engine renders, whose kept view model refreshes an `ObservableCollection` two `ItemsControl`s bind to in its `Receive`, open for two visitors
+- **When** the data key its loader reads is invalidated five times, each time once both streams pushed the last refresh
+- **Then** every `Receive` runs on the engine's UI thread (`Dispatcher.UIThread.CheckAccess()`), never on a request's or a stream's thread, and each stream pushes each refresh.
+
+*Precedent: Blazor Server runs each circuit's work on its renderer's synchronization context, and Avalonia's weak events, which the bound collection's subscribers go through, keep shared state that belongs to its one UI thread; found in the lab's Pulse, where two visitors' refreshes raised `CollectionChanged` on two threads at once and one stream died with a `NullReferenceException` in `WeakEvent.Subscription.OnEvent`.*
+
+### SSR-601: Many visitors refreshing at once all keep their streams
+
+- **Given** the page of SSR-600 open for eight visitors
+- **When** its key is invalidated twenty times, each time once every stream pushed the last refresh
+- **Then** every stream pushes all twenty refreshes and none ends, and the log holds no error.
+
+*Precedent: SSR-600, as a stress of the case Pulse met four times in fifteen minutes of a two-person chat.*
+
+### SSR-602: A live stream opened after its page's data changed brings the page up to date
+
+- **Given** a live page whose loader reads `sales`, answered once
+- **When** `sales` is invalidated after the answer and before its stream opens, the stream opens with the clock the answer wrote, and a second stream opens with the clock read after the invalidation
+- **Then** the answer carries `<meta name="aioros-live-at" content="…">` with the data clock read before its loaders ran; the first stream pushes the page with its fresh data at once, before any other invalidation; the second pushes nothing until `sales` is invalidated again.
+
+*Precedent: Phoenix LiveView renders again when its socket connects after the static render; found in the lab's Ledger, whose statement stayed on its skeleton in a fresh browser window because it was assembled between the page's answer and its stream's opening.*

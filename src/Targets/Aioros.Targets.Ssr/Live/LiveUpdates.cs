@@ -41,7 +41,9 @@ public static class LiveUpdates
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(handler);
-        var loaded = await PageModels.LoadAsync(http, page);
+        var theme = Themes.ThemeSwitch.Of(http);
+        var thread = handler.ModelThread(page, theme);
+        var loaded = await handler.LoadAsync(http, page, theme);
         if (loaded.Models.IsDefault || loaded.Models.Length <= page.Layouts.Length)
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -50,10 +52,11 @@ public static class LiveUpdates
 
         using var ended = Ended(http);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ended.Token);
-        using var connection = new LiveConnection(http, page, handler, loaded);
+        using var connection = new LiveConnection(http, page, handler, loaded, thread);
         using var heartbeat = Heartbeat.For(http);
         var name = handler.Live.Open(http, page, connection);
         var following = connection.FollowAsync(stop.Token);
+        connection.CatchUp();
         http.Response.ContentType = "text/event-stream";
         http.Response.Headers.CacheControl = "no-cache";
         var output = Output(http);
@@ -157,8 +160,7 @@ public static class LiveUpdates
     /// <summary>Answers a signal: the posts that wait, then the refresh, sent when it changed something; false when the page is gone.</summary>
     private static async Task<bool> RefreshAsync(HttpContext http, LiveConnection connection, Stream output, Heartbeat heartbeat, CancellationToken cancellationToken)
     {
-        await connection.AnswerPostsAsync();
-        if (!await connection.RefreshAsync())
+        if (!await connection.UpdateAsync())
         {
             return false;
         }

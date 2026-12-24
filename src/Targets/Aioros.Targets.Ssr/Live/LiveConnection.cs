@@ -17,8 +17,10 @@ namespace Aioros.Targets.Ssr.Live;
 /// connection's own user and access rules, as Phoenix LiveView renders per connection; the answer is the refreshed views'
 /// regions when nothing else changed, otherwise the page's body or, for a script that knows the plan, its dynamics.
 /// </summary>
-internal sealed class LiveConnection(HttpContext http, PageDefinition page, PageHandler handler, LoadedPage loaded) : IDisposable
+internal sealed class LiveConnection(HttpContext http, PageDefinition page, PageHandler handler, LoadedPage loaded, IModelThread? thread) : IDisposable
 {
+    private IModelThread? _thread = thread;
+
     private readonly string? _known = handler.CachedCss(page, ThemeSwitch.Of(http));
 
     private readonly string _path = PagePath(http.Request.Path.Value) + PageQuery(http.Request.Query);
@@ -30,6 +32,8 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     private ImmutableArray<int> _refreshed = [];
 
     private string? _styles;
+
+    private bool _behind;
 
     private readonly Dictionary<string, string> _sent = [];
 
@@ -43,12 +47,40 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     /// </summary>
     public int Pushes { get; private set; }
 
+    /// <summary>
+    /// Wakes the stream at once when a key its page read was invalidated after the page was loaded (<see cref="LiveStamps"/>),
+    /// which no stream was open to hear, so its first push brings the page up to date.
+    /// </summary>
+    public void CatchUp()
+    {
+        if (LiveStamps.Sent(http) is { } at && http.RequestServices.GetService(typeof(DataVersions)) is DataVersions versions && !versions.Current(at, PageKeys.All(_loaded.Keys)))
+        {
+            _behind = true;
+            Signals.Wake();
+        }
+    }
+
     /// <summary>Starts following the app's invalidations until <paramref name="cancellationToken"/> is cancelled.</summary>
     public Task FollowAsync(CancellationToken cancellationToken) =>
         http.RequestServices.GetService(typeof(DataVersions)) is DataVersions versions ? Signals.FollowAsync(versions.WatchAsync(cancellationToken)) : Task.CompletedTask;
 
-    /// <summary>Reruns the loaders the pending invalidation reaches; <see langword="false"/> when one stopped the page.</summary>
-    public async ValueTask<bool> RefreshAsync()
+    /// <summary>
+    /// Answers the posts handed to the connection, then reruns the loaders the pending invalidation reaches, on the thread
+    /// its models belong to: the engine's once the engine has rendered them, since the controls bound to them subscribe
+    /// through Avalonia's weak events, whose shared state belongs to Avalonia's one UI thread, so a model changed on two
+    /// threads at once (two visitors' refreshes) corrupts it, as Blazor Server runs each circuit's work on its
+    /// synchronization context; <see langword="false"/> when a loader stopped the page.
+    /// </summary>
+    public ValueTask<bool> UpdateAsync() =>
+        _thread is { } owner ? owner.LoadAsync(page, UpdateHereAsync, http.RequestAborted) : UpdateHereAsync();
+
+    private async ValueTask<bool> UpdateHereAsync()
+    {
+        await AnswerPostsAsync();
+        return await RefreshAsync();
+    }
+
+    private async ValueTask<bool> RefreshAsync()
     {
         _refreshed = Signals.TakeInvalidation() is { } invalidation ? PageKeys.Reading(page, _loaded, invalidation) : [];
         if (_refreshed.IsEmpty)
@@ -66,13 +98,13 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         return true;
     }
 
+    /// <summary>The scope the connection's models come from, whose navigator a post on them navigates with (SSR-290).</summary>
+    public IServiceProvider Services => http.RequestServices;
+
     /// <summary>
     /// Runs <paramref name="answer"/> on this connection's models once the stream has done what it is doing, as the stream's
     /// own work; <see langword="false"/>, without running it, when the stream ended first.
     /// </summary>
-    /// <summary>The scope the connection's models come from, whose navigator a post on them navigates with (SSR-290).</summary>
-    public IServiceProvider Services => http.RequestServices;
-
     public async Task<bool> PostAsync(Func<LoadedPage, Task<LoadedPage>> answer)
     {
         var post = new LivePost(answer, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -86,7 +118,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     }
 
     /// <summary>Runs the posts handed to this connection, one at a time, each on the models the one before left.</summary>
-    public async Task AnswerPostsAsync()
+    private async Task AnswerPostsAsync()
     {
         while (_posts.Reader.TryRead(out var post))
         {
@@ -109,13 +141,17 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     /// </summary>
     public async ValueTask<bool> MessageAsync(PooledBuffer message)
     {
-        var changed = Signals.TakeChange();
+        var behind = _behind;
+        _behind = false;
+        var changed = Signals.TakeChange() || behind;
         if (_refreshed.IsEmpty && !changed)
         {
             return false;
         }
 
-        var entry = await handler.EntryAsync(http, page, _loaded.Models, ThemeSwitch.Of(http));
+        var theme = ThemeSwitch.Of(http);
+        _thread ??= handler.ModelThread(page, theme);
+        var entry = await handler.EntryAsync(http, page, _loaded.Models, theme);
         using var body = new PooledBuffer();
         try
         {
@@ -124,6 +160,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         catch (PlanMissException miss)
         {
             PlanMisses.Record(http, page, "live", miss);
+            _thread ??= handler.Engine;
             body.ResetWrittenCount();
             message.ResetWrittenCount();
             var styles = new PageStyles();
@@ -212,7 +249,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     private static string PageQuery(IQueryCollection query)
     {
-        var page = new Microsoft.AspNetCore.Http.Extensions.QueryBuilder(query.Where(pair => pair.Key != "plan")).ToQueryString();
+        var page = new Microsoft.AspNetCore.Http.Extensions.QueryBuilder(query.Where(static pair => pair.Key is not ("plan" or LiveStamps.Query))).ToQueryString();
         return page.Value ?? string.Empty;
     }
 

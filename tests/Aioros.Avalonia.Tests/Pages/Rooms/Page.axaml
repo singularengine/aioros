@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:RoomBoard">
+  <StackPanel>
+    <TextBlock Text="{Binding Run, StringFormat='Run {0}'}" />
+    <TextBox PlaceholderText="{Binding Hint}" />
+    <ItemsControl ItemsSource="{Binding Rooms}" />
+    <ItemsControl ItemsSource="{Binding Rooms}" />
+  </StackPanel>
+</UserControl>

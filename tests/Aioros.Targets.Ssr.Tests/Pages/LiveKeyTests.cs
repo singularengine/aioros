@@ -7,6 +7,7 @@ using Aioros.Runtime.Caching;
 using Aioros.Runtime.Pages;
 using Aioros.Targets.Ssr.Live;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -305,6 +306,67 @@ public sealed class LiveKeyTests
 
         Assert.Equal(("open", TimeSpan.FromSeconds(15)), (open.Type, due));
         Assert.Equal([("ping", string.Empty), ("ping", string.Empty), ("keys", "sales")], [first, second, sales]);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-602")]
+    public async Task ALiveStreamOpenedAfterItsPagesDataChangedBringsThePageUpToDateAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var runs = 0;
+        var page = new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => throw new InvalidOperationException("A model with a loader is created from its data."), [], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    return ValueTask.FromResult(new LoaderOutcome("run " + Interlocked.Increment(ref runs)));
+                },
+                static (_, data) => new Model((string)data!))
+            {
+                Receive = static (model, data) => ((Model)model).Title = (string)data!,
+            },
+        };
+        await using var services = Services();
+        var versions = services.GetRequiredService<DataVersions>();
+        var answer = Site.Http();
+        answer.RequestServices = services.CreateScope().ServiceProvider;
+        answer.Request.Path = "/inbox";
+        await site.Handler.GetAsync(answer, page);
+        answer.Response.Body.Position = 0;
+        var html = await new StreamReader(answer.Response.Body).ReadToEndAsync(token);
+        var at = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"aioros-live-at\" content=\"(\\d+)\">").Groups[1].Value;
+        versions.Invalidate("sales");
+        var now = versions.Clock.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        (Task Live, SignalStream Stream) Open(string clock, CancellationTokenSource abort)
+        {
+            var stream = new SignalStream();
+            var http = Site.Http(body: stream);
+            http.RequestServices = services.CreateScope().ServiceProvider;
+            http.Request.Path = "/inbox/live";
+            http.Request.QueryString = new QueryString("?_at=" + clock);
+            http.RequestAborted = abort.Token;
+            return (LiveUpdates.StreamAsync(http, page, site.Handler), stream);
+        }
+
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        var behind = Open(at, first);
+        await behind.Stream.Writes.ReadAsync(token);
+        var caught = await behind.Stream.Writes.ReadAsync(token);
+        await first.CancelAsync();
+        await behind.Live;
+        var current = Open(now, second);
+        await current.Stream.Writes.ReadAsync(token);
+        versions.Invalidate("sales");
+        var later = await current.Stream.Writes.ReadAsync(token);
+        await second.CancelAsync();
+        await current.Live;
+
+        Assert.Equal("0", at);
+        Assert.Equal("data: <p>run 2</p>\n\n", caught);
+        Assert.Equal("data: <p>run 4</p>\n\n", later);
     }
 
     private static ServiceProvider Services(IUiThread? ui = null, TimeProvider? clock = null, TimeSpan? heartbeat = null) => (ui is null ? new ServiceCollection() : new ServiceCollection().AddSingleton(ui))

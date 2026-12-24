@@ -54,6 +54,7 @@ public static class PageLoader
 
     private static async ValueTask<LoadedPage> LoadWithLoadersAsync(IServiceProvider services, PageDefinition page, PageRequest request, PageNavigator? navigator, ImmutableArray<object?> kept, CancellationToken cancellationToken)
     {
+        Caching.LoadOrigins.Enter(page.Route);
         var load = PageLoad.For(services);
         var (results, keys) = await LoaderRuns.LoadAsync(services, page, request, load, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -180,6 +181,7 @@ public static class PageLoader
 
     private static async ValueTask<LoadedPage> RevalidateWithLoadersAsync(IServiceProvider services, PageDefinition page, PageRequest request, LoadedPage current, ImmutableArray<int> only, CancellationToken cancellationToken)
     {
+        Caching.LoadOrigins.Enter(page.Route);
         var load = PageLoad.For(services);
         var (loaded, keys) = await LoaderRuns.LoadAsync(services, page, request, load, cancellationToken, only);
         var results = Padded(loaded, page);
@@ -262,6 +264,7 @@ public static class PageLoader
             return current;
         }
 
+        Caching.LoadOrigins.Enter(page.Route);
         var load = PageLoad.For(services);
         var (data, keys) = await LoaderRuns.LoadViewsAsync(services, page, request, load, views, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -292,6 +295,7 @@ public static class PageLoader
             return current;
         }
 
+        Caching.LoadOrigins.Enter(page.Route);
         var (outcome, read) = await ItemResultAsync(services, page, request, slot, item, entry.Input, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var result = outcome.Data switch

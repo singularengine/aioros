@@ -56,7 +56,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows, ran) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        var (status, entry, shows, ran, thread) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
         (models, loaded) = Ran(models, loaded, ran);
 
@@ -72,8 +72,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         return view is { } commanded
-            ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes)
-            : await AnswerPageAsync(http, page, entry, loaded, theme, values);
+            ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes, thread)
+            : await AnswerPageAsync(http, page, entry, loaded, theme, values, thread);
     }
 
     /// <summary>The kept members of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page that keeps none.</summary>
@@ -138,11 +138,11 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// the slot region its field or button sits in gets that region alone for the script; a changed selection in a view,
     /// which runs no command, gets that view's region alone; anything else gets the whole page.
     /// </summary>
-    private async Task<LoadedPage> AnswerPageAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme, ImmutableDictionary<string, string> values)
+    private async Task<LoadedPage> AnswerPageAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme, ImmutableDictionary<string, string> values, IModelThread? thread)
     {
         if (ViewRegions.IsCommanded(values) && PageLoader.Revalidates(page, loaded.Models))
         {
-            return await RevalidateAsync(http, page, entry, loaded, theme);
+            return await RevalidateAsync(http, page, entry, loaded, theme, thread);
         }
 
         var scripted = entry.Page.Reusable && http.Request.Headers[DocumentParts.NavigationHeader] == "1";
@@ -161,9 +161,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return loaded;
     }
 
-    private async Task<LoadedPage> RevalidateAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme)
+    private async Task<LoadedPage> RevalidateAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme, IModelThread? thread)
     {
-        var fresh = await PageLoader.RevalidateAsync(http.RequestServices, page, PageModels.Request(http), loaded, http.RequestAborted);
+        var fresh = await OnModelThreadAsync(page, thread, () => PageLoader.RevalidateAsync(http.RequestServices, page, PageModels.Request(http), loaded, http.RequestAborted), http.RequestAborted);
         KeptStates.Current?.Carry(loaded.Models, fresh.Models);
         if (await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, fresh), StatusCodes.Status303SeeOther))
         {
@@ -181,12 +181,12 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// page's or a layout's keys, gets the whole page. A command in one item of a repeated view refreshes that item alone,
     /// its loader running with that item's key, unless what it changed reaches the view's own keys.
     /// </summary>
-    private async Task<LoadedPage> AnswerViewAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme, ViewTarget view, DataKeys? changes)
+    private async Task<LoadedPage> AnswerViewAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, string theme, ViewTarget view, DataKeys? changes, IModelThread? thread)
     {
         var slots = PageKeys.Invalidated(page, view.Slot, loaded, changes);
         var item = view.Item is not null && !PageKeys.Reaches(loaded, view.Slot, changes) ? view.Item : null;
         var others = item is null ? slots : slots.Remove(view.Slot);
-        var fresh = await RefreshAsync(http, page, loaded, view, item, others);
+        var fresh = await OnModelThreadAsync(page, thread, () => RefreshAsync(http, page, loaded, view, item, others), http.RequestAborted);
         if (fresh.Outcome is { Stops: true } && await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, fresh), StatusCodes.Status303SeeOther))
         {
             return fresh;
@@ -217,19 +217,26 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     }
 
     /// <summary>
+    /// Runs a refresh of the post's models on the thread they belong to: the engine's once the engine loaded or ran them,
+    /// since what the controls bound to them subscribed through belongs to Avalonia's one UI thread (SSR-600).
+    /// </summary>
+    private static ValueTask<LoadedPage> OnModelThreadAsync(PageDefinition page, IModelThread? thread, Func<ValueTask<LoadedPage>> refresh, CancellationToken cancellationToken) =>
+        thread is null ? refresh() : thread.LoadAsync(page, refresh, cancellationToken);
+
+    /// <summary>
     /// Applies a post through the page's plan when it can, otherwise through the engine, which also answers every post
     /// from an open prompt (only the engine replays the steps that opened it) and, while Avalonia runs in the process
     /// (<see cref="IPageEngine.RunsCommands"/>), every post pressing a button whose command the generator did not find
     /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread. The
     /// engine writes nothing for a post whose command asked for another page (<paramref name="leaves"/>): it is redirected.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models, IModelThread? Thread)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
     {
         var cancellationToken = http.RequestAborted;
         var (status, cached) = await PlanAsync(http, page, models, form, files, theme);
         if (status is { } done)
         {
-            return (done, cached, false, default);
+            return (done, cached, false, default, handler.ModelThread(page, theme));
         }
 
         var planned = !HandlerForms.RunsCodeBehind(form) && cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
@@ -238,10 +245,10 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, ran, form, fields))
         {
             var answered = await engine.AnswerAsync(page, ran, theme, cancellationToken);
-            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models);
+            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models, handler.Engine);
         }
 
-        return (outcome.Status, Answered(page, theme, outcome, planned), outcome.Shows, outcome.Models);
+        return (outcome.Status, Answered(page, theme, outcome, planned), outcome.Shows, outcome.Models, handler.Engine);
     }
 
     /// <summary>

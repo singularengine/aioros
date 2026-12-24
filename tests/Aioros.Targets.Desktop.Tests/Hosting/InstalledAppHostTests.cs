@@ -40,6 +40,44 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         Assert.Equal((false, true), shutDown);
     }
 
+    [Fact(Timeout = 30_000)]
+    [Trait("AC", "DESKTOP-151")]
+    public async Task TheHostsStopShutsTheWindowDownAheadOfAFloodedUiThreadAsync()
+    {
+        using var stopping = new CancellationTokenSource();
+        var lifetime = new Lifetime();
+        var floods = 0;
+        var posted = 1;
+        var atShutdown = 0;
+        using var registration = DesktopHost.ShutDownWhenStopping(() =>
+        {
+            atShutdown = Volatile.Read(ref floods);
+            lifetime.Shutdown();
+        }, stopping.Token);
+        void Flood()
+        {
+            Interlocked.Increment(ref floods);
+            for (var copy = 0; copy < 2 && Volatile.Read(ref posted) < 20_000; copy++)
+            {
+                Interlocked.Increment(ref posted);
+                global::Avalonia.Threading.Dispatcher.UIThread.Post(Flood);
+            }
+        }
+
+        await fixture.OnUiAsync(() =>
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(Flood);
+            return Task.FromResult(true);
+        });
+        var atStop = 0;
+        using var stopped = stopping.Token.Register(() => atStop = Volatile.Read(ref floods));
+        await stopping.CancelAsync();
+        await lifetime.ShutDown.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Volatile.Write(ref posted, 20_000);
+
+        Assert.InRange(atShutdown - atStop, 0, 64);
+    }
+
     [Fact]
     [Trait("AC", "DESKTOP-115")]
     public async Task AWindowThatFailsToOpenEndsTheAppWithItsErrorAsync()

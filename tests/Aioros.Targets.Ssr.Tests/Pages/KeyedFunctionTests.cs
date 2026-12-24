@@ -86,4 +86,41 @@ public sealed class KeyedFunctionTests
         writer.WriteStartObject();
         writer.WriteEndObject();
     }
+
+    [Fact]
+    [Trait("AC", "FUNCTIONS-51")]
+    public async Task ACallFromALoadCarriesTheLoadToTheServerAsync()
+    {
+        var seen = new List<(string? Header, string? Load)>();
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? accessor = null;
+        var group = new ServerFunctionGroup(typeof(object), "rooms", Contract, [new ServerFunctionRoute("read", (_, _, _) =>
+        {
+            seen.Add((accessor?.HttpContext?.Items["load"] as string, Runtime.Caching.LoadOrigins.Current));
+            return Task.FromResult<object?>(null);
+        })], static http => http);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddLogging().AddSingleton(new object()).AddHttpContextAccessor();
+        await using var app = builder.Build();
+        app.Use((http, next) =>
+        {
+            http.Items["load"] = http.Request.Headers[ServerFunctionGroup.LoadHeader].ToString();
+            return next(http);
+        });
+        app.MapServerFunctions([group]);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        var http = app.GetTestClient();
+        accessor = app.Services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>();
+
+        await LoadingAsync(http);
+        await ServerFunctionCalls.CallAsync(http, "rooms", "read", Contract, 0, static (writer, _) => Empty(writer), false, TestContext.Current.CancellationToken);
+
+        Assert.Equal([("%2Fr%2F%7Broom%7D", "/r/{room}"), ("", null)], seen);
+    }
+
+    private static async Task LoadingAsync(HttpClient http)
+    {
+        Runtime.Caching.LoadOrigins.Enter("/r/{room}");
+        await ServerFunctionCalls.CallAsync(http, "rooms", "read", Contract, 0, static (writer, _) => Empty(writer), false, TestContext.Current.CancellationToken);
+    }
 }

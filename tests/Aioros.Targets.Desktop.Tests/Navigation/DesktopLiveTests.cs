@@ -97,6 +97,74 @@ public sealed class DesktopLiveTests(DesktopFixture fixture)
         Assert.True(woken);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-150")]
+    public async Task ALivePageWhoseReceiveInvalidatesWhatItReadsRefreshesOnceAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var logs = new Warnings();
+        var versions = new DataVersions(logs);
+        var received = 0;
+        var started = System.Collections.Immutable.ImmutableList<Task>.Empty;
+        var live = new PageDefinition("/live", Keyed, Unreachable, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                static (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("rooms");
+                    return ValueTask.FromResult(new LoaderOutcome(new ItemData("rooms")));
+                },
+                static (_, data) => new Saving((ItemData)data!, null))
+            {
+                Receive = (model, data) =>
+                {
+                    Interlocked.Increment(ref received);
+                    ((Saving)model).Receive((ItemData)data!);
+                    System.Collections.Immutable.ImmutableInterlocked.Update(ref started, static (started, task) => started.Add(task), Task.Run(versions.InvalidateAll, bound));
+                },
+            },
+        };
+        await using var services = new ServiceCollection()
+            .AddSingleton(versions)
+            .AddScoped<PageNavigator>()
+            .AddScoped<INavigator>(static services => services.GetRequiredService<PageNavigator>())
+            .BuildServiceProvider();
+
+        var refreshes = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: [live]);
+            await navigator.NavigateAsync("/live");
+            for (var time = 0; time < 2; time++)
+            {
+                var refreshed = NextRefreshAsync(navigator, bound);
+                versions.Invalidate("rooms");
+                await refreshed;
+            }
+
+            window.Close();
+            return Volatile.Read(ref received);
+        });
+        await Task.WhenAll(Volatile.Read(ref started));
+
+        Assert.Equal(2, refreshes);
+        Assert.Equal(["/live invalidated every key"], logs.Texts.Select(static text => text[..text.IndexOf(" while", StringComparison.Ordinal)]));
+    }
+
+    private sealed class Warnings : Microsoft.Extensions.Logging.ILogger<DataVersions>
+    {
+        private System.Collections.Immutable.ImmutableList<string> _texts = [];
+
+        public System.Collections.Immutable.ImmutableList<string> Texts => Volatile.Read(ref _texts);
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            System.Collections.Immutable.ImmutableInterlocked.Update(ref _texts, static (texts, text) => texts.Add(text), formatter(state, exception));
+    }
+
     /// <summary>The next <see cref="DesktopNavigator.LiveRefreshed"/>, bounded by the test's own timeout so a regression fails instead of hanging.</summary>
     internal static Task NextRefreshAsync(DesktopNavigator navigator, CancellationToken bound)
     {

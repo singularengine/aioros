@@ -189,8 +189,10 @@ public static class DesktopHost
     /// <summary>
     /// Shuts the desktop lifetime down on the UI thread when the host stops. <c>SIGTERM</c> reaches the host's
     /// <c>ConsoleLifetime</c>, which cancels the signal's default termination and only stops the host, so without this the
-    /// window's main loop keeps the process alive after "Application is shutting down...".
+    /// window's main loop keeps the process alive after "Application is shutting down...". The shutdown is posted at
+    /// Avalonia's highest priority, ahead of whatever the UI thread has queued, so a page that floods it (a refresh that
+    /// keeps refreshing, an endless animation) never holds the app open after <c>SIGTERM</c>.
     /// </summary>
     public static CancellationTokenRegistration ShutDownWhenStopping(Action shutDown, CancellationToken stopping) =>
-        stopping.Register(() => Dispatcher.UIThread.Post(shutDown));
+        stopping.Register(() => Dispatcher.UIThread.Post(shutDown, DispatcherPriority.Send));
 }

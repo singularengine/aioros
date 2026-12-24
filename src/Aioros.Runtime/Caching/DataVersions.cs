@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Runtime.Caching;
 
@@ -14,7 +15,7 @@ namespace Aioros.Runtime.Caching;
 /// (<see cref="WatchAsync"/>), each through a channel of its own, as Phoenix.PubSub delivers a broadcast to each subscribed
 /// process: what live pages rerun.
 /// </summary>
-public sealed class DataVersions
+public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 {
     /// <summary>How many invalidated keys are remembered before everything kept until then is invalidated at once.</summary>
     public const int MaxKeys = 4096;
@@ -24,6 +25,8 @@ public sealed class DataVersions
     private State _state = new(0, 0, None);
 
     private ImmutableArray<ChannelWriter<string?>> _watchers = [];
+
+    private ImmutableHashSet<string> _reported = ImmutableHashSet.Create<string>(StringComparer.Ordinal);
 
     /// <summary>How many watchers receive the invalidations now.</summary>
     public int Watchers => _watchers.Length;
@@ -106,8 +109,18 @@ public sealed class DataVersions
         writer.TryComplete();
     }
 
+    /// <summary>
+    /// Sends the invalidation to the watchers, unless a page's data load made it (<see cref="LoadOrigins"/>): the live
+    /// pages it would refresh would load and invalidate again without end, so it is logged once per page and key instead.
+    /// </summary>
     private void Publish(string? key)
     {
+        if (LoadOrigins.Current is { } page)
+        {
+            Refused(page, key);
+            return;
+        }
+
         foreach (var watcher in _watchers)
         {
             watcher.TryWrite(key);
@@ -138,6 +151,17 @@ public sealed class DataVersions
 
         return true;
     }
+
+    private void Refused(string page, string? key)
+    {
+        if (logger is not null && ImmutableInterlocked.Update(ref _reported, static (reported, entry) => reported.Add(entry), page + " " + key))
+        {
+            LoadInvalidated(logger, page, key ?? "every key");
+        }
+    }
+
+    [LoggerMessage(EventId = 1, EventName = "LoadInvalidated", Level = LogLevel.Warning, Message = "{Page} invalidated {Key} while loading its data (in a loader, in Receive or in what they started), so no live page refreshes for it: a refresh would load the page and invalidate again, without end. Call the server function from a command, or declare what it changes with [Invalidates] (an empty [Invalidates] for none).")]
+    private static partial void LoadInvalidated(ILogger logger, string page, string key);
 
     private sealed record State(long Clock, long Floor, ImmutableDictionary<string, long> Keys);
 }

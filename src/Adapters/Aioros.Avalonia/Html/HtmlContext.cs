@@ -273,7 +273,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     {
         var style = new StringBuilder();
         var animated = MotionStyles.Append(control, style, Sheet);
-        return style.Append(BoxStyles.Outer(control, parent, animated));
+        style.Append(BoxStyles.Outer(control, parent, animated));
+        BoxStyles.FocusLayer(style, Sheet);
+        return style;
     }
 
     /// <summary>The control's minimum height for its own element: the one its field's parts give it inside the element that carries its whole box, its own otherwise.</summary>
@@ -286,6 +288,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         {
             var animated = MotionStyles.Append(control, style, Sheet);
             style.Append(BoxStyles.Box(control, parent, animated, size));
+            BoxStyles.FocusLayer(style, Sheet);
         }
 
         FontFaces.Append(style, control, Sheet);

@@ -844,9 +844,33 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         };
         static string[] Paints(SkiaSharp.SKBitmap bitmap) => [Paint(bitmap, 50, 20), Paint(bitmap, 5, 20), Paint(bitmap, 50, 65), Paint(bitmap, 50, 55), Paint(bitmap, 50, 90), Paint(bitmap, 5, 90)];
 
-        Assert.Equal(2, Regex.Count(page.Css, "z-index:0;"));
+        Assert.Equal(4, Regex.Count(page.Css, @"z-index:var\(--aioros-focus\);"));
         Assert.Equal(["blue", "red", "blue", "red", "blue", "red"], Paints(desktop));
         Assert.Equal(Paints(desktop), Paints(web));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-105")]
+    public async Task AFocusedControlsRingIsNotCoveredByALaterSiblingAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Orientation="Horizontal" Margin="20">
+              <Button Content="Go" RenderTransform="scale(1)" />
+              <Border Width="40" Height="32" Background="Lime" />
+            </StackPanel>
+            """);
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
+        var tab = await BrowserLayout.ShowAsync(browser, page, EngineFixture.Body(page), new() { ViewportSize = new() { Width = 200, Height = 80 } });
+        await tab.Keyboard.PressAsync("Tab");
+        var box = await tab.Locator("button").BoundingBoxAsync();
+        var shot = SkiaSharp.SKBitmap.Decode(await tab.ScreenshotAsync());
+        var ring = shot.GetPixel((int)(box!.X + box.Width) + 1, (int)(box.Y + (box.Height / 2)));
+
+        Assert.True(await tab.EvaluateAsync<bool>("() => document.activeElement.matches('button:focus-visible')"));
+        Assert.False(ring is { Red: < 60, Green: > 200, Blue: < 60 }, ring.ToString());
+        Assert.Contains("@property --aioros-focus{syntax:\"<integer>\";inherits:false;initial-value:0}", page.Css, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(page.Css, ":focus-visible,:has\\(:focus-visible\\)\\{--aioros-focus:1\\}"));
     }
 
     [Fact]

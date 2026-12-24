@@ -10,6 +10,37 @@ namespace Aioros.Avalonia.Tests.Controls;
 public sealed class TextControlsTests(EngineFixture fixture)
 {
     [Fact]
+    [Trait("AC", "TEXT-100")]
+    public async Task TextBlockBackgroundsPaintTheirBoxAsync()
+    {
+        const string Body = """
+            <StackPanel Width="200" HorizontalAlignment="Left">
+              <TextBlock Text="Ring" Background="Yellow" Padding="8,4" />
+              <TextBlock Text="Bound" Background="{Binding Brush}" />
+              <TextBlock Text="Plain" />
+            </StackPanel>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, Tile.On, Tile.Off);
+        var html = EngineFixture.Body(page, Tile.Off);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 300, 80));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 80), Tile.On)).Png);
+        static string Paint(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) switch
+        {
+            { Red: > 230, Green: > 230, Blue: < 40 } => "yellow",
+            { Red: > 230, Green: > 230, Blue: > 230 } => "white",
+            var pixel => pixel.ToString(),
+        };
+        static string[] Paints(SkiaSharp.SKBitmap bitmap) => [Paint(bitmap, 2, 2), Paint(bitmap, 195, 10), Paint(bitmap, 205, 10)];
+
+        Assert.Contains("background:#ffff00;", page.Css, StringComparison.Ordinal);
+        Assert.Matches("""style="background:#00ff00[^"]*">Bound<""", html);
+        Assert.Matches("""<div class="k[0-9a-f]+">Plain<""", html);
+        Assert.DoesNotMatch(@"\.k[0-9a-f]+\{[^}]*background[^}]*\}", Regex.Match(page.Css, @"\.(k[0-9a-f]+)\{[^}]*\}", RegexOptions.RightToLeft).Value);
+        Assert.Equal(["yellow", "yellow", "white"], Paints(desktop));
+        Assert.Equal(Paints(desktop), Paints(web));
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-01")]
     public async Task TextBlocksAreTextElementsAsync()
     {

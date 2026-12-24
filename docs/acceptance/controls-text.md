@@ -2,7 +2,7 @@
 
 Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFamily.cs`).
 
-50 criteria. Each has an identifier and exactly one test.
+53 criteria. Each has an identifier and exactly one test.
 
 ## Text controls
 
@@ -11,6 +11,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a `TextBlock`
 - **When** it is rendered
 - **Then** its text is written encoded in a `div`, or in an `h1` or `h2` when it has that class, with its font size, weight, wrapping, trimming and alignment as CSS; spaces and line breaks are kept as Avalonia keeps them (`white-space:pre` without wrapping, `pre-wrap` with it).
+
+### TEXT-100: Text block backgrounds paint their box
+
+- **Given** a `TextBlock` with `Background="Yellow"` and `Padding="8,4"` stretched in a 200 px column, one with a background bound to the model, and one without a background
+- **When** the page is rendered for its model and for another, and Chromium paints it
+- **Then** the first one's element has `background:#ffff00` and Chromium paints yellow over its whole arranged box, its padding and the column's width included, as Avalonia's `TextBlock.Render` fills its bounds; the bound one carries the model's color in its inline style, which the plan follows for the other model, and the one without a background has none.
 
 ### TEXT-02: Text boxes are inputs
 

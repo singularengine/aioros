@@ -417,7 +417,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         }
     }
 
-    private Slot? On(Frame frame) => context.Plan.Planning && context.Plan.BoundPath(frame.Panel, frame.Flag!) is not null ? context.Plan.BoundFlag(frame.Panel, frame.Flag!) : null;
+    private Slot? On(Frame frame) => context.Plan.Planning && context.Plan.FlagPath(frame.Panel, frame.Flag!) is not null ? context.Plan.BoundFlag(frame.Panel, frame.Flag!) : null;
 
     /// <summary>Every combination of the values of the panels from <paramref name="depth"/> in, after <paramref name="key"/>: each panel's own, its other and, with a breakpoint, its narrow one.</summary>
     private IEnumerable<string> Keys(int depth, string key) =>

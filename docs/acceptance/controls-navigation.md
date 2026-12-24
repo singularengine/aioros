@@ -289,6 +289,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** a check box item's button is posted and then a radio item's
 - **Then** the flag flips as Avalonia's item flips it on a click (in the flyout as in the bar's menu) and the posted radio item is checked and its group's other item unchecked, the answer writing them `aria-checked` as they are.
 
+### NAVIGATION-110: A bar's menu item planned with its check bound takes each look of its state
+
+*Found writing ENGINE-548: the look of a checked item in a `Menu` bar's sub-menu was read from a surface Avalonia had not laid out again, so the plan gave both states the look of the state it was compiled in, Fluent moving a checked item's header past its check.*
+
+- **Given** a `Menu` bar whose item opens a menu holding a check box item with `IsChecked` bound to a model's flag
+- **When** the page is compiled for the flag set and for the flag cleared, and each plan, and the plan read back from a plans file, render both
+- **Then** the plan is kept and writes for each model what a page compiled with it writes: the item `aria-checked` and with the class of its look in that state.
+
 ### NAVIGATION-88: Context menus open at the pointer
 
 - **Given** a `Border` with a `ContextMenu` and another with a `ContextFlyout` of menu items, and a `TextBox` (whose Fluent theme gives a context flyout of cut, copy and paste)

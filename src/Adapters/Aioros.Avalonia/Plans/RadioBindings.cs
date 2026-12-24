@@ -40,6 +40,7 @@ internal static class RadioBindings
     private static (Func<object?, bool> Checked, Action<object?, bool> Write)? Radio(SlotSpec radio, MemberPaths paths) => radio.Kind switch
     {
         "convert" => Converted(radio, paths),
+        "check" when NegatedFlags.Negates(radio.Path) => (NegatedFlags.Shown(radio.Path!, paths, fallback: false), NegatedFlags.Writer(radio.Path!, paths)),
         "check" => Own(paths.Getter(radio.Path!), paths.Setter(radio.Path!)),
         _ => null,
     };

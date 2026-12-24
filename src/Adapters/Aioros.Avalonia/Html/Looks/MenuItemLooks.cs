@@ -83,7 +83,7 @@ internal static class MenuItemLooks
     /// <summary>Lays out again the menu surface an item is shown in, measured at its own size as it was realized.</summary>
     private static void Relayout(MenuItem item)
     {
-        if (item.GetVisualAncestors().OfType<Control>().LastOrDefault(ancestor => ancestor is MenuFlyoutPresenter or ContextMenu) is { } surface)
+        if (item.GetVisualAncestors().OfType<Control>().LastOrDefault(ancestor => ancestor is MenuFlyoutPresenter or ContextMenu || ancestor.GetVisualParent() is Panel host && Writers.Probes.Anchor(host) is not null) is { } surface)
         {
             foreach (var part in item.GetVisualDescendants().OfType<global::Avalonia.Layout.Layoutable>().Prepend(item).Concat(item.GetVisualAncestors().OfType<global::Avalonia.Layout.Layoutable>()))
             {

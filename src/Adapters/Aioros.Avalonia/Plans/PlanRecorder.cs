@@ -165,10 +165,13 @@ internal sealed class PlanRecorder
     /// The path a bound flag reads, with the negations Avalonia applies to it (<see cref="Flags.Logical"/>): <c>!Path</c>
     /// for a negated binding, <c>!!Path</c> for a doubly negated one, and the bound path otherwise.
     /// </summary>
-    public string? FlagPath(AvaloniaObject target, AvaloniaProperty property) =>
+    public string? FlagPath(AvaloniaObject target, AvaloniaProperty property) => Negations(target, property) ?? BoundPath(target, property);
+
+    /// <summary>The path of a negated or doubly negated binding written with its negations (<c>!Path</c>, <c>!!Path</c>), or nothing for any other binding.</summary>
+    public string? Negations(AvaloniaObject target, AvaloniaProperty property) =>
         NegatedPath(target, property) is { } negated ? "!" + negated
         : DoublyNegatedPath(target, property) is { } doubled ? "!!" + doubled
-        : BoundPath(target, property);
+        : null;
 
     public string? BoundPath(AvaloniaObject target, AvaloniaProperty property) => _paths.BoundPath(target, property) ?? LocalPath(target, property);
 

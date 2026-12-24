@@ -280,7 +280,7 @@ internal sealed class BrowserModals(HtmlContext context)
     {
         var plan = context.Plan;
         Forms.ControlStates.Record(plan, owner, property, state);
-        if (!bound && !(plan.Planning && plan.BoundPath(owner, property) is not null))
+        if (!bound && !(plan.Planning && plan.FlagPath(owner, property) is not null))
         {
             plan.Add(new StateNode(state, new SlotSpec(PlanStates.BrowserKind, null, open ? "True" : "False")) { Modal = true });
         }
@@ -290,14 +290,14 @@ internal sealed class BrowserModals(HtmlContext context)
     private void WhileOpen(Control owner, AvaloniaProperty property, bool open, string? whenOpen, string? whenClosed)
     {
         var plan = context.Plan;
-        if (plan.Planning && plan.BoundPath(owner, property) is { } path)
+        if (plan.Planning && plan.FlagPath(owner, property) is { } path)
         {
             var fallback = (property.GetMetadata(owner.GetType()) as IStyledPropertyMetadata)?.DefaultValue is true;
-            foreach (var (negate, text) in new[] { (false, whenOpen), (true, whenClosed) })
+            foreach (var (closed, text) in new[] { (false, whenOpen), (true, whenClosed) })
             {
                 if (text is not null)
                 {
-                    var slot = Flags.Of(path, negate, fallback);
+                    var slot = Flags.Logical(path, fallback, complement: closed);
                     plan.Add(new ConditionNode(slot.Getter, [new LiteralNode(text)]) { Source = slot.Spec });
                 }
             }

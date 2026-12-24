@@ -143,11 +143,12 @@ internal static class ExpanderWriters
 
     private static void WhileExpanded(HtmlContext context, Expander expander, string text)
     {
-        if (context.Plan.Planning && context.Plan.BoundPath(expander, Expander.IsExpandedProperty) is { } open)
+        var negated = NegatedStates.Write(context, expander, Expander.IsExpandedProperty, text);
+        if (!negated && context.Plan.Planning && context.Plan.BoundPath(expander, Expander.IsExpandedProperty) is { } open)
         {
             context.Plan.Add(new Runtime.Rendering.ConditionNode(Plans.PropertyPaths.Getter(open), [new Runtime.Rendering.LiteralNode(text)]) { Source = Runtime.Rendering.SlotSpec.Bound(open) });
         }
-        else if (expander.IsExpanded)
+        else if (!negated && expander.IsExpanded)
         {
             context.Plan.Literal(text);
         }

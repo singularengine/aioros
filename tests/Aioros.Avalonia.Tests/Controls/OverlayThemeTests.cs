@@ -416,6 +416,23 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-110")]
+    public async Task ABarsMenuItemPlannedWithItsCheckBoundTakesEachLookOfItsStateAsync()
+    {
+        const string Body = """<Menu><MenuItem Header="View"><MenuItem Header="Wrap" ToggleType="CheckBox" IsChecked="{Binding Wrap}" /></MenuItem></Menu>""";
+        MenuPicks[] picks = [new(), new() { Wrap = false }];
+
+        var looks = new List<string>();
+        foreach (var first in picks)
+        {
+            var page = await fixture.PlansLikeAvaloniaAsync(Body, first, first == picks[0] ? picks[1] : picks[0]);
+            looks.AddRange(picks.Select(model => Regex.Match(EngineFixture.Body(page, model), "role=\"menuitemcheckbox\" aria-checked=\"(true|false)\" tabindex=\"-1\" class=\"([^\"]*)\"").Value));
+        }
+
+        Assert.Equal(2, looks.Distinct().Count());
+    }
+
+    [Fact]
     [Trait("AC", "NAVIGATION-93")]
     public async Task MenuBarsTakeTheirThemesLooksAsync()
     {

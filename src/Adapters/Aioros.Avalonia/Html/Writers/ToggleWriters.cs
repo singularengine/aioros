@@ -107,6 +107,10 @@ internal static class ToggleWriters
         {
             context.Plan.Add(new ConditionNode(converted.Getter, [new LiteralNode(text)]) { Source = converted.Spec });
         }
+        else if (NegatedStates.Write(context, control, property, text, test))
+        {
+            return;
+        }
         else if (context.Plan.Planning && context.Plan.BoundPath(control, property) is { } path)
         {
             var slot = Slots.Test(path, test);

@@ -254,9 +254,13 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     /// </summary>
     internal Func<object?, bool> LogicalFlag(string path, bool fallback)
     {
-        var negations = path.Length - path.TrimStart('!').Length;
-        var get = Paths.Getter(path[negations..]);
-        return negations == 0 ? scope => get(scope) is true : scope => Logical(get(scope)) is { } logical ? logical != (negations % 2 == 1) : fallback;
+        if (NegatedFlags.Negates(path))
+        {
+            return NegatedFlags.Shown(path, Paths, fallback);
+        }
+
+        var get = Paths.Getter(path);
+        return scope => get(scope) is true;
     }
 
     /// <summary>
@@ -275,8 +279,8 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             var value = get(scope);
             var flag = negations switch
             {
-                "not" => Logical(value) is { } logical ? !logical : fallbackValue,
-                "not-not" => Logical(value) ?? fallbackValue,
+                "not" => NegatedFlags.Logical(value) is { } logical ? !logical : fallbackValue,
+                "not-not" => NegatedFlags.Logical(value) ?? fallbackValue,
                 _ => Plain(value) ?? fallbackValue,
             };
             return Boxed(flag != complement);
@@ -285,33 +289,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
 
     private static object Boxed(bool value) => value ? True : False;
 
-    private static bool? Logical(object? value) => value switch
-    {
-        bool flag => flag,
-        string text => bool.TryParse(text, out var parsed) ? parsed : null,
-        _ => Converted(value),
-    };
-
-    private static bool? Plain(object? value) => value switch
-    {
-        bool flag => flag,
-        null => null,
-        string text => bool.TryParse(text, out var parsed) ? parsed : null,
-        IConvertible => Converted(value),
-        _ => null,
-    };
-
-    private static bool? Converted(object? value)
-    {
-        try
-        {
-            return Convert.ToBoolean(value, CultureInfo.InvariantCulture);
-        }
-        catch (Exception exception) when (exception is InvalidCastException or FormatException)
-        {
-            return null;
-        }
-    }
+    private static bool? Plain(object? value) => value is IConvertible ? NegatedFlags.Logical(value) : null;
 
     /// <summary>A bound value through its converter, as Avalonia runs it: the value, the target type, the parameter and the culture.</summary>
     private ValueGetter Converted(SlotSpec spec)

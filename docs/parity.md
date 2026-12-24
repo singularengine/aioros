@@ -505,7 +505,7 @@ Binding kinds, modes and relative sources.
 | `BindingMode.OneTime` | unmeasured | Every render reads the current value; no criterion yet |  |
 | `BindingMode.OneWay` | equal |  | ENGINE-01 |
 | `BindingMode.OneWayToSource` | unmeasured | Written back on post like two-way; no criterion yet |  |
-| `BindingMode.TwoWay` | equal | Read on render, written back on post | ENGINE-07, TEXT-03 |
+| `BindingMode.TwoWay` | equal | Read on render, written back on post; a negated or doubly negated path (`!Path`, `!!Path`) on a check, a switch, a toggle, a radio, a menu item, an expansion, an overlay's or a panel's flag is written back as Avalonia's logical not writes it, only when the state changes | ENGINE-07, TEXT-03, ENGINE-547, ENGINE-548, ENGINE-549, ENGINE-550 |
 | `RelativeSourceMode.DataContext` | equal |  | ENGINE-01, ENGINE-29 |
 | `RelativeSourceMode.FindAncestor` | equal |  | ENGINE-30, ENGINE-34 |
 | `RelativeSourceMode.Self` | unmeasured | Resolved by Avalonia; no criterion yet |  |

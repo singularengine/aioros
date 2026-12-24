@@ -174,11 +174,12 @@ internal static class TreeWriters
         }
 
         context.Plan.Literal("<li><details");
-        if (context.Plan.Planning && context.Plan.BoundPath(item, TreeViewItem.IsExpandedProperty) is { } open)
+        var negated = NegatedStates.Write(context, item, TreeViewItem.IsExpandedProperty, " open");
+        if (!negated && context.Plan.Planning && context.Plan.BoundPath(item, TreeViewItem.IsExpandedProperty) is { } open)
         {
             context.Plan.Add(new ConditionNode(PropertyPaths.Getter(open), [new LiteralNode(" open")]) { Source = SlotSpec.Bound(open) });
         }
-        else if (item.IsExpanded)
+        else if (!negated && item.IsExpanded)
         {
             context.Plan.Literal(" open");
         }

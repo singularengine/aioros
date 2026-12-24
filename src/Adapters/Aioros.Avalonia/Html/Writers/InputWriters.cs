@@ -58,11 +58,12 @@ internal static partial class InputWriters
         context.Plan.Literal("\" value=\"on\"");
         context.Plan.Literal(ChangedFields.Checked(check));
         context.Invalid(check);
-        if (context.Plan.Planning && context.Plan.BoundPath(check, ToggleButton.IsCheckedProperty) is { } path)
+        var negated = NegatedStates.Write(context, check, ToggleButton.IsCheckedProperty, " checked");
+        if (!negated && context.Plan.Planning && context.Plan.BoundPath(check, ToggleButton.IsCheckedProperty) is { } path)
         {
             context.Plan.Add(new ConditionNode(PropertyPaths.Getter(path), [new LiteralNode(" checked")]) { Source = SlotSpec.Bound(path) });
         }
-        else if (check.IsChecked == true)
+        else if (!negated && check.IsChecked == true)
         {
             context.Plan.Literal(" checked");
         }

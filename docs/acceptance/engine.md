@@ -2369,3 +2369,35 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is kept and writes for each model what a page compiled with it writes, the read-only box with `readonly`
 - **When** both boxes are posted with new values and the button pressed, in a game being played and in a game over, through the engine and through the plan
 - **Then** both leave the same models: the box the negation makes read-only keeps its value and the editable one takes the posted value.
+
+### ENGINE-547: Avalonia writes a negated two-way state back through its logical not
+
+*Precedent: Avalonia's `BindingExpression.WriteValueToSource` and `LogicalNotNode.WriteValueToSource`: the new state is converted to `bool` (a null converts to none, so nothing is written), nothing is written while the state shown is unchanged and the binding holds no error, and each `!` writes the negation of what it receives to the node before it, the source's accessor converting the `bool` to its property's type.*
+
+- **Given** check boxes bound two way to `!Muted` (a `bool`), `!!Badge` (an object), `!Name` (a text), `!Clock` (a `decimal?`) and a three-state check box bound to `!Marker` (an object)
+- **When** they are posted ticked, unticked, and with the three-state box indeterminate, through the engine, for a fresh seat, a taken seat and a seat whose badge and marker are a number and a text
+- **Then** each source whose box changed receives its new state negated once per `!` and converted to its type (`Name` the text `False`, `Clock` `0` or `1`), a box whose state is unchanged writes nothing, a box whose value Avalonia cannot convert shows its default and writes when ticked, and an indeterminate box writes nothing.
+
+### ENGINE-548: A negated two-way check is planned and posted as Avalonia does
+
+- **Given** the check boxes of ENGINE-547, a `ToggleSwitch` bound to `!Hints`, a `ToggleButton` to `!!Locked`, a `ToggleSplitButton` to `!Paused`, two radios of a group bound to `Black` and `!Black`, a `CommandBarToggleButton` to `!Clockless` and a check box menu item to `!Silent`, all two way
+- **When** the page is compiled for a fresh seat, and its plan, and the plan read back from a plans file, render a fresh seat, a taken seat and a seat whose badge and marker are a number and a text
+- **Then** the plan is kept and writes for each model what a page compiled with it writes, each control checked as Avalonia converts its negated value
+- **When** every field is posted ticked, unticked and indeterminate with a radio chosen, and the menu item is pressed, through the engine and through the plan
+- **Then** both leave the same models, each source written back as ENGINE-547 states.
+
+### ENGINE-549: A negated two-way expansion is planned and posted as Avalonia does
+
+- **Given** expanders whose `IsExpanded` is bound two way to `!Collapsed` and to `!!Badge`, and a tree item whose `IsExpanded` is bound to `!Collapsed`
+- **When** the page is compiled for a fresh seat, and its plan, and the plan read back from a plans file, render a fresh seat, a taken seat and a seat whose badge is a number
+- **Then** the plan is kept and writes for each model what a page compiled with it writes, each `details` `open` as Avalonia converts its negated value
+- **When** the expanders are posted open, closed, and as a change of the first one, through the engine and through the plan
+- **Then** both leave the same models, each source written back negated as ENGINE-547 states.
+
+### ENGINE-550: A negated two-way overlay or panel flag is planned and posted as Avalonia does
+
+- **Given** a library's dialog marked `a:Web.Modal` and a library's panel marked `a:Web.Flag`, each with its `IsOpen` bound two way to `!Open`
+- **When** each page is compiled and its plan, and the plan read back from a plans file, render the model open and closed
+- **Then** the plan is kept and writes for each model what a page compiled with it writes: the dialog `open` and the panel flagged on while `Open` is false
+- **When** the dialog's open state is posted open with its check box and closed without it, and the panel's check box is posted on and as a change, through the engine and through the plan
+- **Then** both give the same answers and leave the same models, `Open` written back negated as ENGINE-547 states.

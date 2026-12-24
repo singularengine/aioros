@@ -133,10 +133,11 @@ internal static class ControlStates
         plan.Add(new StateValueNode(Prefix + index.ToString(CultureInfo.InvariantCulture), plan.End()));
     }
 
-    /// <summary>The state node of a travelling property bound two way to a model path, of a type a post's text parses to without Avalonia.</summary>
+    /// <summary>The state node of a travelling property bound two way to a model path, of a type a post's text parses to without Avalonia; a flag's path with its negations (ENGINE-550).</summary>
     public static void Record(Plans.PlanRecorder plan, AvaloniaObject control, AvaloniaProperty property, int index)
     {
-        if (plan.PathOf(control, property) is { } path && Plans.LocalBindings.Of(control, property) is { } binding && Plans.BindingModes.WritesToSource(binding) && TypeName(property.PropertyType) is { } type)
+        var path = (property.PropertyType == typeof(bool) ? plan.Negations(control, property) : null) ?? plan.PathOf(control, property);
+        if (path is not null && Plans.LocalBindings.Of(control, property) is { } binding && Plans.BindingModes.WritesToSource(binding) && TypeName(property.PropertyType) is { } type)
         {
             plan.Add(new StateNode(index, new SlotSpec("state", path, type)) { Modal = control is Control owner && Html.Variants.BrowserModals.Property(owner) == property });
         }

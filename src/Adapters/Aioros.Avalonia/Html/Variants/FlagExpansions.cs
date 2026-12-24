@@ -12,13 +12,13 @@ internal static class FlagExpansions
     public static void WriteExpanded(HtmlContext context, Panel owner, AvaloniaProperty property)
     {
         var plan = context.Plan;
-        if (plan.Planning && plan.BoundPath(owner, property) is { } path)
+        if (plan.Planning && plan.FlagPath(owner, property) is { } path)
         {
             var fallback = (property.GetMetadata(owner.GetType()) as IStyledPropertyMetadata)?.DefaultValue is true;
             plan.Literal(" aria-expanded=\"");
-            foreach (var (negate, text) in new[] { (false, "true"), (true, "false") })
+            foreach (var (closed, text) in new[] { (false, "true"), (true, "false") })
             {
-                var slot = Flags.Of(path, negate, fallback);
+                var slot = Flags.Logical(path, fallback, complement: closed);
                 plan.Add(new ConditionNode(slot.Getter, [new LiteralNode(text)]) { Source = slot.Spec });
             }
 

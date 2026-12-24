@@ -45,7 +45,7 @@ internal static class ChangedFields
     public static string Checked(Control toggle)
     {
         if (LocalBindings.Of(toggle, ToggleButton.IsCheckedProperty) is not { } binding || !BindingModes.WritesToSource(binding)
-            || binding is not IDescription { Description: { } path } || !ElementBindings.IsSimplePath(path) || toggle.DataContext is not { } context)
+            || binding is not IDescription { Description: { } description } || (description.TrimStart('!') is var path && !ElementBindings.IsSimplePath(path)) || toggle.DataContext is not { } context)
         {
             return string.Empty;
         }

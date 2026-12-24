@@ -31,3 +31,57 @@ public sealed partial class GameBoard : ObservableObject
     [RelayCommand]
     private void Resign() => IsOver = true;
 }
+
+public sealed partial class GameSeat : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool Muted { get; set; }
+
+    [ObservableProperty]
+    public partial object? Badge { get; set; }
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "north";
+
+    [ObservableProperty]
+    public partial object? Marker { get; set; }
+
+    [ObservableProperty]
+    public partial bool Hints { get; set; }
+
+    [ObservableProperty]
+    public partial bool Locked { get; set; }
+
+    [ObservableProperty]
+    public partial bool Paused { get; set; }
+
+    [ObservableProperty]
+    public partial bool Black { get; set; }
+
+    [ObservableProperty]
+    public partial bool Clockless { get; set; }
+
+    [ObservableProperty]
+    public partial bool Silent { get; set; }
+
+    [ObservableProperty]
+    public partial bool Collapsed { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? Clock { get; set; } = 5;
+
+    public System.Collections.Immutable.ImmutableList<string> Moves { get; private set; } = [];
+
+    public static GameSeat Fresh => new();
+
+    public static GameSeat Taken => new() { Muted = true, Badge = "gold", Name = "true", Marker = 0, Hints = true, Locked = true, Paused = true, Black = true, Clockless = true, Silent = true, Collapsed = true, Clock = 0 };
+
+    public static GameSeat Counted => new() { Badge = 1, Marker = "east", Clock = null };
+
+    public string State => string.Join(',', ((object?[])[Muted, Badge, Name, Marker, Hints, Locked, Paused, Black, Clockless, Silent, Collapsed, Clock]).Select(Typed).Append(string.Join('+', Moves)));
+
+    private static string Typed(object? value) => value is null ? "null" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{value.GetType().Name}:{value}");
+
+    [RelayCommand]
+    private void Play(string square) => Moves = Moves.Add(square);
+}

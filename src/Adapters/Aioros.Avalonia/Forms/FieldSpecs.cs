@@ -41,7 +41,7 @@ internal static class FieldSpecs
     private static SlotSpec? Describe(PlanRecorder plan, Control control) => control switch
     {
         _ when LibraryCommands.Inside(control) => null,
-        _ when Html.Variants.BrowserModals.Property(control) is { } open => Written(plan, control, open) is { } path ? new SlotSpec("toggle", path, "on") : null,
+        _ when Html.Variants.BrowserModals.Property(control) is { } open => WrittenFlag(plan, control, open) is { } path ? new SlotSpec("toggle", path, "on") : null,
         _ when Drag.IsTarget(control) => ActionFieldSpecs.Drop(plan, control),
         FilePicker => null,
         ColorPicker picker => Simple(plan, picker, ColorView.ColorProperty, "color"),
@@ -57,8 +57,8 @@ internal static class FieldSpecs
         TimePicker picker => Simple(plan, picker, TimePicker.SelectedTimeProperty, "time"),
         ComboBox combo => Combo(plan, combo) ?? Kept(combo, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty),
         PipsPager pager => Page(plan, pager),
-        Panel panel when Html.Variants.BrowserFlags.Property(panel) is { } flag => Written(plan, panel, flag) is { } path ? new SlotSpec("toggle", path, "on") : null,
-        Expander expander => Written(plan, expander, Expander.IsExpandedProperty) is { } open ? new SlotSpec("toggle", open, "on") : null,
+        Panel panel when Html.Variants.BrowserFlags.Property(panel) is { } flag => WrittenFlag(plan, panel, flag) is { } path ? new SlotSpec("toggle", path, "on") : null,
+        Expander expander => WrittenFlag(plan, expander, Expander.IsExpandedProperty) is { } open ? new SlotSpec("toggle", open, "on") : null,
         TabbedPage tabbed => Tabs(plan, tabbed),
         SelectingItemsControl list => Choice(plan, list),
         Button { TemplatedParent: PipsPager pager } button when PagerWriters.IsStep(button) => Step(plan, pager, button),
@@ -96,7 +96,7 @@ internal static class FieldSpecs
     }
 
     /// <summary>Whether a field writes into the model, not into the page's own state (<see cref="LocalPaths"/>).</summary>
-    private static bool Model(SlotSpec spec) => spec.Path is { } path && !LocalPaths.TryRead(path, out _);
+    private static bool Model(SlotSpec spec) => spec.Path is { } path && !LocalPaths.TryRead(NegatedFlags.Source(path), out _);
 
     private static SlotSpec? Radio(PlanRecorder plan, RadioButton radio)
     {
@@ -107,11 +107,11 @@ internal static class FieldSpecs
 
         return BoundConverters.Of(plan, radio, ToggleButton.IsCheckedProperty) is { } converted
             ? converted.Spec
-            : Written(plan, radio, ToggleButton.IsCheckedProperty) is { } path ? new SlotSpec("check", path) : null;
+            : WrittenFlag(plan, radio, ToggleButton.IsCheckedProperty) is { } path ? new SlotSpec("check", path) : null;
     }
 
     private static SlotSpec? Check(PlanRecorder plan, CheckBox check) =>
-        check.Command is null && Written(plan, check, ToggleButton.IsCheckedProperty) is { } path
+        check.Command is null && WrittenFlag(plan, check, ToggleButton.IsCheckedProperty) is { } path
             ? new SlotSpec("check", path, Enabled(check)) { Values = [check.IsThreeState ? "three" : "two"] }
             : null;
 
@@ -139,10 +139,10 @@ internal static class FieldSpecs
             : null;
 
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleButton toggle, string enabled) =>
-        toggle.Command is null && Written(plan, toggle, ToggleButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
+        toggle.Command is null && WrittenFlag(plan, toggle, ToggleButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
 
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleSplitButton toggle, string enabled) =>
-        toggle.Command is null && Written(plan, toggle, ToggleSplitButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
+        toggle.Command is null && WrittenFlag(plan, toggle, ToggleSplitButton.IsCheckedProperty) is { } path ? new SlotSpec("toggle", path, enabled) : null;
 
     /// <summary>
     /// A text, masked, auto-complete or number box's field. A disabled box, or one written read-only, is locked: the plan
@@ -309,6 +309,16 @@ internal static class FieldSpecs
 
     internal static string? Written(PlanRecorder plan, AvaloniaObject control, AvaloniaProperty property) =>
         plan.PathOf(control, property) is { } path && (LocalPaths.TryRead(path, out _) || (LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding))) ? path : null;
+
+    /// <summary>
+    /// The path a two-way <c>bool</c> state writes back: a negated binding's written with its negations (<c>!Path</c>,
+    /// <c>!!Path</c>), which a post writes as Avalonia's logical not does (ENGINE-548), or nothing when it does not write
+    /// back; otherwise the bound path (<see cref="Written"/>).
+    /// </summary>
+    internal static string? WrittenFlag(PlanRecorder plan, AvaloniaObject control, AvaloniaProperty property) =>
+        plan.Negations(control, property) is { } negated
+            ? LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding) ? negated : null
+            : Written(plan, control, property);
 
     private static string Enabled(Control control) => control.IsEffectivelyEnabled ? "on" : "off";
 

@@ -49,7 +49,7 @@ internal static class ActionFieldSpecs
     /// </summary>
     public static SlotSpec? Flip(PlanRecorder plan, Control control) =>
         control is MenuItem { ToggleType: MenuItemToggleType.CheckBox, Command: null } item && !LocalBindings.HasBinding(item, MenuItem.CommandProperty)
-        && FieldSpecs.Written(plan, item, MenuItem.IsCheckedProperty) is { } flipped
+        && FieldSpecs.WrittenFlag(plan, item, MenuItem.IsCheckedProperty) is { } flipped
             ? new SlotSpec("flip", flipped)
             : null;
 

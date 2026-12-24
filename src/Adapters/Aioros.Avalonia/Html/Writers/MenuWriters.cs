@@ -322,9 +322,9 @@ internal static class MenuWriters
             return null;
         }
 
-        var negated = context.Plan.NegatedPath(item, MenuItem.IsCheckedProperty);
+        var negated = context.Plan.Negations(item, MenuItem.IsCheckedProperty);
         return (negated ?? context.Plan.BoundPath(item, MenuItem.IsCheckedProperty)) is { } path
-            ? (Flags.Of(path, negated is not null, fallback: false), Flags.Of(path, negated is not null, fallback: false, complement: true))
+            ? (Flags.Logical(path, fallback: false), Flags.Logical(path, fallback: false, complement: true))
             : null;
     }
 

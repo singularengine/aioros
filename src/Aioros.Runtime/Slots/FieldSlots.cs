@@ -43,6 +43,11 @@ internal static class FieldSlots
         }
 
         var paths = slots.Paths;
+        if (NegatedFlags.Negates(path))
+        {
+            return Negated(field, path, paths);
+        }
+
         var get = paths.Getter(path);
         var set = paths.Setter(path);
         return field.Kind switch
@@ -64,6 +69,24 @@ internal static class FieldSlots
             "page" => Page(field, set, slots),
             "page-step" => PageStep(field, get, set, slots),
             _ => paths.Fallback?.Binding(field, paths),
+        };
+    }
+
+    /// <summary>
+    /// A check box's, switch's, toggle's or expander's binding, or a travelling flag's, through a negated path
+    /// (ENGINE-548): the state a post gives it, as its binder sets it, written back as Avalonia's logical not writes it;
+    /// none for any other field.
+    /// </summary>
+    private static FieldBinding? Negated(SlotSpec field, string path, MemberPaths paths)
+    {
+        var bind = NegatedFlags.Binding(path, paths);
+        return field switch
+        {
+            { Kind: "check" or "toggle", Argument: not "on" } => static (_, _) => { },
+            { Kind: "toggle" } or { Kind: "check", Values: ["two", ..] } => (scope, value) => bind(scope, value is not null),
+            { Kind: "check" } => (scope, value) => bind(scope, value switch { "true" => true, "false" => false, _ => null }),
+            { Kind: "state", Argument: "bool" } => (scope, value) => bind(scope, bool.TryParse(value, out var flag) ? flag : null),
+            _ => null,
         };
     }
 
@@ -126,7 +149,7 @@ internal static class FieldSlots
         field.Kind switch
         {
             CompositeFields.Kind => CompositeFields.Members(field).Select(Written).OfType<string>(),
-            RadioFields.Kind => RadioFields.Radios(field).Select(radio => radio.Path).OfType<string>().Distinct(StringComparer.Ordinal),
+            RadioFields.Kind => RadioFields.Radios(field).Select(radio => radio.Path).OfType<string>().Select(NegatedFlags.Source).Distinct(StringComparer.Ordinal),
             _ => Written(field) is { } path ? [path] : [],
         };
 
@@ -134,7 +157,8 @@ internal static class FieldSlots
     public static string? Written(SlotSpec field) => field switch
     {
         { Kind: "check" or "toggle", Argument: not "on" } => null,
-        { Kind: "text" or "choice" or "check" or "toggle" or "number" or "state" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-indexes" or "page" or "page-step" or "color" or "flip" } => field.Path,
+        { Kind: "check" or "toggle" or "flip" or "state", Path: { } path } => NegatedFlags.Source(path),
+        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
         _ => null,
     };
 
@@ -145,6 +169,17 @@ internal static class FieldSlots
         if (field.Kind == "drop")
         {
             return Drop(field, slots);
+        }
+
+        if (field is { Kind: "flip", Path: { } negated } && NegatedFlags.Negates(negated))
+        {
+            var shown = NegatedFlags.Shown(negated, slots.Paths, fallback: false);
+            var write = NegatedFlags.Writer(negated, slots.Paths);
+            return new FieldCommand(static _ => null, (scope, _) =>
+            {
+                write(scope, !shown(scope));
+                return ValueTask.CompletedTask;
+            });
         }
 
         if (field is { Kind: "flip", Path: { } flipped })

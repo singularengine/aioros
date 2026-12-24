@@ -172,6 +172,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor UnidentifiedList = new(
+        "AIOROS033",
+        "A list with fields in its items and no identity",
+        "The list bound to '{0}' has fields or buttons in its items and its items ('{1}') have no identity, so a post can only tell that its count changed and the engine answers every post that changes it; give '{1}' an Id property or set a:Web.ItemKey on the list",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor HeadMarkup = new(
         "AIOROS034",
         "A page head attribute takes text or {x:Static}",

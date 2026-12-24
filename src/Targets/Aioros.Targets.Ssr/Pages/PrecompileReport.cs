@@ -65,9 +65,9 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
             }
             else
             {
-                var error = $"{outcome.Located}error {Code}: {outcome.Route}: {reason}";
-                errors.Add(error);
-                lines.Add("  " + error);
+                var failed = Unplanned(outcome, reason);
+                errors.AddRange(failed);
+                lines.AddRange(failed.Select(static error => "  " + error));
             }
         }
 
@@ -128,6 +128,10 @@ public sealed record PrecompileReport(string Text, ImmutableArray<string> Errors
         ArgumentNullException.ThrowIfNull(check);
         return this with { Text = Text + check.Text, Errors = Errors.AddRange(check.Errors) };
     }
+
+    /// <summary>The errors of a page that did not compile to a plan: its first reason, then every other its compile found, so the author fixes them all at once.</summary>
+    private static string[] Unplanned(WarmupOutcome outcome, string reason) =>
+        [$"{outcome.Located}error {Code}: {outcome.Route}: {reason}", .. outcome.FurtherFailures.Select(further => $"error {Code}: {outcome.Route}: {further}")];
 
     private static string Unprecompiled(WarmupOutcome outcome, string severity) =>
         $"{outcome.Located}{severity} {FallbackCode}: {outcome.Route}: not precompiled: {outcome.Reason}; its first request compiles it, and the engine renders every request of it if its plan cannot be kept";

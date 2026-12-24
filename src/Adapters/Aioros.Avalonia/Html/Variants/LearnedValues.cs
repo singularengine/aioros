@@ -23,7 +23,7 @@ internal static class LearnedValues
     /// <summary>Whether the property is a geometry bound through a converter, which the plan learns per value.</summary>
     public static bool Learns(AvaloniaObject control, AvaloniaProperty property) =>
         LocalBindings.Of(control, property) is { } binding
-        && (typeof(Geometry).IsAssignableFrom(property.PropertyType) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant) && BindingFormats.Converter(binding) is null);
+        && (typeof(Geometry).IsAssignableFrom(property.PropertyType) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant));
 
     public static AvaloniaProperty? Next(Control control, HashSet<(Control, AvaloniaProperty)> expanding) =>
         AvaloniaPropertyRegistry.Instance.GetRegistered(control).FirstOrDefault(property => !expanding.Contains((control, property)) && Learns(control, property));
@@ -33,9 +33,16 @@ internal static class LearnedValues
         expanding.Add((control, property));
         try
         {
-            if (plan.BoundPath(control, property) is not { } path || path.StartsWith('^'))
+            var converted = property.PropertyType == typeof(ThemeVariant) && BindingFormats.Converter(LocalBindings.Of(control, property)!) is not null;
+            if ((converted ? plan.RawBoundPath(control, property) : plan.BoundPath(control, property)) is not { } path || path.StartsWith('^'))
             {
                 plan.Fail($"{control.GetType().Name}.{property.Name} is bound through a converter to a value outside the item's scope, which the plan cannot learn");
+                return;
+            }
+
+            if ((converted ? Converted(control, property, path) : property.PropertyType == typeof(ThemeVariant) ? Variants() : Values(control, property, path)) is not { } cases)
+            {
+                plan.Fail($"{control.GetType().Name}.{property.Name} is bound through a converter from a value that is not a bool or an enum, whose values the plan cannot list");
                 return;
             }
 
@@ -43,7 +50,7 @@ internal static class LearnedValues
             var bodies = ImmutableArray.CreateBuilder<ImmutableArray<IPlanNode>>();
             using (plan.Learning(control, property))
             {
-                foreach (var (key, value) in property.PropertyType == typeof(ThemeVariant) ? Variants() : Values(control, property, path))
+                foreach (var (key, value) in cases)
                 {
                     using (LocalBindings.Override(control, property, value))
                     {
@@ -63,6 +70,38 @@ internal static class LearnedValues
         finally
         {
             expanding.Remove((control, property));
+        }
+    }
+
+    /// <summary>
+    /// The variants a converter gives for every value its source can hold, a <c>bool</c> (and null for a nullable one) or
+    /// every value of an enum, each keyed by the source's value (a page's light switch bound through a bool-to-variant
+    /// converter); nothing for any other source.
+    /// </summary>
+    private static List<(string Key, object? Value)>? Converted(Control control, AvaloniaProperty property, string path)
+    {
+        var binding = LocalBindings.Of(control, property)!;
+        var converter = BindingFormats.Converter(binding)!;
+        var parameter = BindingFormats.Parameter(binding);
+        object?[]? domain = PropertyPaths.Getter(path)(control.DataContext) switch
+        {
+            bool => [false, true, null],
+            Enum value => [.. Enum.GetValues(value.GetType()).Cast<object?>()],
+            _ => null,
+        };
+        return domain?.SelectMany(value => Convert(converter, value, parameter) is var (converted, variant) && converted ? [(LearnedNode.KeyOf(value), variant)] : Array.Empty<(string, object?)>()).ToList();
+    }
+
+    /// <summary>The variant the converter gives for a value, or nothing when it throws for it (a value the model never holds, such as null for a <c>bool</c>).</summary>
+    private static (bool Converted, object? Variant) Convert(global::Avalonia.Data.Converters.IValueConverter converter, object? value, object? parameter)
+    {
+        try
+        {
+            return (true, converter.Convert(value, typeof(ThemeVariant), parameter, System.Globalization.CultureInfo.CurrentCulture) as ThemeVariant);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return (false, null);
         }
     }
 

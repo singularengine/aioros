@@ -8,6 +8,7 @@ using System.Globalization;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Diagnostics;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Controls.Presenters;
@@ -108,10 +109,29 @@ internal static class ButtonWriters
         context.Plan.Literal("|");
         context.Plan.Value(button, Button.CommandParameterProperty);
         context.Plan.Literal("\"" + HotKeys.Attributes(button));
+        Unfocusable(context, button);
         context.Root(button, context.Sheet.States(look), style);
         context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
         WriteInside(context, button, parts, option);
         context.Plan.Literal("</button>");
+    }
+
+    /// <summary>
+    /// Takes a button the page makes unfocusable (<c>Focusable="False"</c> on it, or bound to a model that says so) out of
+    /// the tab order as <c>tabindex="-1"</c>, still clicked as Avalonia still clicks it, each render reading a bound value;
+    /// a theme's or a type's default is left to the writer of the part it styles (a list's options rove their own).
+    /// </summary>
+    private static void Unfocusable(HtmlContext context, Button button)
+    {
+        if (context.Plan.Planning && context.Plan.FlagPath(button, global::Avalonia.Input.InputElement.FocusableProperty) is { } path)
+        {
+            var focusable = Flags.Logical(path, fallback: true, complement: true);
+            context.Plan.Add(new Aioros.Runtime.Rendering.ConditionNode(focusable.Getter, [new Aioros.Runtime.Rendering.LiteralNode(" tabindex=\"-1\"")]) { Source = focusable.Spec });
+        }
+        else if (!button.Focusable && button.GetDiagnostic(global::Avalonia.Input.InputElement.FocusableProperty).Priority == BindingPriority.LocalValue)
+        {
+            context.Plan.Literal(" tabindex=\"-1\"");
+        }
     }
 
     /// <summary>A button with no command and an address, written as a link with its look, as a <c>HyperlinkButton</c> is (BUTTONS-124).</summary>
@@ -122,6 +142,7 @@ internal static class ButtonWriters
         style.Append(style.ToString().Contains("display:", StringComparison.Ordinal) ? string.Empty : "display:inline-flex;align-items:center;justify-content:center;");
         context.Plan.Literal("<a");
         LinkAddresses.Write(context.Plan, button);
+        Unfocusable(context, button);
         context.Root(button, CssValues.Join("lk", context.Sheet.States(look)), style);
         context.Plan.Literal(">");
         WriteInside(context, button, parts, option);
@@ -163,6 +184,7 @@ internal static class ButtonWriters
         MinHeight(style, button);
         context.Plan.Literal("<button type=\"button\"" + attributes);
         more?.Invoke();
+        Unfocusable(context, button);
         context.Root(button, context.Sheet.States(look), style);
         context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
         WriteInside(context, button, parts);

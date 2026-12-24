@@ -79,8 +79,19 @@ internal static class RangeWriters
         else
         {
             var minimum = bar.Minimum;
-            context.Plan.Literal($"<progress max=\"{CssValues.Num(bar.Maximum - minimum)}\" value=\"");
-            RangeParts.Slot(context, bar, RangeBase.ValueProperty, Slots.FormatOf("offset", CssValues.Num(minimum), bar.Maximum.ToString("R", CultureInfo.InvariantCulture)));
+            if (LocalBindings.IsBound(bar, RangeBase.MaximumProperty) && !bar.ShowProgressText)
+            {
+                context.Plan.Literal("<progress max=\"");
+                RangeParts.Slot(context, bar, RangeBase.MaximumProperty, Slots.FormatOf("offset", CssValues.Num(minimum)));
+                context.Plan.Literal("\" value=\"");
+                RangeParts.Slot(context, bar, RangeBase.ValueProperty, Slots.FormatOf("offset", CssValues.Num(minimum)));
+            }
+            else
+            {
+                context.Plan.Literal($"<progress max=\"{CssValues.Num(bar.Maximum - minimum)}\" value=\"");
+                RangeParts.Slot(context, bar, RangeBase.ValueProperty, Slots.FormatOf("offset", CssValues.Num(minimum), bar.Maximum.ToString("R", CultureInfo.InvariantCulture)));
+            }
+
             context.Plan.Literal("\"");
         }
 

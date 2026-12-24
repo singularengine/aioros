@@ -30,6 +30,8 @@ public sealed partial class ExtensionFamilyViewModel : ObservableObject
     }
 
     public FileTypeColors.Family FamilyKind { get; }
+
+    public string Id => FamilyKind.ToString();
     public ObservableCollection<ExtensionViewModel> Members { get; }
     public IBrush Swatch { get; }
 
@@ -57,6 +59,7 @@ public sealed class ExtensionViewModel(ExtensionStat stat)
     public ExtensionStat Stat { get; } = stat;
 
     public string Extension => Stat.Extension;
+    public string Id => Stat.Extension;
     public string DisplayName => Stat.DisplayName;
     public long TotalSize => Stat.TotalSize;
     public int FileCount => Stat.FileCount;

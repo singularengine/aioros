@@ -35,6 +35,7 @@ public sealed partial class DuplicateCopyViewModel : ObservableObject
     public FileNode Node { get; }
     public bool IsFolder { get; }
     public string FullPath { get; }
+    public string Id => FullPath;
     public IBrush Swatch { get; }
 
     /// <summary>Marked for removal. The last surviving copy can never be selected.</summary>
@@ -101,6 +102,8 @@ public sealed partial class DuplicateGroupViewModel : ObservableObject
     }
 
     public DuplicateGroup Group { get; }
+
+    public string Id => Group.Signature;
     public ObservableCollection<DuplicateCopyViewModel> Copies { get; }
 
     public bool IsFolder => Group.IsFolder;

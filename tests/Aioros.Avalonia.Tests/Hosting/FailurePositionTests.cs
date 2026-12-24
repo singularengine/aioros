@@ -46,7 +46,8 @@ public sealed class FailurePositionTests(EngineFixture fixture)
             """, "<TextBlock Text=\"{Binding Tick}\"", new Ticking());
 
         Assert.False(page.Reusable);
-        Assert.StartsWith("the compiled plan does not reproduce the Avalonia render: the body differs at byte ", page.Failure, StringComparison.Ordinal);
+        Assert.StartsWith("the compiled plan does not reproduce the Avalonia render: the content of a <", page.Failure, StringComparison.Ordinal);
+        Assert.Contains(" differs from Avalonia's at byte ", page.Failure, StringComparison.Ordinal);
         Assert.Equal(expected, page.FailureAt);
     }
 

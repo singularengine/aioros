@@ -15,6 +15,8 @@ public sealed class SnapshotViewModel(SnapshotInfo info)
 {
     public SnapshotInfo Info { get; } = info;
 
+    public string Id => Info.FilePath;
+
     public string RootPath => Info.RootPath;
     public string TakenText => Loc.Format("Snap.Taken", Info.TakenUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
     public string SizeText => SizeFormatter.Format(Info.TotalBytes);

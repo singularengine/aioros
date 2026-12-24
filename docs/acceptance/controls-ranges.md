@@ -2,7 +2,7 @@
 
 Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/Adapters/Aioros.Avalonia/Html/Families/RangesFamily.cs`). Each control is the native element the web has for it (`<input type="range">`, `<progress>`, `<input type="date">`, `<input type="time">`) with the Fluent look read from the realized template. Fluent's calendar is a static table of the month Avalonia computed; a calendar of another theme is written through its template, its navigation, caption and days posting their clicks and its arrows moving the focus in the keyboard module.
 
-40 criteria. Each has an identifier and exactly one test.
+41 criteria. Each has an identifier and exactly one test.
 
 ## Range controls
 
@@ -277,3 +277,11 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a bound themed calendar whose template's caption is a month select and a year select bound to a library's attached properties (shaped as Aioros.Cosmo's `CalendarCaption`: the culture's abbreviated month names and the years from a hundred before today to today, widened to the shown year)
 - **When** the page is compiled
 - **Then** the plan is reusable and writes Avalonia's bytes for June 2025, for January of this year, for a year 120 years ago and for one three years ahead: the shown month and year selected among the years computed for the render; with the library's `plain` class, which shows the caption's label and hides the selects (as Aioros.Cosmo's calendars without `dropdown`), the plan writes the label computed for each render and learns nothing from the hidden selects.
+
+## Ranges the model sizes
+
+### RANGES-41: Bound maximums follow the model
+
+- **Given** a `ProgressBar` with `Minimum="0"`, a bound `Maximum` and a bound `Value` (Aurora's track position over its duration)
+- **When** the page is compiled for a 200 long track and rendered for an 80 long one, also from the plans file
+- **Then** the plan is reusable, its `<progress>` writes each model's range (`max="80" value="60"`), and the second model's page matches its desktop render within 3% of its pixels; a bar showing its progress text, whose text reads the range, keeps failing the plan with its maximum named.

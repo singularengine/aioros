@@ -91,40 +91,35 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
     }
 
     /// <summary>
-    /// The first binding of a written control (or of an object it holds, such as a transform) that no slot reads: such a
-    /// value would be frozen at the compiled model's.
+    /// Every binding of a written control (or of an object it holds, such as a transform) that no slot reads, with the
+    /// control: such a value would be frozen at the compiled model's.
     /// </summary>
-    public (string Reason, Control Control)? Unfollowed()
-    {
-        foreach (var control in _written)
-        {
-            if (Unfollowed(control, 0) is { } reason)
-            {
-                return (reason, control);
-            }
-        }
+    public IEnumerable<(string Reason, Control Control)> Unfollowed() =>
+        _written.Distinct().SelectMany(control => Unfollowed(control, 0).Select(reason => (reason, control)));
 
-        return null;
-    }
-
-    private string? Unfollowed(AvaloniaObject target, int depth)
+    private IEnumerable<string> Unfollowed(AvaloniaObject target, int depth)
     {
         bool? constant = null;
         foreach (var property in RegisteredProperties.Of(target.GetType()))
         {
             if (LocalBindings.Of(target, property) is { } binding && !_followed.Contains((target, property)) && !ElementBindings.IsElementReference(binding) && !FollowsConstantElement(target, property))
             {
-                return $"{target.GetType().Name}.{property.Name} is bound, and the plan does not follow it";
+                yield return $"{Named(target, property)} is bound, and the plan does not follow it";
             }
 
-            if (depth < 3 && !property.IsDirect && !(constant ??= target is StyledElement holder && ConstantBindings.ConstantItem(holder)) && Held(target.GetValue(property)).Select(held => Unfollowed(held, depth + 1)).FirstOrDefault(reason => reason is not null) is { } inner)
+            if (depth < 3 && !property.IsDirect && !(constant ??= target is StyledElement holder && ConstantBindings.ConstantItem(holder)))
             {
-                return inner;
+                foreach (var inner in Held(target.GetValue(property)).SelectMany(held => Unfollowed(held, depth + 1)))
+                {
+                    yield return inner;
+                }
             }
         }
-
-        return null;
     }
+
+    /// <summary>The property as XAML names it on the object: <c>Border.Opacity</c>, an attached one by its owner (<c>Canvas.Left on a Line</c>).</summary>
+    public static string Named(AvaloniaObject target, AvaloniaProperty property) =>
+        property.IsAttached ? $"{property.OwnerType.Name}.{property.Name} on a {target.GetType().Name}" : $"{target.GetType().Name}.{property.Name}";
 
     private static IEnumerable<AvaloniaObject> Held(object? value) => value switch
     {

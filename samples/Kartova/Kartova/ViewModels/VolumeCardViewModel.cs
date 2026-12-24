@@ -9,6 +9,8 @@ public sealed class VolumeCardViewModel(VolumeInfo volume)
 {
     public VolumeInfo Volume { get; } = volume;
 
+    public string Id => Volume.RootPath;
+
     public string RootPath => Volume.RootPath;
     public string Title => Volume.DisplayName;
 

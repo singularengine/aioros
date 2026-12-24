@@ -134,6 +134,24 @@ internal sealed class PlanRecorder
     /// A value a style's setter binds to the target's data context, as the slot of its path from the current scope; the
     /// plan fails for a binding it cannot read that way (a converter, a path that is not a member path, another scope).
     /// </summary>
+    /// <summary>
+    /// Writes a bound value formatted from the model's own value, not the property's converted one, so the render the plan
+    /// is checked against formats what the plan's slot reads (path data as the text the model holds, not the geometry
+    /// Avalonia parsed from it).
+    /// </summary>
+    public void ModelValue(AvaloniaObject target, AvaloniaProperty property, ValueFormat format, string? argument = null)
+    {
+        if (Planning && ValueSlots.Write(this, target, property, format, argument))
+        {
+            return;
+        }
+
+        var value = target is StyledElement { DataContext: { } scope } && LocalBindings.Of(target, property) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path)
+            ? Slots.Path(path).Getter(scope)
+            : target.GetValue(property);
+        Text(ValueFormats.Apply(format, value, argument));
+    }
+
     public void StyledValue(AvaloniaObject target, AvaloniaProperty property, ValueFormat format)
     {
         if (Planning && _paths.StyledPath(target, property) is { } path)
@@ -222,14 +240,19 @@ internal sealed class PlanRecorder
     public void Written(Control control) => _followed.Written(control);
 
     /// <summary>
-    /// Fails the plan on the first binding of a written control (or of an object it holds, such as a transform) that no
-    /// slot reads: such a value would be frozen at the compiled model's.
+    /// Fails the plan on every binding of a written control (or of an object it holds, such as a transform) that no slot
+    /// reads: such a value would be frozen at the compiled model's.
     /// </summary>
     public void FailOnUnfollowed()
     {
-        if (_followed.Unfollowed() is var (reason, control))
+        foreach (var (reason, control) in _followed.Unfollowed().ToList())
         {
-            FailAt(reason, control);
+            var subject = reason[..(reason.IndexOf(" is bound", StringComparison.Ordinal) + " is bound".Length)];
+            var at = SourcePositions.Of(control, _writing);
+            if (!_failures.Any(failure => failure.At == at && failure.Reason.StartsWith(subject, StringComparison.Ordinal)))
+            {
+                FailAt(reason, control);
+            }
         }
     }
 
@@ -285,12 +308,24 @@ internal sealed class PlanRecorder
 
     private void FailAt(string reason, AvaloniaObject? element)
     {
+        var at = SourcePositions.Of(element, _writing);
         if (Failure is null)
         {
             Failure = reason;
-            FailureAt = SourcePositions.Of(element, _writing);
+            FailureAt = at;
+        }
+
+        var failure = new PlanFailure(reason, at);
+        if (!_failures.Contains(failure))
+        {
+            _failures.Add(failure);
         }
     }
+
+    private readonly List<PlanFailure> _failures = [];
+
+    /// <summary>The page with what its compile reports: where it failed, every reason it failed in the order the page was written (<see cref="CompiledPage.Failures"/>), and its warnings.</summary>
+    public CompiledPage Reported(CompiledPage page) => page with { FailureAt = FailureAt, Failures = [.. _failures], Warnings = Warnings };
 
     private readonly Stack<AvaloniaObject> _writing = new();
 
@@ -314,7 +349,7 @@ internal sealed class PlanRecorder
     /// <summary>Runs a write the plan may still take back, and gives the reason it failed, if it did, without failing the plan.</summary>
     public string? Attempt(Action write)
     {
-        var (kept, keptAt) = (Failure, FailureAt);
+        var (kept, keptAt, count) = (Failure, FailureAt, _failures.Count);
         Failure = null;
         try
         {
@@ -324,6 +359,7 @@ internal sealed class PlanRecorder
         finally
         {
             (Failure, FailureAt) = (kept, keptAt);
+            _failures.RemoveRange(count, _failures.Count - count);
         }
     }
 

@@ -1,0 +1,228 @@
+using System.Globalization;
+using System.Text;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Html.Panels;
+using Aioros.Avalonia.Plans;
+using Avalonia;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Path = Avalonia.Controls.Shapes.Path;
+
+namespace Aioros.Avalonia.Html.Vectors;
+
+/// <summary>
+/// A shape whose geometry the model gives, a bound <c>Polyline.Points</c> or <c>Polygon.Points</c> or a bound
+/// <c>Path.Data</c>, drawn as SVG whose size, view box and geometry are slots computed from each model's value as
+/// Avalonia's <c>Shape.CalculateSizeAndTransform</c> sizes the shape: its geometry's bounds from the origin without a
+/// stretch, the bounds themselves in the view box with one. Path data is written from the markup Avalonia parses
+/// (<see cref="PathMarkupParser"/>) and keeps its fill rule. Its paint must not depend on the bounds, so a gradient or
+/// image fill or stroke leaves the geometry to the engine.
+/// </summary>
+internal static class BoundGeometry
+{
+    /// <summary>The property that gives the shape's geometry when the model binds it, or nothing.</summary>
+    public static AvaloniaProperty? Property(HtmlContext context, Shape shape) => shape switch
+    {
+        Polyline when context.Plan.ReadsModel(shape, Polyline.PointsProperty) => Polyline.PointsProperty,
+        Polygon when context.Plan.ReadsModel(shape, Polygon.PointsProperty) => Polygon.PointsProperty,
+        Path when context.Plan.ReadsModel(shape, Path.DataProperty) => Path.DataProperty,
+        _ => null,
+    };
+
+    /// <summary>Whether the shape's paint is the same whatever its bounds: no paint, or solid colors.</summary>
+    public static bool Paintable(Shape shape) => shape.Fill is null or ISolidColorBrush && shape.Stroke is null or ISolidColorBrush;
+
+    /// <summary>Writes the shape when the model gives its geometry and its paint does not depend on its bounds, and says whether it did.</summary>
+    public static bool Writes(HtmlContext context, Shape shape, ParentKind parent)
+    {
+        if (Property(context, shape) is not { } property || !Paintable(shape))
+        {
+            return false;
+        }
+
+        Writers.ShapeWriters.FailWhenBound(context, shape, pointsFollow: true);
+        Write(context, shape, parent, property);
+        return true;
+    }
+
+    private static void Write(HtmlContext context, Shape shape, ParentKind parent, AvaloniaProperty property)
+    {
+        var stretched = shape.Stretch != Stretch.None;
+        var kind = property == Path.DataProperty ? "path" : property == Polygon.PointsProperty ? "polygon" : "polyline";
+        var argument = string.Create(CultureInfo.InvariantCulture, $"{kind}|{(stretched ? 1 : 0)}|{CssValues.Num(shape.Width)}|{CssValues.Num(shape.Height)}|{(shape.Fill is null ? 0 : 1)}");
+        var style = context.Box(shape, parent, size: false);
+        style.Append("flex-shrink:0;");
+        style.Append(stretched ? Writers.ShapeWriters.Across(shape) : string.Empty);
+        var preserve = Writers.ShapeWriters.Preserve(shape.Stretch);
+        context.Plan.Literal("<svg width=\"");
+        context.Plan.ModelValue(shape, property, ValueFormat.ShapeWidth, argument);
+        context.Plan.Literal("\" height=\"");
+        context.Plan.ModelValue(shape, property, ValueFormat.ShapeHeight, argument);
+        context.Plan.Literal("\" viewBox=\"");
+        context.Plan.ModelValue(shape, property, ValueFormat.ShapeView, argument);
+        context.Plan.Literal($"\"{preserve} overflow=\"visible\"");
+        Writers.ShapeWriters.Classed(context, shape, style);
+        var paints = new SvgPaints();
+        if (kind == "path")
+        {
+            context.Plan.Literal("<path d=\"");
+            context.Plan.ModelValue(shape, property, ValueFormat.ShapeData, argument);
+            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false, nonScaling: stretched)}");
+            context.Plan.ModelValue(shape, property, ValueFormat.ShapeRule, argument);
+        }
+        else
+        {
+            var rule = shape is Polygon polygon ? polygon.FillRule : ((Polyline)shape).FillRule;
+            context.Plan.Literal($"<{kind} points=\"");
+            context.Plan.ModelValue(shape, property, ValueFormat.Points);
+            context.Plan.Literal($"\"{ShapePaint.Attributes(shape, paints, default, Matrix.Identity, rule == FillRule.EvenOdd, nonScaling: stretched)}");
+        }
+
+        context.Plan.Literal($"/>{paints.Defs}</svg>");
+    }
+
+    /// <summary>The formatter of one part of a bound geometry's SVG (<c>width</c>, <c>height</c>, <c>view</c>, <c>data</c> or <c>rule</c>) for the shape the argument describes.</summary>
+    public static Aioros.Runtime.Rendering.ValueFormatter Formatter(string part, string? argument)
+    {
+        var fields = (argument ?? "polyline|0|NaN|NaN|0").Split('|');
+        var (kind, stretched, filled) = (fields[0], fields[1] == "1", fields[4] == "1");
+        var (width, height) = (Number(fields[2]), Number(fields[3]));
+        return part switch
+        {
+            "width" => value => CssValues.Num(double.IsNaN(width) ? View(Bounds(kind, value), stretched).Width : width),
+            "height" => value => CssValues.Num(double.IsNaN(height) ? View(Bounds(kind, value), stretched).Height : height),
+            "view" => value => ViewBox(Flat(View(Bounds(kind, value), stretched))),
+            "data" => value => Svg(value).Data,
+            _ => value => filled && Svg(value).EvenOdd ? " fill-rule=\"evenodd\"" : string.Empty,
+        };
+    }
+
+    private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static Rect View(Rect bounds, bool stretched) => stretched ? bounds : new Rect(0, 0, Math.Max(bounds.Right, 0), Math.Max(bounds.Bottom, 0));
+
+    private static Rect Flat(Rect view) => new(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1);
+
+    private static string ViewBox(Rect rect) =>
+        $"{CssValues.Num(rect.X)} {CssValues.Num(rect.Y)} {CssValues.Num(rect.Width)} {CssValues.Num(rect.Height)}";
+
+    private static Rect Bounds(string kind, object? value) => kind == "path"
+        ? Geometry(value)?.Bounds ?? default
+        : value is IEnumerable<Point> points && points.Any()
+            ? new Rect(new Point(points.Min(static point => point.X), points.Min(static point => point.Y)), new Point(points.Max(static point => point.X), points.Max(static point => point.Y)))
+            : default;
+
+    private static Geometry? Geometry(object? value) => value switch
+    {
+        Geometry geometry => geometry,
+        string { Length: > 0 } text => global::Avalonia.Media.Geometry.Parse(text),
+        _ => null,
+    };
+
+    /// <summary>The SVG path data of the model's geometry and whether it fills by the even-odd rule, Avalonia's default for path markup.</summary>
+    private static SvgPath Svg(object? value)
+    {
+        switch (value)
+        {
+            case string { Length: > 0 } text:
+                using (var context = new SvgPathContext())
+                {
+                    using (var parser = new PathMarkupParser(context))
+                    {
+                        parser.Parse(text);
+                    }
+
+                    return new SvgPath(context.Data, context.EvenOdd);
+                }
+
+            case PathGeometry { Figures: { } figures } path:
+                using (var context = new SvgPathContext())
+                {
+                    foreach (var figure in figures)
+                    {
+                        Replay(context, figure);
+                    }
+
+                    return new SvgPath(context.Data, path.FillRule == FillRule.EvenOdd);
+                }
+
+            case Geometry geometry when SkiaGeometry.Path(geometry, placed: true) is { } skia:
+                return skia;
+            default:
+                return new SvgPath(string.Empty, false);
+        }
+    }
+
+    private static void Replay(SvgPathContext context, PathFigure figure)
+    {
+        context.BeginFigure(figure.StartPoint, figure.IsFilled);
+        foreach (var segment in figure.Segments ?? [])
+        {
+            switch (segment)
+            {
+                case LineSegment line:
+                    context.LineTo(line.Point);
+                    break;
+                case BezierSegment bezier:
+                    context.CubicBezierTo(bezier.Point1, bezier.Point2, bezier.Point3);
+                    break;
+                case QuadraticBezierSegment quadratic:
+                    context.QuadraticBezierTo(quadratic.Point1, quadratic.Point2);
+                    break;
+                case ArcSegment arc:
+                    context.ArcTo(arc.Point, arc.Size, arc.RotationAngle, arc.IsLargeArc, arc.SweepDirection);
+                    break;
+                case PolyLineSegment lines:
+                    foreach (var point in lines.Points)
+                    {
+                        context.LineTo(point);
+                    }
+
+                    break;
+                case PolyBezierSegment { Points: { } curve }:
+                    for (var index = 0; index + 2 < curve.Count; index += 3)
+                    {
+                        context.CubicBezierTo(curve[index], curve[index + 1], curve[index + 2]);
+                    }
+
+                    break;
+            }
+        }
+
+        context.EndFigure(figure.IsClosed);
+    }
+
+    /// <summary>A geometry context that writes the figures it is given as SVG path data.</summary>
+    private sealed class SvgPathContext : IGeometryContext
+    {
+        private readonly StringBuilder _data = new();
+
+        public string Data => _data.ToString().TrimEnd();
+
+        public bool EvenOdd { get; private set; } = true;
+
+        public void ArcTo(Point point, Size size, double rotationAngle, bool isLargeArc, SweepDirection sweepDirection, bool isStroked = true) =>
+            _data.Append(CultureInfo.InvariantCulture, $"A{Num(size.Width)} {Num(size.Height)} {Num(rotationAngle)} {(isLargeArc ? 1 : 0)} {(sweepDirection == SweepDirection.Clockwise ? 1 : 0)} {Num(point.X)} {Num(point.Y)}");
+
+        public void BeginFigure(Point startPoint, bool isFilled = true) => _data.Append(CultureInfo.InvariantCulture, $"M{Num(startPoint.X)} {Num(startPoint.Y)}");
+
+        public void CubicBezierTo(Point controlPoint1, Point controlPoint2, Point endPoint, bool isStroked = true) =>
+            _data.Append(CultureInfo.InvariantCulture, $"C{Num(controlPoint1.X)} {Num(controlPoint1.Y)} {Num(controlPoint2.X)} {Num(controlPoint2.Y)} {Num(endPoint.X)} {Num(endPoint.Y)}");
+
+        public void QuadraticBezierTo(Point controlPoint, Point endPoint, bool isStroked = true) =>
+            _data.Append(CultureInfo.InvariantCulture, $"Q{Num(controlPoint.X)} {Num(controlPoint.Y)} {Num(endPoint.X)} {Num(endPoint.Y)}");
+
+        public void LineTo(Point point, bool isStroked = true) => _data.Append(CultureInfo.InvariantCulture, $"L{Num(point.X)} {Num(point.Y)}");
+
+        public void EndFigure(bool isClosed) => _data.Append(isClosed ? "Z" : string.Empty);
+
+        public void SetFillRule(FillRule fillRule) => EvenOdd = fillRule == FillRule.EvenOdd;
+
+        public void Dispose()
+        {
+        }
+
+        private static string Num(double value) => CssValues.Num(Math.Round(value, 3));
+    }
+}

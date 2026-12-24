@@ -34,6 +34,8 @@ public sealed partial class NodeViewModel : ObservableObject
 
     public FileNode Node { get; }
 
+    public string Id => Node.IsSynthetic ? Node.GetFullPath() + "|" + Node.Name : Node.GetFullPath();
+
     /// <summary>Nesting level, used only to indent the name cell.</summary>
     public int Depth { get; }
 

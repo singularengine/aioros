@@ -30,7 +30,8 @@ public static class Scripts
         .Replace("/_aioros/answer.js", Beside(AnswerScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/draft.js", Beside(DraftScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/reveal.js", Beside(RevealScript.Path), StringComparison.Ordinal)
-        .Replace("/_aioros/transition.js", Beside(TransitionScript.Path), StringComparison.Ordinal));
+        .Replace("/_aioros/transition.js", Beside(TransitionScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/fit.js", Beside(FitScript.Path), StringComparison.Ordinal));
 
     /// <summary>
     /// A module's path relative to the script (<c>../morph/…</c>): the script's <c>import()</c> resolves it against its own

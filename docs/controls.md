@@ -104,7 +104,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Shapes.Polyline` | Media | Inline `<svg>` path of its geometry; a `<polyline>` inside a `Canvas`, bound points followed | done | MEDIA-05, MEDIA-13, MEDIA-19 |
 | `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52, ENGINE-509 |
 | `Avalonia.Controls.Shapes.Sector` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
-| `Avalonia.Controls.Viewbox` | Media | `<svg>` view box scaling its child in a `<foreignObject>` | done | MEDIA-07, MEDIA-18, MEDIA-37 |
+| `Avalonia.Controls.Viewbox` | Media | `<svg>` view box scaling its child in a `<foreignObject>`; a child showing the model's values scaled in the browser by the fit module | done | MEDIA-07, MEDIA-18, MEDIA-37 |
 | `Avalonia.Controls.Border` | Layout | Flex and CSS grid, borders (gradient backgrounds and border brushes placed as Avalonia places them, a rounded gradient border around no fill drawn as a ring), scrolling | done | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-50, LAYOUT-51, LAYOUT-52, LAYOUT-58 |
 | `Avalonia.Controls.ContentControl` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06, LAYOUT-56 |
 | `Avalonia.Controls.Control` | Layout | Its template; a self-drawn control is an inline SVG recorded from its `Render`, or a PNG of its Avalonia render when SVG cannot reproduce it | done | LAYOUT-20, LAYOUT-23, LAYOUT-25, LAYOUT-26 |

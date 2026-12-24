@@ -16,7 +16,8 @@ namespace Aioros.Avalonia.Html.Looks;
 /// Skia's shader places Avalonia's tile at minus the destination's offset. The bitmap is read from the address its file is
 /// served at, or from a data URI (<see cref="ServedImages"/>), as the brush's variant (<see cref="ImageVariant"/>): faded by
 /// its <c>Opacity</c>, which CSS cannot apply to one layer, and for a flipping tile the tile beside its mirror, repeated over
-/// twice the tile along each flipped axis.
+/// twice the tile along each flipped axis. A brush that shows a part of its bitmap (<c>SourceRect</c>) in a box of known
+/// size is a tile too, its whole box when its destination is, since CSS cannot cut a background image.
 /// </summary>
 internal static class ImageFills
 {
@@ -39,7 +40,7 @@ internal static class ImageFills
     /// </summary>
     public static string Placement(ITileBrush brush, Size image = default, Size box = default)
     {
-        var whole = brush.DestinationRect == RelativeRect.Fill;
+        var whole = brush.DestinationRect == RelativeRect.Fill && !(ImageTile.Cuts(brush) && box.Width > 0 && box.Height > 0);
         var destination = brush.DestinationRect;
         var variant = ImageVariant.Of(brush);
         var repeat = brush.TileMode == TileMode.None ? "no-repeat" : "repeat";

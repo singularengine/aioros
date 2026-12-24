@@ -14,18 +14,24 @@ public sealed class MediaControlsTests(EngineFixture fixture)
     [Trait("AC", "MEDIA-01")]
     public async Task CanvasesAreSvgAsync()
     {
-        var html = await fixture.HtmlAsync("""
+        var page = await fixture.CompileAsync("""
             <Canvas Width="100" Height="50">
-              <Polyline Points="0,0 50,25 100,0" Stroke="Red" StrokeThickness="2" />
+              <Polyline Points="2,2 50,25 98,2" Stroke="Red" StrokeThickness="2" />
               <Rectangle Canvas.Left="10" Canvas.Top="5" Width="20" Height="10" Fill="#00ff00" />
               <Ellipse Canvas.Left="60" Canvas.Top="10" Width="20" Height="20" Fill="Blue" IsVisible="False" />
             </Canvas>
             """);
+        var html = EngineFixture.Body(page);
+        var box = Regex.Match(html, "<div class=\"(k[0-9a-f]+)\"><svg width=\"100\" height=\"50\" class=\"(k[0-9a-f]+)\"><polyline points=\"2,2 50,25 98,2\" fill=\"none\" stroke=\"#ff0000\" stroke-width=\"2\" stroke-miterlimit=\"10\"/>");
+        var empty = await fixture.CompileAsync("<Canvas Width=\"100\" Height=\"50\" />");
 
-        Assert.Matches("<svg width=\"100\" height=\"50\" class=\"[^\"]+\"><polyline points=\"0,0 50,25 100,0\" fill=\"none\" stroke=\"#ff0000\" stroke-width=\"2\" stroke-miterlimit=\"10\"/>", html);
-        Assert.Contains("""<rect transform="translate(10 5)" width="20" height="10" fill="#00ff00"/></svg>""", html, StringComparison.Ordinal);
+        Assert.True(box.Success, html);
+        Assert.Matches($$"""\.{{box.Groups[1].Value}}\{[^}]*width:100px;height:50px;[^}]*display:flow-root;contain:size;""", page.Css);
+        Assert.Matches($$"""\.{{box.Groups[2].Value}}\{display:block;overflow:visible;\}""", page.Css);
+        Assert.Contains("""<rect transform="translate(10 5)" width="20" height="10" fill="#00ff00"/></svg></div>""", html, StringComparison.Ordinal);
         Assert.DoesNotContain("viewBox", html, StringComparison.Ordinal);
-        Assert.Contains("pointer-events:none", (await fixture.CompileAsync("<Canvas Width=\"100\" Height=\"50\" />")).Css, StringComparison.Ordinal);
+        Assert.Contains("pointer-events:none", empty.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", EngineFixture.Body(empty), StringComparison.Ordinal);
         Assert.DoesNotContain("pointer-events:none", (await fixture.CompileAsync("<Canvas Width=\"100\" Height=\"50\" Background=\"White\" />")).Css, StringComparison.Ordinal);
     }
 
@@ -416,9 +422,105 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         };
         static string[] Colors(SkiaSharp.SKBitmap bitmap) => [Color(bitmap, 30, 60), Color(bitmap, 100, 60), Color(bitmap, 50, 60), Color(bitmap, 260, 40), Color(bitmap, 45, 125), Color(bitmap, 45, 135)];
 
-        Assert.Contains("width:100%;height:100%;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("height:1px;margin-bottom:-1px;", page.Css, StringComparison.Ordinal);
+        var html = EngineFixture.Body(page);
+        var drawings = Regex.Matches(html, "<div class=\"(k[0-9a-f]+)\"><svg width=\"([^\"]+)\" height=\"([^\"]+)\" viewBox=\"([^\"]+)\" class=\"(k[0-9a-f]+)\">");
+
+        Assert.Equal([("100", "100", "-20 10 100 100"), ("40", "40", "200 -100 40 40")], drawings.Select(drawing => (drawing.Groups[2].Value, drawing.Groups[3].Value, drawing.Groups[4].Value)));
+        Assert.Matches($$"""\.{{drawings[0].Groups[1].Value}}\{[^}]*width:100%;height:100%;""", page.Css);
+        Assert.Matches($$"""\.{{drawings[1].Groups[1].Value}}\{[^}]*width:100%;height:0;""", page.Css);
+        Assert.Matches($$"""\.{{drawings[0].Groups[5].Value}}\{display:block;margin:10px 0 0 -20px;overflow:visible;\}""", page.Css);
+        Assert.Matches($$"""\.{{drawings[1].Groups[5].Value}}\{display:block;margin:-100px 0 0 200px;overflow:visible;\}""", page.Css);
+        Assert.DoesNotContain("margin-bottom:-", page.Css, StringComparison.Ordinal);
         Assert.Equal(["red", "red", "black", "blue", "lime", "white"], Colors(desktop));
+        Assert.Equal(Colors(desktop), Colors(web));
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-26")]
+    public async Task ACanvasWithABackgroundIsHitOnItsBoxAndItsChildrenOnlyAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel HorizontalAlignment="Left">
+              <Canvas Width="100" Height="50" Background="#eeeeee" HorizontalAlignment="Left">
+                <Rectangle Canvas.Left="80" Width="40" Height="20" Fill="Red" />
+              </Canvas>
+              <Canvas Width="100" Height="50" HorizontalAlignment="Left">
+                <Rectangle Canvas.Left="80" Width="40" Height="20" Fill="Red" />
+              </Canvas>
+            </StackPanel>
+            """);
+        var hits = await BrowserLayout.EvaluateAsync(page, 400, 300, """
+            () => {
+              const [first, second] = [...document.querySelectorAll('div:has(> svg)')];
+              const at = (canvas, x, y) => {
+                const box = canvas.getBoundingClientRect();
+                const hit = document.elementFromPoint(box.left + x, box.top + y);
+                return hit === canvas ? 'canvas' : hit.tagName === 'rect' ? 'rect' : canvas.contains(hit) ? 'drawing' : 'page';
+              };
+              return [at(first, 50, 40), at(first, 110, 10), at(first, 110, 40), at(second, 50, 40), at(second, 110, 10)].join(' ');
+            }
+            """);
+
+        Assert.Equal("canvas rect page page page", hits);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-27")]
+    public async Task ACanvasAsAnItemsPanelPlacesItsItemsAsync()
+    {
+        const string Body = """
+            <Grid Width="300" Height="160" HorizontalAlignment="Left" VerticalAlignment="Top" Background="White">
+              <ItemsControl ItemsSource="{Binding Pieces}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.Styles>
+                  <Style Selector="ContentPresenter" x:DataType="m:PlacedPiece">
+                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                    <Setter Property="Transitions">
+                      <Transitions>
+                        <DoubleTransition Property="Canvas.Left" Duration="0:0:0.26" Easing="CubicEaseOut" />
+                        <DoubleTransition Property="Canvas.Top" Duration="0:0:0.26" Easing="CubicEaseOut" />
+                      </Transitions>
+                    </Setter>
+                  </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:PlacedPiece"><Border Width="40" Height="40" Background="Red" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Width="20" Height="20" Background="Lime" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="130,70,0,0" />
+            </Grid>
+            """;
+        var board = new PlacedBoard(new PlacedPiece(1, 0, 0), new PlacedPiece(2, 120, 60));
+        var moved = new PlacedBoard(new PlacedPiece(1, 200, 100), new PlacedPiece(2, 120, 60), new PlacedPiece(3, 40, 20));
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, board, moved);
+        var html = EngineFixture.Body(page, moved);
+        var placed = Regex.Matches(html, "<div class=\"c (k[0-9a-f]+)\" style=\"left:([0-9.]+)px;top:([0-9.]+)px\">");
+        var glides = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, board), 400, 300, """
+            () => {
+              const piece = [...document.querySelectorAll('div[style*="left:"]')][1];
+              piece.getBoundingClientRect();
+              piece.style.left = '200px';
+              return piece.getAnimations().map(animation => animation.transitionProperty).join(',');
+            }
+            """);
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, EngineFixture.Body(page, board), 400, 300));
+        var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new Aioros.Runtime.Rendering.CaptureOptions("light", 400, 300), board)).Png);
+        static string Color(SkiaSharp.SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) switch
+        {
+            { Red: > 200, Green: < 60, Blue: < 60 } => "red",
+            { Red: < 60, Green: > 200, Blue: < 60 } => "lime",
+            { Red: > 200, Green: > 200, Blue: > 200 } => "white",
+            var pixel => pixel.ToString(),
+        };
+        static string[] Colors(SkiaSharp.SKBitmap bitmap) => [Color(bitmap, 20, 20), Color(bitmap, 125, 65), Color(bitmap, 140, 80), Color(bitmap, 155, 95), Color(bitmap, 80, 20)];
+
+        Assert.Equal([("200", "100"), ("120", "60"), ("40", "20")], placed.Select(match => (match.Groups[2].Value, match.Groups[3].Value)));
+        Assert.Matches($$"""\.{{placed[0].Groups[1].Value}}\{transition:left 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms,top 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms;position:absolute;\}""", page.Css);
+        Assert.Contains("position:relative;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("\"k\":{\"k\":\"path\",\"p\":\"Id\"", Aioros.Runtime.Rendering.PlansFile.Write([new Aioros.Runtime.Rendering.PlannedPage("/", "light", page)]).Json, StringComparison.Ordinal);
+        Assert.Equal("left", glides);
+        Assert.Equal(["red", "red", "lime", "red", "white"], Colors(desktop));
         Assert.Equal(Colors(desktop), Colors(web));
     }
 
@@ -445,9 +547,11 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         Assert.Matches("""<foreignObject x="40" y="8" width="[0-9.]+" height="[0-9.]+" overflow="visible"><[^>]+>Label<""", html);
         Assert.Contains("background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%);", page.Css, StringComparison.Ordinal);
         Assert.Contains("overflow:visible;", page.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("overflow:hidden", page.Css, StringComparison.Ordinal);
         var clipped = await fixture.CompileAsync("""<Canvas Width="10" Height="10" ClipToBounds="True"><Rectangle Width="20" Height="20" Fill="Red" /></Canvas>""");
-        Assert.Contains("overflow:hidden;", clipped.Css, StringComparison.Ordinal);
-        Assert.DoesNotContain("overflow:visible;", clipped.Css, StringComparison.Ordinal);
+        var clip = Regex.Match(EngineFixture.Body(clipped), "<div class=\"(k[0-9a-f]+)\"><svg ");
+        Assert.True(clip.Success, EngineFixture.Body(clipped));
+        Assert.Matches($$"""\.{{clip.Groups[1].Value}}\{[^}]*overflow:hidden;""", clipped.Css);
         var templated = await fixture.HtmlAsync("""
             <TemplatedControl HorizontalAlignment="Left">
               <TemplatedControl.Template>
@@ -535,10 +639,10 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             </Viewbox>
             """);
 
-        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject width="64" height="64"><svg width="64" height="64" class="k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
+        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject width="64" height="64"><div class="k[0-9a-f]+"><svg width="64" height="64" class="k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
         Assert.Contains("""<path d="M25 39L19 55M39 39L45 55" fill="none" stroke="#c7d2fe" stroke-width="3.2" stroke-linecap="round" stroke-miterlimit="10"/>""", html, StringComparison.Ordinal);
         Assert.Contains("""<rect transform="translate(13 9)" width="38" height="28" rx="4.5" ry="4.5" fill="#ffffff"/>""", html, StringComparison.Ordinal);
-        Assert.Matches("""<linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></foreignObject></svg>""", html);
+        Assert.Matches("""<linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></div></foreignObject></svg>""", html);
     }
 
     [Fact]

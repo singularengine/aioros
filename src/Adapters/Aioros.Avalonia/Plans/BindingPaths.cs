@@ -103,6 +103,24 @@ internal sealed class BindingPaths
     }
 
     /// <summary>The bound path, read through its binding's converter when it has one (<see cref="ConvertedPaths"/>).</summary>
+    /// <summary>The member path of a style setter's binding to the target's data context, the current scope, or null with the plan failed.</summary>
+    public string? StyledPath(AvaloniaObject target, AvaloniaProperty property)
+    {
+        if (StyleBindings.Of(target, property) is not { } expression)
+        {
+            return null;
+        }
+
+        var path = (expression as IDescription)?.Description;
+        if (path is null || !ElementBindings.IsSimplePath(path) || BindingFormats.Converter(expression) is not null || target is not StyledElement element || !ReferenceEquals(element.DataContext, _scopes.Current))
+        {
+            _fail($"{target.GetType().Name}.{property.Name} is bound by a style to '{path}', which the plan does not read from its item");
+            return null;
+        }
+
+        return path;
+    }
+
     public string? BoundPath(AvaloniaObject target, AvaloniaProperty property) => Converted(target, property, RawBoundPath(target, property));
 
     public string? RawBoundPath(AvaloniaObject target, AvaloniaProperty property)

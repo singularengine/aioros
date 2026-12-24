@@ -43,6 +43,9 @@ internal static class PanelLayouts
                 style.Append(ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow-x:auto;" : string.Empty);
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
                 return (CssValues.Join(CssValues.Join("c", ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
+            case Canvas:
+                style.Append("position:relative;");
+                return (string.Empty, ParentKind.Canvas);
             case Panel docked when DockAreas.Docks(docked):
                 DockAreas.Layout(docked, style);
                 return (string.Empty, ParentKind.Dock);

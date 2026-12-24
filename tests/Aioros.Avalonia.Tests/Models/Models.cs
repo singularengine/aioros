@@ -376,3 +376,10 @@ public static class Shouting
 {
     public static readonly global::Avalonia.Data.Converters.IValueConverter Loud = new global::Avalonia.Data.Converters.FuncValueConverter<string, string>(text => text?.ToUpperInvariant() ?? string.Empty);
 }
+
+public sealed record PlacedPiece(int Id, double X, double Y);
+
+public sealed class PlacedBoard(params PlacedPiece[] pieces)
+{
+    public ImmutableArray<PlacedPiece> Pieces { get; } = [.. pieces];
+}

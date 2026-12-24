@@ -12,4 +12,5 @@ internal enum ParentKind
     Dock,
     Relative,
     Flex,
+    Canvas,
 }

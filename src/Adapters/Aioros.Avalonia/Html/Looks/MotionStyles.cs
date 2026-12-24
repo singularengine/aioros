@@ -62,6 +62,10 @@ internal static partial class MotionStyles
         ["CornerRadius"] = "border-radius",
         ["Padding"] = "padding",
         ["Margin"] = "margin",
+        ["Left"] = "left",
+        ["Top"] = "top",
+        ["Right"] = "right",
+        ["Bottom"] = "bottom",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static void Transitions(Control control, StringBuilder style)

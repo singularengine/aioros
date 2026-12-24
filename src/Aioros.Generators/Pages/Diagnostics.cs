@@ -275,4 +275,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor OverriddenTransform = new(
+        "AIOROS065",
+        "A key frame animation of a transform overrides the transform other styles set",
+        "The style '{0}' animates '{1}' in its key frames: Avalonia attaches a style's animations to every {2} its selector matches the type of, whether or not its classes match, and its transform animator gives each of them a TransformGroup of its own as its RenderTransform, so the RenderTransform the style '{3}' sets, and any transition easing it, never shows on them. Animate a dedicated element instead, such as a Decorator wrapping the content, with a style of its own (Decorator.spin).",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

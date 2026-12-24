@@ -98,4 +98,106 @@ public sealed class KeyFrameGeneratorTests
         Assert.Contains("'HorizontalAlignment'", warnings[1].Message, StringComparison.Ordinal);
         Assert.DoesNotContain("TransformGroup", warnings[1].Message, StringComparison.Ordinal);
     }
+
+    private const string Transforms = """
+        namespace Avalonia
+        {
+            public class AvaloniaObject { }
+            public class AvaloniaProperty { }
+            public class StyledProperty<T> : AvaloniaProperty { }
+            public class Visual : AvaloniaObject
+            {
+                public static readonly StyledProperty<Avalonia.Media.ITransform?> RenderTransformProperty = new();
+                public static readonly StyledProperty<double> OpacityProperty = new();
+            }
+        }
+        namespace Avalonia.Layout { public class Layoutable : Avalonia.Visual { } }
+        namespace Avalonia.Controls
+        {
+            public class Control : Avalonia.Layout.Layoutable { }
+            public class Decorator : Control { }
+            public class Border : Decorator { }
+            public class Panel : Control { }
+            public class Grid : Panel { }
+            public class Button : Control { }
+            public class TextBlock : Control { }
+        }
+        namespace Avalonia.Controls.Shapes
+        {
+            public class Shape : Avalonia.Controls.Control { }
+            public class Ellipse : Shape { }
+            public class Rectangle : Shape { }
+        }
+        namespace Avalonia.Media
+        {
+            public interface ITransform { }
+            public abstract class Transform : Avalonia.AvaloniaObject, ITransform { }
+            public sealed class RotateTransform : Transform { public static readonly Avalonia.StyledProperty<double> AngleProperty = new(); }
+            public sealed class ScaleTransform : Transform { public static readonly Avalonia.StyledProperty<double> ScaleXProperty = new(); }
+            public sealed class SkewTransform : Transform { public static readonly Avalonia.StyledProperty<double> AngleXProperty = new(); }
+            public sealed class TranslateTransform : Transform { public static readonly Avalonia.StyledProperty<double> XProperty = new(); }
+        }
+        """;
+
+    private static string Animated(string selector, string property) => $"""
+        <Style Selector="{selector}">
+          <Style.Animations>
+            <Animation Duration="0:0:1"><KeyFrame Cue="0%"><Setter Property="{property}" Value="0" /></KeyFrame><KeyFrame Cue="100%"><Setter Property="{property}" Value="1" /></KeyFrame></Animation>
+          </Style.Animations>
+        </Style>
+        """;
+
+    private static string Transformed(string selector) => $"""<Style Selector="{selector}"><Setter Property="RenderTransform" Value="translateX(40px)" /></Style>""";
+
+    [Fact]
+    [Trait("AC", "GENERATOR-439")]
+    public void AKeyFrameTransformAnimationThatOverridesOtherStylesTransformsIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Transforms)
+            .Xaml("Pages/Page.axaml", $"""
+                <Panel>
+                    <Panel.Styles>
+                        {Animated("Border.spin", "RotateTransform.Angle")}
+                        <Style Selector="Border.slide">
+                            <Setter Property="RenderTransform" Value="translateX(40px)" />
+                            <Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" /></Transitions></Setter>
+                        </Style>
+                        {Animated("Decorator.pulse", "ScaleTransform.ScaleX")}
+                        {Animated("Ellipse.blob", "TranslateTransform.X")}
+                        {Transformed("Rectangle.moved")}
+                        {Animated("Grid > Button.spin", "RotateTransform.Angle")}
+                        {Transformed("Button.pressed")}
+                        {Animated("Border.fade", "Opacity")}
+                    </Panel.Styles>
+                </Panel>
+                """)
+            .File("Styles/Motion.axaml", $"""
+                <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                {Animated(":is(Control).wobble", "SkewTransform.AngleX")}
+                </Styles>
+                """)
+            .Xaml("Pages/other/Page.axaml", $"""
+                <Panel>
+                    <Panel.Styles>
+                        {Transformed("TextBlock.tilt")}
+                        {Animated("Rectangle.turn", "RotateTransform.Angle")}
+                    </Panel.Styles>
+                </Panel>
+                """)
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS065")
+            .Select(diagnostic => (Message: diagnostic.GetMessage(CultureInfo.InvariantCulture), diagnostic.Severity, File: Path.GetFileName(Path.GetDirectoryName(diagnostic.Location.GetLineSpan().Path)), Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, Column: diagnostic.Location.GetLineSpan().StartLinePosition.Character + 1))
+            .OrderBy(warning => warning.File, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal([("Pages", 7, 60), ("Styles", 4, 60)], warnings.Select(warning => (warning.File!, warning.Line, warning.Column)));
+        Assert.All(warnings, warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, warning => Assert.Contains("whether or not its classes match", warning.Message, StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("a TransformGroup of its own as its RenderTransform", warning.Message, StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("the RenderTransform the style 'Border.slide' sets, and any transition easing it, never shows", warning.Message, StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("such as a Decorator wrapping the content", warning.Message, StringComparison.Ordinal));
+        Assert.StartsWith("The style 'Border.spin' animates 'RotateTransform.Angle' in its key frames: Avalonia attaches a style's animations to every Border", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("The style ':is(Control).wobble' animates 'SkewTransform.AngleX' in its key frames: Avalonia attaches a style's animations to every Control", warnings[1].Message, StringComparison.Ordinal);
+    }
 }

@@ -71,6 +71,7 @@ internal static class BoundStyles
         Add(radius is not null && LocalBindings.IsBound(control, radius), "border-radius", radius, ValueFormat.CornerRadius, string.Empty);
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);
         Add(LocalBindings.IsBound(control, TextElement.FontSizeProperty) && (control is TextBlock || TextContent(control)), "font-size", TextElement.FontSizeProperty, ValueFormat.CssNumber, "px");
+        slots.AddRange(Panels.CanvasPlacement.Slots(control));
         slots.AddRange(Tracks(control));
         return slots.Count == 0 || Inline(control) ? slots : [];
     }
@@ -98,7 +99,15 @@ internal static class BoundStyles
             if (slot.Property is { } property)
             {
                 context.Plan.Literal(separator + slot.Name + ":");
-                context.Plan.Value(slot.Target ?? control, property, slot.Format);
+                if (slot.Styled)
+                {
+                    context.Plan.StyledValue(control, property, slot.Format);
+                }
+                else
+                {
+                    context.Plan.Value(slot.Target ?? control, property, slot.Format);
+                }
+
                 context.Plan.Literal(slot.Suffix);
             }
             else
@@ -215,4 +224,7 @@ internal readonly record struct InlineSlot(string Name, AvaloniaProperty? Proper
 {
     /// <summary>The object whose property the slot writes, when it is not the control itself (a grid's row definition).</summary>
     public AvaloniaObject? Target { get; init; }
+
+    /// <summary>Whether a style's setter binds the value, not the control itself (a canvas item's place its container's style binds).</summary>
+    public bool Styled { get; init; }
 }

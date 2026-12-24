@@ -52,16 +52,16 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | --- | --- | --- | --- | --- | --- | --- |
 | Controls | 136 | 15 | 3 | 94 | 0 | 24 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
-| Panels and layout properties | 112 | 20 | 0 | 51 | 32 | 9 |
+| Panels and layout properties | 112 | 20 | 0 | 52 | 31 | 9 |
 | Text | 38 | 4 | 0 | 20 | 14 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
-| Transitions and animations | 63 | 0 | 0 | 53 | 10 | 0 |
+| Transitions and animations | 63 | 0 | 0 | 54 | 9 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 16 | 0 | 6 | 2 | 5 |
-| **Total** | **509** | **71** | **8** | **294** | **74** | **62** |
+| **Total** | **509** | **71** | **8** | **296** | **72** | **62** |
 
 ## Controls (`control`)
 
@@ -371,7 +371,7 @@ Settable styled and attached properties of the layout types.
 | `ScrollViewer.IsScrollChainingEnabled` | n/a | Scrolling behavior of the browser (`overscroll-behavior`) |  |
 | `ScrollViewer.IsScrollInertiaEnabled` | n/a | Scrolling behavior of the browser |  |
 | `ScrollViewer.Offset` | not supported | The initial scroll offset is not written |  |
-| `ScrollViewer.VerticalScrollBarVisibility` | not supported | An inner vertical scroll viewer is not written; the document scrolls |  |
+| `ScrollViewer.VerticalScrollBarVisibility` | unmeasured | `overflow-y:auto`, or `hidden` for `Disabled`; a viewer given the window's height (a page whose root is a `ScrollViewer`, or one at the end of a chain of stretched parents) is the scroll container itself (`div.vf.vs`, `overflow:hidden auto`, the form as high as the viewport), not the document | LAYOUT-05, LAYOUT-54 |
 | `ScrollViewer.VerticalSnapPointsAlignment` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
 | `ScrollViewer.VerticalSnapPointsType` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
 | `StackPanel.AreHorizontalSnapPointsRegular` | n/a | Scroll snapping hint of Avalonia's scroll viewer |  |
@@ -588,7 +588,7 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.PageSlide` | unmeasured | CSS enter animation | NAVIGATION-12 |
 | `Avalonia.Animation.PointTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.RelativePointTransition` | not supported | Not written as a CSS transition |  |
-| `Avalonia.Animation.Rotate3DTransition` | not supported | Written without an animation |  |
+| `Avalonia.Animation.Rotate3DTransition` | unmeasured | CSS 3D animation of both pages as faces of a cube (`perspective() translateZ() rotateY()` or `rotateX()`), Avalonia's angles, easings and depth, unclipped | NAVIGATION-119 |
 | `Avalonia.Animation.SizeTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.ThicknessTransition` | unmeasured | Padding, margin and border thickness | MOTION-38 |
 | `Avalonia.Animation.TransformOperationsTransition` | unmeasured | Render transform | MOTION-03 |

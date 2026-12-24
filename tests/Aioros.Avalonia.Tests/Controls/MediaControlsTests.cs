@@ -1029,6 +1029,34 @@ public sealed class MediaControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MEDIA-52")]
+    public async Task AViewboxInAStackedGridIsScaledByItsWidthAsync()
+    {
+        const string Stage = """
+            <Grid RowDefinitions="Auto,*,Auto">
+              <TextBlock Text="Now playing" FontSize="20" />
+              <Viewbox Grid.Row="1" StretchDirection="DownOnly">
+                <StackPanel Orientation="Horizontal" Width="1040" Height="520" Background="Yellow"><Border Width="{Binding Level}" Height="520" Background="Red" /><Border Width="300" Height="260" Background="Blue" /></StackPanel>
+              </Viewbox>
+              <TextBlock Grid.Row="2" Text="Up next" FontSize="20" />
+            </Grid>
+            """;
+        const string Web = $$"""<Grid ColumnDefinitions="*,200" ColumnSpacing="20" a:Web.StackBelow="1000">{{Stage}}<Border Grid.Column="1" Height="80" Background="Green" /></Grid>""";
+        const string Desktop = $$"""<StackPanel Spacing="20">{{Stage}}<Border Height="80" Background="Green" /></StackPanel>""";
+        Crew[] models = [new Crew(), new Crew { Level = 400 }, new Crew { Level = 90 }];
+        var planned = await fixture.PlansLikeAvaloniaAsync(Web, models);
+        var body = EngineFixture.Body(planned, models[1]);
+        var web = await BrowserLayout.ScriptedScreenshotAsync(planned, body, 390, 600, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+        var wide = await BrowserLayout.ScriptedScreenshotAsync(planned, body, 1200, 700, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+        var desktop = await fixture.CaptureAsync(Desktop, models[1], 390, 600);
+        var unstacked = await fixture.CaptureAsync(Web, models[1], 1200, 700);
+
+        Assert.Contains("data-aioros-fit=\"u d r r 0.5 0.5 1000 f\"", body, StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 390, 600), 0, 0.01);
+        Assert.InRange(Pixels.Differing(unstacked, wide, 1200, 700), 0, 0.01);
+    }
+
+    [Fact]
     [Trait("AC", "MEDIA-42")]
     public async Task AnUnstretchedViewboxIsPlacedWithoutTheScriptAsync()
     {

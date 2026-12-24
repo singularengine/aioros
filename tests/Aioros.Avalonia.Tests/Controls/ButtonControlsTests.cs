@@ -87,7 +87,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, profile);
         await fixture.PostInOrderAsync(Body, profile);
 
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" checked>Agree</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" data-change checked>Agree</label>", html);
         Assert.False(profile.Agree);
     }
 
@@ -211,8 +211,8 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, toggles, ("f1", "on"));
 
         var html = ControlHarness.OrdinalBody(page, new Toggles());
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" checked class=\"vh\">Bold</label>", html);
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f1\" value=\"on\" class=\"vh\">Italic</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" data-change checked class=\"vh\">Bold</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f1\" value=\"on\" data-change class=\"vh\">Italic</label>", html);
         Assert.Matches($":has\\(>input:checked\\)\\{{background:{Regex.Escape(await ColorAsync("ToggleButtonBackgroundChecked"))}!important;", page.Css);
         Assert.True(page.Reusable);
         Assert.False(toggles.Bold);
@@ -239,9 +239,9 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, choices, ("f1", "2"));
 
         var html = ControlHarness.OrdinalBody(page, new Choices());
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"0\">Small</label>", html);
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"1\" checked>Medium</label>", html);
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"2\">Large</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"0\" data-change>Small</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"1\" data-change checked>Medium</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"2\" data-change>Large</label>", html);
         Assert.True(page.Reusable);
         Assert.Equal((false, false, true), (choices.Small, choices.Medium, choices.Large));
     }
@@ -281,7 +281,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.Equal((engine.Small, engine.Medium, engine.Large), (planned.Small, planned.Medium, planned.Large));
         Assert.Equal(Sized.Large, plannedSize.Size);
         Assert.Equal(engineSize.Size, plannedSize.Size);
-        Assert.Matches("<input type=\"radio\" name=\"f0\" value=\"2\" checked>", ControlHarness.OrdinalBody(converted, plannedSize));
+        Assert.Matches("<input type=\"radio\" name=\"f0\" value=\"2\" data-change checked>", ControlHarness.OrdinalBody(converted, plannedSize));
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, choices);
         await fixture.PostInOrderAsync(Body, choices, ("f0", "1"));
 
-        Assert.Matches("name=\"f0\" value=\"0\"[^>]*>Small</label>.*name=\"f1\" value=\"0\" checked[^>]*>Red</label>.*name=\"f0\" value=\"1\"[^>]*>Large</label>.*name=\"f1\" value=\"1\"[^>]*>Blue</label>", html);
+        Assert.Matches("name=\"f0\" value=\"0\" data-change[^>]*>Small</label>.*name=\"f1\" value=\"0\" data-change checked[^>]*>Red</label>.*name=\"f0\" value=\"1\" data-change[^>]*>Large</label>.*name=\"f1\" value=\"1\" data-change[^>]*>Blue</label>", html);
         Assert.Equal((false, true), (choices.Small, choices.Large));
         Assert.Equal((true, false), (choices.Red, choices.Blue));
     }
@@ -320,7 +320,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, toggles);
         await fixture.PostInOrderAsync(Body, toggles);
 
-        Assert.Matches("<label class=\"[^\"]+\"><span>Wi-Fi</span><span class=\"[^\"]+\"><input type=\"checkbox\" role=\"switch\" name=\"f0\" value=\"on\" checked><span class=\"off\">Off</span><span class=\"on\">On</span></span></label>", ControlHarness.OrdinalBody(page, new Toggles()));
+        Assert.Matches("<label class=\"[^\"]+\"><span>Wi-Fi</span><span class=\"[^\"]+\"><input type=\"checkbox\" role=\"switch\" name=\"f0\" value=\"on\" data-change checked><span class=\"off\">Off</span><span class=\"on\">On</span></span></label>", ControlHarness.OrdinalBody(page, new Toggles()));
         Assert.Matches($"input:checked\\)>\\.tsr>input\\{{[^}}]*background-color:{Regex.Escape(await ColorAsync("ToggleSwitchFillOn"))};", page.Css);
         Assert.Matches("input:checked~\\.off,[^{]+input:not\\(:checked\\)~\\.on\\{display:none\\}", page.Css);
         Assert.False(toggles.Bold);
@@ -394,7 +394,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, toggles);
         await fixture.PostInOrderAsync(Body, toggles);
 
-        Assert.Matches("<div class=\"[^\"]+\" style=\"anchor-name:--m1\"><label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" checked class=\"vh\">Bold</label><span class=\"[^\"]+\"></span><button type=\"button\" popovertarget=\"m1\"", ControlHarness.OrdinalBody(page, new Toggles()));
+        Assert.Matches("<div class=\"[^\"]+\" style=\"anchor-name:--m1\"><label class=\"[^\"]+\"><input type=\"checkbox\" name=\"f0\" value=\"on\" data-change checked class=\"vh\">Bold</label><span class=\"[^\"]+\"></span><button type=\"button\" popovertarget=\"m1\"", ControlHarness.OrdinalBody(page, new Toggles()));
         Assert.Matches($":has\\(>input:checked\\)\\{{background:{Regex.Escape(await ColorAsync("SplitButtonBackgroundChecked"))};", page.Css);
         Assert.False(toggles.Bold);
     }
@@ -434,7 +434,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, toggles, ("f0", "null"));
 
         var html = ControlHarness.OrdinalBody(page, new Toggles());
-        Assert.Matches("<div class=\"tri [^\"]+\"><label class=\"u3 (mk[0-9a-f]+ k[0-9a-f]+)\"><input type=\"radio\" name=\"f0\" value=\"true\" checked class=\"vh\"><span class=\"box\"></span>All</label><label class=\"c3 \\1\"><input type=\"radio\" name=\"f0\" value=\"null\" class=\"vh\"><span class=\"box\"></span>All</label><label class=\"i3 \\1\"><input type=\"radio\" name=\"f0\" value=\"false\" class=\"vh\"><span class=\"box\"></span>All</label></div>", html);
+        Assert.Matches("<div class=\"tri [^\"]+\"><label class=\"u3 (mk[0-9a-f]+ k[0-9a-f]+)\"><input type=\"radio\" name=\"f0\" value=\"true\" data-change checked class=\"vh\"><span class=\"box\"></span>All</label><label class=\"c3 \\1\"><input type=\"radio\" name=\"f0\" value=\"null\" data-change class=\"vh\"><span class=\"box\"></span>All</label><label class=\"i3 \\1\"><input type=\"radio\" name=\"f0\" value=\"false\" data-change class=\"vh\"><span class=\"box\"></span>All</label></div>", html);
         Assert.Matches("\\.mk[0-9a-f]+\\.c3>\\.box\\{[^}]*background-image:url\\(", page.Css);
         Assert.Matches("\\.mk[0-9a-f]+\\.i3>\\.box\\{[^}]*background-image:url\\(", page.Css);
         Assert.Contains(":has(input[value=false]:checked)>.u3", page.Css, StringComparison.Ordinal);
@@ -547,28 +547,32 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "BUTTONS-129")]
-    public async Task ABoxAnotherControlFollowsPostsAsItChangesAsync()
+    public async Task AToggleBoundTwoWayPostsAsItChangesAsync()
     {
         const string Body = """
             <StackPanel>
               <CheckBox Content="Keep" IsChecked="{Binding Open}" />
-              <ToggleSwitch IsChecked="{Binding Pinned}" />
+              <ToggleSwitch IsChecked="{Binding Yearly}" />
               <ToggleButton Content="Pin" IsChecked="{Binding Shown}" />
-              <CheckBox Content="Alone" IsChecked="{Binding Bold}" />
-              <TextBox Text="{Binding Name}" IsVisible="{Binding Open}" />
-              <TextBlock Text="Unpinned" IsVisible="{Binding !Pinned}" />
-              <TextBlock Text="Shown" IsVisible="{Binding Shown}" />
+              <CheckBox Content="Maybe" IsThreeState="True" IsChecked="{Binding Maybe}" />
+              <ToggleSplitButton Content="Split" IsChecked="{Binding Split}" />
+              <RadioButton Content="Small" IsChecked="{Binding Small}" />
+              <RadioButton Content="Large" IsChecked="{Binding Large}" />
+              <CheckBox Content="Shown" IsChecked="{Binding Bold, Mode=OneWay}" />
+              <CheckBox Content="Alone" />
+              <TextBlock Text="{Binding Price}" />
             </StackPanel>
             """;
         var model = new FollowedBox();
 
         var html = await fixture.OrdinalHtmlAsync(Body, model);
-        var posted = await fixture.PostInOrderAsync(Body, model, ("f0", "on"));
+        var posted = await fixture.PostInOrderAsync(Body, model, ("f1", "on"));
 
-        Assert.Equal(3, Regex.Count(html, "<input type=\"checkbox\"[^>]* data-change"));
-        Assert.Matches("<input type=\"checkbox\" name=\"f3\" value=\"on\">Alone", html);
-        Assert.True(model.Open);
-        Assert.Contains("value=\"Ada\"", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
+        Assert.Equal(9, Regex.Count(html, "<input type=\"(checkbox|radio)\"[^>]* data-change"));
+        Assert.Matches("<input type=\"checkbox\" name=\"f[0-9]+\"[^>]* value=\"on\">Shown", html);
+        Assert.Matches("<input type=\"checkbox\" name=\"f[0-9]+\"[^>]* value=\"on\">Alone", html);
+        Assert.True(model.Yearly);
+        Assert.Contains("$90 a year", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
     }
 
     [Fact]

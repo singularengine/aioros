@@ -137,6 +137,24 @@ public sealed partial class FollowedBox : ObservableObject
     [ObservableProperty]
     public partial bool Bold { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Price))]
+    public partial bool Yearly { get; set; }
+
+    [ObservableProperty]
+    public partial bool? Maybe { get; set; }
+
+    [ObservableProperty]
+    public partial bool Split { get; set; }
+
+    [ObservableProperty]
+    public partial bool Small { get; set; }
+
+    [ObservableProperty]
+    public partial bool Large { get; set; }
+
+    public string Price => Yearly ? "$90 a year" : "$9 a month";
+
     public string Name { get; set; } = "Ada";
 }
 

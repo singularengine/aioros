@@ -410,7 +410,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, editor);
         await fixture.PostInOrderAsync(Body, editor);
 
-        Assert.Matches("^<label class=\"cbb [^\"]*cbt[0-9a-f]+\"><input type=\"checkbox\" class=\"cbx\" name=\"f0\" value=\"on\" checked><svg [^>]*>.*?</svg><span class=\"cbl\">Bold</span></label>$", html);
+        Assert.Matches("^<label class=\"cbb [^\"]*cbt[0-9a-f]+\"><input type=\"checkbox\" class=\"cbx\" name=\"f0\" value=\"on\" data-change checked><svg [^>]*>.*?</svg><span class=\"cbl\">Bold</span></label>$", html);
         Assert.False(editor.Bold);
     }
 
@@ -475,6 +475,58 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.DoesNotContain("animation", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("@keyframes", page.Css, StringComparison.Ordinal);
         Assert.Matches("<div class=\"c( k[0-9a-f]+)?\"><div[^>]*>Still</div></div>", html);
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-119")]
+    public async Task ARotate3DTransitionTurnsThePagesAsAvaloniaDoesAsync()
+    {
+        var marks = await fixture.CompileAsync("""
+            <StackPanel>
+              <TransitioningContentControl>
+                <TransitioningContentControl.PageTransition><Rotate3DTransition Duration="0:0:0.4" /></TransitioningContentControl.PageTransition>
+                <TextBlock Text="Turned" />
+              </TransitioningContentControl>
+              <TransitioningContentControl IsTransitionReversed="True">
+                <TransitioningContentControl.PageTransition><Rotate3DTransition Duration="0:0:0.25" Orientation="Vertical" Depth="600" SlideInEasing="CubicEaseOut" /></TransitioningContentControl.PageTransition>
+                <TextBlock Text="Back" />
+              </TransitioningContentControl>
+            </StackPanel>
+            """);
+        var page = await fixture.CompileAsync("""
+            <Border Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="50">
+              <TransitioningContentControl>
+                <TransitioningContentControl.PageTransition><Rotate3DTransition Duration="0:0:0.4" /></TransitioningContentControl.PageTransition>
+                <Border Background="Red"><TextBlock Text="Earth" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+              </TransitioningContentControl>
+            </Border>
+            """);
+        var web = await BrowserLayout.ClockedAsync(page, 400, 300, [], async tab =>
+        {
+            await tab.EvaluateAsync("source => import('data:text/javascript;base64,' + source).then(m => { window.turns = m.default })", Convert.ToBase64String(Aioros.Targets.Ssr.Documents.TransitionScript.Bytes.ToArray()));
+            await tab.EvaluateAsync("""
+                () => {
+                  const t = document.querySelector('[data-aioros-transition]'), next = t.cloneNode(true);
+                  next.querySelector('span, div > div').closest('div').style.background = 'blue';
+                  next.innerHTML = next.innerHTML.replace('Earth', 'Mars');
+                  const layer = window.turns.b(t, next);
+                  t.innerHTML = next.innerHTML;
+                  window.turns.a(t, layer);
+                  document.getAnimations().forEach(a => { a.pause(); a.currentTime = 200; });
+                }
+                """);
+            return await tab.ScreenshotAsync();
+        });
+        var desktop = await fixture.CaptureAsync("""
+            <Grid Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="50">
+              <Border Background="Blue"><Border.RenderTransform><Rotate3DTransform AngleY="45" Depth="300" CenterZ="-150" /></Border.RenderTransform><TextBlock Text="Mars" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+              <Border Background="Red"><Border.RenderTransform><Rotate3DTransform AngleY="-45" Depth="300" CenterZ="-150" /></Border.RenderTransform><TextBlock Text="Earth" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            </Grid>
+            """, null, 400, 300);
+
+        var marked = Regex.Matches(EngineFixture.Body(marks), "data-aioros-transition=\"([^\"]+)\"").Select(match => match.Groups[1].Value);
+        Assert.Equal(["turn-x 400 linear linear 1 _", "turn-y 250 linear cubic-bezier(.33,1,.68,1) 0 600"], marked);
+        Assert.InRange(Pixels.Differing(desktop, web, 400, 300), 0, 0.03);
     }
 
     [Fact]

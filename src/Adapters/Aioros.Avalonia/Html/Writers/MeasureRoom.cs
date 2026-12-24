@@ -34,6 +34,35 @@ internal static class MeasureRoom
         return false;
     }
 
+    /// <summary>
+    /// The width below which a grid the control's height comes from stacks its cells (<c>a:Web.StackBelow</c>), or NaN:
+    /// below it the grid's rows are sized by their content, so the control is measured with unbounded height there, as
+    /// Avalonia measures a vertical stack's children, unless an ancestor between them bounds the height.
+    /// </summary>
+    public static double StackedBelow(Control control)
+    {
+        Visual child = control;
+        for (var parent = control.GetVisualParent(); parent is not null; child = parent, parent = parent.GetVisualParent())
+        {
+            if (child is Layoutable sized && child != control && Bounds(sized, horizontal: false))
+            {
+                return double.NaN;
+            }
+
+            if (parent is Grid grid && Markup.Web.GetStackBelow(grid) is var below && !double.IsNaN(below))
+            {
+                return below;
+            }
+
+            if (Opens(parent, child, horizontal: false) is not null)
+            {
+                return double.NaN;
+            }
+        }
+
+        return double.NaN;
+    }
+
     private static bool Bounds(Layoutable layoutable, bool horizontal) =>
         horizontal ? !double.IsNaN(layoutable.Width) || !double.IsInfinity(layoutable.MaxWidth) : !double.IsNaN(layoutable.Height) || !double.IsInfinity(layoutable.MaxHeight);
 

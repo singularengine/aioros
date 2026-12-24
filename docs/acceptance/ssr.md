@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-276 criteria. Each has an identifier and exactly one test.
+350 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -1442,6 +1442,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** a page inside a layout
 - **When** a post is answered with the page alone inside the kept layout (`X-Aioros-Partial`)
 - **Then** the script morphs the page region keeping its own markers (`<!--p-->`, `<!--/p-->`), so the page's elements both renders share are the same nodes as before (a mark set on the page's title before the post is still on it after), where they used to be replaced, losing their state and replaying their CSS animations.
+
+### SSR-538: An answer that adds or removes items keeps the items it had
+
+*Precedent: React's and Vue's keyed reconciliation and morphdom's and idiomorph's matching, which keep the elements a new list shares with the old one and insert or remove only the others, so a row added at the top of a feed is the one that enters (Mission Control's flight events, an `ObservableCollection.Insert(0, item)` whose rows play an entrance animation).*
+
+- **Given** a page in Chromium holding a list of three rows (`B`, `C`, `D`) whose class plays a CSS animation when a row is created, each row marked by a script property
+- **When** an answer gives the list a new first row (`A`, `B`, `C`, `D`), then one inserted in the middle (`A`, `B`, `X`, `C`, `D`), then one fewer (`A`, `X`, `C`, `D`)
+- **Then** after the first answer the first row is a new element showing `A`, the only row playing the animation, and the three others are the marked elements still showing `B`, `C` and `D`; after the second the new element is the third, showing `X`, between the kept `B` and `C`; after the third the element of `B` is gone and the others are kept; an answer that changes a row's content as it adds one still morphs every row by its place, as before.
 
 ## Slot answer
 

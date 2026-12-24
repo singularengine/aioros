@@ -200,4 +200,62 @@ public sealed class KeyFrameGeneratorTests
         Assert.StartsWith("The style 'Border.spin' animates 'RotateTransform.Angle' in its key frames: Avalonia attaches a style's animations to every Border", warnings[0].Message, StringComparison.Ordinal);
         Assert.StartsWith("The style ':is(Control).wobble' animates 'SkewTransform.AngleX' in its key frames: Avalonia attaches a style's animations to every Control", warnings[1].Message, StringComparison.Ordinal);
     }
+
+    private static string Shimmer(string selector, string property) => $"""
+        <Style Selector="{selector}">
+          <Style.Animations>
+            <Animation Duration="0:0:2" IterationCount="INFINITE">
+              <KeyFrame Cue="0%"><Setter Property="{property}"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="Red" Offset="0" /><GradientStop Color="Blue" Offset="1" /></LinearGradientBrush></Setter></KeyFrame>
+              <KeyFrame Cue="100%"><Setter Property="{property}"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="Blue" Offset="0" /><GradientStop Color="Red" Offset="1" /></LinearGradientBrush></Setter></KeyFrame>
+            </Animation>
+          </Style.Animations>
+        </Style>
+        """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-445")]
+    public void AKeyFrameAnimationBetweenGradientsOverAStylesBrushIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Transforms)
+            .Xaml("Pages/Page.axaml", $"""
+                <Panel>
+                    <Panel.Styles>
+                        {Shimmer("TextBlock.shine", "Foreground")}
+                        <Style Selector="TextBlock.title"><Setter Property="Foreground"><LinearGradientBrush><GradientStop Color="Gold" Offset="0" /><GradientStop Color="Orange" Offset="1" /></LinearGradientBrush></Setter></Style>
+                        {Shimmer("Button.glow", "Background")}
+                        <Style Selector="Button.flat"><Setter Property="Background" Value="Red" /></Style>
+                        {Shimmer("Grid.wash", "Background")}
+                        <Style Selector="Grid.tint"><Setter Property="Background"><LinearGradientBrush><GradientStop Color="Gold" Offset="0" /></LinearGradientBrush></Setter></Style>
+                        {Animated("Decorator.fade", "Opacity")}
+                        <Style Selector="Decorator.ink"><Setter Property="Opacity" Value="0.5" /></Style>
+                    </Panel.Styles>
+                </Panel>
+                """)
+            .File("Styles/Motion.axaml", $"""
+                <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                {Shimmer(":is(Control).aurora", "Foreground")}
+                </Styles>
+                """)
+            .Xaml("Pages/other/Page.axaml", $"""
+                <Panel>
+                    <Panel.Styles>
+                        {Shimmer("Button.wave", "Background")}
+                    </Panel.Styles>
+                </Panel>
+                """)
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS068")
+            .Select(diagnostic => (Message: diagnostic.GetMessage(CultureInfo.InvariantCulture), diagnostic.Severity, File: Path.GetFileName(Path.GetDirectoryName(diagnostic.Location.GetLineSpan().Path)), Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1))
+            .OrderBy(warning => warning.File, StringComparer.Ordinal).ThenBy(warning => warning.Line)
+            .ToList();
+
+        Assert.Equal([("Pages", 8), ("Pages", 17), ("Styles", 5)], warnings.Select(warning => (warning.File!, warning.Line)));
+        Assert.All(warnings, warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, warning => Assert.Contains("throws InvalidCastException", warning.Message, StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("on the element itself", warning.Message, StringComparison.Ordinal));
+        Assert.StartsWith("The style 'TextBlock.shine' animates 'Foreground' between gradient brushes in its key frames, and the style 'TextBlock.title' sets 'Foreground' on the TextBlock it matches", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("The style 'Button.glow' animates 'Background' between gradient brushes in its key frames, and the style 'Button.flat' sets 'Background'", warnings[1].Message, StringComparison.Ordinal);
+        Assert.StartsWith("The style ':is(Control).aurora' animates 'Foreground' between gradient brushes in its key frames, and the style 'TextBlock.title' sets 'Foreground'", warnings[2].Message, StringComparison.Ordinal);
+    }
 }

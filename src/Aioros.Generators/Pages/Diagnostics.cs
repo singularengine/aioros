@@ -291,4 +291,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor AnimatedGradientOverSetter = new(
+        "AIOROS068",
+        "A key frame animation between gradient brushes starts from a brush a style sets",
+        "The style '{0}' animates '{1}' between gradient brushes in its key frames, and the style '{3}' sets '{1}' on the {2} it matches: Avalonia's brush animator starts the animation from the control's {1} cast to a gradient brush, and throws InvalidCastException when that is a solid brush (a solid setter, or for an inherited Foreground the theme's foreground the control has before any style's gradient applies), so the desktop window never opens. Set the gradient {1} on the element itself (<TextBlock><TextBlock.{1}><LinearGradientBrush .../></TextBlock.{1}></TextBlock>), not in a style.",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

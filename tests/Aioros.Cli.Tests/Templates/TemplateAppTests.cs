@@ -116,6 +116,71 @@ public sealed partial class TemplateAppTests(TemplateFeed feed) : IClassFixture<
         Assert.DoesNotContain(Namespaces(Path.Combine(output, "Split.dll")), space => space.StartsWith("Split.Server", StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("AC", "CLI-50")]
+    public async Task TheTemplatesLaunchProfileLeavesTheAddressToTheEnvironmentAsync()
+    {
+        var created = await feed.NewAsync("Addressed");
+        var project = Path.Combine(feed.Work, "Addressed", "Addressed", "Addressed.csproj");
+        var built = await feed.RunAsync("build", project, "-tl:off", "--disable-build-servers");
+        var launch = JsonElement.Parse(await File.ReadAllTextAsync(Path.Combine(feed.Work, "Addressed", "Addressed", "Properties", "launchSettings.json"), TestContext.Current.CancellationToken));
+        var named = await ListenedAsync(project, ("ASPNETCORE_URLS", "http://127.0.0.1:0"));
+        var unnamed = await ListenedAsync(project);
+
+        Assert.True(feed.Packed.Exit == 0, feed.Packed.Output);
+        Assert.True(created.Exit == 0, created.Output);
+        Assert.True(built.Exit == 0, built.Output);
+        Assert.All(launch.GetProperty("profiles").EnumerateObject(), profile => Assert.False(profile.Value.TryGetProperty("applicationUrl", out _)));
+        Assert.Matches(@"^Now listening on: http://127\.0\.0\.1:(?!3000\b)\d+$", named);
+        Assert.Matches(@"(localhost|127\.0\.0\.1|\[::1\]):3000\b", unnamed);
+    }
+
+    private async Task<string> ListenedAsync(string project, params (string Key, string Value)[] settings)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("dotnet") { WorkingDirectory = feed.Work, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var argument in (string[])["run", "--no-build", "--project", project])
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) || key.StartsWith("DOTNET_HOST", StringComparison.Ordinal) || key.StartsWith("ASPNETCORE_", StringComparison.Ordinal) || key.EndsWith("_URLS", StringComparison.Ordinal)).ToList())
+        {
+            start.Environment.Remove(inherited);
+        }
+
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["DOTNET_NOLOGO"] = "1";
+        start.Environment["NUGET_PACKAGES"] = feed.Cache;
+        start.Environment["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information";
+        foreach (var (key, value) in settings)
+        {
+            start.Environment[key] = value;
+        }
+
+        using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("dotnet did not start.");
+        var errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var seen = new System.Text.StringBuilder();
+        try
+        {
+            while (await process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken) is { } line)
+            {
+                if (line.TrimStart().StartsWith("Now listening on: ", StringComparison.Ordinal))
+                {
+                    return line.Trim();
+                }
+
+                seen.AppendLine(line);
+            }
+
+            return seen + await errors;
+        }
+        finally
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     private static string[] Namespaces(string assembly)
     {
         using var stream = File.OpenRead(assembly);

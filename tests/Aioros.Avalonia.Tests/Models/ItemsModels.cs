@@ -69,6 +69,18 @@ public sealed class Inventory(params Product[] products)
     public ImmutableArray<Product> Products { get; } = [.. products];
 }
 
+public sealed class SortedInventory
+{
+    public SortedInventory(string member, System.ComponentModel.ListSortDirection direction, params Product[] products)
+    {
+        Products = new global::Avalonia.Collections.DataGridCollectionView(products);
+        Products.SortDescriptions.Add(global::Avalonia.Collections.DataGridSortDescription.FromPath(member, direction));
+        Products.MoveCurrentToPosition(-1);
+    }
+
+    public global::Avalonia.Collections.DataGridCollectionView Products { get; }
+}
+
 public sealed partial class Paging : ObservableObject
 {
     [ObservableProperty]

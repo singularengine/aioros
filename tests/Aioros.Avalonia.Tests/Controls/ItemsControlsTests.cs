@@ -402,10 +402,10 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         Assert.Matches(
             "<table class=\"dg[0-9a-f]+\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
-            "<thead><tr><th>Name</th><th>Stock</th></tr></thead><tbody>",
+            "<thead><tr><th data-aioros-sort=\"t\">Name</th><th>Stock</th></tr></thead><tbody>",
             html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<tr class="));
-        Assert.Matches("<tr class=\"[^\"]*\"><td>Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
+        Assert.Matches("<tr class=\"[^\"]*\"><td data-aioros-sort-key=\"Paper\">Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
         Assert.False(empty.Reusable);
         Assert.Contains("DataGrid", empty.Failure, StringComparison.Ordinal);
     }
@@ -446,6 +446,104 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-151")]
+    public async Task DataGridHeadersSortTheirRowsInTheBrowserAsync()
+    {
+        const string Body = """
+            <Border Width="360" Height="180" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <DataGrid ItemsSource="{Binding Products}" IsReadOnly="True" HeadersVisibility="Column" AutoGenerateColumns="False">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" x:DataType="m:Product" />
+                  <DataGridTemplateColumn Header="Stock" Width="100" SortMemberPath="Stock">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="m:Product"><TextBlock Text="{Binding Stock}" VerticalAlignment="Center" /></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Fixed" Binding="{Binding Name}" Width="80" CanUserSort="False" x:DataType="m:Product" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Border>
+            """;
+        const string Rows = "() => [...document.querySelectorAll('tbody tr')].map(r => r.cells[0].textContent).join(',') + '|' + [...document.querySelectorAll('th')].map(h => h.getAttribute('aria-sort') ?? '-').join(',')";
+        Product[] products = [new("Pens", 12), new("Ink", 3), new("Paper", 500), new("Clips", 12)];
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Inventory(new Product("only", 0)), new Inventory(products), new Inventory(new Product("a", 1), new Product("b", 2)));
+        var html = EngineFixture.Body(page, new Inventory(products));
+        var unsorted = await fixture.HtmlAsync(Body.Replace("IsReadOnly=\"True\"", "IsReadOnly=\"True\" CanUserSortColumns=\"False\"", StringComparison.Ordinal), new Inventory(products));
+        var ascending = await fixture.CaptureAsync(Body, new SortedInventory("Name", System.ComponentModel.ListSortDirection.Ascending, products), 400, 220);
+        var descending = await fixture.CaptureAsync(Body, new SortedInventory("Name", System.ComponentModel.ListSortDirection.Descending, products), 400, 220);
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
+        var tab = await BrowserLayout.ShowAsync(browser, page, html, new() { ViewportSize = new() { Width = 400, Height = 220 } });
+        await tab.EvaluateAsync("source => import('data:text/javascript;base64,' + source).then(m => { window.sorts = m.default })", Convert.ToBase64String(Aioros.Targets.Ssr.Documents.SortScript.Bytes.ToArray()));
+        var written = await tab.EvaluateAsync<string>("() => document.querySelector('tbody').innerHTML");
+        await tab.ClickAsync("th:nth-child(1)");
+        var byName = await tab.EvaluateAsync<string>(Rows);
+        var webAscending = await tab.ScreenshotAsync();
+        await tab.ClickAsync("th:nth-child(1)");
+        var byNameDown = await tab.EvaluateAsync<string>(Rows);
+        var webDescending = await tab.ScreenshotAsync();
+        await tab.ClickAsync("th:nth-child(2)");
+        var byStock = await tab.EvaluateAsync<string>(Rows);
+        await tab.ClickAsync("th:nth-child(1)", new() { Modifiers = [Microsoft.Playwright.KeyboardModifier.Shift] });
+        var byStockThenName = await tab.EvaluateAsync<string>(Rows);
+        await tab.ClickAsync("th:nth-child(3)");
+        var fixedColumn = await tab.EvaluateAsync<string>(Rows);
+        await tab.EvaluateAsync("html => { document.querySelector('tbody').innerHTML = html; window.sorts.i() }", written);
+        var answered = await tab.EvaluateAsync<string>(Rows);
+        await tab.ClickAsync("th:nth-child(1)", new() { Modifiers = [Microsoft.Playwright.KeyboardModifier.Control] });
+        var cleared = await tab.EvaluateAsync<string>(Rows);
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Matches("<th data-aioros-sort=\"t\" data-aioros-sort-as=\"0\">Name</th><th data-aioros-sort=\"n\">Stock</th><th data-aioros-sort-as=\"0\">Fixed</th>", html);
+        Assert.Matches("<td data-aioros-sort-key=\"Clips\">Clips</td><td data-aioros-sort-key=\"12\">", html);
+        Assert.DoesNotContain("data-aioros-sort", unsorted, StringComparison.Ordinal);
+        Assert.Equal("Clips,Ink,Paper,Pens|ascending,-,ascending", byName);
+        Assert.Equal("Pens,Paper,Ink,Clips|descending,-,descending", byNameDown);
+        Assert.Equal("Ink,Pens,Clips,Paper|-,ascending,-", byStock);
+        Assert.Equal("Ink,Clips,Pens,Paper|ascending,ascending,ascending", byStockThenName);
+        Assert.Equal(byStockThenName, fixedColumn);
+        Assert.Equal(byStockThenName, answered);
+        Assert.Equal("Pens,Ink,Paper,Clips|-,-,-", cleared);
+        Assert.InRange(Pixels.Differing(ascending, webAscending, 400, 220), 0, 0.03);
+        Assert.InRange(Pixels.Differing(descending, webDescending, 400, 220), 0, 0.03);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-152")]
+    public async Task DataGridHeadersDrawTheirSeparatorsAsync()
+    {
+        const string Body = """
+            <Border Width="360" Height="140" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <DataGrid ItemsSource="{Binding Products}" IsReadOnly="True" HeadersVisibility="Column" AutoGenerateColumns="False" CanUserSortColumns="False">
+                <DataGrid.Styles><Style Selector="DataGridColumnHeader"><Setter Property="SeparatorBrush" Value="#FF0000" /></Style></DataGrid.Styles>
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="120" x:DataType="m:Product" />
+                  <DataGridTextColumn Header="Kind" Binding="{Binding Name}" Width="100" x:DataType="m:Product" />
+                  <DataGridTextColumn Header="Stock" Binding="{Binding Stock}" Width="*" x:DataType="m:Product" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Border>
+            """;
+        var model = new Inventory(new Product("Pens", 12), new Product("Ink", 3));
+        var page = await fixture.CompileAsync(Body, model);
+        var html = EngineFixture.Body(page, model);
+        var web = await BrowserLayout.ScreenshotAsync(page, html, 400, 180);
+        var desktop = await fixture.CaptureAsync(Body, model, 400, 180);
+        var shadows = await BrowserLayout.EvaluateAsync(page, html, 400, 180, "() => [...document.querySelectorAll('th')].map(h => getComputedStyle(h).boxShadow).join('|')");
+        int[] edges = [10 + 120 - 1, 10 + 220 - 1, 10 + 360 - 1];
+        var lines = edges.Select(x => (Desktop: Pixels.At(desktop, x, 26), Web: Pixels.At(web, x, 26))).ToList();
+
+        var below = Enumerable.Range(0, 7).Select(step => (Desktop: Pixels.At(desktop, 40 + (step * 50), 10 + 31), Web: Pixels.At(web, 40 + (step * 50), 10 + 31))).ToList();
+
+        Assert.Matches(@"^rgb\(255, 0, 0\) -1px 0px 0px 0px inset, (?<line>rgba\([^)]*\) 0px -1px 0px 0px inset)\|rgb\(255, 0, 0\) -1px 0px 0px 0px inset, \k<line>\|\k<line>$", shadows);
+        Assert.All(lines.Take(2), line => Assert.Equal(((byte)255, (byte)0, (byte)0), line.Desktop));
+        Assert.All(lines, line => Assert.Equal(line.Desktop, line.Web));
+        Assert.All(below, line => Assert.Equal(line.Desktop, line.Web));
+        Assert.NotEqual(Pixels.At(desktop, 40, 10 + 40), below[0].Desktop);
+        Assert.InRange(Pixels.Differing(desktop, web, 400, 180), 0, 0.03);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-92")]
     public async Task TemplateDataGridsRepeatTheirControlsListAsync()
     {
@@ -459,7 +557,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             """;
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new Inventory(new Product("only", 0)), new Inventory(new Product("Pens", 12), new Product("Ink", 3)), new Inventory());
 
-        Assert.Contains("<td>Ink</td>", EngineFixture.Body(page, new Inventory(new Product("Pens", 12), new Product("Ink", 3))), StringComparison.Ordinal);
+        Assert.Matches("<td[^>]*>Ink</td>", EngineFixture.Body(page, new Inventory(new Product("Pens", 12), new Product("Ink", 3))));
     }
 
     [Fact]

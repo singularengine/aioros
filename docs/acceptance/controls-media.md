@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-51 criteria. Each has an identifier and exactly one test.
+52 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -376,3 +376,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
   - The second model's page matches its desktop render within 3% of its pixels.
 
 *Precedent: ENGINE-03, a bound visibility as a condition around the control; found in Skies, whose self-check failed at the first glyph.*
+
+### MEDIA-52: A viewbox in a stacked grid is scaled by its width
+
+*Precedent: Avalonia's `StackPanel` measures its children with an infinite height, and `Viewbox.MeasureOverride` then scales its child by the width alone (`MediaExtensions.CalculateScaling` with an unbounded axis), so a stage in a star row of a grid that stacks as a column keeps its proportions; `a:Web.StackBelow` stacks the grid's cells as such a column below its width (`grid-template-rows:none`), where its star rows have no height of their own (Aurora's phone layout, whose cover stage collapsed to 12 px).*
+
+- **Given** a grid of two columns stacked below 1000 px (`a:Web.StackBelow="1000"`) whose first cell is a grid of `Auto,*,Auto` rows holding a title, a `Viewbox` with `StretchDirection="DownOnly"` around a 1040 × 520 stage that shows the model's values, and a caption, its second a box 80 px high
+- **When** the plan is rendered for three models and laid out in Chromium at 390 px and at 1200 px with the framework's fit module
+- **Then** the viewbox's fit mark names the room its height gets below the breakpoint (`data-aioros-fit="u d r r 0.5 0.5 1000 f"`): none, so at 390 px the stage is scaled by the width (0.375) and the viewbox is as high as the scaled stage, the stacked cells taking their own heights from the top as a stack's children do (`align-content:start`); the web's pixels at 390 px are the desktop render's of the same cells in a vertical `StackPanel`, and at 1200 px the desktop render's of the grid itself: at most 1% of the sampled pixels differ.

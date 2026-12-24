@@ -96,7 +96,7 @@ internal static class ToggleWriters
         context.Plan.Literal(" name=\"f");
         context.Field(toggle);
         context.Plan.Literal("\" value=\"on\"");
-        context.Plan.Literal(ChangedFields.Checked(toggle));
+        context.Plan.Literal(ChangedFields.Checked(toggle, property));
         Condition(context, toggle, property, "true", " checked");
         context.Plan.Literal(toggle.IsEffectivelyEnabled ? " class=\"vh\">" : " class=\"vh\" disabled>");
     }
@@ -171,6 +171,7 @@ internal static class ToggleWriters
         }
 
         context.Plan.Literal($"\" value=\"{group.IndexOf(radio).ToString(CultureInfo.InvariantCulture)}\"");
+        context.Plan.Literal(ChangedFields.Checked(radio));
         Condition(context, radio, ToggleButton.IsCheckedProperty, "true", " checked");
         context.Plan.Literal(look);
         context.Plan.Literal(radio.IsEffectivelyEnabled ? ">" : " disabled>");
@@ -301,7 +302,7 @@ internal static class ToggleWriters
                 context.Plan.Add(SameIdNode.Instance);
             }
 
-            context.Plan.Literal($"\" value=\"{value}\"");
+            context.Plan.Literal($"\" value=\"{value}\"{ChangedFields.Checked(check)}");
             Condition(context, check, ToggleButton.IsCheckedProperty, current, " checked");
             context.Plan.Literal($" class=\"vh\"{disabled}><span class=\"box\">{glyph}</span>");
             context.Content(check.Content);

@@ -1,0 +1,87 @@
+const sortAttribute = "data-aioros-sort",
+  keyAttribute = sortAttribute + "-key",
+  doc = document,
+  sorts = new WeakMap(),
+  watched = new WeakSet(),
+  collator = new Intl.Collator(doc.documentElement.lang || void 0),
+  whole = /^-?\d+$/,
+  headsOf = t => [...t.querySelectorAll(":scope>thead>tr>th")],
+  groupOf = (h, i) => h.getAttribute(sortAttribute + "-as") ?? "#" + i,
+  bodyOf = t => t.tBodies[0],
+  keyOf = (r, i) => r.cells[i]?.getAttribute(keyAttribute) ?? "",
+  observer = new MutationObserver(rs => rs.forEach(changed));
+function changed(r) {
+  const n = r.target.nodeType === 1 ? r.target : r.target.parentElement,
+    b = n && n.closest("tbody");
+  b && (b.m = 1);
+}
+function compare(kind, a, b) {
+  if (a === b) return 0;
+  if (a === "" || b === "") return a === "" ? -1 : 1;
+  if (kind !== "n") return collator.compare(a, b);
+  if (whole.test(a) && whole.test(b)) {
+    const x = BigInt(a),
+      y = BigInt(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  return Math.sign(+a - +b);
+}
+function stateOf(t) {
+  let s = sorts.get(t);
+  if (!s) {
+    s = [];
+    headsOf(t).forEach((h, i) => {
+      const d = h.getAttribute("aria-sort"),
+        g = groupOf(h, i);
+      h.hasAttribute(sortAttribute) && (d === "ascending" || d === "descending") && !s.some(x => x[0] === g) && s.push([g, d === "descending" ? -1 : 1, i]);
+    });
+    sorts.set(t, s);
+  }
+  return s;
+}
+function apply(t) {
+  const s = stateOf(t),
+    hs = headsOf(t),
+    b = bodyOf(t);
+  hs.forEach((h, i) => {
+    const x = s.find(y => y[0] === groupOf(h, i));
+    x ? h.setAttribute("aria-sort", x[1] > 0 ? "ascending" : "descending") : h.removeAttribute("aria-sort");
+  });
+  if (!b) return;
+  observer.takeRecords().forEach(changed);
+  const rows = [...b.rows];
+  if (b.m || !watched.has(b) || rows.some(r => r.o === void 0)) rows.forEach((r, i) => r.o = i);
+  b.m = 0;
+  watched.has(b) || (watched.add(b), observer.observe(b, { childList: true, subtree: true, characterData: true, attributes: true }));
+  const kinds = hs.map(h => h.getAttribute(sortAttribute)),
+    ordered = [...rows].sort((x, y) => {
+      for (const [, d, i] of s) {
+        const c = compare(kinds[i], keyOf(x, i), keyOf(y, i));
+        if (c) return c * d;
+      }
+      return x.o - y.o;
+    });
+  if (ordered.some((r, i) => r !== rows[i])) ordered.forEach(r => b.appendChild(r));
+  observer.takeRecords();
+}
+function init() {
+  doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(apply);
+}
+doc.addEventListener("click", e => {
+  const h = e.target.closest?.(`th[${sortAttribute}]`),
+    t = h && h.closest("table");
+  if (!t || e.button || e.defaultPrevented) return;
+  const s = stateOf(t),
+    i = headsOf(t).indexOf(h),
+    g = groupOf(h, i),
+    had = s.find(x => x[0] === g);
+  if (!e.shiftKey || !s.length) s.length = 0;
+  if (!(e.ctrlKey || e.metaKey)) {
+    const j = had ? s.indexOf(had) : -1,
+      next = [g, had ? -had[1] : 1, i];
+    j >= 0 ? s.splice(j, 1, next) : s.push(next);
+  }
+  apply(t);
+});
+init();
+export default { i: init };

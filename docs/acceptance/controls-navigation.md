@@ -2,7 +2,7 @@
 
 Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Families/NavigationFamily.cs`).
 
-69 criteria. Each has an identifier and exactly one test.
+70 criteria. Each has an identifier and exactly one test.
 
 ## Navigation controls
 
@@ -481,3 +481,11 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a page whose transitioning content is marked `data-aioros-transition="fade 400 ease-in ease-out"`, holding a named field, and one marked `slide-x 300 linear linear 0`
 - **When** an answer changes the content, an answer writes the same content again, and a visitor who prefers reduced motion gets an answer that changes it
 - **Then** after the first, the old content stays in an inert layer marked `data-aioros-leaving` whose fields have no name, fading out over 400 ms with `ease-in` while the new content fades in with `ease-out`, and the layer is removed once it has finished; the slide moves the layer out to `translateX(100%)` and the new content in from `translateX(-100%)`; the same content plays nothing, nor does a visitor who prefers reduced motion; the page as it opens plays nothing.
+
+### NAVIGATION-119: A 3D rotation transition turns the pages as Avalonia does
+
+*Precedent: Avalonia's `Rotate3DTransition.Start`, read with ilspycmd: it derives from `PageSlide` and animates a `Rotate3DTransform` on both presenters at once, the old one from 0° to −90° (90° backward) with `SlideOutEasing` and the new one from 90° (−90° backward) to 0° with `SlideInEasing`, about the vertical axis (`AngleY`) for a horizontal orientation and the horizontal axis (`AngleX`) for a vertical one, its `Depth` the parent's width or height unless it names one and its `CenterZ` minus half of it, so both turn as faces of a cube; the template's panel does not clip them. CSS 3D transforms write the same projection (`perspective()` with the cube's center through `translateZ`), as the `turn` of a 3D rotation transform already does.*
+
+- **Given** a `TransitioningContentControl` with a `Rotate3DTransition` of 400 ms, one reversed with a vertical one of 250 ms, a 600 px depth and a cubic ease in, and a 300 × 200 control with the first, showing a red page
+- **When** they are written, and in Chromium with the framework's transition module an answer changes the red page into a blue one and the animations are held at their middle
+- **Then** they are marked `data-aioros-transition="turn-x 400 linear linear 1 _"` and `turn-y 250 linear cubic-bezier(.33,1,.68,1) 0 600` (not the slide their base class names), without clipping; the leaving layer, laid out as the control lays out its content, is the red page turned −45° and the blue page is turned 45°, and the web's pixels are the desktop render's of the two pages with `Rotate3DTransform` angles of −45° and 45°, a depth of 300 and a center 150 px deep: at most 3% of the sampled pixels differ.

@@ -178,7 +178,7 @@ internal static class PageWriters
     {
         var style = context.Box(control, parent);
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
-        style.Append(transition is null ? string.Empty : "position:relative;overflow:hidden;");
+        style.Append(transition is null ? string.Empty : transition.Split(';').All(part => part.StartsWith("turn", StringComparison.Ordinal)) ? "position:relative;" : "position:relative;overflow:hidden;");
         context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         ThemeLooks.ExpandTemplates(control);
         var shown = control.GetVisualDescendants().OfType<ContentPresenter>()
@@ -195,15 +195,18 @@ internal static class PageWriters
     }
 
     /// <summary>
-    /// A page transition as the browser plays it: <c>fade</c> or <c>slide-x</c> and <c>slide-y</c>, its duration in
-    /// milliseconds, the CSS easings of the content that leaves and of the one that comes in, and for a slide whether it goes
-    /// forward; a composite transition's parts separated by <c>;</c>, played at once, and any other transition the
+    /// A page transition as the browser plays it: <c>fade</c>, <c>slide-x</c> and <c>slide-y</c>, or <c>turn-x</c> and
+    /// <c>turn-y</c> for a <c>Rotate3DTransition</c> (about the vertical axis for a horizontal one, the horizontal axis for a
+    /// vertical one), its duration in milliseconds, the CSS easings of the content that leaves and of the one that comes in,
+    /// for a slide or a turn whether it goes forward, and for a turn its depth (<c>_</c> for the length of its box, as
+    /// Avalonia takes it); a composite transition's parts separated by <c>;</c>, played at once, and any other transition the
     /// cross-fade Avalonia's control plays by default.
     /// </summary>
     public static string? Transition(IPageTransition? transition, bool forward) => transition switch
     {
         null => null,
         CompositePageTransition composite => composite.PageTransitions.Select(part => Transition(part, forward)).OfType<string>().ToList() is { Count: > 0 } parts ? string.Join(';', parts) : null,
+        Rotate3DTransition turn => $"turn-{(turn.Orientation == PageSlide.SlideAxis.Vertical ? "y" : "x")} {CssValues.Num(turn.Duration.TotalMilliseconds)} {CssValues.Ease(turn.SlideOutEasing)} {CssValues.Ease(turn.SlideInEasing)} {(forward ? 1 : 0)} {(turn.Depth is { } depth ? CssValues.Num(depth) : "_")}",
         PageSlide slide => $"slide-{(slide.Orientation == PageSlide.SlideAxis.Vertical ? "y" : "x")} {CssValues.Num(slide.Duration.TotalMilliseconds)} {CssValues.Ease(slide.SlideOutEasing)} {CssValues.Ease(slide.SlideInEasing)} {(forward ? 1 : 0)}",
         CrossFade fade => $"fade {CssValues.Num(fade.Duration.TotalMilliseconds)} {CssValues.Ease(fade.FadeOutEasing)} {CssValues.Ease(fade.FadeInEasing)}",
         _ => "fade 125 linear linear",

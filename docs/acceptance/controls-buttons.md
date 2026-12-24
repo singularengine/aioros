@@ -550,3 +550,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `ToggleButton` whose `Content` is bound to a text of the model, beside one with a constant text
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and writes the model's text in the toggle's label as a slot ("Saved"), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; a toggle whose bound content is a control keeps being written from its control.
+
+### BUTTONS-136: A toggle button inside a list item is no label inside a label
+
+*Precedent: found in Atlas, whose favourite star (`ToggleButton` in a `ListBox` item template) was a `<label>` inside the item's `<label>`, which HTML's content model forbids (a label has no label descendants); a press on interactive content inside a label does not run the label's activation (HTML's label activation behavior), so the star's own check box, covering it, takes the press as Avalonia's inner toggle does.*
+
+- **Given** a `ListBox` whose item template holds a `ToggleButton` beside the item's text, the toggle's `IsChecked` bound to the item
+- **When** the page is rendered and the second item's toggle is clicked in Chromium
+- **Then** no `<label>` holds another (the toggle is a `<span>` whose check box covers it, `class="vh vc"`), the click checks the toggle's box and leaves the item unselected, and a click on the item's text selects the item.

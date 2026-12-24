@@ -28,6 +28,28 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "BUTTONS-136")]
+    public async Task ToggleButtonsInsideListItemsAreNoLabelsInsideLabelsAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <ListBox Width="200" HorizontalAlignment="Left">
+              <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="Ash" /><ToggleButton Content="Star" /></StackPanel></ListBoxItem>
+              <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="Elm" /><ToggleButton Content="Star" /></StackPanel></ListBoxItem>
+            </ListBox>
+            """);
+        var html = EngineFixture.Body(page, [null]);
+        var pressed = await BrowserLayout.ClickAndEvaluateAsync(page, 400, 300, "[role=radiogroup]>label:nth-of-type(2) .vc", "() => document.querySelectorAll('.vc')[1].checked", """
+            () => [document.querySelectorAll('.vc')[1].checked, document.querySelectorAll('[role=radiogroup]>label>input')[1].checked].join(' ')
+            """);
+        var chosen = await BrowserLayout.ClickAndEvaluateAsync(page, 400, 300, "text=Elm", "() => document.querySelectorAll('[role=radiogroup]>label>input')[1].checked", "() => String(document.querySelectorAll('.vc')[1].checked)");
+
+        Assert.DoesNotMatch("<label[^>]*>(?:(?!</label>).)*<label", html);
+        Assert.Equal(2, html.Split("class=\"vh vc\"").Length - 1);
+        Assert.Equal("true false", pressed);
+        Assert.Equal("false", chosen);
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-101")]
     public async Task PlaceholdersTheModelGivesFollowItAsync()
     {

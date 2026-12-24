@@ -27,10 +27,11 @@ internal static class ToggleWriters
         });
         var look = ToggleLooks.Of(context, toggle);
         style.Append(look?.Css ?? ToggleStyle(toggle, context.MinHeight(toggle)));
-        context.Plan.Literal("<label");
+        var nested = Nested(toggle);
+        context.Plan.Literal(nested ? "<span" : "<label");
         context.Root(toggle, CssValues.Join(look?.States ?? ToggleStates(context, toggle, "ToggleButton"), own is null ? null : context.Sheet.Rules(own.Rules.Select(static rule => (rule.Selector, string.Concat(rule.Rule.Select(static entry => $"{entry.Key}:{entry.Value};")))))), style, attributes: false);
         context.Plan.Literal(">");
-        WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty);
+        WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty, covers: nested);
         if (toggle.Content is Control)
         {
             WriteContent(context, toggle, toggle.Content);
@@ -40,8 +41,16 @@ internal static class ToggleWriters
             context.Content(toggle);
         }
 
-        context.Plan.Literal("</label>");
+        context.Plan.Literal(nested ? "</span>" : "</label>");
     }
+
+    /// <summary>
+    /// Whether the toggle is written inside another label (a list item's, a toggle's), which HTML forbids a label in: it is
+    /// then a box whose check box covers it, so a press on it checks the box, and the label around it, whose activation a
+    /// press on its interactive content does not run, leaves its own control alone, as Avalonia's inner toggle takes the press.
+    /// </summary>
+    private static bool Nested(Control toggle) =>
+        toggle.GetVisualAncestors().Any(static ancestor => ancestor is ListBoxItem or ToggleButton or TabStripItem);
 
     /// <summary>
     /// A toggle's content, written in its presenter as an item's (<see cref="HtmlContext.WriteInItem"/>): a text that sets
@@ -96,9 +105,15 @@ internal static class ToggleWriters
         return name;
     }
 
-    public static void WriteHiddenCheck(HtmlContext context, Control toggle, AvaloniaProperty property)
+    public static void WriteHiddenCheck(HtmlContext context, Control toggle, AvaloniaProperty property, bool covers = false)
     {
         AddHidden(context);
+        var hidden = covers ? "vh vc" : "vh";
+        if (covers)
+        {
+            context.Sheet.AddRule("vc", ".vh.vc{inset:0;width:100%;height:100%;pointer-events:auto;cursor:pointer}\n");
+        }
+
         context.Plan.Literal("<input type=\"checkbox\"");
         context.Attributes(toggle);
         context.Plan.Literal(" name=\"f");
@@ -106,7 +121,7 @@ internal static class ToggleWriters
         context.Plan.Literal("\" value=\"on\"");
         context.Plan.Literal(ChangedFields.Checked(toggle, property));
         Condition(context, toggle, property, "true", " checked");
-        context.Plan.Literal(toggle.IsEffectivelyEnabled ? " class=\"vh\">" : " class=\"vh\" disabled>");
+        context.Plan.Literal(toggle.IsEffectivelyEnabled ? $" class=\"{hidden}\">" : $" class=\"{hidden}\" disabled>");
     }
 
     public static void Condition(HtmlContext context, AvaloniaObject control, AvaloniaProperty property, string test, string text)

@@ -392,7 +392,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` holding a red `Border` whose style sets `RenderTransform="translateX(0px)"` and eases it with a `TransformOperationsTransition` (Motion Lab's tab pill), then a smaller blue `Border` over it, and a `StackPanel` whose first child, a red border, is moved down over its second, a blue one, by `RenderTransform="translateY(10px)"`
 - **When** Chromium paints the page
-- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: the children of a panel holding one with a render transform (its own, or one its styles set or animate) are lifted to the layer CSS paints a transformed element in (`z-index:var(--aioros-focus)`, 0 at rest), where the browser paints them in document order; the children of a panel without one, a panel whose children only ease a transform their states set (a Fluent button's press), are not lifted.
+- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: the children of a panel holding one with a render transform (its own, or one its styles set or animate) are lifted to the layer CSS paints a transformed element in (`z-index:0` in a panel or grid, whose children overlap, `z-index:var(--aioros-focus)`, 0 at rest, in a row or column, LAYOUT-111), where the browser paints them in document order; the children of a panel without one, a panel whose children only ease a transform their states set (a Fluent button's press), are not lifted.
 
 *Precedent: CSS 2.1 Appendix E (a transformed element paints with the positioned descendants, after the in-flow blocks), CSS Grid and Flexbox (`z-index` applies to an item without `position`), Avalonia's `Visual.ZIndex` (children painted in order within one `ZIndex`).*
 
@@ -408,7 +408,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` holding a `TransitioningContentControl` with a `CrossFade` whose template draws a scaled red border and an ellipse (Aurora's backdrop), then a half transparent blue border and a text over it, and a `Panel` holding a blurred red border, then a blue border over it
 - **When** Chromium paints the page
-- **Then** the blue borders and the text paint over the red ones, as Avalonia paints a panel's children in their order: a child whose own element paints with the positioned elements (the transitioning control's `position:relative` box, a `filter` or a `mask`) lifts its siblings and itself to the layer LAYOUT-104 lifts a transformed child's to (`z-index:var(--aioros-focus)`), so the lifted box is a stacking context that keeps the lifted elements of its template inside it; the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+- **Then** the blue borders and the text paint over the red ones, as Avalonia paints a panel's children in their order: a child whose own element paints with the positioned elements (the transitioning control's `position:relative` box, a `filter` or a `mask`) lifts its siblings and itself to the layer LAYOUT-104 lifts a transformed child's to (`z-index:0` among overlapping children), so the lifted box is a stacking context that keeps the lifted elements of its template inside it; the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
 
 *Precedent: CSS 2.1 Appendix E (positioned elements with `z-index: auto` and elements that form stacking contexts, as `filter` and `mask` do, paint after the in-flow blocks), CSS Grid and Flexbox (`z-index` makes an item a stacking context without `position`).*
 
@@ -596,3 +596,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a 100 × 80 `ScrollViewer` around a larger box whose `Offset` is bound to the model
 - **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium with the framework's scroll module
 - **Then** the plan is reusable and writes the offset as a slot of the viewer's scrolling element (`data-aioros-offset="40,30"`), the same HTML as a page compiled with that model; the module scrolls the element there (`scrollLeft` 40, `scrollTop` 30), and leaves the visitor's own scrolling alone while the offset it carries does not change.
+
+### LAYOUT-111: Children that overlap paint in their order whatever they hold or focus
+
+*Precedent: found in Ledger, whose focused field's scroll viewer rose over its confirmation mask (the layer LAYOUT-105 gives a focused lifted child), in Pulse, whose room pills painted over the thread panel after them at 390 px, and in Aurora, whose transformed backdrop covered the page after it: CSS paints positioned boxes and stacking contexts after the boxes that are not positioned (CSS 2.2 Appendix E), where Avalonia paints a panel's children, and all they hold, in their order, `ZIndex` ordering siblings only. A `z-index:0` on each child of a grid or panel makes each a stacking context of the same layer, painted in their order.*
+
+- **Given** a grid holding a row with a `Button` whose `RenderTransform` is `scale(1)` beside a lime `Border`, and after the row, in the same cell, a red `Border` over it
+- **When** the button is focused from the keyboard in Chromium
+- **Then** the red border still covers the button, as on the desktop: the grid's children, one of which holds a transformed box, are written `z-index:0` without the focus's rise, which the row's children beside each other keep.

@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Security
 
 - The repository pins YamlDotNet 18.1.2, which the Showcase sample's Aspire host reaches, past GHSA-r5w3-c3gf-w53h (recursive node hashing could exhaust the stack); 18.1.0 failed the build as a known high severity vulnerability.
+
 ### Added
 
 - The build warns about a style animation's key frame that sets a property Avalonia cannot animate, such as `RenderTransform` set to a transform text (`rotate(360deg)`) or an enum property: Avalonia throws "No animator registered for the property" when the style applies and the desktop window never opens. `AIOROS064`, at the setter, names the property and its type and, for a transform, says to animate the members of a `TransformGroup` instead (`RotateTransform.Angle`, `ScaleTransform.ScaleX`, `TranslateTransform.X`) (GENERATOR-437).

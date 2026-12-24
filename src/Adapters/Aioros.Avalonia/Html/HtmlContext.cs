@@ -220,47 +220,8 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         }
     }
 
-    /// <summary>A content control's content: bound text becomes a slot, anything else is written as it is now.</summary>
-    public void Content(ContentControl owner)
-    {
-        if (owner.Content is not Control && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
-        {
-            if (owner.Content is not (null or string) && Templated(owner) is not null
-                && ItemParts.Presenter(owner, "PART_ContentPresenter") is { } presenter && Plan.BoundPath(owner, ContentControl.ContentProperty) is { } path)
-            {
-                Plan.Presented(presenter, ContentPresenter.ContentProperty);
-                Templating.TemplatedContents.Write(Plan, presenter, path, () =>
-                {
-                    if (presenter.Child is { } child)
-                    {
-                        write(child, ParentKind.Row);
-                    }
-                });
-                return;
-            }
-
-            Plan.Value(owner, ContentControl.ContentProperty);
-            return;
-        }
-
-        if (owner.Content is not (null or string or Control) && Templated(owner) is { } built)
-        {
-            Plan.WriteConstant(built, () => write(built, ParentKind.Row));
-            return;
-        }
-
-        Content(owner.Content);
-    }
-
-    /// <summary>What the owner's presenter built from its content with a data template, when it is more than the content's text.</summary>
-    private static Control? Templated(ContentControl owner)
-    {
-        ThemeLooks.ExpandTemplates(owner);
-        return ItemParts.Presenter(owner, "PART_ContentPresenter") is { Child: { } child } presenter
-            && !(child is TextBlock text && string.Equals(text.Text, PlanValues.Format(presenter.Content), StringComparison.Ordinal))
-                ? child
-                : null;
-    }
+    /// <inheritdoc cref="Templating.ContentControlContents.Write"/>
+    public void Content(ContentControl owner, string shown = "PART_ContentPresenter", ParentKind parent = ParentKind.Row) => Templating.ContentControlContents.Write(this, owner, shown, parent);
 
     /// <summary>A new popover id: <c>m</c> and its number in Avalonia's render, a mark the plan numbers on each render while it is recorded (<see cref="PopoverMarks.Of"/>).</summary>
     public string NextPopover() => Plan.Recording ? PopoverMarks.Of(++Popovers) : "m" + (++Popovers).ToString(CultureInfo.InvariantCulture);

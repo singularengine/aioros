@@ -2,7 +2,7 @@
 
 Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Families/NavigationFamily.cs`).
 
-60 criteria. Each has an identifier and exactly one test.
+62 criteria. Each has an identifier and exactly one test.
 
 ## Navigation controls
 
@@ -100,11 +100,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** a post omits it
 - **Then** it becomes unchecked.
 
-### NAVIGATION-12: Transitioning content enters with a CSS animation
+### NAVIGATION-12: Transitioning content names its transition and enters without it
 
-- **Given** a `TransitioningContentControl`
+*Precedent: Avalonia's `TransitioningContentControl` shows its first content with no transition (`UpdateContent(withTransition: false)` when it is attached) and plays its `PageTransition` only when `Content` changes.*
+
+- **Given** a `TransitioningContentControl` with the default transition, one with a `PageSlide`, one with a `CrossFade` with easings, one reversed (`IsTransitionReversed`) and one with no transition
 - **When** it is rendered
-- **Then** its content is in an element with a CSS enter animation taken from its `PageTransition` (a fade for `CrossFade`, a slide for `PageSlide`) and no animation without a transition.
+- **Then** each with a transition is an element with no CSS animation, positioned and clipped, whose `data-aioros-transition` names it (`fade 125 linear linear`, `slide-x 300 linear linear 1`, the cross-fade's duration and its fade-out and fade-in easings, and `0` for the reversed slide), holding its content; the one with no transition has no such attribute.
 
 ### NAVIGATION-13: Validation errors follow their fields
 
@@ -442,3 +444,15 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a `TabControl` in a container whose `ContainerQuery` (`max-width:520`) hides its `TabItem.wide` with `IsVisible`
 - **When** the page is written and laid out at 400 and 700 px
 - **Then** at 700 every tab's button shows and at 400 the `.wide` tab's button does not, as Avalonia lays it out, so the same texts show at each width.
+
+### NAVIGATION-110: A bound transitioning content keeps the plan
+
+- **Given** a `TransitioningContentControl` whose `Content` is bound to a model's member, shown through a `ContentTemplate` (`DataTemplate x:DataType`), and the same control after an engine post that changed its content
+- **When** the page is compiled for models showing different contents, and the post's answer is written
+- **Then** the page is planned and its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the template of that model's content; the post's answer shows the new content, which Avalonia's control holds in its other presenter.
+
+### NAVIGATION-111: Changed transitioning content plays its transition
+
+- **Given** a page whose transitioning content is marked `data-aioros-transition="fade 400 ease-in ease-out"`, holding a named field, and one marked `slide-x 300 linear linear 0`
+- **When** an answer changes the content, an answer writes the same content again, and a visitor who prefers reduced motion gets an answer that changes it
+- **Then** after the first, the old content stays in an inert layer marked `data-aioros-leaving` whose fields have no name, fading out over 400 ms with `ease-in` while the new content fades in with `ease-out`, and the layer is removed once it has finished; the slide moves the layer out to `translateX(100%)` and the new content in from `translateX(-100%)`; the same content plays nothing, nor does a visitor who prefers reduced motion; the page as it opens plays nothing.

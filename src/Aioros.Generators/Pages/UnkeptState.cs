@@ -121,14 +121,39 @@ internal static class UnkeptState
                 .Where(target => target is IdentifierNameSyntax || target is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax });
             foreach (var target in targets)
             {
-                if (semantic.GetSymbolInfo(target).Symbol is IPropertySymbol { IsStatic: false, SetMethod: not null } property
-                    && Inherits(model, property.ContainingType)
-                    && KeptCode.Of(property.Type) is { } type && !(type.Kind == KeptCode.Kind.String && type.Shape == KeptCode.Shape.Scalar))
+                var (name, assigned) = semantic.GetSymbolInfo(target).Symbol is IPropertySymbol { IsStatic: false, SetMethod: not null } property && Inherits(model, property.ContainingType)
+                    ? (property.Name, property.Type)
+                    : Generated(model, target);
+                if (assigned is not null && KeptCode.Of(assigned) is { } type && !(type.Kind == KeptCode.Kind.String && type.Shape == KeptCode.Shape.Scalar))
                 {
-                    yield return (property.Name, target.GetLocation());
+                    yield return (name!, target.GetLocation());
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The property CommunityToolkit.Mvvm or ReactiveUI generates from a field of the model that an assignment names
+    /// (<c>Zoomed = true</c> for <c>[ObservableProperty] private bool _zoomed</c>), which this generator's compilation does
+    /// not have, so the name binds to nothing.
+    /// </summary>
+    private static (string? Name, ITypeSymbol? Type) Generated(INamedTypeSymbol model, ExpressionSyntax target)
+    {
+        var name = target switch
+        {
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            _ => null,
+        };
+        for (var current = model; current is not null && name is not null; current = current.BaseType)
+        {
+            if (Plans.PlanAccessors.Candidates(current.GetMembers()).FirstOrDefault(candidate => candidate is { Generated: true, Settable: true, Type: not null, Symbol: IFieldSymbol } && candidate.Name == name) is { } generated)
+            {
+                return (name, generated.Type);
+            }
+        }
+
+        return (null, null);
     }
 
     private static bool Inherits(INamedTypeSymbol model, INamedTypeSymbol owner)

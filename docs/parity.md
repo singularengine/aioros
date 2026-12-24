@@ -105,7 +105,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.GridSplitter` | unmeasured | A static `role="separator"`; resizing needs script | LAYOUT-11 |
 | `Avalonia.Controls.GroupBox` | unmeasured | `<fieldset>` with a `<legend>` | LAYOUT-15 |
 | `Avalonia.Controls.HyperlinkButton` | unmeasured | `<a href>` | BUTTONS-02 |
-| `Avalonia.Controls.Image` | unmeasured | `<img>` with a PNG data URI, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch` | MEDIA-06, MEDIA-09 |
+| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a bound `Source` is not planned | MEDIA-06, MEDIA-09, MEDIA-30 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | unmeasured | Its child, as a `Decorator`; a page has no input pane | LAYOUT-06 |
 | `Avalonia.Controls.ItemsControl` | unmeasured | The items panel, with the item template as a repeat slot | ENGINE-04 |
 | `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-07 |
@@ -195,7 +195,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.ToggleSplitButton` | unmeasured | Toggle label plus a chevron button opening its flyout popover | BUTTONS-13 |
 | `Avalonia.Controls.ToggleSwitch` | unmeasured | `<input type=checkbox role=switch>` drawn as the Fluent switch | BUTTONS-10 |
 | `Avalonia.Controls.ToolTip` | unmeasured | `<span role="tooltip">` shown by CSS on hover and focus, anchored to the control | NAVIGATION-08 |
-| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Content with a CSS enter animation from its `PageTransition` | NAVIGATION-12 |
+| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-110, NAVIGATION-111 |
 | `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth | ITEMS-07, ITEMS-70 |
 | `Avalonia.Controls.TreeViewItem` | unmeasured | `<li>`: `<details open>` when expanded, a row for leaves | ITEMS-07 |
 | `Avalonia.Controls.UserControl` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-06 |
@@ -628,7 +628,7 @@ Brushes, effects and transforms.
 | `Avalonia.Media.DrawingBrush` | not supported | Not written |  |
 | `Avalonia.Media.DropShadowDirectionEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
 | `Avalonia.Media.DropShadowEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
-| `Avalonia.Media.ImageBrush` | not supported | Not written (would be `background-image`) |  |
+| `Avalonia.Media.ImageBrush` | unmeasured | A CSS background from the image's address, its size and position from `Stretch`, `AlignmentX`, `AlignmentY` and `DestinationRect`, repeated when `TileMode` tiles (flipped tiles drawn unflipped); on SVG shapes, and on sized box shapes with a brush `Opacity`, an SVG `<pattern>` placed as Avalonia's tile brush places it, with `SourceRect` and `Opacity`; a bound `Source` is planned on a box's fill and background | MEDIA-31, MEDIA-32, MEDIA-33 |
 | `Avalonia.Media.Immutable.ImmutableConicGradientBrush` | unmeasured | `conic-gradient` | LAYOUT-21, MEDIA-20 |
 | `Avalonia.Media.Immutable.ImmutableLinearGradientBrush` | equal | `linear-gradient` placed on the box in pixels; an SVG `<linearGradient>` on shapes and drawings | LAYOUT-21, LAYOUT-50, MEDIA-14, LAYOUT-53 |
 | `Avalonia.Media.Immutable.ImmutableRadialGradientBrush` | equal | `radial-gradient`; an SVG `<radialGradient>` on shapes and drawings | LAYOUT-21, MEDIA-15, LAYOUT-53 |

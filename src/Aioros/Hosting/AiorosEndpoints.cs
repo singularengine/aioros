@@ -65,6 +65,7 @@ public static class AiorosEndpoints
         framework.MapAiorosPages(aioros.Pages, conventions, notFound);
         framework.MapGet(AiorosHost.FontsPath + "/{name}", FontAsync);
         framework.MapGet(AiorosHost.FontsPath + "/r/{assembly}/{**path}", ResourceFontAsync);
+        framework.MapGet(AiorosHost.ImagesPath + "/{fingerprint}/{assembly}/{**path}", ImageAsync);
     }
 
     /// <summary>
@@ -104,6 +105,22 @@ public static class AiorosEndpoints
 
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
         return Results.Bytes(font, path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) ? "font/otf" : "font/ttf");
+    }
+
+    /// <summary>
+    /// An image of the app's resources under the fingerprint of its bytes, cached for a year (<c>immutable</c>) with the
+    /// fingerprint as its entity tag, as Next.js serves <c>/_next/static/media</c> and Blazor's <c>MapStaticAssets</c> serves
+    /// fingerprinted files; another fingerprint names a content the app no longer has and is not found.
+    /// </summary>
+    private static async Task<IResult> ImageAsync(string fingerprint, string assembly, string path, HttpContext http)
+    {
+        if (await AvaloniaEngine.ReadImageAsync(fingerprint, assembly, path, http.RequestAborted) is not { } image)
+        {
+            return Results.NotFound();
+        }
+
+        http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return Results.Bytes(image.Bytes, image.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"" + fingerprint + "\""));
     }
 
     private static async Task<IResult> FontAsync(string name, HttpContext http)

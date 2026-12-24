@@ -416,7 +416,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "NAVIGATION-12")]
-    public async Task TransitioningContentEntersWithACssAnimationAsync()
+    public async Task TransitioningContentNamesItsTransitionAndEntersWithoutItAsync()
     {
         var page = await fixture.CompileAsync("""
             <StackPanel>
@@ -425,18 +425,59 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
                 <TransitioningContentControl.PageTransition><PageSlide Duration="0:0:0.3" /></TransitioningContentControl.PageTransition>
                 <TextBlock Text="Slid" />
               </TransitioningContentControl>
+              <TransitioningContentControl>
+                <TransitioningContentControl.PageTransition><CrossFade Duration="0:0:0.35" FadeInEasing="CubicEaseOut" FadeOutEasing="QuadraticEaseIn" /></TransitioningContentControl.PageTransition>
+                <TextBlock Text="Eased" />
+              </TransitioningContentControl>
+              <TransitioningContentControl IsTransitionReversed="True">
+                <TransitioningContentControl.PageTransition><PageSlide Duration="0:0:0.2" Orientation="Vertical" /></TransitioningContentControl.PageTransition>
+                <TextBlock Text="Back" />
+              </TransitioningContentControl>
               <TransitioningContentControl PageTransition="{x:Null}"><TextBlock Text="Still" /></TransitioningContentControl>
             </StackPanel>
             """);
 
         var html = EngineFixture.Body(page);
-        var classes = System.Text.RegularExpressions.Regex.Matches(html, "<div class=\"c (k[0-9a-f]+)\"><div[^>]*>(?:Faded|Slid)</div></div>").Select(match => match.Groups[1].Value).ToList();
-        Assert.Equal(2, classes.Count);
-        Assert.Contains($".{classes[0]}{{animation:tcf 125ms ease both;overflow:hidden;}}", page.Css, StringComparison.Ordinal);
-        Assert.Contains($".{classes[1]}{{animation:tcsX 300ms linear both;overflow:hidden;}}", page.Css, StringComparison.Ordinal);
-        Assert.Contains("@keyframes tcf{from{opacity:0}}", page.Css, StringComparison.Ordinal);
-        Assert.Contains("@keyframes tcsX{from{transform:translateX(100%)}}", page.Css, StringComparison.Ordinal);
+        var marked = System.Text.RegularExpressions.Regex.Matches(html, "<div class=\"c (k[0-9a-f]+)\" data-aioros-transition=\"([^\"]+)\"><div[^>]*>(\\w+)</div></div>")
+            .ToDictionary(match => match.Groups[3].Value, match => (Class: match.Groups[1].Value, Transition: match.Groups[2].Value));
+
+        Assert.Equal(["Faded", "Slid", "Eased", "Back"], marked.Keys);
+        Assert.Equal(
+            ["fade 125 linear linear", "slide-x 300 linear linear 1", "fade 350 cubic-bezier(.11,0,.5,0) cubic-bezier(.33,1,.68,1)", "slide-y 200 linear linear 0"],
+            marked.Values.Select(value => value.Transition));
+        Assert.All(marked.Values, value => Assert.Matches($$"""\.{{value.Class}}\{[^}]*position:relative;overflow:hidden;[^}]*\}""", page.Css));
+        Assert.DoesNotContain("animation", page.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("@keyframes", page.Css, StringComparison.Ordinal);
         Assert.Matches("<div class=\"c\"><div[^>]*>Still</div></div>", html);
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-110")]
+    public async Task ABoundTransitioningContentKeepsThePlanAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TransitioningContentControl Content="{Binding Selected}">
+                <TransitioningContentControl.PageTransition><CrossFade Duration="0:0:0.35" /></TransitioningContentControl.PageTransition>
+                <TransitioningContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="m:Planet">
+                    <StackPanel><TextBlock Text="{Binding Name}" /><TextBlock Text="{Binding Kind}" /></StackPanel>
+                  </DataTemplate>
+                </TransitioningContentControl.ContentTemplate>
+              </TransitioningContentControl>
+              <Button Content="Pick" Command="{Binding PickCommand}" />
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Planets(), new Planets { Selected = Planets.Jupiter });
+        var posted = new Planets();
+        var answer = await fixture.PostInOrderAsync(Body, posted, ("_btn", "0|"));
+        var shown = EngineFixture.Body(answer.Page!, posted);
+
+        Assert.True(planned.Reusable, planned.Failure);
+        Assert.Contains(">Jupiter<", EngineFixture.Body(planned, new Planets { Selected = Planets.Jupiter }), StringComparison.Ordinal);
+        Assert.Same(Planets.Jupiter, posted.Selected);
+        Assert.Contains(">Gas giant<", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Rocky<", shown, StringComparison.Ordinal);
     }
 
     [Fact]

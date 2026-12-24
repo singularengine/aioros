@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-87 criteria. Each has an identifier and exactly one test.
+89 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -871,6 +871,20 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a page whose model's source is in the app, with commands its buttons bind that step an `int` the page shows, set a `bool` the page shows and keeps, clear a string bound to a text box, set a `bool` the page does not show and set a string message the page shows; and the same page with its model compiled in another assembly
 - **When** the page registry is generated
 - **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.
+
+### GENERATOR-440: A kept member may be the property of an observable field
+
+*Precedent: CommunityToolkit.Mvvm names the property of an `[ObservableProperty]` field by stripping a leading `_` or `m_` and upper-casing the first letter (`_selectedName` gives `SelectedName`), and ReactiveUI.SourceGenerators names a `[Reactive]` field's the same way; one source generator cannot see another's output, so the name is derived as the plan's accessors already derive it.*
+
+- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type
+- **When** the page registry is generated, with the toolkit's generated properties compiled into the app
+- **Then** the first three report nothing and are listed as kept members whose generated reader and writer round-trip each value through the generated property; the reactive one is `error AIOROS042`, the field's own name `error AIOROS041` and the record `error AIOROS043`, each at the attribute.
+
+### GENERATOR-441: A command's unkept state on an observable field's property is reported
+
+- **Given** a page whose model's source is in the app, with commands its buttons bind that step an `[ObservableProperty]` field's `int` the page shows and set its `bool` the page shows and keeps
+- **When** the page registry is generated
+- **Then** only the first is `warning AIOROS044`, at the assignment, naming the command, the generated property (`Page`) and the `a:Web.Keep` to add.
 
 ## Key frames
 

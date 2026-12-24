@@ -67,6 +67,40 @@ public sealed class HostEndpointTests
         Assert.Equal((HttpStatusCode.NotFound, string.Empty), await GetAsync(notFound: true, own: false));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-533")]
+    public async Task TheAppsImagesAreServedUnderTheirFingerprintAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = Web();
+        app.MapAioros();
+        await app.StartAsync(token);
+        using var client = app.GetTestClient();
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Assets", "halves.png"), token);
+        var fingerprint = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes).AsSpan(0, 8));
+        var address = $"{AiorosHost.ImagesPath}/{fingerprint}/Aioros.Targets.Desktop.Tests/Assets/halves.png";
+
+        using var image = await client.GetAsync(new Uri(address, UriKind.Relative), token);
+        using var again = new HttpRequestMessage(HttpMethod.Get, new Uri(address, UriKind.Relative));
+        again.Headers.IfNoneMatch.Add(new System.Net.Http.Headers.EntityTagHeaderValue("\"" + fingerprint + "\""));
+        using var unchanged = await client.SendAsync(again, token);
+        async Task<HttpStatusCode> StatusAsync(string path)
+        {
+            using var response = await client.GetAsync(new Uri(path, UriKind.Relative), token);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+        Assert.Equal(bytes, await image.Content.ReadAsByteArrayAsync(token));
+        Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("public, max-age=31536000, immutable", image.Headers.CacheControl?.ToString());
+        Assert.Equal("\"" + fingerprint + "\"", image.Headers.ETag?.Tag);
+        Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync($"{AiorosHost.ImagesPath}/0011223344556677/Aioros.Targets.Desktop.Tests/Assets/halves.png"));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync($"{AiorosHost.ImagesPath}/{fingerprint}/Aioros.Targets.Desktop.Tests/Assets/notes.txt"));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync($"{AiorosHost.ImagesPath}/{fingerprint}/No.Such.Assembly/Assets/halves.png"));
+    }
+
     private static WebApplication Web()
     {
         var builder = AiorosHost.CreateBuilder(["--environment=Production"], App());

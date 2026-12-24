@@ -21,6 +21,7 @@ internal static class ValueFormats
         ValueFormat.HexColor => Slots.FormatOf("hex-color"),
         ValueFormat.Href => Slots.FormatOf("href"),
         ValueFormat.Track => Slots.FormatOf("track"),
+        ValueFormat.Image => Slots.FormatOf("image"),
         _ => Format.Text,
     };
 

@@ -119,6 +119,44 @@ internal static class BrowserLayout
         return await tab.ScreenshotAsync();
     }
 
+    /// <summary>
+    /// The page laid out in Chromium at a viewport size, as a PNG, opened from an origin that answers the framework's image
+    /// addresses (<c>/_aioros/images/…</c>) with the app's files, as the web host serves them.
+    /// </summary>
+    public static async Task<byte[]> ServedScreenshotAsync(CompiledPage page, int width, int height)
+    {
+        const string Origin = "https://app.aioros.test";
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        var document = Document(page);
+        await tab.RouteAsync(Origin + "/**", async route =>
+        {
+            var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == "/")
+            {
+                await route.FulfillAsync(new() { Body = document, ContentType = "text/html" });
+                return;
+            }
+
+            var parts = path.Split('/', 5);
+            var image = parts.Length == 5 && path.StartsWith("/_aioros/images/", StringComparison.Ordinal)
+                ? await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(parts[3], Uri.UnescapeDataString(parts[4].Split('/', 2)[0]), Uri.UnescapeDataString(parts[4].Split('/', 2)[1]), CancellationToken.None)
+                : null;
+            await (image is { } served ? route.FulfillAsync(new() { BodyBytes = served.Bytes, ContentType = served.ContentType }) : route.FulfillAsync(new() { Status = 404 }));
+        });
+        await tab.GotoAsync(Origin + "/");
+        await tab.EvaluateAsync("""
+            () => {
+              const urls = new Set([...document.querySelectorAll('*')].flatMap(e => [...getComputedStyle(e).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map(m => m[1]))
+                .concat([...document.querySelectorAll('img')].map(i => i.src), [...document.querySelectorAll('image')].map(i => i.href.baseVal)))
+              return Promise.all([document.fonts.ready, ...[...urls].map(u => { const i = new Image(); i.src = u; return i.decode().catch(() => 0) })]).then(() => true)
+            }
+            """);
+        await tab.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+        return await tab.ScreenshotAsync();
+    }
+
     /// <summary>The page as the web target writes it, its base styles and the page's own around its body.</summary>
     private static string Document(CompiledPage page) => Document(page, EngineFixture.Body(page));
 

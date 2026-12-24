@@ -24,6 +24,7 @@
     <Compile Include="..\Aioros.Targets.Ssr.Tests\SignIn\AuthorizationServer.cs" Link="SignIn\AuthorizationServer.cs" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

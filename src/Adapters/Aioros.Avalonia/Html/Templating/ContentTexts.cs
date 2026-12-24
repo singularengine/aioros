@@ -14,9 +14,13 @@ namespace Aioros.Avalonia.Html.Templating;
 /// </summary>
 internal static class ContentTexts
 {
-    /// <summary>Whether a bound content is one the plan follows: a button's text, typed content, or text a template shows.</summary>
+    /// <summary>
+    /// Whether a bound content is one the plan follows: a button's text, typed content, text a template shows, or a
+    /// transitioning content control's, which its writer shows from the presenter its code fills.
+    /// </summary>
     public static bool Followed(Control control, AvaloniaProperty property) =>
         property == ContentControl.ContentProperty && ((control is Label { Content: not Control, Target: null }) || (control.GetType() == typeof(Button) && ((Button)control).Content is not Control) || TypedContent.Applies(control)
+            || control is TransitioningContentControl { Content: not Control }
             || ChosenContent.Applies(control) || (control is ContentControl owner && Shown(owner)));
 
     /// <summary>Whether the control's bound content is shown as text by its template.</summary>

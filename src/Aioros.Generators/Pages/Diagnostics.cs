@@ -299,4 +299,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor WebEvent = new(
+        "AIOROS066",
+        "A handler of an input event that does not run on the web",
+        "'{0}' is handled here, but its handler does not run on the web and Aioros does not translate it: {1}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

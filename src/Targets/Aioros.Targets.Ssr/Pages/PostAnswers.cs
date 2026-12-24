@@ -232,7 +232,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return (done, cached, false, default);
         }
 
-        var planned = cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
+        var planned = !HandlerForms.RunsCodeBehind(form) && cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
         var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, leaves, cancellationToken);
         var ran = outcome.Models.IsDefault ? models : outcome.Models;
         if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, ran, form, fields))
@@ -305,6 +305,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         fields is null ? PlanMisses.NoFields
         : !files.IsDefaultOrEmpty ? PlanMisses.FilePost
         : form.ContainsKey(PlanForms.PromptField) ? PlanMisses.Prompt
+        : HandlerForms.RunsCodeBehind(form) ? PlanMisses.CodeBehind
         : LeftToEngine(page, form) ? PlanMisses.LeftToEngine
         : null;
 

@@ -372,6 +372,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
 
         Writers.FilteredLists.Attributes(this, control);
         Writers.ChoiceLists.Attributes(this, control);
+        Events.HandledEvents.Write(this, control);
     }
 
     /// <summary>The marks the framework's script reads on the control's element: a file field's name, an entrance that waits to be scrolled into view (MOTION-22) and a number that counts up (MOTION-27).</summary>

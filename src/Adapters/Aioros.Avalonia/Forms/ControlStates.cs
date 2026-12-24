@@ -72,7 +72,7 @@ internal static class ControlStates
     /// A travelling property by the name a library gives it: one of the control's own, or an attached property registered
     /// for the control's type named <c>Owner.Name</c> (a library's state on a control it does not own).
     /// </summary>
-    private static AvaloniaProperty? Find(Control control, string name) =>
+    internal static AvaloniaProperty? Find(Control control, string name) =>
         name.IndexOf('.', StringComparison.Ordinal) is var dot and > 0
             ? AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(control.GetType()).FirstOrDefault(property =>
                 property.Name.AsSpan().SequenceEqual(name.AsSpan(dot + 1)) && property.OwnerType.Name.AsSpan().SequenceEqual(name.AsSpan(0, dot)))
@@ -100,6 +100,8 @@ internal static class ControlStates
             Value(context, control, property, index++);
             context.Plan.Literal("\">");
         }
+
+        Events.ControlEffects.Write(context, root);
     }
 
     /// <summary>
@@ -215,11 +217,11 @@ internal static class ControlStates
         return true;
     }
 
-    private static bool Parses(Type type) =>
+    internal static bool Parses(Type type) =>
         type == typeof(int) || type == typeof(double) || type == typeof(bool) || type == typeof(bool?) || type == typeof(string) || type.IsEnum;
 
     /// <summary>The value a hidden input's text stands for, or null when it does not parse.</summary>
-    private static (object? Value, bool Parsed)? Parse(Type type, string text)
+    internal static (object? Value, bool Parsed)? Parse(Type type, string text)
     {
         if (type == typeof(string))
         {

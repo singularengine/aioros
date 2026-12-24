@@ -60,4 +60,5 @@ AIOROS062 | Aioros | Warning | BoundaryAnalyzer
 AIOROS063 | Aioros | Error | BoundaryAnalyzer
 AIOROS064 | Aioros | Warning | Diagnostics
 AIOROS065 | Aioros | Warning | Diagnostics
+AIOROS066 | Aioros | Warning | Diagnostics
 AIOROS068 | Aioros | Warning | Diagnostics

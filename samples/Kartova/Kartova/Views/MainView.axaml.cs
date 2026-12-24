@@ -112,7 +112,7 @@ public partial class MainView : UserControl
     // ---------------------------------------------------------- about dialog
 
     /// <summary>Dismisses the About dialog when the dimmed backdrop is clicked.</summary>
-    private void OnAboutScrimPressed(object? sender, PointerPressedEventArgs e)
+    private void OnAboutScrimTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainViewModel viewModel) viewModel.IsAboutOpen = false;
     }

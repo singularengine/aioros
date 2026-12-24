@@ -1,0 +1,180 @@
+using System.Text.RegularExpressions;
+using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
+
+namespace Aioros.Avalonia.Tests.Events;
+
+public sealed partial class HandledEventTests(EngineFixture fixture)
+{
+    private static readonly Aioros.Pages.PageDefinition Page = EngineFixture.Page("Handled");
+
+    [Fact]
+    [Trait("AC", "HANDLERS-01")]
+    public async Task AControlWhoseAppCodeHandlesADiscreteEventIsMarkedAsync()
+    {
+        var body = await BodyAsync(new Handling());
+
+        var marked = Marks(body);
+        Assert.Equal(["extdck", "v", "o", "g", "o", "g", "o", "g"], marked.Select(static mark => mark.Kinds));
+        Assert.Equal(marked.Count, marked.Select(static mark => mark.Token).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(8, Regex.Count(body, "data-aioros-events="));
+        Assert.DoesNotMatch("<input [^>]*data-aioros-events", body);
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-02")]
+    public async Task APostedViewportChangeRunsTheViewportHandlerAsync()
+    {
+        var model = new Handling();
+        var page = await fixture.RenderAsync(Page, "light", model);
+        var section = Token(EngineFixture.Body(page, model), "v");
+        Assert.Contains("opacity:0.25", SectionStyle(page, model), StringComparison.Ordinal);
+
+        var answer = await PostAsync(model, ("_evt", section + "|v|0,-300,1280,800"));
+
+        Assert.Equal(PostStatus.Rendered, answer.Status);
+        Assert.Contains("viewport 0,-300,1280,800", model.Log);
+        var body = EngineFixture.Body(answer.Page!, model);
+        Assert.DoesNotContain("opacity", SectionStyle(answer.Page!, model), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-aioros-events=\"v\"", body, StringComparison.Ordinal);
+        Assert.Contains("name=\"_se\"", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-03")]
+    public async Task ThePointerEnteringAndLeavingRunsTheHandlersAsync()
+    {
+        var model = new Handling();
+        var hover = Token(await BodyAsync(model), "extdck");
+
+        var entered = await PostAsync(model, ("_evt", hover + "|e|12.5,30,6,t"));
+        var exited = await PostAsync(model, ("_evt", hover + "|x|0,0,0,m"));
+
+        Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (entered.Status, exited.Status));
+        Assert.Equal(["entered 12.5,30 Control, Shift Touch", "exited 0,0 None Mouse"], Input(model));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-04")]
+    public async Task ATapADoubleTapAndAContextRequestRunTheirHandlersAsync()
+    {
+        var model = new Handling();
+        var hover = Token(await BodyAsync(model), "extdck");
+
+        await PostAsync(model, ("_evt", hover + "|t|5,6,0,m"));
+        await PostAsync(model, ("_evt", hover + "|d|7,8,1,p"));
+        await PostAsync(model, ("_evt", hover + "|c|9,10,0,m"));
+
+        Assert.Equal(["tapped 5,6 None Mouse", "double 7,8 Alt Pen", "context 9,10"], Input(model));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-05")]
+    public async Task AKeysReleaseRunsTheKeyUpHandlerAsync()
+    {
+        var model = new Handling();
+        var hover = Token(await BodyAsync(model), "extdck");
+
+        await PostAsync(model, ("_evt", hover + "|k|4|KeyQ|Q"));
+        await PostAsync(model, ("_evt", hover + "|k|0|ArrowLeft|ArrowLeft"));
+
+        Assert.Equal(["keyup Q Q Q Shift", "keyup Left ArrowLeft - None"], Input(model));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-06")]
+    public async Task ADropRunsTheSourcesDragAndTheTargetsDropOnceAsync()
+    {
+        var model = new Handling();
+        var marks = Marks(await BodyAsync(model));
+        var rows = marks.Where(static mark => mark.Kinds == "o").Select(static mark => mark.Token).ToList();
+        var grips = marks.Where(static mark => mark.Kinds == "g").Select(static mark => mark.Token).ToList();
+
+        var answer = await PostAsync(model, ("_evt", $"{grips[2]}|g|4,4,0,m|{rows[0]}|10,12"));
+
+        Assert.Equal(PostStatus.Rendered, answer.Status);
+        Assert.Equal(["pressed c True", "enter a 10,12 Move c", "over a 10,12 Move", "drop a 10,12 Move c", "moved c 0", "dragged Move"], Input(model));
+        Assert.Equal(["c", "a", "b"], model.Tracks.Select(static track => track.Id));
+        var body = EngineFixture.Body(answer.Page!, model);
+        Assert.True(body.IndexOf("Gamma", StringComparison.Ordinal) < body.IndexOf("Alpha", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-07")]
+    public async Task APressWhoseHandlerStartsNoDragDropsNothingAsync()
+    {
+        var model = new Handling();
+        var marks = Marks(await BodyAsync(model));
+        var rows = marks.Where(static mark => mark.Kinds == "o").Select(static mark => mark.Token).ToList();
+        var grips = marks.Where(static mark => mark.Kinds == "g").Select(static mark => mark.Token).ToList();
+
+        var answer = await PostAsync(model, ("_evt", $"{grips[1]}|g|4,4,0,m|{rows[0]}|10,12"));
+
+        Assert.Equal(PostStatus.Rendered, answer.Status);
+        Assert.Equal(["pressed b True"], Input(model));
+        Assert.Equal(["a", "b", "c"], model.Tracks.Select(static track => track.Id));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-08")]
+    public async Task AnEventAControlDoesNotHandleIsRefusedAsync()
+    {
+        var model = new Handling();
+        var body = await BodyAsync(model);
+        var hover = Token(body, "extdck");
+        var section = Token(body, "v");
+
+        var unknown = await PostAsync(model, ("_evt", "900|t|1,1,0,m"));
+        var unhandled = await PostAsync(model, ("_evt", section + "|t|1,1,0,m"));
+        var malformed = await PostAsync(model, ("_evt", hover + "|t|x,1,0,m"));
+
+        Assert.Equal([PostStatus.Conflict, PostStatus.Conflict, PostStatus.Conflict], [unknown.Status, unhandled.Status, malformed.Status]);
+        Assert.Empty(Input(model));
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-09")]
+    public async Task WhatAHandlerChangedIsKeptOnTheNextPostAsync()
+    {
+        var model = new Handling();
+        var section = Token(await BodyAsync(model), "v");
+        var revealed = EngineFixture.Body((await PostAsync(model, ("_evt", section + "|v|0,-300,1280,800"))).Page!, model);
+
+        var answer = await PostAsync(model, ("_btn", Button(revealed)), ("_se", Effects(revealed)));
+
+        Assert.Equal(PostStatus.Rendered, answer.Status);
+        Assert.Equal(1, model.Pressed);
+        var body = EngineFixture.Body(answer.Page!, model);
+        Assert.DoesNotContain("opacity", SectionStyle(answer.Page!, model), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-aioros-events=\"v\"", body, StringComparison.Ordinal);
+        Assert.Equal(Effects(revealed), Effects(body));
+    }
+
+    private static List<string> Input(Handling model) => [.. model.Log.Where(static line => !line.StartsWith("viewport ", StringComparison.Ordinal))];
+
+    private static string Button(string body) => System.Net.WebUtility.HtmlDecode(Regex.Match(body, "name=\"_btn\" value=\"([^\"]+)\"").Groups[1].Value);
+
+    private static string Effects(string body) => System.Net.WebUtility.HtmlDecode(Regex.Match(body, "name=\"_se\" value=\"([^\"]*)\"").Groups[1].Value);
+
+    private async Task<string> BodyAsync(Handling model) => EngineFixture.Body(await fixture.RenderAsync(Page, "light", model), model);
+
+    private Task<PostOutcome> PostAsync(Handling model, params (string Key, string Value)[] fields) => fixture.PostAsync(Page, model, fields).AsTask();
+
+    private static List<(string Kinds, string Token)> Marks(string body) =>
+        [.. MarkPattern().Matches(body).Select(static match => (match.Groups[1].Value, match.Groups[2].Value))];
+
+    private static string SectionStyle(CompiledPage page, Handling model)
+    {
+        var rule = SectionPattern().Match(EngineFixture.Body(page, model)).Groups[1].Value;
+        return Regex.Match(page.Css, "\\." + rule + "\\{[^}]*\\}").Value;
+    }
+
+    [GeneratedRegex("<[^>]*aria-label=\"section\"[^>]*class=\"c (k[0-9a-f]+)\"")]
+    private static partial Regex SectionPattern();
+
+    private static string Token(string body, string kinds) => Marks(body).First(mark => mark.Kinds == kinds).Token;
+
+    [GeneratedRegex("data-aioros-events=\"([a-z]+)\" data-aioros-event=\"([^\"]+)\"")]
+    private static partial Regex MarkPattern();
+}

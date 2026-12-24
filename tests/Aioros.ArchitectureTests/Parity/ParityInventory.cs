@@ -19,7 +19,7 @@ public sealed record Construct(string Kind, string Name);
 
 public static class ParityInventory
 {
-    public static readonly string[] Kinds = ["control", "state", "layout", "text", "selector", "styling", "binding", "template", "animation", "markup", "visual"];
+    public static readonly string[] Kinds = ["control", "state", "layout", "text", "selector", "styling", "binding", "template", "animation", "markup", "visual", "event"];
 
     private static readonly Type[] LayoutOwners =
     [
@@ -35,7 +35,7 @@ public static class ParityInventory
 
     public static IEnumerable<Construct> All() =>
         Controls().Concat(States()).Concat(LayoutProperties()).Concat(Text()).Concat(Selectors()).Concat(Styling())
-            .Concat(Bindings()).Concat(Templates()).Concat(Animations()).Concat(MarkupExtensions()).Concat(Visuals())
+            .Concat(Bindings()).Concat(Templates()).Concat(Animations()).Concat(MarkupExtensions()).Concat(Visuals()).Concat(Events())
             .Distinct()
             .OrderBy(construct => Array.IndexOf(Kinds, construct.Kind))
             .ThenBy(construct => construct.Name, StringComparer.Ordinal);
@@ -90,6 +90,13 @@ public static class ParityInventory
         Concrete<IBrush>().Concat(Concrete<IEffect>()).Concat(Concrete<Transform>())
             .Where(type => type.IsPublic)
             .Select(type => new Construct("visual", type.FullName!));
+
+    public static IEnumerable<Construct> Events() =>
+        new[] { typeof(Avalonia.Input.InputElement), typeof(Avalonia.Input.DragDrop) }
+            .SelectMany(owner => owner.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(field => typeof(Avalonia.Interactivity.RoutedEvent).IsAssignableFrom(field.FieldType) && field.Name.EndsWith("Event", StringComparison.Ordinal))
+                .Select(field => new Construct("event", owner.Name + "." + field.Name[..^"Event".Length])))
+            .Append(new Construct("event", "Layoutable.EffectiveViewportChanged"));
 
     private static IEnumerable<Type> Exported() =>
         Assemblies.Distinct().SelectMany(assembly => assembly.GetExportedTypes());

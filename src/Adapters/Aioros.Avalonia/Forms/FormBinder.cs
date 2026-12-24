@@ -177,7 +177,7 @@ internal static class FormBinder
             await BindAsync(window, fields, target, posted, filter);
             Dispatcher.UIThread.RunJobs();
             Changed(fields, form);
-            return (PostStatus.Rendered, null, fields);
+            return (Events.EventPosts.RaisePosted(window, root, fields, form), null, fields);
         }
 
         var pressed = Find(fields, token);
@@ -325,6 +325,7 @@ internal static class FormBinder
             return (PostStatus.Stale, null, new FormFields());
         }
 
+        Events.ControlEffects.Restore(window, root, form);
         var undoStates = ControlStates.Restore(window, root, form);
 
         var fields = Fields(window, root, models, posted, prompts);

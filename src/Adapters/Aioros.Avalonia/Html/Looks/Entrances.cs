@@ -21,6 +21,7 @@ internal static class Entrances
     public static ImmutableDictionary<Control, string> Settle(Visual root)
     {
         Hosting.PageClock.Begin(root);
+        Looks.Settled.Transforms(root);
         var moving = root.GetSelfAndVisualDescendants().OfType<Control>().Where(control => control.Transitions is { Count: > 0 }).ToList();
         if (moving.Count == 0)
         {

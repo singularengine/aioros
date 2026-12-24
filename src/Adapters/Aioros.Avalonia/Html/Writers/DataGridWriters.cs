@@ -134,7 +134,7 @@ internal static class DataGridWriters
 
     private static void WriteRow(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns)
     {
-        context.Plan.Literal($"<tr class=\"{RowClass(context, row)}\">");
+        context.Plan.Literal($"<tr class=\"{RowClass(context, row, columns)}\">");
         foreach (var column in columns)
         {
             context.Plan.Literal("<td>");
@@ -144,7 +144,9 @@ internal static class DataGridWriters
                     context.Plan.Value(text, TextBlock.TextProperty);
                     break;
                 case Control content:
+                    context.Plan.Literal("<div class=\"c\">");
                     context.Write(content, ParentKind.Single);
+                    context.Plan.Literal("</div>");
                     break;
             }
 
@@ -154,15 +156,39 @@ internal static class DataGridWriters
         context.Plan.Literal("</tr>");
     }
 
-    /// <summary>The look of a row and its cells, from the row's style (its background, least height and cells' padding), which no item changes.</summary>
-    private static string RowClass(HtmlContext context, DataGridRow row)
+    /// <summary>
+    /// The look of a row and its cells, from the row's style, which no item changes: its background, its cells' height as
+    /// Avalonia lays them out (the Fluent theme's least height of 32), and each cell's padding and font, a text column's
+    /// text adding the margin and the font its cell style gives it (a <c>DataGridCell</c> style's <c>FontSize</c>).
+    /// </summary>
+    private static string RowClass(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns)
     {
-        var cell = row.GetVisualDescendants().OfType<DataGridCell>().FirstOrDefault();
-        var height = double.IsNaN(row.MinHeight) ? 0 : row.MinHeight;
-        var css = $"{{background:{CssValues.Brush(row.Background) ?? "transparent"}}}|>td{{height:{CssValues.Px(height)};padding:{Padding(cell?.Padding ?? default)}}}";
-        var name = "dr" + CssValues.Hash(css);
-        context.Sheet.AddRule(name, string.Concat(css.Split('|').Select(rule => "." + name + rule)) + "\n");
+        var cells = columns.Select(column => column.GetCellContent(row)).ToList();
+        var lined = row.FindAncestorOfType<DataGrid>() is { } grid && grid.GridLinesVisibility.HasFlag(DataGridGridLinesVisibility.Horizontal) ? 1 : 0;
+        var height = cells.Select(content => content?.FindAncestorOfType<DataGridCell>()?.Bounds.Height ?? 0).DefaultIfEmpty(0).Max() + lined;
+        var css = new StringBuilder($"{{background:{CssValues.Brush(row.Background) ?? "transparent"}}}|>td{{height:{CssValues.Px(height)};padding:0}}");
+        for (var index = 0; index < cells.Count; index++)
+        {
+            css.Append(Cell(cells[index], columns[index], index + 1));
+        }
+
+        var name = "dr" + CssValues.Hash(css.ToString());
+        context.Sheet.AddRule(name, string.Concat(css.ToString().Split('|').Select(rule => "." + name + rule)) + "\n");
         return name;
+    }
+
+    private static string Cell(Control? content, DataGridColumn column, int place)
+    {
+        if (content?.FindAncestorOfType<DataGridCell>() is not { } cell)
+        {
+            return string.Empty;
+        }
+
+        var padding = cell.Padding + (column is DataGridTextColumn ? content.Margin : default);
+        var font = content is TextBlock text && column is DataGridTextColumn
+            ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};"
+            : string.Empty;
+        return $"|>td:nth-child({place}){{padding:{Padding(padding)};{font}}}";
     }
 
     private static string TableClass(HtmlContext context, DataGrid grid)

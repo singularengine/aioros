@@ -21,15 +21,18 @@ internal static partial class MotionStyles
         ["Foreground"] = "color",
         ["BorderBrush"] = "border-color",
         ["RenderTransform"] = "transform",
+        ["StrokeDashOffset"] = "stroke-dashoffset",
+        ["BoxShadow"] = "box-shadow",
+        ["Effect"] = "filter",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     public static HashSet<string> Append(Control control, StringBuilder style, StyleSheet sheet)
     {
         Transitions(control, style);
         var animated = new HashSet<string>(StringComparer.Ordinal);
-        var animations = StylesFor(control)
-            .SelectMany(item => item.Animations.OfType<Animation>())
-            .Select(animation => Animation(animation, sheet, animated, control))
+        var moved = GradientMotion.Of(control, AnimationsOf(control));
+        var animations = AnimationsOf(control)
+            .Select(animation => Animation(animation, sheet, animated, control, moved))
             .ToList();
         Spotlight(control, style, sheet);
         if (Marquee(control, sheet) is { } marquee)
@@ -57,7 +60,6 @@ internal static partial class MotionStyles
 
     private static readonly FrozenDictionary<string, string> TransitionProperties = new Dictionary<string, string>(CssProperties, StringComparer.Ordinal)
     {
-        ["BoxShadow"] = "box-shadow",
         ["BorderThickness"] = "border-width",
         ["CornerRadius"] = "border-radius",
         ["Padding"] = "padding",
@@ -70,11 +72,25 @@ internal static partial class MotionStyles
 
     private static void Transitions(Control control, StringBuilder style)
     {
-        if (control.Transitions is { Count: > 0 } transitions && TransitionList(transitions) is { } css)
+        var own = control.Transitions is { Count: > 0 } transitions ? TransitionList(transitions) : null;
+        var moved = own is not null && own.Split(',').Any(item => item.StartsWith("transform ", StringComparison.Ordinal)) ? null : TransformTransition(control);
+        if (string.Join(',', new[] { own, moved }.OfType<string>()) is { Length: > 0 } css)
         {
             style.Append(CultureInfo.InvariantCulture, $"transition:{css};");
         }
     }
+
+    /// <summary>
+    /// The transitions listed on the members of the control's render transform (a rotation's angle, a translation's
+    /// offset) as one transition of its CSS <c>transform</c>, which the browser interpolates function by function
+    /// (MOTION-41): the one that ends last when they differ, as CSS eases the whole transform at once.
+    /// </summary>
+    private static string? TransformTransition(Control control) =>
+        Settled.Parts(control.RenderTransform).SelectMany(part => part.Transitions ?? []).OfType<TransitionBase>()
+            .Where(transition => transition.Property is { } property && typeof(Transform).IsAssignableFrom(property.OwnerType))
+            .OrderByDescending(transition => transition.Duration + transition.Delay).FirstOrDefault() is { } longest
+            ? $"transform {CssValues.Ms(longest.Duration)} {CssValues.Ease(longest.Easing)} {CssValues.Ms(longest.Delay)}"
+            : null;
 
     /// <summary>Avalonia transitions as the value of a CSS <c>transition</c>, one per property the web animates; null when none is.</summary>
     public static string? TransitionList(IEnumerable<ITransition> transitions)
@@ -129,12 +145,19 @@ internal static partial class MotionStyles
         return $"{name} {CssValues.Ms(TimeSpan.FromSeconds(seconds))} linear 0ms infinite normal none";
     }
 
-    private static string Animation(Animation animation, StyleSheet sheet, HashSet<string> animated, Control control)
+    /// <summary>Whether a key frame of the control's style animations sets the property, so the browser's animation, not a value of the element, draws it.</summary>
+    public static bool Animates(Control control, AvaloniaProperty property) =>
+        AnimationsOf(control).SelectMany(animation => animation.Children).SelectMany(frame => frame.Setters.OfType<Setter>()).Any(setter => setter.Property == property);
+
+    /// <summary>The animations of the app's styles that Avalonia runs on the control.</summary>
+    public static IEnumerable<Animation> AnimationsOf(Control control) => StylesFor(control).SelectMany(item => item.Animations.OfType<Animation>());
+
+    private static string Animation(Animation animation, StyleSheet sheet, HashSet<string> animated, Control control, GradientMotion.Moved? moved)
     {
         var frames = new StringBuilder();
         foreach (var frame in animation.Children.OrderBy(child => child.Cue.CueValue))
         {
-            frames.Append(CultureInfo.InvariantCulture, $"{CssValues.Num(frame.Cue.CueValue * 100)}%{{{Declarations(frame, animated, control)}}}");
+            frames.Append(CultureInfo.InvariantCulture, $"{CssValues.Num(frame.Cue.CueValue * 100)}%{{{Declarations(frame, animated, control, moved)}}}");
         }
 
         var name = "a" + CssValues.Hash(frames.ToString());
@@ -143,7 +166,7 @@ internal static partial class MotionStyles
         return $"{name} {CssValues.Ms(animation.Duration)} {CssValues.Ease(animation.Easing)} {CssValues.Ms(animation.Delay)} {iterations} {Direction(animation.PlaybackDirection)} {Fill(animation.FillMode)}";
     }
 
-    private static string Declarations(KeyFrame frame, HashSet<string> animated, Control control)
+    private static string Declarations(KeyFrame frame, HashSet<string> animated, Control control, GradientMotion.Moved? moved)
     {
         var declarations = new StringBuilder();
         var transforms = new Dictionary<AvaloniaProperty, object?>();
@@ -152,23 +175,16 @@ internal static partial class MotionStyles
             if (setter.Property is { } transformProperty && typeof(Transform).IsAssignableFrom(transformProperty.OwnerType))
             {
                 transforms[transformProperty] = setter.Value;
-                continue;
             }
-
-            if (setter.Property is null || !CssProperties.TryGetValue(setter.Property.Name, out var property))
+            else if (setter.Value is IGradientBrush gradient)
             {
-                continue;
+                declarations.Append(moved is not null && setter.Property == moved.Property ? GradientMotion.Frame(moved, control, gradient) : string.Empty);
             }
-
-            animated.Add(property);
-            var value = setter.Value switch
+            else if (setter.Property is not null && CssProperties.TryGetValue(setter.Property.Name, out var property))
             {
-                IBrush brush => CssValues.Brush(brush),
-                ITransform transform => CssValues.Transform(transform),
-                double length when property is "width" or "height" => CssValues.Px(length),
-                _ => Convert.ToString(setter.Value, CultureInfo.InvariantCulture),
-            };
-            declarations.Append(CultureInfo.InvariantCulture, $"{property}:{value};");
+                animated.Add(property);
+                declarations.Append(CultureInfo.InvariantCulture, $"{property}:{FrameValue(property, setter.Value, control)};");
+            }
         }
 
         if (transforms.Count > 0 && control.RenderTransform is Transform rendered)
@@ -179,6 +195,22 @@ internal static partial class MotionStyles
 
         return declarations.ToString();
     }
+
+    /// <summary>
+    /// A key frame's value as CSS: brushes, transforms and sizes as the element writes them, a shape's dash offset in
+    /// pixels of its stroke (MOTION-43), a shadow list (MOTION-44) and an effect as its filter (MOTION-45).
+    /// </summary>
+    private static string? FrameValue(string property, object? value, Control control) => value switch
+    {
+        IBrush brush => CssValues.Brush(brush),
+        ITransform transform => CssValues.Transform(transform),
+        BoxShadows shadows => shadows.Count == 0 ? "none" : BoxStyles.Shadow(shadows),
+        IEffect effect => EffectStyles.Filter(effect) ?? "none",
+        null when property == "filter" => "none",
+        double offset when property == "stroke-dashoffset" => CssValues.Px(offset * (control is global::Avalonia.Controls.Shapes.Shape shape ? shape.StrokeThickness : 1)),
+        double length when property is "width" or "height" => CssValues.Px(length),
+        _ => Convert.ToString(value, CultureInfo.InvariantCulture),
+    };
 
     private static string FrameTransform(Transform transform, Dictionary<AvaloniaProperty, object?> frame)
     {

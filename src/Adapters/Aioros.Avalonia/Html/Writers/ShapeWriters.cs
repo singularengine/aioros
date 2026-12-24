@@ -39,7 +39,7 @@ internal static class ShapeWriters
         var height = double.IsNaN(shape.Height) ? view.Height : shape.Height;
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
-        style.Append(stretched && double.IsNaN(shape.Width) && shape.HorizontalAlignment == HorizontalAlignment.Stretch ? "width:100%;height:auto;" : string.Empty);
+        style.Append(stretched ? Across(shape) : string.Empty);
         var preserve = (stretched ? shape.Stretch : Stretch.None) switch
         {
             Stretch.Fill => " preserveAspectRatio=\"none\"",
@@ -49,7 +49,7 @@ internal static class ShapeWriters
         };
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
         var paints = new SvgPaints();
-        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(view)}\"{preserve} overflow=\"visible\" class=\"{context.Classes(shape, null, style)}\">");
+        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\" class=\"{context.Classes(shape, null, style)}\">");
         context.Plan.Literal($"{ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched)}{paints.Defs}</svg>");
     }
 
@@ -186,6 +186,19 @@ internal static class ShapeWriters
         };
         return (new Rect(0, 0, bounds.Width * scaleX, bounds.Height * scaleY), new Matrix(1 / scaleX, 0, 0, 1 / scaleY, bounds.X, bounds.Y));
     }
+
+    /// <summary>
+    /// The size of a stretched shape as wide as its slot, as Avalonia's <c>Shape.CalculateSizeAndTransform</c> sizes it:
+    /// <c>Fill</c> stretches each axis on its own, so its height is its <c>Height</c> or, with no height to fill, the
+    /// geometry's (the element's <c>height</c> attribute), and only a uniform stretch takes its height from its width
+    /// (MEDIA-46).
+    /// </summary>
+    private static string Across(Shape shape) =>
+        !double.IsNaN(shape.Width) || shape.HorizontalAlignment != HorizontalAlignment.Stretch ? string.Empty
+        : shape.Stretch == Stretch.Fill || !double.IsNaN(shape.Height) ? "width:100%;" : "width:100%;height:auto;";
+
+    /// <summary>A stretched view box with no extent on an axis (a flat series) given one, so it draws as Avalonia scales it to nothing at the box's edge instead of disabling the SVG.</summary>
+    private static Rect Flat(Rect view) => new(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1);
 
     private static string ViewBox(Rect rect) =>
         $"{CssValues.Num(rect.X)} {CssValues.Num(rect.Y)} {CssValues.Num(rect.Width)} {CssValues.Num(rect.Height)}";

@@ -131,20 +131,20 @@ internal static class BoundStyles
 
     private static void WriteTransform(HtmlContext context, Control control, string separator)
     {
-        if (Transformed(control) is not { } transform)
+        if (Transformed(control) is not { } parts)
         {
             return;
         }
 
-        context.Plan.Literal(separator + "transform:" + transform.Open);
-        for (var index = 0; index < transform.Parts.Length; index++)
+        context.Plan.Literal(separator + "transform:");
+        foreach (var part in parts)
         {
-            context.Plan.Literal(index == 0 ? string.Empty : ",");
-            context.Plan.Value(transform.Target, transform.Parts[index].Property, transform.Parts[index].Format);
-            context.Plan.Literal(transform.Parts[index].Unit);
+            context.Plan.Literal(part.Before);
+            if (part.Target is { } target)
+            {
+                context.Plan.Value(target, part.Property!, part.Format);
+            }
         }
-
-        context.Plan.Literal(transform.Close);
     }
 
     /// <summary>The control's class style without the declarations its inline style writes, so the class is the same whatever the model's value.</summary>
@@ -212,23 +212,78 @@ internal static class BoundStyles
         _ => null,
     };
 
-    private static (string Open, AvaloniaObject Target, (AvaloniaProperty Property, ValueFormat Format, string Unit)[] Parts, string Close)? Transformed(Control control) => control.RenderTransform switch
+    /// <summary>
+    /// A render transform the model moves, as the CSS functions it is, each bound member a slot: the whole transform
+    /// bound, or a rotation, scale, translation, skew, matrix or 3D rotation with a member bound, a 3D rotation as the
+    /// perspective and rotations Avalonia composes (<c>Rotate3DTransform.Value</c>, MEDIA-45). Null when nothing is
+    /// bound, for a group, or when a bound member has no CSS form (a rotation's center, a 3D rotation's depth or center).
+    /// </summary>
+    private static List<TransformPart>? Transformed(Control control)
     {
-        _ when LocalBindings.IsBound(control, Visual.RenderTransformProperty) =>
-            (string.Empty, control, [(Visual.RenderTransformProperty, ValueFormat.Transform, string.Empty)], string.Empty),
-        RotateTransform { CenterX: 0, CenterY: 0 } rotate when LocalBindings.IsBound(rotate, RotateTransform.AngleProperty) =>
-            ("rotate(", rotate, [(RotateTransform.AngleProperty, ValueFormat.CssNumber, "deg")], ")"),
-        ScaleTransform scale when LocalBindings.IsBound(scale, ScaleTransform.ScaleXProperty) || LocalBindings.IsBound(scale, ScaleTransform.ScaleYProperty) =>
-            ("scale(", scale, [(ScaleTransform.ScaleXProperty, ValueFormat.CssNumber, string.Empty), (ScaleTransform.ScaleYProperty, ValueFormat.CssNumber, string.Empty)], ")"),
-        TranslateTransform translate when LocalBindings.IsBound(translate, TranslateTransform.XProperty) || LocalBindings.IsBound(translate, TranslateTransform.YProperty) =>
-            ("translate(", translate, [(TranslateTransform.XProperty, ValueFormat.CssNumber, "px"), (TranslateTransform.YProperty, ValueFormat.CssNumber, "px")], ")"),
-        SkewTransform skew when LocalBindings.IsBound(skew, SkewTransform.AngleXProperty) || LocalBindings.IsBound(skew, SkewTransform.AngleYProperty) =>
-            ("matrix(1,", skew, [(SkewTransform.AngleYProperty, ValueFormat.Tangent, string.Empty), (SkewTransform.AngleXProperty, ValueFormat.Tangent, string.Empty)], ",1,0,0)"),
-        MatrixTransform matrix when LocalBindings.IsBound(matrix, MatrixTransform.MatrixProperty) =>
-            (string.Empty, matrix, [(MatrixTransform.MatrixProperty, ValueFormat.Matrix, string.Empty)], string.Empty),
+        if (LocalBindings.IsBound(control, Visual.RenderTransformProperty))
+        {
+            return [new(string.Empty, control, Visual.RenderTransformProperty, ValueFormat.Transform), new(string.Empty)];
+        }
+
+        return control.RenderTransform is Transform transform and not TransformGroup && Moved(transform) && Functions(transform) is { } functions ? [.. functions, new(string.Empty)] : null;
+    }
+
+    private static bool Moved(ITransform transform) => transform is AvaloniaObject owner && Members(transform).Any(property => LocalBindings.IsBound(owner, property));
+
+    private static AvaloniaProperty[] Members(ITransform transform) => transform switch
+    {
+        RotateTransform => [RotateTransform.AngleProperty, RotateTransform.CenterXProperty, RotateTransform.CenterYProperty],
+        ScaleTransform => [ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty],
+        TranslateTransform => [TranslateTransform.XProperty, TranslateTransform.YProperty],
+        SkewTransform => [SkewTransform.AngleXProperty, SkewTransform.AngleYProperty],
+        MatrixTransform => [MatrixTransform.MatrixProperty],
+        Rotate3DTransform => [Rotate3DTransform.AngleXProperty, Rotate3DTransform.AngleYProperty, Rotate3DTransform.AngleZProperty, Rotate3DTransform.CenterXProperty, Rotate3DTransform.CenterYProperty, Rotate3DTransform.CenterZProperty, Rotate3DTransform.DepthProperty],
+        _ => [],
+    };
+
+    private static List<TransformPart>? Functions(ITransform transform) => transform switch
+    {
+        RotateTransform rotate when LocalBindings.IsBound(rotate, RotateTransform.CenterXProperty) || LocalBindings.IsBound(rotate, RotateTransform.CenterYProperty) => null,
+        RotateTransform { CenterX: 0, CenterY: 0 } rotate => [new("rotate(", rotate, RotateTransform.AngleProperty, ValueFormat.CssNumber), new("deg)")],
+        RotateTransform rotate =>
+        [
+            new($"translate({CssValues.Px(rotate.CenterX)},{CssValues.Px(rotate.CenterY)}) rotate(", rotate, RotateTransform.AngleProperty, ValueFormat.CssNumber),
+            new($"deg) translate({CssValues.Px(-rotate.CenterX)},{CssValues.Px(-rotate.CenterY)})"),
+        ],
+        ScaleTransform scale => [new("scale(", scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber), new(",", scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber), new(")")],
+        TranslateTransform translate => [new("translate(", translate, TranslateTransform.XProperty, ValueFormat.CssNumber), new("px,", translate, TranslateTransform.YProperty, ValueFormat.CssNumber), new("px)")],
+        SkewTransform skew => [new("matrix(1,", skew, SkewTransform.AngleYProperty, ValueFormat.Tangent), new(",", skew, SkewTransform.AngleXProperty, ValueFormat.Tangent), new(",1,0,0)")],
+        MatrixTransform matrix => [new(string.Empty, matrix, MatrixTransform.MatrixProperty, ValueFormat.Matrix)],
+        Rotate3DTransform turn => Turned(turn),
         _ => null,
     };
+
+    /// <summary>
+    /// A 3D rotation as Avalonia composes it, in CSS's order: the perspective of its depth, the move back from its center,
+    /// its rotations about Z, Y and X (applied from X) and the move to its center; its depth and center are not bound.
+    /// </summary>
+    private static List<TransformPart>? Turned(Rotate3DTransform turn)
+    {
+        if (new[] { Rotate3DTransform.CenterXProperty, Rotate3DTransform.CenterYProperty, Rotate3DTransform.CenterZProperty, Rotate3DTransform.DepthProperty }.Any(property => LocalBindings.IsBound(turn, property)))
+        {
+            return null;
+        }
+
+        var centered = Math.Abs(turn.CenterX) + Math.Abs(turn.CenterY) + Math.Abs(turn.CenterZ) > double.Epsilon;
+        var back = centered ? $"translate3d({CssValues.Px(turn.CenterX)},{CssValues.Px(turn.CenterY)},{CssValues.Px(turn.CenterZ)}) " : string.Empty;
+        var forth = centered ? $" translate3d({CssValues.Px(-turn.CenterX)},{CssValues.Px(-turn.CenterY)},{CssValues.Px(-turn.CenterZ)})" : string.Empty;
+        return
+        [
+            new((turn.Depth == 0 ? string.Empty : $"perspective({CssValues.Px(turn.Depth)}) ") + back + "rotateZ(", turn, Rotate3DTransform.AngleZProperty, ValueFormat.CssNumber),
+            new("deg) rotateY(", turn, Rotate3DTransform.AngleYProperty, ValueFormat.CssNumber),
+            new("deg) rotateX(", turn, Rotate3DTransform.AngleXProperty, ValueFormat.CssNumber),
+            new("deg)" + forth),
+        ];
+    }
 }
+
+/// <summary>A piece of a bound transform: its text, then the value of a member when it names one.</summary>
+internal readonly record struct TransformPart(string Before, AvaloniaObject? Target = null, AvaloniaProperty? Property = null, ValueFormat Format = ValueFormat.Text);
 
 internal readonly record struct InlineSlot(string Name, AvaloniaProperty? Property, ValueFormat Format, string Suffix)
 {

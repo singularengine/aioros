@@ -79,7 +79,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        Assert.Matches("^<div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\"></div><div class=\"k[0-9a-f]+\"></div></div>$", html);
+        Assert.Matches("^<div class=\"c ks k[0-9a-f]+\"><div class=\"k[0-9a-f]+\"></div><div class=\"k[0-9a-f]+\"></div></div>$", html);
         Assert.Contains("width:40px;height:20px;align-self:flex-start;flex-shrink:0;background:#ff0000;border:2px solid #0000ff;border-radius:5px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("width:30px;height:30px;align-self:flex-start;flex-shrink:0;background:#008000;border-radius:50%;", page.Css, StringComparison.Ordinal);
     }
@@ -216,6 +216,59 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         Assert.Contains($"style=\"background:url(/_aioros/images/{Fingerprint("Assets/dot.png")}/Aioros.Avalonia.Tests/Assets/dot.png) 50% 50%/contain no-repeat\"", EngineFixture.Body(planned, new TextureModel { Texture = "dot" }), StringComparison.Ordinal);
         Assert.False(drawn.Reusable);
         Assert.Contains("ImageBrush.Source", drawn.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-46")]
+    public async Task StretchedShapesAsWideAsTheirSlotKeepTheirHeightAsync()
+    {
+        const string Body = """
+            <StackPanel Width="223" Margin="10" HorizontalAlignment="Left" Spacing="6">
+              <TextBlock Text="Altitude" />
+              <Polyline Points="0,10 10,4 20,8 30,0 39,6" Stroke="Blue" StrokeThickness="2" Height="34" Stretch="Fill" />
+              <Polyline Points="0,0 10,0 20,0" Stroke="Red" StrokeThickness="2" Height="34" Stretch="Fill" />
+              <Path Data="M0,0 L40,20 L80,0" Stroke="Green" StrokeThickness="2" Height="30" Stretch="Fill" />
+              <Path Data="M0,0 L40,20 L80,0" Stroke="Green" StrokeThickness="2" Height="30" Stretch="Uniform" />
+              <Line StartPoint="0,0" EndPoint="40,10" Stroke="Black" StrokeThickness="2" Height="20" Stretch="Fill" />
+              <TextBlock Text="After" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var html = EngineFixture.Body(page);
+        var web = await BrowserLayout.ScreenshotAsync(page, 260, 300);
+        var desktop = await fixture.CaptureInAsync(Body, new Aioros.Runtime.Rendering.CaptureOptions("light", 260, 300));
+        var after = (await BrowserLayout.TextsAsync(page, 260, 300)).Single(text => text.Text == "After");
+
+        Assert.DoesNotContain("height:auto", page.Css, StringComparison.Ordinal);
+        Assert.Contains("<svg width=\"20\" height=\"34\" viewBox=\"0 0 20 1\" preserveAspectRatio=\"none\"", html, StringComparison.Ordinal);
+        Assert.InRange(after.Y - desktop.Texts.Single(text => text.Text == "After").Y, -1, 1);
+        Assert.InRange(Pixels.Differing(desktop.Png, web, 260, 300), 0, 0.03);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-47")]
+    public async Task ImagesWithAHeightThatFillOrCoverSpanTheirSlotAsync()
+    {
+        const string Asset = "avares://Aioros.Avalonia.Tests/Assets/halves.png";
+        const string Body = $"""
+            <StackPanel HorizontalAlignment="Left" Width="300">
+              <Panel Height="200">
+                <Image Source="{Asset}" Stretch="Fill" Height="80" VerticalAlignment="Bottom" />
+                <Image Source="{Asset}" Stretch="UniformToFill" Height="60" VerticalAlignment="Top" />
+              </Panel>
+              <Image Source="{Asset}" Stretch="Fill" Height="30" Margin="10,0" />
+              <StackPanel Orientation="Horizontal"><Image Source="{Asset}" Stretch="Fill" Height="30" /></StackPanel>
+              <Image Source="{Asset}" Stretch="Uniform" Height="30" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 320, 320);
+        var desktop = await fixture.CaptureAsync(Body, width: 320, height: 320);
+
+        Assert.Equal(2, page.Css.Split("width:100%;").Length - 1);
+        Assert.Contains("width:calc(100% - 20px);", page.Css, StringComparison.Ordinal);
+        Assert.Equal(2, page.Css.Split("width:auto;").Length - 1);
+        Assert.InRange(Pixels.Differing(desktop, web, 320, 320), 0, 0.03);
     }
 
     [Fact]

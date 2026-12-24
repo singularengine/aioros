@@ -500,6 +500,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     {
         var classes = _stateClasses.TryGetValue(control, out var names) ? string.Join(' ', names.Select(entry => entry.Name).Distinct(StringComparer.Ordinal)) : string.Empty;
         classes = CssValues.Join(classes, ShellRole(control));
+        classes = CssValues.Join(classes, Looks.GradientMotion.Class(control, Sheet, Looks.MotionStyles.AnimationsOf(control)));
         classes = CssValues.Join(CssValues.Join(classes, PartClasses.GetValueOrDefault(control)), Sheet.PassThrough(control.IsHitTestVisible));
         var above = Web.GetHideAbove(control);
         if (!double.IsNaN(above))

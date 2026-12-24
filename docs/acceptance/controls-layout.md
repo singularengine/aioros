@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-80 criteria. Each has an identifier and exactly one test.
+82 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -403,6 +403,22 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **Then** its focus ring is painted over the border beside it, as Avalonia draws focus in its adorner layer above the panel's children: a lifted child that is or holds the focused element (`:focus-visible`, `:has(:focus-visible)`) takes the registered `--aioros-focus` property's 1 instead of 0 (`@property` without inheritance, so its siblings keep 0), and the page writes that rule once.
 
 *Precedent: WCAG 2.2 2.4.11 Focus Not Obscured, Avalonia's `AdornerLayer` (the focus adorner over the visual tree), CSS Properties and Values API (`@property` with `inherits: false`).*
+
+### LAYOUT-106: Later siblings paint over a box that paints with positioned elements
+
+- **Given** a `Panel` holding a `TransitioningContentControl` with a `CrossFade` whose template draws a scaled red border and an ellipse (Aurora's backdrop), then a half transparent blue border and a text over it, and a `Panel` holding a blurred red border, then a blue border over it
+- **When** Chromium paints the page
+- **Then** the blue borders and the text paint over the red ones, as Avalonia paints a panel's children in their order: a child whose own element paints with the positioned elements (the transitioning control's `position:relative` box, a `filter` or a `mask`) lifts its siblings and itself to the layer LAYOUT-104 lifts a transformed child's to (`z-index:var(--aioros-focus)`), so the lifted box is a stacking context that keeps the lifted elements of its template inside it; the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+*Precedent: CSS 2.1 Appendix E (positioned elements with `z-index: auto` and elements that form stacking contexts, as `filter` and `mask` do, paint after the in-flow blocks), CSS Grid and Flexbox (`z-index` makes an item a stacking context without `position`).*
+
+### LAYOUT-107: The viewport is a page's available size
+
+*Precedent: Avalonia arranges a window's content to the window's client size, so a root grid's star rows share the window's height and what they hold is clipped or overflows inside them, and a `StackPanel` measures its children with an unbounded height, so a stack bounded by its slot lets them overflow instead of shrinking them; the web's viewport is the window (`height:100dvh`, the dynamic viewport that follows a mobile browser's toolbars, as an app shell's `h-dvh` does), and an element overflowing it scrolls the document, as `overflow:visible` content extends the viewport's scrollable area.*
+
+- **Given** a 300×300 page whose root is a `Grid` with two columns and no `RowDefinitions`, stacked below 200 px (`a:Web.StackBelow`), whose first column is a `Grid` with `RowDefinitions="Auto,*,Auto"` (Aurora's page): a header, a star row holding a `Panel` with `ClipToBounds="True"` whose stack of eight 40 px lines is taller than the row (Aurora's lyrics), and a 40 px transport; and a page whose root `StackPanel` holds a text and a 3000 px border
+- **When** each page is served and laid out in Chromium
+- **Then** the form holding the page is as high as the viewport (`height:100vh;height:100dvh`), a grid without row definitions has its one star row (`grid-template-rows:minmax(0,1fr)`, reset to content-sized rows where it stacks, so a page stacked below its breakpoint scrolls the document: at 150 px wide, with an 80 px border in its second column, the document is more than 500 px high), the inner grid's star row takes what the header and the transport leave, so the transport sits at the viewport's bottom and the lines are clipped by their panel, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ; the stack's border keeps its 3000 px (the stack's class `ks` keeps its children at their height, and the base styles keep what the body holds directly at its height, `:where(.aioros-body>*){flex-shrink:0}`, the root's own `flex` winning over it) and the document scrolls over it.
 
 ## Split script
 

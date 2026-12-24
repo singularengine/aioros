@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-78 criteria. Each has an identifier and exactly one test.
+80 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 
@@ -171,6 +171,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a `DataGrid` in a control template whose `ItemsSource` shows its templated control's list (`ItemsSource="{TemplateBinding Rows}"`, as Semi's palette lists its functional colors and shadows), the control's list bound to the model
 - **When** the page is planned
 - **Then** the plan is reusable and writes one row per item of the model's list, byte for byte as Avalonia's render of lists the compiled page never held.
+
+### ITEMS-149: Data grid cells keep their style, height, padding and alignment
+
+*Precedent: Avalonia's Fluent `DataGridCell` theme gives each cell a least height of 32 and the row its grid line under it, a text column's `TextBlock` takes a margin of 12 on each side and the cell's font (a `DataGridCell` style's `FontSize`), and a template column's cell presents its content stretched in the cell, so the content's own alignment places it (Mission Control's level chip, `HorizontalAlignment="Left"`).*
+
+- **Given** a `DataGrid` with horizontal grid lines bound to three products, styled with a `DataGridCell` font size of 13, with a 120 px text column and a template column whose cell is a `Border` of the `chip` class, aligned left and centered by its style, holding the stock
+- **When** the plan is rendered and laid out in Chromium
+- **Then** the plan is reusable, each row's cells are 33 px high (the cell's 32 and its line), the text column's cells have a padding of 12 px on each side and a font size of 13 px, the template cell holds its content in a flex column (`<td><div class="c">`) so the chip is as wide as its text and at the cell's left, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
 
 ### ITEMS-98: Bound selected items are planned
 

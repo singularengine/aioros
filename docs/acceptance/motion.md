@@ -2,7 +2,7 @@
 
 Avalonia animations, transitions and pointer states written as CSS (`src/Adapters/Aioros.Avalonia/Html/Looks/MotionStyles.cs`, `StateStyles.cs`), and the transitions a page is in the middle of when it is written (`Html/Looks/Entrances.cs`). The browser runs them; no script is involved.
 
-39 criteria. Each has an identifier and exactly one test.
+45 criteria. Each has an identifier and exactly one test.
 
 ## Motion
 
@@ -125,6 +125,54 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a `Canvas` holding an `Ellipse` at `Canvas.Left="-220"` and `Canvas.Top="-320"` whose class a style animates (`TranslateTransform.X` and `ScaleTransform.ScaleX` key frames on its `TransformGroup`, Motion Lab's background blobs), a stroked `Ellipse` with `RenderTransformOrigin="0%,0%"` whose style sets `RenderTransform="scale(2) rotate(30deg)"` and eases it, and a still `Ellipse`
 - **When** the page is rendered
 - **Then** each moving shape is placed by a `<g transform="translate(x y)">` around its element, which carries the class of its motion (the `@keyframes` animation, the transition) with its settled render transform as CSS `transform`, about its `RenderTransformOrigin` in its own pixels (`transform-box:view-box;transform-origin:0px 0px`), since a CSS animation of `transform` replaces an SVG `transform` attribute; the still shape keeps its `transform` attribute, and Chromium paints the eased ellipse at the pixels Avalonia draws it at.
+
+### MOTION-40: A transform whose members are bound follows the model in the plan
+
+*Precedent: a `Transform` is an `Animatable` that is no visual, so its transitions run on Avalonia's global clock from the first value its binding sets, and Avalonia's value store hides that binding under the transition's value while it runs (`ValueStore.GetExpression` returns the animation frame's entry); the desktop shows the bound value once it lands, so the web writes the landed value. A group's bound members stay with the engine (ENGINE-37).*
+
+- **Given** a panel with no background whose `RotateTransform.Angle` is bound and eased by a `DoubleTransition` about the panel's center (Skies' sun arm), a box whose `TranslateTransform.Y` is bound and eased (Aurora's lyrics), a box whose `Rotate3DTransform.AngleY` is bound at a depth of 300 (Aurora's covers), a box whose `RotateTransform` about 10,10 has its angle bound, a box whose `ScaleTransform` has both scales bound, and a box whose `SkewTransform.AngleX` is bound
+- **When** the page is compiled for one model and its plan renders models with other angles, offsets and scales
+- **Then** the page is planned, its plan writes for every model what Avalonia's render writes, each element carrying the model's transform inline (`style="transform:rotate(30deg)"`, `translate(0px,10px)`, `perspective(300px) rotateZ(0deg) rotateY(30deg) rotateX(0deg)`, `translate(10px,10px) rotate(30deg) translate(-10px,-10px)` about the center, `scale(1.5,1.5)`, `matrix(1,0,0.577,1,0,0)`), and Chromium paints the second model's page at the pixels Avalonia draws it at: at most 3% of the sampled pixels differ.
+
+### MOTION-41: Transitions on a transform's members are a transition of the element's transform
+
+*Precedent: Avalonia runs a `DoubleTransition` listed in a transform's own `Transitions` on that member (`Animatable.OnPropertyChangedCore`), which moves the visual's render transform; CSS interpolates a `transform` whose function lists match function by function (CSS Transforms 1, interpolation of transforms), so a transition of the element's `transform` moves the same member the same way. CSS has one transition for the whole transform, so members eased differently take the longest of their transitions.*
+
+- **Given** a box whose bound `RotateTransform.Angle` has a `DoubleTransition` of 0.8 s with `CubicEaseInOut`, a box with its own `DoubleTransition` of `Opacity` whose bound `TranslateTransform.Y` has one of 0.7 s, a box whose `TransformGroup` holds a `TranslateTransform` with transitions of `X` (0.3 s) and `Y` (0.5 s with a delay of 0.1 s), and a box whose transform has no transitions
+- **When** the page is rendered
+- **Then** the boxes are written `transition:transform 800ms cubic-bezier(.65,0,.35,1) 0ms`, `transition:opacity 200ms linear 0ms,transform 700ms linear 0ms` (Avalonia's transitions are linear unless eased), `transition:transform 500ms linear 100ms`, and the last has no `transition`.
+
+### MOTION-42: Key frames between gradient brushes move each stop
+
+*Precedent: Avalonia's `GradientBrushAnimator` interpolates two gradients of the same kind stop by stop, each stop's offset and color, the shorter list repeating its last stop (`InterpolateStops`); CSS does not interpolate gradient images, but it interpolates registered custom properties (`@property`, CSS Properties and Values API), so each stop's color and position is a registered `<color>` and `<percentage>` the gradient reads and the key frames move.*
+
+- **Given** a text whose `Foreground` is a three-stop `LinearGradientBrush` and whose style animates `Foreground` through three key frames of the same stops rotated (Neon's headline), a box whose `Background` key frames move between a two-stop and a three-stop gradient, and a box shape whose `Fill` key frames are radial gradients
+- **When** the page is rendered and laid out in Chromium, its animations paused a quarter of the way in
+- **Then** each stop is registered once (`@property --g…c0{syntax:"<color>";inherits:false;initial-value:transparent}`), the element's gradient reads them (`linear-gradient(135deg,var(--g…c0) var(--g…p0),…)`) over the text's glyphs or the box, its rest values are the base brush's, each key frame sets them (`0%{--g…c0:#ff3dc8;--g…p0:0%;…}`), the shorter gradient repeating its last stop, and the browser's computed first stop of the text a quarter of the way in lies between the first two key frames' colors.
+
+### MOTION-43: Dash offset key frames march the dashes
+
+*Precedent: Avalonia's Skia renderer scales a shape's dashes and their offset by its stroke thickness (`DashStyle` drawn with `SKPathEffect.CreateDash`), as the shape's `stroke-dasharray` and `stroke-dashoffset` are already written; `stroke-dashoffset` is an animatable, inherited CSS property, so key frames on the shape's element reach its drawn path.*
+
+- **Given** a `Path` with `StrokeDashArray="4,4"` and a stroke of 2 whose style animates `StrokeDashOffset` from 0 to -8 forever (Mission Control's planned trajectory), and a `Polyline` whose dash offset of 3 is still
+- **When** the page is rendered and laid out in Chromium, its animation paused halfway
+- **Then** the key frames are written in pixels (`0%{stroke-dashoffset:0px;}100%{stroke-dashoffset:-16px;}`), the animated path carries no `stroke-dashoffset` attribute of its own, the still one keeps `stroke-dashoffset="6"`, and the browser's computed offset of the animated path halfway is `-8px`.
+
+### MOTION-44: Box shadow key frames are box-shadow key frames
+
+*Precedent: Avalonia's `BoxShadowsAnimator` interpolates each shadow's offsets, blur, spread and color when both lists have as many shadows; CSS interpolates `box-shadow` lists of the same length and kind the same way (CSS Backgrounds 3, animation of `box-shadow`).*
+
+- **Given** a border whose style animates `BoxShadow` from `0 0 4 0 #33FF4D6A` to `0 0 28 4 #CCFF4D6A`, alternating forever (Mission Control's alert pill)
+- **When** the page is rendered and laid out in Chromium, its animation paused halfway
+- **Then** the key frames are `0%{box-shadow:0px 0px 4px 0px rgba(255,77,106,0.2);}100%{box-shadow:0px 0px 28px 4px rgba(255,77,106,0.8);}`, and the browser's computed shadow halfway has a blur of 16px and a spread of 2px.
+
+### MOTION-45: Effect key frames and transitions move the filter
+
+*Precedent: Avalonia animates a blur's radius and a drop shadow's offsets, blur, color and opacity (`BlurEffectAnimator`, `DropShadowEffectAnimator`, `EffectTransition`), and switches at half way between effects of different kinds; CSS interpolates `filter` lists of the same functions and switches between different ones (Filter Effects 1, interpolation of filters), and a blur's sigma follows its radius in a straight line (MEDIA-43).*
+
+- **Given** a box whose style animates its `Effect` from a `BlurEffect` of radius 0 to one of 20, and a box with an `EffectTransition` of 0.3 s whose drop shadow its pointer-over style changes
+- **When** the page is rendered
+- **Then** the key frames are `0%{filter:none;}100%{filter:blur(6.274px);}`, the box carries no static filter, and the second box's transition is `filter 300ms linear 0ms`, its pointer-over look the hovered shadow as a `drop-shadow()`.
 
 ## Button theme
 

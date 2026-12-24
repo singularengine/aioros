@@ -23,6 +23,7 @@ internal static class PageCaptures
         ForeignObjects.Refuse(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        Html.Looks.Settled.Transforms(window);
         clock.Settle();
         CaptureStates.Force(window, options.State);
         Dispatcher.UIThread.RunJobs();

@@ -200,7 +200,7 @@ internal static class PageWriters
     /// forward; a composite transition's parts separated by <c>;</c>, played at once, and any other transition the
     /// cross-fade Avalonia's control plays by default.
     /// </summary>
-    private static string? Transition(IPageTransition? transition, bool forward) => transition switch
+    public static string? Transition(IPageTransition? transition, bool forward) => transition switch
     {
         null => null,
         CompositePageTransition composite => composite.PageTransitions.Select(part => Transition(part, forward)).OfType<string>().ToList() is { Count: > 0 } parts ? string.Join(';', parts) : null,

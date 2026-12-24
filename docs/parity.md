@@ -52,16 +52,16 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | --- | --- | --- | --- | --- | --- | --- |
 | Controls | 136 | 15 | 3 | 94 | 0 | 24 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
-| Panels and layout properties | 112 | 18 | 0 | 51 | 34 | 9 |
+| Panels and layout properties | 112 | 20 | 0 | 51 | 32 | 9 |
 | Text | 38 | 4 | 0 | 20 | 14 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
-| Transitions and animations | 63 | 0 | 0 | 52 | 11 | 0 |
+| Transitions and animations | 63 | 0 | 0 | 53 | 10 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
-| Brushes, effects and transforms | 29 | 12 | 0 | 3 | 9 | 5 |
-| **Total** | **509** | **65** | **8** | **290** | **84** | **62** |
+| Brushes, effects and transforms | 29 | 16 | 0 | 6 | 2 | 5 |
+| **Total** | **509** | **71** | **8** | **294** | **74** | **62** |
 
 ## Controls (`control`)
 
@@ -105,7 +105,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.GridSplitter` | unmeasured | A static `role="separator"`; resizing needs script | LAYOUT-11 |
 | `Avalonia.Controls.GroupBox` | unmeasured | `<fieldset>` with a `<legend>` | LAYOUT-15 |
 | `Avalonia.Controls.HyperlinkButton` | unmeasured | `<a href>` | BUTTONS-02 |
-| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36 |
+| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36, MEDIA-47 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | unmeasured | Its child, as a `Decorator`; a page has no input pane | LAYOUT-06 |
 | `Avalonia.Controls.ItemsControl` | unmeasured | The items panel, with the item template as a repeat slot | ENGINE-04 |
 | `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-07 |
@@ -157,7 +157,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Primitives.Track` | unmeasured | Part of `Slider`: the range input's track and fill, styled in CSS | RANGES-03 |
 | `Avalonia.Controls.Primitives.UniformGrid` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-03 |
 | `Avalonia.Controls.Primitives.VisualLayerManager` | n/a | Internal layer manager |  |
-| `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text | RANGES-04, RANGES-05 |
+| `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text | RANGES-04, RANGES-05, RANGES-40 |
 | `Avalonia.Controls.RadioButton` | unmeasured | `<input type=radio>` in a `<label>`, one name per group | BUTTONS-08, BUTTONS-09 |
 | `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only: pull to refresh is the browser's reload, which renders the page again | NAVIGATION-14 |
 | `Avalonia.Controls.RefreshVisualizer` | n/a | Pull-to-refresh indicator: the browser draws its own when the page is pulled to reload |  |
@@ -169,16 +169,16 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Separator` | unmeasured | `<hr>` with the theme stroke | LAYOUT-14 |
 | `Avalonia.Controls.Shapes.Arc` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Shapes.Ellipse` | equal | A CSS box with `border-radius:50%` (a gradient stroke without a fill masked to its border band, as a border image would be square); an `<svg>` `<ellipse>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-12, MEDIA-15, MEDIA-17, MEDIA-20, LAYOUT-52, bench:/controls/vectors |
-| `Avalonia.Controls.Shapes.Line` | equal | Inline `<svg>` path of its geometry with Avalonia's pen (miter limit 10, caps, dashes) | MEDIA-05, MEDIA-12, MEDIA-13, bench:/controls/vectors |
-| `Avalonia.Controls.Shapes.Path` | equal | Inline `<svg>` path from the Skia geometry, view box from `Stretch`; its rendered geometry inside a `Canvas`; gradients on Avalonia's targets | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, bench:/controls/vectors |
+| `Avalonia.Controls.Shapes.Line` | equal | Inline `<svg>` path of its geometry with Avalonia's pen (miter limit 10, caps, dashes) | MEDIA-05, MEDIA-12, MEDIA-13, bench:/controls/vectors, MEDIA-46 |
+| `Avalonia.Controls.Shapes.Path` | equal | Inline `<svg>` path from the Skia geometry, view box from `Stretch`; its rendered geometry inside a `Canvas`; gradients on Avalonia's targets | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, bench:/controls/vectors, MEDIA-46 |
 | `Avalonia.Controls.Shapes.Polygon` | equal | Inline `<svg>` path of its geometry; a `<polygon>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-12, bench:/controls/vectors |
-| `Avalonia.Controls.Shapes.Polyline` | equal | Inline `<svg>` path of its geometry; a `<polyline>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-13, MEDIA-19, bench:/controls/vectors |
+| `Avalonia.Controls.Shapes.Polyline` | equal | Inline `<svg>` path of its geometry; a `<polyline>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-13, MEDIA-19, bench:/controls/vectors, MEDIA-46 |
 | `Avalonia.Controls.Shapes.Rectangle` | equal | A CSS box (fill, stroke as border, radius; a gradient stroke as a gradient layer under the fill); an `<svg>` `<rect>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-11, MEDIA-12, MEDIA-14, MEDIA-17, LAYOUT-52, bench:/controls/vectors |
 | `Avalonia.Controls.Shapes.Sector` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Slider` | unmeasured | `<input type=range>` bound to `Value` on post, with the Fluent track and thumb | RANGES-01, RANGES-02, RANGES-03 |
 | `Avalonia.Controls.SplitButton` | unmeasured | Submit button plus a chevron button opening its flyout popover | BUTTONS-12 |
 | `Avalonia.Controls.SplitView` | equal | Above `a:Web.CollapseBelow`, the pane as Avalonia lays it out in each display mode, open or closed, on the left, the right, the top or the bottom, an overlay pane closed by a click outside it and by an Escape from inside the split view; `IsPaneOpen` bound plain or negated, one way or two way (written back when an overlay pane closes); below the breakpoint, a popover drawer | NAVIGATION-01, NAVIGATION-111, NAVIGATION-112, NAVIGATION-113, NAVIGATION-116, NAVIGATION-117, SSR-534 |
-| `Avalonia.Controls.StackPanel` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-01, LAYOUT-24 |
+| `Avalonia.Controls.StackPanel` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-01, LAYOUT-24, LAYOUT-107 |
 | `Avalonia.Controls.TabControl` | unmeasured | CSS-only tabs: radio labels, the checked label's panel shown; bound tabs take each tab's own look and panel; a two-way selection posts when it changes | ITEMS-05, ITEMS-15, ITEMS-17, ITEMS-18 |
 | `Avalonia.Controls.TabItem` | unmeasured | A tab `<label>` and its `.tp` panel | ITEMS-05 |
 | `Avalonia.Controls.TabbedPage` | unmeasured | CSS-only tabs: radio buttons of one field, the checked one shows its page | NAVIGATION-17 |
@@ -195,7 +195,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.ToggleSplitButton` | unmeasured | Toggle label plus a chevron button opening its flyout popover | BUTTONS-13 |
 | `Avalonia.Controls.ToggleSwitch` | unmeasured | `<input type=checkbox role=switch>` drawn as the Fluent switch | BUTTONS-10 |
 | `Avalonia.Controls.ToolTip` | unmeasured | `<span role="tooltip">` shown by CSS on hover and focus, anchored to the control | NAVIGATION-08 |
-| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115 |
+| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115, NAVIGATION-118, LAYOUT-106 |
 | `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth | ITEMS-07, ITEMS-70 |
 | `Avalonia.Controls.TreeViewItem` | unmeasured | `<li>`: `<details open>` when expanded, a row for leaves | ITEMS-07 |
 | `Avalonia.Controls.UserControl` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-06 |
@@ -392,11 +392,11 @@ Settable styled and attached properties of the layout types.
 | `Visual.CacheMode` | n/a | Compositor bitmap cache; nothing to draw |  |
 | `Visual.Clip` | not supported | Geometry clips are not written (would be `clip-path`) |  |
 | `Visual.ClipToBounds` | equal | `overflow:hidden` | LAYOUT-22 |
-| `Visual.Effect` | not supported | Effects are not written (would be `filter`) |  |
+| `Visual.Effect` | equal | A CSS `filter`: `blur()` with Skia's sigma for its radius, `drop-shadow()` with its offsets, twice the sigma and the color faded by the effect's opacity; key frames and an `EffectTransition` move the filter | MEDIA-43, MOTION-45 |
 | `Visual.FlowDirection` | not supported | Right-to-left is not written (would be `dir=rtl`) |  |
 | `Visual.IsVisible` | equal | Invisible elements are not written | ENGINE-03 |
 | `Visual.Opacity` | equal | `opacity` | LAYOUT-22, ENGINE-32, ENGINE-158 |
-| `Visual.OpacityMask` | not supported | Opacity masks are not written (would be `mask-image`) |  |
+| `Visual.OpacityMask` | equal | A CSS `mask` of the brush placed on the box as its background would be (a gradient, an image brush, a solid color) | MEDIA-44 |
 | `Visual.RenderTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, ENGINE-37, ENGINE-158 |
 | `Visual.RenderTransformOrigin` | equal | `transform-origin` | LAYOUT-12 |
 | `Visual.ZIndex` | equal | `z-index`; the children of a panel holding one with a render transform take `z-index:var(--aioros-focus)` (0, or 1 for the one holding focus), since CSS paints a transformed element over later siblings that are not positioned | LAYOUT-22, LAYOUT-104, LAYOUT-105 |
@@ -580,7 +580,7 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.Easings.SineEaseOut` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
 | `Avalonia.Animation.Easings.SplineEasing` | unmeasured | The same cubic Bezier curve in CSS, from its control points | MOTION-06 |
 | `Avalonia.Animation.Easings.SpringEasing` | unmeasured | A CSS `linear(…)` sampled from the easing itself | MOTION-06 |
-| `Avalonia.Animation.EffectTransition` | not supported | Not written as a CSS transition |  |
+| `Avalonia.Animation.EffectTransition` | unmeasured | A CSS transition of `filter` | MOTION-45 |
 | `Avalonia.Animation.FloatTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.FontVariationSettingsTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.IntegerTransition` | not supported | Not written as a CSS transition |  |
@@ -623,29 +623,29 @@ Brushes, effects and transforms.
 
 | Construct | Status | Reason | Criteria and evidence |
 | --- | --- | --- | --- |
-| `Avalonia.Media.BlurEffect` | not supported | Effects are not written (would be `filter:blur()`) |  |
+| `Avalonia.Media.BlurEffect` | equal | `filter:blur()` with Skia's sigma for its radius (`0.288675 × radius + 0.5`) | MEDIA-43 |
 | `Avalonia.Media.ConicGradientBrush` | unmeasured | `conic-gradient`; on a shape's fill, the CSS gradient in a `<foreignObject>` clipped to the geometry (SVG has no conic paint); not on a stroke or in a self-drawn control, which stays a PNG | LAYOUT-21, LAYOUT-26, MEDIA-20 |
 | `Avalonia.Media.DrawingBrush` | not supported | Not written |  |
-| `Avalonia.Media.DropShadowDirectionEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
-| `Avalonia.Media.DropShadowEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
+| `Avalonia.Media.DropShadowDirectionEffect` | equal | `filter:drop-shadow()` offset by its direction and depth | MEDIA-43 |
+| `Avalonia.Media.DropShadowEffect` | equal | `filter:drop-shadow()` with its offsets, twice Skia's sigma as its blur and the color faded by its opacity | MEDIA-43 |
 | `Avalonia.Media.ImageBrush` | unmeasured | A CSS background from the image's address, its size and position from `Stretch`, `AlignmentX`, `AlignmentY` and `DestinationRect`, repeated when `TileMode` tiles; a destination smaller than the box that the bitmap does not fill is the served tile (`?t=40x40&s=u&a=cc`: the bitmap stretched, aligned and cut inside it), at the destination or, tiled, from minus its offset as Skia repeats it; its `Opacity` and a flipping tile (`FlipX`, `FlipY`, `FlipXY`) are the served image's variant (`?o=0.5&f=x`: the bitmap faded, beside its mirror), repeated over twice the tile along each flipped axis; on SVG shapes, and on sized box shapes with a brush `Opacity`, an SVG `<pattern>` placed as Avalonia's tile brush places it, with `SourceRect`, `Opacity` and the tile mirrored inside the pattern; a `SourceRect` on a CSS background is the served tile too (`&r=a10,0,20,20`), the bitmap scaled from the source's size and moved by minus its corner, over the whole box or a smaller destination; in a box without a length of its own, where the tile depends on a size only layout gives, the tile module measures the box and sets the served tile of its destination (without JavaScript the bitmap is drawn whole there); a bound `Source` is planned on a box's fill and background | MEDIA-31, MEDIA-32, MEDIA-33, MEDIA-34, MEDIA-35, MEDIA-38, MEDIA-39, MEDIA-41 |
 | `Avalonia.Media.Immutable.ImmutableConicGradientBrush` | unmeasured | `conic-gradient` | LAYOUT-21, MEDIA-20 |
 | `Avalonia.Media.Immutable.ImmutableLinearGradientBrush` | equal | `linear-gradient` placed on the box in pixels; an SVG `<linearGradient>` on shapes and drawings | LAYOUT-21, LAYOUT-50, MEDIA-14, LAYOUT-53 |
 | `Avalonia.Media.Immutable.ImmutableRadialGradientBrush` | equal | `radial-gradient`; an SVG `<radialGradient>` on shapes and drawings | LAYOUT-21, MEDIA-15, LAYOUT-53 |
 | `Avalonia.Media.Immutable.ImmutableSolidColorBrush` | equal | Theme brushes; the same color as hex or `rgba()` | LAYOUT-17 |
-| `Avalonia.Media.ImmutableBlurEffect` | not supported | Effects are not written (would be `filter:blur()`) |  |
-| `Avalonia.Media.ImmutableDropShadowDirectionEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
-| `Avalonia.Media.ImmutableDropShadowEffect` | not supported | Effects are not written (would be `filter:drop-shadow()`) |  |
+| `Avalonia.Media.ImmutableBlurEffect` | unmeasured | The same `filter:blur()` as its mutable effect, read through its interface | MEDIA-43 |
+| `Avalonia.Media.ImmutableDropShadowDirectionEffect` | unmeasured | The same `filter:drop-shadow()` as its mutable effect, read through its interface | MEDIA-43 |
+| `Avalonia.Media.ImmutableDropShadowEffect` | unmeasured | The same `filter:drop-shadow()` as its mutable effect, read through its interface | MEDIA-43 |
 | `Avalonia.Media.LinearGradientBrush` | equal | `linear-gradient` placed on the box in pixels as Avalonia places it (backgrounds of borders and panels, border brushes, reflected and repeated spreads); an SVG `<linearGradient>` in user space on Avalonia's targets for shapes and self-drawn controls | LAYOUT-21, LAYOUT-50, LAYOUT-51, LAYOUT-52, LAYOUT-53, MEDIA-14, MEDIA-17, MEDIA-18, bench:/controls/vectors |
 | `Avalonia.Media.MatrixTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, ENGINE-37 |
 | `Avalonia.Media.RadialGradientBrush` | equal | `radial-gradient` (its gradient origin is not expressible in CSS); an SVG `<radialGradient>` with its radii, origin, spread and transform for shapes and self-drawn controls | LAYOUT-21, LAYOUT-50, LAYOUT-53, MEDIA-15, MEDIA-17, bench:/controls/vectors |
-| `Avalonia.Media.Rotate3DTransform` | not supported | Its perspective is lost in a 2D matrix |  |
-| `Avalonia.Media.RotateTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12 |
-| `Avalonia.Media.ScaleTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12 |
-| `Avalonia.Media.SkewTransform` | equal | `transform:matrix()` with Avalonia's matrix | ENGINE-37 |
+| `Avalonia.Media.Rotate3DTransform` | equal | `transform:matrix3d()` with Avalonia's projective matrix, its perspective in the fourth column; bound members are planned as `perspective() rotateZ() rotateY() rotateX()` | MEDIA-45, MOTION-40 |
+| `Avalonia.Media.RotateTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, MOTION-40 |
+| `Avalonia.Media.ScaleTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, MOTION-40 |
+| `Avalonia.Media.SkewTransform` | equal | `transform:matrix()` with Avalonia's matrix | ENGINE-37, MOTION-40 |
 | `Avalonia.Media.SolidColorBrush` | equal | The same color as hex or `rgba()` | LAYOUT-04, LAYOUT-17 |
 | `Avalonia.Media.TransformGroup` | equal | One matrix for the whole group | LAYOUT-12 |
-| `Avalonia.Media.TranslateTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12 |
+| `Avalonia.Media.TranslateTransform` | equal | `transform:matrix()` with Avalonia's matrix | LAYOUT-12, MOTION-40, MOTION-41 |
 | `Avalonia.Media.VisualBrush` | not supported | Not written |  |
 | `Avalonia.Rendering.Composition.CompositionBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |
 | `Avalonia.Rendering.Composition.CompositionConicGradientBrush` | n/a | A composition-layer brush, set from code on composition visuals, never in XAML |  |

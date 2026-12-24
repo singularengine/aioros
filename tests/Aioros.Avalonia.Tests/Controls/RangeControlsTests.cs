@@ -60,6 +60,32 @@ public sealed class RangeControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RANGES-40")]
+    public async Task GradientForegroundsFillTheProgressValueAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="20" Spacing="20" Width="300" HorizontalAlignment="Left">
+              <StackPanel.Styles>
+                <Style Selector="ProgressBar.tinted">
+                  <Setter Property="Foreground"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Offset="0" Color="Red" /><GradientStop Offset="1" Color="Blue" /></LinearGradientBrush></Setter>
+                </Style>
+              </StackPanel.Styles>
+              <ProgressBar Classes="tinted" Value="60" MinHeight="10" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var indeterminate = await fixture.CompileAsync(Body.Replace("Value=\"60\"", "IsIndeterminate=\"True\"", StringComparison.Ordinal));
+        var web = await BrowserLayout.ScreenshotAsync(page, 340, 60);
+        var desktop = await fixture.CaptureAsync(Body, width: 340, height: 60);
+
+        Assert.Contains("::-webkit-progress-value{background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%);", page.Css, StringComparison.Ordinal);
+        Assert.Contains("::-moz-progress-bar{background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%);", page.Css, StringComparison.Ordinal);
+        Assert.Contains(";color:#ff0000}", page.Css, StringComparison.Ordinal);
+        Assert.Contains(":indeterminate{background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%) 0 0/40% 100% no-repeat,", indeterminate.Css, StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 340, 60), 0, 0.03);
+    }
+
+    [Fact]
     [Trait("AC", "RANGES-04")]
     public async Task ProgressBarsAreProgressElementsAsync()
     {
@@ -241,7 +267,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("^<div class=\"c k[0-9a-f]+\"></div>$", html);
+        Assert.Matches("^<div class=\"c ks k[0-9a-f]+\"></div>$", html);
     }
 
     [Fact]

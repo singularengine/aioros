@@ -653,7 +653,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -677,7 +677,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
         Assert.Contains("class=\"sb900 ", html, StringComparison.Ordinal);
         Assert.Contains("class=\"sb600 ", html, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width:899.98px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:899.98px){.sb900{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -805,6 +805,75 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.DoesNotContain("border-image", rounded.Css, StringComparison.Ordinal);
         Assert.Equal(["clear", "ring", "clear", "clear", "ring", "clear", "ring"], Paints(desktop));
         Assert.Equal(Paints(desktop), Paints(web));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-107")]
+    public async Task TheViewportIsAPagesAvailableSizeAsync()
+    {
+        const string Body = """
+            <Grid ColumnDefinitions="*,60" Margin="10" a:Web.StackBelow="200">
+            <Grid RowDefinitions="Auto,*,Auto" Background="#EEEEEE">
+              <TextBlock Text="Header" FontSize="20" />
+              <Panel Grid.Row="1" ClipToBounds="True" Background="#CCDDFF">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Line 1" FontSize="40" /><TextBlock Text="Line 2" FontSize="40" /><TextBlock Text="Line 3" FontSize="40" /><TextBlock Text="Line 4" FontSize="40" />
+                  <TextBlock Text="Line 5" FontSize="40" /><TextBlock Text="Line 6" FontSize="40" /><TextBlock Text="Line 7" FontSize="40" /><TextBlock Text="Line 8" FontSize="40" />
+                </StackPanel>
+              </Panel>
+              <Border Grid.Row="2" Height="40" Background="Orange"><TextBlock Text="Transport" /></Border>
+            </Grid>
+            <Border Grid.Column="1" Height="80" Background="#88AA88" />
+            </Grid>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = await BrowserLayout.ScreenshotAsync(page, 300, 300);
+        var desktop = await fixture.CaptureAsync(Body, width: 300, height: 300);
+        var stack = await fixture.CompileAsync("""<StackPanel><TextBlock Text="Top" /><Border a:Web.Id="tall" Height="3000" Background="#EEEEEE" /></StackPanel>""");
+        var scrolled = await BrowserLayout.EvaluateAsync(stack, EngineFixture.Body(stack), 300, 300,
+            "() => [document.querySelector('form').getBoundingClientRect().height, Math.round(document.getElementById('tall').getBoundingClientRect().height), document.scrollingElement.scrollHeight >= 3000].join()");
+
+        var stacked = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 150, 300, "() => String(document.scrollingElement.scrollHeight > 500)");
+
+        Assert.InRange(Pixels.Differing(desktop, web, 300, 300), 0, 0.03);
+        Assert.Equal("300,3000,true", scrolled);
+        Assert.Equal("true", stacked);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-106")]
+    public async Task LaterSiblingsPaintOverABoxThatPaintsWithPositionedElementsAsync()
+    {
+        const string Body = """
+            <StackPanel Spacing="20" Margin="20" HorizontalAlignment="Left" x:DataType="m:TurnModel">
+              <Panel Width="240" Height="120">
+                <TransitioningContentControl Content="{Binding}">
+                  <TransitioningContentControl.PageTransition><CrossFade Duration="0:0:1.2" /></TransitioningContentControl.PageTransition>
+                  <TransitioningContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="m:TurnModel">
+                      <Panel>
+                        <Border Background="Red" RenderTransform="scale(0.9)" />
+                        <Ellipse Width="60" Height="60" Fill="Orange" />
+                      </Panel>
+                    </DataTemplate>
+                  </TransitioningContentControl.ContentTemplate>
+                </TransitioningContentControl>
+                <Border Background="#800000FF" Margin="30" />
+                <TextBlock Text="Over" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Panel>
+              <Panel Width="240" Height="80">
+                <Border Background="Red"><Border.Effect><BlurEffect Radius="6" /></Border.Effect></Border>
+                <Border Background="Blue" Margin="20" />
+              </Panel>
+            </StackPanel>
+            """;
+        var model = new TurnModel();
+        var page = await fixture.CompileAsync(Body, model);
+        var web = await BrowserLayout.ScreenshotAsync(page, EngineFixture.Body(page, model), 300, 280);
+        var desktop = await fixture.CaptureAsync(Body, model, 300, 280);
+
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Count(page.Css, @"z-index:var\(--aioros-focus\)"));
+        Assert.InRange(Pixels.Differing(desktop, web, 300, 280), 0, 0.03);
     }
 
     [Fact]
@@ -1109,7 +1178,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
         var html = EngineFixture.Body(page);
-        string Rule(string id) => Regex.Match(page.Css, $@"\.{Regex.Match(html, $"id=\"{id}\"[^>]* class=\"(?:c )?(?<class>k[0-9a-f]+)").Groups["class"].Value}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
+        string Rule(string id) => Regex.Match(page.Css, $@"\.{Regex.Match(html, $"id=\"{id}\"[^>]* class=\"(?:c )?(?:ks )?(?<class>k[0-9a-f]+)").Groups["class"].Value}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
 
         Assert.Contains("flex:1 1 0%;min-height:0;", Rule("inner"), StringComparison.Ordinal);
         Assert.Contains("flex:1 0 auto;", Rule("column"), StringComparison.Ordinal);

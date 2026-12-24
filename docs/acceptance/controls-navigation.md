@@ -2,7 +2,7 @@
 
 Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Families/NavigationFamily.cs`).
 
-66 criteria. Each has an identifier and exactly one test.
+69 criteria. Each has an identifier and exactly one test.
 
 ## Navigation controls
 
@@ -125,6 +125,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** it is rendered
 - **Then** each with a transition is an element with no CSS animation, positioned and clipped, whose `data-aioros-transition` names it (`fade 125 linear linear`, `slide-x 300 linear linear 1`, the cross-fade's duration and its fade-out and fade-in easings, and `0` for the reversed slide), holding its content; the one with no transition has no such attribute.
 
+
+### NAVIGATION-118: A transitioning control's own template shows its text content
+
+*Precedent: Avalonia's `ContentPresenter` builds a string content with the control's `ContentTemplate` when it has one (`DataTemplate x:DataType="x:String"`), and only falls back to its default template, a bare `TextBlock` of the text, without one.*
+
+- **Given** a `TransitioningContentControl` whose `Content` is bound to a string and whose `ContentTemplate` shows it in a `TextBlock` of the `price` class, sized 52 px by a style (Neon's price), followed by a text, and a `ContentControl` with a constant string and the same template
+- **When** the page is compiled for one price and its plan renders another
+- **Then** the page is planned, its plan writes for every model what Avalonia's render writes, and each content is the template's text in its own element with the class's 52 px size (`<div class="k…">$24</div>` inside the control's element), not the control's bare text.
 ### NAVIGATION-13: Validation errors follow their fields
 
 - **Given** a bound field whose binding reports validation errors (a setter exception or `INotifyDataErrorInfo`)

@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Aioros.Hosting;
@@ -128,6 +129,7 @@ public static partial class AiorosHost
         services.AddSingleton(app);
         services.AddSingleton(mode);
         services.AddSingleton<IEventBus, EventBus>();
+        services.TryAddSingleton(TimeProvider.System);
         Register(app);
         if (RoleServices.Add(builder, app, mode))
         {

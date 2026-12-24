@@ -140,6 +140,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** they are rendered
 - **Then** each `<label>` is at least as tall as its `MinHeight` (Fluent's 32 px, and 40 px) with its content centered, and its checkbox `<input>` is 20 px square as Fluent's box, so the content starts 28 px from the left edge (the box and the 8 px gap) as in Avalonia's layout, and within half a pixel of the height where Avalonia lays it out (8 and 12 px down, the centered offset rounded to whole pixels), as a `RadioButton` does.
 
+### BUTTONS-133: A check box's look does not take another check box's content
+
+- **Given** a page whose `CheckBox` holds an `Image` without a source (content that takes no width), compiled first, and then the page of BUTTONS-18
+- **When** the second page is compiled
+- **Then** its check boxes have the look BUTTONS-18 gives them, the 8 px gap between the box and the text included, and not the look of a box with no content beside it: the look of a check box whose content is not a text is resolved for that box, never kept for others of the same type, classes and size.
+
+*Found when the generators' page of seed 18 of ENGINE-331 (`<CheckBox FontStyle="Italic"><Image /></CheckBox>`) ran before BUTTONS-18 and left its look to every later check box.*
+
 ### BUTTONS-19: Disabled check boxes look disabled
 
 - **Given** a disabled `CheckBox`, unchecked and checked

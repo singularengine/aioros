@@ -150,6 +150,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: ASP.NET Core's `builder.Services.AddRazorPages()` and `AddRazorComponents()` on the app's own builder, and Orleans' `builder.UseOrleans()`.*
 
+### SSR-531: The host gives the system clock unless the app gives its own
+
+- **Given** an app whose hosted service takes a `TimeProvider` in its constructor and registers none, as a `dotnet new aioros` app does, on the website, in the desktop app running in process and in the installed client
+- **When** the app is built and started
+- **Then** it starts and the service receives `TimeProvider.System`, which the host registers with `TryAddSingleton`, so time-based code waits through an injected clock as the framework's rules ask without the app registering one
+- **When** the app registers a clock of its own (a `FakeTimeProvider`), after `AiorosApplication.CreateBuilder` or before `builder.AddAioros(args)`
+- **Then** its own clock is the one resolved.
+
+*Precedent: the libraries of ASP.NET Core and .NET that take a clock register the system one only when the app has none, `services.TryAddSingleton(TimeProvider.System)`: `AddAuthentication`, `AddHttpLogging`, YARP's `AddReverseProxy`, `AddHybridCache`, Orleans' durable hosting; Aioros.SignIn does the same.*
+
 ### SSR-442: An app served under a sub-path writes its URLs under it
 
 - **Given** an app that calls `app.UsePathBase("/sample")` before `MapAioros`
@@ -483,6 +493,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Then** `Location` is that URL as given, as a `RedirectTo` to another site is and as Next.js `redirect` allows
 - **When** a URL with another scheme (`javascript:`, `data:`)
 - **Then** `NavigateAsync` throws `ArgumentException` and nothing is recorded, so the request fails instead of redirecting.
+
+### SSR-532: A view model navigates by path
+
+- **Given** the page's `INavigator` on the page `/crm/list`, and a navigator of the app's own
+- **When** a view model calls `navigator.GoToAsync("/issues")`, then `GoToAsync("edit", cancellationToken)`
+- **Then** the page asks to go to `/issues`, then to `/crm/edit`, each as `NavigateAsync` with a `NavigationRequest` of that path (SSR-35), and the navigator receives the request and the cancellation token as given
+- **When** the navigator or the path is null
+- **Then** `GoToAsync` throws `ArgumentNullException`.
+
+*Precedent: the routers take a path as a string: Next.js `router.push("/issues")`, React Router `navigate("/issues")`, Blazor `NavigationManager.NavigateTo("/issues")`, MAUI Shell `Shell.Current.GoToAsync("//issues")`; `INavigator.NavigateAsync(NavigationRequest)` stays the interface an app implements, as Uno.Extensions' `NavigateRouteAsync` extends its `INavigator`.*
 
 ### SSR-66: The apps own navigation interface redirects
 

@@ -11,7 +11,7 @@ using Avalonia.Input;
 namespace Aioros.Avalonia.Html.Variants;
 
 /// <summary>
-/// A control whose enabled state follows the model: a bound <c>IsEnabled</c>, or a command whose <c>CanExecute</c>
+/// A control whose enabled state follows the model: a bound <c>IsEnabled</c> (negated or not), or a command whose <c>CanExecute</c>
 /// enables it, as Avalonia's <c>ICommandSource</c> controls do. The control is written enabled and disabled, each as
 /// Avalonia styles it (<c>:disabled</c>, and its descendants with it), its descendants' bindings to it read as constants
 /// of each state (<see cref="ConstantBindings.LearnedConstant"/>), and each render picks one.
@@ -67,7 +67,7 @@ internal static class EnabledStates
                 return null;
             }
         }
-        else if (LocalBindings.IsBound(control, InputElement.IsEnabledProperty) && (enabled = plan.BoundPath(control, InputElement.IsEnabledProperty)) is null)
+        else if (LocalBindings.IsBound(control, InputElement.IsEnabledProperty) && (enabled = plan.FlagPath(control, InputElement.IsEnabledProperty)) is null)
         {
             return null;
         }

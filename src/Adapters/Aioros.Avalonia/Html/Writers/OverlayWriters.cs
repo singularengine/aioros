@@ -63,7 +63,7 @@ internal static class OverlayWriters
         {
             var box = BoundStyles.Strip(context.OuterBox(control, parent), BoundStyles.Outer(BoundStyles.Slots(control), outer: true));
             context.Sheet.AddRule("wb", ":where(.wb){display:flex;flex-direction:column;min-width:0}:where(.wb>:first-child){flex:1 1 auto;min-height:0}\n");
-            context.Plan.Literal($"<div class=\"{context.Sheet.Class("wb", box)}\"");
+            context.Plan.Literal($"<div class=\"{CssValues.Join(context.Sheet.Class("wb", box), context.Sheet.PassThrough(control.IsHitTestVisible))}\"");
             context.OuterStyle(control);
             context.Plan.Literal(">");
             context.Wrapped.Add(control);

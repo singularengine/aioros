@@ -52,7 +52,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | --- | --- | --- | --- | --- | --- | --- |
 | Controls | 136 | 14 | 3 | 95 | 0 | 24 |
 | States | 75 | 0 | 4 | 31 | 17 | 23 |
-| Panels and layout properties | 104 | 16 | 0 | 51 | 28 | 9 |
+| Panels and layout properties | 112 | 18 | 0 | 51 | 34 | 9 |
 | Text | 38 | 3 | 0 | 20 | 15 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
@@ -61,7 +61,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Transitions and animations | 63 | 0 | 0 | 52 | 11 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 12 | 0 | 2 | 10 | 5 |
-| **Total** | **501** | **55** | **8** | **292** | **84** | **62** |
+| **Total** | **509** | **57** | **8** | **292** | **90** | **62** |
 
 ## Controls (`control`)
 
@@ -322,6 +322,14 @@ Settable styled and attached properties of the layout types.
 | `Grid.RowSpacing` | unmeasured | Written as `row-gap`; no criterion yet |  |
 | `Grid.RowSpan` | unmeasured |  | LAYOUT-02, ENGINE-31 |
 | `Grid.ShowGridLines` | n/a | Debugging aid of Avalonia's grid |  |
+| `InputElement.Cursor` | not supported | The pointer's cursor is the browser's for the element written (would be `cursor`) |  |
+| `InputElement.Focusable` | not supported | What takes focus is the element written (a native input, a button, a link); `Focusable` is not written (would be `tabindex`) |  |
+| `InputElement.IsEnabled` | equal | `disabled` on the native element with the `:disabled` look Avalonia computes, bound to the model plain, negated (`!Path`) or doubly negated (`!!Path`), and a disabled press refused | ENGINE-28, ENGINE-505, ENGINE-545 |
+| `InputElement.IsHitTestVisible` | equal | `pointer-events:none` on the element and, with `!important`, on its descendants, as Avalonia's hit test skips the whole subtree; static or bound to the model, plain or negated | ENGINE-543, ENGINE-544 |
+| `InputElement.IsHoldWithMouseEnabled` | not supported | Avalonia's hold gesture is not raised on the web |  |
+| `InputElement.IsHoldingEnabled` | not supported | Avalonia's hold gesture is not raised on the web; a long press does what the browser does |  |
+| `InputElement.IsTabStop` | not supported | The tab order is the document's; `IsTabStop` is not written (would be `tabindex="-1"`) |  |
+| `InputElement.TabIndex` | not supported | The tab order is the document's; `TabIndex` is not written (would be `tabindex`) |  |
 | `LayoutTransformControl.LayoutTransform` | unmeasured |  | LAYOUT-13 |
 | `LayoutTransformControl.UseRenderTransform` | not supported | Always written as a layout transform |  |
 | `Layoutable.Height` | unmeasured | `height`; a bound height is the inline style of containers, text and controls written with the shared root writer | LAYOUT-24, ENGINE-158, BUTTONS-132 |

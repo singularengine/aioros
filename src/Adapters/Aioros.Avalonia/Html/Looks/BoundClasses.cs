@@ -24,12 +24,9 @@ internal static class BoundClasses
     /// <summary>Writes the control with the class and without it, each as Avalonia styles it, chosen by the bound value.</summary>
     public static void WriteVariants(PlanRecorder plan, Control control, (AvaloniaProperty Property, string Name) bound, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
     {
-        var inverse = plan.NegatedPath(control, bound.Property);
-        var converted = inverse is null ? BoundConverters.Of(plan, control, bound.Property) : null;
-        var negated = inverse is null ? BoundConverters.Of(plan, control, bound.Property, negate: true) : null;
-        var path = converted is null && inverse is null ? plan.BoundPath(control, bound.Property) : null;
+        var choices = FlagChoices.Of(plan, control, bound.Property, fallback: false);
         expanding.Add((control, bound.Property));
-        if (converted is null && path is null && inverse is null)
+        if (choices is not { } chosen)
         {
             write();
             expanding.Remove((control, bound.Property));
@@ -42,25 +39,9 @@ internal static class BoundClasses
         {
             var on = Variant(plan, control, bound.Name, true, kept, write);
             var off = Variant(plan, control, bound.Name, false, kept, write);
-            if (inverse is not null)
-            {
-                var yes = Flags.Of(inverse, negate: true, fallback: false);
-                var no = Flags.Of(inverse, negate: true, fallback: false, complement: true);
-                plan.Add(new ConditionNode(yes.Getter, on) { Source = yes.Spec });
-                plan.Add(new ConditionNode(no.Getter, off) { Source = no.Spec });
-            }
-            else if (converted is { } yes && negated is { } no)
-            {
-                plan.Add(new ConditionNode(yes.Getter, on) { Source = yes.Spec });
-                plan.Add(new ConditionNode(no.Getter, off) { Source = no.Spec });
-            }
-            else
-            {
-                var slot = Flags.Of(path!, negate: false, fallback: false);
-                var test = Flags.Of(path!, negate: false, fallback: false, complement: true);
-                plan.Add(new ConditionNode(slot.Getter, on) { Source = slot.Spec });
-                plan.Add(new ConditionNode(test.Getter, off) { Source = test.Spec });
-            }
+            var (yes, no) = chosen;
+            plan.Add(new ConditionNode(yes.Getter, on) { Source = yes.Spec });
+            plan.Add(new ConditionNode(no.Getter, off) { Source = no.Spec });
         }
         finally
         {

@@ -115,6 +115,37 @@ public sealed class NavigatorTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-532")]
+    public async Task AViewModelNavigatesByPathAsync()
+    {
+        var page = new PageNavigator();
+        page.Open("/crm/list");
+        var recorded = new RecordingNavigator();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        await page.GoToAsync("/issues", TestContext.Current.CancellationToken);
+        var absolute = page.Requested;
+        await page.GoToAsync("edit", TestContext.Current.CancellationToken);
+        await recorded.GoToAsync("/issues", cancellation.Token);
+
+        Assert.Equal(("/issues", "/crm/edit"), (absolute, page.Requested));
+        Assert.Equal([(new NavigationRequest("/issues"), cancellation.Token)], recorded.Requests);
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await ((INavigator)null!).GoToAsync("/issues", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await page.GoToAsync(null!, TestContext.Current.CancellationToken));
+    }
+
+    private sealed class RecordingNavigator : INavigator
+    {
+        public List<(NavigationRequest, CancellationToken)> Requests { get; } = [];
+
+        public ValueTask NavigateAsync(NavigationRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add((request, cancellationToken));
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
     [Trait("AC", "SSR-66")]
     public async Task TheAppsOwnNavigationInterfaceRedirectsAsync()
     {

@@ -59,10 +59,21 @@ internal sealed class BindingPaths
         return path;
     }
 
-    /// <summary>The path of a binding that negates it (<c>{Binding !Path}</c>), followed, or nothing for any other binding.</summary>
-    public string? NegatedPath(AvaloniaObject target, AvaloniaProperty property)
+    /// <summary>The path of a binding that negates it (<c>{Binding !Path}</c>, or an odd number of <c>!</c>), followed, or nothing for any other binding.</summary>
+    public string? NegatedPath(AvaloniaObject target, AvaloniaProperty property) => Negated(target, property, odd: true);
+
+    /// <summary>The path of a binding that negates it twice (<c>{Binding !!Path}</c>, or an even number of <c>!</c>), which Avalonia reads as the value converted by its logical not, followed, or nothing for any other binding.</summary>
+    public string? DoublyNegatedPath(AvaloniaObject target, AvaloniaProperty property) => Negated(target, property, odd: false);
+
+    private string? Negated(AvaloniaObject target, AvaloniaProperty property, bool odd)
     {
-        if (LocalBindings.Of(target, property) is not { } binding || binding is not IDescription { Description: ['!', .. var negated] })
+        if (LocalBindings.Of(target, property) is not { } binding || binding is not IDescription { Description: ['!', ..] description })
+        {
+            return null;
+        }
+
+        var negated = description.TrimStart('!');
+        if ((description.Length - negated.Length) % 2 == 1 != odd)
         {
             return null;
         }

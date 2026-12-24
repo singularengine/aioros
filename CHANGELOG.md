@@ -7,6 +7,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 ### Security
 
 - The repository pins YamlDotNet 18.1.2, which the Showcase sample's Aspire host reaches, past GHSA-r5w3-c3gf-w53h (recursive node hashing could exhaust the stack); 18.1.0 failed the build as a known high severity vulnerability.
+
 ### Fixed
 
 - Differences between the web and the desktop found building a motion-heavy page (Motion Lab):
@@ -16,8 +17,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
   - A `Canvas` without a size drew nothing on the web: it was an `<svg>` with no height, which SVG does not draw. A canvas stretched in a cell now fills it, and one Avalonia gives no size is one pixel taken back by its margin, so its children are drawn where Avalonia draws them, outside it too (MEDIA-25, #255).
   - A shape in a `Canvas` lost the animations and transitions its styles give it, as it carried no class; it is now placed by a group around it and carries its motion, its render transform as CSS about its `RenderTransformOrigin` (MOTION-38, #255).
   - A rounded border or shape stroked with a gradient and without a fill, such as an unsized `Ellipse` ring, was square on the web, since CSS ignores the corner radii of a border image: an ellipse or a rounded rectangle is now its gradient masked to its border band, and a rounded `Border` a ring layer masked the same way, its children unmasked (LAYOUT-52, #255).
-  - A transformed child (a tab pill moved by `RenderTransform`) painted over the siblings after it, as CSS paints a transformed element above later siblings that are not positioned; a child after one a transform may move is now lifted to `z-index:0`, so the browser paints them in their order as Avalonia does (LAYOUT-104).
-  - The looks a button's styles give its content in its states (`Button.link:pointerover TextBlock`, `Button.primary:pressed TextBlock.arrow`) were not written; they are now rules under the button's `:hover` and `:active`, the content's transitions easing them (MOTION-04).
+  - A transformed child (a tab pill moved by `RenderTransform`) painted over the siblings after it, as CSS paints a transformed element above later siblings that are not positioned; a child after one a transform may move is now lifted to `z-index:0`, so the browser paints them in their order as Avalonia does (LAYOUT-104, #255).
+  - The looks a button's styles give its content in its states (`Button.link:pointerover TextBlock`, `Button.primary:pressed TextBlock.arrow`) were not written; they are now rules under the button's `:hover` and `:active`, the content's transitions easing them (MOTION-04, #255).
 
 ### Added
 

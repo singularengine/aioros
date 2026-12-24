@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -31,4 +33,27 @@ internal static class Settled
         TopLevel.GetTopLevel(control)?.UpdateLayout();
         held.ForEach(lease => lease?.Dispose());
     }
+
+    /// <summary>
+    /// Lands the transitions running on the render transforms of a visual and its descendants (a rotation's bound angle
+    /// easing to the model's value): a transform is no visual, so it runs on Avalonia's global clock and starts its
+    /// transitions as soon as its binding first sets a value, the window's clocks never reach it, and the binding stays hidden
+    /// under the transition's value while it runs; holding its transitions and giving them back ends the running ones and
+    /// keeps them for later changes.
+    /// </summary>
+    public static void Transforms(Visual root)
+    {
+        foreach (var transform in root.GetSelfAndVisualDescendants().SelectMany(visual => Parts(visual.RenderTransform)).Where(transform => transform.Transitions is { Count: > 0 }).ToList())
+        {
+            transform.SetValue(Animatable.TransitionsProperty, null, BindingPriority.Animation)?.Dispose();
+        }
+    }
+
+    /// <summary>A transform and, for a group, every transform in it.</summary>
+    public static IEnumerable<Transform> Parts(ITransform? transform) => transform switch
+    {
+        TransformGroup group => group.Children.SelectMany(Parts).Prepend(group),
+        Transform single => [single],
+        _ => [],
+    };
 }

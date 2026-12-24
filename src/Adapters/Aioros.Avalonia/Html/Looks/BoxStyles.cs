@@ -270,6 +270,7 @@ internal static class BoxStyles
             style.Append(CultureInfo.InvariantCulture, $"opacity:{CssValues.Num(opacity)};");
         }
 
+        EffectStyles.Append(style, control, animated);
         var bound = BoundStyles.Transform(control);
         var settled = Entrances.Matrix(control.RenderTransform);
         if ((bound || settled is { IsIdentity: false }) && control.Parent is not LayoutTransformControl)
@@ -293,7 +294,18 @@ internal static class BoxStyles
     /// LAYOUT-105).
     /// </summary>
     private static bool Lifted(Control control) =>
-        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child)));
+        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child) || Layered(child)));
+
+    /// <summary>
+    /// Whether the control's own element paints in the layer of positioned elements, as a transformed one does: a filter or
+    /// a mask (MEDIA-43, MEDIA-44), or the positioned box a transitioning content control plays its page transition in,
+    /// which holds what its template draws (LAYOUT-106). Lifted with its siblings, it is a stacking context of its own, so
+    /// what it holds stays inside it and no lifted element of its content rises above a later sibling.
+    /// </summary>
+    private static bool Layered(Control control) =>
+        EffectStyles.Filter(control.Effect) is not null || control.OpacityMask is not null
+        || (control is TransitioningContentControl turning && Writers.PageWriters.Transition(turning.PageTransition, !turning.IsTransitionReversed) is not null);
+
 
     /// <summary>
     /// Whether the web may paint the control transformed: a render transform that is not the identity, set on it, or set

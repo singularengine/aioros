@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-36 criteria. Each has an identifier and exactly one test.
+47 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -289,3 +289,45 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** unstretched viewboxes whose child shows a bound width of the model: without a length in a stack panel, with a height aligned right and bottom, with a width and a height smaller than some models' child and clipped, and aligned right and top in a grid's star column
 - **When** the page is compiled, and its plan renders models of different lengths, laid out in Chromium without the framework's script
 - **Then** the page is planned, no viewbox carries the fit module's mark, and each model's render matches the desktop render within 1 % of its pixels.
+
+### MEDIA-46: A stretched shape as wide as its slot keeps its height
+
+*Precedent: Avalonia's `Shape.CalculateSizeAndTransform` scales a stretched geometry on each axis by the room it is given: `Fill` stretches each axis on its own, taking the geometry's own height when the height has no bound, and only `Uniform` and `UniformToFill` scale one axis by the other; a geometry with no extent on an axis is scaled to nothing there.*
+
+- **Given** a 223 px wide `StackPanel` holding, between two texts, a `Polyline` with `Height="34"` and `Stretch="Fill"` (Mission Control's sparkline), a flat `Polyline` of the same height whose points all lie at 0, a `Path` with `Height="30"` and `Stretch="Fill"`, the same path with `Stretch="Uniform"`, and a `Line` with `Height="20"` and `Stretch="Fill"`
+- **When** the page is rendered and laid out in Chromium
+- **Then** each shape is as wide as the panel and as tall as its `Height` (`width:100%`, no `height:auto`), the flat polyline draws its line at its top with a view box of one unit high instead of none, the text after them sits where Avalonia lays it out, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-47: An image with a height that fills or covers spans its slot's width
+
+*Precedent: Avalonia's `Image.MeasureOverride` sizes the bitmap by `Stretch.CalculateSize` over the room it is given: `Fill` scales each axis to its room and `UniformToFill` by the larger scale, clipped to the room, so an image with only a height takes its slot's whole width when the slot has one; `Uniform` keeps the bitmap's ratio, and a row gives no width to fill.*
+
+- **Given** a 300×200 panel holding a 40×20 asset's `Image` with `Stretch="Fill"`, `Height="80"` and `VerticalAlignment="Bottom"` (Skies' mountain ridges), one with `Stretch="UniformToFill"` and `Height="60"` at the top, a 300 px column holding one with `Stretch="Fill"`, `Height="30"` and a margin of 10 on each side, and a row holding one with `Stretch="Fill"` and `Height="30"`, over a white page
+- **When** the page is rendered and laid out in Chromium
+- **Then** the images in the panel and the column are as wide as their slot (`width:100%`, `width:calc(100% - 20px)` with the margin), the one in the row keeps the bitmap's ratio (`width:auto`), a `Uniform` image keeps `width:auto`, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+## Effects and masks
+
+### MEDIA-43: Blur and drop shadow effects are CSS filters drawn as Skia draws them
+
+*Precedent: Avalonia's Skia renderer draws a `BlurEffect` as `SKImageFilter.CreateBlur` and a `DropShadowEffect` (and `DropShadowDirectionEffect`, whose direction and depth give its offsets) as `SKImageFilter.CreateDropShadow` with the color's alpha times the effect's opacity, both with a sigma of `0.288675 × radius + 0.5` (`DrawingContextImpl.SkBlurRadiusToSigma`); CSS's `blur()` takes that sigma as its standard deviation and `drop-shadow()` a blur radius of twice it (Filter Effects Level 1).*
+
+- **Given** 60×60 boxes over a white page with a `BlurEffect` of radius 10, a `DropShadowEffect` offset by 6,8 with a blur radius of 10, a black color and an opacity of 0.8, a `DropShadowDirectionEffect` of depth 8 at 315° with a blur radius of 4, and a blur of radius 0
+- **When** the page is rendered and laid out in Chromium
+- **Then** the boxes are written `filter:blur(3.387px)`, `filter:drop-shadow(6px 8px 6.774px rgba(0,0,0,0.8))` and the direction's offsets as `drop-shadow(5.657px -5.657px 3.309px #000000)`, the blur of radius 0 has no filter, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-44: An opacity mask is a CSS mask placed as Avalonia places the brush
+
+*Precedent: Avalonia pushes a visual's `OpacityMask` over its bounds and keeps the alpha of the brush's pixels (`DrawingContext.PushOpacityMask`); CSS's `mask` with an image keeps its alpha (`mask-mode: match-source`), and takes the same layers as `background`, so a gradient is the CSS gradient Avalonia's backgrounds are written with and an image brush its placed image.*
+
+- **Given** 60×60 boxes over a white page masked by a vertical `LinearGradientBrush` from black to transparent, by a horizontal gradient whose stops are half transparent, by a `RadialGradientBrush`, and by an opaque 40×20 asset's `ImageBrush` stretched `Uniform`, which leaves the box's top and bottom quarters out, and a panel masked by a gradient around two children
+- **When** the page is rendered and laid out in Chromium
+- **Then** each box is written with `mask:` and the brush's CSS paint (`mask:linear-gradient(180deg,#000000 0%,rgba(255,255,255,0) 100%)`, Avalonia's `Transparent` being transparent white), the panel's mask holds its children, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+
+### MEDIA-45: A 3D rotation is the projective matrix Avalonia draws
+
+*Precedent: Avalonia's `Rotate3DTransform.Value` composes a translation to its center, the rotations about X, Y and Z, the translation back and a perspective of `-1 / Depth` as a `Matrix4x4`, and keeps its projective 3×3 part (`M11 M12 M14 / M21 M22 M24 / M41 M42 M44`); CSS's `matrix3d()` with that part in its x, y and w rows and columns draws the same projection with its perspective division.*
+
+- **Given** 60×60 boxes over a white page rotated by `Rotate3DTransform` about Y by 50° at a depth of 300, about X by -40° with a center of 30,30,0 at a depth of 200, about all three axes without a depth, in a `TransformGroup` after a `ScaleTransform`, and with a `RenderTransformOrigin` of `0,0`
+- **When** the page is rendered and laid out in Chromium
+- **Then** each box with a depth is written `transform:matrix3d(…)` with the matrix's perspective terms in its fourth column (`matrix3d(0.643,0,0,0.002553,…)` for the first), the rotation without a depth, an affine projection, and a 2D transform stay `matrix(…)`, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.

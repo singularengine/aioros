@@ -35,6 +35,12 @@ internal static class ShapePaint
     /// The attributes for a shape whose rendered geometry has <paramref name="bounds"/>, drawn in a user space that
     /// <paramref name="toUser"/> maps the rendered geometry into.
     /// </summary>
+    /// <summary>A shape's dash offset in pixels of its stroke, none at 0 or while its style animates it (MOTION-43), the animation's value inherited by the drawn path.</summary>
+    private static string DashOffset(Shape shape, double thickness) =>
+        shape.StrokeDashOffset != 0 && !Looks.MotionStyles.Animates(shape, Shape.StrokeDashOffsetProperty)
+            ? string.Create(CultureInfo.InvariantCulture, $" stroke-dashoffset=\"{CssValues.Num(shape.StrokeDashOffset * thickness)}\"")
+            : string.Empty;
+
     public static string Attributes(Shape shape, SvgPaints paints, Rect bounds, Matrix toUser, bool evenOdd, bool nonScaling = false)
     {
         var fill = paints.Paint(shape.Fill, bounds, toUser);
@@ -46,7 +52,7 @@ internal static class ShapePaint
             if (shape.StrokeDashArray is { Count: > 0 } dashes)
             {
                 paint.Append(CultureInfo.InvariantCulture, $" stroke-dasharray=\"{string.Join(' ', dashes.Select(dash => CssValues.Num(dash * thickness)))}\"");
-                paint.Append(shape.StrokeDashOffset != 0 ? string.Create(CultureInfo.InvariantCulture, $" stroke-dashoffset=\"{CssValues.Num(shape.StrokeDashOffset * thickness)}\"") : string.Empty);
+                paint.Append(DashOffset(shape, thickness));
             }
 
             paint.Append(shape.StrokeLineCap switch

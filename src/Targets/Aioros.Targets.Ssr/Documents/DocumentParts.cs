@@ -62,7 +62,7 @@ public sealed class DocumentParts
             ? "<style data-css>\n" + BaseStyles.Css + options.HeadCss + page.Css + "</style>\n"
             : Link(styles.Add(BaseStyles.Css + options.HeadCss)) + Link(styles.Add(page.Css));
         var afterTitle = "</head>\n<body style=\"background:" + page.Background
-            + ";color:" + page.Foreground + "\">\n<form method=\"post\"" + (page.Uploads ? " enctype=\"multipart/form-data\"" : string.Empty) + " novalidate class=\"c\" style=\"min-height:100vh\">";
+            + ";color:" + page.Foreground + "\">\n<form method=\"post\"" + (page.Uploads ? " enctype=\"multipart/form-data\"" : string.Empty) + " novalidate class=\"c\" style=\"height:100vh;height:100dvh\">";
         var tail = "</div></form>\n" + (options.Development ? Scripts.Development : string.Empty) + "</body></html>";
         return new DocumentParts(Encoding.UTF8.GetBytes(head), Encoding.UTF8.GetBytes(css), Encoding.UTF8.GetBytes(afterTitle), Encoding.UTF8.GetBytes(tail), live, plan) { Sources = composed };
     }

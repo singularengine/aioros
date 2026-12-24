@@ -84,6 +84,13 @@ internal static class PanelLayouts
     private const string KeptChildren = ".c.hs>*,.c.hs>:is(.li,[style*=\"display:contents\"])>*,.c.hs>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
 
     /// <summary>
+    /// The rule of a vertical stack (class <c>ks</c>) that keeps its children, and those of its items written
+    /// <c>display:contents</c>, at their height, as Avalonia's <c>StackPanel</c> measures each with an unbounded height, so
+    /// a stack bounded by its slot (a star row, the viewport) lets them overflow instead of shrinking them (LAYOUT-107).
+    /// </summary>
+    private const string KeptRows = ".c.ks>*,.c.ks>:is(.li,[style*=\"display:contents\"])>*,.c.ks>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
+
+    /// <summary>
     /// A horizontal stack's layout with the shared class whose one rule keeps its children at their width, as Avalonia's
     /// <c>StackPanel</c> arranges each at its desired width whatever the room, so no child needs a style, and an element,
     /// of its own for it.
@@ -92,7 +99,8 @@ internal static class PanelLayouts
     {
         if (layout.Kind != ParentKind.Row)
         {
-            return layout;
+            sheet.AddRule("vstack", KeptRows);
+            return (layout.Classes + " ks", layout.Kind);
         }
 
         sheet.AddRule("hstack", KeptChildren);

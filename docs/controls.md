@@ -40,7 +40,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Primitives.ScrollBar` | Ranges | Nothing: the browser draws the scroll bars | done | RANGES-14 |
 | `Avalonia.Controls.Primitives.Thumb` | Ranges | Part of `Slider`: the range input's thumb, styled in CSS | done | RANGES-03, RANGES-16 |
 | `Avalonia.Controls.Primitives.Track` | Ranges | Part of `Slider`: the range input's track and fill, styled in CSS | done | RANGES-03, RANGES-16 |
-| `Avalonia.Controls.ProgressBar` | Ranges | `<progress>`, determinate or indeterminate, with its text | done | RANGES-04, RANGES-05 |
+| `Avalonia.Controls.ProgressBar` | Ranges | `<progress>`, determinate or indeterminate, with its text | done | RANGES-04, RANGES-05, RANGES-40 |
 | `Avalonia.Controls.Slider` | Ranges | `<input type=range>` bound to `Value` on post, as tall as Avalonia lays it out, with its theme's track and thumb | done | RANGES-01, RANGES-02, RANGES-03, RANGES-16 |
 | `Avalonia.Controls.TickBar` | Ranges | Part of `Slider`: ticks drawn as a CSS gradient across the track | done | RANGES-15 |
 | `Avalonia.Controls.TimePicker` | Ranges | `<input type=time>` bound to `SelectedTime` on post | done | RANGES-12, RANGES-13 |
@@ -64,8 +64,8 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.TableViewColumnHeader` | Items | `<th>` holding its header as a cell holds its content (a control, a header template's content, a text), aligned as its content asks in a stretching column | done | ITEMS-09, ITEMS-113 |
 | `Avalonia.Controls.TableViewRow` | Items | `<tr>` with its row look, per item when the look follows a flag the row binds two way | done | ITEMS-09, ITEMS-115 |
 | `Avalonia.Controls.DataGrid` | Items | `<table>` with a `<colgroup>` of the visible columns' widths, a `<thead>` of their headers and a row repeat; all rows realized, not virtualized; a list its control template shows from its control (`{TemplateBinding}`) repeats too; grouped views and row headers are not written (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-92 |
-| `Avalonia.Controls.DataGridRow` | Items | `<tr>` with the row's background, least height and cells' padding (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91 |
-| `Avalonia.Controls.DataGridCell` | Items | `<td>`: a text column's text, a template column's content as its template writes it (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91 |
+| `Avalonia.Controls.DataGridRow` | Items | `<tr>` with the row's background, its cells' laid-out height with the grid line, and each cell's padding and a text column's font (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-149 |
+| `Avalonia.Controls.DataGridCell` | Items | `<td>`: a text column's text, a template column's content as its template writes it in a flex column that aligns it (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-149 |
 | `Avalonia.Controls.DataGridColumnHeader` | Items | `<th>` with the header's look (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91 |
 | `Avalonia.Controls.TreeView` | Items | Nested `<ul>` with `<details>`/`<summary>` | done | ITEMS-07 |
 | `Avalonia.Controls.TreeViewItem` | Items | `<li>`: `<details open>` when expanded, a row for leaves | done | ITEMS-07 |
@@ -92,16 +92,16 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.SplitView` | Navigation | The pane as Avalonia lays it out in each display mode and placement, open or closed, its state bound or not and an overlay pane closed by a click outside it or by Escape; a popover drawer below a breakpoint | done | NAVIGATION-01, NAVIGATION-111, NAVIGATION-112, NAVIGATION-113, NAVIGATION-116, NAVIGATION-117 |
 | `Avalonia.Controls.TabbedPage` | Navigation | CSS-only tabs: radio buttons of one field, the checked one shows its page | done | NAVIGATION-17 |
 | `Avalonia.Controls.ToolTip` | Navigation | `role="tooltip"` the control is `aria-describedby`, placed by `ToolTip.Placement`, with its theme's bubble and arrow, shown by CSS on hover and `:focus-visible`; Escape and the skip delay in the overlay module | done | NAVIGATION-08, NAVIGATION-85, OVERLAY-08 |
-| `Avalonia.Controls.TransitioningContentControl` | Navigation | Content in an element naming its `PageTransition`, cross-faded or slid by the browser when an answer changes it, bound content planned | done | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115 |
+| `Avalonia.Controls.TransitioningContentControl` | Navigation | Content in an element naming its `PageTransition`, cross-faded or slid by the browser when an answer changes it, bound content planned | done | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115, NAVIGATION-118, LAYOUT-106 |
 | `Avalonia.Controls.Canvas` | Media | A box at its size holding one `<svg>` over what it and its children draw (filling its cell without a size, no size where Avalonia gives none): each shape where the canvas arranges it, as its rendered geometry with the motion its styles give it; a canvas of controls, of shapes placed by bindings, or an `ItemsPanel`, a positioned box whose children are absolutely positioned at `Canvas.Left`/`Top`, bound places followed and eased by their transitions | done | MEDIA-01, MEDIA-11, MEDIA-16, MEDIA-19, MEDIA-25, MEDIA-26, MEDIA-27, MEDIA-28, MEDIA-29, MOTION-39 |
-| `Avalonia.Controls.Image` | Media | `<img>` from the address the app serves its file at (a PNG data URI for a bitmap no file decodes to), or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`, filling its box when stretched over it; a bound `Source` planned | done | MEDIA-06, MEDIA-09, MEDIA-23, MEDIA-30, MEDIA-36 |
+| `Avalonia.Controls.Image` | Media | `<img>` from the address the app serves its file at (a PNG data URI for a bitmap no file decodes to), or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`, filling its box when stretched over it; a bound `Source` planned | done | MEDIA-06, MEDIA-09, MEDIA-23, MEDIA-30, MEDIA-36, MEDIA-47 |
 | `Avalonia.Controls.PathIcon` | Media | Inline `<svg>` filled with `currentColor` | done | MEDIA-03 |
 | `Avalonia.Controls.Shapes.Arc` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Shapes.Ellipse` | Media | A CSS box with `border-radius:50%`, a bound fill its inline background, a gradient stroke without a fill masked to its border band; an SVG `<ellipse>` inside a `Canvas` or with a size and a gradient | done | MEDIA-04, MEDIA-12, MEDIA-17, MEDIA-20, ENGINE-509, LAYOUT-52 |
-| `Avalonia.Controls.Shapes.Line` | Media | Inline `<svg>` path of its geometry with Avalonia's pen; SVG inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-13 |
-| `Avalonia.Controls.Shapes.Path` | Media | Inline `<svg>` path from the Skia geometry, view box from `Stretch`, gradient paints; its rendered geometry inside a `Canvas` | done | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18 |
+| `Avalonia.Controls.Shapes.Line` | Media | Inline `<svg>` path of its geometry with Avalonia's pen; SVG inside a `Canvas` | done | MEDIA-05, MEDIA-12, MEDIA-13, MEDIA-46 |
+| `Avalonia.Controls.Shapes.Path` | Media | Inline `<svg>` path from the Skia geometry, view box from `Stretch`, gradient paints; its rendered geometry inside a `Canvas` | done | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, MEDIA-46 |
 | `Avalonia.Controls.Shapes.Polygon` | Media | Inline `<svg>` path of its geometry; a `<polygon>` inside a `Canvas` | done | MEDIA-05, MEDIA-12 |
-| `Avalonia.Controls.Shapes.Polyline` | Media | Inline `<svg>` path of its geometry; a `<polyline>` inside a `Canvas`, bound points followed | done | MEDIA-05, MEDIA-13, MEDIA-19 |
+| `Avalonia.Controls.Shapes.Polyline` | Media | Inline `<svg>` path of its geometry; a `<polyline>` inside a `Canvas`, bound points followed | done | MEDIA-05, MEDIA-13, MEDIA-19, MEDIA-46 |
 | `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52, ENGINE-509 |
 | `Avalonia.Controls.Shapes.Sector` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Viewbox` | Media | `<svg>` view box scaling its child in a `<foreignObject>`; a child showing the model's values scaled in the browser by the fit module | done | MEDIA-07, MEDIA-18, MEDIA-37, MEDIA-40, MEDIA-42 |
@@ -123,7 +123,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.ReversibleStackPanel` | Layout | Flex with a reversed direction | done | LAYOUT-10 |
 | `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60 |
 | `Avalonia.Controls.Separator` | Layout | `<hr>` with the theme stroke | done | LAYOUT-14 |
-| `Avalonia.Controls.StackPanel` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-01, LAYOUT-24 |
+| `Avalonia.Controls.StackPanel` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-01, LAYOUT-24, LAYOUT-107 |
 | `Avalonia.Controls.ThemeVariantScope` | Layout | Its subtree resolved in its variant, with `color-scheme` | done | LAYOUT-17 |
 | `Avalonia.Controls.UserControl` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06 |
 | `Avalonia.Controls.VirtualizingCarouselPanel` | Layout | Written by its `Carousel` as scroll-snap slides | done | ITEMS-08 |

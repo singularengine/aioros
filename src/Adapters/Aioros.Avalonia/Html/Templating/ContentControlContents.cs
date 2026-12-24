@@ -18,7 +18,7 @@ internal static class ContentControlContents
     public static void Write(HtmlContext context, ContentControl owner, string shown, ParentKind parent)
     {
         var plan = context.Plan;
-        var built = owner.Content is not (null or string or Control) ? Templated(owner, shown) : null;
+        var built = Builds(owner) ? Templated(owner, shown) : null;
         if (owner.Content is not Control && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
         {
             if (built is not null && ItemParts.Presenter(owner, shown) is { } presenter && plan.BoundPath(owner, ContentControl.ContentProperty) is { } path)
@@ -50,12 +50,19 @@ internal static class ContentControlContents
         context.Content(owner.Content);
     }
 
-    /// <summary>What the owner's presenter built from its content with a data template, when it is more than the content's text.</summary>
+    /// <summary>Whether a data template may build the content: a value that is not a control, other than text unless the owner's own template shows it.</summary>
+    private static bool Builds(ContentControl owner) => owner.Content is not (null or Control) && (owner.Content is not string || owner.ContentTemplate is not null);
+
+    /// <summary>
+    /// What the owner's presenter built from its content with a data template, when it is more than the content's text: a
+    /// text its own <c>ContentTemplate</c> builds is the template's, styled as it styles it, even for a string content
+    /// (Neon's price in a <c>DataTemplate x:DataType="x:String"</c>), where Avalonia's default template only shows the text.
+    /// </summary>
     private static Control? Templated(ContentControl owner, string shown)
     {
         ThemeLooks.ExpandTemplates(owner);
         return ItemParts.Presenter(owner, shown) is { Child: { } child } presenter
-            && !(child is TextBlock text && string.Equals(text.Text, PlanValues.Format(presenter.Content), StringComparison.Ordinal))
+            && (owner.ContentTemplate is not null || !(child is TextBlock text && string.Equals(text.Text, PlanValues.Format(presenter.Content), StringComparison.Ordinal)))
                 ? child
                 : null;
     }

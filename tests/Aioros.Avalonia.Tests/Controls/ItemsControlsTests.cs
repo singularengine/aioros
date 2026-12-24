@@ -405,9 +405,44 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             "<thead><tr><th>Name</th><th>Stock</th></tr></thead><tbody>",
             html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<tr class="));
-        Assert.Matches("<tr class=\"[^\"]*\"><td>Paper</td><td><div[^>]*>500</div></td></tr></tbody></table>", html);
+        Assert.Matches("<tr class=\"[^\"]*\"><td>Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
         Assert.False(empty.Reusable);
         Assert.Contains("DataGrid", empty.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-149")]
+    public async Task DataGridCellsKeepTheirStyleHeightPaddingAndAlignmentAsync()
+    {
+        const string Body = """
+            <Border Width="360" Height="180" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Border.Styles>
+                <Style Selector="DataGridCell"><Setter Property="FontSize" Value="13" /></Style>
+                <Style Selector="Border.chip"><Setter Property="CornerRadius" Value="4" /><Setter Property="Padding" Value="6,1" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Background" Value="#DDDDDD" /></Style>
+                <Style Selector="Border.chip TextBlock"><Setter Property="FontSize" Value="10" /><Setter Property="FontWeight" Value="Bold" /></Style>
+              </Border.Styles>
+              <DataGrid ItemsSource="{Binding Products}" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" AutoGenerateColumns="False">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="120" x:DataType="m:Product" />
+                  <DataGridTemplateColumn Header="Stock" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="m:Product"><Border Classes="chip"><TextBlock Text="{Binding Stock}" /></Border></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+            </Border>
+            """;
+        var model = new Inventory(new Product("Pens", 12), new Product("Ink", 3), new Product("Paper", 500));
+        var page = await fixture.CompileAsync(Body, model);
+        var html = EngineFixture.Body(page, model);
+        var web = await BrowserLayout.ScreenshotAsync(page, html, 400, 220);
+        var desktop = await fixture.CaptureAsync(Body, model, 400, 220);
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Matches(@">td\{height:33px;padding:0\}[^\n]*>td:nth-child\(1\)\{padding:0px 12px 0px 12px;font-size:13px;", page.Css);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<td><div class=\"c\"><div class=\"c k[0-9a-f]+\"><div"));
+        Assert.InRange(Pixels.Differing(desktop, web, 400, 220), 0, 0.03);
     }
 
     [Fact]
@@ -462,7 +497,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("^<div class=\"c k[0-9a-f]+\"><div class=\"c\"></div><div class=\"c\"></div><div class=\"c\"></div></div>$", html);
+        Assert.Matches("^<div class=\"c ks k[0-9a-f]+\"><div class=\"c\"></div><div class=\"c\"></div><div class=\"c\"></div></div>$", html);
     }
 
     [Fact]

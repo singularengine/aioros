@@ -30,7 +30,7 @@ public sealed class PageHandlerTests
         Assert.Contains("<title>Inbox &amp; co</title>", html, StringComparison.Ordinal);
         Assert.Contains(".page{}", html, StringComparison.Ordinal);
         Assert.Contains("<body style=\"background:#fafafa;color:#111\">", html, StringComparison.Ordinal);
-        Assert.Contains("<form method=\"post\" novalidate class=\"c\" style=\"min-height:100vh\"><div class=\"aioros-body\" style=\"display:contents\"><p>Inbox &amp; co</p></div></form>", html, StringComparison.Ordinal);
+        Assert.Contains("<form method=\"post\" novalidate class=\"c\" style=\"height:100vh;height:100dvh\"><div class=\"aioros-body\" style=\"display:contents\"><p>Inbox &amp; co</p></div></form>", html, StringComparison.Ordinal);
         Assert.Contains("<script src=\"/_aioros/app/", html, StringComparison.Ordinal);
     }
 

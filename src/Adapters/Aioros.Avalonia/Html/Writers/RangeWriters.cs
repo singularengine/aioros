@@ -104,6 +104,9 @@ internal static class RangeWriters
     {
         var vertical = bar.Orientation == Orientation.Vertical;
         var (track, value) = (RangeParts.Color(bar.Background), RangeParts.Color(bar.Foreground));
+        var gradient = CssGradients.Of(bar.Foreground);
+        value = CssGradients.Parts(bar.Foreground) is { Stops: [var first, ..] } ? CssValues.Color(first.Color) : value;
+        var fill = gradient ?? value;
         var radius = CssValues.Px(bar.CornerRadius.TopLeft);
         sheet.AddRule("pbi", Indeterminate);
         var css = new StringBuilder("{appearance:none;-webkit-appearance:none;display:block;border:0;overflow:hidden;");
@@ -111,9 +114,9 @@ internal static class RangeWriters
             ? $"writing-mode:vertical-lr;direction:rtl;width:{CssValues.Px(bar.MinWidth)};height:100%;min-height:{CssValues.Px(bar.MinHeight)};"
             : $"width:100%;height:{CssValues.Px(bar.MinHeight)};");
         css.Append(CultureInfo.InvariantCulture, $"border-radius:{radius};background:{track};color:{value}}}");
-        css.Append(CultureInfo.InvariantCulture, $"$::-webkit-progress-bar{{background:transparent}}$::-webkit-progress-value{{background:{value};border-radius:{radius}}}");
-        css.Append(CultureInfo.InvariantCulture, $"$::-moz-progress-bar{{background:{value};border-radius:{radius}}}");
-        css.Append(CultureInfo.InvariantCulture, $"$:indeterminate{{background:linear-gradient({value},{value}) 0 0/{(vertical ? "100% 40%" : "40% 100%")} no-repeat,{track};");
+        css.Append(CultureInfo.InvariantCulture, $"$::-webkit-progress-bar{{background:transparent}}$::-webkit-progress-value{{background:{fill};border-radius:{radius}}}");
+        css.Append(CultureInfo.InvariantCulture, $"$::-moz-progress-bar{{background:{fill};border-radius:{radius}}}");
+        css.Append(CultureInfo.InvariantCulture, $"$:indeterminate{{background:{gradient ?? $"linear-gradient({value},{value})"} 0 0/{(vertical ? "100% 40%" : "40% 100%")} no-repeat,{track};");
         css.Append(CultureInfo.InvariantCulture, $"animation:{(vertical ? "pbv" : "pbi")} 2s cubic-bezier(.4,0,.6,1) infinite}}$:indeterminate::-moz-progress-bar{{background:transparent}}");
         return Rule(sheet, "pb", css.ToString());
     }

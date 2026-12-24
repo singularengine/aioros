@@ -2,7 +2,7 @@
 
 Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/Adapters/Aioros.Avalonia/Html/Families/RangesFamily.cs`). Each control is the native element the web has for it (`<input type="range">`, `<progress>`, `<input type="date">`, `<input type="time">`) with the Fluent look read from the realized template. Fluent's calendar is a static table of the month Avalonia computed; a calendar of another theme is written through its template, its navigation, caption and days posting their clicks and its arrows moving the focus in the keyboard module.
 
-39 criteria. Each has an identifier and exactly one test.
+40 criteria. Each has an identifier and exactly one test.
 
 ## Range controls
 
@@ -131,6 +131,14 @@ Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/A
 - **Given** a `Slider` whose theme draws the band of its increase part inset from the track's end (a margin on the band, as Aioros.Cosmo's range draws its lower slider's band short of the end its upper slider's band covers)
 - **When** it is rendered
 - **Then** the track's fill leaves that end clear by the inset, so in Chromium, as on the desktop, a band drawn over it shows its own color alone at that end, with no antialiased edge of the band below; a band that reaches the end is written as before.
+
+### RANGES-40: A progress bar's gradient foreground fills its value
+
+*Precedent: Fluent's `ProgressBar` template draws its value as the indicator `Border` whose `Background` is the bar's `Foreground`, as wide as the value's share of the track, so a gradient spans the indicator, not the track; the `<progress>` element's value part (`::-webkit-progress-value`, `::-moz-progress-bar`) is that box.*
+
+- **Given** a horizontal `ProgressBar` at 60% whose `Foreground` is a `LinearGradientBrush` from red to blue (Aurora's playback bar), and an indeterminate one with the same foreground, over a white page
+- **When** the page is rendered and laid out in Chromium
+- **Then** the bar's value part is painted with the gradient (`::-webkit-progress-value{background:linear-gradient(90deg,#ff0000 0%,#0000ff 100%)…}`), the indeterminate bar's moving part is the gradient, its text color the gradient's first stop, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
 
 ## Calendar theme
 

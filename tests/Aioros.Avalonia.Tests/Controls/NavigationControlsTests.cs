@@ -415,6 +415,32 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-118")]
+    public async Task ATransitioningControlsOwnTemplateShowsItsTextContentAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync("""
+            <StackPanel Orientation="Horizontal">
+              <StackPanel.Styles><Style Selector="TextBlock.price"><Setter Property="FontSize" Value="52" /></Style></StackPanel.Styles>
+              <TransitioningContentControl Content="{Binding Price}">
+                <TransitioningContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="x:String"><TextBlock Classes="price" Text="{Binding}" /></DataTemplate>
+                </TransitioningContentControl.ContentTemplate>
+              </TransitioningContentControl>
+              <TextBlock Text="/month" VerticalAlignment="Bottom" />
+              <ContentControl Content="Static">
+                <ContentControl.ContentTemplate><DataTemplate x:DataType="x:String"><TextBlock Classes="price" Text="{Binding}" /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+            """, new PriceModel(), new PriceModel { Price = "$19" });
+        var html = EngineFixture.Body(page, new PriceModel { Price = "$19" });
+        var price = System.Text.RegularExpressions.Regex.Match(html, "data-aioros-transition=\"[^\"]+\"><div class=\"(k[0-9a-f]+)\">\\$19</div></div>");
+
+        Assert.True(price.Success, html);
+        Assert.Contains($"<div class=\"{price.Groups[1].Value}\">Static</div>", html, StringComparison.Ordinal);
+        Assert.Matches($$"""\.{{price.Groups[1].Value}}\{[^}]*font-size:52px;""", page.Css);
+    }
+
+    [Fact]
     [Trait("AC", "NAVIGATION-12")]
     public async Task TransitioningContentNamesItsTransitionAndEntersWithoutItAsync()
     {
@@ -448,7 +474,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.All(marked.Values, value => Assert.Matches($$"""\.{{value.Class}}\{[^}]*position:relative;overflow:hidden;[^}]*\}""", page.Css));
         Assert.DoesNotContain("animation", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("@keyframes", page.Css, StringComparison.Ordinal);
-        Assert.Matches("<div class=\"c\"><div[^>]*>Still</div></div>", html);
+        Assert.Matches("<div class=\"c( k[0-9a-f]+)?\"><div[^>]*>Still</div></div>", html);
     }
 
     [Fact]

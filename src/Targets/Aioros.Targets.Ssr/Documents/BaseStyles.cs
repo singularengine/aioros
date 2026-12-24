@@ -11,6 +11,7 @@ internal static class BaseStyles
         input,textarea{width:100%;min-width:0;outline:none}
         a{text-decoration:none;cursor:pointer;color:inherit}
         .c{display:flex;flex-direction:column;min-width:0}
+        :where(.aioros-body>*){flex-shrink:0}
         :root{interpolate-size:allow-keywords}
         details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}
         details>summary::-webkit-details-marker{display:none}

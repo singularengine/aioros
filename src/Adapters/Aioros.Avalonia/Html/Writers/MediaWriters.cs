@@ -41,6 +41,7 @@ internal static class MediaWriters
         style.Append((double.IsNaN(image.Width), double.IsNaN(image.Height)) switch
         {
             (false, true) => "height:auto;",
+            (true, false) when Spans(image, parent) => image.Margin.Left + image.Margin.Right > 0 ? $"width:calc(100% - {CssValues.Px(image.Margin.Left + image.Margin.Right)});" : "width:100%;",
             (true, false) => "width:auto;",
             (true, true) when Covers(image, parent) => "width:100%;height:100%;",
             (true, true) => "max-width:100%;height:auto;",
@@ -94,6 +95,15 @@ internal static class MediaWriters
     /// Whether Avalonia arranges the image over its whole box: stretched both ways to fill it (<c>Fill</c> or
     /// <c>UniformToFill</c>) outside a stack, which would measure it with no room along its direction.
     /// </summary>
+    /// <summary>
+    /// Whether an image with a height and no width is as wide as its slot, as Avalonia's <c>Stretch.CalculateSize</c>
+    /// sizes it from the room it is given: <c>Fill</c> scales each axis to its room and <c>UniformToFill</c> by the larger
+    /// scale, clipped to the room, so both take the slot's whole width when it has one (not in a row, a wrap or a canvas,
+    /// which give no width), whatever their alignment (MEDIA-47); <c>Uniform</c> keeps the bitmap's ratio.
+    /// </summary>
+    private static bool Spans(Image image, ParentKind parent) =>
+        image.Stretch is Stretch.Fill or Stretch.UniformToFill && parent is not (ParentKind.Row or ParentKind.Wrap or ParentKind.Canvas);
+
     private static bool Covers(Image image, ParentKind parent) =>
         image.Stretch is Stretch.Fill or Stretch.UniformToFill
         && parent is not (ParentKind.Column or ParentKind.Row or ParentKind.Wrap)

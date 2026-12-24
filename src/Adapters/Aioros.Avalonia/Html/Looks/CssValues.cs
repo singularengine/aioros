@@ -13,8 +13,16 @@ internal static class CssValues
 
     public static string? Paint(IBrush? brush, global::Avalonia.Size size = default) => Brush(brush) ?? CssGradients.Of(brush, size) ?? ImageFills.Of(brush, size);
 
-    public static string Matrix(global::Avalonia.Matrix matrix) =>
-        $"matrix({Num(matrix.M11)},{Num(matrix.M12)},{Num(matrix.M21)},{Num(matrix.M22)},{Num(matrix.M31)},{Num(matrix.M32)})";
+    /// <summary>
+    /// A matrix as CSS: <c>matrix()</c> for an affine one, and <c>matrix3d()</c> for a projective one (a 3D rotation's,
+    /// MEDIA-45), its perspective terms in the fourth column, where the browser divides by them as Skia does; those terms
+    /// are a few thousandths, so they keep six decimals.
+    /// </summary>
+    public static string Matrix(global::Avalonia.Matrix matrix) => !matrix.ContainsPerspective()
+        ? $"matrix({Num(matrix.M11)},{Num(matrix.M12)},{Num(matrix.M21)},{Num(matrix.M22)},{Num(matrix.M31)},{Num(matrix.M32)})"
+        : $"matrix3d({Num(matrix.M11)},{Num(matrix.M12)},0,{Fine(matrix.M13)},{Num(matrix.M21)},{Num(matrix.M22)},0,{Fine(matrix.M23)},0,0,1,0,{Num(matrix.M31)},{Num(matrix.M32)},0,{Fine(matrix.M33)})";
+
+    private static string Fine(double value) => (Math.Round(value, 6) + 0.0).ToString(CultureInfo.InvariantCulture);
 
     public static string Color(Color color) => color.A == 255
         ? string.Create(7, color.ToUInt32() & 0xFFFFFF, static (text, rgb) =>

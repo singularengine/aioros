@@ -232,6 +232,7 @@ internal static class StateStyles
         {
             ["opacity"] = CssValues.Num(Base(control, Visual.OpacityProperty)),
             ["transform"] = transform is null ? "none" : CssValues.Transform(transform),
+            ["filter"] = EffectStyles.Filter(Base(control, Visual.EffectProperty)) ?? "none",
         };
         var background = control switch
         {
@@ -268,7 +269,7 @@ internal static class StateStyles
     private static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
     {
         var css = new StringBuilder();
-        foreach (var property in (string[])["background", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow"])
+        foreach (var property in (string[])["background", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
         {
             if (changed.TryGetValue(property, out var value) && normal.GetValueOrDefault(property) != value)
             {

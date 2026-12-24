@@ -4,8 +4,10 @@ using Aioros.Runtime.Pages;
 using Aioros.Runtime.SignIn;
 using Aioros.Targets.Desktop.Hosting;
 using Aioros.Targets.Desktop.Tests.Navigation;
+using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
+using Avalonia.Media.Transformation;
 using Avalonia.Styling;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -48,13 +50,17 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         var (failed, opened) = await fixture.OnUiAsync(async () =>
         {
             var broken = new Window { Content = new Border { Classes = { "spin" } } };
-            broken.Styles.Add((IStyle)AvaloniaRuntimeXamlLoader.Load("""
-                <Style xmlns="https://github.com/avaloniaui" Selector="Border.spin">
-                  <Style.Animations>
-                    <Animation Duration="0:0:1"><KeyFrame Cue="100%"><Setter Property="RenderTransform" Value="rotate(360deg)" /></KeyFrame></Animation>
-                  </Style.Animations>
-                </Style>
-                """));
+            broken.Styles.Add(new Style(selector => selector.OfType<Border>().Class("spin"))
+            {
+                Animations =
+                {
+                    new Animation
+                    {
+                        Duration = TimeSpan.FromSeconds(1),
+                        Children = { new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.RenderTransformProperty, TransformOperations.Parse("rotate(360deg)")) } } },
+                    },
+                },
+            });
             await DesktopOpening.OrExitAsync(() => { broken.Show(); return Task.CompletedTask; }, logs, exits.Add);
             broken.Close();
             var failed = (exits.ToArray(), logs.Entries);

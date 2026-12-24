@@ -19,6 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Aioros.Targets.Ssr.Tests\Pages\RecordedLogs.cs" Link="Hosting\RecordedLogs.cs" />
+    <Compile Include="..\..\src\Aioros.Generators\Pages\AvaloniaAnimators.cs" Link="Motion\AvaloniaAnimators.cs" />
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <PageSource Include="Pages/**/*.axaml" />
     <AvaloniaResource Include="Assets/**" />

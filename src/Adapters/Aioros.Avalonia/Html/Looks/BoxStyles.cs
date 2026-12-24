@@ -286,12 +286,14 @@ internal static class BoxStyles
     /// The z-index of a panel's children when one of them has a render transform (one not the identity, set on it, or
     /// one the app's styles set or animate): CSS paints a transformed element over the siblings after it that are not positioned, where Avalonia paints
     /// children in their order, so each child is lifted to the transformed one's layer (0, which a grid's or a flex box's
-    /// item takes without <c>position</c>), where the browser paints them in their order too (LAYOUT-104); the child that is
+    /// item takes without <c>position</c>), where the browser paints them in their order too (LAYOUT-104), as it does for an
+    /// a canvas that places boxes or an items control whose items one places, whose positioned boxes CSS paints over later
+    /// siblings too (MEDIA-27, MEDIA-28); the child that is
     /// or holds the focused element takes 1 there, so no later sibling covers its focus ring (<see cref="FocusLayer"/>,
     /// LAYOUT-105).
     /// </summary>
     private static bool Lifted(Control control) =>
-        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && Moves(child));
+        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child)));
 
     /// <summary>
     /// Whether the web may paint the control transformed: a render transform that is not the identity, set on it, or set
@@ -350,6 +352,9 @@ internal static class BoxStyles
                 break;
             case ParentKind.Uniform:
                 InCell(style, control);
+                break;
+            case ParentKind.Canvas:
+                style.Append(Panels.CanvasPlacement.Of(control));
                 break;
             case ParentKind.Grid:
                 var columns = Math.Max(1, GridOf(control)?.ColumnDefinitions.Count ?? 1);

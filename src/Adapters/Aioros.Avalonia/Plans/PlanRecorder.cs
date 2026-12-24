@@ -130,6 +130,23 @@ internal sealed class PlanRecorder
         }
     }
 
+    /// <summary>
+    /// A value a style's setter binds to the target's data context, as the slot of its path from the current scope; the
+    /// plan fails for a binding it cannot read that way (a converter, a path that is not a member path, another scope).
+    /// </summary>
+    public void StyledValue(AvaloniaObject target, AvaloniaProperty property, ValueFormat format)
+    {
+        if (Planning && _paths.StyledPath(target, property) is { } path)
+        {
+            var slot = Slots.Path(path);
+            var formatted = ValueFormats.Of(format);
+            Add(new ValueNode(slot.Getter, formatted.Formatter) { Source = slot.Spec, FormatSpec = formatted.Spec });
+            return;
+        }
+
+        Text(ValueFormats.Apply(format, target.GetValue(property)));
+    }
+
     public Slot? BoundFlag(AvaloniaObject target, AvaloniaProperty property) => ValueSlots.Flag(this, target, property);
 
     /// <summary>

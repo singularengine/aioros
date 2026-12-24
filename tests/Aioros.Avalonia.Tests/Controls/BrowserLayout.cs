@@ -62,12 +62,15 @@ internal static class BrowserLayout
     }
 
     /// <summary>What a script returns about the page laid out in Chromium at a viewport size.</summary>
-    public static async Task<string> EvaluateAsync(CompiledPage page, int width, int height, string script)
+    public static Task<string> EvaluateAsync(CompiledPage page, int width, int height, string script) => EvaluateAsync(page, EngineFixture.Body(page), width, height, script);
+
+    /// <summary>What a script returns about a body of the page, written for its models, laid out in Chromium at a viewport size.</summary>
+    public static async Task<string> EvaluateAsync(CompiledPage page, string body, int width, int height, string script)
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
-        await ShowAsync(tab, Document(page));
+        await ShowAsync(tab, Document(page, body));
         return await tab.EvaluateAsync<string>(script);
     }
 
@@ -104,12 +107,15 @@ internal static class BrowserLayout
     }
 
     /// <summary>The page laid out in Chromium at a viewport size, as a PNG.</summary>
-    public static async Task<byte[]> ScreenshotAsync(CompiledPage page, int width, int height)
+    public static Task<byte[]> ScreenshotAsync(CompiledPage page, int width, int height) => ScreenshotAsync(page, EngineFixture.Body(page), width, height);
+
+    /// <summary>A body of the page, written for its models, laid out in Chromium at a viewport size, as a PNG.</summary>
+    public static async Task<byte[]> ScreenshotAsync(CompiledPage page, string body, int width, int height)
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
         var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
-        await ShowAsync(tab, Document(page));
+        await ShowAsync(tab, Document(page, body));
         return await tab.ScreenshotAsync();
     }
 

@@ -8,7 +8,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Canvas` of shapes
 - **When** it is rendered
-- **Then** it is an `<svg>` with the canvas size as `width` and `height` and no view box, so its user units are CSS pixels as in Avalonia (a canvas never scales its children), with an element per visible shape, with its fill and stroke; a canvas without a background lets the pointer through (`pointer-events:none`), as Avalonia hit-tests no panel without one (an empty overlay dialog host over a page), while one with a background keeps it.
+- **Then** it is a `div` box at the canvas size whose size its drawing never changes (`contain:size`), holding one `<svg>` in its flow over the canvas's area and what its children draw (here the canvas's area), with the canvas size as `width` and `height`, no margin and no view box, so its user units are CSS pixels as in Avalonia (a canvas never scales its children), with an element per visible shape, with its fill and stroke; a canvas with no visible child holds no `<svg>`; a canvas without a background lets the pointer through (`pointer-events:none`), as Avalonia hit-tests no panel without one (an empty overlay dialog host over a page), while one with a background keeps it.
 
 ### MEDIA-02: Paths are SVG paths
 
@@ -78,7 +78,37 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Canvas` with no size stretched in a `Grid` cell before a text, holding a red `Ellipse` placed partly outside it (`Canvas.Left="-20"`, Motion Lab's background), and a `Canvas` with no size in a `StackPanel`, holding a blue one
 - **When** Chromium paints the page
-- **Then** the first canvas fills its cell (`width:100%;height:100%`), as Avalonia arranges it at the cell's size, and the second, which Avalonia gives no height, is one pixel tall with that pixel taken back by its bottom margin (`height:1px;margin-bottom:-1px`), since SVG draws nothing of an `<svg>` with no width or no height; each ellipse is painted where Avalonia draws it, the part outside the canvas too, and the text after the first canvas stays on top.
+- **Then** the first canvas fills its cell (`width:100%;height:100%`), as Avalonia arranges it at the cell's size, and the second, which Avalonia gives no height, is a box with no height (`height:0`), so the layout around it is Avalonia's; each canvas's `<svg>` covers what its children draw (the page's layout sizes the first, so its area is its ellipse's), placed by its margins where that area starts, with a view box from there (the first `margin:10px 0 0 -20px`, view box `-20 10 100 100`, the second `margin:-100px 0 0 200px`, view box `200 -100 40 40`), since SVG draws nothing of an `<svg>` with no width or no height, and in the canvas's flow, so the page paints it in its order; each ellipse is painted where Avalonia draws it, the part outside the canvas too, and the text after the first canvas stays on top.
+
+### MEDIA-26: A canvas with a background is hit on its box and its children only
+
+- **Given** a `Canvas` 100 by 50 with a background, holding a `Rectangle` placed partly outside it (`Canvas.Left="80"`, 40 wide), beside a `Canvas` of the same size and child with no background
+- **When** Chromium hit-tests the page at a point of the first canvas the rectangle does not cover, at a point of the rectangle outside the canvas, and at a point outside both inside the area its `<svg>` covers
+- **Then** the first point hits the canvas's box, the second the rectangle and the third neither (the page behind it), as Avalonia hit-tests a canvas on its bounds and each child on its own; the `<svg>` of the first canvas lets the pointer through and its children take it back, and the canvas without a background lets the pointer through everywhere (MEDIA-01).
+
+*Precedent: Avalonia's `Panel` is hit-tested on its bounds only with a background, and a child outside its parent's bounds keeps its own hit-testing unless the parent clips (`Visual.ClipToBounds`); an outer `<svg>` in HTML is hit on its whole box (Blink's `LayoutSVGRoot::NodeAtPoint`).*
+
+### MEDIA-27: A canvas as an items panel places its items
+
+- **Given** an `ItemsControl` bound to a board's pieces, with a `Canvas` as its `ItemsPanel`, a `ContentPresenter` style binding `Canvas.Left` and `Canvas.Top` to each piece's `X` and `Y` and easing both with a `DoubleTransition`, an item template of a red 40-pixel `Border`, and a lime `Border` after the items control, over one piece (a chess board's pieces)
+- **When** the page is planned for one board, rendered for another, and Chromium paints it and moves a piece
+- **Then** the canvas is a positioned box (`position:relative`) and each item a box placed in it (`position:absolute`, MEDIA-28) at its piece's `X` and `Y`, written in its inline style (`left:120px;top:60px`) from the piece the plan reads, so the plan is reusable and writes each board's positions as Avalonia renders them, each item keyed by its piece's `Id`; the items' class eases `left` and `top` as the transitions do (`transition:left 260ms …,top 260ms …`), so a piece whose position changes glides there; Chromium paints each piece where Avalonia draws it and the lime border over the piece it covers, as Avalonia paints the panel's children in their order.
+
+*Precedent: Avalonia's `Canvas.ArrangeChild` places each child at `Canvas.Left` (else `Right`) and `Canvas.Top` (else `Bottom`), which CSS writes as an absolutely positioned box in a positioned container; Avalonia's `ItemsControl` gives each item's container the item as its data context, which a container style's bindings read.*
+
+### MEDIA-28: A canvas of controls places each child in a box
+
+- **Given** a `Canvas` 300 by 200 with a white background holding a red `Rectangle` at `Canvas.Left`/`Top`, a blue `Border` placed by `Canvas.Right` and `Canvas.Bottom`, an unsized `Canvas` at `Canvas.Left="100"` and `Canvas.Top="60"` holding a lime `Path`, a `TextBlock`, and a black `Border` with `ZIndex="-1"`
+- **When** it is rendered and Chromium paints it
+- **Then** the canvas, which holds controls, is a positioned box of its own layer (`position:relative;isolation:isolate`) and each child is written by its own writer, its box placed where the canvas arranges it (`position:absolute` with `left` and `top`, or `right:20px;bottom:20px`, and its `z-index`), with no `<foreignObject>`; the inner canvas, of shapes alone, is a drawing (MEDIA-01); Chromium paints each child where Avalonia draws it, the one with a negative `ZIndex` above the canvas's background as Avalonia draws it.
+
+*Precedent: Avalonia's `Canvas.ArrangeChild`, and `Panel`'s rendering of its children in `ZIndex` order above its background; CSS places a child of a positioned box with `left`/`top` or `right`/`bottom`, and `isolation:isolate` keeps negative `z-index` children above the box's background.*
+
+### MEDIA-29: Bound canvas places follow the model
+
+- **Given** a `Canvas` holding a `Canvas` of a lime `Path` whose `Canvas.Left` is bound to the model (a far layer moving with a camera) and a red `Border` whose `Canvas.Left` and `Canvas.Top` are bound to the model, eased by a `DoubleTransition` on `Canvas.Left` (a player)
+- **When** the page is planned for one model and rendered for another, and Chromium moves the border
+- **Then** the plan is reusable and writes each model's places as Avalonia renders them, in each child's inline style (`left:-90px`, `left:150px;top:70px`); the border eases `left` as its transition does (`transition:left 34ms linear 0ms`), so it glides between pushes.
 
 ### MEDIA-12: Canvas shapes are their rendered geometry
 
@@ -106,9 +136,9 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 ### MEDIA-16: Canvases place any child in their order with their look
 
-- **Given** a `Canvas` with a gradient background, shapes with a `ZIndex`, an `Opacity` and a `RenderTransform`, and a `TextBlock`
+- **Given** a `Canvas` with a gradient background and shapes with a `ZIndex`, an `Opacity` and a `RenderTransform`
 - **When** it is rendered
-- **Then** the background is the CSS gradient, the children are written in `ZIndex` order, the translucent shape has `opacity`, the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position, and the text is written in a `<foreignObject>` at its arranged bounds; what overflows the canvas stays visible (`overflow:visible`), as Avalonia draws it, unless the canvas clips to its bounds (`overflow:hidden`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
+- **Then** the background is the CSS gradient, the shapes are written in `ZIndex` order, the translucent shape has `opacity` and the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position; what overflows the canvas stays visible (its `<svg>` is `overflow:visible` and its box does not clip), as Avalonia draws it, unless the canvas clips to its bounds (its box `overflow:hidden`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
 
 ### MEDIA-17: Sized rectangles and ellipses with gradients are SVG
 
@@ -120,7 +150,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Viewbox` with a size holding a `Canvas` 64 pixels square of a rounded `Rectangle` with a `LinearGradientBrush` fill and no `Canvas.Left` or `Canvas.Top`, a stroked `Path` with a size and path markup, and a placed `Rectangle` (an app icon as Pictor's Gallery draws it)
 - **When** it is rendered
-- **Then** the view box is the canvas size and the canvas inside is an `<svg>` of the three shapes, the gradient defined in its `<defs>` from corner to corner, the path with its round caps, and the rectangle at its position.
+- **Then** the view box is the canvas size and the canvas inside is a box holding an `<svg>` of the three shapes, the gradient defined in its `<defs>` from corner to corner, the path with its round caps, and the rectangle at its position.
 
 ### MEDIA-19: Bound points in canvases follow the model
 

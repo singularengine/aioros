@@ -58,6 +58,7 @@ public sealed class DraggedRangeScriptTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await LaunchAsync(playwright);
         var page = await browser.NewPageAsync();
+        await page.Clock.InstallAsync(new() { TimeDate = DateTime.UnixEpoch });
         await page.GotoAsync(Address(app) + "/turn");
         var box = (await page.Locator("#yaw").BoundingBoxAsync())!;
 
@@ -71,15 +72,12 @@ public sealed class DraggedRangeScriptTests
         var during = await page.EvalOnSelectorAsync<string>("#yaw", "r => r.value");
         var released = page.WaitForResponseAsync(response => response.Request.Method == "POST");
         await page.Mouse.UpAsync();
-        await page.EvalOnSelectorAsync("#yaw", "r => r.dispatchEvent(new Event('change', { bubbles: true }))");
         await released.WaitAsync(token);
         await page.WaitForFunctionAsync("v => document.querySelector('#shown').textContent === v", held).WaitAsync(token);
 
         Assert.NotEqual("99", held);
         Assert.Equal(held, during);
-        Assert.Single(posts, static post => post == "1:99");
-        Assert.All(posts.Where(static post => post != "1:99"), post => Assert.Equal("0:" + held, post));
-        Assert.Equal("0:" + held, posts[^1]);
+        Assert.Equal(["1:99", "0:" + held], posts);
     }
 
     private static (Site Site, Turntable Model, List<string> Posts) Site()

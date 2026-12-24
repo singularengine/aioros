@@ -265,4 +265,6 @@ public sealed partial class Crew : ObservableObject
     public IReadOnlyList<Planet> Worlds { get; init; } = [Planets.Earth, Planets.Jupiter];
 
     public Mood Mood { get; init; } = Mood.Busy;
+
+    public global::Avalonia.Media.IBrush Tint { get; init; } = global::Avalonia.Media.Brushes.Red;
 }

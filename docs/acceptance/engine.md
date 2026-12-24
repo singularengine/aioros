@@ -766,11 +766,13 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the page is planned
 - **Then** the plan is reusable and writes the control byte for byte as Avalonia renders it; the same setter bound to an element whose own value reads the model still fails the plan.
 
-### ENGINE-552: A style's setter bound to the model that the plan does not follow fails the plan
+### ENGINE-552: A style's setter bound to the model is followed by the plan
 
-- **Given** a page style whose setter binds a `TextBlock`'s `Text` to a member of the page's model (`<Setter Property="Text" Value="{Binding Name}" />`), and one whose setter binds a `Border`'s `IsVisible` (`{Binding Shown}`)
-- **When** each page is compiled
-- **Then** neither is planned, the failure naming the property (`TextBlock.Text is bound by a style's setter, and the plan does not follow it`), whether the border is shown or hidden when it is compiled, and the page writes Avalonia's render, the model's name and the border shown or left out, where the plan wrote the compiled model's value for every model; a style's setter the plan follows (`Canvas.Left`, MEDIA-27), reads per level (ITEMS-80) or binds a constant element (ENGINE-179) still plans.
+*Precedent: a style's setter binding binds every control the style matches to that control's data context, as a local binding would (Avalonia's `Setter` instantiates the binding per target, WPF's `Setter.Value` the same), so the plan reads it as it reads a local binding.*
+
+- **Given** a page style whose setters bind a `TextBlock`'s `Text` (`<Setter Property="Text" Value="{Binding Name}" />`), `Foreground` and `Width` to members of the page's model, and a `Border`'s `IsVisible` (`{Binding Shown}`), compiled once with the border shown and once with it hidden, and a style whose setter binds a `Button`'s `Tag`, which no slot carries
+- **When** each page is compiled and its plan, and the plan read back from a plans file, render models with other names, colors, widths and visibility
+- **Then** the first pages are planned and write for every model what Avalonia's render writes: that model's name, color and width, and the border shown or left out whichever way it was compiled; the `Tag` page is not planned, its failure naming the property (`Button.Tag is bound, and the plan does not follow it`); a style's setter the plan follows (`Canvas.Left`, MEDIA-27), reads per level (ITEMS-80) or binds a constant element (ENGINE-179) still plans.
 
 ## Learned plan
 

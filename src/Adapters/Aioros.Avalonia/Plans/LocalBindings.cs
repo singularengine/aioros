@@ -24,10 +24,22 @@ internal static class LocalBindings
         : _probed?.GetValueOrDefault((target, property)) is { } probed ? probed
         : BindingOperations.GetBindingExpressionBase(target, property) is { } expression
         && expression.GetType().Name is "BindingExpression" or "TypedBindingExpression`2"
-        && BindingFormats.Priority(expression) == BindingPriority.LocalValue
+        && Followable(expression)
         && !BindingSources.IsConstant(expression, target)
             ? expression
             : null;
+
+    /// <summary>
+    /// Whether the plan reads a binding as the property's own: a local one, or one a style's setter gives the property from
+    /// a member path of the target's data context, which binds every control the style matches as a local binding would.
+    /// </summary>
+    private static bool Followable(BindingExpressionBase expression) =>
+        BindingFormats.Priority(expression) switch
+        {
+            BindingPriority.LocalValue => true,
+            BindingPriority.Style or BindingPriority.StyleTrigger => expression is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path),
+            _ => false,
+        };
 
     public static bool IsBound(AvaloniaObject target, AvaloniaProperty property) => Of(target, property) is not null;
 

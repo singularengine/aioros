@@ -6,6 +6,10 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
@@ -109,6 +113,12 @@ internal static class MediaWriters
             return;
         }
 
+        if (Varies(child))
+        {
+            WriteFitted(context, viewbox, child, parent);
+            return;
+        }
+
         child.Measure(Size.Infinity);
         var size = child.DesiredSize;
         var style = context.Box(viewbox, parent, size: viewbox.Stretch != Stretch.None);
@@ -144,6 +154,61 @@ internal static class MediaWriters
 
         context.Plan.Literal("</foreignObject></svg>");
     }
+
+    /// <summary>
+    /// A viewbox whose child shows the model's values, so its size changes with each model: the child at its own size in a
+    /// box the fit module scales it in (<c>data-aioros-fit</c>: the stretch, the stretch direction, the axes the box is
+    /// given, and the alignment over the room left), as Avalonia scales it into the room it arranges.
+    /// </summary>
+    private static void WriteFitted(HtmlContext context, Viewbox viewbox, Control child, ParentKind parent)
+    {
+        var stretched = viewbox.Stretch != Stretch.None;
+        var style = context.Box(viewbox, parent);
+        var spread = double.IsNaN(viewbox.Width) && double.IsNaN(viewbox.Height) && stretched;
+        style.Append(spread ? "width:100%;" : string.Empty).Append("position:relative;");
+        var axes = (spread || !double.IsNaN(viewbox.Width) ? "w" : string.Empty) + (!double.IsNaN(viewbox.Height) ? "h" : string.Empty);
+        style.Append(Centered(viewbox, parent, axes));
+        var fit = string.Join(' ',
+            viewbox.Stretch switch { Stretch.None => "n", Stretch.Fill => "f", Stretch.UniformToFill => "c", _ => "u" },
+            viewbox.StretchDirection switch { StretchDirection.UpOnly => "u", StretchDirection.DownOnly => "d", _ => "b" },
+            axes.Length == 0 ? "-" : axes,
+            viewbox.HorizontalAlignment switch { HorizontalAlignment.Left => "0", HorizontalAlignment.Right => "1", _ => "0.5" },
+            viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" });
+        context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0}}\n");
+        context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div>");
+    }
+
+    private const string FittedChild = "vbf";
+
+    /// <summary>
+    /// The place of a fitted viewbox stretched along an axis it takes the scaled child's length on: Avalonia arranges a
+    /// control smaller than its slot at the slot's center where it is stretched.
+    /// </summary>
+    private static string Centered(Viewbox viewbox, ParentKind parent, string axes)
+    {
+        var across = viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && !axes.Contains('w', StringComparison.Ordinal);
+        var down = viewbox.VerticalAlignment == VerticalAlignment.Stretch && !axes.Contains('h', StringComparison.Ordinal);
+        return parent switch
+        {
+            ParentKind.Column or ParentKind.Single => across ? "align-self:center;" : string.Empty,
+            ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform => (across ? "justify-self:center;" : string.Empty) + (down ? "align-self:center;" : string.Empty),
+            ParentKind.Row or ParentKind.Wrap => down ? "align-self:center;" : string.Empty,
+            _ => string.Empty,
+        };
+    }
+
+    /// <summary>Whether a viewbox's child, or anything it holds, reads the model for more than a color, which would change its size.</summary>
+    private static bool Varies(Control child) =>
+        child.GetLogicalDescendants().OfType<AvaloniaObject>().Prepend(child).Any(static element =>
+            RegisteredProperties.Of(element.GetType()).Any(property => !Painted.Contains(property) && LocalBindings.Of(element, property) is not null));
+
+    private static readonly HashSet<AvaloniaProperty> Painted =
+    [
+        TextElement.ForegroundProperty, Border.BackgroundProperty, Panel.BackgroundProperty, TemplatedControl.BackgroundProperty, Border.BorderBrushProperty,
+        TemplatedControl.BorderBrushProperty, global::Avalonia.Controls.Shapes.Shape.FillProperty, global::Avalonia.Controls.Shapes.Shape.StrokeProperty, Visual.OpacityProperty,
+    ];
 
     /// <summary>Whether a node of a viewbox's child leaves the child's size as Avalonia measured it: text, ids, styles, and bound colors.</summary>
     private static bool Unsized(IPlanNode node) =>

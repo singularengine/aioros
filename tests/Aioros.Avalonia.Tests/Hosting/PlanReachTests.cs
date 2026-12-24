@@ -348,23 +348,29 @@ public sealed class PlanReachTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "ENGINE-552")]
-    public async Task AStylesSetterBoundToTheModelThatThePlanDoesNotFollowFailsThePlanAsync()
+    public async Task AStylesSetterBoundToTheModelIsFollowedByThePlanAsync()
     {
-        var named = new Crew { Name = "Linus" };
-        var hidden = new Crew { Shown = false };
-        var text = await fixture.CompileAsync("""<StackPanel><StackPanel.Styles><Style Selector="TextBlock.n"><Setter Property="Text" Value="{Binding Name}" /></Style></StackPanel.Styles><TextBlock Classes="n" /></StackPanel>""", named);
+        const string Text = """
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="TextBlock.n"><Setter Property="Text" Value="{Binding Name}" /><Setter Property="Foreground" Value="{Binding Tint}" /><Setter Property="Width" Value="{Binding Level}" /></Style>
+              </StackPanel.Styles>
+              <TextBlock Classes="n" HorizontalAlignment="Left" />
+            </StackPanel>
+            """;
         const string Shown = """<StackPanel><StackPanel.Styles><Style Selector="Border.n"><Setter Property="IsVisible" Value="{Binding Shown}" /></Style></StackPanel.Styles><Border Classes="n"><TextBlock Text="inside" /></Border></StackPanel>""";
-        var shown = await fixture.CompileAsync(Shown, new Crew());
-        var left = await fixture.CompileAsync(Shown, hidden);
+        var other = new Crew { Name = "Linus", Tint = global::Avalonia.Media.Brushes.Blue, Level = 70, Shown = false };
+        var text = await fixture.PlansLikeAvaloniaAsync(Text, new Crew(), other);
+        var shown = await fixture.PlansLikeAvaloniaAsync(Shown, new Crew(), other);
+        var hidden = await fixture.PlansLikeAvaloniaAsync(Shown, other, new Crew());
+        var tagged = await fixture.CompileAsync("""<StackPanel><StackPanel.Styles><Style Selector="Button"><Setter Property="Tag" Value="{Binding Name}" /></Style></StackPanel.Styles><Button Content="b" /></StackPanel>""", new Crew());
 
-        Assert.False(text.Reusable);
-        Assert.Contains("TextBlock.Text is bound by a style's setter, and the plan does not follow it", text.Failure, StringComparison.Ordinal);
-        Assert.Contains(">Linus<", EngineFixture.Body(text, named), StringComparison.Ordinal);
-        Assert.False(shown.Reusable);
-        Assert.Contains("Border.IsVisible is bound by a style's setter, and the plan does not follow it", shown.Failure, StringComparison.Ordinal);
-        Assert.Contains(">inside<", EngineFixture.Body(shown, new Crew()), StringComparison.Ordinal);
-        Assert.False(left.Reusable);
-        Assert.Contains("Border.IsVisible is bound by a style's setter", left.Failure, StringComparison.Ordinal);
-        Assert.DoesNotContain(">inside<", EngineFixture.Body(left, hidden), StringComparison.Ordinal);
+        Assert.Contains(">Linus<", EngineFixture.Body(text, other), StringComparison.Ordinal);
+        Assert.Contains("width:70px", EngineFixture.Body(text, other), StringComparison.Ordinal);
+        Assert.Contains("color:#0000ff", EngineFixture.Body(text, other), StringComparison.Ordinal);
+        Assert.DoesNotContain(">inside<", EngineFixture.Body(shown, other), StringComparison.Ordinal);
+        Assert.Contains(">inside<", EngineFixture.Body(hidden, new Crew()), StringComparison.Ordinal);
+        Assert.False(tagged.Reusable);
+        Assert.Contains("Button.Tag is bound, and the plan does not follow it", tagged.Failure, StringComparison.Ordinal);
     }
 }

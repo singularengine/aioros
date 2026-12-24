@@ -119,6 +119,21 @@ internal static class BrowserLayout
         return await tab.ScreenshotAsync();
     }
 
+    /// <summary>A body of the page, written for its models, laid out in Chromium at a viewport size with the given modules of the framework's script loaded into it, as a PNG.</summary>
+    public static async Task<byte[]> ScriptedScreenshotAsync(CompiledPage page, string body, int width, int height, IEnumerable<ReadOnlyMemory<byte>> modules)
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
+        var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
+        await ShowAsync(tab, Document(page, body));
+        foreach (var module in modules)
+        {
+            await tab.AddScriptTagAsync(new() { Content = Encoding.UTF8.GetString(module.Span), Type = "module" });
+        }
+
+        return await tab.ScreenshotAsync();
+    }
+
     /// <summary>
     /// The page laid out in Chromium at a viewport size, as a PNG, opened from an origin that answers the framework's image
     /// addresses (<c>/_aioros/images/…</c>) with the app's files, as the web host serves them.

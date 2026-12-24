@@ -68,7 +68,7 @@ internal static class BoundStyles
         Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
         if (background is not null && !Bound(control, background) && control.GetValue(background) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty))
         {
-            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image, default, control.Bounds.Size)) { Target = image, Argument = Hosting.ImageVariant.Of(image, default, control.Bounds.Size).Query });
+            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image, default, BoxStyles.Sized(control))) { Target = image, Argument = Hosting.ImageVariant.Of(image, default, BoxStyles.Sized(control)).Query });
         }
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);

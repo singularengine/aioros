@@ -13,8 +13,8 @@ namespace Aioros.Avalonia.Hosting;
 /// draws the bitmap with, and a flipping <c>TileMode</c>, whose tiles Skia mirrors every other column (<c>FlipX</c>), row
 /// (<c>FlipY</c>) or both (<c>FlipXY</c>). The variant is the bitmap with the opacity applied to its premultiplied pixels,
 /// and for a flip the tile CSS and SVG repeat as they are: the bitmap and its mirror side by side, the tile twice the size
-/// along each flipped axis, drawn first into the brush's tile when it does not fill its destination (<see cref="ImageTile"/>).
-/// A served image carries it as the query of its address (<c>?o=0.5&amp;f=x&amp;t=20x10&amp;s=u&amp;a=cc</c>), written in
+/// along each flipped axis, drawn first into the brush's tile when it does not fill its destination or shows a part of the bitmap (<see cref="ImageTile"/>).
+/// A served image carries it as the query of its address (<c>?o=0.5&amp;f=x&amp;t=20x10&amp;s=u&amp;a=cc&amp;r=r0,0,0.5,1</c>), written in
 /// one canonical form so that each variant has one address.
 /// </summary>
 internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY, ImageTile? Tile = null)
@@ -59,8 +59,8 @@ internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY, Imag
         }
 
         var (opacity, flip) = (values.GetValueOrDefault("o"), values.GetValueOrDefault("f"));
-        var tiled = values.ContainsKey("t") || values.ContainsKey("s") || values.ContainsKey("a");
-        var tile = tiled ? ImageTile.Parse(values.GetValueOrDefault("t"), values.GetValueOrDefault("s"), values.GetValueOrDefault("a")) : null;
+        var tiled = values.ContainsKey("t") || values.ContainsKey("s") || values.ContainsKey("a") || values.ContainsKey("r");
+        var tile = tiled ? ImageTile.Parse(values.GetValueOrDefault("t"), values.GetValueOrDefault("s"), values.GetValueOrDefault("a"), values.GetValueOrDefault("r")) : null;
         if (Faded(opacity) is not { } faded || flip is not (null or "x" or "y" or "xy") || (tiled && tile is null))
         {
             return null;
@@ -74,7 +74,7 @@ internal sealed record ImageVariant(double Opacity, bool FlipX, bool FlipY, Imag
     private static Dictionary<string, string>? Values(string? query)
     {
         var parts = (query ?? string.Empty).TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(static part => part.Split('=', 2)).ToList();
-        return parts.Exists(static part => part.Length != 2 || part[0] is not ("o" or "f" or "t" or "s" or "a")) || parts.DistinctBy(static part => part[0]).Count() != parts.Count
+        return parts.Exists(static part => part.Length != 2 || part[0] is not ("o" or "f" or "t" or "s" or "a" or "r")) || parts.DistinctBy(static part => part[0]).Count() != parts.Count
             ? null
             : parts.ToDictionary(static part => part[0], static part => part[1], StringComparer.Ordinal);
     }

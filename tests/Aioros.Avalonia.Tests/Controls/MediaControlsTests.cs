@@ -905,19 +905,34 @@ public sealed class MediaControlsTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "MEDIA-37")]
-    public async Task AViewboxWhoseChildShowsTheModelsValuesIsNotPlannedAsync()
+    public async Task AViewboxWhoseChildShowsTheModelsValuesKeepsThePlanAsync()
     {
-        var text = await fixture.CompileAsync("""<Viewbox Width="100" Height="50"><TextBlock Text="{Binding Name}" /></Viewbox>""", new Crew());
-        var named = await fixture.CompileAsync("""<Viewbox Width="100" Height="50"><TextBlock Text="{Binding Name}" /></Viewbox>""", new Crew { Name = "Linus" });
+        const string Bar = """<StackPanel Orientation="Horizontal"><Border Width="{Binding Level}" Height="10" Background="Red" /><Border Width="10" Height="20" Background="Blue" /></StackPanel>""";
+        const string Body = $$"""
+            <StackPanel Width="220" Margin="10" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Viewbox Width="120" Height="40">{{Bar}}</Viewbox>
+              <Viewbox Width="120" Height="40" Stretch="Fill">{{Bar}}</Viewbox>
+              <Viewbox Width="120" Height="40" Stretch="UniformToFill" ClipToBounds="True">{{Bar}}</Viewbox>
+              <Viewbox>{{Bar}}</Viewbox>
+              <Viewbox Width="200" Height="40" StretchDirection="DownOnly" HorizontalAlignment="Left">{{Bar}}</Viewbox>
+              <Viewbox Height="30" Stretch="None">{{Bar}}</Viewbox>
+              <Viewbox Width="120" Height="30"><TextBlock Text="{Binding Name}" /></Viewbox>
+            </StackPanel>
+            """;
+        Crew[] models = [new Crew(), new Crew { Name = "Linus Torvalds", Level = 90 }, new Crew { Name = "Grace Brewster Murray Hopper", Level = 4 }];
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
         var painted = await fixture.PlansLikeAvaloniaAsync(
             """<Viewbox Width="100" Height="50"><Border Width="20" Height="10" Background="{Binding Fill}" /></Viewbox>""",
             new Painted(global::Avalonia.Media.Brushes.Red),
             new Painted(global::Avalonia.Media.Brushes.Blue));
 
-        Assert.False(text.Reusable);
-        Assert.Contains("a Viewbox scales its child by the size Avalonia measures for it", text.Failure, StringComparison.Ordinal);
-        Assert.Contains("<svg viewBox=\"0 0 27 17\"", EngineFixture.Body(text, new Crew()), StringComparison.Ordinal);
-        Assert.Contains("<svg viewBox=\"0 0 35 17\"", EngineFixture.Body(named, new Crew { Name = "Linus" }), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-fit=\"u b wh 0.5 0.5\"", EngineFixture.Body(planned, models[0]), StringComparison.Ordinal);
         Assert.Contains("<svg viewBox=\"0 0 20 10\"", EngineFixture.Body(painted, new Painted(global::Avalonia.Media.Brushes.Blue)), StringComparison.Ordinal);
+        foreach (var model in models)
+        {
+            var web = await BrowserLayout.ScriptedScreenshotAsync(planned, EngineFixture.Body(planned, model), 240, 420, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+            var desktop = await fixture.CaptureAsync(Body, model, 240, 420);
+            Assert.InRange(Pixels.Differing(desktop, web, 240, 420), 0, 0.01);
+        }
     }
 }

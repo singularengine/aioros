@@ -221,15 +221,6 @@ internal sealed class PlanRecorder
     /// <inheritdoc cref="FollowedBindings.Written"/>
     public void Written(Control control) => _followed.Written(control);
 
-    /// <summary>Fails the plan on a control left out as hidden whose visibility a style's setter binds to the model, which would stay hidden for every model.</summary>
-    public void Skipped(Control control)
-    {
-        if (Planning && control.TemplatedParent is null && _followed.StyleBound(control, Visual.IsVisibleProperty) is { } reason)
-        {
-            FailAt(reason, control);
-        }
-    }
-
     /// <summary>
     /// Fails the plan on the first binding of a written control (or of an object it holds, such as a transform) that no
     /// slot reads: such a value would be frozen at the compiled model's.

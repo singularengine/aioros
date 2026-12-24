@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-88 criteria. Each has an identifier and exactly one test.
+90 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -465,6 +465,14 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **When** the host is asked to stop (`SIGTERM` makes `ConsoleLifetime` call `StopApplication` and log "Application is shutting down...", and cancels the signal's default termination)
 - **Then** the window's desktop lifetime is shut down on the UI thread, so `DesktopHost.Run` returns and the process exits, as closing the window does.
 
+### DESKTOP-115: A window that fails to open ends the app with its error
+
+- **Given** a desktop app whose opening fails: its window's first layout throws (a style key frame that sets `RenderTransform` to a transform text, for which Avalonia has no animator, throws "No animator registered for the property RenderTransform" from `Window.Show`), or its host fails to start
+- **When** the desktop host opens it
+- **Then** the failure is logged as critical through the app's logging with its exception, and the desktop lifetime is shut down with exit code `1`, so `DesktopHost.Run` returns `1` and the process ends, instead of running on without a window or a word; an opening that succeeds logs nothing and shuts nothing down.
+
+*Precedent: an Avalonia app whose `Show` throws ends with the exception, and ASP.NET Core's host logs a failed start as critical and exits with a failure code.*
+
 ### DESKTOP-53: The baked origin is the installed apps server outside development
 
 - **Given** an app whose build baked in a server origin (`AiorosServer`, GENERATOR-55)
@@ -664,6 +672,12 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a native window with a horizontal panel marked `a:Web.Marquee`
 - **When** frames are drawn
 - **Then** the panel moves further left on each frame, never more than half its width, as the web moves it (MOTION-30).
+
+### DESKTOP-116: Marquees and sweeps stop when their page leaves, and leave no faulted task
+
+- **Given** a native window whose page has a horizontal panel marked `a:Web.Marquee` and a text with a gradient foreground marked `a:Web.Sweep`
+- **When** frames are drawn, then the window navigates to another page and more frames are drawn, back to the page, then the window closes, and the collected tasks are finalized
+- **Then** both move while their page is shown and stand still once it has left; back on the page they ask for animation frames again, and once the window has closed nothing asks for one (a hidden motion requests no frames, as Avalonia pauses an animation whose control is not visible); and no task faults on the way: no `UnobservedTaskException` is raised for them (Avalonia's `Animation.RunAsync` faults the task of an animation without end with "Looping animations must not use the Run method" while still playing it), since each moves on the window's animation frames rather than through `RunAsync`.
 
 ## Spotlight
 

@@ -4,10 +4,16 @@ using Aioros.Runtime.Pages;
 using Aioros.Runtime.SignIn;
 using Aioros.Targets.Desktop.Hosting;
 using Aioros.Targets.Desktop.Tests.Navigation;
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Controls;
+using Avalonia.Media.Transformation;
+using Avalonia.Styling;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
@@ -32,6 +38,44 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         });
 
         Assert.Equal((false, true), shutDown);
+    }
+
+    [Fact]
+    [Trait("AC", "DESKTOP-115")]
+    public async Task AWindowThatFailsToOpenEndsTheAppWithItsErrorAsync()
+    {
+        var logs = new OpeningLogs();
+        var exits = new List<int>();
+
+        var (failed, opened) = await fixture.OnUiAsync(async () =>
+        {
+            var broken = new Window { Content = new Border { Classes = { "spin" } } };
+            broken.Styles.Add(new Style(selector => selector.OfType<Border>().Class("spin"))
+            {
+                Animations =
+                {
+                    new Animation
+                    {
+                        Duration = TimeSpan.FromSeconds(1),
+                        Children = { new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.RenderTransformProperty, TransformOperations.Parse("rotate(360deg)")) } } },
+                    },
+                },
+            });
+            await DesktopOpening.OrExitAsync(() => { broken.Show(); return Task.CompletedTask; }, logs, exits.Add);
+            broken.Close();
+            var failed = (exits.ToArray(), logs.Entries);
+            exits.Clear();
+            var window = new Window();
+            await DesktopOpening.OrExitAsync(() => { window.Show(); return Task.CompletedTask; }, logs, exits.Add);
+            window.Close();
+            return (failed, (exits.Count, logs.Entries.Count));
+        });
+
+        Assert.Equal([1], failed.Item1);
+        var entry = Assert.Single(failed.Entries);
+        Assert.StartsWith("Critical: ", entry, StringComparison.Ordinal);
+        Assert.Contains("No animator registered for the property RenderTransform", entry, StringComparison.Ordinal);
+        Assert.Equal((0, 1), opened);
     }
 
     [Fact]
@@ -124,6 +168,19 @@ public sealed class InstalledAppHostTests(DesktopFixture fixture)
         public override IServiceProvider Services => services;
 
         public override HttpMessageHandler Build() => PrimaryHandler;
+    }
+
+    private sealed class OpeningLogs : ILogger
+    {
+        public List<string> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add(logLevel + ": " + formatter(state, exception) + " " + exception?.Message);
     }
 
     private sealed class Lifetime

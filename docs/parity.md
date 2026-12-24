@@ -58,10 +58,10 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
 | Templates | 10 | 1 | 0 | 7 | 1 | 1 |
-| Transitions and animations | 63 | 0 | 0 | 49 | 14 | 0 |
+| Transitions and animations | 63 | 0 | 0 | 52 | 11 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 12 | 0 | 2 | 10 | 5 |
-| **Total** | **501** | **55** | **8** | **289** | **87** | **62** |
+| **Total** | **501** | **55** | **8** | **292** | **84** | **62** |
 
 ## Controls (`control`)
 
@@ -532,11 +532,11 @@ Transitions, key-frame animations, easings and page transitions.
 | --- | --- | --- | --- |
 | `Avalonia.Animation.Animation` | unmeasured | CSS `@keyframes` animation | MOTION-01, MOTION-02 |
 | `Avalonia.Animation.BoolTransition` | not supported | Not written as a CSS transition |  |
-| `Avalonia.Animation.BoxShadowsTransition` | not supported | Not written as a CSS transition |  |
+| `Avalonia.Animation.BoxShadowsTransition` | unmeasured | `box-shadow` | MOTION-05, MOTION-38 |
 | `Avalonia.Animation.BrushTransition` | unmeasured | Background, foreground and border brush | MOTION-03 |
 | `Avalonia.Animation.ColorTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.CompositePageTransition` | unmeasured | Its fade and slide combined | NAVIGATION-12 |
-| `Avalonia.Animation.CornerRadiusTransition` | not supported | Not written as a CSS transition |  |
+| `Avalonia.Animation.CornerRadiusTransition` | unmeasured | `border-radius` | MOTION-38 |
 | `Avalonia.Animation.CrossFade` | unmeasured | CSS enter animation | NAVIGATION-12 |
 | `Avalonia.Animation.DoubleTransition` | unmeasured | Opacity, width and height | MOTION-03 |
 | `Avalonia.Animation.Easings.BackEaseIn` | unmeasured | Its CSS `cubic-bezier(…)` curve | MOTION-06 |
@@ -582,7 +582,7 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.RelativePointTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.Rotate3DTransition` | not supported | Written without an animation |  |
 | `Avalonia.Animation.SizeTransition` | not supported | Not written as a CSS transition |  |
-| `Avalonia.Animation.ThicknessTransition` | not supported | Not written as a CSS transition |  |
+| `Avalonia.Animation.ThicknessTransition` | unmeasured | Padding, margin and border thickness | MOTION-38 |
 | `Avalonia.Animation.TransformOperationsTransition` | unmeasured | Render transform | MOTION-03 |
 | `Avalonia.Animation.VectorTransition` | not supported | Not written as a CSS transition |  |
 | `FillMode.Backward` | unmeasured |  | MOTION-01 |

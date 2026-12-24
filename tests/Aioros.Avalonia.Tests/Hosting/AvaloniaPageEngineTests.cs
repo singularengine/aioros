@@ -746,6 +746,38 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-542")]
+    public async Task ABoundClassThatStartsAStyleAnimationLeavesNothingBehindForTheOtherValueAsync()
+    {
+        const string Styles = """
+            <Panel.Styles>
+              <Style Selector="Ellipse.ring"><Setter Property="Opacity" Value="0" /></Style>
+              <Style Selector="Ellipse.ring.liked">
+                <Style.Animations>
+                  <Animation Duration="0:0:0.6" FillMode="Forward">
+                    <KeyFrame Cue="0%"><Setter Property="ScaleTransform.ScaleX" Value="0.3" /><Setter Property="Opacity" Value="0.9" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="ScaleTransform.ScaleX" Value="1.9" /><Setter Property="Opacity" Value="0" /></KeyFrame>
+                  </Animation>
+                </Style.Animations>
+              </Style>
+            </Panel.Styles>
+            """;
+        string[] transforms = ["<Ellipse.RenderTransform><TransformGroup><ScaleTransform /><SkewTransform /><RotateTransform /><TranslateTransform /></TransformGroup></Ellipse.RenderTransform>", string.Empty];
+        foreach (var transform in transforms)
+        {
+            var xaml = $$"""<Panel Width="40" Height="40">{{Styles}}<Ellipse Classes="ring" Classes.liked="{Binding Show}" Width="40" Height="40" Stroke="#F43F5E" StrokeThickness="2">{{transform}}</Ellipse></Panel>""";
+            var unliked = await fixture.PlansLikeAvaloniaAsync(xaml, new Secret(false), new Secret(true));
+            var liked = await fixture.PlansLikeAvaloniaAsync(xaml, new Secret(true), new Secret(false));
+            var off = EngineFixture.Body(unliked, new Secret(false));
+
+            Assert.Equal(off, EngineFixture.Body(liked, new Secret(false)));
+            Assert.NotEqual(off, EngineFixture.Body(unliked, new Secret(true)));
+            Assert.Contains("opacity:0;", unliked.Css, StringComparison.Ordinal);
+            Assert.DoesNotContain("transform:matrix(0", unliked.Css + liked.Css, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-25")]
     public async Task ConvertersRunAsAvaloniaRunsThemAsync()
     {

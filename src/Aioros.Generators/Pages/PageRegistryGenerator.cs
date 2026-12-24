@@ -50,6 +50,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 var output = ClientBuild.ServerSources.Output(context, compilation, augmented);
                 Generate(output, pages, root, augmented, design.Scenarios, design.Enabled, sources, serverFiles.ClientBuild);
                 StateWorkarounds.Report(output, augmented, pages);
+                UnanimatedKeyFrames.Report(output, augmented, pages);
             }
         });
         context.RegisterSourceOutput(files.Combine(directory).Combine(embed), (output, source) =>

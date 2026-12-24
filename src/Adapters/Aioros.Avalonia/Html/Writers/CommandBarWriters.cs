@@ -48,7 +48,7 @@ internal static class CommandBarWriters
         context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
         context.Button(button);
         context.Plan.Literal("|");
-        context.Plan.Value(button, Button.CommandParameterProperty);
+        context.Plan.Value(button, Button.CommandParameterProperty, ValueFormat.Parameter);
         context.Plan.Literal($"\" class=\"{classes}\"{(Enabled(button) ? string.Empty : " disabled")}>");
         WriteFace(context, button.Icon, button.Label ?? button.Content?.ToString(), button.IsCompact || button.LabelPosition == CommandBarDefaultLabelPosition.Collapsed);
         context.Plan.Literal("</button>");
@@ -129,7 +129,7 @@ internal static class CommandBarWriters
                 context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
                 context.Button(button);
                 context.Plan.Literal("|");
-                context.Plan.Value(button, Button.CommandParameterProperty);
+                context.Plan.Value(button, Button.CommandParameterProperty, ValueFormat.Parameter);
                 context.Plan.Literal($"\" class=\"mi\"{(Enabled(button) ? string.Empty : " disabled")}>");
                 WriteMenuFace(context, button.Icon, button.Label ?? button.Content?.ToString());
                 context.Plan.Literal("</button>");

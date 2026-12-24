@@ -22,6 +22,14 @@ public sealed class LiveStates
     /// </summary>
     public const string KeptHeader = "X-Aioros-Live-Kept";
 
+    private const string WholeItem = "aioros-answered-whole";
+
+    /// <summary>Notes that the request's answer holds the whole page as its models now render it, so a live connection that ran it has nothing to push for it.</summary>
+    internal static void AnsweredWhole(HttpContext http) => http.Items[WholeItem] = true;
+
+    /// <summary>Whether the request's answer held the whole page (<see cref="AnsweredWhole"/>).</summary>
+    internal static bool Whole(HttpContext http) => http.Items.ContainsKey(WholeItem);
+
     private ImmutableDictionary<string, Held> _open = ImmutableDictionary.Create<string, Held>(StringComparer.Ordinal);
 
     /// <summary>How many connections are open.</summary>

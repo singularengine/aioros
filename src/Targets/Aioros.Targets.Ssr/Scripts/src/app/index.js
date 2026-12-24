@@ -90,10 +90,12 @@ function morphValue(current, next, was) {
   const nextValue = tag === "TEXTAREA" ? next.textContent : next.getAttribute("value") ?? "";
   if (current.value !== nextValue) current.value = nextValue;
 }
+let livePush = false;
 function morphChildren(current, next) {
   const isDeck = n => n.nodeType === 1 && n.matches(".notice[data-aioros-deck]"),
-    currentNodes = [...current.childNodes].filter(n => !isDeck(n) && !(transitionModule && transitionModule.l(n))),
-    nextNodes = [...next.childNodes].filter(n => !isDeck(n)),
+    isKept = n => isDeck(n) || livePush && n.nodeType === 1 && n.matches(".notice"),
+    currentNodes = [...current.childNodes].filter(n => !isKept(n) && !(transitionModule && transitionModule.l(n))),
+    nextNodes = [...next.childNodes].filter(n => !isKept(n)),
     cl = currentNodes.length,
     nl = nextNodes.length,
     m = Math.min(cl, nl),
@@ -191,17 +193,27 @@ function openLiveStream() {
       h = fillTemplate(t, j.d);
       j.s && parseFragment(j.s);
     }
-    morphChildren(document.querySelector(".aioros-body"), parseFragment(h));
+    livePush = true;
+    try {
+      morphChildren(document.querySelector(".aioros-body"), parseFragment(h));
+    } finally {
+      livePush = false;
+    }
     setSlotsKey();
     loadModules();
   };
   stream.addEventListener("views", e => {
     if (++pushes <= answeredPushes) return;
     setSlotsKey();
-    [...adoptStyles(parser.parseFromString(e.data, "text/html")).body.children].forEach(n => {
-      const x = document.querySelector('[data-aioros-view="' + CSS.escape(n.getAttribute("data-aioros-view") || "") + '"]');
-      if (x) morph(x, n);
-    });
+    livePush = true;
+    try {
+      [...adoptStyles(parser.parseFromString(e.data, "text/html")).body.children].forEach(n => {
+        const x = document.querySelector('[data-aioros-view="' + CSS.escape(n.getAttribute("data-aioros-view") || "") + '"]');
+        if (x) morph(x, n);
+      });
+    } finally {
+      livePush = false;
+    }
   });
 }
 const templates = new Map(),
@@ -283,10 +295,12 @@ function prefetch(url) {
     p: fetchPage(url, 0, 1).catch(() => null)
   });
 }
-function scrollToTop() {
+function showFromTop() {
   scrollTo(0, 0);
   const g = document.querySelector("[data-aioros-page]");
   document.querySelectorAll(".vs,.vsx").forEach(x => (!g || x.contains(g)) && (x.scrollTop = 0));
+  const f = document.querySelector(".aioros-body [autofocus]:not(dialog [autofocus])");
+  f && f.focus({ preventScroll: true });
 }
 async function go(url, push, keep, z, d) {
   const hit = prefetched.get(url);
@@ -342,7 +356,7 @@ async function showAnswer(r, push, keep) {
       history.pushState(null, "", r.url);
       shownAddress = pageAddress();
     }
-    if (!keep) scrollToTop();
+    if (!keep) showFromTop();
     leaveModals();
     reloading || resetPopovers();
     openPrompts();
@@ -376,7 +390,7 @@ async function showAnswer(r, push, keep) {
     shownAddress = pageAddress();
   }
   if (pg) markCurrentLinks();
-  if (!keep) scrollToTop();
+  if (!keep) showFromTop();
   leaveModals();
   reloading || resetPopovers();
   openPrompts();

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aioros.Avalonia.Tests.Pages.ChatPage">
+  <StackPanel>
+    <ScrollViewer Name="Scroller" Height="80">
+      <StackPanel>
+        <TextBlock Text="First message" />
+        <TextBlock Text="Second message" />
+      </StackPanel>
+    </ScrollViewer>
+    <TextBox Name="Composer" />
+    <TextBox Name="Other" />
+  </StackPanel>
+</UserControl>

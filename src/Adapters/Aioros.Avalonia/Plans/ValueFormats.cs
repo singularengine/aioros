@@ -31,6 +31,7 @@ internal static class ValueFormats
         ValueFormat.ShapeView => Slots.FormatOf("shape-view", argument),
         ValueFormat.ShapeData => Slots.FormatOf("shape-data", argument),
         ValueFormat.ShapeRule => Slots.FormatOf("shape-rule", argument),
+        ValueFormat.Parameter => Slots.FormatOf("parameter"),
         _ => Format.Text,
     };
 

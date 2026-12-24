@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 namespace Aioros.Avalonia.Html.Panels;
 
 /// <summary>
-/// A scroll viewer that follows its end (<c>a:Web.FollowsEnd</c>) and the buttons that scroll a viewer to its end
+/// A scroll viewer that follows its end (<c>a:Web.FollowsEnd</c>, or one the app's code scrolls to its end) and the buttons that scroll a viewer to its end
 /// (<c>a:Web.ScrollsToEnd</c>): the viewer is a scroll container whose scroll origin is its end
 /// (<c>flex-direction:column-reverse</c>, its content kept at its top while it fits), so it opens there and stays there while its
 /// content grows until the visitor scrolls away, with no script; a viewer a button names carries that name, and the
@@ -24,7 +24,7 @@ internal static class ScrollEnds
     /// </summary>
     public static string? Layout(ScrollViewer scroll, StyleSheet sheet)
     {
-        if (!Web.GetFollowsEnd(scroll))
+        if (!Follows(scroll))
         {
             return null;
         }
@@ -47,9 +47,12 @@ internal static class ScrollEnds
             return string.Empty;
         }
 
-        var follow = Web.GetFollowsEnd(scroll) ? " data-aioros-follow" : string.Empty;
+        var follow = Follows(scroll) ? " data-aioros-follow" : string.Empty;
         return scroll.Name is { Length: > 0 } name && Named(scroll, name) ? $"{follow} data-aioros-scroll-name=\"{CssValues.Encode(name)}\"" : follow;
     }
+
+    /// <summary>Whether the viewer follows its end: by <c>a:Web.FollowsEnd</c>, or as the app's code scrolls it to its end (<c>ScrollToEnd</c>).</summary>
+    public static bool Follows(ScrollViewer scroll) => Web.GetFollowsEnd(scroll) || Events.HandledEvents.Calls(scroll, Events.HandledEvents.FollowsEnd);
 
     /// <summary>Whether a button of the viewer's template, or of its page, scrolls it by its name.</summary>
     private static bool Named(ScrollViewer scroll, string name) =>

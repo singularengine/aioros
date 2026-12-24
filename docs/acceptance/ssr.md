@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-350 criteria. Each has an identifier and exactly one test.
+359 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2105,8 +2105,8 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 ### SSR-451: A post's answer older than the pushes shown leaves them
 
 - **Given** a live page in Chromium, its stream open, whose button's first press changes the model's title and later presses change a note no push follows
-- **When** the first press's answer (`X-Aioros-Live-Kept: 0`) is held by the server until the stream has pushed the pressed title and then a newer one, set on the connection's model after the post
-- **Then** the page keeps the newer title once the answer lands, since the answer holds the state before the stream's first push and the script has shown two; a second press, answered when no push followed its post (`X-Aioros-Live-Kept: 2`), shows its note from the answer; and a post on a page without a live stream, its answer held the same way, shows its answer as before.
+- **When** the first press's answer (`X-Aioros-Live-Kept: 0`) is held by the server until the stream has pushed a newer title, set on the connection's model after the post (the post's own change is not pushed, SSR-607)
+- **Then** the page keeps the newer title once the answer lands, since the answer holds the state before the stream's first push and the script has shown one; a second press, answered when no push followed its post (`X-Aioros-Live-Kept: 1`), shows its note from the answer; and a post on a page without a live stream, its answer held the same way, shows its answer as before.
 
 *Precedent: Blazor Server, whose render batches carry a sequence number and whose client acknowledges a batch older than the one it applied without applying it again (`RenderQueue.processBatch`); Phoenix LiveView, whose replies and diffs travel in order on the socket, an order the answer on its own HTTP response loses and the count of pushes restores.*
 
@@ -2824,3 +2824,37 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** while held the range keeps the value the visitor gave it, and once released its own post sends that value and its answer shows it.
 
 *Precedent: the script already leaves a focused text field the visitor is typing in (SSR-186); found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*
+
+## Live pushes
+
+### SSR-605: A live push leaves the notices the visitor sees
+
+- **Given** a live page whose post answer shows a notice (`<div popover="manual" class="notice">`, a `WindowNotificationManager` card), which the page's own render does not write
+- **When** the visitor posts, the answer shows the notice, and then the stream pushes the page twice: for the post's own change and for a change made outside it
+- **Then** the page shows the pushed change and the notice is still there, open; a push only ever leaves out notices, which only a post's answer writes.
+
+*Precedent: Phoenix LiveView keeps its flash across a LiveView's own renders until it is cleared; found in the lab's Ledger, whose "Transfer sent" toast disappeared 64 ms after the answer, at the push that followed it.*
+
+### SSR-606: A live push identical to the last one is not sent
+
+- **Given** a live page whose stream pushed the page's body for a change of its model
+- **When** the model changes again and back before the stream renders, and then changes to a new value
+- **Then** the stream sends nothing for the render that writes what it last pushed, and sends the new value's body once.
+
+*Precedent: React and Blazor skip a render whose output did not change (React's bail-out on an equal state, Blazor's diff of render trees that sends no batch for an empty diff); found in the lab's Pulse and Ledger, whose pushes repeated the page.*
+
+### SSR-607: A post answered with the whole page is not pushed back to its connection
+
+- **Given** a live page streamed to a browser, whose post on that connection changes its model and is answered with the whole page
+- **When** the post is answered, the stream's keep-alive comes due, and then the model changes outside any post
+- **Then** the answer shows the post's change, the stream writes its keep-alive and then the outside change: nothing is pushed for the post's own change, which the answer showed.
+
+*Precedent: LiveView replies to an event with the render it caused, and nothing more; found in the lab's Ledger, where each post's ~12 KB answer was followed ~100 ms later by a ~67 KB push of the same page.*
+
+### SSR-608: A live page's stream announces when it opens and when it closes
+
+- **Given** a live page, and an app subscribed on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
+- **When** a browser opens the page's stream, and the stream then ends as the browser leaves
+- **Then** the app receives `LivePageOpened` with the page's address (`/inbox`) and the view model that connection holds, then `LivePageClosed` with the same address and the same model.
+
+*Precedent: SignalR's `OnConnectedAsync` and `OnDisconnectedAsync`, Phoenix Presence tracking a LiveView from its `mount` until its process ends; found in the lab's Pulse, which could only guess who is online from activity.*

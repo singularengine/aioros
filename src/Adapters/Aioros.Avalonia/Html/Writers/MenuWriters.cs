@@ -269,7 +269,7 @@ internal static class MenuWriters
             context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
             context.Button(item);
             context.Plan.Literal("|");
-            context.Plan.Value(item, MenuItem.CommandParameterProperty);
+            context.Plan.Value(item, MenuItem.CommandParameterProperty, ValueFormat.Parameter);
             context.Plan.Literal("\" ");
             WriteRole(context, item, checks);
             context.Plan.Literal(tab);

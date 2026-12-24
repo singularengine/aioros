@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-241 criteria. Each has an identifier and exactly one test.
+333 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 

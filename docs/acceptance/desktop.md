@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-90 criteria. Each has an identifier and exactly one test.
+94 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -734,3 +734,8 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 *Precedent: DESKTOP-52; Avalonia's own `Dispatcher.InvokeShutdown` runs at `DispatcherPriority.Send`; found in the lab's Pulse, which ignored `SIGTERM` while a page refreshed without end.*
 
+### DESKTOP-152: The window announces the live page it shows and the one it leaves
+
+- **Given** an app with a live page at `/live` and a page at `/about` that is not live, and a subscriber on its `IEventBus` to `LivePageOpened` and `LivePageClosed`
+- **When** the window navigates to `/live`, refreshes it as its keys change, and then navigates to `/about`
+- **Then** the subscriber receives `LivePageOpened` for `/live` with the page's view model once, the refresh announcing nothing, and then `LivePageClosed` for `/live` with the same model, as a browser's stream announces them (SSR-608).

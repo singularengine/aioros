@@ -404,7 +404,7 @@ public static class PlanForms
 
     public static string ButtonValue(int id, object? parameter) => ButtonValue(Token(-1, id), parameter);
 
-    public static string ButtonValue(string token, object? parameter) => token + "|" + PlanValues.Format(parameter);
+    public static string ButtonValue(string token, object? parameter) => token + "|" + PlanValues.Parameter(parameter);
 
     /// <summary>
     /// The view a post's command belongs to: the model slot (and, in a repeated view, the item) named by its button's token,

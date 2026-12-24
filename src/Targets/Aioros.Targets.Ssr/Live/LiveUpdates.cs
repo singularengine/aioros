@@ -60,8 +60,15 @@ public static class LiveUpdates
         http.Response.ContentType = "text/event-stream";
         http.Response.Headers.CacheControl = "no-cache";
         var output = Output(http);
+        var bus = http.RequestServices.GetService<Aioros.Events.IEventBus>();
+        var opened = new LivePageOpened(connection.Address, connection.Model);
         try
         {
+            if (bus is not null)
+            {
+                await bus.PublishAsync(opened, ended.Token);
+            }
+
             await SendAsync(output, Opening(name), ended.Token);
             while (await SignaledAsync(connection.Signals.Reader, output, heartbeat, ended.Token))
             {
@@ -78,6 +85,11 @@ public static class LiveUpdates
         finally
         {
             handler.Live.Close(name);
+            if (bus is not null)
+            {
+                await bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model), CancellationToken.None);
+            }
+
             await stop.CancelAsync();
             await following;
             if (output != http.Response.Body)

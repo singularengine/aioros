@@ -25,6 +25,7 @@ internal static class SlotFormats
         ["sort-key"] = static (_, _) => SortKey,
         ["string-format"] = static (spec, _) => value => string.Format(CultureInfo.CurrentCulture, spec.Argument!, value),
         ["identity"] = static (_, _) => PlanValues.Format,
+        ["parameter"] = static (_, _) => PlanValues.Parameter,
         ["access"] = static (_, _) => static value => AccessText(value as string),
         ["content-text"] = static (spec, _) => ContentText(spec),
         ["offset"] = static (spec, _) => Offset(spec),

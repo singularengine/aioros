@@ -25,6 +25,14 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     private readonly string _path = PagePath(http.Request.Path.Value) + PageQuery(http.Request.Query);
 
+    private readonly string _address = PagePath(http.Request.Path.Value);
+
+    /// <summary>The path of the page the connection streams.</summary>
+    public string Address => _address;
+
+    /// <summary>The page's own view model as the connection holds it now.</summary>
+    public object? Model => _loaded.Models[page.Layouts.Length];
+
     private readonly PageRequest _request = PageModels.Request(http);
 
     private LoadedPage _loaded = loaded;
@@ -34,6 +42,8 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     private string? _styles;
 
     private bool _behind;
+
+    private byte[]? _pushed;
 
     private readonly Dictionary<string, string> _sent = [];
 
@@ -105,7 +115,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     /// Runs <paramref name="answer"/> on this connection's models once the stream has done what it is doing, as the stream's
     /// own work; <see langword="false"/>, without running it, when the stream ended first.
     /// </summary>
-    public async Task<bool> PostAsync(Func<LoadedPage, Task<LoadedPage>> answer)
+    public async Task<bool> PostAsync(Func<LoadedPage, Task<(LoadedPage Loaded, bool Whole)>> answer)
     {
         var post = new LivePost(answer, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
         if (!_posts.Writer.TryWrite(post))
@@ -117,15 +127,25 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         return await post.Answered.Task;
     }
 
-    /// <summary>Runs the posts handed to this connection, one at a time, each on the models the one before left.</summary>
+    /// <summary>
+    /// Runs the posts handed to this connection, one at a time, each on the models the one before left. A post answered
+    /// with the whole page leaves nothing of its own changes to push, since the answer shows them, as LiveView's reply to
+    /// an event is the render that event caused; a view's answer leaves its changes to the next push.
+    /// </summary>
     private async Task AnswerPostsAsync()
     {
         while (_posts.Reader.TryRead(out var post))
         {
             try
             {
-                _loaded = await post.Answer(_loaded);
+                var (answered, whole) = await post.Answer(_loaded);
+                _loaded = answered;
+                _pushed = null;
                 Signals.Observe(_loaded.Models[page.Layouts.Length]);
+                if (whole)
+                {
+                    Signals.TakeChange();
+                }
                 post.Answered.SetResult(true);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -168,8 +188,30 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             Event(message, body, styles);
         }
 
+        if (Repeats(message))
+        {
+            message.ResetWrittenCount();
+            return false;
+        }
+
         Pushes++;
         return true;
+    }
+
+    /// <summary>
+    /// Whether the event is the one this connection pushed last, which the browser shows already (no post was answered on
+    /// the connection since), remembering its digest otherwise, as Blazor sends no batch for an empty diff.
+    /// </summary>
+    private bool Repeats(PooledBuffer message)
+    {
+        var digest = System.Security.Cryptography.SHA256.HashData(message.WrittenSpan);
+        if (_pushed is { } last && digest.AsSpan().SequenceEqual(last))
+        {
+            return true;
+        }
+
+        _pushed = digest;
+        return false;
     }
 
     /// <summary>
@@ -289,5 +331,5 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         json.WriteEndObject();
     }
 
-    private sealed record LivePost(Func<LoadedPage, Task<LoadedPage>> Answer, TaskCompletionSource<bool> Answered);
+    private sealed record LivePost(Func<LoadedPage, Task<(LoadedPage Loaded, bool Whole)>> Answer, TaskCompletionSource<bool> Answered);
 }

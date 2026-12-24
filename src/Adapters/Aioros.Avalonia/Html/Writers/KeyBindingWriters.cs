@@ -46,7 +46,7 @@ internal static class KeyBindingWriters
         plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
         context.KeyButton(owner, binding, spec);
         plan.Literal("|");
-        plan.Value(binding, KeyBinding.CommandParameterProperty);
+        plan.Value(binding, KeyBinding.CommandParameterProperty, ValueFormat.Parameter);
         plan.Literal("\" hidden" + (scoped ? " data-aioros-scope" : string.Empty) + keys);
         if (plan.Planning && command is not null)
         {

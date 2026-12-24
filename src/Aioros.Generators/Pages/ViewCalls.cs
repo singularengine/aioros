@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Threading;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Aioros.Generators.Pages;
+
+/// <summary>
+/// The calls of a page's or a control's code that move the focus or the scroll (<c>Focus</c>, <c>ScrollToEnd</c>,
+/// <c>ScrollIntoView</c>, <c>BringIntoView</c>, <c>ScrollToHome</c>), which run on the server and never reach the
+/// browser by themselves. Two are followed, as HTML and CSS state them declaratively: a named control focused as the page
+/// loads (<c>Loaded</c>, <c>AttachedToVisualTree</c> and their overrides), or the page or control itself, is a <c>HandlerSite</c> of kind <c>F</c>, which
+/// the web writes as the element's <c>autofocus</c>; a named <c>ScrollViewer</c> scrolled to its end is one of kind
+/// <c>E</c>, which the web writes as following its end. A control focusing itself later (as it is pressed) is the
+/// browser's own focus of what is pressed. Any other is reported (<c>AIOROS069</c>).
+/// </summary>
+internal static class ViewCalls
+{
+    public const char Focused = 'F';
+
+    public const char FollowsEnd = 'E';
+
+    private static readonly string[] Moves = ["Focus", "ScrollToEnd", "ScrollIntoView", "BringIntoView", "ScrollToHome"];
+
+    private static readonly string[] Loads = ["Loaded", "AttachedToVisualTree"];
+
+    private static readonly string[] LoadOverrides = ["OnLoaded", "OnAttachedToVisualTree"];
+
+    private const string Followed = "Aioros follows a focus a named control, or the page itself, gets as the page loads (in a Loaded or AttachedToVisualTree handler), written as the element's autofocus, and ScrollToEnd on a named ScrollViewer, which then follows its end as a:Web.FollowsEnd does";
+
+    public static IEnumerable<ViewCall> Find(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
+    {
+        var window = compilation.GetTypeByMetadataName("Avalonia.Controls.Window");
+        foreach (var tree in compilation.SyntaxTrees.Where(tree => tree.GetText(cancellationToken).ToString() is var text && Moves.Any(move => text.IndexOf(move + "(", StringComparison.Ordinal) >= 0)))
+        {
+            var model = compilation.GetSemanticModel(tree);
+            foreach (var type in tree.GetRoot(cancellationToken).DescendantNodes().OfType<ClassDeclarationSyntax>())
+            {
+                if (model.GetDeclaredSymbol(type, cancellationToken) is not { } owner || !StyleSelectors.Is(owner, interactive) || (window is not null && StyleSelectors.Is(owner, window)))
+                {
+                    continue;
+                }
+
+                var targets = new HandlerTargets(model, owner, classes.FirstOrDefault(file => file.Class == owner.ToDisplayString()));
+                foreach (var (invocation, move) in type.DescendantNodes().OfType<InvocationExpressionSyntax>().Select(invocation => (invocation, Called(compilation, model, targets, invocation))).Where(static found => found.Item2 is not null))
+                {
+                    yield return Judge(model, type, targets, invocation, move!);
+                }
+            }
+        }
+    }
+
+    private static ViewCall Judge(SemanticModel model, ClassDeclarationSyntax type, HandlerTargets targets, InvocationExpressionSyntax invocation, Move method)
+    {
+        var receiver = (invocation.Expression as MemberAccessExpressionSyntax)?.Expression;
+        var call = (receiver is null ? string.Empty : receiver + ".") + method.Name + "()";
+        var target = targets.Of(receiver);
+        var named = target is not null;
+        if (method.Name == "ScrollToEnd" && named && method.OnScrollViewer)
+        {
+            return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
+        }
+
+        if (method.Name == "Focus" && named && OnLoad(model, type, invocation))
+        {
+            return new ViewCall(invocation.GetLocation(), call, target!.With(Focused), null);
+        }
+
+        if (method.Name == "Focus" && receiver is null or ThisExpressionSyntax)
+        {
+            return new ViewCall(invocation.GetLocation(), call, null, null);
+        }
+
+        var reason = !named && method.Name is "Focus" or "ScrollToEnd"
+            ? $"the build cannot find {receiver} in the page's XAML by an x:Name, so the browser is not told; {Followed}"
+            : method.Name == "Focus"
+                ? $"the focus a handler gives once the page is shown stays on the server; {Followed}"
+                : $"the browser keeps its own scroll; {Followed}";
+        return new ViewCall(invocation.GetLocation(), call, null, reason);
+    }
+
+    /// <summary>
+    /// The move an invocation makes: an Avalonia method's, or one called on an element of the XAML by its name when the
+    /// compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>), judged by the element's type.
+    /// </summary>
+    private static Move? Called(Compilation compilation, SemanticModel model, HandlerTargets targets, InvocationExpressionSyntax invocation)
+    {
+        var (name, receiver) = invocation.Expression switch
+        {
+            MemberAccessExpressionSyntax member => (member.Name.Identifier.ValueText, member.Expression),
+            IdentifierNameSyntax identifier => (identifier.Identifier.ValueText, null),
+            _ => (string.Empty, null),
+        };
+        if (Array.IndexOf(Moves, name) < 0)
+        {
+            return null;
+        }
+
+        if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false } method)
+        {
+            return method.ContainingType?.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal))
+                ? new Move(name, Of(method.ContainingType, "ScrollViewer"))
+                : null;
+        }
+
+        return targets.Unresolved(receiver) is { } element
+            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"))
+            : null;
+    }
+
+    private static bool Of(INamedTypeSymbol? type, string name)
+    {
+        for (; type is not null; type = type.BaseType)
+        {
+            if (type.Name == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the call runs as the page loads: in a lambda subscribed to <c>Loaded</c> or <c>AttachedToVisualTree</c>
+    /// (or nested in one, as a <c>Dispatcher</c> post), in a method the class subscribes to one, or in their overrides.
+    /// </summary>
+    private static bool OnLoad(SemanticModel model, ClassDeclarationSyntax type, SyntaxNode call)
+    {
+        foreach (var node in call.Ancestors())
+        {
+            if (node is AnonymousFunctionExpressionSyntax lambda && Subscribed(model, lambda))
+            {
+                return true;
+            }
+
+            if (node is MethodDeclarationSyntax method)
+            {
+                return Array.IndexOf(LoadOverrides, method.Identifier.ValueText) >= 0 && method.Modifiers.Any(SyntaxKind.OverrideKeyword)
+                    || (model.GetDeclaredSymbol(method) is { } declared && type.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                        .Any(assignment => LoadSubscription(model, assignment) && model.GetSymbolInfo(assignment.Right) is var info
+                            && SymbolEqualityComparer.Default.Equals(info.Symbol ?? info.CandidateSymbols.FirstOrDefault(), declared)));
+            }
+
+            if (node is ConstructorDeclarationSyntax or ClassDeclarationSyntax)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Subscribed(SemanticModel model, AnonymousFunctionExpressionSyntax lambda) =>
+        lambda.Parent is AssignmentExpressionSyntax assignment && assignment.Right == lambda && LoadSubscription(model, assignment);
+
+    private static bool LoadSubscription(SemanticModel model, AssignmentExpressionSyntax assignment) =>
+        assignment.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(assignment.Left).Symbol switch
+        {
+            IEventSymbol subscribed => Array.IndexOf(Loads, subscribed.Name) >= 0,
+            null => assignment.Left is MemberAccessExpressionSyntax member && Array.IndexOf(Loads, member.Name.Identifier.ValueText) >= 0
+                && model.GetSymbolInfo(member.Expression).Symbol is null,
+            _ => false,
+        };
+
+    /// <summary>A call that moves the focus or the scroll: its method's name, and whether it is a scroll viewer's.</summary>
+    private sealed class Move(string name, bool onScrollViewer)
+    {
+        public string Name { get; } = name;
+
+        public bool OnScrollViewer { get; } = onScrollViewer;
+    }
+}
+
+/// <summary>A call that moves the focus or the scroll: the site the web follows it by, or why it does not.</summary>
+internal sealed class ViewCall(Location location, string call, HandlerTarget? site, string? reason)
+{
+    public Location Location { get; } = location;
+
+    public string Call { get; } = call;
+
+    public HandlerTarget? Site { get; } = site;
+
+    public string? Reason { get; } = reason;
+}

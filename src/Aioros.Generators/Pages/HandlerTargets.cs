@@ -74,11 +74,18 @@ internal sealed class HandlerTargets(SemanticModel model, INamedTypeSymbol owner
 
         return model.GetSymbolInfo(receiver).Symbol switch
         {
-            IFieldSymbol or IPropertySymbol when xaml is not null && Named(receiver) is { } element => Element(owner, xaml.Path, element),
+            IFieldSymbol or IPropertySymbol or null when xaml is not null && Named(receiver) is { } element => Element(owner, xaml.Path, element),
             ILocalSymbol local => Iterated(local),
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The element of the class's XAML a receiver names by its <c>x:Name</c> when the compilation cannot resolve it: the
+    /// field Avalonia's name generator declares for it, which another generator's compilation does not see.
+    /// </summary>
+    public XElement? Unresolved(ExpressionSyntax? receiver) =>
+        receiver is not null && xaml is not null && model.GetSymbolInfo(receiver).Symbol is null ? Named(receiver) : null;
 
     private XElement? Named(ExpressionSyntax receiver)
     {

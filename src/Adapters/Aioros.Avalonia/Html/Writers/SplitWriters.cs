@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -92,7 +93,7 @@ internal static class SplitWriters
             context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
             context.Button(primary);
             context.Plan.Literal("|");
-            context.Plan.Value(split, SplitButton.CommandParameterProperty);
+            context.Plan.Value(split, SplitButton.CommandParameterProperty, ValueFormat.Parameter);
             context.Plan.Literal("\"");
             context.Attributes(split);
             context.Plan.Literal($" class=\"{part}\"{(enabled ? string.Empty : " disabled")}>");

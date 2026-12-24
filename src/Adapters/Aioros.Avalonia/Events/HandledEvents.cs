@@ -31,6 +31,12 @@ internal static class HandledEvents
     public const char Dropped = 'o';
     public const char Hovered = 'h';
 
+    /// <summary>The site of a control the app's code focuses as the page loads, which the browser focuses as it shows the page.</summary>
+    public const char Focused = 'F';
+
+    /// <summary>The site of a scroll viewer the app's code scrolls to its end, which follows its end on the web.</summary>
+    public const char FollowsEnd = 'E';
+
     private const char DropHandled = 'r';
 
     private const string Order = "vextdckgoh";
@@ -46,7 +52,7 @@ internal static class HandledEvents
         var kinds = new HashSet<char>();
         foreach (var site in sites)
         {
-            if (site.Kind is not (DropHandled or Hovered) && !kinds.Contains(site.Kind) && Matches(site, control) && (site.Kind != Viewport || WebViewports.Listens(control)))
+            if (site.Kind is not (DropHandled or Hovered) && Order.Contains(site.Kind) && !kinds.Contains(site.Kind) && Matches(site, control) && (site.Kind != Viewport || WebViewports.Listens(control)))
             {
                 kinds.Add(site.Kind);
             }
@@ -63,6 +69,19 @@ internal static class HandledEvents
 
         return kinds.Count == 0 ? string.Empty : string.Concat(Order.Where(kinds.Contains));
     }
+
+    /// <summary>Whether the app's code makes the call of the site's kind on the control (<see cref="Focused"/>, <see cref="FollowsEnd"/>).</summary>
+    public static bool Calls(Control control, char kind) =>
+        control.TemplatedParent is null && HandlerSites.All.Any(site => site.Kind == kind && Matches(site, control));
+
+    /// <summary>
+    /// The focus the app's code gives the control as the page loads, as HTML states it: <c>autofocus</c>, with
+    /// <c>tabindex="-1"</c> on a box the browser does not focus by itself (a page, a panel), as Avalonia focuses a
+    /// <c>Focusable</c> control of any kind.
+    /// </summary>
+    public static string Focus(Control control) =>
+        !Calls(control, Focused) ? string.Empty
+        : control is UserControl or Panel or Decorator or global::Avalonia.Controls.Presenters.ContentPresenter ? " tabindex=\"-1\" autofocus" : " autofocus";
 
     /// <summary>Whether the app's code handles the viewport of the control.</summary>
     public static bool WatchesViewport(Control control) =>

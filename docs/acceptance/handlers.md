@@ -2,7 +2,7 @@
 
 A page's own handlers of discrete input events (its code-behind, a control of the app's) run on the server: the browser sends the event and Avalonia's arguments for it, the engine raises it on the page instance it renders, so the same handler runs as on the desktop, and the page is answered and morphed as a command's post is (`src/Adapters/Aioros.Avalonia/Events`, the `events` script module). What a handler changes on its controls travels sealed with the page, so the next post's fresh page shows it too.
 
-19 criteria. Each has an identifier and exactly one test.
+21 criteria. Each has an identifier and exactly one test.
 
 ## Marks
 
@@ -106,6 +106,12 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **When** a tap is posted, and then a post carries `_se` as the answer wrote it, or forged in plain text
 - **Then** the answer's `_se` is sealed (it does not show the change in plain text) and the post carrying it is answered `200`; the forged one binds and runs nothing and is answered `409`, as a forged travelling state is.
 
+### HANDLERS-20: The focus and the scroll to the end a page's code gives as it loads are written
+
+- **Given** a page whose code-behind focuses its text box `Composer` when it loads and scrolls its `ScrollViewer` `Scroller` to its end when it loads and when a message is added, with the handler sites the build names for it (GENERATOR-448), and a second text box it does not focus; and a page that focuses a named border as it loads
+- **When** each page is written
+- **Then** `Composer`'s input carries `autofocus` and the other input does not, `Scroller`'s element follows its end as `a:Web.FollowsEnd` writes it (`data-aioros-follow` and its `column-reverse` class), with no `data-aioros-events` on either; the second page's border, a box the browser does not focus by itself, carries `tabindex="-1" autofocus`.
+
 ## Script
 
 ### HANDLERS-11: Sections a page's code reveals become visible as they scroll into view
@@ -125,5 +131,11 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **Given** the served drag page, whose page handles the drag entering, moving over and leaving its rows
 - **When** the browser drags the third row's grip over the second row and onto the first, moving the pointer in many small steps
 - **Then** the page posts `h` only when the row under the pointer changes (never two in a row for the same row, never more than the rows crossed) and one `g` for the drop, which waits for an answer in flight, and the answered page lists the third item first.
+
+### HANDLERS-21: A page reached by the navigation script focuses its autofocus element
+
+- **Given** a served page whose text box carries `autofocus`, which the browser focuses as it loads (so it focuses no later `autofocus` by itself), with a link to a second page whose text box carries `autofocus`, and a button on that second page whose post answers it in place
+- **When** the visitor follows the link, then focuses the page's other button and presses it
+- **Then** the text box has the focus once the second page is shown, as a page loaded by the browser gets it, and after the post's answer the focus stays on the pressed button: only a page shown anew takes its autofocus.
 
 *Precedent: Blazor Server sends the browser's events to the server, runs the component's handler there and diffs the answer into the page; Phoenix LiveView does the same for its `phx-click`, `phx-keyup`, `phx-viewport-top`/`phx-viewport-bottom` bindings and its hooks, and keeps high-frequency events in the browser (`phx-throttle`); htmx's `revealed` and `intersect` triggers send an element entering the viewport with an `IntersectionObserver`.*

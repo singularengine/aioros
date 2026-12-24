@@ -25,4 +25,5 @@ internal enum ValueFormat
     ShapeView,
     ShapeData,
     ShapeRule,
+    Parameter,
 }

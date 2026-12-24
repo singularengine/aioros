@@ -38,7 +38,7 @@ internal static class ScrollFades
             + $"@keyframes asft{{from{{--sf-t:0px}}to{{--sf-t:{Size}}}}}\n@keyframes asfb{{from{{--sf-b:{Size}}}to{{--sf-b:0px}}}}\n"
             + $"@keyframes asfs{{from{{--sf-s:0px}}to{{--sf-s:{Size}}}}}\n@keyframes asfe{{from{{--sf-e:{Size}}}to{{--sf-e:0px}}}}\n"
             + $"@keyframes asftr{{from{{--sf-t:{Size}}}to{{--sf-t:0px}}}}\n@keyframes asfbr{{from{{--sf-b:0px}}to{{--sf-b:{Size}}}}}\n");
-        var reversed = fade.Axis == "y" && Web.GetFollowsEnd(scroll);
+        var reversed = fade.Axis == "y" && ScrollEnds.Follows(scroll);
         var name = "sf" + kind + (reversed ? "r" : string.Empty);
         var animations = string.Join(',', fade.Edges.Select(edge => $"asf{edge}{(reversed ? "r" : string.Empty)} 1ms ease-in-out"));
         var timelines = string.Join(',', fade.Edges.Select(_ => $"scroll(self {fade.Axis})"));

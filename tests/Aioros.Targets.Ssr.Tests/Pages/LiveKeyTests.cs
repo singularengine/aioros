@@ -369,6 +369,56 @@ public sealed class LiveKeyTests
         Assert.Equal("data: <p>run 4</p>\n\n", later);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-606")]
+    public async Task ALivePushIdenticalToTheLastOneIsNotSentAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var text = "start";
+        var page = new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => throw new InvalidOperationException("A model with a loader is created from its data."), [], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    return ValueTask.FromResult(new LoaderOutcome(text));
+                },
+                static (_, data) => new Model((string)data!))
+            {
+                Receive = static (model, data) => ((Model)model).Title = (string)data!,
+            },
+        };
+        var clock = new TimerClock();
+        await using var services = Services(clock: clock, heartbeat: TimeSpan.FromSeconds(15));
+        var versions = services.GetRequiredService<DataVersions>();
+        var stream = new SignalStream();
+        using var abort = new CancellationTokenSource();
+        var http = Site.Http(body: stream);
+        http.RequestServices = services.CreateScope().ServiceProvider;
+        http.Request.Path = "/inbox/live";
+        http.RequestAborted = abort.Token;
+        var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+        await stream.Writes.ReadAsync(token);
+        await clock.Timers.Reader.ReadAsync(token);
+        var writes = new List<string>();
+
+        text = "sold";
+        versions.Invalidate("sales");
+        writes.Add(await stream.Writes.ReadAsync(token));
+        await clock.Timers.Reader.ReadAsync(token);
+        versions.Invalidate("sales");
+        clock.Advance(TimeSpan.FromSeconds(15));
+        writes.Add(await stream.Writes.ReadAsync(token));
+        text = "restocked";
+        versions.Invalidate("sales");
+        writes.Add(await stream.Writes.ReadAsync(token));
+        await abort.CancelAsync();
+        await live;
+
+        Assert.Equal(["data: <p>sold</p>\n\n", ": keep-alive\n\n", "data: <p>restocked</p>\n\n"], writes);
+    }
+
     private static ServiceProvider Services(IUiThread? ui = null, TimeProvider? clock = null, TimeSpan? heartbeat = null) => (ui is null ? new ServiceCollection() : new ServiceCollection().AddSingleton(ui))
         .AddSingleton(clock ?? TimeProvider.System)
         .AddSingleton(new Aioros.Targets.Ssr.Hosting.SsrOptions { LiveHeartbeat = heartbeat ?? Aioros.Targets.Ssr.Hosting.SsrOptions.DefaultLiveHeartbeat })

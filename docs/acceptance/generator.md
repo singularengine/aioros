@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-121 criteria. Each has an identifier and exactly one test.
+126 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -951,5 +951,25 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose code-behind subscribes `Tapped` on a border it creates (`var made = new Border(); made.Tapped += …`), `KeyUp` on a control a method returns, and `EffectiveViewportChanged` on each item of a `foreach` over a list it holds
 - **When** the page registry is generated
 - **Then** each is one `warning AIOROS067` at the subscription, naming the event and the expression it is subscribed on and saying that its handler does not run on the web, with the ways to subscribe it that the build can follow; none of them is a `HandlerSite`.
+
+### GENERATOR-448: The focus and the scroll to the end a page's code gives named controls are named at build time
+
+- **Given** an app page whose code-behind calls `Composer.Focus()` in a handler of `Composer.Loaded`, `Search.Focus()` in a method it subscribes to `AttachedToVisualTree`, `Scroller.ScrollToEnd()` in a handler of `Scroller.Loaded` and again in a `Dispatcher.UIThread.Post` lambda of a `CollectionChanged` handler, `Composer`, `Search` and `Scroller` being elements of its XAML by their `x:Name` (fields Avalonia's name generator declares, which the Aioros generator's compilation does not see), and `Focus()` on itself in its `OnAttachedToVisualTree` override
+- **When** the page registry is generated
+- **Then** `Aioros.Generated.AiorosHandlers.All` holds `'F'` at the `Composer` and the `Search` elements' file, line and column, one `'E'` at the `Scroller` element's and `'F'` for the page itself, and the build reports nothing for these calls.
+
+### GENERATOR-449: A call of a page's code that moves the focus or the scroll the web cannot follow is reported
+
+- **Given** an app page whose code-behind calls `Composer.Focus()` in a `Tapped` handler, `Row.BringIntoView()` and `List.ScrollIntoView(0)` in its constructor, `Scroller.ScrollToHome()` in a `Loaded` handler, and `Focus()` on a border it creates in a `Loaded` handler; and a control of the app's that calls `Focus()` on itself in its `OnPointerPressed` override
+- **When** the page registry is generated
+- **Then** each is one `warning AIOROS069` at the call, naming the call and saying that it does not run in the browser: a focus is followed only when a named control is focused as the page loads (`Loaded`, `AttachedToVisualTree`), written as the element's `autofocus`; a scroll only as `ScrollToEnd` on a named `ScrollViewer`, which then follows its end as `a:Web.FollowsEnd` does; a control the build cannot name is said so; none of them is a `HandlerSite`. The control focusing itself as it is pressed reports nothing, since the browser focuses what is pressed.
+
+### GENERATOR-450: A subscription on an element's name that Avalonia's generator declares is followed
+
+- **Given** an app page whose code-behind subscribes `Pad.Tapped` and `Pad.PointerMoved` with `+=`, `Pad` being a border of its XAML by its `x:Name` whose field Avalonia's name generator declares, which the Aioros generator's compilation does not see
+- **When** the page registry is generated
+- **Then** `Aioros.Generated.AiorosHandlers.All` holds `'t'` at the `Pad` element's file, line and column, and `PointerMoved` is one `warning AIOROS066` at its subscription, as for a field the page declares itself (GENERATOR-442, GENERATOR-444).
+
+*Precedent: found in the lab's Pulse, whose chat focuses its composer and keeps its feed at the newest message from code-behind, both lost on the web without a word. HTML's `autofocus` is the declarative form of a focus as a page loads, and LiveView's `phx-mounted` with `JS.focus()` and its `focus_wrap` move focus as an element mounts; CSS anchors a scroller at its end with `flex-direction: column-reverse`, as `a:Web.FollowsEnd` does.*
 
 *Precedent: Blazor Server and Phoenix LiveView run a page's handlers on the server for the events the browser sends, and LiveView warns against binding high-frequency events (`phx-throttle`, `phx-debounce`); htmx's `revealed` and `intersect` triggers send an element entering the viewport.*

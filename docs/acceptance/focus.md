@@ -2,7 +2,7 @@
 
 Focus declared in the markup a control writer or a library's slot renderer writes, run by the framework's script (`src/Targets/Aioros.Targets.Ssr/Documents/Scripts.cs`): an element that follows the finger with the focus (`data-aioros-follow`) and roving focus (`data-aioros-roving`, with `data-aioros-roving-escape` and `data-aioros-roving-ends`). The app never writes these attributes or any script; a library links `:focus` to its states in CSS (a chart's tooltip shown for its focused category).
 
-11 criteria. Each has an identifier and exactly one test.
+13 criteria. Each has an identifier and exactly one test.
 
 ## Focus script
 

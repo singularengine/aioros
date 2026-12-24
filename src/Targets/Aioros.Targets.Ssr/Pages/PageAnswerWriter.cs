@@ -30,6 +30,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
     /// <param name="rendered">The body a post already rendered from the entry's plan and these models, written instead of rendering it again.</param>
     public async Task WriteAsync(HttpContext http, PageDefinition page, string theme, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness = default, bool whole = false, RenderedBody? rendered = null)
     {
+        Live.LiveStates.AnsweredWhole(http);
         try
         {
             await WriteEntryAsync(http, entry, loaded, freshness, whole, rendered);

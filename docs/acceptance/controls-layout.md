@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-83 criteria. Each has an identifier and exactly one test.
+89 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 

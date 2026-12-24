@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-76 criteria. Each has an identifier and exactly one test.
+78 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 

@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-52 criteria. Each has an identifier and exactly one test.
+56 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 

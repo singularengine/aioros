@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-359 criteria. Each has an identifier and exactly one test.
+360 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 

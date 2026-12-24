@@ -73,9 +73,9 @@ public sealed class HexBrush : IValueConverter
 }
 
 /// <summary>A control that draws nothing and shows a window notification for every text added to its list, as Ledger's toaster does.</summary>
-public sealed class Toaster : global::Avalonia.Controls.Control
+public sealed class QuietToaster : global::Avalonia.Controls.Control
 {
-    public static readonly StyledProperty<IEnumerable<string>?> ItemsProperty = AvaloniaProperty.Register<Toaster, IEnumerable<string>?>(nameof(Items));
+    public static readonly StyledProperty<IEnumerable<string>?> ItemsProperty = AvaloniaProperty.Register<QuietToaster, IEnumerable<string>?>(nameof(Items));
 
     public IEnumerable<string>? Items
     {

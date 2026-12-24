@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-126 criteria. Each has an identifier and exactly one test.
+128 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 

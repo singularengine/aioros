@@ -191,7 +191,8 @@ public sealed class ShellTests(EngineFixture fixture)
         const string State = "() => { const l = [...document.querySelectorAll('dialog *')].find(e => e.scrollHeight > e.clientHeight + 1); return [Math.round(scrollY), getComputedStyle(document.documentElement).overflowY, document.querySelector('dialog')?.open ?? 'gone', l ? Math.round(l.scrollTop + l.clientHeight) >= l.scrollHeight - 1 : 'none'].join() }";
         async Task<string> OpenAsync()
         {
-            await tab.EvaluateAsync("() => { scrollTo(0, 100); document.querySelector('dialog').showModal(); }");
+            await tab.EvaluateAsync("() => new Promise(done => { if (Math.round(scrollY) === 100) { done(); } else { addEventListener('scrollend', done, { once: true }); scrollTo(0, 100); } })");
+            await tab.EvaluateAsync("() => document.querySelector('dialog').showModal()");
             return await tab.EvaluateAsync<string>(State);
         }
 

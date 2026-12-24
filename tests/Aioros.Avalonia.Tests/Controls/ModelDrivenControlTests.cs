@@ -138,7 +138,7 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-557")]
     public async Task BoundPropertiesOfControlsThatDrawNothingKeepThePlanAsync()
     {
-        var planned = await fixture.PlansLikeAvaloniaAsync("""<Panel><TextBlock Text="{Binding Caption}" /><m:Toaster Items="{Binding Toasts}" /></Panel>""", First, Studio.Other);
+        var planned = await fixture.PlansLikeAvaloniaAsync("""<Panel><TextBlock Text="{Binding Caption}" /><m:QuietToaster Items="{Binding Toasts}" /></Panel>""", First, Studio.Other);
         var drawn = await fixture.CompileAsync("""<Panel><m:Marquee Items="{Binding Toasts}" /></Panel>""", First);
 
         Assert.Contains("Saved", EngineFixture.Body(planned, Studio.Other), StringComparison.Ordinal);

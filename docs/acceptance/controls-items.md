@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-83 criteria. Each has an identifier and exactly one test.
+85 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 

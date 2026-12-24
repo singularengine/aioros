@@ -2,7 +2,7 @@
 
 Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFamily.cs`).
 
-53 criteria. Each has an identifier and exactly one test.
+54 criteria. Each has an identifier and exactly one test.
 
 ## Text controls
 

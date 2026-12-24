@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
@@ -9,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -157,24 +159,35 @@ internal static class MediaWriters
 
     /// <summary>
     /// A viewbox whose child shows the model's values, so its size changes with each model: the child at its own size in a
-    /// box the fit module scales it in (<c>data-aioros-fit</c>: the stretch, the stretch direction, the axes the box is
-    /// given, and the alignment over the room left), as Avalonia scales it into the room it arranges.
+    /// box the fit module scales it in (<c>data-aioros-fit</c>: the stretch, the stretch direction, how each axis gets its
+    /// room, and the alignment), as Avalonia scales it into the room it measures it with and places it in its slot.
     /// </summary>
     private static void WriteFitted(HtmlContext context, Viewbox viewbox, Control child, ParentKind parent)
     {
-        var stretched = viewbox.Stretch != Stretch.None;
         var style = context.Box(viewbox, parent);
-        var spread = double.IsNaN(viewbox.Width) && double.IsNaN(viewbox.Height) && stretched;
-        style.Append(spread ? "width:100%;" : string.Empty).Append("position:relative;");
-        var axes = (spread || !double.IsNaN(viewbox.Width) ? "w" : string.Empty) + (!double.IsNaN(viewbox.Height) ? "h" : string.Empty);
-        style.Append(Centered(viewbox, parent, axes));
+        var across = Room(viewbox.Width, MeasureRoom.Unbounded(viewbox, horizontal: true), viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && StretchesAcross(parent));
+        var down = Room(viewbox.Height, MeasureRoom.Unbounded(viewbox, horizontal: false), viewbox.VerticalAlignment == VerticalAlignment.Stretch && StretchesDown(parent));
+        var main = parent switch
+        {
+            ParentKind.Column or ParentKind.Single => down,
+            ParentKind.Row or ParentKind.Wrap => across,
+            _ => 'g',
+        };
+        style.Append("position:relative;pointer-events:none;").Append(main is 'f' or 'a' ? "flex:none;" : string.Empty);
+        if (viewbox.Stretch == Stretch.None)
+        {
+            WriteUnscaled(context, viewbox, child, style, across, down);
+            return;
+        }
+
         var fit = string.Join(' ',
             viewbox.Stretch switch { Stretch.None => "n", Stretch.Fill => "f", Stretch.UniformToFill => "c", _ => "u" },
             viewbox.StretchDirection switch { StretchDirection.UpOnly => "u", StretchDirection.DownOnly => "d", _ => "b" },
-            axes.Length == 0 ? "-" : axes,
+            across.ToString(),
+            down.ToString(),
             viewbox.HorizontalAlignment switch { HorizontalAlignment.Left => "0", HorizontalAlignment.Right => "1", _ => "0.5" },
             viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" });
-        context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0}}\n");
+        context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
         context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
@@ -183,21 +196,41 @@ internal static class MediaWriters
     private const string FittedChild = "vbf";
 
     /// <summary>
-    /// The place of a fitted viewbox stretched along an axis it takes the scaled child's length on: Avalonia arranges a
-    /// control smaller than its slot at the slot's center where it is stretched.
+    /// An unstretched viewbox, which scales its child by 1 whatever its size: no script, the child at its own size in a
+    /// flex box aligned as the slot places it, a child larger than its room kept at the box's corner (<c>safe</c>), as
+    /// Avalonia arranges an overflowing child from its origin.
     /// </summary>
-    private static string Centered(Viewbox viewbox, ParentKind parent, string axes)
+    private static void WriteUnscaled(HtmlContext context, Viewbox viewbox, Control child, StringBuilder style, char across, char down)
     {
-        var across = viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && !axes.Contains('w', StringComparison.Ordinal);
-        var down = viewbox.VerticalAlignment == VerticalAlignment.Stretch && !axes.Contains('h', StringComparison.Ordinal);
-        return parent switch
-        {
-            ParentKind.Column or ParentKind.Single => across ? "align-self:center;" : string.Empty,
-            ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform => (across ? "justify-self:center;" : string.Empty) + (down ? "align-self:center;" : string.Empty),
-            ParentKind.Row or ParentKind.Wrap => down ? "align-self:center;" : string.Empty,
-            _ => string.Empty,
-        };
+        style.Append("display:flex;");
+        style.Append(across is 'g' or 'r' ? $"justify-content:safe {Place(viewbox.HorizontalAlignment == HorizontalAlignment.Left ? 0 : viewbox.HorizontalAlignment == HorizontalAlignment.Right ? 2 : 1)};" : string.Empty);
+        style.Append(down is 'g' or 'r' ? $"align-items:safe {Place(viewbox.VerticalAlignment == VerticalAlignment.Top ? 0 : viewbox.VerticalAlignment == VerticalAlignment.Bottom ? 2 : 1)};" : "align-items:flex-start;");
+        context.Sheet.AddRule(UnscaledChild, $".{UnscaledChild}{{flex:none;width:max-content;pointer-events:auto}}\n");
+        context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\"><div class=\"{UnscaledChild}\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div>");
     }
+
+    private static string Place(int side) => side switch { 0 => "flex-start", 2 => "flex-end", _ => "center" };
+
+    private const string UnscaledChild = "vbn";
+
+    /// <summary>
+    /// How a fitted viewbox gets its room along an axis: <c>g</c> its own length; <c>f</c> none, Avalonia measuring it
+    /// with unbounded room there, so it takes the scaled child's length; <c>r</c> its slot, which the web stretches it
+    /// over as Avalonia's stretched alignment does, the child aligned inside; <c>a</c> its slot, which the fit module
+    /// measures and gives it as much of as the scaled child takes, its alignment placing it.
+    /// </summary>
+    private static char Room(double length, bool unbounded, bool stretched) =>
+        !double.IsNaN(length) ? 'g' : unbounded ? 'f' : stretched ? 'r' : 'a';
+
+    /// <summary>Whether the web stretches a stretched child over its slot's width in this parent, as Avalonia does.</summary>
+    private static bool StretchesAcross(ParentKind parent) =>
+        parent is ParentKind.Column or ParentKind.Single or ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform;
+
+    /// <summary>Whether the web stretches a stretched child over its slot's height in this parent, as Avalonia does.</summary>
+    private static bool StretchesDown(ParentKind parent) =>
+        parent is ParentKind.Single or ParentKind.Row or ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform;
 
     /// <summary>Whether a viewbox's child, or anything it holds, reads the model for more than a color, which would change its size.</summary>
     private static bool Varies(Control child) =>

@@ -18,21 +18,29 @@ function scaling(stretch, direction, width, height, natural, tall) {
   }
   return [x, y];
 }
+function room(box, mode, axis) {
+  if (mode === "f") return Infinity;
+  if (mode === "a") box.style[axis] = "100%";
+  const length = box.getBoundingClientRect()[axis];
+  return length;
+}
 function fit(box) {
   const content = box && box.firstElementChild;
   if (!content) return;
   content.style.transform = "none";
-  const [stretch, direction, axes, alignX, alignY] = box.getAttribute(fitAttribute).split(" "),
+  const [stretch, direction, across, down, alignX, alignY] = box.getAttribute(fitAttribute).split(" "),
     measured = content.getBoundingClientRect(),
     natural = Math.ceil(measured.width - 0.001),
     tall = Math.ceil(measured.height - 0.001),
-    room = box.getBoundingClientRect(),
-    [x, y] = scaling(stretch, direction, axes.includes("w") ? room.width : Infinity, axes.includes("h") ? room.height : Infinity, natural, tall);
-  axes.includes("w") || (box.style.width = natural * x + "px");
-  axes.includes("h") || (box.style.height = tall * y + "px");
-  const shown = box.getBoundingClientRect(),
-    left = Math.max(0, shown.width - natural * x) * +alignX,
-    top = Math.max(0, shown.height - tall * y) * +alignY;
+    width = room(box, across, "width"),
+    height = room(box, down, "height"),
+    [x, y] = scaling(stretch, direction, width, height, natural, tall),
+    wide = natural * x,
+    high = tall * y;
+  if (across === "f" || across === "a") box.style.width = Math.min(wide, width) + "px";
+  if (down === "f" || down === "a") box.style.height = Math.min(high, height) + "px";
+  const left = across === "g" || across === "r" ? Math.max(0, width - wide) * +alignX : 0,
+    top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
   content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;
 }
 function init() {

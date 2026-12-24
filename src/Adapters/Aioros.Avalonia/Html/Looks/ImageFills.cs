@@ -1,6 +1,8 @@
+using System.Globalization;
 using Aioros.Avalonia.Hosting;
 using Aioros.Runtime.Rendering;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
@@ -30,6 +32,36 @@ internal static class ImageFills
     {
         var variant = ImageVariant.FromQuery(query);
         return source => Url(source, variant);
+    }
+
+    /// <summary>
+    /// The mark of a box whose image brush needs a drawn tile its size alone gives (<c>data-aioros-tile</c>): a part of the
+    /// bitmap (<c>SourceRect</c>), or a stretched bitmap in a relative destination, in a box without a length of its own.
+    /// The tile module measures the box and asks for the tile of its destination, as the server does for a box of known
+    /// size: the mark names the destination, whether it tiles, the variant's opacity and flips, and the tile's stretch,
+    /// alignment and source.
+    /// </summary>
+    public static string Attributes(Control control)
+    {
+        var brush = control switch { Border border => border.Background, Panel panel => panel.Background, _ => null };
+        if (brush is not ImageBrush image || BoxStyles.Sized(control) != default)
+        {
+            return string.Empty;
+        }
+
+        var destination = image.DestinationRect;
+        var cut = ImageTile.Cuts(image);
+        if (destination.Unit == RelativeUnit.Absolute || (!cut && (destination == RelativeRect.Fill || image.Stretch == Stretch.Fill)))
+        {
+            return string.Empty;
+        }
+
+        var tile = new ImageTile(1, 1, image.Stretch, image.AlignmentX, image.AlignmentY, cut ? image.SourceRect : RelativeRect.Fill).Query["t=1x1&".Length..];
+        var variant = (ImageVariant.Of(image) with { Tile = null }).Query.TrimStart('?');
+        var rect = destination.Rect;
+        var mark = string.Create(CultureInfo.InvariantCulture,
+            $"r{rect.X:0.####},{rect.Y:0.####},{rect.Width:0.####},{rect.Height:0.####} {(image.TileMode == TileMode.None ? 0 : 1)} {(variant.Length == 0 ? "-" : variant)} {tile}");
+        return $" data-aioros-tile=\"{CssValues.Encode(mark)}\"";
     }
 
     private static string Url(object? source, ImageVariant variant) => source is Bitmap bitmap ? $"url({ServedImages.Source(bitmap, variant)})" : "none";

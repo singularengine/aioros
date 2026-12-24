@@ -152,5 +152,6 @@ public static class PageEndpoints
         endpoints.MapGet(Documents.RangeScript.Prefix + "{name}", Documents.RangeScript.ServeAsync);
         endpoints.MapGet(Documents.ScrollerScript.Prefix + "{name}", Documents.ScrollerScript.ServeAsync);
         endpoints.MapGet(Documents.FitScript.Prefix + "{name}", Documents.FitScript.ServeAsync);
+        endpoints.MapGet(Documents.TileScript.Prefix + "{name}", Documents.TileScript.ServeAsync);
     }
 }

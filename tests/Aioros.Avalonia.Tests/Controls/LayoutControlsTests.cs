@@ -969,6 +969,34 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-114")]
+    public async Task ItemsAListHoldsInAnOverlappingCellPaintInTheirListsTurnAsync()
+    {
+        const string Body = """
+            <Grid Width="160" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <ItemsControl ItemsSource="{Binding Readings}" Margin="10">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Probe">
+                    <StackPanel Orientation="Horizontal">
+                      <Border Classes="tile" Width="30" Height="30" Background="{Binding From}" RenderTransform="rotate(10deg)" />
+                      <Border Width="20" Height="30" Background="{Binding To}" Opacity="{Binding Fade}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Background="Lime" />
+            </Grid>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Telemetry(), new Telemetry());
+        var shot = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(planned, EngineFixture.Body(planned, new Telemetry()), 200, 80));
+        var tile = shot.GetPixel(25, 25);
+
+        Assert.True(tile is { Red: < 40, Green: > 200, Blue: < 40 }, tile.ToString());
+        Assert.Contains("z-index:0;", planned.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-112")]
     public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
     {

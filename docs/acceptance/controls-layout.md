@@ -620,3 +620,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a page whose root `ScrollViewer` holds four 100 px cards in a `WrapPanel` over 1200 px of content, and the same page with `AllowAutoHide="False"`
 - **When** Chromium lays the pages out 400 px wide with classic scroll bars, scrolls the first to its end and moves the pointer over it
 - **Then** the first viewer is 400 px wide inside (`vo`: `scrollbar-width:none`) and its cards fit one row, its thumb is drawn at the viewer's right edge by its bottom and not by its top, and the second viewer keeps the browser's bar, its cards wrapping.
+
+### LAYOUT-114: Items a list holds in an overlapping cell paint in their list's turn
+
+*Precedent: LAYOUT-111 judged a list by its panel alone, so a transformed or filtered item of a list in a grid's cell painted over the cell's later siblings; Avalonia paints the list, and every item it holds, in the list's turn (CSS 2.2 Appendix E's layer of positioned boxes, as LAYOUT-111). Only what an item's template sets counts, not a look a state gives it, which differs between the item the plan learns the template from and the model's items.*
+
+- **Given** a grid holding an items control whose item template holds a border the model colors with `RenderTransform="rotate(10deg)"`, and after it, in the same cell, a lime `Border` over it
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
+- **Then** the plan is reusable, the same HTML as a page compiled with that model, the grid's children are written `z-index:0`, and the lime border covers the turned item, as on the desktop.

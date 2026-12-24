@@ -5,6 +5,7 @@ using Aioros.Avalonia.Html.Panels;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Layout;
@@ -313,13 +314,24 @@ internal static class BoxStyles
     /// <summary>
     /// Whether something the control holds paints in the layer of positioned elements, which CSS paints after the boxes that
     /// are not positioned whatever their order: a transformed, layered or placed box, a canvas, or a box given a layer, among
-    /// the content it shows (its logical descendants, not the parts of a template a writer writes as it chooses), a list
-    /// by its panel alone, as its items are the model's, which the plan writes from one template.
+    /// the content it shows (its logical descendants, not the parts of a template a writer writes as it chooses), a list's
+    /// among its panel and what its items show; in an item, only what its template sets, not a look a state gives (a
+    /// checked toggle's scale), which differs between the items the plan learns its template from and the model's.
     /// </summary>
-    private static bool Escapes(Control control) =>
+    private static bool Escapes(Control control) => Escapes(control, inItem: false);
+
+    private static bool Escapes(Control control, bool inItem) =>
         control is ItemsControl items
-            ? items.ItemsPanelRoot is Canvas
-            : control.GetLogicalChildren().OfType<Control>().Any(held => held.IsVisible && (held is Canvas || held.ZIndex != 0 || Moves(held) || Layered(held) || Escapes(held)));
+            ? items.ItemsPanelRoot is Canvas || items.GetRealizedContainers().Any(container => Raised(container, inItem: true) || Shown(container).Any(held => Raised(held, inItem: true)))
+            : control.GetLogicalChildren().OfType<Control>().Any(held => Raised(held, inItem));
+
+    private static IEnumerable<Control> Shown(Control container) =>
+        container is ContentPresenter { Child: { } child } && !container.GetLogicalChildren().Contains(child) ? [child] : container.GetLogicalChildren().OfType<Control>();
+
+    private static bool Raised(Control held, bool inItem) =>
+        held.IsVisible && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
+
+    private static bool Set(Control held, AvaloniaProperty property) => held.GetDiagnostic(property).Priority is not BindingPriority.StyleTrigger and not BindingPriority.Animation;
 
     /// <summary>
     /// The layer a lifted child takes: 0, rising to 1 while it is or holds the focused element so no later sibling beside it

@@ -152,7 +152,7 @@ internal static class TextInputWriters
 
     private static void Flags(HtmlContext context, Control control, string? placeholder, int maxLength, AvaloniaProperty<bool>? readOnly)
     {
-        var hint = control is MaskedTextBox ? null : new[] { TextBox.PlaceholderTextProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.FirstOrDefault(property => LocalBindings.IsBound(control, property));
+        var hint = control is MaskedTextBox ? null : new[] { TextBox.PlaceholderTextProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.FirstOrDefault(property => LocalBindings.Of(control, property) is IDescription { Description: { } path } && !ElementBindings.Parse(path.TrimStart('!')).Success);
         RequireLiteral(context, control, [.. new AvaloniaProperty[] { TextBox.PlaceholderTextProperty, TextBox.MaxLengthProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.Where(property => property != hint)]);
         if (hint is not null)
         {

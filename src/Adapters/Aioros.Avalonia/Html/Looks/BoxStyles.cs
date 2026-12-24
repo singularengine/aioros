@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -311,10 +312,11 @@ internal static class BoxStyles
 
     /// <summary>
     /// Whether something the control holds paints in the layer of positioned elements, which CSS paints after the boxes that
-    /// are not positioned whatever their order: a transformed, layered or placed box, a canvas, or a box given a layer.
+    /// are not positioned whatever their order: a transformed, layered or placed box, a canvas, or a box given a layer, among
+    /// the content it shows (its logical descendants, not the parts of a template a writer writes as it chooses).
     /// </summary>
     private static bool Escapes(Control control) =>
-        control.GetVisualDescendants().OfType<Control>().Any(held => held is Canvas || held.ZIndex != 0 || Moves(held) || Layered(held));
+        control.GetLogicalDescendants().OfType<Control>().Any(held => held.IsVisible && (held is Canvas || held.ZIndex != 0 || Moves(held) || Layered(held)));
 
     /// <summary>
     /// The layer a lifted child takes: 0, rising to 1 while it is or holds the focused element so no later sibling beside it

@@ -285,3 +285,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a `ProgressBar` with `Minimum="0"`, a bound `Maximum` and a bound `Value` (Aurora's track position over its duration)
 - **When** the page is compiled for a 200 long track and rendered for an 80 long one, also from the plans file
 - **Then** the plan is reusable, its `<progress>` writes each model's range (`max="80" value="60"`), and the second model's page matches its desktop render within 3% of its pixels; a bar showing its progress text, whose text reads the range, keeps failing the plan with its maximum named.
+
+## Ranges bound two way
+
+### RANGES-60: A slider and a number box bound two way post as they change
+
+- **Given** a `Slider` whose `Value` is bound two way, a `Slider` whose `Value` is bound one way, and a `NumericUpDown` whose `Value` is bound two way, beside a text that reads the first slider's value
+- **When** the page is written, and the first slider's field is posted with `180`
+- **Then** the two-way slider's `<input type="range">` carries `data-change data-throttle="100"`, the number box's `<input type="number">` carries `data-change`, the one-way slider carries neither; the post sets the model's value to 180 and its answer shows `Facing 180`.
+
+*Precedent: BUTTONS-129, as a two-way toggle posts; Avalonia's slider updates its source as the thumb moves, and LiveView's `phx-throttle` limits a range's events while it is dragged; found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*

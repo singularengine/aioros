@@ -78,6 +78,7 @@ internal static class TextInputWriters
         context.Plan.Literal(number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
         context.Plan.Literal(" step=\"any\"");
         Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
+        context.Plan.Literal(ChangedFields.Checked(number, NumericUpDown.ValueProperty));
         context.Plan.Literal(" value=\"");
         TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, Slots.FormatOf("invariant"));
         context.Plan.Literal("\">");

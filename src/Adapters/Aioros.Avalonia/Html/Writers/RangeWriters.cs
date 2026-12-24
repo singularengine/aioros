@@ -26,6 +26,7 @@ internal static class RangeWriters
         context.Plan.Literal($"\" min=\"{CssValues.Num(slider.Minimum)}\" max=\"{CssValues.Num(slider.Maximum)}\" step=\"{step}\" value=\"");
         context.Plan.Value(slider, RangeBase.ValueProperty, ValueFormat.CssNumber);
         context.Plan.Literal("\"");
+        context.Plan.Literal(ChangedFields.Dragged(slider, RangeBase.ValueProperty));
         context.Invalid(slider);
         context.Root(slider, classes, style);
         if (BoundStyles.Slots(slider).Count == 0)

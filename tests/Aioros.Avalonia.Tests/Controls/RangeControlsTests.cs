@@ -446,5 +446,29 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         Assert.Equal(("band", "clear", "clear"), (At(desktop, 290), At(desktop, 298), At(desktop, 299)));
         Assert.Equal(("band", "clear", "clear"), (At(web, 290), At(web, 298), At(web, 299)));
     }
+
+    [Fact]
+    [Trait("AC", "RANGES-60")]
+    public async Task ASliderAndANumberBoxBoundTwoWayPostAsTheyChangeAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <Slider Minimum="0" Maximum="360" Value="{Binding Yaw}" />
+              <Slider Minimum="0" Maximum="360" Value="{Binding Shown, Mode=OneWay}" />
+              <NumericUpDown Value="{Binding Count}" />
+              <TextBlock Text="{Binding Heading}" />
+            </StackPanel>
+            """;
+        var model = new Dial();
+
+        var html = await fixture.OrdinalHtmlAsync(Body, model);
+        var posted = await fixture.PostInOrderAsync(Body, model, ("f0", "180"));
+
+        Assert.Equal(1, Regex.Count(html, "<input type=\"range\"[^>]* data-change data-throttle=\"100\""));
+        Assert.Equal(1, Regex.Count(html, "<input type=\"range\"(?![^>]*data-change)[^>]*>"));
+        Assert.Matches("<input type=\"number\"[^>]* data-change", html);
+        Assert.Equal(180, model.Yaw);
+        Assert.Contains("Facing 180", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
+    }
 }
 

@@ -315,4 +315,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ViewCall = new(
+        "AIOROS069",
+        "A call that moves the focus or the scroll in the page's code does not run in the browser",
+        "'{0}' does not run in the browser: {1}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

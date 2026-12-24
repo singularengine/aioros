@@ -25,6 +25,9 @@ internal static class TestSites
         .. At<BubblingPage>("Bubbling", "Outer", 't', 'k'),
         .. At<BubblingPage>("Bubbling", "Inner", 't'),
         .. At<BubblingPage>("Bubbling", "Tappable", 't'),
+        .. At<ChatPage>("Chat", "Composer", 'F'),
+        .. At<ChatPage>("Chat", "Scroller", 'E'),
+        .. At<KeysPage>("Keys", "Pad", 'F'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

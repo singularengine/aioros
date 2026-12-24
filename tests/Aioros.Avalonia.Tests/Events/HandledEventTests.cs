@@ -196,6 +196,22 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
 
     private static string Effects(string body) => System.Net.WebUtility.HtmlDecode(Regex.Match(body, "name=\"_se\" value=\"([^\"]*)\"").Groups[1].Value);
 
+    [Fact]
+    [Trait("AC", "HANDLERS-20")]
+    public async Task TheFocusAndTheScrollToTheEndAPagesCodeGivesAsItLoadsAreWrittenAsync()
+    {
+        var chat = EngineFixture.Body(await fixture.RenderAsync(EngineFixture.Page("Chat"), "light", [null]), [null]);
+        var keys = EngineFixture.Body(await fixture.RenderAsync(EngineFixture.Page("Keys"), "light", [null]), [null]);
+
+        var inputs = Regex.Matches(chat, "<input [^>]*>").Select(static input => input.Value).ToList();
+        Assert.Equal(2, inputs.Count);
+        Assert.Contains(" autofocus", inputs[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("autofocus", inputs[1], StringComparison.Ordinal);
+        Assert.Matches("<div [^>]*data-aioros-follow[^>]*class=\"[^\"]*\\bff\\b", chat);
+        Assert.DoesNotContain("data-aioros-events", chat, StringComparison.Ordinal);
+        Assert.Matches("<div tabindex=\"-1\" autofocus class=\"[^\"]*\"></div><div[^>]*>Turn with the arrows", keys);
+    }
+
     private async Task<string> BodyAsync(Handling model) => EngineFixture.Body(await fixture.RenderAsync(Page, "light", model), model);
 
     private Task<PostOutcome> PostAsync(Handling model, params (string Key, string Value)[] fields) => fixture.PostAsync(Page, model, fields).AsTask();

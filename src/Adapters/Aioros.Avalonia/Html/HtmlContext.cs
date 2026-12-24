@@ -307,6 +307,10 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         control.FlowDirection == ((control.GetVisualParent() as Control)?.FlowDirection ?? global::Avalonia.Media.FlowDirection.LeftToRight) ? string.Empty
         : control.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft ? " dir=\"rtl\"" : " dir=\"ltr\"";
 
+    /// <summary>The focus the control gets as it shows: the prompt's focused control, or one the app's code focuses as the page loads.</summary>
+    private string Focus(Control control) =>
+        ReferenceEquals(control, AutoFocus) ? " autofocus" : AutoFocus is null ? Events.HandledEvents.Focus(control) : string.Empty;
+
     /// <summary>The marks of a region holding answers and of a button waiting for one (<c>a:Web.Answers</c>, <c>a:Web.NeedsAnswer</c>), and of a region answering keys and its buttons' keys (<c>a:Web.KeyScope</c>, <c>a:Web.Keys</c>).</summary>
     private static string AnswerMarks(Control control) =>
         (Web.GetAnswers(control) ? " data-aioros-answers" : string.Empty) + (Web.GetNeedsAnswer(control) ? " data-aioros-needs-answer" : string.Empty)
@@ -329,10 +333,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             Plan.Literal($" id=\"{named}\"");
         }
 
-        if (ReferenceEquals(control, AutoFocus))
-        {
-            Plan.Literal(" autofocus");
-        }
+        Plan.Literal(Focus(control));
 
         Plan.Literal(Direction(control) + AnswerMarks(control));
 

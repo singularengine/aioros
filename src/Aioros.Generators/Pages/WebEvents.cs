@@ -65,11 +65,29 @@ internal static class WebEvents
                     output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnnamedHandlerTarget, found.Location, found.Kind, found.Receiver));
                 }
             }
+
+            Follow(output, sites, ViewCalls.Find(compilation, interactive, classes, output.CancellationToken));
         }
 
         if (Emits(compilation))
         {
             output.AddSource("AiorosHandlers.g.cs", Emit(sites.Distinct()));
+        }
+    }
+
+    /// <summary>Keeps the site of each focus and scroll the web follows, and reports the rest (<c>AIOROS069</c>).</summary>
+    private static void Follow(GeneratorOutput output, List<HandlerTarget> sites, IEnumerable<ViewCall> calls)
+    {
+        foreach (var call in calls)
+        {
+            if (call.Site is { } site)
+            {
+                sites.Add(site);
+            }
+            else if (call.Reason is { } reason)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ViewCall, call.Location, call.Call, reason));
+            }
         }
     }
 

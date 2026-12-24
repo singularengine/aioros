@@ -58,6 +58,8 @@ public sealed class WebEventGeneratorTests
                 public event System.EventHandler<PointerWheelEventArgs>? PointerWheelChanged;
                 public event System.EventHandler<TappedEventArgs>? Tapped;
                 public event System.EventHandler<KeyEventArgs>? KeyDown;
+                public bool Focus() => true;
+                protected virtual void OnPointerPressed(PointerPressedEventArgs e) { }
             }
             public static class DragDrop
             {
@@ -79,6 +81,20 @@ public sealed class WebEventGeneratorTests
             public class Control : Avalonia.Input.InputElement
             {
                 public Classes Classes { get; } = new();
+                public event System.EventHandler<Avalonia.Interactivity.RoutedEventArgs>? Loaded;
+                public event System.EventHandler<System.EventArgs>? AttachedToVisualTree;
+                public void BringIntoView() { }
+                protected virtual void OnAttachedToVisualTree(System.EventArgs e) { }
+            }
+            public class ScrollViewer : Control
+            {
+                public void ScrollToEnd() { }
+                public void ScrollToHome() { }
+            }
+            public class TextBox : Control { }
+            public class ListBox : Control
+            {
+                public void ScrollIntoView(int index) { }
             }
             public class Border : Control { }
             public class Button : Control
@@ -240,6 +256,124 @@ public sealed class WebEventGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-448")]
+    public void TheFocusAndTheScrollToTheEndAPagesCodeGivesNamedControlsAreNamedAtBuildTime()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using System;
+                using System.Collections.Specialized;
+                using Avalonia.Controls;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    private readonly TextBox Composer = new();
+                    private readonly TextBox Search = new();
+                    private readonly ScrollViewer Scroller = new();
+
+                    public HomePage()
+                    {
+                        Composer.Loaded += (_, _) => Composer.Focus();
+                        Search.AttachedToVisualTree += OnShown;
+                        Scroller.Loaded += (_, _) => Scroller.ScrollToEnd();
+                    }
+
+                    private void OnShown(object? sender, EventArgs e) => Search.Focus();
+
+                    private void OnMessages(object? sender, NotifyCollectionChangedEventArgs e) => Post(() => Scroller.ScrollToEnd());
+
+                    private static void Post(Action action) => action();
+
+                    protected override void OnAttachedToVisualTree(EventArgs e) => Focus();
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                  <ScrollViewer Name="Scroller" />
+                  <TextBox Name="Composer" />
+                  <TextBox Name="Search" />
+                </StackPanel>
+                """, extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+        var sites = generated.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("new(typeof(", StringComparison.Ordinal)).ToList();
+        const string page = "/app/Pages/Page.axaml";
+
+        Assert.Equal(
+            [
+                $"new(typeof(global::App.Pages.HomePage), 'F') {{ File = @\"{page}\", Line = 5, Column = 4 }},",
+                $"new(typeof(global::App.Pages.HomePage), 'E') {{ File = @\"{page}\", Line = 4, Column = 4 }},",
+                $"new(typeof(global::App.Pages.HomePage), 'F') {{ File = @\"{page}\", Line = 6, Column = 4 }},",
+                "new(typeof(global::App.Pages.HomePage), 'F'),",
+            ],
+            sites);
+        Assert.Empty(result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS067" or "AIOROS069"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-449")]
+    public void ACallThatMovesTheFocusOrTheScrollTheWebCannotFollowIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+                using Avalonia.Input;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    private readonly TextBox Composer = new();
+                    private readonly Border Row = new();
+                    private readonly ListBox List = new();
+                    private readonly ScrollViewer Scroller = new();
+
+                    public HomePage()
+                    {
+                        Tapped += (_, _) => Composer.Focus();
+                        Row.BringIntoView();
+                        List.ScrollIntoView(0);
+                        Scroller.Loaded += (_, _) => Scroller.ScrollToHome();
+                        Loaded += (_, _) => new Border().Focus();
+                    }
+                }
+
+                public sealed class Pad : Border
+                {
+                    protected override void OnPointerPressed(PointerPressedEventArgs e) => Focus();
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                  <TextBox Name="Composer" />
+                  <Border Name="Row" />
+                  <ListBox Name="List" />
+                  <ScrollViewer Name="Scroller" />
+                </StackPanel>
+                """, extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS069")
+            .Select(static diagnostic => (Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.Severity, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture)))
+            .OrderBy(static warning => warning.Line)
+            .ToList();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+
+        Assert.Equal([15, 16, 17, 18, 19], warnings.Select(static warning => warning.Line));
+        Assert.All(warnings, static warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, static warning => Assert.Contains("does not run in the browser", warning.Message, StringComparison.Ordinal));
+        Assert.StartsWith("'Composer.Focus()' does not run in the browser: the focus a handler gives once the page is shown stays on the server", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'Row.BringIntoView()' does not run in the browser: the browser keeps its own scroll", warnings[1].Message, StringComparison.Ordinal);
+        Assert.Contains("cannot find new Border()", warnings[4].Message, StringComparison.Ordinal);
+        Assert.All(warnings, static warning => Assert.Contains("ScrollToEnd on a named ScrollViewer", warning.Message, StringComparison.Ordinal));
+        Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("'E'", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-446")]
     public void AHandlerOnAControlTheBuildCannotNameIsReported()
     {
@@ -284,6 +418,7 @@ public sealed class WebEventGeneratorTests
         Assert.All(warnings, static warning => Assert.Contains("so this handler does not run on the web", warning.Message, StringComparison.Ordinal));
         Assert.All(warnings, static warning => Assert.Contains("on an element with an x:Name, on the control itself (this)", warning.Message, StringComparison.Ordinal));
         var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
-        Assert.DoesNotContain("new(typeof(", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("'E'", generated, StringComparison.Ordinal);
     }
 }

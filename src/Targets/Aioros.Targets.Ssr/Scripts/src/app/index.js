@@ -295,10 +295,12 @@ function prefetch(url) {
     p: fetchPage(url, 0, 1).catch(() => null)
   });
 }
-function scrollToTop() {
+function showFromTop() {
   scrollTo(0, 0);
   const g = document.querySelector("[data-aioros-page]");
   document.querySelectorAll(".vs,.vsx").forEach(x => (!g || x.contains(g)) && (x.scrollTop = 0));
+  const f = document.querySelector(".aioros-body [autofocus]:not(dialog [autofocus])");
+  f && f.focus({ preventScroll: true });
 }
 async function go(url, push, keep, z, d) {
   const hit = prefetched.get(url);
@@ -354,7 +356,7 @@ async function showAnswer(r, push, keep) {
       history.pushState(null, "", r.url);
       shownAddress = pageAddress();
     }
-    if (!keep) scrollToTop();
+    if (!keep) showFromTop();
     leaveModals();
     reloading || resetPopovers();
     openPrompts();
@@ -388,7 +390,7 @@ async function showAnswer(r, push, keep) {
     shownAddress = pageAddress();
   }
   if (pg) markCurrentLinks();
-  if (!keep) scrollToTop();
+  if (!keep) showFromTop();
   leaveModals();
   reloading || resetPopovers();
   openPrompts();

@@ -612,3 +612,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a page whose root grid has rows `Auto,*,Auto`, its star row holding a grid of two columns stacked below 600 px, each column a 300 px border, and its last row a 40 px red border; and a page whose root grid of columns `200,*`, stacked below 600 px, holds a 600 px border and a panel with a `ScrollViewer` of 2000 px of content
 - **When** Chromium lays the pages out 390 px wide and 500 px high, and the first 800 px wide
 - **Then** at 390 px the red border starts where the stacked second column ends (640 px) and the document scrolls to 680 px, as the grids holding the stacked grid take their content's height; at 800 px the red border ends at the viewport's bottom (500 px), the star row unchanged; and the stacked scroll viewer starts at 600 px, 500 px high (the viewport's), in a document 1100 px high.
+
+### LAYOUT-113: A shell's scroll viewer overlays its bar as Avalonia's hiding one does
+
+*Precedent: found in Prism, whose root `ScrollViewer` lost a classic scroll bar's 15 px on the web and wrapped the fourth of four KPI cards that fit one row on the desktop. Fluent's `ScrollViewer` hides its bars (`AllowAutoHide`, true by default) and draws them over the content, a thin thumb that shows while the pointer moves over it; the web's overlay scroll bars (macOS, iOS, Android) take no width either, and on a classic one the viewer draws its own thumb, moved by its scroll timeline (`animation-timeline:scroll()`, Scroll-driven Animations), as Fluent's thin indicator. A viewer with `AllowAutoHide="False"`, whose bar takes its width on the desktop, keeps the browser's.*
+
+- **Given** a page whose root `ScrollViewer` holds four 100 px cards in a `WrapPanel` over 1200 px of content, and the same page with `AllowAutoHide="False"`
+- **When** Chromium lays the pages out 400 px wide with classic scroll bars, scrolls the first to its end and moves the pointer over it
+- **Then** the first viewer is 400 px wide inside (`vo`: `scrollbar-width:none`) and its cards fit one row, its thumb is drawn at the viewer's right edge by its bottom and not by its top, and the second viewer keeps the browser's bar, its cards wrapping.

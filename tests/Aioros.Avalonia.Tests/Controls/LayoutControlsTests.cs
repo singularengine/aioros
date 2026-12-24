@@ -1009,6 +1009,37 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-113")]
+    public async Task AShellsScrollViewerOverlaysItsBarAsAvaloniasHidingOneDoesAsync()
+    {
+        const string Cards = """
+            <WrapPanel ItemSpacing="0">
+              <Border Width="100" Height="300" Background="Red" /><Border Width="100" Height="300" Background="Lime" />
+              <Border Width="100" Height="300" Background="Blue" /><Border Width="100" Height="300" Background="Teal" />
+            </WrapPanel>
+            """;
+        var hiding = await fixture.CompileAsync($"""<ScrollViewer><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        var kept = await fixture.CompileAsync($"""<ScrollViewer AllowAutoHide="False"><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"], IgnoreDefaultArgs = ["--hide-scrollbars"] });
+        var tab = await BrowserLayout.ShowAsync(browser, hiding, EngineFixture.Body(hiding), new() { ViewportSize = new() { Width = 400, Height = 300 } });
+        const string Layout = "() => { const s = document.querySelector('.vs'); const cards = [...s.querySelectorAll('div')].filter(e => e.getBoundingClientRect().width === 100); return [s.clientWidth, new Set(cards.map(e => e.getBoundingClientRect().top)).size].join(' '); }";
+        var overlaid = await tab.EvaluateAsync<string>(Layout);
+        await tab.EvaluateAsync("() => document.querySelector('.vs').scrollTo(0, 1200)");
+        await tab.Mouse.MoveAsync(200, 150);
+        await tab.EvaluateAsync("() => new Promise(done => getComputedStyle(document.querySelector('.vs'), '::before').opacity === '1' ? done() : document.querySelector('.vs').addEventListener('transitionend', done, { once: true }))");
+        var shot = SkiaSharp.SKBitmap.Decode(await tab.ScreenshotAsync());
+        var thumb = shot.GetPixel(395, 280);
+        var top = shot.GetPixel(395, 20);
+        var classic = await (await BrowserLayout.ShowAsync(browser, kept, EngineFixture.Body(kept), new() { ViewportSize = new() { Width = 400, Height = 300 } })).EvaluateAsync<string>(Layout);
+
+        Assert.Equal("400 1", overlaid);
+        Assert.True(thumb.Red < 200 && thumb.Red == thumb.Green && thumb.Green == thumb.Blue, thumb.ToString());
+        Assert.Equal(SkiaSharp.SKColors.White, top);
+        Assert.NotEqual("400 1", classic);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-53")]
     public async Task SelfDrawnGradientsAreSvgGradientsAsync()
     {

@@ -24,7 +24,18 @@ internal static class ViewportShells
 
     public const string ScrollBoth = "vsx";
 
-    public const string Css = "form:has(.vf){height:100dvh;min-height:0!important;overflow:hidden}\n.vf{min-height:0!important}\n.c>.vf{flex:1 1 0!important}\n.vs{overflow:hidden auto!important}\n.vsx{overflow:auto!important}\n";
+    public const string Overlay = "vo";
+
+    /// <summary>
+    /// The shell's rules; a viewer whose bar hides (<c>AllowAutoHide</c>, Fluent's default) draws no classic bar, which
+    /// would take its width from the content where Avalonia's bar overlays it, but a thin thumb of its own: the sticky
+    /// <c>::before</c> its scroll timeline moves down the viewer as it scrolls, shown while the pointer is over the viewer.
+    /// </summary>
+    public const string Css = "form:has(.vf){height:100dvh;min-height:0!important;overflow:hidden}\n.vf{min-height:0!important}\n.c>.vf{flex:1 1 0!important}\n.vs{overflow:hidden auto!important}\n.vsx{overflow:auto!important}\n"
+        + "@property --vo{syntax:\"<number>\";inherits:true;initial-value:0}\n@property --vov{syntax:\"<number>\";inherits:true;initial-value:0}\n@keyframes avo{from{--vo:0;--vov:1}to{--vo:1;--vov:1}}\n"
+        + ".vo{scrollbar-width:none;animation:avo linear both;animation-timeline:scroll(self block)}\n.vo::-webkit-scrollbar{display:none}\n"
+        + ".vo::before{content:\"\";position:sticky;top:calc(var(--vo)*(100% - 44px) + 2px);display:block;flex:none;align-self:flex-end;box-sizing:border-box;width:6px;height:40px;margin:0 2px -40px auto;border-radius:3px;background:color-mix(in srgb,currentColor 45%,transparent);opacity:0;transition:opacity .2s;z-index:1;pointer-events:none}\n"
+        + ".vo:hover::before{opacity:var(--vov)}\n";
 
     /// <summary>The role of each control of the tree that holds <paramref name="control"/>: a filling element or a scroll container.</summary>
     public static Dictionary<Control, string> Roles(Control control)
@@ -43,7 +54,7 @@ internal static class ViewportShells
                 continue;
             }
 
-            roles[scroll] = Fill + " " + (ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll);
+            roles[scroll] = Fill + " " + (ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll) + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
             chain.ForEach(element => roles.TryAdd(element, Fill));
         }
 

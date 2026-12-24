@@ -140,7 +140,7 @@ internal sealed class StyleSheet
     /// </summary>
     private static string Document(string name) =>
         $"form:has(.{name}),form:has(.{name})>*{{height:auto!important;overflow:visible!important}}:has(.{name}){{grid-template-rows:none!important}}"
-        + $":is(.vf,.vs,.vsx):has(.{name}),.{name}.vf{{flex:none!important;height:auto!important;min-height:auto!important;overflow:visible!important}}"
+        + $":is(.vf,.vs,.vsx):has(.{name}),.{name}.vf{{flex:none!important;height:auto!important;min-height:auto!important;overflow:visible!important;animation:none!important}}"
         + $".{name}>:has(.vs,.vsx){{height:100dvh!important}}";
 
     public string Build(string colorScheme)

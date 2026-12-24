@@ -400,3 +400,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a `Canvas` holding a `Polygon` whose points the model gives with a `BlurEffect` of radius 26, a `Rectangle` with a `DropShadowEffect`, and an `Ellipse` with no effect
 - **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
 - **Then** the plan is reusable and the polygon is written `filter="url(#vf…)"` referring to a `<filter>` of `<feGaussianBlur stdDeviation="8.006"/>` in sRGB, the rectangle to one of `<feDropShadow>`, the ellipse with none, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels.
+
+### MEDIA-55: A shrinking viewbox in a centered stack keeps its child's size
+
+*Precedent: found in Neon, whose `Viewbox StretchDirection="DownOnly"` headline in a centered hero stack was drawn at the width of the sub line under it. Avalonia measures the stack's children with the stack's room, so the viewbox, which only shrinks, keeps its child's size where it fits and the stack is as wide as the headline; a box whose width is a percentage of a stack sized by its content contributes no width to it (CSS Sizing 3, cyclic percentages), where its own width capped by its room (`max-width:100%`) does.*
+
+- **Given** a `StackPanel` centered in the page holding a `Viewbox` with `StretchDirection="DownOnly"` around a 48 px headline, and a narrower 14 px text under it
+- **When** the page is laid out in Chromium 600 px wide, and 300 px wide
+- **Then** at 600 px the web's pixels are the desktop render's, at most 3% of them differing, the viewbox written at its child's width (`width:…px;max-width:100%`); at 300 px, narrower than the headline, the viewbox shrinks to the page's 300 px.

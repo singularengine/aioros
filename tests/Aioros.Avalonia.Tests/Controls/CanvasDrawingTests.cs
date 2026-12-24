@@ -134,6 +134,25 @@ public sealed class CanvasDrawingTests(EngineFixture fixture)
         Assert.Equal(2, html.Split(" filter=\"url(#vf").Length - 1);
     }
 
+    [Fact]
+    [Trait("AC", "MEDIA-55")]
+    public async Task AShrinkingViewboxInACenteredStackKeepsItsChildsSizeAsync()
+    {
+        const string Body = """
+            <StackPanel HorizontalAlignment="Center" Spacing="8" Margin="0,10">
+              <Viewbox StretchDirection="DownOnly"><TextBlock Text="Design in motion." FontSize="48" FontWeight="Bold" Foreground="#7B5CFF" /></Viewbox>
+              <TextBlock Text="The motion canvas." FontSize="14" HorizontalAlignment="Center" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = await BrowserLayout.ScreenshotAsync(page, 600, 120);
+        var desktop = await fixture.CaptureAsync(Body, null, 600, 120);
+        var narrow = await BrowserLayout.EvaluateAsync(page, 300, 120, "() => String(Math.round(document.querySelector('svg').getBoundingClientRect().width))");
+
+        Assert.InRange(Pixels.Differing(desktop, web, 600, 120), 0, 0.03);
+        Assert.Equal("300", narrow);
+    }
+
     /// <summary>Checks that the page plans like Avalonia for two models and that its plan, given the second, draws what Avalonia draws for it.</summary>
     private async Task<CompiledPage> FollowsAsync(string body, int width, int height)
     {

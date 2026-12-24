@@ -1,4 +1,5 @@
 const doc = document,
+  singleLine = "input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file],[type=range],[type=color])",
   tabSelector = "[role=tab]",
   tabsOf = x => x.closest("[data-aioros-tabs]"),
   tabListOf = x => x.closest("[role=tablist]"),
@@ -54,7 +55,7 @@ doc.addEventListener("keydown", e => {
   let b;
   for (let x = t.closest ? t : null; x && !b; x = x.parentElement) for (let y = x.previousElementSibling; y?.matches(S) && !b; y = y.previousElementSibling) y.matches(q) && (b = y);
   b = b || doc.querySelector(q + ":not(" + S + ")");
-  if (b && (m || e.altKey || !t.closest?.("input,textarea,select,[contenteditable]"))) {
+  if (b && (m || e.altKey || !t.closest?.("input,textarea,select,[contenteditable]") || e.code == "Enter" && t.matches?.(singleLine))) {
     e.preventDefault();
     b.matches("dialog") ? b.open ? b.close() : b.showModal() : b.click();
     return;

@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-78 criteria. Each has an identifier and exactly one test.
+79 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -558,3 +558,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `ListBox` whose item template holds a `ToggleButton` beside the item's text, the toggle's `IsChecked` bound to the item
 - **When** the page is rendered and the second item's toggle is clicked in Chromium
 - **Then** no `<label>` holds another (the toggle is a `<span>` whose check box covers it, `class="vh vc"`), the click checks the toggle's box and leaves the item unselected, and a click on the item's text selects the item.
+
+### BUTTONS-142: A toggle a state transforms in a list keeps its rest look in its class
+
+*Precedent: the side finding of LAYOUT-114, a `ToggleButton.star:checked` setting `RenderTransform` on a toggle whose `IsChecked` an item binds, as Atlas's favourite star could. Fluent's `ToggleButton` theme transitions `RenderTransform` (75 ms, for its pressed scale), so taking `:checked` away to read the toggle at rest started a transition and read its start, the checked scale, into the class the plan learned from a checked item. Avalonia's look at rest is the value once the transition ends, as `StateLooks.Resolve` already reads it with transitions held off.*
+
+- **Given** an items control whose items' template holds a `ToggleButton` with the class `star`, its `IsChecked` bound one way to the item, a style `ToggleButton.star:checked` setting `RenderTransform` to `scale(1.2)`, the first item checked and the second not
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the same HTML as a page compiled with each model: each toggle's class holds no `transform`, and the checked state's rule (`:has(>input:checked)`) holds `transform:matrix(1.2,0,0,1.2,0,0)`.

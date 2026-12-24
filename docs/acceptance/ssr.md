@@ -1882,6 +1882,9 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Then**
   - The drag scrolls the viewer by 39 px times 800 over the track's 156 free pixels (200 px), keeping the thumb shown (`data-aioros-dragging`) until the button is released.
   - The press below the thumb scrolls the viewer down by its 200 px height, the press above it back up by 200 px, and the press inside the edge does not scroll it.
+- **Given** beside it a viewer that also follows its end (`data-aioros-follow`, a reversed column whose `scrollTop` runs from -800 to 0), named by a scroll-to-end button
+- **When** the mouse presses above its thumb, which sits at its bottom while it is at its end, then drags the thumb down 39 px
+- **Then** the press scrolls it up by 200 px (`scrollTop` -200) and the button loses `data-aioros-at-end`; the drag brings it back to its end (`scrollTop` 0) and the button is marked at its end again, as the follow module reads it.
 
 ## Copy script
 

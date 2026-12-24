@@ -54,7 +54,7 @@ doc.addEventListener("pointerdown", e => {
   const r = s.getBoundingClientRect(),
     h = s.clientHeight,
     m = s.scrollHeight - h,
-    top = r.top + 2 + s.scrollTop / m * (h - 44);
+    top = r.top + 2 + (s.scrollTop + (getComputedStyle(s).flexDirection === "column-reverse" ? m : 0)) / m * (h - 44);
   if (!(m > 0) || e.clientX < r.right - 10 || e.clientX > r.right) return;
   e.preventDefault();
   if (e.clientY < top || e.clientY > top + 40) {

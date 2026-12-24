@@ -1061,12 +1061,25 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var thumb = shot.GetPixel(395, 280);
         var top = shot.GetPixel(395, 20);
         var classic = await (await BrowserLayout.ShowAsync(browser, kept, EngineFixture.Body(kept), new() { ViewportSize = new() { Width = 400, Height = 300 } })).EvaluateAsync<string>(Layout);
+        var following = await fixture.CompileAsync($"""<ScrollViewer a:Web.FollowsEnd="True"><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        var log = await BrowserLayout.ShowAsync(browser, following, EngineFixture.Body(following), new() { ViewportSize = new() { Width = 400, Height = 300 } });
+        await log.Mouse.MoveAsync(200, 150);
+        const string Shown = "() => new Promise(done => { const s = document.querySelector('.vo.ff'); getComputedStyle(s, '::after').opacity === '1' ? done() : s.addEventListener('transitionend', done, { once: true }); })";
+        await log.EvaluateAsync(Shown);
+        var spacer = await log.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.vo.ff'), '::before').flexGrow");
+        var atEnd = SkiaSharp.SKBitmap.Decode(await log.ScreenshotAsync());
+        await log.EvaluateAsync("() => { const s = document.querySelector('.vo.ff'); s.scrollTop = s.clientHeight - s.scrollHeight; }");
+        await log.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+        var atStart = SkiaSharp.SKBitmap.Decode(await log.ScreenshotAsync());
+        static bool Thumb(SkiaSharp.SKColor pixel) => pixel.Red < 200 && pixel.Red == pixel.Green && pixel.Green == pixel.Blue;
 
         Assert.Equal("400 1", overlaid);
         Assert.Equal("true false", guarded);
         Assert.True(thumb.Red < 200 && thumb.Red == thumb.Green && thumb.Green == thumb.Blue, thumb.ToString());
         Assert.Equal(SkiaSharp.SKColors.White, top);
         Assert.NotEqual("400 1", classic);
+        Assert.Equal("1", spacer);
+        Assert.Equal((true, false, false, true), (Thumb(atEnd.GetPixel(395, 280)), Thumb(atEnd.GetPixel(395, 20)), atStart.GetPixel(395, 280) != SkiaSharp.SKColors.Teal, atStart.GetPixel(395, 20) != SkiaSharp.SKColors.Teal));
     }
 
     [Fact]

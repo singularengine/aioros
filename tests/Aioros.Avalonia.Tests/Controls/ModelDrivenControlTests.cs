@@ -11,6 +11,27 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
     private static readonly Studio First = new();
 
     [Fact]
+    [Trait("AC", "BUTTONS-142")]
+    public async Task AToggleAStateTransformsInAListKeepsItsRestLookInItsClassAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <StackPanel.Styles><Style Selector="ToggleButton.star:checked"><Setter Property="RenderTransform" Value="scale(1.2)" /></Style></StackPanel.Styles>
+              <ItemsControl ItemsSource="{Binding Readings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Probe"><ToggleButton Classes="star" IsChecked="{Binding On, Mode=OneWay}" Content="Star" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Telemetry(), Telemetry.Other);
+        var rules = planned.Css.Split('\n');
+
+        Assert.Contains(rules, rule => rule.Contains(":has(>input:checked){", StringComparison.Ordinal) && rule.Contains("transform:matrix(1.2,0,0,1.2,0,0)!important", StringComparison.Ordinal));
+        Assert.DoesNotContain(rules, rule => rule.StartsWith(".k", StringComparison.Ordinal) && rule.Contains("transform:matrix", StringComparison.Ordinal));
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-135")]
     public async Task ToggleButtonTextsTheModelGivesFollowItAsync()
     {

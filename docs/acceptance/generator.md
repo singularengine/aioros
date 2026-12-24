@@ -946,7 +946,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `Aioros.Generated.AiorosHandlers.All` holds one `HandlerSite` per control and event, and nothing else: `'t'` and `'e'` at the `Hover` border's file, line and column, `'g'` at the dragging border's, `'r'` for the page itself, `'v'` for the page's descendants of type `Border` with the class `reveal`, `'x'` for `Card` itself (the place being the line and column of the element's name, as Avalonia's XAML compiler records it in `XamlSourceInfo`); the app's `AiorosApp` carries them in `HandlerSites`, and the build has no warning.
 
-### GENERATOR-445: A handler on a control the build cannot name is reported
+### GENERATOR-446: A handler on a control the build cannot name is reported
 
 - **Given** an app page whose code-behind subscribes `Tapped` on a border it creates (`var made = new Border(); made.Tapped += …`), `KeyUp` on a control a method returns, and `EffectiveViewportChanged` on each item of a `foreach` over a list it holds
 - **When** the page registry is generated

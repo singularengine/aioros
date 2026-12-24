@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.BubblingPage">
+  <StackPanel>
+    <Border Name="Outer" Width="300" Height="120" Background="Gray" HorizontalAlignment="Left" Tapped="OnOuterTapped" KeyUp="OnKeyUp">
+      <StackPanel>
+        <Border Name="Inner" Width="100" Height="40" Background="Blue" HorizontalAlignment="Left" Tapped="OnInnerTapped">
+          <TextBlock Name="Label" Text="Inner" />
+        </Border>
+        <TextBox Name="Field" Width="200" HorizontalAlignment="Left" Text="Typed" />
+      </StackPanel>
+    </Border>
+    <TextBox Name="Tappable" Width="100" HorizontalAlignment="Left" Tapped="OnFieldTapped" />
+    <TextBox Name="Plain" Width="100" HorizontalAlignment="Left" />
+  </StackPanel>
+</UserControl>

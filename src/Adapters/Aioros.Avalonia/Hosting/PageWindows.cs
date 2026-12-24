@@ -39,6 +39,7 @@ internal static class PageWindows
         Web.SetIsWritten(window, true);
         prepare?.Invoke(window);
         window.Content = root;
+        Events.WebViewports.Hold(root);
         return (window, root);
     }
 

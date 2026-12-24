@@ -35,6 +35,9 @@ public sealed record AiorosApp(ImmutableArray<PageDefinition> Pages, Func<Type>?
     /// <summary>The app's template selectors, rebuilt with the templates a plan names and run by generated code instead of reflection.</summary>
     public ImmutableArray<Aioros.Runtime.Slots.SelectorCode> Selectors { get; init; } = [];
 
+    /// <summary>The controls the app's own code handles input events of, found by the build, which the web marks and sends to the server.</summary>
+    public ImmutableArray<Aioros.Runtime.Handlers.HandlerSite> HandlerSites { get; init; } = [];
+
     /// <summary>The slot writers the app and its libraries declare, by name, generated from their <c>SlotWriterAttribute&lt;T&gt;</c>s.</summary>
     public ImmutableArray<Aioros.Runtime.Rendering.SlotWriterEntry> SlotWriters { get; init; } = [];
 

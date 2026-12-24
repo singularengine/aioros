@@ -17,7 +17,8 @@ public sealed partial class HandledPage : UserControl
         InitializeComponent();
         Hover.ContextRequested += OnContext;
         AddHandler(DragDrop.DragEnterEvent, (_, e) => Note($"enter {Id(Row(e))} {Point(e.GetPosition(Row(e) ?? (Visual)this))} {e.DragEffects} {e.DataTransfer.TryGetText()}"));
-        AddHandler(DragDrop.DragOverEvent, (_, e) => Note($"over {Id(Row(e))} {Point(e.GetPosition(Row(e) ?? (Visual)this))} {e.DragEffects}"));
+        AddHandler(DragDrop.DragOverEvent, (_, e) => Note($"over {Id(Row(e))} {Point(e.GetPosition(Row(e) ?? (Visual)this))} {e.DragEffects} {e.Source?.GetType().Name}"));
+        AddHandler(DragDrop.DragLeaveEvent, (_, e) => Note($"leave {Id(Row(e))}"));
         AddHandler(DragDrop.DropEvent, OnDrop);
         Loaded += (_, _) => Section.EffectiveViewportChanged += OnViewport;
     }

@@ -940,4 +940,16 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `PointerMoved`, the press that starts no drag, `PointerWheelChanged`, `KeyDown` and `GotFocus` are each one `warning AIOROS066` at the attribute or the subscription, naming the event and saying that its handler does not run on the web and Aioros does not translate it: the continuous ones because they would cost one round trip per pointer move or wheel step, with styles and `a:Web` motion as the alternative; the press because only a press starting a drag is sent; `KeyDown` pointing to a `KeyBinding` or `KeyUp`; each message lists the events Aioros sends; the drop, the tap, the click, the dragging press, the viewport, the entering pointer, the drag over and the window report nothing.
 
+### GENERATOR-443: The controls the app's code handles events of are named at build time
+
+- **Given** an app page whose XAML names a `Tapped` handler on a border named `Hover` and a `PointerPressed` handler starting `DragDrop.DoDragDropAsync` on another border; whose code-behind subscribes `Hover.PointerEntered`, `AddHandler(DragDrop.DropEvent, …)` on the page itself, and `EffectiveViewportChanged` on each border a `foreach` over `this.GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("reveal"))` picks; and a control of the app's, `Card : Border`, that subscribes its own `PointerExited`
+- **When** the page registry is generated
+- **Then** `Aioros.Generated.AiorosHandlers.All` holds one `HandlerSite` per control and event, and nothing else: `'t'` and `'e'` at the `Hover` border's file, line and column, `'g'` at the dragging border's, `'r'` for the page itself, `'v'` for the page's descendants of type `Border` with the class `reveal`, `'x'` for `Card` itself (the place being the line and column of the element's name, as Avalonia's XAML compiler records it in `XamlSourceInfo`); the app's `AiorosApp` carries them in `HandlerSites`, and the build has no warning.
+
+### GENERATOR-444: A handler on a control the build cannot name is reported
+
+- **Given** an app page whose code-behind subscribes `Tapped` on a border it creates (`var made = new Border(); made.Tapped += …`), `KeyUp` on a control a method returns, and `EffectiveViewportChanged` on each item of a `foreach` over a list it holds
+- **When** the page registry is generated
+- **Then** each is one `warning AIOROS067` at the subscription, naming the event and the expression it is subscribed on and saying that its handler does not run on the web, with the ways to subscribe it that the build can follow; none of them is a `HandlerSite`.
+
 *Precedent: Blazor Server and Phoenix LiveView run a page's handlers on the server for the events the browser sends, and LiveView warns against binding high-frequency events (`phx-throttle`, `phx-debounce`); htmx's `revealed` and `intersect` triggers send an element entering the viewport.*

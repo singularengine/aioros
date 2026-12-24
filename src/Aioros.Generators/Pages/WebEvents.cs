@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
@@ -11,15 +13,18 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Aioros.Generators.Pages;
 
 /// <summary>
-/// Reports a handler of an input event that does not run on the web (<c>AIOROS066</c>), subscribed in a control's C#
-/// (<c>+=</c>, <c>AddHandler</c>, <c>DragDrop.AddDropHandler</c>) or in a XAML event attribute: the web sends the server
-/// the discrete events only (taps, a context request, a key's release, the pointer entering and leaving, drag and drop and
-/// the viewport an element scrolls into), where the page's own handler runs, as Blazor Server sends its events and
-/// Phoenix LiveView its <c>phx-</c> events; a continuous event would cost a round trip per pointer move, and the other
-/// discrete ones are not sent, so their handler would never run, silently. A press is sent when its handler starts a drag.
+/// The input events the app's own code handles, in a XAML event attribute or in a control's C# (<c>+=</c>,
+/// <c>AddHandler</c>, <c>DragDrop.AddDropHandler</c>). The web sends the server the discrete ones only (taps, a context
+/// request, a key's release, the pointer entering and leaving, drag and drop and the viewport an element scrolls into),
+/// where the page's own handler runs, as Blazor Server sends its events and Phoenix LiveView its <c>phx-</c> events: each
+/// is emitted as a <c>HandlerSite</c> naming the control it is subscribed on (its place in the XAML, the control itself,
+/// or its descendants of a type and a class), which the web marks. Any other handler is reported (<c>AIOROS066</c>), as is
+/// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently.
 /// </summary>
 internal static class WebEvents
 {
+    public const string SiteType = "Aioros.Runtime.Handlers.HandlerSite";
+
     private static readonly string[] Translated =
         ["DragEnter", "DragOver", "DragLeave", "Drop", "EffectiveViewportChanged", "ContextRequested", "Tapped", "DoubleTapped", "KeyUp", "PointerEntered", "PointerExited"];
 
@@ -33,46 +38,128 @@ internal static class WebEvents
 
     private const string Sent = "Aioros sends only Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, drag and drop and EffectiveViewportChanged to the server, where the page's handler runs";
 
+    public static bool Emits(Compilation compilation) => compilation.GetTypeByMetadataName(SiteType) is not null;
+
     public static void Report(GeneratorOutput output, Compilation compilation, ImmutableArray<(string Path, string Text)> files)
     {
-        if (compilation.GetTypeByMetadataName("Avalonia.Interactivity.Interactive") is not { } interactive)
+        var sites = new List<HandlerTarget>();
+        if (compilation.GetTypeByMetadataName("Avalonia.Interactivity.Interactive") is { } interactive)
         {
-            return;
+            var classes = Classes(files);
+            foreach (var found in InXaml(compilation, classes).Concat(InCode(compilation, interactive, classes, output.CancellationToken)))
+            {
+                if (Reason(found.Kind, found.Dragging) is { } reason)
+                {
+                    output.ReportDiagnostic(Diagnostic.Create(Diagnostics.WebEvent, found.Location, found.Kind, reason));
+                }
+                else if (Letter(found.Kind) is not { } letter)
+                {
+                    continue;
+                }
+                else if (found.Target is { } target)
+                {
+                    sites.Add(target.With(letter));
+                }
+                else
+                {
+                    output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnnamedHandlerTarget, found.Location, found.Kind, found.Receiver));
+                }
+            }
         }
 
-        foreach (var (location, kind, drags) in InXaml(compilation, files).Concat(InCode(compilation, interactive, output.CancellationToken)))
+        if (Emits(compilation))
         {
-            if (Reason(kind, drags) is { } reason)
-            {
-                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.WebEvent, location, kind, reason));
-            }
+            output.AddSource("AiorosHandlers.g.cs", Emit(sites.Distinct()));
         }
     }
 
-    /// <summary>The input events the XAML of a page or a control (a file with an <c>x:Class</c>, not a window) names handlers of.</summary>
-    private static IEnumerable<(Location Location, string Kind, bool Drags)> InXaml(Compilation compilation, ImmutableArray<(string Path, string Text)> files) =>
-        files.Where(file => file.Text.IndexOf("Class", StringComparison.Ordinal) >= 0)
+    /// <summary>The generated sites, one per control and event: <c>Aioros.Generated.AiorosHandlers.All</c>.</summary>
+    private static string Emit(IEnumerable<HandlerTarget> sites)
+    {
+        var code = new StringBuilder("// <auto-generated/>\n#nullable enable\nnamespace Aioros.Generated\n{\n    internal static class AiorosHandlers\n    {\n")
+            .Append("        public static global::System.Collections.Immutable.ImmutableArray<global::Aioros.Runtime.Handlers.HandlerSite> All { get; } =\n        [\n");
+        foreach (var site in sites)
+        {
+            var members = new List<string>();
+            if (site.File is { } file)
+            {
+                members.Add("File = @\"" + file.Replace("\"", "\"\"") + "\"");
+                members.Add("Line = " + site.Line.ToString(CultureInfo.InvariantCulture));
+                members.Add("Column = " + site.Column.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (site.Of is { } of)
+            {
+                members.Add("Of = typeof(" + of + ")");
+            }
+
+            if (site.Class is { } name)
+            {
+                members.Add("Class = \"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
+            }
+
+            code.Append("            new(typeof(").Append(site.Owner).Append("), '").Append(site.Kind).Append("')")
+                .Append(members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }").Append(",\n");
+        }
+
+        return code.Append("        ];\n    }\n}\n").ToString();
+    }
+
+    private static char? Letter(string kind) => kind switch
+    {
+        "EffectiveViewportChanged" => 'v',
+        "PointerEntered" => 'e',
+        "PointerExited" => 'x',
+        "Tapped" => 't',
+        "DoubleTapped" => 'd',
+        "ContextRequested" => 'c',
+        "KeyUp" => 'k',
+        "PointerPressed" => 'g',
+        "DragEnter" or "DragOver" or "DragLeave" => 'h',
+        "Drop" => 'r',
+        _ => null,
+    };
+
+    /// <summary>The XAML of the pages and controls: each file with an <c>x:Class</c> that is not a window, by its class.</summary>
+    private static ImmutableArray<XamlClass> Classes(ImmutableArray<(string Path, string Text)> files) =>
+        [.. files.Where(file => file.Text.IndexOf("Class", StringComparison.Ordinal) >= 0)
             .Select(file => (file.Path, Root: StyleSelectors.Root(file.Text)))
             .Where(file => file.Root is not null && Array.IndexOf(Shells, file.Root.Name.LocalName) < 0)
-            .Select(file => (file.Path, Root: file.Root!, Class: file.Root!.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value.Trim()))
-            .Where(file => file.Class is { Length: > 0 })
-            .SelectMany(file => Attributes(compilation, file.Root).Select(found => (
+            .Select(file => new XamlClass(file.Path, file.Root!, file.Root!.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value.Trim() ?? string.Empty))
+            .Where(file => file.Class.Length > 0)];
+
+    /// <summary>The input events the XAML of a page or a control names handlers of, each on the element it is written on.</summary>
+    private static IEnumerable<Found> InXaml(Compilation compilation, ImmutableArray<XamlClass> classes) =>
+        classes.SelectMany(file => Attributes(compilation, file.Root).Select(found =>
+        {
+            var owner = compilation.GetTypeByMetadataName(file.Class);
+            return new Found(
                 KeptMembers.At(file.Path, found.Attribute),
                 found.Kind,
-                compilation.GetTypeByMetadataName(file.Class!) is { } owner && StartsDrag(owner.GetMembers(found.Attribute.Value.Trim()).OfType<IMethodSymbol>()))));
+                owner is not null && StartsDrag(owner.GetMembers(found.Attribute.Value.Trim()).OfType<IMethodSymbol>()),
+                owner is null ? null : HandlerTargets.Element(owner, file.Path, found.Element),
+                found.Element.Name.LocalName);
+        }));
 
     /// <summary>The input events the C# of a control (a page's code-behind, a control of the app's, not a window) subscribes to.</summary>
-    private static IEnumerable<(Location Location, string Kind, bool Drags)> InCode(Compilation compilation, INamedTypeSymbol interactive, CancellationToken cancellationToken)
+    private static IEnumerable<Found> InCode(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
     {
         var window = compilation.GetTypeByMetadataName("Avalonia.Controls.Window");
         foreach (var tree in compilation.SyntaxTrees.Where(tree => tree.GetText(cancellationToken).ToString() is var text && (text.IndexOf("+=", StringComparison.Ordinal) >= 0 || text.IndexOf("Handler(", StringComparison.Ordinal) >= 0)))
         {
             var model = compilation.GetSemanticModel(tree);
-            var controls = tree.GetRoot(cancellationToken).DescendantNodes().OfType<ClassDeclarationSyntax>()
-                .Where(type => model.GetDeclaredSymbol(type, cancellationToken) is { } symbol && StyleSelectors.Is(symbol, interactive) && (window is null || !StyleSelectors.Is(symbol, window)));
-            foreach (var (node, kind, handler) in controls.SelectMany(type => Subscriptions(model, type)))
+            foreach (var type in tree.GetRoot(cancellationToken).DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
-                yield return (node.GetLocation(), kind, StartsDrag(model, handler));
+                if (model.GetDeclaredSymbol(type, cancellationToken) is not { } owner || !StyleSelectors.Is(owner, interactive) || (window is not null && StyleSelectors.Is(owner, window)))
+                {
+                    continue;
+                }
+
+                var targets = new HandlerTargets(model, owner, classes.FirstOrDefault(file => file.Class == owner.ToDisplayString()));
+                foreach (var (node, kind, handler, receiver) in Subscriptions(model, type))
+                {
+                    yield return new Found(node.GetLocation(), kind, StartsDrag(model, handler), targets.Of(receiver), receiver?.ToString() ?? "this");
+                }
             }
         }
     }
@@ -99,13 +186,13 @@ internal static class WebEvents
     }
 
     /// <summary>The XAML attributes naming a handler of an input event (<c>PointerMoved="OnMoved"</c>, <c>DragDrop.Drop="OnDrop"</c>).</summary>
-    private static IEnumerable<(XAttribute Attribute, string Kind)> Attributes(Compilation compilation, XElement root) =>
+    private static IEnumerable<(XElement Element, XAttribute Attribute, string Kind)> Attributes(Compilation compilation, XElement root) =>
         root.DescendantsAndSelf()
             .SelectMany(element => element.Attributes().Select(attribute => (Element: element, Attribute: attribute)))
             .Where(found => found.Attribute.Name.Namespace == XNamespace.None && found.Attribute.Value.Trim() is { Length: > 0 } value && value[0] != '{')
-            .Select(found => (found.Attribute, Kind: Event(compilation, found.Element, found.Attribute.Name.LocalName)))
+            .Select(found => (found.Element, found.Attribute, Kind: Event(compilation, found.Element, found.Attribute.Name.LocalName)))
             .Where(found => found.Kind is not null)
-            .Select(found => (found.Attribute, found.Kind!));
+            .Select(found => (found.Element, found.Attribute, found.Kind!));
 
     private static string? Event(Compilation compilation, XElement element, string name)
     {
@@ -137,20 +224,25 @@ internal static class WebEvents
         return false;
     }
 
-    /// <summary>The input events a class's code subscribes to, each with the handler it gives.</summary>
-    private static IEnumerable<(SyntaxNode Node, string Kind, ExpressionSyntax? Handler)> Subscriptions(SemanticModel model, ClassDeclarationSyntax type)
+    /// <summary>
+    /// The input events a class's code subscribes to, each with the handler it gives and the control it is subscribed on:
+    /// nothing for the class itself (<c>this</c>, or no receiver).
+    /// </summary>
+    private static IEnumerable<(SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)> Subscriptions(SemanticModel model, ClassDeclarationSyntax type)
     {
         foreach (var node in type.DescendantNodes())
         {
             if (node is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
                 && model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol { } subscribed && OfAvalonia(subscribed.ContainingType))
             {
-                yield return (assignment, subscribed.Name, assignment.Right);
+                yield return (assignment, subscribed.Name, assignment.Right, (assignment.Left as MemberAccessExpressionSyntax)?.Expression);
             }
             else if (node is InvocationExpressionSyntax invocation && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol method && OfAvalonia(method.ContainingType)
                 && Routed(model, method, invocation) is { } routed)
             {
-                yield return (invocation, routed, invocation.ArgumentList.Arguments.Count > 1 ? invocation.ArgumentList.Arguments[1].Expression : null);
+                var arguments = invocation.ArgumentList.Arguments;
+                var handler = arguments.Count > 1 ? arguments[1].Expression : null;
+                yield return (invocation, routed, handler, method.IsStatic ? arguments[0].Expression : (invocation.Expression as MemberAccessExpressionSyntax)?.Expression);
             }
         }
     }
@@ -165,7 +257,7 @@ internal static class WebEvents
             return field.Name.Substring(0, field.Name.Length - "Event".Length);
         }
 
-        return method.IsStatic && method.Name.StartsWith("Add", StringComparison.Ordinal) && method.Name.EndsWith("Handler", StringComparison.Ordinal) && method.Name.Length > "AddHandler".Length
+        return method.IsStatic && arguments.Count > 1 && method.Name.StartsWith("Add", StringComparison.Ordinal) && method.Name.EndsWith("Handler", StringComparison.Ordinal) && method.Name.Length > "AddHandler".Length
             ? method.Name.Substring("Add".Length, method.Name.Length - "AddHandler".Length)
             : null;
     }
@@ -188,4 +280,17 @@ internal static class WebEvents
             IdentifierNameSyntax name => name.Identifier.ValueText is "DoDragDrop" or "DoDragDropAsync",
             _ => false,
         });
+
+    private sealed class Found(Location location, string kind, bool drags, HandlerTarget? target, string receiver)
+    {
+        public Location Location { get; } = location;
+
+        public string Kind { get; } = kind;
+
+        public bool Dragging { get; } = drags;
+
+        public HandlerTarget? Target { get; } = target;
+
+        public string Receiver { get; } = receiver;
+    }
 }

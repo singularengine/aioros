@@ -2,15 +2,15 @@
 
 A page's own handlers of discrete input events (its code-behind, a control of the app's) run on the server: the browser sends the event and Avalonia's arguments for it, the engine raises it on the page instance it renders, so the same handler runs as on the desktop, and the page is answered and morphed as a command's post is (`src/Adapters/Aioros.Avalonia/Events`, the `events` script module). What a handler changes on its controls travels sealed with the page, so the next post's fresh page shows it too.
 
-13 criteria. Each has an identifier and exactly one test.
+19 criteria. Each has an identifier and exactly one test.
 
 ## Marks
 
 ### HANDLERS-01: A control whose app code handles a discrete event is marked with its events and its token
 
-- **Given** a page whose code-behind subscribes, in XAML attributes and in C#, to `PointerEntered`, `PointerExited`, `Tapped`, `DoubleTapped`, `ContextRequested` and `KeyUp` on one border, to `EffectiveViewportChanged` on another, and `PointerPressed` on a list row's grip whose row allows drops and whose page handles `DragDrop.Drop`; a border with a `ContextMenu` and nothing else; a `TextBox`, on which Avalonia's input method client handles `Tapped`; and a plain border
+- **Given** a page whose code-behind subscribes, in XAML attributes and in C#, to `PointerEntered`, `PointerExited`, `Tapped`, `DoubleTapped`, `ContextRequested` and `KeyUp` on one border, to `EffectiveViewportChanged` on another, and `PointerPressed` on a list row's grip whose row allows drops and whose page handles `DragDrop.DragEnter`, `DragOver`, `DragLeave` and `Drop`; a border with a `ContextMenu` and nothing else; a `TextBox`, on which Avalonia's input method client handles `Tapped`; and a plain border; with the handler sites the build names for it (GENERATOR-443)
 - **When** the page is written
-- **Then** the first border carries `data-aioros-events="extdck"`, the second `data-aioros-events="v"`, the grip `"g"` and the row `"o"`, each with a `data-aioros-event` token of its own; the border with the context menu, the text box and the plain border carry no `data-aioros-events`: Avalonia's and Aioros's own handlers (read from the control's event route) are not the app's.
+- **Then** the first border carries `data-aioros-events="extdck"`, the second `data-aioros-events="v"`, the grip `"g"` and the row `"oh"` (it takes drops, and the page handles a drag moving over it), each with a `data-aioros-event` token of its own; the border with the context menu, the text box and the plain border carry no `data-aioros-events`: only the controls the build names as the app's are marked, never one because Avalonia or Aioros handles an event on it.
 
 ## Raised events
 
@@ -42,7 +42,7 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 
 - **Given** that page, whose grip's `PointerPressed` handler starts `DragDrop.DoDragDropAsync` with the row item's id as text and `Move`, and whose page's `Drop` handler finds the row under the drop and moves the dragged item to it through the model's command
 - **When** the browser posts one `_evt` with the third row's grip token, `g`, the press at `4,4,0,m`, the first row's token and `10,12`
-- **Then** the press handler runs with a left-button press, `DragEnter`, `DragOver` and `Drop` run on the first row with the item's text, the position `10,12` relative to the row and `Move` allowed, the model's command moves the third item to index 0, the answer lists the items in their new order, and the press handler's `DoDragDropAsync` completes with `Move`.
+- **Then** the press handler runs with a left-button press, `DragEnter`, `DragOver` and `Drop` run from the element under the pointer in the first row (its grip, the events' `Source`) up to the page with the item's text, the position `10,12` relative to the row and `Move` allowed, the model's command moves the third item to index 0, the answer lists the items in their new order, and the press handler's `DoDragDropAsync` completes with `Move`.
 
 ### HANDLERS-07: A press whose handler starts no drag drops nothing
 
@@ -55,6 +55,36 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **Given** that page
 - **When** the browser posts `_evt` naming the plain border's token, the section's token with `t`, or a malformed position
 - **Then** each post is refused with a conflict and no handler runs.
+
+### HANDLERS-14: A tap is raised on the element under the pointer and bubbles to its ancestors
+
+- **Given** a page whose code-behind handles `Tapped` on an outer border (300 by 120) and on an inner border (100 by 40, holding a text block named `Label`) at the outer border's top left, logging the event's position and `Source`
+- **When** the browser posts `t` on the inner border at `10,10` with its size `100,40`, on the outer border at `150,20` with its size `300,120`, and on the outer border at `50,20` with a size of `600,240` (the browser laid it out twice as large)
+- **Then** the first runs the inner handler and then the outer one, both with `Source` the text block, at `10,10`; the second runs only the outer handler with `Source` the outer border at `150,20`; the third is scaled to the server's layout, `25,10`, and runs the inner and the outer handlers with `Source` the text block, as Avalonia's gestures raise a tap on the element under the pointer and route it up.
+
+### HANDLERS-15: A key's release is raised on the focused element and bubbles
+
+- **Given** that page, whose outer border's `KeyUp` handler logs the key and the event's `Source`, and which holds a `TextBox` named `Field`
+- **When** the browser posts `k` on the outer border with `0|KeyA|a` and the center of the focused text box in the outer border with the border's size
+- **Then** the handler runs once with `Key.A` and `Source` the text box, as Avalonia raises a key on the focused element.
+
+### HANDLERS-16: A TextBox the app's code handles a tap on is marked, a plain one is not
+
+- **Given** that page, with a `TextBox` whose `Tapped` the code-behind handles and a plain `TextBox`, both of which Avalonia's input method client handles `Tapped` on
+- **When** the page is written and a tap posted on the first
+- **Then** the first carries `data-aioros-events="t"`, the plain one and the text box inside the outer border carry no `data-aioros-events`, and the posted tap runs the code-behind's handler.
+
+### HANDLERS-17: A drag moving between targets raises the drag leaving one and entering the other
+
+- **Given** the drag page, whose page handles `DragEnter`, `DragOver` (logging the event's `Source`) and `DragLeave`
+- **When** the browser posts `h` with the third row's grip token and press, the first row's token and the place it left it at, and the second row's token and the place `30,10` it entered it at; then `h` leaving the second row onto no target
+- **Then** the first runs the press handler, `DragLeave` on the first row, `DragEnter` and `DragOver` on the second at `30,10` with `Source` the row's text block, and the drag is cancelled, so the press handler's `DoDragDropAsync` completes with `None`, as the desktop's Escape does; the second runs `DragLeave` on the second row only; the items keep their order and neither answer carries `_se`, since a hover changes nothing that is kept.
+
+### HANDLERS-18: The page's first answer runs no viewport handler
+
+- **Given** the reveal page, whose code-behind subscribes the sections' `EffectiveViewportChanged` when it is loaded, and the handlers page, which logs every viewport it receives
+- **When** each page is written
+- **Then** no viewport handler runs on the server (the handlers page logs no viewport, no section has the `shown` class), and each section is still marked `v`: the server's window is never shown, so its layout raises a viewport no desktop window raises; the browser's first observation of a section raises the viewport it shows (HANDLERS-02).
 
 ## What handlers change
 
@@ -89,5 +119,11 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **Given** a served page whose rows' grips start a drag in code-behind and whose page reorders on drop, as Aurora's queue does
 - **When** the browser drags the third row's grip onto the first row
 - **Then** exactly one post is sent, carrying `_evt` with the grip's token and the first row's token, and the answered page lists the third item first.
+
+### HANDLERS-19: A drag posts once each time the target under the pointer changes
+
+- **Given** the served drag page, whose page handles the drag entering, moving over and leaving its rows
+- **When** the browser drags the third row's grip over the second row and onto the first, moving the pointer in many small steps
+- **Then** the page posts `h` only when the row under the pointer changes (never two in a row for the same row, never more than the rows crossed) and one `g` for the drop, which waits for an answer in flight, and the answered page lists the third item first.
 
 *Precedent: Blazor Server sends the browser's events to the server, runs the component's handler there and diffs the answer into the page; Phoenix LiveView does the same for its `phx-click`, `phx-keyup`, `phx-viewport-top`/`phx-viewport-bottom` bindings and its hooks, and keeps high-frequency events in the browser (`phx-throttle`); htmx's `revealed` and `intersect` triggers send an element entering the viewport with an `IntersectionObserver`.*

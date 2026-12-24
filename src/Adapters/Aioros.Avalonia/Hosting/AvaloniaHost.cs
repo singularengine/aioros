@@ -171,6 +171,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         if (web)
         {
             Events.WebDrags.Register();
+            Events.WebViewports.Register();
         }
 
         Dispatcher.UIThread.UnhandledException += _faults.Contain;

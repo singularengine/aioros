@@ -6,7 +6,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
-using Avalonia.Layout;
 using Avalonia.LogicalTree;
 
 namespace Aioros.Avalonia.Events;
@@ -126,10 +125,7 @@ internal static class ControlEffects
 
         if (entry.Released)
         {
-            foreach (var handler in HandledEvents.Viewports(control).OfType<EventHandler<EffectiveViewportChangedEventArgs>>())
-            {
-                control.EffectiveViewportChanged -= handler;
-            }
+            WebViewports.Release(control);
         }
     }
 
@@ -176,7 +172,7 @@ internal static class ControlEffects
             }
         }
 
-        return new State([.. control.Classes.Where(name => !name.StartsWith(':') && !bound.Contains(name))], values, HandledEvents.Viewports(control).Length > 0);
+        return new State([.. control.Classes.Where(name => !name.StartsWith(':') && !bound.Contains(name))], values, WebViewports.Listens(control));
     }
 
     private static string Text(Recorded recorded)

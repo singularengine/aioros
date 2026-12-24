@@ -16,7 +16,7 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
         var body = await BodyAsync(new Handling());
 
         var marked = Marks(body);
-        Assert.Equal(["extdck", "v", "o", "g", "o", "g", "o", "g"], marked.Select(static mark => mark.Kinds));
+        Assert.Equal(["extdck", "v", "oh", "g", "oh", "g", "oh", "g"], marked.Select(static mark => mark.Kinds));
         Assert.Equal(marked.Count, marked.Select(static mark => mark.Token).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(8, Regex.Count(body, "data-aioros-events="));
         Assert.DoesNotMatch("<input [^>]*data-aioros-events", body);
@@ -88,13 +88,13 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
     {
         var model = new Handling();
         var marks = Marks(await BodyAsync(model));
-        var rows = marks.Where(static mark => mark.Kinds == "o").Select(static mark => mark.Token).ToList();
+        var rows = marks.Where(static mark => mark.Kinds == "oh").Select(static mark => mark.Token).ToList();
         var grips = marks.Where(static mark => mark.Kinds == "g").Select(static mark => mark.Token).ToList();
 
         var answer = await PostAsync(model, ("_evt", $"{grips[2]}|g|4,4,0,m|{rows[0]}|10,12"));
 
         Assert.Equal(PostStatus.Rendered, answer.Status);
-        Assert.Equal(["pressed c True", "enter a 10,12 Move c", "over a 10,12 Move", "drop a 10,12 Move c", "moved c 0", "dragged Move"], Input(model));
+        Assert.Equal(["pressed c True", "enter a 10,12 Move c", "over a 10,12 Move Border", "drop a 10,12 Move c", "moved c 0", "dragged Move"], Input(model));
         Assert.Equal(["c", "a", "b"], model.Tracks.Select(static track => track.Id));
         var body = EngineFixture.Body(answer.Page!, model);
         Assert.True(body.IndexOf("Gamma", StringComparison.Ordinal) < body.IndexOf("Alpha", StringComparison.Ordinal));
@@ -106,7 +106,7 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
     {
         var model = new Handling();
         var marks = Marks(await BodyAsync(model));
-        var rows = marks.Where(static mark => mark.Kinds == "o").Select(static mark => mark.Token).ToList();
+        var rows = marks.Where(static mark => mark.Kinds == "oh").Select(static mark => mark.Token).ToList();
         var grips = marks.Where(static mark => mark.Kinds == "g").Select(static mark => mark.Token).ToList();
 
         var answer = await PostAsync(model, ("_evt", $"{grips[1]}|g|4,4,0,m|{rows[0]}|10,12"));
@@ -151,6 +151,45 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
         Assert.Equal(Effects(revealed), Effects(body));
     }
 
+    [Fact]
+    [Trait("AC", "HANDLERS-17")]
+    public async Task ADragMovingBetweenTargetsRaisesTheDragLeavingOneAndEnteringTheOtherAsync()
+    {
+        var model = new Handling();
+        var marks = Marks(await BodyAsync(model));
+        var rows = marks.Where(static mark => mark.Kinds == "oh").Select(static mark => mark.Token).ToList();
+        var grips = marks.Where(static mark => mark.Kinds == "g").Select(static mark => mark.Token).ToList();
+
+        var moved = await PostAsync(model, ("_evt", $"{grips[2]}|h|4,4,0,m|{rows[0]}|10,12,1280,40|{rows[1]}|30,10,1280,40"));
+        var between = Input(model);
+        model.Log.Clear();
+        var left = await PostAsync(model, ("_evt", $"{grips[2]}|h|4,4,0,m|{rows[1]}|30,10,1280,40||"));
+
+        Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (moved.Status, left.Status));
+        Assert.Equal(["pressed c True", "leave a", "enter b 30,10 Move c", "over b 30,10 Move TextBlock", "dragged None"], between);
+        Assert.Equal(["pressed c True", "leave b", "dragged None"], Input(model));
+        Assert.Equal(["a", "b", "c"], model.Tracks.Select(static track => track.Id));
+        Assert.DoesNotContain("name=\"_se\"", EngineFixture.Body(moved.Page!, model), StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"_se\"", EngineFixture.Body(left.Page!, model), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-18")]
+    public async Task ThePagesFirstAnswerRunsNoViewportHandlerAsync()
+    {
+        var model = new Handling();
+        var reveal = EngineFixture.Page("Reveal");
+
+        var handled = await fixture.RenderAsync(Page, "light", model);
+        var revealed = await fixture.RenderAsync(reveal, "light", [null]);
+
+        Assert.DoesNotContain(model.Log, static line => line.StartsWith("viewport ", StringComparison.Ordinal));
+        Assert.Contains("opacity:0.25", SectionStyle(handled, model), StringComparison.Ordinal);
+        Assert.Single(Marks(EngineFixture.Body(handled, model)), static mark => mark.Kinds == "v");
+        Assert.Equal(3, Marks(EngineFixture.Body(revealed, [null])).Count(static mark => mark.Kinds == "v"));
+        Assert.All(["s1", "s2", "s3"], name => Assert.Matches("opacity:0[;}]", Style(revealed, null, name)));
+    }
+
     private static List<string> Input(Handling model) => [.. model.Log.Where(static line => !line.StartsWith("viewport ", StringComparison.Ordinal))];
 
     private static string Button(string body) => System.Net.WebUtility.HtmlDecode(Regex.Match(body, "name=\"_btn\" value=\"([^\"]+)\"").Groups[1].Value);
@@ -164,14 +203,13 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
     private static List<(string Kinds, string Token)> Marks(string body) =>
         [.. MarkPattern().Matches(body).Select(static match => (match.Groups[1].Value, match.Groups[2].Value))];
 
-    private static string SectionStyle(CompiledPage page, Handling model)
+    private static string SectionStyle(CompiledPage page, Handling model) => Style(page, model, "section");
+
+    private static string Style(CompiledPage page, Handling? model, string label)
     {
-        var rule = SectionPattern().Match(EngineFixture.Body(page, model)).Groups[1].Value;
+        var rule = Regex.Match(EngineFixture.Body(page, model), "<[^>]*aria-label=\"" + label + "\"[^>]*class=\"c (k[0-9a-f]+)\"").Groups[1].Value;
         return Regex.Match(page.Css, "\\." + rule + "\\{[^}]*\\}").Value;
     }
-
-    [GeneratedRegex("<[^>]*aria-label=\"section\"[^>]*class=\"c (k[0-9a-f]+)\"")]
-    private static partial Regex SectionPattern();
 
     private static string Token(string body, string kinds) => Marks(body).First(mark => mark.Kinds == kinds).Token;
 

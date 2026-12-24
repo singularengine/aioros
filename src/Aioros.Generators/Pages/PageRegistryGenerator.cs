@@ -254,6 +254,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 ("Commands", "AiorosCommands.All", Plans.PlanCode.EmitsCommands(compilation)),
                 ("Converters", "AiorosConverters.Code", Plans.PlanCode.EmitsConverters(compilation)),
                 ("Selectors", "AiorosSelectors.All", Plans.SelectorCode.Emits(compilation)),
+                ("HandlerSites", "AiorosHandlers.All", WebEvents.Emits(compilation)),
                 ("SlotWriters", "AiorosSlotWriters.All", Plans.SlotWriterCode.Emits(compilation)),
                 ("Icons", "AiorosIcons.All", Plans.IconSetCode.Emits(compilation)),
                 ("NativeOnly", "AiorosPages.NativeOnly", true),

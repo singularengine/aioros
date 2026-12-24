@@ -4,6 +4,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 
@@ -27,32 +28,48 @@ internal static class EventPosts
     public static bool Raise(Window window, Control root, FormFields fields, string posted)
     {
         var parts = posted.Split('|');
-        if (parts.Length < 3 || parts[1].Length != 1 || Find(fields, parts[0]) is not { } control || HandledEvents.Of(control).IndexOf(parts[1][0], StringComparison.Ordinal) < 0)
+        if (parts.Length < 3 || parts[1].Length != 1 || Find(fields, parts[0]) is not { } control
+            || HandledEvents.Of(control).IndexOf(parts[1][0] == HandledEvents.Hovered ? HandledEvents.Dragged : parts[1][0], StringComparison.Ordinal) < 0)
         {
             return false;
         }
 
         var before = ControlEffects.Snapshot(root);
+        Hosting.Realization.Measure(window);
+        WebViewports.Restore(root);
         var raised = parts[1][0] switch
         {
             HandledEvents.Viewport => Viewport(control, parts[2]),
-            HandledEvents.KeyUp => KeyUp(control, posted.Split('|', 5)),
-            HandledEvents.Dragged => parts.Length == 5 && Find(fields, parts[3]) is { } target && Drop(window, control, parts[2], target, parts[4]),
+            HandledEvents.KeyUp => KeyUp(control, posted.Split('|', 6)),
+            HandledEvents.Dragged => parts.Length == 5 && Target(fields, parts[3]) is { } target && Drop(window, control, parts[2], target, parts[4]),
+            HandledEvents.Hovered => parts.Length == 7 && Hover(window, control, parts[2], (Target(fields, parts[3]), parts[4]), (Target(fields, parts[5]), parts[6])),
             var kind => Pointer(window, control, kind, parts[2]),
         };
+        WebViewports.Hold(root);
         Dispatcher.UIThread.RunJobs();
-        ControlEffects.Record(root, before);
+        if (parts[1][0] != HandledEvents.Hovered)
+        {
+            ControlEffects.Record(root, before);
+        }
+
         return raised;
     }
 
     private static Control? Find(FormFields fields, string token) =>
-        Enumerable.Range(0, fields.Count).Where(index => fields.IsButton(index) && !fields.IsInert(index) && fields.Named(index, token)).Select(index => fields[index]).FirstOrDefault();
+        token.Length == 0 ? null : Enumerable.Range(0, fields.Count).Where(index => fields.IsButton(index) && !fields.IsInert(index) && fields.Named(index, token)).Select(index => fields[index]).FirstOrDefault();
+
+    private static Control? Target(FormFields fields, string token) =>
+        Find(fields, token) is { } target && HandledEvents.Of(target).Contains(HandledEvents.Dropped, StringComparison.Ordinal) ? target : null;
 
     /// <summary>The viewport the browser saw, in the control's coordinates (<c>x,y,width,height</c>), handed to the control's handlers.</summary>
     private static bool Viewport(Control control, string text) =>
-        Numbers(text, 4) is { } rect && Raised(() => HandledEvents.RaiseViewport(control, new EffectiveViewportChangedEventArgs(new Rect(rect[0], rect[1], Math.Max(0, rect[2]), Math.Max(0, rect[3])))));
+        Numbers(text, 4) is { } rect && Raised(() => WebViewports.Raise(control, new EffectiveViewportChangedEventArgs(new Rect(rect[0], rect[1], Math.Max(0, rect[2]), Math.Max(0, rect[3])))));
 
-    /// <summary>A pointer entering or leaving the control, a tap, a double tap or a context request, at <c>x,y,modifiers,pointer</c>.</summary>
+    /// <summary>
+    /// A pointer entering or leaving the control, raised on it as Avalonia raises them; or a tap, a double tap or a context
+    /// request, raised on the element under the pointer, from which it bubbles through the control to its ancestors, as
+    /// Avalonia's gestures raise them: at <c>x,y,modifiers,pointer,width,height</c>, the last two the control's size in the browser.
+    /// </summary>
     private static bool Pointer(Window window, Control control, char kind, string text)
     {
         if (Press(text) is not { } press)
@@ -60,39 +77,46 @@ internal static class EventPosts
             return false;
         }
 
+        var (element, at) = kind is HandledEvents.Entered or HandledEvents.Exited ? (control, press.At) : HitTargets.At(control, press.At, press.Size);
         var released = kind == HandledEvents.Context ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased;
-        if (ArgsOf(window, control, kind, press, released) is not { } args)
+        if (ArgsOf(window, element, kind, press with { At = at }, released) is not { } args)
         {
             return false;
         }
 
-        control.RaiseEvent(args);
+        element.RaiseEvent(args);
         return true;
     }
 
-    private static global::Avalonia.Interactivity.RoutedEventArgs? ArgsOf(Window window, Control control, char kind, (Point At, KeyModifiers Modifiers, PointerType Type) press, PointerUpdateKind released) => kind switch
+    private static global::Avalonia.Interactivity.RoutedEventArgs? ArgsOf(Window window, Interactive element, char kind, Pressed press, PointerUpdateKind released) => kind switch
     {
-        HandledEvents.Entered => PointerArgs(window, control, InputElement.PointerEnteredEvent, press, PointerUpdateKind.Other),
-        HandledEvents.Exited => PointerArgs(window, control, InputElement.PointerExitedEvent, press, PointerUpdateKind.Other),
-        HandledEvents.Tapped => new TappedEventArgs(InputElement.TappedEvent, PointerArgs(window, control, InputElement.PointerReleasedEvent, press, released)),
-        HandledEvents.DoubleTapped => new TappedEventArgs(InputElement.DoubleTappedEvent, PointerArgs(window, control, InputElement.PointerReleasedEvent, press, released)),
-        HandledEvents.Context => new ContextRequestedEventArgs(PointerArgs(window, control, InputElement.PointerReleasedEvent, press, released)),
+        HandledEvents.Entered => PointerArgs(window, element, InputElement.PointerEnteredEvent, press, PointerUpdateKind.Other),
+        HandledEvents.Exited => PointerArgs(window, element, InputElement.PointerExitedEvent, press, PointerUpdateKind.Other),
+        HandledEvents.Tapped => new TappedEventArgs(InputElement.TappedEvent, PointerArgs(window, element, InputElement.PointerReleasedEvent, press, released)),
+        HandledEvents.DoubleTapped => new TappedEventArgs(InputElement.DoubleTappedEvent, PointerArgs(window, element, InputElement.PointerReleasedEvent, press, released)),
+        HandledEvents.Context => new ContextRequestedEventArgs(PointerArgs(window, element, InputElement.PointerReleasedEvent, press, released)),
         _ => null,
     };
 
-    /// <summary>A key released over the control: <c>modifiers|code|key</c>, the key's W3C code and the text the browser names it by.</summary>
+    /// <summary>
+    /// A key released in the control: <c>modifiers|code|key|x,y,width,height</c>, the key's W3C code, the text the browser
+    /// names it by and the center of the focused element in the control, raised on the focusable element there, from which
+    /// it bubbles, as Avalonia raises a key on the focused element.
+    /// </summary>
     private static bool KeyUp(Control control, string[] parts)
     {
-        if (parts.Length != 5 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var modifiers))
+        if (parts.Length < 5 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var modifiers))
         {
             return false;
         }
 
+        var place = parts.Length == 6 ? Numbers(parts[5], 4) : null;
+        var element = place is null ? control : HitTargets.Focused(control, new Point(place[0], place[1]), new Size(place[2], place[3]));
         var physical = WebKeys.Physical(parts[3]);
-        control.RaiseEvent(new KeyEventArgs
+        element.RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyUpEvent,
-            Source = control,
+            Source = element,
             Key = WebKeys.Key(physical, parts[4]),
             PhysicalKey = physical,
             KeySymbol = parts[4].Length == 1 || char.IsSurrogatePair(parts[4], 0) ? parts[4] : null,
@@ -105,13 +129,65 @@ internal static class EventPosts
     /// <summary>
     /// A drag from the source to the target: the press its handler starts the drag from, at <c>x,y,modifiers,pointer</c> on
     /// the source, then, with the data the handler put in the drag, the drag entering, moving over and dropping on the
-    /// target at <c>x,y</c> on it, each offered the effects the drag allows, as Avalonia's in-process drag raises them.
+    /// element under the pointer in the target at <c>x,y,width,height</c> on it, each offered the effects the drag allows, as
+    /// Avalonia's in-process drag raises them.
     /// </summary>
     private static bool Drop(Window window, Control source, string from, Control target, string to)
     {
-        if (Press(from) is not { } press || Numbers(to, 2) is not { } at || !HandledEvents.Of(target).Contains(HandledEvents.Dropped, StringComparison.Ordinal))
+        var (drag, modifiers, valid) = Start(window, source, from);
+        if (drag is null)
         {
+            return valid;
+        }
+
+        if (Place(target, to) is not { } over)
+        {
+            drag.Abandon();
             return false;
+        }
+
+        Drag(over, DragDrop.DragEnterEvent, drag, modifiers);
+        Drag(over, DragDrop.DragOverEvent, drag, modifiers);
+        drag.Release(window, over.Element, Root(window, over.Element, over.At), modifiers);
+        return true;
+    }
+
+    /// <summary>
+    /// A drag moving from one target to another, or off every target, which the browser posts when the target under the
+    /// pointer changes: the press its handler starts the drag from, then the drag leaving the element it was over and
+    /// entering and moving over the element under the pointer in the new target, as Avalonia's in-process drag raises them
+    /// as the pointer moves; the drag is then cancelled, as the drop's post starts it again, and nothing it changed is kept.
+    /// </summary>
+    private static bool Hover(Window window, Control source, string from, (Control? Target, string At) left, (Control? Target, string At) entered)
+    {
+        var (drag, modifiers, valid) = Start(window, source, from);
+        if (drag is null)
+        {
+            return valid;
+        }
+
+        if (left.Target is not null && Place(left.Target, left.At) is { } was)
+        {
+            Drag(was, DragDrop.DragLeaveEvent, drag, modifiers);
+        }
+
+        if (entered.Target is not null && Place(entered.Target, entered.At) is { } now)
+        {
+            Drag(now, DragDrop.DragEnterEvent, drag, modifiers);
+            Drag(now, DragDrop.DragOverEvent, drag, modifiers);
+        }
+
+        drag.Abandon();
+        Dispatcher.UIThread.RunJobs();
+        return true;
+    }
+
+    /// <summary>Replays the press on the source: the drag its handler started, if any, and whether the press could be read.</summary>
+    private static (WebDrags.Started? Drag, KeyModifiers Modifiers, bool Valid) Start(Window window, Control source, string from)
+    {
+        if (Press(from) is not { } press)
+        {
+            return (null, default, false);
         }
 
         var properties = new PointerPointProperties(Raw(press.Modifiers) | RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
@@ -119,35 +195,44 @@ internal static class EventPosts
         var drag = WebDrags.Capture(() => source.RaiseEvent(pressed));
         if (drag is null)
         {
-            return true;
+            return (null, default, true);
         }
 
         Dispatcher.UIThread.RunJobs();
-        var point = new Point(at[0], at[1]);
-        Drag(target, DragDrop.DragEnterEvent, drag, point, press.Modifiers);
-        Drag(target, DragDrop.DragOverEvent, drag, point, press.Modifiers);
-        drag.Release(window, target, Root(window, target, point), press.Modifiers);
-        return true;
+        return (drag, press.Modifiers, true);
     }
 
-    private static void Drag(Control target, global::Avalonia.Interactivity.RoutedEvent<DragEventArgs> routed, WebDrags.Started drag, Point point, KeyModifiers modifiers) =>
-        target.RaiseEvent(new DragEventArgs(routed, drag.Data, target, point, modifiers) { RoutedEvent = routed, DragEffects = drag.Allowed });
+    private static (Interactive Element, Point At)? Place(Control target, string text) =>
+        text.Split(',') is { Length: 4 } && Numbers(text, 4) is { } place ? HitTargets.At(target, new Point(place[0], place[1]), new Size(place[2], place[3]))
+        : Numbers(text, 2) is { } at ? (target, new Point(at[0], at[1]))
+        : null;
 
-    private static PointerEventArgs PointerArgs(Window window, Control control, global::Avalonia.Interactivity.RoutedEvent routed, (Point At, KeyModifiers Modifiers, PointerType Type) press, PointerUpdateKind update) =>
-        new(routed, control, new global::Avalonia.Input.Pointer(global::Avalonia.Input.Pointer.GetNextFreeId(), press.Type, true), window, Root(window, control, press.At), 0, new PointerPointProperties(Raw(press.Modifiers), update), press.Modifiers);
+    private static void Drag((Interactive Element, Point At) over, global::Avalonia.Interactivity.RoutedEvent<DragEventArgs> routed, WebDrags.Started drag, KeyModifiers modifiers) =>
+        over.Element.RaiseEvent(new DragEventArgs(routed, drag.Data, over.Element, over.At, modifiers) { RoutedEvent = routed, DragEffects = drag.Allowed });
 
-    private static Point Root(Window window, Control control, Point at) => control.TranslatePoint(at, window) ?? at;
+    private static PointerEventArgs PointerArgs(Window window, Interactive element, global::Avalonia.Interactivity.RoutedEvent routed, Pressed press, PointerUpdateKind update) =>
+        new(routed, element, new global::Avalonia.Input.Pointer(global::Avalonia.Input.Pointer.GetNextFreeId(), press.Type, true), window, Root(window, element, press.At), 0, new PointerPointProperties(Raw(press.Modifiers), update), press.Modifiers);
+
+    private static Point Root(Window window, Interactive element, Point at) => (element as Visual)?.TranslatePoint(at, window) ?? at;
 
     private static RawInputModifiers Raw(KeyModifiers modifiers) => (RawInputModifiers)(int)modifiers;
 
-    /// <summary>A pointer's <c>x,y,modifiers,pointer</c>: its position on the control, Avalonia's key modifiers and <c>m</c>, <c>t</c> or <c>p</c> for a mouse, a touch or a pen.</summary>
-    private static (Point At, KeyModifiers Modifiers, PointerType Type)? Press(string text)
+    /// <summary>
+    /// A pointer's <c>x,y,modifiers,pointer[,width,height]</c>: its position on the control, Avalonia's key modifiers,
+    /// <c>m</c>, <c>t</c> or <c>p</c> for a mouse, a touch or a pen, and the control's size in the browser.
+    /// </summary>
+    private static Pressed? Press(string text)
     {
         var parts = text.Split(',');
-        return parts.Length == 4 && Numbers(parts[0] + "," + parts[1], 2) is { } at && int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var modifiers)
-            ? (new Point(at[0], at[1]), (KeyModifiers)(modifiers & 15), parts[3] switch { "t" => PointerType.Touch, "p" => PointerType.Pen, _ => PointerType.Mouse })
+        return parts.Length is 4 or 6 && Numbers(parts[0] + "," + parts[1], 2) is { } at && int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var modifiers)
+            && (parts.Length == 4 || Numbers(parts[4] + "," + parts[5], 2) is not null)
+            ? new Pressed(new Point(at[0], at[1]), (KeyModifiers)(modifiers & 15), parts[3] switch { "t" => PointerType.Touch, "p" => PointerType.Pen, _ => PointerType.Mouse },
+                parts.Length == 6 && Numbers(parts[4] + "," + parts[5], 2) is { } size ? new Size(size[0], size[1]) : null)
             : null;
     }
+
+    private sealed record Pressed(Point At, KeyModifiers Modifiers, PointerType Type, Size? Size);
+
 
     private static double[]? Numbers(string text, int count)
     {

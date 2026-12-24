@@ -307,4 +307,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnnamedHandlerTarget = new(
+        "AIOROS067",
+        "A handler of an input event on a control the build cannot name",
+        "'{0}' is subscribed on {1}, which the build cannot find in the page: Aioros sends the event to the server only for a control it knows at build time, so this handler does not run on the web. Subscribe it in XAML, on an element with an x:Name, on the control itself (this), or on a foreach over this.GetLogicalDescendants() filtered by OfType<T>() and Classes.Contains(\"name\").",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

@@ -80,6 +80,16 @@ internal static class WebDrags
             DataOf(source) = null;
         }
 
+        /// <summary>Cancels the drag, as the Escape key does on the desktop: Avalonia completes the handler's task with no effect.</summary>
+        public void Abandon()
+        {
+            Cancel(source);
+            DataOf(source) = null;
+        }
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "CancelDragging")]
+        private static extern void Cancel([UnsafeAccessorType(Source)] object source);
+
         [UnsafeAccessor(UnsafeAccessorKind.StaticField, Name = "Instance")]
         private static extern ref DragDropDevice Device(DragDropDevice? device);
 

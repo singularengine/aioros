@@ -251,6 +251,7 @@ public static partial class AiorosHost
         PlanCommands.Register(app.Commands);
         PlanConverters.Register(app.Converters);
         PlanSelectors.Register(app.Selectors);
+        Aioros.Runtime.Handlers.HandlerSites.Register(app.HandlerSites);
         Aioros.Runtime.Rendering.SlotWriters.Register(app.SlotWriters);
         Aioros.Runtime.Slots.IconSet.Register(app.Icons);
     }

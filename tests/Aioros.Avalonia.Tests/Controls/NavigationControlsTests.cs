@@ -452,7 +452,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "NAVIGATION-110")]
+    [Trait("AC", "NAVIGATION-114")]
     public async Task ABoundTransitioningContentKeepsThePlanAsync()
     {
         const string Body = """

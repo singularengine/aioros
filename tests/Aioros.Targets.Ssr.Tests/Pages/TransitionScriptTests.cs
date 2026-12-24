@@ -18,7 +18,7 @@ public sealed class TransitionScriptTests
     private const string Timing = "s => { const a = document.querySelector(s).getAnimations()[0]; if (!a) return 'none'; const t = a.effect.getTiming(), k = a.effect.getKeyframes(); return [t.duration, t.easing, ...k.map(f => f.opacity ?? f.transform)].join(' ') }";
 
     [Fact]
-    [Trait("AC", "NAVIGATION-111")]
+    [Trait("AC", "NAVIGATION-115")]
     public async Task ChangedTransitioningContentPlaysItsTransitionAsync()
     {
         static string Faded(string name) =>

@@ -445,13 +445,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** the page is written and laid out at 400 and 700 px
 - **Then** at 700 every tab's button shows and at 400 the `.wide` tab's button does not, as Avalonia lays it out, so the same texts show at each width.
 
-### NAVIGATION-110: A bound transitioning content keeps the plan
+### NAVIGATION-114: A bound transitioning content keeps the plan
 
 - **Given** a `TransitioningContentControl` whose `Content` is bound to a model's member, shown through a `ContentTemplate` (`DataTemplate x:DataType`), and the same control after an engine post that changed its content
 - **When** the page is compiled for models showing different contents, and the post's answer is written
 - **Then** the page is planned and its plan and the plan read back from a plans file write for every model what Avalonia's render writes, the template of that model's content; the post's answer shows the new content, which Avalonia's control holds in its other presenter.
 
-### NAVIGATION-111: Changed transitioning content plays its transition
+### NAVIGATION-115: Changed transitioning content plays its transition
 
 - **Given** a page whose transitioning content is marked `data-aioros-transition="fade 400 ease-in ease-out"`, holding a named field, and one marked `slide-x 300 linear linear 0`
 - **When** an answer changes the content, an answer writes the same content again, and a visitor who prefers reduced motion gets an answer that changes it

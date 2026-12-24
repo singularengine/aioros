@@ -370,8 +370,7 @@ async function showAnswer(r, push, keep) {
     return;
   }
   document.title = d.title;
-  await adoptStylesheets(d);
-  document.body.style.cssText = d.body.style.cssText;
+  const dropStylesheets = await adoptStylesheets(d);
   for (const n of ["aioros-live", "aioros-live-at", "aioros-plan", "aioros-layout", "aioros-slots", "aioros-sources"]) {
     const o = document.querySelector("meta[name=" + n + "]"),
       x = d.querySelector("meta[name=" + n + "]");
@@ -381,6 +380,8 @@ async function showAnswer(r, push, keep) {
   fetchTemplate();
   const pg = r.part && document.querySelector("[data-aioros-page]");
   await swapOutlets(keep, () => {
+    dropStylesheets();
+    document.body.style.cssText = d.body.style.cssText;
     if (pg) {
       document.querySelectorAll("dialog.prompt:not([data-aioros-modal]),.notice").forEach(x => x.remove());
       morphChildren(pg, parser.parseFromString("<div><!--p-->" + d.querySelector(".aioros-body").innerHTML + "<!--/p--></div>", "text/html").body.firstChild);
@@ -511,8 +512,10 @@ async function adoptStylesheets(d) {
     }));
   }
   await Promise.all(w);
-  const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")];
-  o.forEach(x => k.has(x) || (c2.some(y => y._y?.includes(x)) ? x.setAttribute("data-aioros-kept", "") : x.remove()));
+  return () => {
+    const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")];
+    o.forEach(x => k.has(x) || (c2.some(y => y._y?.includes(x)) ? x.setAttribute("data-aioros-kept", "") : x.remove()));
+  };
 }
 window.aioros = {
   go

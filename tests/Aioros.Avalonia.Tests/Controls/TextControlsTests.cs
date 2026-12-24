@@ -326,7 +326,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Order { Quantity = 7.25m });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"number\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" min=\"0\" max=\"10\" step=\"any\" value=\"7.25\">", html);
+        Assert.Matches("<input type=\"number\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" min=\"0\" max=\"10\" step=\"any\" data-change value=\"7.25\">", html);
         Assert.Matches("<input type=\"number\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"nsp [^\"]+\" step=\"any\" readonly value=\"3\">", html);
         Assert.Contains("border-radius:3px 3px 3px 3px;padding:6px 6px 5px 10px;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".nsp::-webkit-inner-spin-button", page.Css, StringComparison.Ordinal);

@@ -40,7 +40,7 @@ public sealed class RowLayoutTests(EngineFixture fixture)
             """, new Models.Tagged(["One", "Two"]));
         var html = EngineFixture.Body(page, new Models.Tagged(["One", "Two"]));
 
-        Assert.Matches("^<div class=\"c hs k[0-9a-f]+\" role=\"list\"><div role=\"listitem\" class=\"li\"><div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">One</div></div></div>", html);
+        Assert.Matches("^<div class=\"c hs eb k[0-9a-f]+\" role=\"list\"><div role=\"listitem\" class=\"li\"><div class=\"c eb k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">One</div></div></div>", html);
         Assert.Contains(".c.hs>*,.c.hs>:is(.li,[style*=\"display:contents\"])>*,.c.hs>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}", page.Css, StringComparison.Ordinal);
     }
 

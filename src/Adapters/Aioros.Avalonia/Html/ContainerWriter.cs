@@ -31,6 +31,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         style.Append(control.MinHeight > 0 && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
         var (classes, kind) = PanelLayouts.Of(control, style, context.Sheet);
         classes = CssValues.Join(classes, PanelSurfaces.Surface(control, style, context.Sheet));
+        classes = CssValues.Join(classes, EmptyBoxes.Of(control, context.Sheet));
         var isLink = LinkAddresses.Links(control);
         var tag = isLink ? "a" : SemanticTag(control);
         if (control is global::Avalonia.Controls.Primitives.TemplatedControl templated && StateStyles.StylesTemplate(templated))

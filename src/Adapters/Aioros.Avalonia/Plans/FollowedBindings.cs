@@ -117,6 +117,11 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
                 return $"{target.GetType().Name}.{property.Name} is bound, and the plan does not follow it";
             }
 
+            if (StyleBound(target, property) is { } styled)
+            {
+                return styled;
+            }
+
             if (depth < 3 && !property.IsDirect && !(constant ??= target is StyledElement holder && ConstantBindings.ConstantItem(holder)) && Held(target.GetValue(property)).Select(held => Unfollowed(held, depth + 1)).FirstOrDefault(reason => reason is not null) is { } inner)
             {
                 return inner;
@@ -125,6 +130,12 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
 
         return null;
     }
+
+    /// <summary>Why a style's setter that binds the property to a member of the data context freezes it, when no slot reads it.</summary>
+    public string? StyleBound(AvaloniaObject target, AvaloniaProperty property) =>
+        StyleBindings.Of(target, property) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path) && !_followed.Contains((target, property))
+            ? $"{target.GetType().Name}.{property.Name} is bound by a style's setter, and the plan does not follow it"
+            : null;
 
     private static IEnumerable<AvaloniaObject> Held(object? value) => value switch
     {

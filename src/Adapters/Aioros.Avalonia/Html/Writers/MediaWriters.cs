@@ -2,6 +2,7 @@ using System.Globalization;
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -128,7 +129,23 @@ internal static class MediaWriters
         var width = CssValues.Num(size.Width);
         var height = CssValues.Num(size.Height);
         context.Plan.Literal($"<svg viewBox=\"0 0 {width} {height}\" preserveAspectRatio=\"{preserve}\" class=\"{context.Classes(viewbox, null, style)}\"><foreignObject width=\"{width}\" height=\"{height}\">");
+        context.Plan.Begin(context.Plan.Scope);
         context.Write(child, ParentKind.Single);
+        var written = context.Plan.End();
+        if (context.Plan.Planning && !written.All(Unsized))
+        {
+            context.Plan.Fail("a Viewbox scales its child by the size Avalonia measures for it, and its child shows values of the model, whose size the plan cannot measure");
+        }
+
+        foreach (var node in written)
+        {
+            context.Plan.Add(node);
+        }
+
         context.Plan.Literal("</foreignObject></svg>");
     }
+
+    /// <summary>Whether a node of a viewbox's child leaves the child's size as Avalonia measured it: text, ids, styles, and bound colors.</summary>
+    private static bool Unsized(IPlanNode node) =>
+        node is LiteralNode or IdNode or SameIdNode or StateNode or PageStyleNode || (node is ValueNode { FormatSpec.Kind: "color" or "hex-color" or "shadow" });
 }

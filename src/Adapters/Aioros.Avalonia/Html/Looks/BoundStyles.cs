@@ -28,6 +28,10 @@ internal static class BoundStyles
     /// <summary>Whether a brush is bound to the model, or shown by a template part from its control's binding (<c>{TemplateBinding Background}</c>).</summary>
     public static bool Bound(Control control, AvaloniaProperty property) => LocalBindings.IsBound(control, property) || TemplateBindings.Bound(control, property) is not null;
 
+    /// <summary>Whether the brush is written in the element's inline style: bound, or an image brush whose source is bound, so the element's class leaves it out.</summary>
+    public static bool Inlined(Control control, AvaloniaProperty property) =>
+        Bound(control, property) || (control.GetValue(property) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty));
+
     public static bool Opacity(Control control) => LocalBindings.IsBound(control, Visual.OpacityProperty) && Inline(control);
 
     public static bool Margin(Control control) =>
@@ -64,7 +68,7 @@ internal static class BoundStyles
         Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
         if (background is not null && !Bound(control, background) && control.GetValue(background) is ImageBrush image && LocalBindings.IsBound(image, ImageBrush.SourceProperty))
         {
-            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image)) { Target = image, Argument = Hosting.ImageVariant.Of(image).Query });
+            slots.Add(new InlineSlot("background", ImageBrush.SourceProperty, ValueFormat.Image, ImageFills.Placement(image, default, control.Bounds.Size)) { Target = image, Argument = Hosting.ImageVariant.Of(image, default, control.Bounds.Size).Query });
         }
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);

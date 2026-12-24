@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Crew">
+  <StackPanel>
+    <TextBlock Text="{Binding Name}" />
+    <TextBlock Text="{Binding Name, StringFormat='Hi {0}'}" />
+    <ContentControl Content="{Binding Name}" />
+    <ContentControl Content="{Binding Planet}"><ContentControl.ContentTemplate><DataTemplate x:DataType="m:Planet"><TextBlock Text="{Binding Name}" /></DataTemplate></ContentControl.ContentTemplate></ContentControl>
+    <Button Content="{Binding Name}" />
+    <Label Content="{Binding Name}" />
+    <HeaderedContentControl Header="{Binding Name}" Content="x" />
+    <ItemsControl ItemsSource="{Binding Names}" />
+    <ListBox ItemsSource="{Binding Names}" />
+    <ComboBox ItemsSource="{Binding Names}" />
+    <TextBox Text="{Binding Name}" />
+    <CheckBox IsChecked="{Binding Shown}" Content="c" />
+    <ProgressBar Value="{Binding Level}" />
+    <Slider Value="{Binding Level}" />
+    <Border IsVisible="{Binding Shown}"><TextBlock Text="v" /></Border>
+    <Border ToolTip.Tip="{Binding Name}"><TextBlock Text="t" /></Border>
+    <TextBlock Classes.on="{Binding Shown}" Text="k" />
+    <TextBlock Width="{Binding Level}" Text="w" />
+    <TextBlock IsEnabled="{Binding Shown}" Text="e" />
+    <SelectableTextBlock Text="{Binding Name}" />
+    <TextBlock><Run Text="{Binding Name}" /></TextBlock>
+    <Border DataContext="{Binding Planet}"><TextBlock Text="{Binding Name}" /></Border>
+    <ToggleSwitch IsChecked="{Binding Shown}" />
+    <NumericUpDown Value="{Binding Level}" />
+    <TabControl ItemsSource="{Binding Names}" />
+    <TextBlock Text="{Binding $parent[UserControl].DataContext.Name}" />
+    <Border Background="Red" Opacity="{Binding Level}"><TextBlock Text="o" /></Border>
+    <ContentControl Content="{Binding Planet}"><ContentControl.DataTemplates><DataTemplate x:DataType="m:Planet"><TextBlock Text="{Binding Kind}" /></DataTemplate></ContentControl.DataTemplates></ContentControl>
+    <ContentControl Content="{Binding Shown}"><ContentControl.ContentTemplate><DataTemplate x:DataType="x:Boolean"><TextBlock Text="{Binding}" /></DataTemplate></ContentControl.ContentTemplate></ContentControl>
+    <ItemsControl ItemsSource="{Binding Names}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    <ListBox ItemsSource="{Binding Names}" SelectedItem="{Binding Name}" />
+    <ListBox ItemsSource="{Binding Names}" SelectionMode="Multiple" />
+    <TreeView ItemsSource="{Binding Names}" />
+    <Border IsVisible="{Binding !Shown}"><TextBlock Text="n" /></Border>
+    <TextBlock IsVisible="{Binding Name, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="c" />
+    <Menu><MenuItem Header="{Binding Name}"><MenuItem Header="x" ToggleType="CheckBox" IsChecked="{Binding Shown}" /></MenuItem></Menu>
+    <ComboBox ItemsSource="{Binding Names}" SelectedItem="{Binding Name}" />
+    <Carousel ItemsSource="{Binding Names}" />
+    <TextBlock a:Web.Current="{Binding Shown}" Text="cur" />
+    <TextBlock Text="{Binding Level}" />
+    <ContentControl Content="{Binding Level}" />
+    <HyperlinkButton Content="{Binding Name}" NavigateUri="https://x.dev" />
+    <TransitioningContentControl Content="{Binding Name}" />
+    <ContentControl Content="{Binding Mood}" ContentTemplate="{x:Static m:MoodIcons.Instance}" />
+    <StackPanel><StackPanel.Resources><m:DoneMarks x:Key="Marks" /></StackPanel.Resources><ContentControl Content="{Binding Shown}" ContentTemplate="{StaticResource Marks}" /></StackPanel>
+    <Button Content="{Binding Mood}" />
+    <ComboBox SelectedIndex="{Binding Level}"><ComboBoxItem>a</ComboBoxItem></ComboBox>
+    <Expander IsExpanded="{Binding Shown}" Header="h"><TextBlock Text="{Binding Name}" /></Expander>
+    <TransitioningContentControl Content="{Binding Planet}"><TransitioningContentControl.ContentTemplate><DataTemplate x:DataType="m:Planet"><TextBlock Text="{Binding Kind}" /></DataTemplate></TransitioningContentControl.ContentTemplate></TransitioningContentControl>
+    <ItemsControl ItemsSource="{Binding Worlds}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Planet"><TransitioningContentControl Content="{Binding}"><TransitioningContentControl.ContentTemplate><DataTemplate x:DataType="m:Planet"><TextBlock Text="{Binding Name}" /></DataTemplate></TransitioningContentControl.ContentTemplate></TransitioningContentControl></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+  </StackPanel>
+</UserControl>

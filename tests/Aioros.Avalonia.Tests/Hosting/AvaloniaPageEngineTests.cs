@@ -100,6 +100,25 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-551")]
+    public async Task APageBehindALayoutWithNoModelPlansAsItDoesAloneAsync()
+    {
+        var other = new Crew { Name = "Linus", Shown = false, Level = 70, Names = ["Ada"], Planet = Planets.Earth, Worlds = [Planets.Jupiter], Mood = Mood.Calm };
+        var alone = await fixture.RenderAsync(EngineFixture.Page("Unshelled"), "light", new Crew());
+        var aloneOther = await fixture.RenderAsync(EngineFixture.Page("Unshelled"), "light", other);
+        var laid = await fixture.RenderAsync(EngineFixture.Page("Unshelled", "Pages/PlainShell/Layout.axaml"), "light", null, new Crew());
+        var laidOther = await fixture.RenderAsync(EngineFixture.Page("Unshelled", "Pages/PlainShell/Layout.axaml"), "light", null, other);
+
+        Assert.True(alone.Reusable, alone.Failure);
+        Assert.True(laid.Reusable, laid.Failure);
+        Assert.True(laidOther.Reusable, laidOther.Failure);
+        Assert.Equal(EngineFixture.Body(aloneOther, other), EngineFixture.Body(alone, other));
+        Assert.Equal(EngineFixture.Body(laidOther, null, other), EngineFixture.Body(laid, null, other));
+        Assert.Contains(">Gas giant<", EngineFixture.Body(laid, null, new Crew()), StringComparison.Ordinal);
+        Assert.Contains(">Rocky<", EngineFixture.Body(laid, null, other), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-07")]
     public async Task PostedFieldsReachTheModelAndRunTheCommandAsync()
     {

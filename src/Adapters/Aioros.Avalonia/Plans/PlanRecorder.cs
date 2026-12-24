@@ -138,6 +138,7 @@ internal sealed class PlanRecorder
     {
         if (Planning && _paths.StyledPath(target, property) is { } path)
         {
+            _followed.Follow(target, property);
             var slot = Slots.Path(path);
             var formatted = ValueFormats.Of(format);
             Add(new ValueNode(slot.Getter, formatted.Formatter) { Source = slot.Spec, FormatSpec = formatted.Spec });
@@ -153,13 +154,13 @@ internal sealed class PlanRecorder
     /// The path of a control's bound <c>DataContext</c>, read from its parent's data context, which must be the current
     /// scope; the control and its descendants then read the value at that path.
     /// </summary>
-    public string? ContextPath(Control control) => _paths.ContextPath(control);
+    public string? ContextPath(Control control) => Planning ? _paths.ContextPath(control) : null;
 
     /// <summary>The path of a binding that negates it (<c>{Binding !Path}</c>), followed, or nothing for any other binding.</summary>
-    public string? NegatedPath(AvaloniaObject target, AvaloniaProperty property) => _paths.NegatedPath(target, property);
+    public string? NegatedPath(AvaloniaObject target, AvaloniaProperty property) => Planning ? _paths.NegatedPath(target, property) : null;
 
     /// <summary>The path of a binding that negates it twice (<c>{Binding !!Path}</c>), followed, or nothing for any other binding.</summary>
-    public string? DoublyNegatedPath(AvaloniaObject target, AvaloniaProperty property) => _paths.DoublyNegatedPath(target, property);
+    public string? DoublyNegatedPath(AvaloniaObject target, AvaloniaProperty property) => Planning ? _paths.DoublyNegatedPath(target, property) : null;
 
     /// <summary>
     /// The path a bound flag reads, with the negations Avalonia applies to it (<see cref="Flags.Logical"/>): <c>!Path</c>
@@ -173,10 +174,10 @@ internal sealed class PlanRecorder
         : DoublyNegatedPath(target, property) is { } doubled ? "!!" + doubled
         : null;
 
-    public string? BoundPath(AvaloniaObject target, AvaloniaProperty property) => _paths.BoundPath(target, property) ?? LocalPath(target, property);
+    public string? BoundPath(AvaloniaObject target, AvaloniaProperty property) => Planning ? _paths.BoundPath(target, property) ?? LocalPath(target, property) : null;
 
     /// <summary>The bound path without its converter, for the slots that run the converter themselves.</summary>
-    public string? RawBoundPath(AvaloniaObject target, AvaloniaProperty property) => _paths.RawBoundPath(target, property) ?? LocalPath(target, property);
+    public string? RawBoundPath(AvaloniaObject target, AvaloniaProperty property) => Planning ? _paths.RawBoundPath(target, property) ?? LocalPath(target, property) : null;
 
     public string? PathOf(AvaloniaObject target, AvaloniaProperty property) => Planning ? _paths.PathOf(target, property) ?? LocalPath(target, property) : null;
 
@@ -219,6 +220,15 @@ internal sealed class PlanRecorder
 
     /// <inheritdoc cref="FollowedBindings.Written"/>
     public void Written(Control control) => _followed.Written(control);
+
+    /// <summary>Fails the plan on a control left out as hidden whose visibility a style's setter binds to the model, which would stay hidden for every model.</summary>
+    public void Skipped(Control control)
+    {
+        if (Planning && control.TemplatedParent is null && _followed.StyleBound(control, Visual.IsVisibleProperty) is { } reason)
+        {
+            FailAt(reason, control);
+        }
+    }
 
     /// <summary>
     /// Fails the plan on the first binding of a written control (or of an object it holds, such as a transform) that no

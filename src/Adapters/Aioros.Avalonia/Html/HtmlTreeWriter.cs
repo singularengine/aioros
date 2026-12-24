@@ -134,6 +134,7 @@ internal sealed class HtmlTreeWriter
         else
         {
             _context.Flags.Skip(control);
+            _context.Plan.Skipped(control);
         }
     }
 

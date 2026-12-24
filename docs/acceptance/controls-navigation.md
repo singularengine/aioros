@@ -2,7 +2,7 @@
 
 Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Families/NavigationFamily.cs`).
 
-62 criteria. Each has an identifier and exactly one test.
+66 criteria. Each has an identifier and exactly one test.
 
 ## Navigation controls
 

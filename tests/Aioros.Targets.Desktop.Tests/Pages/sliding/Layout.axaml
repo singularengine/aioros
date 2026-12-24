@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Targets.Desktop.Tests.Navigation">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="Sliding" />
+    <a:Outlet>
+      <a:Outlet.PageTransition>
+        <m:RecordedTransition />
+      </a:Outlet.PageTransition>
+    </a:Outlet>
+  </DockPanel>
+</UserControl>

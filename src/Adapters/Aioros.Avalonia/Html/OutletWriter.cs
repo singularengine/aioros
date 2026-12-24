@@ -9,7 +9,10 @@ namespace Aioros.Avalonia.Html;
 
 /// <summary>
 /// Writes what a layout's outlet holds: the first outlet of a page without its own <c>main</c> as the page's
-/// <c>main</c>, the innermost page between the region marks navigation sends alone, and the page's model as a scope.
+/// <c>main</c>, the innermost page between the region marks navigation sends alone, and the page's model as a scope. An
+/// outlet that asks for a page transition (<see cref="Outlet.PageTransition"/>) is written as a box of its own, named for
+/// the View Transitions API (<c>view-transition-name</c>) and carrying its transition as a transitioning content's is
+/// written, so the navigation plays it; any other outlet writes the page straight into its layout.
 /// </summary>
 internal sealed class OutletWriter(HtmlContext context)
 {
@@ -19,6 +22,8 @@ internal sealed class OutletWriter(HtmlContext context)
     public const string PageClose = PageRegion.Close;
 
     private bool _mainWritten;
+
+    private int _named;
 
     public void Write(Outlet outlet, ParentKind parent)
     {
@@ -32,6 +37,13 @@ internal sealed class OutletWriter(HtmlContext context)
         _mainWritten |= main;
         var page = !content.GetLogicalDescendants().OfType<Outlet>().Any();
         plan.Literal(main ? "<main style=\"display:contents\">" : string.Empty);
+        var transition = outlet.PageTransition is { } asked ? Writers.PageWriters.Transition(asked, forward: true) : null;
+        if (transition is not null)
+        {
+            Box(outlet, parent, transition);
+            parent = ParentKind.Single;
+        }
+
         plan.Literal(page ? PageOpen : string.Empty);
         var index = context.Models.IndexOf(content.DataContext, ReferenceEqualityComparer.Instance);
         if (!plan.Planning || index < 0)
@@ -46,8 +58,21 @@ internal sealed class OutletWriter(HtmlContext context)
         }
 
         plan.Literal(page ? PageClose : string.Empty);
+        plan.Literal(transition is null ? string.Empty : "</div>");
         plan.Literal(main ? "</main>" : string.Empty);
     }
+
+    /// <summary>Opens the outlet's box, its name unique in the page, with the rule that leaves its animation to the navigation instead of the browser's default cross-fade.</summary>
+    private void Box(Outlet outlet, ParentKind parent, string transition)
+    {
+        var name = "aioros-outlet-" + _named++.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var style = context.Box(outlet, parent).Append("view-transition-name:").Append(name).Append(';');
+        context.Sheet.AddRule(name, $"::view-transition-old({name}),::view-transition-new({name}){{animation:none;mix-blend-mode:normal}}::view-transition-group({name}){{animation-duration:{Duration(transition)}ms}}\n");
+        context.Plan.Literal($"<div class=\"{context.Classes(outlet, "c", style)}\" data-aioros-outlet=\"{transition}\">");
+    }
+
+    private static string Duration(string transition) =>
+        transition.Split(';').Select(static part => part.Split(' ')[1]).MaxBy(static duration => double.Parse(duration, System.Globalization.CultureInfo.InvariantCulture))!;
 
     private static bool HasMain(Outlet outlet, Control content) =>
         outlet.GetLogicalAncestors().OfType<Control>().Concat(content.GetLogicalDescendants().OfType<Control>().Prepend(content))

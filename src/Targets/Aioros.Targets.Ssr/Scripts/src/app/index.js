@@ -351,9 +351,9 @@ async function showAnswer(r, push, keep) {
     setSlotsKey(r.k);
     j.o && showSources(j.o);
     j.s && parseFragment(j.s);
-    morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d)));
+    await swapOutlets(keep, () => morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d))));
     if (push) {
-      history.pushState(null, "", r.url);
+      history.pushState({ aiorosIndex: ++historyIndex }, "", r.url);
       shownAddress = pageAddress();
     }
     if (!keep) showFromTop();
@@ -380,13 +380,15 @@ async function showAnswer(r, push, keep) {
   }
   fetchTemplate();
   const pg = r.part && document.querySelector("[data-aioros-page]");
-  if (pg) {
-    document.querySelectorAll("dialog.prompt:not([data-aioros-modal]),.notice").forEach(x => x.remove());
-    morphChildren(pg, parser.parseFromString("<div><!--p-->" + d.querySelector(".aioros-body").innerHTML + "<!--/p--></div>", "text/html").body.firstChild);
-  } else morph(currentForm(), d.querySelector("form"));
+  await swapOutlets(keep, () => {
+    if (pg) {
+      document.querySelectorAll("dialog.prompt:not([data-aioros-modal]),.notice").forEach(x => x.remove());
+      morphChildren(pg, parser.parseFromString("<div><!--p-->" + d.querySelector(".aioros-body").innerHTML + "<!--/p--></div>", "text/html").body.firstChild);
+    } else morph(currentForm(), d.querySelector("form"));
+  });
   if (push) {
     pendingFields.length = 0;
-    history.pushState(null, "", r.url);
+    history.pushState({ aiorosIndex: ++historyIndex }, "", r.url);
     shownAddress = pageAddress();
   }
   if (pg) markCurrentLinks();
@@ -396,6 +398,42 @@ async function showAnswer(r, push, keep) {
   openPrompts();
   r.kept || openLiveStream();
   loadModules();
+}
+let historyIndex = history.state?.aiorosIndex ?? 0,
+  goingBack = false;
+const reducedOutletMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function swapOutlets(keep, update) {
+  const outlets = keep || reducedOutletMotion.matches || !document.startViewTransition ? [] : [...document.querySelectorAll("[data-aioros-outlet]")].map(o => [getComputedStyle(o).viewTransitionName, o.getAttribute("data-aioros-outlet"), o.getBoundingClientRect()]),
+    back = goingBack;
+  goingBack = false;
+  if (!outlets.length) return update();
+  const t = document.startViewTransition(update);
+  t.ready.then(() => {
+    const played = outlets.flatMap(o => playOutlet(o, back));
+    t.finished.finally(() => played.forEach(a => a.cancel()));
+  }, () => {});
+  return t.updateCallbackDone;
+}
+function playOutlet([name, spec, box], back) {
+  const played = [];
+  for (const part of spec.split(";")) {
+    const [kind, duration, out, into, forward, depth] = part.trim().split(" "),
+      side = (forward === "0") === back ? 1 : -1;
+    let leaving, entering;
+    if (kind === "fade") [leaving, entering] = [[{ opacity: 1 }, { opacity: 0 }], [{ opacity: 0 }, { opacity: 1 }]];
+    else if (kind.startsWith("turn")) {
+      const across = kind === "turn-x",
+        length = across ? box.width : box.height,
+        turn = a => `perspective(${depth === "_" ? length : +depth}px) translateZ(${-length / 2}px) rotate${across ? "Y" : "X"}(${a}deg) translateZ(${length / 2}px)`;
+      [leaving, entering] = [[{ transform: turn(0) }, { transform: turn(-90 * side) }], [{ transform: turn(90 * side) }, { transform: turn(0) }]];
+    } else {
+      const axis = kind === "slide-y" ? "Y" : "X";
+      [leaving, entering] = [[{ transform: `translate${axis}(0)` }, { transform: `translate${axis}(${-100 * side}%)` }], [{ transform: `translate${axis}(${100 * side}%)` }, { transform: `translate${axis}(0)` }]];
+    }
+    played.push(document.documentElement.animate(leaving, { duration: +duration, easing: out, fill: "both", pseudoElement: `::view-transition-old(${name})` }));
+    played.push(document.documentElement.animate(entering, { duration: +duration, easing: into, fill: "both", pseudoElement: `::view-transition-new(${name})` }));
+  }
+  return played;
 }
 function leaveModals() {
   const a = pageAddress();
@@ -1157,6 +1195,9 @@ darkScheme.addEventListener("change", syncSystemTheme);
 syncSystemTheme();
 addEventListener("popstate", () => {
   if (pageAddress() === shownAddress) return;
+  const index = history.state?.aiorosIndex ?? 0;
+  goingBack = index < historyIndex;
+  historyIndex = index;
   shownAddress = pageAddress();
   pendingFields.length = 0;
   leave();

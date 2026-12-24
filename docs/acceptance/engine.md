@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-336 criteria. Each has an identifier and exactly one test.
+337 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -123,6 +123,14 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **Given** a page inside layouts
 - **When** it is compiled
 - **Then** the content of the innermost `Outlet` (the page) is written inside `<div data-aioros-page style="display:contents"><!--p-->` and `<!--/p--></div>`, the layouts outside it, in the planned and the literal render alike, and the plan stays reusable.
+
+### ENGINE-573: An outlet that asks for a page transition is written as the box the navigation animates
+
+- **Given** a layout whose `a:Outlet` sets `PageTransition` to a horizontal `PageSlide` of 300 ms, and the same layout whose `a:Outlet` sets none
+- **When** a page is compiled behind each
+- **Then** the first outlet is written as a box of its own carrying `data-aioros-outlet="slide-x 300 linear linear 1"` (the transition as a `TransitioningContentControl`'s is written) and `view-transition-name:aioros-outlet-0`, with a sheet rule that turns the browser's default cross-fade off for that name, the marked page inside it, planned and reusable; the second writes the page straight into the layout, with no box, as before, so a layout that does not ask keeps its tree.
+
+*Precedent: the View Transitions API (`view-transition-name`, `::view-transition-old` and `::view-transition-new`), on which React Router's `viewTransition` and Astro's `transition:name` build; Avalonia's `TransitioningContentControl.PageTransition`.*
 
 ### ENGINE-23: Bindings the plan cannot reproduce are not frozen
 

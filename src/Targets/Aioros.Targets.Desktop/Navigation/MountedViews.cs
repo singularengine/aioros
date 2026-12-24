@@ -16,8 +16,11 @@ internal sealed class MountedViews(Window window, XamlSources sources)
     /// <summary>How many of the mounted layouts the next page shares (<see cref="PageMounts.Shared"/>).</summary>
     public int Shared(ImmutableArray<string> next) => PageMounts.Shared([.. _mounted.Select(static mount => mount.Source)], next);
 
-    /// <summary>Shows the page: the layouts it shares stay, with their models, and the rest is loaded below them.</summary>
-    public void Show(PageDefinition? page, ImmutableArray<object?> models)
+    /// <summary>
+    /// Shows the page: the layouts it shares stay, with their models, and the rest is loaded below them; the outlet that
+    /// takes it plays its page transition (<see cref="Outlet.PageTransition"/>) reversed when the window goes back.
+    /// </summary>
+    public void Show(PageDefinition? page, ImmutableArray<object?> models, bool back = false)
     {
         var kept = Shared(page?.Sources ?? []);
         for (var index = 0; index < kept; index++)
@@ -25,7 +28,7 @@ internal sealed class MountedViews(Window window, XamlSources sources)
             _mounted[index].Control.DataContext = models[index];
         }
 
-        Mount(page, models, kept);
+        Mount(page, models, kept, back);
     }
 
     /// <summary>
@@ -69,10 +72,11 @@ internal sealed class MountedViews(Window window, XamlSources sources)
 
     public void Clear() => _mounted = [];
 
-    private void Mount(PageDefinition? page, ImmutableArray<object?> models, int from)
+    private void Mount(PageDefinition? page, ImmutableArray<object?> models, int from, bool back = false)
     {
         var shown = page?.Sources ?? [];
         var outlet = from > 0 ? PageComposer.OutletOf(_mounted[from - 1].Control) : null;
+        outlet?.SetCurrentValue(Outlet.IsTransitionReversedProperty, back);
         PageMounts.Unmount(window, outlet);
         var chain = PageComposer.Chain([.. shown.Skip(from).Select(source => (Func<Control>)(() => sources.Load(source)))], models.IsDefaultOrEmpty ? [] : models[from..]);
         if (chain is [var top, ..])

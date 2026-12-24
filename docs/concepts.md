@@ -59,6 +59,18 @@ A `Layout.axaml` wraps every page in its folder and below it. It says where the 
 
 Layouts nest. Moving between two pages that share a layout replaces only what changed.
 
+A layout's outlet can animate its pages as they change, with any Avalonia page transition:
+
+```xml
+<a:Outlet>
+  <a:Outlet.PageTransition>
+    <PageSlide Duration="0:0:0.3" />
+  </a:Outlet.PageTransition>
+</a:Outlet>
+```
+
+The desktop slides from the page it leaves to the new one, and back the other way. The browser plays the same slide through the View Transitions API on a navigation, but not for an answer that stays on the page or for a visitor who prefers reduced motion. An outlet without a `PageTransition` shows the new page at once.
+
 ## View models
 
 A page names its view model with `x:DataType`. A source generator builds it, with its services from dependency injection. The view model is ordinary MVVM and has no web code in it, which is what lets the same class run on the desktop.
@@ -215,7 +227,7 @@ Set `a:Web.Live="True"` on a page, and the server pushes changes over Server-Sen
 
 A view model kept through `Receive` is changed on the thread its page is rendered on, the engine's when the engine renders it, as on the desktop's one UI thread, so the same code is safe for any number of visitors. Do not invalidate data from a loader or from `Receive` (a server function without `[Invalidates]`, or one that invalidates what the page reads): the refresh it would wake would load the page and invalidate again, without end. Such an invalidation still marks the data stale, wakes no live page, and is logged once as `LoadInvalidated`, naming the page; call the function from a command instead, or give it an empty `[Invalidates]` when it changes nothing the pages read.
 
-To know who has a live page open, as for presence in a chat, subscribe to `LivePageOpened` and `LivePageClosed` (namespace `Aioros.Pages`) on `IEventBus`: each carries the page's path and the view model that visitor's page holds, the same instance in both, so a hosted service can track `room.Me` while the page is open and drop it when it closes. A browser announces its page when its live stream connects and closes it when the stream ends (the tab closed, the visitor gone elsewhere); the desktop window announces the live page it shows and closes it when it leaves for another page.
+To know who has a live page open, as for presence in a chat, subscribe to `LivePageOpened` and `LivePageClosed` (namespace `Aioros.Pages`) on `IEventBus`: each carries the page's path, the view model that visitor's page holds (the same instance in both) and the request's `User`, so a hosted service can track `room.Me` while the page is open and drop it when it closes. A browser announces its page when its live stream connects and closes it when the stream ends (the tab closed, the visitor gone elsewhere). An installed app announces it on the server as its live stream opens and closes, with the signed-in user and no model: that view model lives in the app's process. The desktop window announces the live page it shows, in its own process and with no user, and closes it when it leaves for another page or the window closes.
 
 ## The desktop
 

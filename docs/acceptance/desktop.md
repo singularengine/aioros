@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-96 criteria. Each has an identifier and exactly one test.
+97 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -755,3 +755,11 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Then** its stream asks for `/_live?keys=sales&page=%2Fboard%3Ftab%3D2`, without the data contract it sends only with views, so the server knows which page the stream is for and announces it (SSR-610).
 
 *Precedent: Phoenix LiveView's socket joins name the view's topic and URL; SignalR's connection carries its query string to `OnConnectedAsync`.*
+
+### DESKTOP-155: Navigating plays the outlet's page transition
+
+- **Given** an app whose layout's `a:Outlet` sets `PageTransition` (the app's own transition, which records how it is started and ends when told), with pages at `/` and `/place`, and an app whose layout's outlet sets none
+- **When** the window shows `/`, navigates to `/place`, the transition ends, and the window goes back
+- **Then** showing `/` plays nothing; the navigation to `/place` starts the transition forward, from a picture of the page it leaves (an image the size of the outlet, which takes no clicks) to the presenter that shows `/place`; the picture is hidden once the transition ends; going back starts it reversed; and the outlet that sets none keeps `ContentControl`'s template, with no picture.
+
+*Precedent: Avalonia's `TransitioningContentControl`, which plays its `PageTransition` between the content it leaves and the new one, reversed by `IsTransitionReversed`; the View Transitions API, which animates a picture of the old state.*

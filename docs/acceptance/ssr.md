@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-362 criteria. Each has an identifier and exactly one test.
+363 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2887,3 +2887,11 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the stream waits for the engine's queue to drain before it renders, so it pushes the second change alone, once, then the third: the changes other visitors' posts make within the same pass of the engine reach a connection in one push, with no time window to wait out.
 
 *Precedent: React 18's automatic batching, which renders once for every update queued within the same task, and its lanes, which run a passive update after input; Blazor Server's renderer, which processes its render queue once the work in progress on the circuit's synchronization context has run; found in the lab's Pulse, where messages sent together by several visitors reached each other visitor as one push each.*
+
+### SSR-611: Navigating plays the outlet's page transition through the View Transitions API
+
+- **Given** a page in a layout whose outlet asks for a horizontal slide of 400 ms (`data-aioros-outlet="slide-x 400 linear linear 1"`, ENGINE-573), in a browser with the View Transitions API
+- **When** the visitor follows a link to a second page, goes back, goes forward again, and then posts on the page it shows, and a visitor who prefers reduced motion follows the same link
+- **Then** the link's navigation swaps the page inside `document.startViewTransition`, the new page sliding in from the right (`::view-transition-new(aioros-outlet-0)` from `translateX(100%)`) and the old one out to the left over 400 ms; going back slides the other way (from `translateX(-100%)`), the history's own index telling back from forward; going forward slides as the link did; the post's answer, which stays on the page, and the visitor who prefers reduced motion swap without a transition.
+
+*Precedent: React Router's `<Link viewTransition>` and Next.js's view transitions, which wrap the navigation's update in `document.startViewTransition`; Astro's `ClientRouter`, which plays the transition backwards on a back navigation and none under `prefers-reduced-motion`.*

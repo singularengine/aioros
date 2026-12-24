@@ -128,11 +128,11 @@ public sealed class DesktopNavigator
             return false;
         }
 
-        await ShowAsync(previous, cancellationToken);
+        await ShowAsync(previous, cancellationToken, back: true);
         return true;
     }
 
-    private async Task ShowAsync(string path, CancellationToken cancellationToken)
+    private async Task ShowAsync(string path, CancellationToken cancellationToken, bool back = false)
     {
         _live.Stop();
         var split = path.IndexOf('?', StringComparison.Ordinal);
@@ -175,13 +175,13 @@ public sealed class DesktopNavigator
         if (answer.RedirectTo is { } redirect)
         {
             await PageMounts.ReleaseAsync(scope);
-            await (PageNavigator.IsExternal(redirect) ? LaunchAsync(redirect) : ShowAsync(redirect, cancellationToken));
+            await (PageNavigator.IsExternal(redirect) ? LaunchAsync(redirect) : ShowAsync(redirect, cancellationToken, back));
             return;
         }
 
         Finish(generation);
         var owners = Owners(scope, loaded.Models);
-        Show(page, loaded);
+        Show(page, loaded, back);
         await KeepAsync(scope, services, owners);
         (_page, _request) = (page, request);
         _live.Follow(page, _request, _keys, RefreshLiveAsync);
@@ -420,11 +420,11 @@ public sealed class DesktopNavigator
 
     private Task LaunchAsync(string url) => PageMounts.LaunchAsync(_window, url);
 
-    private void Show(PageDefinition? page, LoadedPage loaded)
+    private void Show(PageDefinition? page, LoadedPage loaded, bool back = false)
     {
         var models = loaded.Models.IsDefault ? [] : loaded.Models;
         (_models, _keys) = (models, loaded.Keys);
-        _mounted.Show(page, models);
+        _mounted.Show(page, models, back);
         _window.Title = PageLoader.Title(loaded) is { Length: > 0 } title ? title : _window.Title;
     }
 

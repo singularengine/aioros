@@ -2609,3 +2609,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page holding an app's control that handles its model's `PropertyChanged` in its own code, rebuilding its inlines from the model
 - **When** the page is compiled with its model
 - **Then** the page keeps no plan, its failure names the handler (`LabStrandText.OnChanged handles the model's PropertyChanged in the app's code`), which the warm-up reports, and the engine's render writes the inlines the code set.
+
+### ENGINE-630: A post's answer waits for the async void work its binding started
+
+*Found in the lab's Kinship, whose tree nodes load their children from an `async void OnIsExpandedChanged` awaiting a server function: the toggle was posted, and the answer showed the placeholder "Loading…", since nothing awaited the work. Precedent: `SynchronizationContext.OperationStarted` and `OperationCompleted`, which the compiler's `AsyncVoidMethodBuilder` calls, as ASP.NET's legacy context counted outstanding async void operations before ending a request; the post clock already waits for the short timers a post starts (SSR-654).*
+
+- **Given** a served page whose tree item's `IsExpanded` is bound two way to a node that, on expanding, loads its children in an `async void` method awaiting `Task.Run`
+- **When** the visitor's post expands the item
+- **Then** the answer shows the loaded children ("Thomas" and "Clara") in place of the item's placeholder.
+
+### ENGINE-631: Async work a post holds is waited for no longer than the clock's longest wait
+
+*Precedent: the post clock's own bound on the timers it waits for (`PostClock.Longest`, SSR-654); a handler that never finishes must not hold the answer.*
+
+- **Given** a post watched on a fake clock, holding work that never finishes and work that has finished
+- **When** its answer waits for them
+- **Then** the wait is not over before the clock advances, and it ends, successfully, once the clock has advanced by `PostClock.Longest`.

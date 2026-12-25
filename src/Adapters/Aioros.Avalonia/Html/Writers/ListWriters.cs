@@ -26,7 +26,7 @@ internal static class ListWriters
         BoxStyles.Font(style, list.FontSize, list.FontWeight, list.Foreground);
         BoxStyles.Fill(style, list.Background, list.BorderBrush, list.BorderThickness, list.CornerRadius, list.Padding);
         style.Append(Flow(list.ItemsPanelRoot));
-        style.Append(double.IsNaN(list.Height) && double.IsInfinity(list.MaxHeight) ? string.Empty : "overflow-y:auto;");
+        style.Append(Scrolls(list) ? "overflow-y:auto;" : string.Empty);
         context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, list.ItemsPanelRoot is global::Avalonia.Controls.Primitives.UniformGrid ? null : "c", style)}\">");
         var item = containers.Count > 0 ? ItemClass(context, list, containers[0]) : string.Empty;
         var input = ItemParts.Input(context, multiple) + (list.IsEffectivelyEnabled ? string.Empty : " disabled");
@@ -54,6 +54,14 @@ internal static class ListWriters
     }
 
     public static void WriteTabControl(HtmlContext context, TabControl tabs, ParentKind parent) => TabWriters.Write(context, tabs, parent);
+
+    /// <summary>
+    /// Whether the list scrolls its items as its template's <c>ScrollViewer</c> does, whatever gives it its height (a height
+    /// of its own, the remaining height of a dock panel, a star row), unless its vertical scroll bar is disabled; a list
+    /// whose height nothing limits grows with its items, as on the desktop.
+    /// </summary>
+    private static bool Scrolls(ListBox list) =>
+        ScrollViewer.GetVerticalScrollBarVisibility(list) != global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
 
     public static string Flow(Panel? panel) => panel switch
     {

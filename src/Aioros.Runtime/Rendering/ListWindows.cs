@@ -64,11 +64,25 @@ public static class ListWindows
     /// <summary>How many of a list's <paramref name="count"/> items are written.</summary>
     public static int Written(int count) => count <= First ? count : Math.Min(count, Current);
 
+    /// <summary>
+    /// How many of a list's <paramref name="count"/> items are written when the item at <paramref name="selected"/> is
+    /// scrolled into view, as Avalonia's data grid scrolls its current row into view: the window, grown by whole windows
+    /// until it holds that item.
+    /// </summary>
+    public static int Reaching(int count, int selected) =>
+        selected < Written(count) ? Written(count) : Math.Min(count, Math.Min(Most, ((selected / First) + 1) * First));
+
     /// <summary>What a windowed list of <paramref name="count"/> items writes after its items: nothing for a list written whole, else its window and, while items remain, the mark that asks for more.</summary>
-    public static string Tail(int count) =>
-        count <= First ? string.Empty
-        : string.Create(CultureInfo.InvariantCulture, $"<input type=\"hidden\" name=\"{Field}\" value=\"{Current}\">")
-            + (count > Current ? string.Create(CultureInfo.InvariantCulture, $"<div data-aioros-more=\"{Math.Min(Current + First, Most)}\" aria-hidden=\"true\"></div>") : string.Empty);
+    public static string Tail(int count) => Tail(count, Written(count));
+
+    /// <summary>What a windowed list of <paramref name="count"/> items written up to <paramref name="written"/> writes after them (<see cref="Tail(int)"/>).</summary>
+    public static string Tail(int count, int written)
+    {
+        var window = Math.Max(Current, written);
+        return count <= First ? string.Empty
+            : string.Create(CultureInfo.InvariantCulture, $"<input type=\"hidden\" name=\"{Field}\" value=\"{window}\">")
+                + (count > window ? string.Create(CultureInfo.InvariantCulture, $"<div data-aioros-more=\"{Math.Min(window + First, Most)}\" aria-hidden=\"true\"></div>") : string.Empty);
+    }
 
     /// <summary>The items of a list as one that can be counted and indexed.</summary>
     public static IList Listed(IEnumerable items) => items as IList ?? items.Cast<object?>().ToList();

@@ -110,7 +110,7 @@ public static class Warmup
             try
             {
                 var outcome = await WarmAsync(page, request, services, handler, cancellationToken);
-                outcomes.Add(verify && !outcome.Entries.IsDefaultOrEmpty ? await VerifyAsync(outcome, page, request, services, handler, cancellationToken) : outcome);
+                outcomes.Add(verify && !outcome.Entries.IsDefaultOrEmpty ? Measured(await VerifyAsync(outcome, page, request, services, handler, cancellationToken), request) : outcome);
                 requests.Add((page, request, outcomes.Count - 1));
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -154,7 +154,7 @@ public static class Warmup
                 return known;
             }
 
-            var verified = await VerifyAsync(outcome, page, request, services, handler, cancellationToken);
+            var verified = Measured(await VerifyAsync(outcome, page, request, services, handler, cancellationToken), request);
             handler.Plans.Check(key, verified);
             return verified;
         }
@@ -226,6 +226,28 @@ public static class Warmup
         }
 
         return new WarmupOutcome(page.Route, entries.ToImmutable(), null) { Warnings = [.. entries.SelectMany(static entry => entry.Entry.Page.Warnings).Distinct(StringComparer.Ordinal)], Models = first, FreshModels = firstFresh };
+    }
+
+    /// <summary>The outcome with the warning of a page whose body is oversized, measured when the plans are verified (at precompile and in the design check), not at a host's own warm-up, which renders no page.</summary>
+    private static WarmupOutcome Measured(WarmupOutcome outcome, PageRequest request) =>
+        outcome.Entries.IsDefaultOrEmpty || Oversized(outcome.Entries[0].Entry.Page, outcome.Models, request.Path) is not [_, ..] oversized
+            ? outcome
+            : outcome with { Warnings = [.. outcome.Warnings, .. oversized] };
+
+    /// <summary>The size above which a page's body is reported: what a visitor downloads and the browser parses at each request, and the server renders.</summary>
+    internal const int OversizedBytes = 1024 * 1024;
+
+    /// <summary>
+    /// The warning of a page whose body, written for the warm-up's models, is larger than <see cref="OversizedBytes"/>, as
+    /// Lighthouse's "avoid an excessive DOM size" and "enormous network payloads" audits report: nothing for a smaller one.
+    /// </summary>
+    internal static ImmutableArray<string> Oversized(CompiledPage page, ImmutableArray<object?> models, string path)
+    {
+        var body = new System.Buffers.ArrayBufferWriter<byte>();
+        page.Plan.RenderBody(body, models.IsDefault ? [] : models, path);
+        return body.WrittenCount <= OversizedBytes
+            ? []
+            : [string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the page writes {body.WrittenCount / 1024} KB of HTML for one request, which every visitor downloads and the server renders each time; a list that writes all its items (an ItemsControl, a StackPanel of many rows, a DataGrid or ListBox with virtualization turned off) or a large drawing is the usual cause: let the list virtualize (a ListBox, a DataGrid and an ItemsRepeater write a window of 100 items) or page the data")];
     }
 
     /// <summary>

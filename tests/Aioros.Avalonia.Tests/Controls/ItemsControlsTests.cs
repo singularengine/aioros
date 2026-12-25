@@ -440,11 +440,11 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, new Inventory(new Product("Pens", 12), new Product("Ink", 3), new Product("Paper", 500)));
 
         Assert.Matches(
-            "<table class=\"dg[0-9a-f]+\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
+            "<table role=\"grid\" class=\"dg[0-9a-f]+\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
             "<thead><tr><th data-aioros-sort=\"t\">Name</th><th>Stock</th></tr></thead><tbody>",
             html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<tr class="));
-        Assert.Matches("<tr class=\"[^\"]*\"><td data-aioros-sort-key=\"Paper\">Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
+        Assert.Matches("<tr class=\"[^\"]*\"><td hidden><input [^>]*value=\"2\"[^>]*></td><td data-aioros-sort-key=\"Paper\">Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
         Assert.False(empty.Reusable);
         Assert.Contains("DataGrid", empty.Failure, StringComparison.Ordinal);
     }
@@ -479,7 +479,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var desktop = await fixture.CaptureAsync(Body, model, 400, 220);
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches(@">td\{height:33px;padding:0\}[^\n]*>td:nth-child\(1\)\{padding:0px 12px 0px 12px;font-size:13px;", page.Css);
+        Assert.Matches(@">td\{height:33px;padding:0\}[^\n]*>td:nth-child\(2\)\{padding:0px 12px 0px 12px;font-size:13px;", page.Css);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<td><div class=\"c\"><div class=\"c k[0-9a-f]+\"><div"));
         Assert.InRange(Pixels.Differing(desktop, web, 400, 220), 0, 0.03);
     }
@@ -503,7 +503,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               </DataGrid>
             </Border>
             """;
-        const string Rows = "() => [...document.querySelectorAll('tbody tr')].map(r => r.cells[0].textContent).join(',') + '|' + [...document.querySelectorAll('th')].map(h => h.getAttribute('aria-sort') ?? '-').join(',')";
+        const string Rows = "() => [...document.querySelectorAll('tbody tr')].map(r => r.cells[1].textContent).join(',') + '|' + [...document.querySelectorAll('th')].map(h => h.getAttribute('aria-sort') ?? '-').join(',')";
         Product[] products = [new("Pens", 12), new("Ink", 3), new("Paper", 500), new("Clips", 12)];
         var page = await fixture.PlansLikeAvaloniaAsync(Body, new Inventory(new Product("only", 0)), new Inventory(products), new Inventory(new Product("a", 1), new Product("b", 2)));
         var html = EngineFixture.Body(page, new Inventory(products));

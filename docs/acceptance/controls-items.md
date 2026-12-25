@@ -728,3 +728,128 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** the page is rendered
 - **Then** the items' class writes no border at rest and the 3 px left border in amber only while an item's radio is checked, so the unselected rows carry no left border and the selected one shows the amber bar, as Avalonia draws them.
 
+
+## Data grid rows, selection and editing
+
+Avalonia's `DataGrid` realizes only the rows its viewport shows, selects a row and makes a cell current on a click, moves the current cell with the arrows, Home, End, Page Up, Page Down and Enter, edits the current cell on F2 or on a click on it and commits on Enter (moving down) or Tab (moving sideways), cancels on Escape (its `DataGrid.cs` `ProcessDownKeyInternal`, `ProcessTabKey`, `OnCellPointerPressed`); the WAI-ARIA grid pattern moves focus the same way with a roving `tabindex`. Each row carries its item's place as a hidden radio in a hidden first cell, the grid's field, and the grid module adds the current column and an edit's text to it (`row,column,key,text`), so the server binds the post as the desktop grid takes the same input and its events run.
+
+### ITEMS-194: A long data grid is written in a window
+
+- **Given** a `DataGrid` bound to 250 products with a bound `SelectedIndex`, and one bound to 40
+- **When** the page is compiled and written with nothing selected, then written with row 150 selected, then posted asking for a window of 200 (`_more`)
+- **Then**
+  - The long grid writes its first 100 rows, then `</tbody></table>`, `<input type="hidden" name="_win" value="100">` and `<div data-aioros-more="200" aria-hidden="true">`, inside its scroll box; the short grid writes its 40 rows with neither; the plan writes what the engine writes.
+  - With row 150 selected the window grows to 200 rows, holding the selected row checked, `_win` at 200 and a mark asking for 300, as Avalonia scrolls its current row into view.
+  - The post asking for 200 is answered with 200 rows.
+
+### ITEMS-195: A data grid posts the row the visitor selects
+
+- **Given** a `DataGrid` whose `SelectedItem` is bound two way, in Chromium
+- **When** the visitor clicks the third row's second cell
+- **Then** the grid carries `data-change`, the row's radio is checked with the value `2,1`, the post sets the model's selection to the third product, and the answer writes that row `aria-selected="true"` with its radio checked; a read-only grid whose selection is not bound writes no `data-change` and selects the row in the browser only.
+
+### ITEMS-196: A selected and a hovered data grid row look as Avalonia draws them
+
+- **Given** a `DataGrid` of three rows in the Fluent theme, the second selected
+- **When** the page is shown in Chromium beside the desktop render
+- **Then** the selected row is painted with the row template's `BackgroundRectangle` fill at its opacity (Fluent's accent at 0.6) from the rule on the row whose radio is checked, the pointer over a row paints its hover fill, and the web matches the desktop render within 3% of its pixels.
+
+### ITEMS-197: A click makes a data grid cell current and runs CurrentCellChanged
+
+- **Given** a page whose code-behind handles a `DataGrid`'s `CurrentCellChanged` by writing the current column's header into a text block, the cell style `DataGridCell:current` setting a 2 px green border
+- **When** the visitor clicks the second row's third cell in Chromium
+- **Then** that cell carries `data-current` and `tabindex="0"` and has focus, its rule draws the 2 px green border as an inset ring, the post makes the second row selected and the third column current, and the answer writes the header's name into the text block; the build reports no AIOROS066 for `CurrentCellChanged`.
+
+### ITEMS-198: The keyboard moves a data grid's current cell
+
+- **Given** a data grid of five rows and three columns, its first cell current and focused, in Chromium
+- **When** the visitor presses ArrowRight, ArrowDown twice, End, Ctrl+End, Home, Ctrl+Home, Enter, then ArrowLeft at the first column
+- **Then** the current cell is, in turn, (0,1), (1,1), (2,1), (2,2), (4,2), (4,0), (0,0), (1,0) and stays (1,0), each move checking its row's radio, keeping the cell in view and focused, as Avalonia's grid moves its current cell.
+
+### ITEMS-199: A data grid cell is edited in place
+
+- **Given** a `DataGrid` with an editable text column and a template column whose `CellEditingTemplate` is a `TextBox` bound to `Raw`, its cell showing a formatted value, a code-behind handler for `CellEditEnded` counting the commits, in Chromium
+- **When** the visitor presses F2 on the text cell, types and presses Enter; clicks the current template cell, types and presses Tab; then starts an edit and presses Escape
+- **Then**
+  - F2 shows an editor holding the cell's text with the caret at its end; a click on the current template cell shows an editor holding `Raw` (`data-aioros-edit`), all of it selected.
+  - Enter posts `row,column,d,text`; the model takes the text, the answer shows it, and the current cell is the one below; Tab posts `row,column,r,text` and the current cell is the next editable one; `CellEditEnded` ran twice.
+  - Escape removes the editor, keeps the cell's text and posts nothing.
+  - A read-only grid's cells show no editor.
+
+### ITEMS-200: A data grid's posted edit is committed as the desktop commits it
+
+- **Given** a `DataGrid` bound to products with an editable `Name` text column, and handlers for `BeginningEdit`, `PreparingCellForEdit` and `CellEditEnded`
+- **When** its field is posted `1,0,d,Brushes`, then `3,0,r,Glue` with four products, then `9,0,d,x`
+- **Then** the second product's name is `Brushes`, the third row is selected with the first column current, the three handlers ran in that order; the fourth product's name is `Glue` and the selection stays on it; the out-of-range row changes nothing.
+
+### ITEMS-201: A grouped data grid writes its groups' headers, which fold their rows
+
+- **Given** a `DataGrid` over a `DataGridCollectionView` grouped by a property, two groups of two and one items, in Chromium
+- **When** the page is written, and the visitor clicks the first group's chevron
+- **Then** each group starts a `<tbody>` with a header row spanning the columns showing its key (and its property name and count of items when the header shows them) as Avalonia's `DataGridRowGroupHeader` shows them, the header matches the desktop render within 3% of its pixels; the click hides the group's rows and turns the chevron, a second click shows them; the plan reports the grouped view as not planned.
+
+### ITEMS-202: A data grid writes its rows' details
+
+- **Given** a `DataGrid` with a `RowDetailsTemplate`, once with `RowDetailsVisibilityMode="VisibleWhenSelected"` and the second row selected, once `Visible`, in Chromium
+- **When** the page is shown, and the visitor selects the first row
+- **Then** each row is followed by a details row spanning the columns holding its details (`data-aioros-detail`); with `VisibleWhenSelected` only the selected row's details show, the first row's after the click; with `Visible` every row's show; sorting keeps each row's details under it.
+
+### ITEMS-203: A data grid's frozen columns stay at the left as it scrolls sideways
+
+- **Given** a `DataGrid` 300 px wide with `FrozenColumnCount="1"` and four 150 px columns, in Chromium
+- **When** the grid is scrolled 200 px to the right and 200 px down
+- **Then** the first column's cells and header keep their place at the left over an opaque background, the headers keep their place at the top, and the other columns scroll under them.
+
+### ITEMS-204: A data grid's row height, vertical lines and header alignment are written
+
+- **Given** a `DataGrid` with `RowHeight="28"`, `GridLinesVisibility="All"` with its line brushes set, and a style setting its column headers' `HorizontalContentAlignment` to `Center`
+- **When** the page is shown in Chromium beside the desktop render
+- **Then** each row is 29 px tall with its line, each cell but the filler Avalonia adds after the columns draws its vertical line at its right edge, each header's text is centered, and the web matches the desktop render within 3% of its pixels.
+
+### ITEMS-205: A data grid's template cell fills the row's height and holds its hidden parts' place
+
+- **Given** a template column whose cell is a `Border` stretched to the cell with a background, and one whose `StackPanel` starts with a `Path` hidden on some rows (`IsVisible` bound), in Chromium
+- **When** the page is shown beside the desktop render
+- **Then** the border fills the cell's height, the hidden path takes no room so the text beside it starts at the cell's edge as on the desktop, and the web matches the desktop render within 3% of its pixels.
+
+### ITEMS-206: A context menu a data grid row's style gives it opens on the row
+
+- **Given** a style `DataGridRow` setting a `ContextFlyout` `MenuFlyout` whose item is bound to a command of the window's model with the row's item as its parameter, in Chromium
+- **When** the visitor opens the context menu on the second row's first cell and clicks the item
+- **Then** each row's cells carry `data-aioros-context` naming the row's popover, written in its last cell, the popover opens at the pointer, and the post runs the command with the second product.
+
+### ITEMS-207: A data grid follows the row its code scrolls into view and the cell its code makes current
+
+- **Given** a page whose code-behind, on a button's `Tapped`, sets a 60-row `DataGrid`'s `SelectedIndex` to 45, its `CurrentColumn` to the second column and calls `ScrollIntoView` on the row, in Chromium
+- **When** the visitor taps the button
+- **Then** the answer writes the 45th row selected with its second cell `data-current`, the grid writes the row its scroll shows at its top as `data-aioros-top`, and the browser scrolls the grid so that row shows and the current cell is in view.
+
+## Tree view posts
+
+Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a press on its header, and a view model that loads children as an item expands (a lazy tree, Avalonia's TreeView sample) fills them on the server, where the post's binding sets the item's state.
+
+### ITEMS-208: A tree view item whose IsExpanded is bound two way posts its toggle, and the children the model loads arrive
+
+*Found in the lab's Kinship, whose `TreeViewItem` style binds `IsExpanded` two way and whose node replaces its placeholder child with the children a server function returns: the web showed "Loading…" forever.*
+
+- **Given** a `TreeView` bound to one root with a placeholder child, a `TreeViewItem` style binding `IsExpanded` two way to the node, which replaces the placeholder with its children as it expands, in Chromium
+- **When** the visitor opens the root, then opens its first child
+- **Then** each branch's `<details>` carries `data-change` and a hidden check box after its summary; each toggle posts it, and the answer shows the root's children (Thomas, Clara) with no placeholder, then Thomas's child (Maya), the root still open; the compiled plan reports that the toggles go to the engine.
+
+### ITEMS-209: A tree view posts the item the visitor selects
+
+*Found in the lab's Kinship, whose `TreeView SelectedItem` is bound two way: a click on a person left the chart on the first one.*
+
+- **Given** the tree of ITEMS-208 with `SelectedItem` bound two way and a text showing the selected node's name, in Chromium
+- **When** the visitor opens the root and clicks "Clara"
+- **Then** the tree carries `data-change`, each item's header is inside a label holding the tree's radio for it, the post selects Clara in the model, and the answer shows "picked Clara" with Clara's radio checked.
+
+## List box scrolling
+
+### ITEMS-210: A list box in the remaining height of a dock panel scrolls its items
+
+*Found in the lab's Helix, whose features `ListBox` fills the rest of a card's `DockPanel` under a header: the desktop's template scrolls it in its `ScrollViewer`, and the web wrote no scroll container, so all ten items showed and the last ran into the card's padding. Avalonia's `ListBox` template holds its items presenter in a `ScrollViewer` whatever gives it its height.*
+
+- **Given** a window-high `Grid` with an `Auto` row and a `*` row holding a `DockPanel` whose top is a header and whose rest is a `ListBox` of 40 items, and a `ListBox` of 40 items in a `StackPanel`, with `ScrollViewer.VerticalScrollBarVisibility="Disabled"` on a third
+- **When** the page is shown in Chromium at 800 × 600
+- **Then** the first list is a scroll container (`overflow-y:auto`) as tall as the rest of the dock panel, its items taller than it, and the page no taller than the window; the list in the stack panel grows with its items; the third list does not scroll.

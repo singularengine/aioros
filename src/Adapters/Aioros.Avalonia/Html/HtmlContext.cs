@@ -342,6 +342,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         }
 
         Plan.Literal(Focus(control));
+        Plan.Literal(Looks.TabOrder.Attribute(control));
 
         Plan.Literal(Direction(control) + AnswerMarks(control));
 

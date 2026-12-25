@@ -154,6 +154,7 @@ public static class PageEndpoints
         endpoints.MapGet(Documents.FitScript.Prefix + "{name}", Documents.FitScript.ServeAsync);
         endpoints.MapGet(Documents.TileScript.Prefix + "{name}", Documents.TileScript.ServeAsync);
         endpoints.MapGet(Documents.SortScript.Prefix + "{name}", Documents.SortScript.ServeAsync);
+        endpoints.MapGet(Documents.GridScript.Prefix + "{name}", Documents.GridScript.ServeAsync);
         endpoints.MapGet(Documents.EventScript.Prefix + "{name}", Documents.EventScript.ServeAsync);
     }
 }

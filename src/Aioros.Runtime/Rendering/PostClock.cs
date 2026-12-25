@@ -26,8 +26,8 @@ public sealed class PostClock(TimeProvider inner) : TimeProvider
         set => Watched.Value = value;
     }
 
-    /// <summary>Starts noting the timers the current flow's post starts.</summary>
-    public static void Watch() => Watched.Value = new PostTimers();
+    /// <summary>Starts noting the timers the current flow's post starts, and the asynchronous work it holds, waited for through <paramref name="clock"/>.</summary>
+    public static void Watch(TimeProvider? clock = null) => Watched.Value = new PostTimers(clock is PostClock post ? post.Inner : clock);
 
     /// <summary>
     /// Waits until the timers the current flow's post started have fired, and the ones those started, for at most
@@ -117,8 +117,8 @@ public sealed class PostClock(TimeProvider inner) : TimeProvider
     }
 }
 
-/// <summary>The timers a post started that its answer waits for (<see cref="PostClock"/>).</summary>
-public sealed class PostTimers
+/// <summary>The timers a post started that its answer waits for (<see cref="PostClock"/>), and the asynchronous work it holds.</summary>
+public sealed class PostTimers(TimeProvider? clock = null)
 {
     private readonly TaskCompletionSource _waited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -128,6 +128,20 @@ public sealed class PostTimers
     public Task Waited => _waited.Task;
 
     internal void Wait() => _waited.TrySetResult();
+
+    /// <summary>
+    /// Holds the post's answer until <paramref name="work"/> is done, as an <c>async void</c> handler its binding started
+    /// (a tree item's <c>OnIsExpandedChanged</c> loading its children, the lab's Kinship): for at most
+    /// <see cref="PostClock.Longest"/> on the post's clock, and not at all without one.
+    /// </summary>
+    public void Hold(Task work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        if (clock is not null)
+        {
+            Add(work.WaitAsync(PostClock.Longest, clock).ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default));
+        }
+    }
 
     internal void Add(Task fired) => ImmutableInterlocked.Update(ref _pending, static (pending, fired) => pending.Add(fired), fired);
 

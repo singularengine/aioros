@@ -175,6 +175,8 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Windowed = Windowed(element),
             Positions = element.TryGetProperty("pm", out var positions) ? [.. positions.EnumerateArray().Select(Markup)] : [],
             Each = element.TryGetProperty("im", out var each) ? [.. each.EnumerateArray().Select(Markup)] : [],
+            AfterItems = element.TryGetProperty("ai", out var after) ? after.GetString() : null,
+            Grows = element.TryGetProperty("gw", out var grows) && grows.GetBoolean(),
         };
     }
 

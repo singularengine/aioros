@@ -16,7 +16,8 @@ namespace Aioros.Generators.Pages;
 /// loads (<c>Loaded</c>, <c>AttachedToVisualTree</c> and their overrides), or the page or control itself, is a <c>HandlerSite</c> of kind <c>F</c>, which
 /// the web writes as the element's <c>autofocus</c>; a named <c>ScrollViewer</c> scrolled to its end is one of kind
 /// <c>E</c>, which the web writes as following its end. A control focusing itself later (as it is pressed) is the
-/// browser's own focus of what is pressed. Any other is reported (<c>AIOROS069</c>).
+/// browser's own focus of what is pressed. A data grid's <c>ScrollIntoView</c> is followed by the grid itself, which writes
+/// the row its scroll shows at its top and its current cell, which the browser scrolls to. Any other is reported (<c>AIOROS069</c>).
 /// </summary>
 internal static class ViewCalls
 {
@@ -70,6 +71,11 @@ internal static class ViewCalls
             return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
         }
 
+        if (method.Name == "ScrollIntoView" && method.OnDataGrid)
+        {
+            return new ViewCall(invocation.GetLocation(), call, null, null);
+        }
+
         if (method.Name == "Focus" && named && OnLoad(model, type, invocation, targets))
         {
             return new ViewCall(invocation.GetLocation(), call, target!.With(Focused), null);
@@ -108,12 +114,12 @@ internal static class ViewCalls
         if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false } method)
         {
             return method.ContainingType?.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal))
-                ? new Move(name, Of(method.ContainingType, "ScrollViewer"))
+                ? new Move(name, Of(method.ContainingType, "ScrollViewer"), Of(method.ContainingType, "DataGrid"))
                 : null;
         }
 
         return targets.Unresolved(receiver) is { } element
-            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"))
+            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"), element.Name.LocalName == "DataGrid" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "DataGrid"))
             : null;
     }
 
@@ -182,9 +188,11 @@ internal static class ViewCalls
         };
 
     /// <summary>A call that moves the focus or the scroll: its method's name, and whether it is a scroll viewer's.</summary>
-    private sealed class Move(string name, bool onScrollViewer)
+    private sealed class Move(string name, bool onScrollViewer, bool onDataGrid = false)
     {
         public string Name { get; } = name;
+
+        public bool OnDataGrid { get; } = onDataGrid;
 
         public bool OnScrollViewer { get; } = onScrollViewer;
     }

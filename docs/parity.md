@@ -46,6 +46,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 - **Width rounding.** Avalonia rounds each control's width up to a whole pixel, while the browser keeps fractions. Items in a row can drift by up to 0.6 px each.
 - **Shrink-wrapped wrapping.** A centered `WrapPanel` with a `MaxWidth` is as wide as its widest row natively, but CSS cannot shrink-wrap wrapped content.
 - **Focus.** The browser draws an outline under `:focus-visible`, while Avalonia's focus adorner appears only with real keyboard focus.
+- **Data grid editing.** A cell edited in place shows a text input with the cell's font and the theme's text box border, not the column's `CellEditingTemplate` itself; what it posts goes through the template's text box binding, so the model sees what the desktop gives it. The desktop's template column selects its text on edit as the web does.
 
 ## Summary
 
@@ -53,7 +54,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | --- | --- | --- | --- | --- | --- | --- |
 | Controls | 136 | 15 | 3 | 94 | 0 | 24 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
-| Panels and layout properties | 112 | 20 | 0 | 52 | 31 | 9 |
+| Panels and layout properties | 112 | 20 | 0 | 53 | 30 | 9 |
 | Text | 38 | 4 | 0 | 22 | 12 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
@@ -198,7 +199,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.ToggleSwitch` | unmeasured | `<input type=checkbox role=switch>` drawn as the Fluent switch | BUTTONS-10 |
 | `Avalonia.Controls.ToolTip` | unmeasured | `<span role="tooltip">` shown by CSS on hover and focus, anchored to the control | NAVIGATION-08 |
 | `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115, NAVIGATION-118, LAYOUT-106, LAYOUT-125, ENGINE-586 |
-| `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth | ITEMS-07, ITEMS-70 |
+| `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth; a click on a branch's header selects it and its chevron toggles it, as on the desktop; the selected item posts when bound two way or handled, and a bound tree whose items' `IsExpanded` is bound two way posts each toggle and is answered by the engine | ITEMS-07, ITEMS-70, ITEMS-208, ITEMS-209 |
 | `Avalonia.Controls.TreeViewItem` | unmeasured | `<li>`: `<details open>` when expanded, a row for leaves | ITEMS-07 |
 | `Avalonia.Controls.UserControl` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-06 |
 | `Avalonia.Controls.Viewbox` | equal | `<svg>` view box scaling its child in a `<foreignObject>`; a canvas of shapes inside draws as Avalonia draws it (Pictor's icon: 0.5% of pixels off in Chromium, 1.7% in Firefox, against its SVG); a child that shows the model's values keeps the plan: it is written at its own size and the fit module scales it in the browser by Avalonia's `CalculateScaling` from its laid-out size, each axis getting its room as Avalonia measures it there (unbounded along a stack, in a canvas or a grid's automatic track, its stretched slot, or its slot measured), within 1% of the desktop render's pixels in every parent for models of different lengths; an unstretched one (`Stretch="None"`) needs no script, its child placed by flex alignment with `safe` keeping an overflowing child at its origin. A stretched one cannot be fitted by CSS alone, so without JavaScript its child shows unscaled: the scale is the room divided by the child's own size, and CSS has no value for an element's content size that a transform, `scale` or `zoom` can take. Container query units give a container's size, but a size container cannot take its content's size; `anchor-size()` measures an element but is only valid in sizing, inset and margin properties; and dividing one length by another (typed arithmetic) ships in Chromium only and would still need that content size as a value | MEDIA-07, MEDIA-18, MEDIA-37, MEDIA-40, MEDIA-42, bench:/controls/vectors, MEDIA-132 |
@@ -330,8 +331,8 @@ Settable styled and attached properties of the layout types.
 | `InputElement.IsHitTestVisible` | equal | `pointer-events:none` on the element and, with `!important`, on its descendants, as Avalonia's hit test skips the whole subtree; static or bound to the model, plain or negated | ENGINE-543, ENGINE-544 |
 | `InputElement.IsHoldWithMouseEnabled` | not supported | Avalonia's hold gesture is not raised on the web |  |
 | `InputElement.IsHoldingEnabled` | not supported | Avalonia's hold gesture is not raised on the web; a long press does what the browser does |  |
-| `InputElement.IsTabStop` | not supported | The tab order is the document's; `IsTabStop` is not written (would be `tabindex="-1"`) |  |
-| `InputElement.TabIndex` | not supported | The tab order is the document's; `TabIndex` is not written (would be `tabindex`) |  |
+| `InputElement.IsTabStop` | not supported | The tab order is the document's; `IsTabStop` is not written (would be `tabindex="-1"`), but on a data grid |  |
+| `InputElement.TabIndex` | unmeasured | `tabindex` one higher than the `TabIndex` a page sets on a focusable control, so those come first in its order as Avalonia orders them; in a `KeyboardNavigation.TabNavigation="Once"` container only the first tab stop is one, in a `None` one none is; the other modes are the document's order | FOCUS-54 |
 | `LayoutTransformControl.LayoutTransform` | unmeasured |  | LAYOUT-13 |
 | `LayoutTransformControl.UseRenderTransform` | not supported | Always written as a layout transform |  |
 | `Layoutable.Height` | unmeasured | `height`; a bound height is the inline style of containers, text and controls written with the shared root writer | LAYOUT-24, ENGINE-158, BUTTONS-132 |

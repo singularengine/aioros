@@ -25,6 +25,9 @@ internal static class ItemsFamily
     [
         new ChoiceBinder(),
         new FieldBinder<ComboBox>(BindSelection),
+        new FieldBinder<DataGrid>(DataGridPosts.Bind),
+        new FieldBinder<TreeView>(TreeWriters.Bind),
+        new FieldBinder<TreeViewItem>(TreeWriters.BindExpanded),
         new FieldBinder<SelectingItemsControl>(BindChoice),
         new FieldBinder<PipsPager>(BindPage),
         new StepBinder(),

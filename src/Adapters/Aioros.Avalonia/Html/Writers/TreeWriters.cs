@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Html.Templating;
@@ -6,6 +8,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Templates;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -23,7 +26,7 @@ internal static class TreeWriters
         var style = context.Box(tree, parent);
         BoxStyles.Fill(style, tree.Background, tree.BorderBrush, tree.BorderThickness, tree.CornerRadius, tree.Padding);
         context.Sheet.AddRule("tv", "ul.tv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}ul.tv summary>.chev{opacity:1}\n");
-        context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\">");
+        context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\"{(Selects(tree) ? " data-change" : string.Empty)}>");
         if (context.Plan.Planning && context.Plan.BoundPath(tree, ItemsControl.ItemsSourceProperty) is { } path)
         {
             Plan(context, tree, path);
@@ -45,6 +48,12 @@ internal static class TreeWriters
         if (tree.SelectedItem is not null || LocalBindings.HasBinding(tree, TreeView.SelectedItemProperty))
         {
             context.Plan.Fail("a TreeView with a bound ItemsSource and a selected item: the selection is not planned");
+            return;
+        }
+
+        if (All(tree).Any(Expands))
+        {
+            context.Plan.Fail("a TreeView whose items' IsExpanded is bound two way: each toggle is posted to the engine, which loads what the model loads as it expands");
             return;
         }
 
@@ -185,27 +194,21 @@ internal static class TreeWriters
             context.Plan.Literal($"<li><div class=\"{classes}\" style=\"padding-left:");
             Indent(context, item, planned is not null);
             context.Plan.Literal("\"><span class=\"tvs\"></span>");
-            ItemParts.Content(context, header, ParentKind.Row);
+            WriteSelectable(context, item, header);
             context.Plan.Literal("</div></li>");
             return;
         }
 
-        context.Plan.Literal("<li><details");
-        var negated = NegatedStates.Write(context, item, TreeViewItem.IsExpandedProperty, " open");
-        if (!negated && context.Plan.Planning && context.Plan.BoundPath(item, TreeViewItem.IsExpandedProperty) is { } open)
-        {
-            context.Plan.Add(new ConditionNode(PropertyPaths.Getter(open), [new LiteralNode(" open")]) { Source = SlotSpec.Bound(open) });
-        }
-        else if (!negated && item.IsExpanded)
-        {
-            context.Plan.Literal(" open");
-        }
+        context.Plan.Literal(Expands(item) ? "<li><details data-change" : "<li><details");
+        WhileExpanded(context, item, " open");
 
         context.Plan.Literal($"><summary class=\"{classes}\" style=\"padding-left:");
         Indent(context, item, planned is not null);
         context.Plan.Literal($"\">{InputWriters.IconSvg("chevron-right", 12, 2, "chev")}");
-        ItemParts.Content(context, header, ParentKind.Row);
-        context.Plan.Literal("</summary><ul class=\"tv\">");
+        WriteSelectable(context, item, header);
+        context.Plan.Literal("</summary>");
+        WriteExpanded(context, item);
+        context.Plan.Literal("<ul class=\"tv\">");
         if (planned is null)
         {
             WriteItems(context, children, key, listed);
@@ -217,6 +220,96 @@ internal static class TreeWriters
         }
 
         context.Plan.Literal("</ul></details></li>");
+    }
+
+    /// <summary>
+    /// An item's header, inside a label holding the tree's radio for the item when the tree posts its selection (its
+    /// <c>SelectedItem</c> bound two way, or its <c>SelectionChanged</c> handled), as a press on an Avalonia tree item's
+    /// header selects it: the radio carries the item's place among the written items (<see cref="Bind"/>).
+    /// </summary>
+    private static void WriteSelectable(HtmlContext context, TreeViewItem item, ContentPresenter? header)
+    {
+        if (item.FindLogicalAncestorOfType<TreeView>() is not { } tree || !Selects(tree))
+        {
+            ItemParts.Content(context, header, ParentKind.Row);
+            return;
+        }
+
+        var key = "tree" + RuntimeHelpers.GetHashCode(tree).ToString(CultureInfo.InvariantCulture);
+        context.Plan.Literal("<label class=\"tvl\"><input type=\"radio\" hidden name=\"f");
+        if (context.Fields.Contains(tree))
+        {
+            context.Plan.Add(new SameIdNode(key));
+        }
+        else
+        {
+            context.Field(tree, key);
+        }
+
+        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"\" value=\"{Written(tree).IndexOf(item)}\"{(item.IsSelected ? " checked" : string.Empty)}>"));
+        context.Sheet.AddRule("tvl", "label.tvl{display:contents;cursor:inherit}\n");
+        ItemParts.Content(context, header, ParentKind.Row);
+        context.Plan.Literal("</label>");
+    }
+
+    /// <summary>Writes, right after a branch's summary, the hidden check box that posts its <c>IsExpanded</c> when it is bound two way, checked while it is expanded; the framework's script checks it as the details toggle and posts it.</summary>
+    private static void WriteExpanded(HtmlContext context, TreeViewItem item)
+    {
+        if (!Expands(item))
+        {
+            return;
+        }
+
+        context.Plan.Literal("<input type=\"checkbox\" hidden name=\"f");
+        context.Field(item);
+        context.Plan.Literal("\"");
+        WhileExpanded(context, item, " checked");
+        context.Plan.Literal(">");
+    }
+
+    private static void WhileExpanded(HtmlContext context, TreeViewItem item, string text)
+    {
+        var negated = NegatedStates.Write(context, item, TreeViewItem.IsExpandedProperty, text);
+        if (!negated && context.Plan.Planning && context.Plan.BoundPath(item, TreeViewItem.IsExpandedProperty) is { } open)
+        {
+            context.Plan.Add(new ConditionNode(PropertyPaths.Getter(open), [new LiteralNode(text)]) { Source = SlotSpec.Bound(open) });
+        }
+        else if (!negated && item.IsExpanded)
+        {
+            context.Plan.Literal(text);
+        }
+    }
+
+    /// <summary>
+    /// Whether an item a bound tree generates has its <c>IsExpanded</c> bound two way, so its toggle is posted for the
+    /// children its model loads as it expands (ITEMS-208); an item the page writes out holds its children already.
+    /// </summary>
+    private static bool Expands(TreeViewItem item) =>
+        ItemsControl.ItemsControlFromItemContainer(item) is { ItemsSource: not null } && LocalBindings.Of(item, TreeViewItem.IsExpandedProperty) is { } binding && BindingModes.WritesToSource(binding);
+
+    private static bool Selects(TreeView tree) =>
+        (LocalBindings.Of(tree, TreeView.SelectedItemProperty) is { } binding && BindingModes.WritesToSource(binding)) || ChangedFields.Handled(tree);
+
+    /// <summary>The items the tree writes, in the order it writes them: each shown item, then the items of its children it shows.</summary>
+    private static List<TreeViewItem> Written(ItemsControl owner) =>
+        [.. ItemParts.Containers(owner).OfType<TreeViewItem>().Where(item => item.IsVisible).SelectMany(item => (IEnumerable<TreeViewItem>)[item, .. Written(item)])];
+
+    /// <summary>Gives a tree the item its posted radio names, selected as a press on its header selects it.</summary>
+    public static void Bind(TreeView tree, string? value)
+    {
+        if (Selects(tree) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && Written(tree) is var items && index < items.Count)
+        {
+            items[index].SetCurrentValue(TreeViewItem.IsSelectedProperty, true);
+        }
+    }
+
+    /// <summary>Gives a tree item whose <c>IsExpanded</c> is bound two way the state a post carries: expanded while its check box is posted.</summary>
+    public static void BindExpanded(TreeViewItem item, string? value)
+    {
+        if (Expands(item))
+        {
+            item.SetCurrentValue(TreeViewItem.IsExpandedProperty, value is not null);
+        }
     }
 
     /// <summary>The indent of an item's row: its level's, or, while a tree is planned, the depth it is written at on each render.</summary>

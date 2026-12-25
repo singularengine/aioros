@@ -7,8 +7,10 @@ const sortAttribute = "data-aioros-sort",
   whole = /^-?\d+$/,
   headsOf = t => [...t.querySelectorAll(":scope>thead>tr>th")],
   groupOf = (h, i) => h.getAttribute(sortAttribute + "-as") ?? "#" + i,
-  bodyOf = t => t.tBodies[0],
-  keyOf = (r, i) => r.cells[i]?.getAttribute(keyAttribute) ?? "",
+  shiftOf = r => r.cells[0]?.hidden ? 1 : 0,
+  keyOf = (r, i) => r.cells[i + shiftOf(r)]?.getAttribute(keyAttribute) ?? "",
+  detailAttribute = "data-aioros-detail",
+  headAttribute = "data-aioros-group",
   observer = new MutationObserver(rs => rs.forEach(changed));
 function changed(r) {
   const n = r.target.nodeType === 1 ? r.target : r.target.parentElement,
@@ -41,28 +43,37 @@ function stateOf(t) {
 }
 function apply(t) {
   const s = stateOf(t),
-    hs = headsOf(t),
-    b = bodyOf(t);
+    hs = headsOf(t);
   hs.forEach((h, i) => {
     const x = s.find(y => y[0] === groupOf(h, i));
     x ? h.setAttribute("aria-sort", x[1] > 0 ? "ascending" : "descending") : h.removeAttribute("aria-sort");
   });
-  if (!b) return;
+  const more = s.length && t.parentElement && t.parentElement.querySelector(":scope>[data-aioros-more]");
+  if (more) {
+    more.remove();
+    t.dispatchEvent(new CustomEvent("aioros-more", { bubbles: true, detail: "100000" }));
+  }
   observer.takeRecords().forEach(changed);
-  const rows = [...b.rows];
+  const kinds = hs.map(h => h.getAttribute(sortAttribute));
+  [...t.tBodies].forEach(b => order(b, s, kinds));
+  observer.takeRecords();
+}
+function order(b, s, kinds) {
+  const all = [...b.rows],
+    head = all.filter(r => r.hasAttribute(headAttribute)),
+    rows = all.filter(r => !r.hasAttribute(headAttribute) && !r.hasAttribute(detailAttribute));
   if (b.m || !watched.has(b) || rows.some(r => r.o === void 0)) rows.forEach((r, i) => r.o = i);
   b.m = 0;
   watched.has(b) || (watched.add(b), observer.observe(b, { childList: true, subtree: true, characterData: true, attributes: true }));
-  const kinds = hs.map(h => h.getAttribute(sortAttribute)),
-    ordered = [...rows].sort((x, y) => {
+  const ordered = [...rows].sort((x, y) => {
       for (const [, d, i] of s) {
         const c = compare(kinds[i], keyOf(x, i), keyOf(y, i));
         if (c) return c * d;
       }
       return x.o - y.o;
-    });
-  if (ordered.some((r, i) => r !== rows[i])) ordered.forEach(r => b.appendChild(r));
-  observer.takeRecords();
+    }),
+    placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
+  if (placed.some((r, i) => r !== all[i])) placed.forEach(r => b.appendChild(r));
 }
 function init() {
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(apply);

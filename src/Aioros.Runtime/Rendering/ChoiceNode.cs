@@ -42,6 +42,9 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
     /// <summary>Whether the list virtualizes its items, so a long one writes the window of them <see cref="ListWindows"/> gives.</summary>
     public bool Windowed { get; init; }
 
+    /// <summary>Whether a windowed list's window grows to hold its selected item, as a data grid scrolls its current row into view (<see cref="ListWindows.Reaching"/>).</summary>
+    public bool Grows { get; init; }
+
     /// <summary>The item's markup by position when its look depends on it (a <c>:nth-child</c> style): the first, a middle, the last and an only item, in that order; empty when every item has <see cref="ChoiceNode.Markup"/>.</summary>
     public ImmutableArray<ChoiceMarkup> Positions { get; init; } = [];
 
@@ -52,21 +55,31 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
     /// <summary>The markup of each of a fixed list's items, when they differ (a tab's own look, a disabled item); empty otherwise.</summary>
     public ImmutableArray<ChoiceMarkup> Each { get; init; } = [];
 
+    /// <summary>Markup written after the items and before a windowed list's window and mark (a table's closing tags, which cannot hold them).</summary>
+    public string? AfterItems
+    {
+        get;
+        init
+        {
+            field = value;
+            AfterItemsUtf8 = value is null ? null : Encoding.UTF8.GetBytes(value);
+        }
+    }
+
+    private byte[]? AfterItemsUtf8 { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var group = Markup.InputUtf8 is null ? -1 : output.ReserveField(Field, scope.Current, fixedId: Fixed);
         if (Items is null)
         {
-            for (var index = 0; index < Bodies.Length; index++)
-            {
-                WriteItem(ref output, scope, scope, group, (index, Bodies.Length), null, Bodies[index]);
-            }
-
+            WriteFixed(ref output, scope, group);
             return;
         }
 
         if (Items(scope.Current) is not IEnumerable items || Bodies.IsEmpty)
         {
+            WriteAfterItems(ref output);
             return;
         }
 
@@ -89,12 +102,35 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
         {
             output.LeaveList(mark);
         }
+
+        if (!Windowed)
+        {
+            WriteAfterItems(ref output);
+        }
+    }
+
+    private void WriteFixed(ref HtmlOutput output, RenderScope scope, int group)
+    {
+        for (var index = 0; index < Bodies.Length; index++)
+        {
+            WriteItem(ref output, scope, scope, group, (index, Bodies.Length), null, Bodies[index]);
+        }
+
+        WriteAfterItems(ref output);
+    }
+
+    private void WriteAfterItems(ref HtmlOutput output)
+    {
+        if (AfterItemsUtf8 is { } after)
+        {
+            output.WriteUtf8(after);
+        }
     }
 
     /// <summary>Writes the items of a list counted ahead: every one, or the window of a virtualizing list and what follows it (<see cref="ListWindows"/>).</summary>
     private void WriteAll(ref HtmlOutput output, RenderScope scope, int group, IList all)
     {
-        var written = Windowed ? ListWindows.Written(all.Count) : all.Count;
+        var written = !Windowed ? all.Count : Grows ? ListWindows.Reaching(all.Count, LastSelected(scope, all)) : ListWindows.Written(all.Count);
         for (var index = 0; index < written; index++)
         {
             WriteItem(ref output, scope, scope.With(all[index]), group, (index, all.Count), all[index], Bodies[0]);
@@ -102,8 +138,22 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
 
         if (Windowed)
         {
-            output.WriteRaw(ListWindows.Tail(all.Count));
+            WriteAfterItems(ref output);
+            output.WriteRaw(ListWindows.Tail(all.Count, written));
         }
+    }
+
+    private int LastSelected(RenderScope scope, IList all)
+    {
+        for (var index = all.Count - 1; index >= ListWindows.Written(all.Count); index--)
+        {
+            if (IsSelected(scope.Current, index, all[index]))
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private void WriteItem(ref HtmlOutput output, RenderScope outer, RenderScope inner, int group, (int Index, int Count) at, object? item, ImmutableArray<IPlanNode> body)

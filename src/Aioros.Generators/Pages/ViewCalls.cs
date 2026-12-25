@@ -77,11 +77,6 @@ internal static class ViewCalls
             return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
         }
 
-        if (method.Name == "ScrollIntoView" && method.OnDataGrid)
-        {
-            return new ViewCall(invocation.GetLocation(), call, null, null);
-        }
-
         if (method.Name == "Focus" && named && OnLoad(model, type, invocation, targets))
         {
             return new ViewCall(invocation.GetLocation(), call, target!.With(Focused), null);
@@ -92,7 +87,7 @@ internal static class ViewCalls
             return new ViewCall(invocation.GetLocation(), call, targets.Of(null)!.With(IntoView), null);
         }
 
-        if (method.Name == "Focus" && receiver is null or ThisExpressionSyntax)
+        if (Silent(method, receiver))
         {
             return new ViewCall(invocation.GetLocation(), call, null, null);
         }
@@ -104,6 +99,10 @@ internal static class ViewCalls
                 : $"the browser keeps its own scroll; {Followed}";
         return new ViewCall(invocation.GetLocation(), call, null, reason);
     }
+
+    /// <summary>Whether the call needs no word from the build: a data grid's <c>ScrollIntoView</c>, which the grid follows itself, or a page's own <c>Focus</c>.</summary>
+    private static bool Silent(Move method, ExpressionSyntax? receiver) =>
+        (method.Name == "ScrollIntoView" && method.OnDataGrid) || (method.Name == "Focus" && receiver is null or ThisExpressionSyntax);
 
     /// <summary>What a call is made on: the expression before its dot, or before the <c>?.</c> of a conditional access.</summary>
     private static ExpressionSyntax? Receiver(InvocationExpressionSyntax invocation) => invocation.Expression switch

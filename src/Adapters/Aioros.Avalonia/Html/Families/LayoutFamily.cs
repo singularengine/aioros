@@ -18,6 +18,7 @@ internal static class LayoutFamily
         new ControlWriter<ThemeVariantScope>(LayoutWriters.WriteThemeScope) { Rooted = true },
         new ControlWriter<ExperimentalAcrylicBorder>(LayoutWriters.WriteAcrylic) { Rooted = true },
         new ControlWriter<LayoutTransformControl>(LayoutWriters.WriteLayoutTransform),
+        new ControlWriter<ItemsRepeater>(RepeaterWriters.Write) { Rooted = true },
         new ControlWriter<Control>(WrittenSlots.Write, WrittenSlots.Handles),
         new ControlWriter<Control>(LayoutWriters.WriteDrawing, Drawings.IsSelfDrawn),
     ];

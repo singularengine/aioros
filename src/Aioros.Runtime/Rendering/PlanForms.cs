@@ -598,7 +598,7 @@ public static class PlanForms
     /// </summary>
     internal static void Bind(List<(PlannedField Field, FieldBinding? Binding)> bindings, ViewTarget target, ImmutableDictionary<string, string> form, Func<PlannedField, bool> keeps)
     {
-        var culture = PageCultures.Mark();
+        using var culture = PageCultures.Watch();
         var changed = form.TryGetValue(ChangeField, out var named) && named.Length > 0 ? named : null;
         foreach (var (field, binding) in bindings.OrderBy(pair => !pair.Field.Button && changed is not null && pair.Field.Named(changed)))
         {
@@ -623,8 +623,6 @@ public static class PlanForms
                 OuterScopes.Swap(outer);
             }
         }
-
-        PageCultures.NoteSince(culture);
     }
 
     /// <summary>What puts back the values the view's slot renderer fields hold now, or nothing when one of them cannot be put back.</summary>

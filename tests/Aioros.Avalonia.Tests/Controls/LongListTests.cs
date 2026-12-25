@@ -104,6 +104,44 @@ public sealed partial class LongListTests(EngineFixture fixture)
         Assert.Equal("added Row 230", model.Added);
     }
 
+    [Fact]
+    [Trait("AC", "ITEMS-157")]
+    public async Task AnItemsRepeaterIsWrittenAsItsLayoutLaysItOutAsync()
+    {
+        const string Body = """
+            <StackPanel Width="430" HorizontalAlignment="Left">
+              <ItemsRepeater ItemsSource="{Binding Rows}">
+                <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="100" MinItemHeight="50" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="m:ShelfRow"><Border Classes="tile" Height="50" Background="#ddd"><TextBlock Text="{Binding Name}" /></Border></DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+              <ItemsRepeater ItemsSource="{Binding Few}">
+                <ItemsRepeater.Layout><StackLayout Spacing="4" /></ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="m:ShelfRow"><TextBlock Classes="few" Text="{Binding Name}" Height="20" /></DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new LongShelf());
+        var html = await fixture.HtmlAsync(Body, new LongShelf());
+        var page = await fixture.CompileAsync(Body, new LongShelf());
+        var laid = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, new LongShelf()), 800, 600, """
+            () => {
+              const tiles = [...document.querySelectorAll('[role=listitem]')].filter(i => /^Row /.test(i.textContent.trim())).map(i => i.firstElementChild.getBoundingClientRect());
+              const few = [...document.querySelectorAll('[role=listitem]')].filter(i => /^Few /.test(i.textContent.trim())).map(i => i.firstElementChild.getBoundingClientRect());
+              return [tiles[0].width, tiles[5].x - tiles[0].x, tiles[5].y - tiles[0].y, new Set(tiles.slice(0, 8).map(t => t.y)).size, few[1].y - few[0].bottom].join(' ');
+            }
+            """);
+
+        Assert.True(planned.Reusable, planned.Failure);
+        Assert.Equal(100, Regex.Count(html, ">Row \\d+<"));
+        Assert.Equal(40, Regex.Count(html, ">Few \\d+<"));
+        Assert.Contains("<div data-aioros-more=\"200\" aria-hidden=\"true\"></div>", html, StringComparison.Ordinal);
+        Assert.Equal("101.5 109.5 58 2 4", laid);
+    }
+
     private static async Task<string> PostAsync(HttpClient client, ImmutableDictionary<string, string> form)
     {
         using var content = new FormUrlEncodedContent(form);

@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Text;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Html.Templating;
+using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Threading;
+
+namespace Aioros.Avalonia.Html.Writers;
+
+/// <summary>
+/// An <c>ItemsRepeater</c>, the virtualizing repeater of Avalonia's <c>Avalonia.Controls.ItemsRepeater</c> package: its
+/// items in the window the page writes (<see cref="ListWindows"/>), realized through the repeater as its viewport would
+/// realize them, laid out as its layout lays them: a <c>UniformGridLayout</c> as a CSS grid of as many columns of at least
+/// <c>MinItemWidth</c> as fit, its rows at least <c>MinItemHeight</c> tall, a <c>StackLayout</c> as a stack, a
+/// <c>WrapLayout</c> as a wrapping row; a bound repeater is planned as a repeat of its first item.
+/// </summary>
+internal static class RepeaterWriters
+{
+    public static void Write(HtmlContext context, ItemsRepeater repeater, ParentKind parent)
+    {
+        var count = repeater.ItemsSourceView?.Count ?? 0;
+        var elements = Enumerable.Range(0, Math.Min(count, ListWindows.Current)).Select(repeater.GetOrCreateElement).ToList();
+        Dispatcher.UIThread.RunJobs();
+        repeater.UpdateLayout();
+        var style = context.Box(repeater, parent);
+        var kind = Layout(repeater.Layout, style);
+        context.Plan.Literal($"<div role=\"list\" class=\"{context.Classes(repeater, null, style)}\">");
+        var bound = LocalBindings.IsBound(repeater, ItemsRepeater.ItemsSourceProperty);
+        if (context.Plan.Planning && context.Plan.BoundPath(repeater, ItemsRepeater.ItemsSourceProperty) is { } path)
+        {
+            Planned(context, repeater, elements, kind, path);
+        }
+        else
+        {
+            Written(context, repeater, elements, kind, bound);
+            context.Plan.Literal(bound ? ListWindows.Tail(count) : string.Empty);
+        }
+
+        context.Plan.Literal("</div>");
+    }
+
+    private static void Planned(HtmlContext context, ItemsRepeater repeater, List<Control> elements, ParentKind kind, string path)
+    {
+        if (elements.Count == 0)
+        {
+            context.Plan.Fail("an empty ItemsRepeater: there is no item to learn the item template from");
+            return;
+        }
+
+        context.Plan.Begin(elements[0].DataContext);
+        Item(context, elements[0], kind);
+        var body = context.Plan.End();
+        context.Plan.Add(ItemIdentity.Keyed(context.Plan, new RepeatNode(PropertyPaths.Getter(path), body) { Source = SlotSpec.Bound(path), Windowed = true }, ItemIdentity.Path(repeater, elements[0].DataContext)));
+    }
+
+    private static void Written(HtmlContext context, ItemsRepeater repeater, List<Control> elements, ParentKind kind, bool bound)
+    {
+        var key = bound ? ItemIdentity.Getter(ItemIdentity.Path(repeater, elements.FirstOrDefault()?.DataContext)) : null;
+        var outer = context.Fields.ItemKey;
+        var mark = bound ? context.Fields.EnterList() : default;
+        foreach (var element in elements)
+        {
+            if (bound)
+            {
+                context.EnterListItem(outer, key, element.DataContext);
+            }
+
+            Item(context, element, kind);
+        }
+
+        if (bound)
+        {
+            context.EnterItem(outer);
+            context.Fields.LeaveList(mark);
+        }
+    }
+
+    private static void Item(HtmlContext context, Control element, ParentKind kind)
+    {
+        context.Sheet.AddRule("li", ".li{display:contents}\n");
+        context.Plan.Literal("<div role=\"listitem\" class=\"li\">");
+        context.Write(element, kind);
+        context.Plan.Literal("</div>");
+    }
+
+    /// <summary>The layout's CSS, and how its items are placed in it.</summary>
+    private static ParentKind Layout(AttachedLayout? layout, StringBuilder style)
+    {
+        switch (layout)
+        {
+            case UniformGridLayout grid:
+                var horizontal = grid.Orientation == Orientation.Horizontal;
+                var width = CssValues.Px(Math.Max(grid.MinItemWidth, 0));
+                var columns = grid.MaximumRowsOrColumns is > 0 and < int.MaxValue && horizontal
+                    ? string.Create(CultureInfo.InvariantCulture, $"repeat(auto-fill,minmax(max({width},calc((100% - {grid.MaximumRowsOrColumns - 1} * {CssValues.Px(grid.MinColumnSpacing)}) / {grid.MaximumRowsOrColumns})),1fr))")
+                    : $"repeat(auto-fill,minmax({width},{(grid.ItemsStretch == UniformGridLayoutItemsStretch.None ? width : "1fr")}))";
+                style.Append(CultureInfo.InvariantCulture, $"display:grid;grid-template-columns:{columns};grid-auto-rows:minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto);column-gap:{CssValues.Px(grid.MinColumnSpacing)};row-gap:{CssValues.Px(grid.MinRowSpacing)};");
+                return ParentKind.Uniform;
+            case WrapLayout wrap:
+                style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-wrap:wrap;flex-direction:{(wrap.Orientation == Orientation.Horizontal ? "row" : "column")};column-gap:{CssValues.Px(wrap.HorizontalSpacing)};row-gap:{CssValues.Px(wrap.VerticalSpacing)};align-items:flex-start;");
+                return ParentKind.Wrap;
+            case StackLayout { Orientation: Orientation.Horizontal } row:
+                style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-direction:row;column-gap:{CssValues.Px(row.Spacing)};");
+                return ParentKind.Row;
+            case StackLayout column:
+                style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-direction:column;row-gap:{CssValues.Px(column.Spacing)};");
+                return ParentKind.Column;
+            default:
+                style.Append("display:flex;flex-direction:column;");
+                return ParentKind.Column;
+        }
+    }
+}

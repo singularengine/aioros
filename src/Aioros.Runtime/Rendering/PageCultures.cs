@@ -57,6 +57,16 @@ public static class PageCultures
             followed.Note(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
         }
     }
+
+    /// <summary>Marks the current culture, and notes it, when the view models' code changed it, as the scope ends (<see cref="NoteSince"/>).</summary>
+    public static CultureWatch Watch() => new(Mark());
+}
+
+/// <summary>A scope that notes the culture the view models' code chose in it (<see cref="PageCultures.Watch"/>).</summary>
+public readonly struct CultureWatch((CultureInfo Culture, CultureInfo UICulture) mark) : IDisposable
+{
+    /// <inheritdoc/>
+    public void Dispose() => PageCultures.NoteSince(mark);
 }
 
 /// <summary>The culture a request's view models chose while it was answered (<see cref="PageCultures.Follow"/>).</summary>

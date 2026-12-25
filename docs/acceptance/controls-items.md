@@ -673,3 +673,11 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** the page of ITEMS-155 in Chromium, the long list 600 px tall
 - **When** the visitor scrolls the long list to its end, then again, then presses row 230
 - **Then** the page posts its form with no button asking for 200 rows, then for 300 (`_more`), each answer adding the next rows below the ones already shown, which stay the same elements, the mark gone once all 250 rows are shown; the press runs the command for row 230, and the page's GET was written with 100 rows.
+
+### ITEMS-157: An ItemsRepeater is written as its layout lays it out
+
+*Precedent: Avalonia's `ItemsRepeater` (the `Avalonia.Controls.ItemsRepeater` package, WinUI's repeater), the usual answer for a virtualized grid, whose `UniformGridLayout` fits as many columns of at least `MinItemWidth` as the width holds and stretches them to fill it; CSS Grid's `repeat(auto-fill, minmax(…, 1fr))`; found in the lab's Catalog, whose grid of 10,000 cards was an empty area on the web, the build silent.*
+
+- **Given** an `ItemsRepeater` bound to 250 rows with a `UniformGridLayout` (`MinItemWidth="100"`, `MinItemHeight="50"`, spacings of 8, items stretched), each a 50 px tall border showing its name, in a 430 px wide page, and one bound to 40 rows with a `StackLayout` whose spacing is 4
+- **When** the page is compiled and written, and laid out in Chromium
+- **Then** the plan is reusable and writes what the engine writes; the grid writes its first 100 rows and the long list's window mark (ITEMS-155), the stack its 40; in the browser the grid has four columns of 101.5 px, the sixth item at (109.5, 58), and the stack's items are 4 px apart.

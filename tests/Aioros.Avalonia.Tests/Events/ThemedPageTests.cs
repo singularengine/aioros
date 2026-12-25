@@ -69,4 +69,29 @@ public sealed class ThemedPageTests(EngineFixture fixture)
         Assert.True(held.Success, shown);
         Assert.Equal("light", on.Theme);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-583")]
+    public async Task TheHandlerOfAFieldsChangeRunsOncePerChangeTheVisitorMadeAsync()
+    {
+        var page = PageServer.Page("/themed", "Themed", _ => new Handling());
+        var first = new Handling();
+        var off = await fixture.PostInOrderAsync(page, first);
+        var second = new Handling();
+        var on = await PostFromAsync(page, off, second, ("f0", "on"));
+        var third = new Handling();
+        var still = await PostFromAsync(page, on, third, ("f0", "on"));
+
+        Assert.Equal(["dark"], first.Log);
+        Assert.Equal(["light"], second.Log);
+        Assert.Empty(third.Log);
+        Assert.Null(still.Theme);
+    }
+
+    private async Task<PostOutcome> PostFromAsync(Aioros.Pages.PageDefinition page, PostOutcome answer, Handling model, params (string Key, string Value)[] fields)
+    {
+        var shown = EngineFixture.Body(answer.Page!, model);
+        var held = Regex.Matches(shown, "<input type=\"hidden\" name=\"(_s\\d+)\" value=\"([^\"]*)\"").Select(static match => (match.Groups[1].Value, match.Groups[2].Value));
+        return await fixture.Engine.PostAsync(page, [model], Names.Form(shown, [.. fields, .. held]), [], "light", TestContext.Current.CancellationToken);
+    }
 }

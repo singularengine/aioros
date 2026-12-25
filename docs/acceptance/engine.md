@@ -2550,3 +2550,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 *Precedent: the desktop keeps the switch where the visitor left it, so each flip raises its event; ASP.NET Web Forms raises a control's change event by comparing the posted value with the one its view state carried.*
 
+### ENGINE-583: The handler of a field's change runs once per change the visitor made
+
+- **Given** the page of ENGINE-582, whose handler of the switch's `IsCheckedChanged` counts its calls
+- **When** a post switches it off, a post from that answer switches it on, and a post from that answer leaves it on and changes nothing
+- **Then** the handler runs once for the first post, once for the second and not at all for the third: restoring the sealed value before the post is bound, and putting it back afterwards, raises no change event, as the desktop never changed the switch there; the third outcome names no theme.
+
+*Precedent: Avalonia raises `IsCheckedChanged` once per change of `IsChecked`; ASP.NET Web Forms raises a control's change event only when the posted value differs from the one its view state carried, and loading view state raises none.*
+

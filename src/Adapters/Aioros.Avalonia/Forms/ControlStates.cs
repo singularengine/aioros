@@ -181,7 +181,9 @@ internal static class ControlStates
     public static Action Restore(Window window, Control root, IReadOnlyDictionary<string, string> form)
     {
         var undo = new List<Action>();
-        if (Restore(root, form, undo))
+        var restored = false;
+        QuietRestores.While(() => restored = Restore(root, form, undo));
+        if (restored)
         {
             Hosting.PageWindows.Settle(window);
             window.UpdateLayout();
@@ -189,7 +191,7 @@ internal static class ControlStates
 
         return () =>
         {
-            undo.ForEach(static put => put());
+            QuietRestores.While(() => undo.ForEach(static put => put()));
             Hosting.PageWindows.Settle(window);
         };
     }

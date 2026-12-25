@@ -14,8 +14,15 @@ namespace Aioros.Avalonia.Html.Looks;
 /// </summary>
 internal static partial class SelectorText
 {
-    public static bool Matches(string selector, Control control) =>
-        selector.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(alternative => MatchesSteps(Steps(alternative), control));
+    public static bool Matches(string selector, Control control) => Matches(selector, control, bound: false);
+
+    /// <summary>
+    /// Whether the selector applies to the control at rest, or would for some value of the classes the model binds on it
+    /// and its ancestors (<c>Classes.featured="{Binding}"</c>, <see cref="BoundClasses"/>): what one item of a list holds
+    /// then holds for every item, whichever classes its model gives it.
+    /// </summary>
+    public static bool Matches(string selector, Control control, bool bound) =>
+        selector.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(alternative => MatchesSteps(Steps(alternative), control, bound));
 
     private static List<(string Simple, bool Child)> Steps(string selector)
     {
@@ -36,9 +43,9 @@ internal static partial class SelectorText
         return steps;
     }
 
-    private static bool MatchesSteps(List<(string Simple, bool Child)> steps, Control control)
+    private static bool MatchesSteps(List<(string Simple, bool Child)> steps, Control control, bool bound)
     {
-        if (steps.Count == 0 || !MatchesSimple(steps[^1].Simple, control))
+        if (steps.Count == 0 || !MatchesSimple(steps[^1].Simple, control, bound))
         {
             return false;
         }
@@ -48,7 +55,7 @@ internal static partial class SelectorText
         {
             var direct = steps[index + 1].Child;
             current = current?.Parent;
-            while (current is Control ancestor && !MatchesSimple(steps[index].Simple, ancestor))
+            while (current is Control ancestor && !MatchesSimple(steps[index].Simple, ancestor, bound))
             {
                 if (direct)
                 {
@@ -67,7 +74,7 @@ internal static partial class SelectorText
         return true;
     }
 
-    private static bool MatchesSimple(string simple, Control control)
+    private static bool MatchesSimple(string simple, Control control, bool bound)
     {
         var match = Simple().Match(simple);
         if (!match.Success)
@@ -80,7 +87,7 @@ internal static partial class SelectorText
         return (type.Length == 0 || control.GetType().Name == type)
             && (derived.Length == 0 || Lineage(control.GetType()).Contains(derived, StringComparer.Ordinal))
             && (match.Groups["name"].Value is not { Length: > 0 } name || control.Name == name)
-            && match.Groups["class"].Captures.All(capture => control.Classes.Contains(capture.Value))
+            && match.Groups["class"].Captures.All(capture => control.Classes.Contains(capture.Value) || (bound && BoundClasses.Binds(control, capture.Value)))
             && match.Groups["position"].Captures.Select((capture, index) => (capture.Value, Argument: match.Groups["argument"].Captures[index].Value))
                 .All(position => Position(control, position.Value == "nth-last-child", position.Argument));
     }

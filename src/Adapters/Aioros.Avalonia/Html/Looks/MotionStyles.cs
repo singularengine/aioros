@@ -248,10 +248,11 @@ internal static partial class MotionStyles
 
     /// <summary>
     /// Whether the app's styles, not the control's theme, set or animate its render transform in any of its states (a
-    /// tab pill moved by its classes, a card lifted while it is pointed at), so the web may paint it transformed.
+    /// tab pill moved by its classes, a card lifted while it is pointed at), or would with a class the model binds on it (a
+    /// featured plan's button), so the web may paint it transformed, the same for every item of a list.
     /// </summary>
     public static bool Transforms(Control control) =>
-        Nested(Flatten(Sources(control)).OfType<Style>()).Any(style => Moves(style) && style.Selector?.ToString() is { } selector && SelectorText.Matches(States().Replace(selector, string.Empty), control));
+        Nested(Flatten(Sources(control)).OfType<Style>()).Any(style => Moves(style) && style.Selector?.ToString() is { } selector && SelectorText.Matches(States().Replace(selector, string.Empty), control, bound: true));
 
     private static bool Moves(Style style) =>
         style.Setters.OfType<Setter>().Any(setter => setter.Property == Visual.RenderTransformProperty)

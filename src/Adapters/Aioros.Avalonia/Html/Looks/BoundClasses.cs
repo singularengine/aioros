@@ -21,6 +21,10 @@ internal static class BoundClasses
             .Select(property => ((AvaloniaProperty, string)?)(property, property.Name[Prefix.Length..]))
             .FirstOrDefault();
 
+    /// <summary>Whether the model binds the class on the control (<c>Classes.name="{Binding}"</c>).</summary>
+    public static bool Binds(Control control, string name) =>
+        AvaloniaPropertyRegistry.Instance.FindRegistered(control, Prefix + name) is { } property && Plans.LocalBindings.Of(control, property) is not null;
+
     /// <summary>Writes the control with the class and without it, each as Avalonia styles it, chosen by the bound value.</summary>
     public static void WriteVariants(PlanRecorder plan, Control control, (AvaloniaProperty Property, string Name) bound, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
     {

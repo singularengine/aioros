@@ -34,7 +34,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
-- A list in an overlapping grid lifts its siblings by its item templates, not by the items the model gives: an empty list lifts them as a full one does, and the transform group Avalonia's animator gives every `Border` a style's key frames animate, at rest, no longer lifts anything, so Atlas's map page keeps its plan at warm-up (LAYOUT-115).
+- A list in an overlapping grid lifts its siblings by its item templates, not by the items the model gives: an empty list lifts them as a full one does, and the transform group Avalonia's animator gives every `Border` a style's key frames animate, at rest, no longer lifts anything, so Atlas's map page keeps its plan at warm-up; a style that a class the model binds would apply (Neon's featured plan button, `Button.cta`) lifts its siblings in every item, not only where the class is on (LAYOUT-115).
 - A live stream rendered by the engine waits for the engine's requests to drain before it renders, so the changes those posts make reach it in one push (ENGINE-572, SSR-609).
 - A link inside a flyout or another popup outside the window's tree navigates the desktop window; the click ended at the popup (DESKTOP-156).
 

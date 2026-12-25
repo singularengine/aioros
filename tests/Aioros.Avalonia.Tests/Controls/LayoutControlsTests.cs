@@ -1027,8 +1027,20 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var turned = await fixture.PlansLikeAvaloniaAsync(Body(" RenderTransform=\"rotate(10deg)\"", string.Empty), new Telemetry(), empty);
         var still = await fixture.PlansLikeAvaloniaAsync(Body(string.Empty, """<Border Classes="pin" Width="10" Height="10" Background="Red" />"""), new Telemetry(), empty);
 
+        var featured = await fixture.PlansLikeAvaloniaAsync("""
+            <ItemsControl ItemsSource="{Binding Readings}">
+              <ItemsControl.Styles><Style Selector="Button.cta"><Setter Property="RenderTransform" Value="scale(1)" /></Style></ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Probe">
+                  <StackPanel Orientation="Horizontal"><Border Width="20" Height="20" Background="{Binding From}" /><Button Classes.cta="{Binding On}" Content="Choose" /></StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """, new Telemetry(), Telemetry.Other);
+
         Assert.Contains("z-index:0;", turned.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("z-index:0;", still.Css, StringComparison.Ordinal);
+        Assert.Contains("z-index:var(--aioros-focus);", featured.Css, StringComparison.Ordinal);
     }
 
     [Fact]

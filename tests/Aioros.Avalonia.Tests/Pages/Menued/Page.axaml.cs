@@ -6,7 +6,13 @@ namespace Aioros.Avalonia.Tests.Pages;
 
 public sealed partial class MenuedPage : UserControl
 {
-    public MenuedPage() => InitializeComponent();
+    public MenuedPage()
+    {
+        InitializeComponent();
+        Archive.AddHandler(MenuItem.ClickEvent, (_, e) => ((Handling)DataContext!).Log.Add($"seen {e.Handled}"), handledEventsToo: true);
+    }
+
+    private void OnArchive(object? sender, RoutedEventArgs e) => ((Handling)DataContext!).Log.Add("archive clicked");
 
     private void OnClear(object? sender, RoutedEventArgs e) => ((Handling)DataContext!).Log.Add("cleared");
 

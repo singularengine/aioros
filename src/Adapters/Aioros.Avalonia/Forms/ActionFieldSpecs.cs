@@ -16,9 +16,13 @@ internal static class ActionFieldSpecs
     public static SlotSpec? Command(PlanRecorder plan, Button button) =>
         Command(plan, button, (Button.CommandProperty, Button.CommandParameterProperty), button.Command, button.CommandParameter);
 
-    /// <summary>A menu item's command, as a button's (<see cref="Command(PlanRecorder, Button)"/>); nothing for an item without one, whose press the engine answers.</summary>
+    /// <summary>
+    /// A menu item's command, as a button's (<see cref="Command(PlanRecorder, Button)"/>); nothing for an item without one,
+    /// for a toggle item, which flips before its command runs, and for an item whose <c>Click</c> the page's code handles,
+    /// whose press the engine answers as Avalonia's menu clicks it.
+    /// </summary>
     public static SlotSpec? Command(PlanRecorder plan, MenuItem item) =>
-        item.Command is null && !LocalBindings.HasBinding(item, MenuItem.CommandProperty)
+        (item.Command is null && !LocalBindings.HasBinding(item, MenuItem.CommandProperty)) || item.ToggleType != MenuItemToggleType.None || Events.HandledEvents.Calls(item, Events.HandledEvents.Clicked)
             ? null
             : Command(plan, item, (MenuItem.CommandProperty, MenuItem.CommandParameterProperty), item.Command, item.CommandParameter);
 

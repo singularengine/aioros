@@ -30,6 +30,7 @@ internal static class TestSites
         .. At<KeysPage>("Keys", "Pad", 'F'),
         .. At<MenuedPage>("Menued", "Clear", 'l'),
         .. At<MenuedPage>("Menued", "Glance", 'l'),
+        .. At<MenuedPage>("Menued", "Archive", 'l'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

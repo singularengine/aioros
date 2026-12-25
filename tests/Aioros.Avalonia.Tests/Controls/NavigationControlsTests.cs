@@ -1203,6 +1203,30 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-126")]
+    public async Task AMenuItemWithACommandIsClickedAsAvaloniasMenuClicksItAsync()
+    {
+        var page = Hosting.PageServer.Page("/menued", "Menued", _ => new Handling());
+        var compiled = await fixture.RenderAsync(page, "light", new Handling());
+        var html = EngineFixture.Body(compiled, new Handling());
+        string Pressed(string header) => System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem(?:checkbox)?\"[^>]*>(?:<[^>]+>)*?<span class=\"mh\">" + header + "</span>").Groups[1].Value;
+        var (archived, pinned) = (new Handling(), new Handling());
+
+        await fixture.PostInOrderAsync(page, archived, ("_btn", Pressed("Archive")));
+        await fixture.PostInOrderAsync(page, pinned, ("_btn", Pressed("Pin")));
+        var planned = new Handling();
+        var archive = await PlanForms.ApplyAsync(compiled.Plan, [planned], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("_btn", Pressed("Archive")), new Plans.AdapterSlotResolver());
+        var pin = await PlanForms.ApplyAsync(compiled.Plan, [planned], System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("_btn", Pressed("Pin")), new Plans.AdapterSlotResolver());
+
+        Assert.Equal(["archived", "seen True"], archived.Log);
+        Assert.Equal(["pin True"], pinned.Log);
+        Assert.True(pinned.Pinned);
+        Assert.Null(archive);
+        Assert.Null(pin);
+        Assert.Empty(planned.Log);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-576")]
     public async Task AWindowThePagesCodeOpensOnTheServerIsClosedAsync()
     {

@@ -53,6 +53,22 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** the page is laid out by Avalonia and in Chromium at a width above the breakpoint
 - **Then** each pane's text and each content's text is shown in the browser where Avalonia shows it, within a pixel, and a pane Avalonia closes to no height shows no text.
 
+
+### NAVIGATION-121: A pane fills its split view's height
+
+*Precedent: Avalonia's Fluent `SplitView` template gives its pane the split view's whole height, whatever is docked around the split view; a `[popover]` takes `height:fit-content` from the browser, so the pane stretches only once its height is `auto`; found in the lab's StudioShell, whose document was 33 px taller than its window under the menu bar, its Settings button cut off.*
+
+- **Given** a dock panel of a 33 px menu over a split view whose open inline pane is a dock panel with a "Settings" button docked at its bottom over a "Nav" text
+- **When** the page is laid out by Avalonia and in Chromium at 1200×800
+- **Then** "Settings" and "Nav" sit where Avalonia places them, within a pixel, and the document does not scroll.
+
+### NAVIGATION-122: Below its breakpoint a pane follows its state
+
+*Precedent: Avalonia keeps a compact pane's strip at any width and shows the pane while `IsPaneOpen` is true; the drawer below `a:Web.CollapseBelow` is this framework's (NAVIGATION-01), so it opens with the state a key binding or the model sets; found in the lab's StudioShell, whose pane, toggle and Settings vanished at 390 px and Ctrl+B changed nothing.*
+
+- **Given** a `CompactInline` split view with a 64 px compact length and a 250 px pane, closed, and the same split view open
+- **When** each is laid out in Chromium at 390×800, below the breakpoint
+- **Then** the closed one shows its pane as a 64 px strip at the left edge with its content after it; the open one shows the 250 px pane over the content from the left edge, its content still 64 px from it.
 ### NAVIGATION-02: Expanders are details
 
 - **Given** an `Expander`

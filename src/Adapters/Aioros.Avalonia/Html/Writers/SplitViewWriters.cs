@@ -126,6 +126,22 @@ internal static class SplitViewWriters
         var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:1;background:{dismiss}}}" : string.Empty;
         return $".{state}{{display:none}}\n@media (min-width:{CssValues.Px(breakpoint)}){{{across}.{state}:not(:has(>:checked))~.{pane}{{{closed}}}"
             + (open.Length > 0 ? $".{state}:has(>:checked)~.{pane}{{{open}}}" : string.Empty)
-            + content + layer + "}\n";
+            + content + layer + "}\n" + (vertical ? string.Empty : Narrow(state, pane, split, breakpoint, edge));
+    }
+
+    /// <summary>
+    /// The pane below the breakpoint, where it is a drawer: open while its state is checked (its bound <c>IsPaneOpen</c>,
+    /// or a key binding toggling it), over the content, and, in a compact mode, its compact strip kept in the flow while
+    /// it is closed, as Avalonia keeps the compact pane at any width.
+    /// </summary>
+    private static string Narrow(string state, string pane, SplitView split, double breakpoint, string edge)
+    {
+        var compact = split.DisplayMode is SplitViewDisplayMode.CompactInline or SplitViewDisplayMode.CompactOverlay;
+        var length = CssValues.Px(split.CompactPaneLength);
+        var strip = compact
+            ? $".{state}:not(:has(>:checked))~.{pane}{{display:flex;position:sticky;top:0;inset:auto;height:auto;align-self:stretch;max-height:100vh;transform:none;box-shadow:none;transition:none;width:{length};flex:0 0 {length};overflow:hidden}}.{state}:has(>:checked)~.c{{margin-{edge}:{length}}}"
+            : string.Empty;
+        var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:fixed;inset:0;z-index:2;background:rgba(0,0,0,.35)}}" : string.Empty;
+        return $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{state}:has(>:checked)~.{pane}{{display:flex;transform:none;z-index:3}}{strip}{layer}}}\n";
     }
 }

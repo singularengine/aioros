@@ -74,6 +74,53 @@ public sealed class SplitViewTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-121")]
+    public async Task APaneFillsItsSplitViewsHeightAsync()
+    {
+        const string Body = """
+            <DockPanel>
+              <Border DockPanel.Dock="Top" Height="33"><TextBlock Text="Menu" /></Border>
+              <SplitView DisplayMode="CompactInline" IsPaneOpen="True" CompactPaneLength="64" OpenPaneLength="250">
+                <SplitView.Pane><DockPanel><Button DockPanel.Dock="Bottom" Content="Settings" /><TextBlock Text="Nav" /></DockPanel></SplitView.Pane>
+                <TextBlock Text="Body" />
+              </SplitView>
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        static ImmutableSortedDictionary<string, long> Shown(IEnumerable<LaidOutText> texts) =>
+            texts.Where(static text => text.Text is "Settings" or "Nav").ToImmutableSortedDictionary(static text => text.Text, static text => (long)Math.Round(text.Y), StringComparer.Ordinal);
+
+        var desktop = Shown((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 1200, 800))).Texts);
+        var web = Shown(await BrowserLayout.TextsAsync(page, 1200, 800));
+        var scroll = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 1200, 800, "() => String(document.scrollingElement.scrollHeight)");
+
+        Assert.Equal(2, desktop.Count);
+        Assert.Equal(desktop, web);
+        Assert.Equal("800", scroll);
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-122")]
+    public async Task BelowItsBreakpointAPaneFollowsItsStateAsync()
+    {
+        static string View(bool open) => $"""
+            <SplitView DisplayMode="CompactInline" IsPaneOpen="{open}" CompactPaneLength="64" OpenPaneLength="250">
+              <SplitView.Pane><TextBlock Text="Nav" /></SplitView.Pane>
+              <TextBlock Text="Body" />
+            </SplitView>
+            """;
+        const string Script = """
+            () => { const r = e => e.getBoundingClientRect(), p = document.querySelector('aside'), c = p.nextElementSibling;
+              return [Math.round(r(p).left), Math.round(r(p).width), getComputedStyle(p).display, Math.round(r(c).left)].join(' '); }
+            """;
+        var closed = await fixture.CompileAsync(View(open: false));
+        var open = await fixture.CompileAsync(View(open: true));
+
+        Assert.Equal("0 64 flex 64", await BrowserLayout.EvaluateAsync(closed, EngineFixture.Body(closed), 390, 800, Script));
+        Assert.Equal("0 250 flex 64", await BrowserLayout.EvaluateAsync(open, EngineFixture.Body(open), 390, 800, Script));
+    }
+
+    [Fact]
     [Trait("AC", "NAVIGATION-116")]
     public async Task EscapeClosesAnOpenOverlayPaneAsync()
     {

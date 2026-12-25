@@ -18,7 +18,7 @@ using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Hosting;
 
-public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, IModelThread
+public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, IModelThread, IEngineDrain
 {
     private readonly AvaloniaHost _host;
     private readonly XamlSources _sources;
@@ -210,6 +210,9 @@ public sealed class AvaloniaPageEngine : IPageEngine, IPageCapture, IUiThread, I
         ArgumentNullException.ThrowIfNull(load);
         return await _host.InvokeAsync(page.Route, () => load().AsTask(), cancellationToken);
     }
+
+    public async ValueTask DrainedAsync(CancellationToken cancellationToken) =>
+        await _host.DrainedAsync(static () => true, cancellationToken);
 
     public async ValueTask<T> DispatchAsync<T>(Func<T> action, CancellationToken cancellationToken) =>
         await _host.InvokeAsync(action, cancellationToken);

@@ -53,7 +53,17 @@ public sealed class AvaloniaHost : IAsyncDisposable
     /// Core's request localization chose), Avalonia's thread taking its own back afterwards; what the page's code throws
     /// there while it runs fails the job.
     /// </summary>
-    public async Task<T> InvokeAsync<T>(string? page, Func<T> action, CancellationToken cancellationToken)
+    public Task<T> InvokeAsync<T>(string? page, Func<T> action, CancellationToken cancellationToken) =>
+        InvokeAsync(page, action, Aioros.Runtime.Rendering.BackgroundWork.IsRunning ? EngineJobs.Queue.Background : EngineJobs.Queue.Requests, cancellationToken);
+
+    /// <summary>
+    /// Runs a job on Avalonia's thread once no request's job waits there, before background work: what a live stream
+    /// awaits before it renders, so the changes the requests queued with it make reach it in one render.
+    /// </summary>
+    public Task<T> DrainedAsync<T>(Func<T> action, CancellationToken cancellationToken) =>
+        InvokeAsync(null, action, EngineJobs.Queue.Drained, cancellationToken);
+
+    private async Task<T> InvokeAsync<T>(string? page, Func<T> action, EngineJobs.Queue queue, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
         var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
@@ -74,7 +84,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
             {
                 done.TrySetException(error);
             }
-        }, Aioros.Runtime.Rendering.BackgroundWork.IsRunning);
+        }, queue);
         if (!queued)
         {
             throw new Aioros.Runtime.Rendering.EngineBusyException();
@@ -100,7 +110,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
             {
                 started.SetException(error);
             }
-        }, Aioros.Runtime.Rendering.BackgroundWork.IsRunning);
+        }, Aioros.Runtime.Rendering.BackgroundWork.IsRunning ? EngineJobs.Queue.Background : EngineJobs.Queue.Requests);
         if (!queued)
         {
             throw new Aioros.Runtime.Rendering.EngineBusyException();

@@ -149,6 +149,56 @@ public sealed partial class LiveStateTests
         Assert.Same(models[0], opened.Current.Model);
         Assert.Equal("/inbox", closed.Current.Path);
         Assert.Same(models[0], closed.Current.Model);
+        Assert.Same(http.User, opened.Current.User);
+        Assert.Same(http.User, closed.Current.User);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-609")]
+    public async Task ALiveStreamRendersOnceForTheChangesMadeBeforeTheEnginesRequestsDrainAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (site, page, models) = Live();
+        var queue = new HeldQueue();
+        await using var services = new ServiceCollection().AddSingleton<IEngineDrain>(queue).BuildServiceProvider();
+        var body = new SignalStream();
+        using var abort = new CancellationTokenSource();
+        var http = Site.Http(body: body);
+        http.RequestServices = services;
+        http.RequestAborted = abort.Token;
+        http.Request.Path = "/inbox/live";
+        Sign(http, null, Browser, "test");
+        var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+        await body.Writes.ReadAsync(token);
+        var writes = new List<string>();
+
+        models[0].Title = "One";
+        var first = await queue.Waits.ReadAsync(token);
+        models[0].Title = "Two";
+        first.SetResult();
+        writes.Add(await body.Writes.ReadAsync(token));
+        (await queue.Waits.ReadAsync(token)).SetResult();
+        models[0].Title = "Three";
+        (await queue.Waits.ReadAsync(token)).SetResult();
+        writes.Add(await body.Writes.ReadAsync(token));
+        await abort.CancelAsync();
+        await live;
+
+        Assert.Equal(["data: <p>Two</p>\n\n", "data: <p>Three</p>\n\n"], writes);
+    }
+
+    private sealed class HeldQueue : IEngineDrain
+    {
+        private readonly System.Threading.Channels.Channel<TaskCompletionSource> _waits = System.Threading.Channels.Channel.CreateUnbounded<TaskCompletionSource>();
+
+        public System.Threading.Channels.ChannelReader<TaskCompletionSource> Waits => _waits.Reader;
+
+        public async ValueTask DrainedAsync(CancellationToken cancellationToken)
+        {
+            var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waits.Writer.TryWrite(wait);
+            await wait.Task.WaitAsync(cancellationToken);
+        }
     }
 
     private static void Sign(HttpContext http, string? user, string? visitor, string scheme)

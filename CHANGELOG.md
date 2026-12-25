@@ -10,6 +10,8 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- A layout's `a:Outlet` animates its pages when it sets `PageTransition` (`CrossFade`, `PageSlide`, `Rotate3DTransition` or a composite): the desktop plays it from a picture of the page it leaves, reversed going back; the browser plays it through the View Transitions API on a navigation, reversed on a back navigation and not under reduced motion. An outlet that sets none is unchanged (ENGINE-573, SSR-611, DESKTOP-155).
+- `LivePageOpened` and `LivePageClosed` carry the request's `User`; the installed app's live stream names its page and announces it on the server, and closing the desktop window closes the live page it showed (SSR-610, DESKTOP-153, DESKTOP-154).
 - A live page announces who has it open: `LivePageOpened` and `LivePageClosed` on the app's `IEventBus`, with the page's path and that visitor's view model, as a browser's stream connects and ends and as the desktop window shows and leaves the page (SSR-608, DESKTOP-152).
 - Data grid headers sort their rows in the browser, as Avalonia's header click sorts the grid's view: a column the user may sort (`CanUserSortColumns`, `CanUserSort`, its `SortMemberPath` or binding path) sorts ascending, then descending, Shift adds a column and Ctrl clears, text by the page's collator and numbers, dates and times as values; the headers carry `aria-sort` and the theme's sort glyph, and the order is kept across answers (ITEMS-151).
 - Data grid headers draw their vertical separators (`SeparatorBrush`, hidden on the last column) and the line under the headers (ITEMS-152).
@@ -31,6 +33,9 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - Key frames of a gradient `Foreground`, `Background` or `Fill` move each stop through registered custom properties (`@property`), and key frames of `StrokeDashOffset`, `BoxShadow` and `Effect` are written; they were empty key frames, so Neon's headline never cycled and Mission Control's trajectory and alert pill stood still. An `EffectTransition` is a transition of `filter` (MOTION-42, MOTION-43, MOTION-44, MOTION-45).
 
 ### Fixed
+
+- A live stream rendered by the engine waits for the engine's requests to drain before it renders, so the changes those posts make reach it in one push (ENGINE-572, SSR-609).
+- A link inside a flyout or another popup outside the window's tree navigates the desktop window; the click ended at the popup (DESKTOP-156).
 
 - A box that draws nothing (a panel, border, presenter or templated control without a background, an app's control with no visuals) lets the pointer through to what is under it while its children take it, as Avalonia's hit test does; it took every click it covered on the web (the lab's Ledger toaster, Atlas pins, Prism labels). A drawing's `<svg>` box is hit only on its painted shapes (ENGINE-570, ENGINE-571, MEDIA-26).
 - A slider bound two way posts the value it reaches at most every 100 ms while dragged and its final value on release, a number box bound two way posts on change, and an answer or a live push no longer moves a range the visitor holds (RANGES-60, SSR-603, SSR-604).

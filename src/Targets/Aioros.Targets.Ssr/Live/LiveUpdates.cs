@@ -35,6 +35,8 @@ public static class LiveUpdates
     /// as the page's body or, for a script that knows the plan, its dynamics. The connection's models are its own and its
     /// page's posts that name it act on them (<see cref="LiveStates"/>), as a LiveView's events reach its socket's process.
     /// A stream that has sent nothing for <see cref="Hosting.SsrOptions.LiveHeartbeat"/> sends <see cref="KeepAlive"/>.
+    /// Woken, it renders once the engine's requests have drained (<see cref="IEngineDrain"/>), so what other visitors'
+    /// posts queued with them change reaches it in one push, as React batches the updates of one task into one render.
     /// </summary>
     public static async Task StreamAsync(HttpContext http, PageDefinition page, PageHandler handler)
     {
@@ -61,7 +63,7 @@ public static class LiveUpdates
         http.Response.Headers.CacheControl = "no-cache";
         var output = Output(http);
         var bus = http.RequestServices.GetService<Aioros.Events.IEventBus>();
-        var opened = new LivePageOpened(connection.Address, connection.Model);
+        var opened = new LivePageOpened(connection.Address, connection.Model, http.User);
         try
         {
             if (bus is not null)
@@ -70,8 +72,14 @@ public static class LiveUpdates
             }
 
             await SendAsync(output, Opening(name), ended.Token);
+            var drain = http.RequestServices.GetService<IEngineDrain>();
             while (await SignaledAsync(connection.Signals.Reader, output, heartbeat, ended.Token))
             {
+                if (drain is not null)
+                {
+                    await drain.DrainedAsync(ended.Token);
+                }
+
                 if (!await RefreshAsync(http, connection, output, heartbeat, ended.Token))
                 {
                     return;
@@ -87,7 +95,7 @@ public static class LiveUpdates
             handler.Live.Close(name);
             if (bus is not null)
             {
-                await bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model), CancellationToken.None);
+                await bus.PublishAsync(new LivePageClosed(opened.Path, opened.Model, opened.User), CancellationToken.None);
             }
 
             await stop.CancelAsync();

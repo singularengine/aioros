@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-335 criteria. Each has an identifier and exactly one test.
+337 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -123,6 +123,14 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **Given** a page inside layouts
 - **When** it is compiled
 - **Then** the content of the innermost `Outlet` (the page) is written inside `<div data-aioros-page style="display:contents"><!--p-->` and `<!--/p--></div>`, the layouts outside it, in the planned and the literal render alike, and the plan stays reusable.
+
+### ENGINE-573: An outlet that asks for a page transition is written as the box the navigation animates
+
+- **Given** a layout whose `a:Outlet` sets `PageTransition` to a horizontal `PageSlide` of 300 ms, and the same layout whose `a:Outlet` sets none
+- **When** a page is compiled behind each
+- **Then** the first outlet is written as a box of its own carrying `data-aioros-outlet="slide-x 300 linear linear 1"` (the transition as a `TransitioningContentControl`'s is written) and `view-transition-name:aioros-outlet-0`, with a sheet rule that turns the browser's default cross-fade off for that name, the marked page inside it, planned and reusable; the second writes the page straight into the layout, with no box, as before, so a layout that does not ask keeps its tree.
+
+*Precedent: the View Transitions API (`view-transition-name`, `::view-transition-old` and `::view-transition-new`), on which React Router's `viewTransition` and Astro's `transition:name` build; Avalonia's `TransitioningContentControl.PageTransition`.*
 
 ### ENGINE-23: Bindings the plan cannot reproduce are not frozen
 
@@ -1571,6 +1579,14 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Then** the request's job runs before the queued background jobs, so a visitor waits at most for the background job already running instead of the whole warm-up (Aioros.Cosmo's Gallery tests timed out on a 17 s request behind it, 3.3 s on its own); and the background jobs still all run, in their order.
 
 *Precedent: Avalonia's `DispatcherPriority` (`Background` below `Default`), WPF's dispatcher priorities, ASP.NET Core's `BackgroundService` guidance that background work must not starve requests.*
+
+### ENGINE-572: A job for the drained queue runs after the requests queued behind it
+
+- **Given** the engine's Avalonia thread busy, a job queued to run once its queue drains (`AvaloniaHost.DrainedAsync`, what a live stream awaits before it renders), then a request's job and a background job queued after it
+- **When** the thread is free
+- **Then** the request's job runs first, then the drained job, then the background job: a drained job runs once no request's job is waiting, before background work.
+
+*Precedent: React's scheduler, which runs a transition's render after the input updates queued with it, and Avalonia's `DispatcherPriority`, whose lower priorities run once the higher ones' queue is empty.*
 
 ## System face
 

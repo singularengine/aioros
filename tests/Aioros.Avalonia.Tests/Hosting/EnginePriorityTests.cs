@@ -25,4 +25,27 @@ public sealed class EnginePriorityTests(EngineFixture fixture)
             return job;
         }
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-572")]
+    public async Task AJobForTheDrainedQueueRunsAfterTheRequestsQueuedBehindItAsync()
+    {
+        var order = new List<string>();
+        var queued = await fixture.Host.InvokeAsync(() =>
+        {
+            var drained = fixture.Host.DrainedAsync(() => Ran("drained"), CancellationToken.None);
+            var request = fixture.Host.InvokeAsync(() => Ran("request"), CancellationToken.None);
+            var background = BackgroundWork.RunAsync(() => fixture.Host.InvokeAsync(() => Ran("background"), CancellationToken.None));
+            return new[] { drained, request, background };
+        }, CancellationToken.None);
+        await Task.WhenAll(queued);
+
+        Assert.Equal(["request", "drained", "background"], order);
+
+        string Ran(string job)
+        {
+            order.Add(job);
+            return job;
+        }
+    }
 }

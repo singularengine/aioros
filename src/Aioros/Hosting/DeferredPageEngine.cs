@@ -9,7 +9,7 @@ namespace Aioros.Hosting;
 /// post the plans file does not cover, so a precompiled app never loads Avalonia. Work sent to the UI thread before it
 /// starts runs in order on serial work.
 /// </summary>
-public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEngine, IPageCapture, IUiThread, IModelThread, IEngineStart
+public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEngine, IPageCapture, IUiThread, IModelThread, IEngineDrain, IEngineStart
 {
     private readonly Runtime.Pages.SerialWork _work = new();
 
@@ -67,6 +67,15 @@ public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEng
         return Volatile.Read(ref _engine) is { } engine && await engine is IModelThread thread
             ? await thread.LoadAsync(page, load, cancellationToken)
             : await load();
+    }
+
+    /// <summary>Waits for the engine's requests to drain once the engine runs; before it starts, nothing waits on it.</summary>
+    public async ValueTask DrainedAsync(CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _engine) is { } engine && await engine is IEngineDrain queue)
+        {
+            await queue.DrainedAsync(cancellationToken);
+        }
     }
 
     public async ValueTask InvokeAsync(Action action, CancellationToken cancellationToken)

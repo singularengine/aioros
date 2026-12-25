@@ -37,6 +37,22 @@ public sealed class LiveDataTests
         Assert.Equal(["/_live?keys=sales&page=%2Fboard&view=" + Uri.EscapeDataString(Sales) + ":sales c1", "/_data/board c1 " + Sales], server.Requests);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-154")]
+    public async Task TheInstalledAppsStreamNamesTheLivePageItShowsAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var server = new Server("event: keys\ndata: sales\n\n");
+        using var http = new HttpClient(server) { BaseAddress = new Uri("https://app.example.test/") };
+        var live = (ILiveKeys)new RemoteLiveKeys(http, results: new RemoteLoaderResults(http));
+        var page = Board() with { Views = [] };
+        await using var invalidations = live.WatchAsync(page, new PageRequest("/board", ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty.Add("tab", "2")), [["sales"]], token).GetAsyncEnumerator(token);
+
+        await invalidations.MoveNextAsync();
+
+        Assert.Equal(["/_live?keys=sales&page=%2Fboard%3Ftab%3D2"], server.Requests);
+    }
+
     private static PageDefinition Board() =>
         new("/board", "Pages/board/Page.axaml", static _ => null, [])
         {

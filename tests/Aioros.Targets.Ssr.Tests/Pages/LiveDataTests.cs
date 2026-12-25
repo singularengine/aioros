@@ -138,6 +138,33 @@ public sealed class LiveDataTests
         Assert.Equal(["sales for Ada, in its own scope"], runs);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-610")]
+    public async Task TheInstalledAppsStreamAnnouncesTheLivePageItWatchesWithItsUserAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bus = new Aioros.Runtime.Events.EventBus();
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Live(new ConcurrentQueue<string>()), bus: bus);
+        await using var seen = bus.SubscribeAsync<object>(token).GetAsyncEnumerator(token);
+        foreach (var address in new[] { "/_live?as=Ada&keys=sales&page=%2Fnowhere", "/_live?as=Ada&keys=sales" })
+        {
+            await (await OpenAsync(app, address, token)).DisposeAsync();
+        }
+
+        var events = await OpenAsync(app, "/_live?as=Ada&keys=sales&page=%2Flive%3Ftab%3D2", token);
+        Assert.True(await seen.MoveNextAsync());
+        var opened = seen.Current;
+        await events.DisposeAsync();
+        Assert.True(await seen.MoveNextAsync());
+        var closed = seen.Current;
+
+        var open = Assert.IsType<LivePageOpened>(opened);
+        var close = Assert.IsType<LivePageClosed>(closed);
+        Assert.Equal(("/live", null, "Ada"), (open.Path, open.Model, open.User?.Identity?.Name));
+        Assert.Equal(("/live", null), (close.Path, close.Model));
+        Assert.Same(open.User, close.User);
+    }
+
     private static PageDefinition Live(ConcurrentQueue<string> runs)
     {
         var count = 0;
@@ -167,7 +194,7 @@ public sealed class LiveDataTests
         };
     }
 
-    private static async Task<WebApplication> StartAsync(SsrOptions options, PageDefinition? page = null, TimeProvider? clock = null)
+    private static async Task<WebApplication> StartAsync(SsrOptions options, PageDefinition? page = null, TimeProvider? clock = null, Aioros.Events.IEventBus? bus = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -175,6 +202,11 @@ public sealed class LiveDataTests
         if (clock is not null)
         {
             builder.Services.AddSingleton(clock);
+        }
+
+        if (bus is not null)
+        {
+            builder.Services.AddSingleton(bus);
         }
 
         var app = builder.Build();

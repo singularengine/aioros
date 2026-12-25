@@ -66,7 +66,7 @@ flowchart TD
     Check -- No --> Refuse["Refused"]
     Check -- Yes --> Bind["Create the view models and bind the fields"]
     Bind --> Same{"Is the page the visitor saw still the same?"}
-    Same -- No --> Stale["409: reload, offering the visitor's edits back"]
+    Same -- No --> Stale["409: show the page anew in place, keeping what the visitor typed"]
     Same -- Yes --> Run["Run the command"]
     Run --> Ok{"Did it succeed?"}
     Ok -- No --> Errors["Render the page with its validation messages"]
@@ -174,6 +174,8 @@ The choices that shape the system, and the reasons for them.
 **Fields a page may hide travel as sealed state.** A two-way field the page may hide (it, or an ancestor, has a bound `IsVisible`) writes its value in a sealed `_s` state, as the control states do, so a command that hides a form and a later one that shows it again finds what the visitor entered: on the desktop the controls keep their values in memory while hidden, and a browser posts only what it shows. A posted field wins over its state. ASP.NET Web Forms kept a hidden control's value in view state the same way, and Livewire keeps a component's properties across a conditional `@if` (ENGINE-577). A masked box travels too; while nothing is typed in it, it seals no text, as its model holds none, though its text holds the mask's prompt, which the plan could not write.
 
 **A numeric box writes its format the way Avalonia parses it.** A `NumericUpDown` whose `FormatString` writes only a number (`F2`) stays an `<input type="number">` with the value in that format; one whose format writes more (`N0` group separators, `{0:N0} kg`) is a text box with `inputmode="decimal"`, and the server parses the posted text through the control's own `NumberFormat` and `ParsingNumberStyle`, as `NumericUpDown.ConvertTextToValue` does, so the web takes exactly the texts the desktop takes. A browser's number input cannot show a group separator or a unit, as HTML's specification of `type=number` says (TEXT-105).
+
+**A stale post shows the page anew in place, keeping what the visitor typed.** A post the page no longer matches (the lists it names moved, or a state the server cannot open) binds and runs nothing, and the script used to load the page anew, which wiped every field the visitor had typed in and offered the edits back as a draft. Lab's Catalog lost its search that way: its second Add was refused (its cart is not in `a:Web.Keep`, which the build warns about, `AIOROS044`), and the reload cleared the search, so "Under $25" filtered every product. The script now fetches the page and shows it in place, as a theme refresh does, keeping what the visitor typed, and, when no other post is queued to carry them, posts the typed fields that post as they change again, so the answer follows them (SSR-280, SSR-662); at most three refusals in a row are shown in place before a reload. Only what the visitor typed and the server has not written counts as unsaved; a value a post or a command wrote never asks to leave the page (SSR-659, SSR-661). Precedent: Phoenix LiveView's form recovery, which sends the form's fields as a change when a view mounts again.
 
 **A navigation gives fields the next page's values.** A link or a back navigation that morphs one page into another writes every field's value from the answer, even the focused one the visitor touched; only an answer to a post of the same page keeps what the visitor is typing. The unsaved-changes prompt then compares against the new page's values, as Turbo and htmx replace a page's fields on a visit (SSR-659).
 

@@ -2278,7 +2278,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a planned page whose list's item is gone when a post from the page arrives
 - **When** the post names that item's field and button
-- **Then** the web target answers as for a state it cannot open (SSR-275): the framework's script gets `409` with `X-Aioros-Redirect` naming the page's own address, a form posted without the script `303 See Other` to it, nothing is bound and no command runs, so the script's reload keeps the visitor's draft and offers it back (SSR-280).
+- **Then** the web target answers as for a state it cannot open (SSR-275): the framework's script gets `409` with `X-Aioros-Redirect` naming the page's own address, a form posted without the script `303 See Other` to it, nothing is bound and no command runs, so the script shows the page anew in place keeping what the visitor typed (SSR-280).
 
 ### SSR-401: A list without identity is a warning of the precompilation
 
@@ -2366,13 +2366,13 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the page is opened again before the edits are answered (a closed tab reopened, the address visited again; a reload whose fields the browser restores itself needs nothing)
 - **Then** the framework's script, which kept them in the browser (IndexedDB, per page address), shows a notice (`.aioros-draft`, `role="status"`) offering to restore them or discard them, and applies them only when asked; a draft whose values the page already holds is not offered, and an answered post removes the page's draft; the document is marked `data-aioros-draft="saved"` or `"none"` as the page's draft is kept or removed).
 
-### SSR-280: A stale page loads anew keeping its edits
+### SSR-280: A stale page is shown anew keeping its edits
 
-- **Given** a page in Chromium whose form carries a travelling state the server cannot open (`_s0`) and a field the visitor has edited (kept as a draft, SSR-279)
-- **When** a post's answer says the page is stale (`409` with `X-Aioros-Redirect`, SSR-275)
-- **Then** the script loads the page anew without asking to leave (no `beforeunload` dialog), keeps the draft, and the page opened anew offers the edits back (`.aioros-draft`); the server bound and ran nothing.
+- **Given** a page in Chromium whose form carries a travelling state the server cannot open (`_s0`) and a field the visitor has edited
+- **When** a post's answer says the page is stale (`409` with `X-Aioros-Redirect` naming the page's own address, SSR-275)
+- **Then** the script fetches the page anew and shows it in place, without a reload and without asking to leave: the field keeps the visitor's edit, which travels with the next post; the server bound and ran nothing. A page whose stale answer names another address is loaded there.
 
-*Precedent: Phoenix LiveView's reload on a stale session; Gmail and Google Docs keeping unsaved edits across a forced reload.*
+*Precedent: Phoenix LiveView's form recovery when a view mounts again on a stale session; Gmail and Google Docs keeping unsaved edits across a forced refresh.*
 
 ### SSR-293: Fields whose values go nowhere are not the visitors edits
 
@@ -2967,6 +2967,22 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** two pages that each write an autofocused text area at the same place, holding their own text (Folio's documents), the visitor having edited the first page's area and undone the edit, so its text is the page's again
 - **When** a link opens the second page and then a link opens the first again
 - **Then** the area shows the second page's text, then the first's, instead of keeping the first page's text over the second's, and neither link asks to leave the page, since the visitor changed nothing the page did not write; a refresh of the same page (a theme switch) still keeps what the visitor typed.
+
+### SSR-661: A field a command rewrote is not a change the visitor made
+
+- **Given** a page whose autofocused text area holds `One text`, with a command that writes `One **text**` in it (Folio's Ctrl+B), one that writes `One text` back (Folio's Undo key binding) and a link to another page
+- **When** the visitor selects a word, runs the first command, then the second, and follows the link
+- **Then** the area shows each command's text as its answer writes it, the link opens the other page in place without asking to leave the page, and that page's area shows its own text: a value the server wrote, by a post or a command, never counts as unsaved; only what the visitor typed and the server has not seen does.
+
+*Precedent: the browser's own guard (`beforeunload`) is the page's to raise for unsaved input, and a field's `defaultValue` is the value the page last wrote (HTML's dirty value flag); Phoenix LiveView's form recovery and React Router's `useBlocker` likewise count only what the user entered.*
+
+### SSR-662: A post the page no longer matches keeps what the visitor typed
+
+- **Given** a page whose search box posts as it changes and answers with its results, and a button whose post the server refuses as stale (the lists it names are no longer the ones the page wrote: Catalog's second Add, its cart not kept)
+- **When** the visitor types `lamp`, sees its results, and presses the button
+- **Then** the page is shown again in place, without a reload, the box still holds `lamp`, and it is posted again as a change, so the answer shows the results for `lamp`: the posts are the change, the press and the change again; a stale answer naming another page still loads that page.
+
+*Precedent: Phoenix LiveView's form recovery, which, when a view mounts again, sends the form's fields as a change event so what the user typed survives; Avalonia keeps the text box's text, as nothing reloads on the desktop.*
 
 ## Themes a post chose
 

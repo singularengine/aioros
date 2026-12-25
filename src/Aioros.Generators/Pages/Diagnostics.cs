@@ -323,4 +323,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnkeptCollection = new(
+        "AIOROS070",
+        "A command changes a collection the page shows and does not keep",
+        "'{0}' changes '{1}' ({2}), which the page shows, but the web creates its model again for every post, so the change is lost on the next post; keep what it holds with 'a:Web.Keep' (a list or an immutable list of values or of positional records), or make the page live",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

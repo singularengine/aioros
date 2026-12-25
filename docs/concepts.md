@@ -491,6 +491,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`–`AIOROS043` | A member in `a:Web.Keep` that does not exist, cannot be set or has a type the web cannot keep |
 | `AIOROS044` | A command that sets state its page shows without keeping it |
+| `AIOROS070` | A command that adds to or removes from a collection its page shows without keeping it |
 | `AIOROS045`–`AIOROS063` | Plan fallbacks, access rules and the client and server boundary: see [their table](#what-the-build-checks-on-the-boundary) |
 
 For how all of this works underneath, read the [architecture](architecture.md).

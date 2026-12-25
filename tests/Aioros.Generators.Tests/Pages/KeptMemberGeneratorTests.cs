@@ -280,6 +280,52 @@ public sealed class KeptMemberGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-452")]
+    public void ACommandThatChangesACollectionItsPageShowsAndDoesNotKeepIsReported()
+    {
+        const string Board = """
+            namespace App.Models
+            {
+            using System.Collections.ObjectModel;
+            public sealed record Row(string Path);
+            public sealed class BoardModel
+            {
+                public ObservableCollection<Row> Tabs { get; } = [];
+                public System.Collections.Generic.List<int> Marked { get; set; } = [];
+                public System.Collections.Generic.List<int> Log { get; } = [];
+                public System.Threading.Tasks.Task OpenAsync(string path) { Tabs.Add(new Row(path)); return System.Threading.Tasks.Task.CompletedTask; }
+                public void Close(Row row) => this.Tabs.Remove(row);
+                public void Mark() => Marked.Add(1);
+                public void Note() => Log.Add(1);
+            }
+            }
+            """;
+        const string Body = """
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Tabs}" /><TextBlock Text="{Binding Marked.Count}" />
+                <Button Command="{Binding OpenAsync}" /><Button Command="{Binding Close}" /><Button Command="{Binding Mark}" /><Button Command="{Binding Note}" />
+            </StackPanel>
+            """;
+        var result = new GeneratorHarness()
+            .Source(Board, "Models/BoardModel.cs")
+            .Xaml("Pages/board/Page.axaml", Body, "BoardModel", " a:Web.Keep=\"Marked\"")
+            .Run();
+        var live = new GeneratorHarness()
+            .Source(Board, "Models/BoardModel.cs")
+            .Xaml("Pages/board/Page.axaml", Body, "BoardModel", " a:Web.Keep=\"Marked\" a:Web.Live=\"True\"")
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS070").OrderBy(diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line).ToList();
+
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.Contains("'OpenAsync' changes 'Tabs' (Tabs.Add)", warnings[0].GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("'Close' changes 'Tabs' (Tabs.Remove)", warnings[1].GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.All(warnings, warning => Assert.Contains("a:Web.Keep", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.Equal(9, warnings[0].Location.GetLineSpan().StartLinePosition.Line);
+        Assert.DoesNotContain(live.Diagnostics, diagnostic => diagnostic.Id == "AIOROS070");
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-417")]
     public void ACommandsStateThePageDoesNotKeepIsReported()
     {

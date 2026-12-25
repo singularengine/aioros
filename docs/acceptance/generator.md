@@ -880,6 +880,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.
 
+### GENERATOR-452: A command that changes a collection its page shows and does not keep is reported
+
+*Precedent: GENERATOR-417 for a command's value; found in the lab's StudioShell, whose closable tabs (`Tabs.Add(file)` in `OpenAsync`) were lost on every second post, the build silent.*
+
+- **Given** a page whose model's commands add to an `ObservableCollection<Row>` the page shows (`Tabs.Add(…)` in an `OpenAsync` command), remove from it (`Tabs.Remove(…)`), add to a `List<int>` the page keeps, and add to a list the page does not show; and the same page set `a:Web.Live="True"`
+- **When** the page registry is generated
+- **Then** the first two are each `warning AIOROS070` at the call, naming the command, the collection and the call (`Tabs.Add`) and saying to keep what it holds with `a:Web.Keep` or make the page live; the kept and the unshown lists report nothing, and the live page reports nothing.
+
 ### GENERATOR-440: A kept member may be the property of an observable field
 
 *Precedent: CommunityToolkit.Mvvm names the property of an `[ObservableProperty]` field by stripping a leading `_` or `m_` and upper-casing the first letter (`_selectedName` gives `SelectedName`), and ReactiveUI.SourceGenerators names a `[Reactive]` field's the same way; one source generator cannot see another's output, so the name is derived as the plan's accessors already derive it.*

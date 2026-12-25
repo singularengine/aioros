@@ -997,6 +997,41 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-115")]
+    public async Task AListLiftsItsOverlappingSiblingsByItsTemplateWhateverItemsTheModelGivesAsync()
+    {
+        static string Body(string tile, string beside) => $$"""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="Border.pin">
+                  <Style.Animations>
+                    <Animation Duration="0:0:1" IterationCount="Infinite">
+                      <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="10" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </StackPanel.Styles>
+              {{beside}}
+              <Grid RowDefinitions="Auto,Auto" Width="160" HorizontalAlignment="Left">
+                <Border Background="#eeeeee"><TextBlock Text="Places" /></Border>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding Readings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:Probe"><Border Width="30" Height="30" Background="{Binding From}"{{tile}} /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </StackPanel>
+            """;
+        var empty = new Telemetry { Readings = [] };
+        var turned = await fixture.PlansLikeAvaloniaAsync(Body(" RenderTransform=\"rotate(10deg)\"", string.Empty), new Telemetry(), empty);
+        var still = await fixture.PlansLikeAvaloniaAsync(Body(string.Empty, """<Border Classes="pin" Width="10" Height="10" Background="Red" />"""), new Telemetry(), empty);
+
+        Assert.Contains("z-index:0;", turned.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("z-index:0;", still.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-112")]
     public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
     {

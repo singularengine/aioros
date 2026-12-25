@@ -5,11 +5,12 @@ using Aioros.Avalonia.Html.Panels;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml.Templates;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -315,18 +316,25 @@ internal static class BoxStyles
     /// Whether something the control holds paints in the layer of positioned elements, which CSS paints after the boxes that
     /// are not positioned whatever their order: a transformed, layered or placed box, a canvas, or a box given a layer, among
     /// the content it shows (its logical descendants, not the parts of a template a writer writes as it chooses), a list's
-    /// among its panel and what its items show; in an item, only what its template sets, not a look a state gives (a
-    /// checked toggle's scale), which differs between the items the plan learns its template from and the model's.
+    /// among its panel and what its item templates set, each built on its own: never what the model's items happen to be or
+    /// show (none in an empty list, a look a state gives a checked toggle), so every model's page lifts the same children.
     /// </summary>
     private static bool Escapes(Control control) => Escapes(control, inItem: false);
 
     private static bool Escapes(Control control, bool inItem) =>
         control is ItemsControl items
-            ? items.ItemsPanelRoot is Canvas || items.GetRealizedContainers().Any(container => Raised(container, inItem: true) || Shown(container).Any(held => Raised(held, inItem: true)))
+            ? items.ItemsPanelRoot is Canvas || ItemTemplates(items).Any(template => template.Content is not null && template.Build(null) is { } built && Raised(built, inItem: true))
             : control.GetLogicalChildren().OfType<Control>().Any(held => Raised(held, inItem));
 
-    private static IEnumerable<Control> Shown(Control container) =>
-        container is ContentPresenter { Child: { } child } && !container.GetLogicalChildren().Contains(child) ? [child] : container.GetLogicalChildren().OfType<Control>();
+    /// <summary>
+    /// The XAML templates a list's items may take: its own, or else every data template in its scope, whichever items the
+    /// model gives; a template the app builds in code is not read, as it cannot be built without an item.
+    /// </summary>
+    private static IEnumerable<DataTemplate> ItemTemplates(ItemsControl items) =>
+        (items.ItemTemplate is { } template
+            ? [template]
+            : items.GetSelfAndLogicalAncestors().OfType<IDataTemplateHost>().Where(static host => host.IsDataTemplatesInitialized).SelectMany(static host => host.DataTemplates)
+                .Concat(Application.Current?.DataTemplates ?? [])).OfType<DataTemplate>();
 
     private static bool Raised(Control held, bool inItem) =>
         held.IsVisible && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
@@ -358,7 +366,15 @@ internal static class BoxStyles
     /// </summary>
     private static bool Moves(Control control) =>
         control.RenderTransform is { } transform
-        && (Entrances.Matrix(transform) is { IsIdentity: false } || control.GetDiagnostic(Visual.RenderTransformProperty).Priority == BindingPriority.LocalValue || MotionStyles.Transforms(control));
+        && (Entrances.Matrix(transform) is { IsIdentity: false } || (control.GetDiagnostic(Visual.RenderTransformProperty).Priority == BindingPriority.LocalValue && !Placeholder(transform)) || MotionStyles.Transforms(control));
+
+    /// <summary>
+    /// The transform group Avalonia's transform animator sets, at rest, on every control of the type a style's key frames
+    /// animate whose transform was none: it draws nothing moved, and when a control is given one depends on when the style
+    /// attaches, not on the app.
+    /// </summary>
+    private static bool Placeholder(ITransform transform) =>
+        transform is TransformGroup { Children: [ScaleTransform, SkewTransform, RotateTransform, TranslateTransform, Rotate3DTransform] } group && group.Value.IsIdentity;
 
     /// <summary>The declaration of a lifted child (<see cref="Lifted"/>), its layer 0 at rest and 1 while it is or holds the focused element.</summary>
     public const string LiftedLayer = "z-index:var(--aioros-focus);";

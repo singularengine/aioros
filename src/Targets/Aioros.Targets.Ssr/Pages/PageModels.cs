@@ -23,8 +23,19 @@ public static class PageModels
     /// </summary>
     public static ValueTask<LoadedPage> LoadAsync(IServiceProvider services, PageDefinition page, PageRequest request, object? renderer, CancellationToken cancellationToken) =>
         renderer is IModelThread thread
-            ? thread.LoadAsync(page, () => LoadAsync(services, page, request, cancellationToken), cancellationToken)
+            ? OnThreadAsync(thread, page, () => LoadAsync(services, page, request, cancellationToken), cancellationToken)
             : LoadAsync(services, page, request, cancellationToken);
+
+    /// <summary>Loads or refreshes the page's models on the engine's thread, noting it in the result so whatever reads them later reads them there.</summary>
+    public static async ValueTask<LoadedPage> OnThreadAsync(IModelThread thread, PageDefinition page, Func<ValueTask<LoadedPage>> load, CancellationToken cancellationToken) =>
+        (await thread.LoadAsync(page, load, cancellationToken)) with { Thread = thread };
+
+    /// <summary>
+    /// Reads the models where they were created: a plan writes the values of models the engine created on its own thread
+    /// on that thread, since an Avalonia object they hold (a geometry, a brush) refuses any other (<c>VerifyAccess</c>).
+    /// </summary>
+    internal static async ValueTask<T> ReadAsync<T>(PageDefinition page, LoadedPage loaded, Func<T> read, CancellationToken cancellationToken) =>
+        loaded.Thread is { } thread ? await thread.LoadAsync(page, () => ValueTask.FromResult(read()), cancellationToken) : read();
 
     public static IPageModel? PageModel(ImmutableArray<object?> models) => PageLoader.PageModel(models);
 

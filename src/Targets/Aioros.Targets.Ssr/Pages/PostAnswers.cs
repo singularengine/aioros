@@ -168,7 +168,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         var scripted = entry.Page.Reusable && http.Request.Headers[DocumentParts.NavigationHeader] == "1";
-        using var rendered = scripted && entry.Page.Plan.HasSlotRegions ? SlotAnswers.Render(http, entry, loaded) : null;
+        using var rendered = scripted && entry.Page.Plan.HasSlotRegions ? await PageModels.ReadAsync(page, loaded, () => SlotAnswers.Render(http, entry, loaded), http.RequestAborted) : null;
         if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known))
         {
             Live.LiveStates.AnsweredWhole(http);
@@ -244,7 +244,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// since what the controls bound to them subscribed through belongs to Avalonia's one UI thread (SSR-600).
     /// </summary>
     private static ValueTask<LoadedPage> OnModelThreadAsync(PageDefinition page, IModelThread? thread, Func<ValueTask<LoadedPage>> refresh, CancellationToken cancellationToken) =>
-        thread is null ? refresh() : thread.LoadAsync(page, refresh, cancellationToken);
+        thread is null ? refresh() : PageModels.OnThreadAsync(thread, page, refresh, cancellationToken);
 
     /// <summary>
     /// Applies a post through the page's plan when it can, otherwise through the engine, which also answers every post

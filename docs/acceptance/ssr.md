@@ -1127,6 +1127,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** it is requested again with its reusable plan cached
 - **Then** the model is created on the request's thread and the engine is not involved.
 
+### SSR-760: A plan writes the models the engine created on the engine's thread
+
+*Precedent: Avalonia 12 ties every `AvaloniaObject` to the dispatcher of the thread that created it (`AvaloniaObject.Dispatcher`) and its property getters call `VerifyAccess`, so a geometry the view model builds can only be read where it was built (`Geometry.Transform` is a styled property, read by `Geometry.PlatformImpl`), Avalonia 12.2.1; Blazor Server likewise runs a component's renders on its circuit's synchronization context. Found in the lab's Helix, whose first request after start answered 500 (`InvalidOperationException` in `Geometry.get_Transform` under `BoundGeometry.Svg`): the models were created on Avalonia's thread while no plan was cached (SSR-113), the request then waited for the compile, and the plan the compile cached wrote them on a request thread.*
+
+- **Given** a page with no plan yet whose view model builds a `CombinedGeometry` that a `Path.Data` binds
+- **When** it is requested for the first time, so its models are created on Avalonia's thread and the plan its compile caches writes them
+- **Then** the answer is 200 and draws the geometry's path, the plan writing those models on the thread they were created on; the next request, created and written on its own thread, draws the same path.
+
 *Precedent: Avalonia's thread affinity (`AvaloniaObject.Dispatcher` is the creating thread's, and `VerifyAccess` throws on any other), and the desktop target, which creates its models on the UI thread.*
 
 ### SSR-114: Async void model code on a planned page fails only its request

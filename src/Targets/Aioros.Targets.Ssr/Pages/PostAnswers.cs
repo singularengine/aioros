@@ -102,7 +102,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private KeptStates? Keep(HttpContext http, PageDefinition page, ImmutableArray<object?> models) =>
         page.Kept.IsDefaultOrEmpty
             ? null
-            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")));
+            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")) { MaxLength = options.KeptStateMaxLength });
 
     /// <summary>The post's form with its kept values restored into the models and left out, or nothing when they are refused (SSR-502).</summary>
     private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values, ImmutableArray<object?> models) =>
@@ -169,7 +169,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var scripted = entry.Page.Reusable && http.Request.Headers[DocumentParts.NavigationHeader] == "1";
         using var rendered = scripted && entry.Page.Plan.HasSlotRegions ? SlotAnswers.Render(http, entry, loaded) : null;
-        if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known))
+        if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known, loaded.Models))
         {
             Live.LiveStates.AnsweredWhole(http);
             return loaded;

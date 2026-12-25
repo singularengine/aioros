@@ -160,17 +160,26 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
     }
 
     /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>
-    private static RegistryEmitter Emitter(GeneratorOutput output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ReferencedProjects referenced, bool clientBuild) =>
-        new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced, output.CancellationToken)
+    private static RegistryEmitter Emitter(GeneratorOutput output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ReferencedProjects referenced, bool clientBuild)
+    {
+        var carried = new CarriedMembers(output, compilation, referenced);
+        return new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced, output.CancellationToken)
         {
             ClientBuild = clientBuild,
             Contracts = app.Contracts,
-            Kept = KeptMembers.Cache(output, compilation, source => (sources[source].Path, sources[source].Text, model(source))),
+            Kept = KeptMembers.Cache(output, compilation, carried, source => (sources[source].Path, sources[source].Text, model(source))),
+            Carried = carried.Code,
         };
+    }
 
     private static void Emit(GeneratorOutput output, RegistryEmitter emitter, ViewContracts contracts, IEnumerable<string> routes)
     {
         output.AddSource("AiorosPages.g.cs", emitter.Build());
+        if (emitter.Carried is { Any: true } carried)
+        {
+            output.AddSource("AiorosCarried.g.cs", carried.Emit());
+        }
+
         output.AddSource("AiorosLoaderData.g.cs", emitter.BuildData());
         output.AddSource("Routes.g.cs", RouteMethods.Emit(routes));
         if (contracts.Emit() is { } mocks)

@@ -1,28 +1,33 @@
 using System.Buffers;
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Globalization;
 using Aioros.Pages;
 using Microsoft.Extensions.Logging;
 
 namespace Aioros.Runtime.Rendering;
 
 /// <summary>
-/// The kept members of the page a post is answered for (<c>a:Web.Keep</c>, <see cref="PageDefinition.Kept"/>), set by the
-/// web target for the post: the values the loaders gave its models, restored from the post's sealed <c>_k</c> field
-/// before its fields are bound and its command runs, carried onto a model created again after the command, and written
-/// back, those that differ from the loaders' values only, by <see cref="KeepNode"/> (decision "Kept page state"). The
-/// seal's purpose names the request's path, its visitor and the members, and lives <see cref="KeptScope.Lifetime"/>, so
-/// a <c>_k</c> opens only on the page and for the visitor it was written for, and only for a while.
+/// The state the page a post is answered for carries (<see cref="PageDefinition.Kept"/>: its view models' state, found by
+/// the build, and the members <c>a:Web.Keep</c> adds), set by the web target for the post: the values the loaders gave
+/// its models, restored from the post's sealed <c>_k</c> field before its fields are bound and its command runs, carried
+/// onto a model created again after the command, and written back, those that differ from the loaders' values only, by
+/// <see cref="KeepNode"/>, with the culture the view models chose when it is not the request's (decision "The framework
+/// carries a page's view-model state"). The seal's purpose names the request's path, its visitor and the members, and
+/// lives <see cref="KeptScope.Lifetime"/>, so a <c>_k</c> opens only on the page and for the visitor it was written for,
+/// and only for a while.
 /// </summary>
 public sealed partial class KeptStates : IDisposable
 {
     /// <summary>The hidden field the kept values travel in.</summary>
     public const string Field = "_k";
 
-    /// <summary>The longest <see cref="Field"/> a post may carry.</summary>
+    /// <summary>The longest <see cref="Field"/> a post may carry unless the app sets another (<see cref="KeptScope.MaxLength"/>).</summary>
     public const int MaxLength = 65536;
+
+    private const string CultureEntry = "c";
 
     private static readonly AsyncLocal<KeptStates?> Ambient = new();
 
@@ -32,14 +37,16 @@ public sealed partial class KeptStates : IDisposable
     private readonly string _purpose;
     private readonly KeptScope _scope;
     private readonly string?[] _loaded;
+    private (string Plain, string Sealed)? _written;
 
     private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal)
     {
         _outer = Ambient.Value;
         _members = page.Kept;
         _scope = scope;
-        _purpose = Purpose(scope.Path, scope.Visitor, page.Kept) + "\n";
-        _seal = seal?.For(_purpose[..^1], scope.Lifetime);
+        var purpose = Purpose(scope.Path, scope.Visitor, page.Kept);
+        _purpose = Digest(purpose) + "\n";
+        _seal = seal?.For(purpose, scope.Lifetime);
         _loaded = [.. page.Kept.Select(member => Read(member, models))];
         Ambient.Value = this;
     }
@@ -64,20 +71,31 @@ public sealed partial class KeptStates : IDisposable
         "Aioros.Keep " + path + " " + visitor + " " + string.Join(",", members.Select(static member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
 
     /// <summary>
-    /// Restores the post's kept values into <paramref name="models"/>, or returns <see langword="false"/> when its
-    /// <see cref="Field"/> is too long, not sealed by this server for this page and visitor, expired, holds a member or a
-    /// value the page does not have, or one the model's setter throws for, and whenever there is no seal: a post with no
-    /// <see cref="Field"/> restores nothing.
+    /// The line written before the values inside the seal, which a seal that does not derive its keys by purpose checks
+    /// as well: <c>Aioros.Keep</c> and a digest of the purpose, so a page with many members does not carry their names.
+    /// </summary>
+    public static string Digest(string purpose)
+    {
+        ArgumentNullException.ThrowIfNull(purpose);
+        return "Aioros.Keep " + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(purpose)), 0, 18).Replace('+', '-').Replace('/', '_');
+    }
+
+    /// <summary>
+    /// Restores the post's kept values into <paramref name="models"/>, and the culture its view models chose, or returns
+    /// <see langword="false"/> when its <see cref="Field"/> is longer than <see cref="KeptScope.MaxLength"/>, not sealed by
+    /// this server for this page and visitor, expired, holds a member, a value or a culture the page does not have, or one
+    /// the model throws for, and whenever there is no seal: a post with no <see cref="Field"/>, or an empty one, restores
+    /// nothing.
     /// </summary>
     public bool Restore(ImmutableDictionary<string, string> form, ImmutableArray<object?> models)
     {
         ArgumentNullException.ThrowIfNull(form);
-        if (!form.TryGetValue(Field, out var posted))
+        if (!form.TryGetValue(Field, out var posted) || posted.Length == 0)
         {
             return true;
         }
 
-        if (posted.Length > MaxLength || Opened(posted) is not { } plain)
+        if (posted.Length > _scope.MaxLength || Opened(posted) is not { } plain)
         {
             return false;
         }
@@ -136,13 +154,15 @@ public sealed partial class KeptStates : IDisposable
     }
 
     /// <summary>
-    /// The sealed text of the kept values of <paramref name="models"/> that differ from the loaders', or nothing when none
-    /// does or there is no seal to open it again. A member over <see cref="KeptValues.MaxItems"/> items, or one that would
-    /// take the text past <see cref="MaxLength"/>, is left out with a warning, so the next post never carries a state it refuses.
+    /// The sealed text of the kept values of <paramref name="models"/> that differ from the loaders', and of the culture
+    /// the view models chose when it is not the one the request started in, or nothing when none does or there is no seal
+    /// to open it again. A member over <see cref="KeptValues.MaxItems"/> items, or one that would take the text past
+    /// <see cref="KeptScope.MaxLength"/>, is left out with a warning, so the next post never carries a state it refuses.
+    /// The text is sealed once per answer, however many parts of it write it.
     /// </summary>
     public string? Written(ImmutableArray<object?> models)
     {
-        if (models.IsDefault || _seal is not { } seal)
+        if (models.IsDefault || _seal is null)
         {
             return null;
         }
@@ -165,12 +185,18 @@ public sealed partial class KeptStates : IDisposable
             changed.Add((index, value));
         }
 
-        while (changed.Count > 0)
+        var culture = Culture();
+        while (changed.Count > 0 || culture is not null)
         {
-            var written = seal.Seal(_purpose + Json(changed));
-            if (written.Length <= MaxLength)
+            var written = Sealed(_purpose + Json(changed, culture));
+            if (written.Length <= _scope.MaxLength)
             {
                 return written;
+            }
+
+            if (changed.Count == 0)
+            {
+                return null;
             }
 
             var longest = changed.MaxBy(static kept => kept.Value?.Length ?? 0);
@@ -183,7 +209,25 @@ public sealed partial class KeptStates : IDisposable
 
     public void Dispose() => Ambient.Value = _outer;
 
-    private static string Json(List<(int Index, string? Value)> changed)
+    /// <summary>The plain text sealed, the same text sealed once for every part of one answer that writes it.</summary>
+    private string Sealed(string plain)
+    {
+        if (_written is not { } written || !string.Equals(written.Plain, plain, StringComparison.Ordinal))
+        {
+            written = (plain, _seal!.Seal(plain));
+            _written = written;
+        }
+
+        return written.Sealed;
+    }
+
+    /// <summary>The culture and the UI culture the view models chose, when they are not those the request started in.</summary>
+    private static string? Culture() =>
+        PageCultures.Following is { } followed && (CultureInfo.CurrentCulture.Name != followed.StartedCulture.Name || CultureInfo.CurrentUICulture.Name != followed.Started.Name)
+            ? CultureInfo.CurrentCulture.Name + "|" + CultureInfo.CurrentUICulture.Name
+            : null;
+
+    private static string Json(List<(int Index, string? Value)> changed, string? culture)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -194,6 +238,11 @@ public sealed partial class KeptStates : IDisposable
                 writer.WriteString(index.ToString(CultureInfo.InvariantCulture), value);
             }
 
+            if (culture is not null)
+            {
+                writer.WriteString(CultureEntry, culture);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -202,6 +251,11 @@ public sealed partial class KeptStates : IDisposable
 
     private bool Restored(JsonProperty kept, ImmutableArray<object?> models)
     {
+        if (kept.Name == CultureEntry)
+        {
+            return kept.Value.ValueKind == JsonValueKind.String && Chose(kept.Value.GetString()!);
+        }
+
         if (!int.TryParse(kept.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= _members.Length
             || kept.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
         {
@@ -223,13 +277,34 @@ public sealed partial class KeptStates : IDisposable
         }
     }
 
+    /// <summary>Puts the post in the culture and the UI culture its view models chose before, as the desktop's thread kept them.</summary>
+    private static bool Chose(string names)
+    {
+        var parts = names.Split('|');
+        if (parts.Length != 2)
+        {
+            return false;
+        }
+
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(parts[0], predefinedOnly: true);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(parts[1], predefinedOnly: true);
+            return true;
+        }
+        catch (CultureNotFoundException)
+        {
+            return false;
+        }
+    }
+
     private static bool Over(KeptMember member, string? value) => member.Collection && value is not null && !KeptValues.TrySplit(value, out _);
 
     private void LeftOut(int index)
     {
         if (_scope.Log is { } log)
         {
-            TooLarge(log, _members[index].Path, _scope.Path, KeptValues.MaxItems, MaxLength);
+            TooLarge(log, _members[index].Path, _scope.Path, KeptValues.MaxItems, _scope.MaxLength);
         }
     }
 
@@ -246,7 +321,7 @@ public sealed partial class KeptStates : IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The kept member {Member} of {Path} threw when its kept value was restored; the post is answered as stale and the page loads anew")]
     private static partial void NotRestored(ILogger logger, Exception error, string member, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The kept member {Member} of {Path} is left out of the page's kept state: it holds more than {Items} items or takes the state past {Length} characters")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The kept member {Member} of {Path} is left out of the page's kept state: it holds more than {Items} items or takes the state past {Length} characters (SsrOptions.KeptStateMaxLength); name it in the page's a:Web.Forget if each post may build it again")]
     private static partial void TooLarge(ILogger logger, string member, string path, int items, int length);
 }
 
@@ -255,25 +330,42 @@ public sealed partial class KeptStates : IDisposable
 /// <param name="Visitor">The signed-in user, or the anonymous visitor's id.</param>
 /// <param name="Lifetime">How long a written state opens.</param>
 /// <param name="Log">Where a kept value that could not be restored or written is reported.</param>
-public sealed record KeptScope(string Path, string Visitor, TimeSpan Lifetime, ILogger? Log = null);
+public sealed record KeptScope(string Path, string Visitor, TimeSpan Lifetime, ILogger? Log = null)
+{
+    /// <summary>The longest sealed state written and accepted, <see cref="KeptStates.MaxLength"/> unless the app sets another.</summary>
+    public int MaxLength { get; init; } = KeptStates.MaxLength;
+}
 
 /// <summary>
-/// Writes the hidden <c>_k</c> field of the post being answered (<see cref="KeptStates"/>), with the sealed values of its
-/// kept members that differ from the loaders'; nothing outside a post, for a page that keeps none, or when none differs.
+/// Writes the hidden <c>_k</c> field of every answer the request's seal can seal for (<see cref="StateSeals"/>), as Web
+/// Forms wrote its view state on every page: in a post's answer, the sealed values of its kept members that differ from
+/// the loaders' (<see cref="KeptStates"/>), empty when none differs, outside a post or for a page that carries none;
+/// nothing without a seal. Its value is left out of what a slot region's hashes cover, and a region answer carries it in
+/// <see cref="Header"/>, so a state that changed does not make every answer the whole page.
 /// </summary>
 public sealed record KeepNode : IPlanNode
 {
+    /// <summary>The header a region answer carries the post's <see cref="KeptStates.Field"/> in, empty when it is.</summary>
+    public const string Header = "X-Aioros-Keep";
+
     public static KeepNode Instance { get; } = new();
 
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        if (KeptStates.Current?.Written(scope.Models) is not { } written)
+        if (StateSeals.Current is null)
         {
             return;
         }
 
+        var written = KeptStates.Current?.Written(scope.Models) ?? string.Empty;
         output.WriteRaw("<input type=\"hidden\" name=\"" + KeptStates.Field + "\" value=\"");
+        var start = output.Regions?.At;
         output.WriteText(written);
+        if (start is { } at)
+        {
+            output.Regions!.LeaveOut(at);
+        }
+
         output.WriteRaw("\">");
     }
 }

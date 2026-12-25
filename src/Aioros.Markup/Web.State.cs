@@ -13,31 +13,41 @@ public sealed partial class Web
     /// control's selected index travels (decided with the user on 2026-10-19); an <c>int</c>, a <c>double</c>, a
     /// <c>bool</c> (or <c>bool?</c>), an enum or a <c>string</c>, in its invariant text. The native targets keep the
     /// control itself, so they ignore it. A page's own state, held by its view model, is kept with
-    /// <see cref="KeepProperty"/>: naming in an app's XAML an attached property of the app, or a property the element or
+    /// the framework itself (<see cref="KeepProperty"/>): naming in an app's XAML an attached property of the app, or a property the element or
     /// its style binds to the view model, is the build error <c>AIOROS040</c>.
     /// </summary>
     public static readonly AttachedProperty<string?> StateProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, string?>("State");
 
     /// <summary>
-    /// Set on a page's or a layout's element: the members of its data context, comma separated and dotted for a member of
-    /// a member (<c>IsSheetOpen, Filter, Paging.Page</c>), whose values the web keeps across posts. The build resolves each
-    /// against the element's <c>x:DataType</c> and fails on a member that does not exist, cannot be set or has a type the
-    /// web cannot keep. Each post writes the members whose values differ from those its loaders give a model created anew,
-    /// sealed with the app's Data Protection, and the next post restores them into the model before its fields are bound
-    /// and its command runs, as Livewire keeps a component's properties and Blazor its <c>[PersistentState]</c>. The view
-    /// model stays plain C#. The native targets keep the model in memory, so they ignore it.
+    /// Set on a page's or a layout's element: members of its data context, comma separated and dotted for a member of a
+    /// member (<c>Filter, Paging.Page</c>), that the web carries across posts besides the state the build finds on its
+    /// own. The web carries a page's view-model state without it (decision "The framework carries a page's view-model
+    /// state"): every state member of the page's and its layouts' view models. List here what the build cannot tell is the
+    /// model's own, such as a member of an object the model was given rather than created. The build resolves each against
+    /// the element's <c>x:DataType</c> and fails on a member that does not exist, cannot be set or has a type the web cannot
+    /// carry. The native targets keep the model in memory, so they ignore it.
     /// </summary>
     /// <remarks>
-    /// List UI state only: what is open, selected or checked, the page of a list. A kept value comes back from the
-    /// visitor's browser: sealed, so it is a value this server wrote, for this path and this visitor, within
-    /// <c>SsrOptions.KeptStateLifetime</c>, but possibly an old one, restored over what the loaders just produced.
-    /// Restoring it runs the member's setter and its <c>On…Changed</c> hooks before any command, on every post. Check a
-    /// kept id against the current user and data in the command, and in any setter or hook that loads by it, as you
-    /// check a posted field; never keep a flag or a value that grants anything.
+    /// A carried value comes back from the visitor's browser: sealed, so it is a value this server wrote, for this path and
+    /// this visitor, within <c>SsrOptions.KeptStateLifetime</c>, but possibly an old one, restored over what the loaders just
+    /// produced. It is restored into the member's storage, as the desktop's model simply still holds it: no setter and no
+    /// <c>On…Changed</c> hook runs for it. Check a carried id against the current user and data in the command, as you
+    /// check a posted field; name a member that grants anything in <see cref="ForgetProperty"/>.
     /// </remarks>
     public static readonly AttachedProperty<string?> KeepProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, string?>("Keep");
+
+    /// <summary>
+    /// Set on a page's or a layout's element: members of its data context, comma separated and dotted for a member of a
+    /// member (<c>Token, Board.Cache</c>), that the web does not carry across posts: each post builds them again, as a view
+    /// model created anew has them (Livewire's <c>#[Locked]</c> and Blazor's opt-in persistence keep such members out the
+    /// other way round). Name what the web need not or must not carry: a cache, a value each post recomputes, a large
+    /// list the loaders give again, or a flag that grants anything. A member that does not exist is the build error
+    /// <c>AIOROS041</c>. The native targets keep the model in memory, so they ignore it.
+    /// </summary>
+    public static readonly AttachedProperty<string?> ForgetProperty =
+        AvaloniaProperty.RegisterAttached<Web, Control, string?>("Forget");
 
     /// <summary>Gets <see cref="StateProperty"/>.</summary>
     /// <param name="control">The library's control.</param>
@@ -58,4 +68,14 @@ public sealed partial class Web
     /// <param name="control">The page's or layout's element.</param>
     /// <param name="value">The members of its data context the web keeps across posts, comma separated.</param>
     public static void SetKeep(Control control, string? value) => control.SetValue(KeepProperty, value);
+
+    /// <summary>Gets <see cref="ForgetProperty"/>.</summary>
+    /// <param name="control">The page's or layout's element.</param>
+    /// <returns>The members of its data context the web does not carry across posts.</returns>
+    public static string? GetForget(Control control) => control.GetValue(ForgetProperty);
+
+    /// <summary>Sets <see cref="ForgetProperty"/>.</summary>
+    /// <param name="control">The page's or layout's element.</param>
+    /// <param name="value">The members of its data context the web does not carry across posts, comma separated.</param>
+    public static void SetForget(Control control, string? value) => control.SetValue(ForgetProperty, value);
 }

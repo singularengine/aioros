@@ -1,0 +1,129 @@
+using Microsoft.CodeAnalysis;
+
+namespace Aioros.Generators.Pages;
+
+/// <summary>
+/// The code that reads one state member of an owner as text and writes its text back: through the field it is stored in
+/// (an <c>[UnsafeAccessor]</c>), so no setter and no change hook runs, or through its public accessors when the build
+/// cannot name the field. A view model it holds is filled in place, a list of view models restored into the instances
+/// it holds, and a reference to one of a list's items read back into that item.
+/// </summary>
+internal static class CarriedLeaf
+{
+    private const string Items = "global::Aioros.Pages.KeptItems";
+
+    /// <summary>The expression of the member's value on <paramref name="owner"/>, or nothing when the generated code cannot read it.</summary>
+    public static string? Read(CarriedCode code, CarriedEntry entry, string owner)
+    {
+        if (entry.Static is { } shared)
+        {
+            return shared;
+        }
+
+        if (Accessor(code, entry) is { } accessor)
+        {
+            return accessor + "(" + owner + ")";
+        }
+
+        return entry.Storage.Property is { } property ? owner + "." + property : null;
+    }
+
+    /// <summary>The statement that sets the member to <paramref name="value"/>, or nothing when it cannot be set.</summary>
+    public static string? Assign(CarriedCode code, CarriedEntry entry, string owner, string value)
+    {
+        if (Accessor(code, entry) is { } accessor)
+        {
+            return accessor + "(" + owner + ") = " + value + ";";
+        }
+
+        return entry.Storage.Settable && entry.Storage.Property is { } property ? owner + "." + property + " = " + value + ";" : null;
+    }
+
+    /// <summary>The codec of the member's value, its items' key named for a list of view models.</summary>
+    public static CarriedCodec? Codec(CarriedCode code, CarriedEntry entry, out string why) =>
+        code.Of(entry.Kind == CarriedKind.Reference ? entry.List!.Type : entry.Type, code.KeyOf?.Invoke(entry), out why);
+
+    /// <summary>The expression of the member's text on <paramref name="owner"/>, or nothing when it cannot be carried.</summary>
+    public static string? Text(CarriedCode code, CarriedEntry entry, string owner)
+    {
+        if (Read(code, entry, owner) is not { } read)
+        {
+            return null;
+        }
+
+        if (entry.Kind == CarriedKind.Reference)
+        {
+            return Read(code, entry.List!, owner) is { } list && code.KeyOf?.Invoke(entry.List!) is var key
+                ? Items + ".Refer<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry.List!, list) + ", " + read + ", " + Key(key) + ")"
+                : null;
+        }
+
+        return Codec(code, entry, out _) is { } codec ? "C" + codec.Id + "(" + read + ")" : null;
+    }
+
+    /// <summary>
+    /// The statements that write the text <paramref name="text"/> into the member of <paramref name="owner"/>, which
+    /// <c>return false</c> when it is not one of the member's values and otherwise go on; nothing when it cannot be written.
+    /// </summary>
+    public static string? Write(CarriedCode code, CarriedEntry entry, string owner, string text)
+    {
+        if (Read(code, entry, owner) is not { } read)
+        {
+            return null;
+        }
+
+        if (entry.Kind == CarriedKind.Reference)
+        {
+            return Read(code, entry.List!, owner) is { } list && Assign(code, entry, owner, "v") is { } set
+                ? "if (!" + Items + ".TryFind<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry.List!, list) + ", " + text + ", " + Key(code.KeyOf?.Invoke(entry.List!)) + ", out var v)) return false; " + set
+                : null;
+        }
+
+        if (Codec(code, entry, out _) is not { } codec)
+        {
+            return null;
+        }
+
+        if (entry.Kind is CarriedKind.Items)
+        {
+            var items = codec.Objects ? "R" + codec.Id + "(c, " + text + ", out var items)" : "R" + codec.Id + "(" + text + ", out var items)";
+            return "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + items + ") return false; " + Items + ".Refill(c, items); }";
+        }
+
+        return Value(code, entry, owner, text, read, codec);
+    }
+
+    private static string? Value(CarriedCode code, CarriedEntry entry, string owner, string text, string read, CarriedCodec codec)
+    {
+        var assign = Assign(code, entry, owner, "v");
+        if (codec.Fill)
+        {
+            return "var c = " + read + "; if (c != null && " + text + " != null) { if (!F" + codec.Id + "(c, " + text + ")) return false; }"
+                + (assign is null ? string.Empty : " else { if (!P" + codec.Id + "(" + text + ", out var v)) return false; " + assign + " }");
+        }
+
+        if (assign is null)
+        {
+            return null;
+        }
+
+        if (codec.Objects)
+        {
+            var current = codec.Shape == CarriedShape.ImmutableArray ? "(" + read + ".IsDefault ? null : (global::System.Collections.Generic.IEnumerable<" + codec.ItemType + ">)" + read + ")" : read;
+            return "if (" + text + " == null) { " + Assign(code, entry, owner, "default") + " } else { if (!R" + codec.Id + "(" + current + ", " + text + ", out var items)) return false; var v = "
+                + CarriedTypes.Build(codec.Shape, codec.Type, codec.ItemType!, "items") + "; " + assign + " }";
+        }
+
+        return "if (!P" + codec.Id + "(" + text + ", out var v)) return false; " + assign;
+    }
+
+    private static string Key(string? key) => key is null ? "null" : "static i => " + key;
+
+    private static string Sequence(CarriedEntry list, string read) =>
+        CarriedTypes.Shape(list.Type) == CarriedShape.ImmutableArray ? "(" + read + ".IsDefault ? null : (global::System.Collections.Generic.IEnumerable<" + CarriedCode.Name(CarriedTypes.Item(list.Type)!) + ">)" + read + ")" : read;
+
+    private static string? Accessor(CarriedCode code, CarriedEntry entry) =>
+        entry.Storage.Field is { } field ? code.Accessor(field.ContainingType, field.Name, field.Type)
+        : entry.Storage.Backing is { } backing ? code.Accessor(entry.Symbol.ContainingType, backing, entry.Type)
+        : null;
+}

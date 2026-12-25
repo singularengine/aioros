@@ -52,7 +52,7 @@ public static class SlotAnswers
     /// the page the script holds (the posted hashes), preceded by the keyed rule sets the page does not hold in that version
     /// (<see cref="KeyedStyles.Header"/>); <see langword="false"/> when it is not, so the whole page is answered.
     /// </summary>
-    internal static async ValueTask<bool> WriteAsync(HttpContext http, RenderedBody rendered, ImmutableDictionary<string, string> form, string known)
+    internal static async ValueTask<bool> WriteAsync(HttpContext http, RenderedBody rendered, ImmutableDictionary<string, string> form, string known, ImmutableArray<object?> models)
     {
         var body = rendered.Body.WrittenMemory;
         var regions = rendered.Regions?.Regions ?? [];
@@ -71,10 +71,20 @@ public static class SlotAnswers
         http.Response.ContentType = "text/html; charset=utf-8";
         http.Response.Headers[Header] = region.ToString(CultureInfo.InvariantCulture);
         http.Response.Headers[HashesHeader] = hashes;
+        Keep(http, models);
         var held = KeyedStyles.Held(http);
         KeyedStyles.Write(http.Response.BodyWriter, rendered.Styles, held.Contains);
         await http.Response.BodyWriter.WriteAsync(body[regions[region]], CancellationToken.None);
         return true;
+    }
+
+    /// <summary>Carries the post's sealed state (<see cref="KeepNode"/>) on a region answer, which leaves the page's <c>_k</c> field out.</summary>
+    internal static void Keep(HttpContext http, ImmutableArray<object?> models)
+    {
+        if (StateSeals.Current is not null)
+        {
+            http.Response.Headers[KeepNode.Header] = KeptStates.Current?.Written(models) ?? string.Empty;
+        }
     }
 
     /// <summary>The region holding the field the post changed (<c>_chg</c>) or the button it pressed, as the body writes its name.</summary>

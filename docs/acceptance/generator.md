@@ -832,6 +832,66 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Avalonia's `Application.RequestedThemeVariant`, the app-wide default theme the desktop applies; read from the XAML at build time, as the registry already finds the application type, since the engine's `Application` starts after the first request's theme is decided (issue #122).*
 
+## Carried page state
+
+*Precedent: Laravel Livewire dehydrates a component's public properties into a snapshot on every request, checksums it, and hydrates them into a new instance on the next one without running its `updated` hooks, still treating the snapshot as untrusted input; ASP.NET Web Forms' view state carried every control's state in a hidden field signed with a mandatory MAC ("Farewell, EnableViewStateMac"); Phoenix LiveView keeps a socket's assigns on the server instead, which Aioros measured and set aside (per-visitor sessions). Compiled bindings resolve `x:DataType` paths at build time; CommunityToolkit.Mvvm's partial properties store their value in `field` (`<Name>k__BackingField`) and its field form in the field itself, which `[UnsafeAccessor]` reads and writes without reflection.*
+
+### GENERATOR-460: A page's view model's state is carried without a:Web.Keep
+
+*Found in the lab's Relay, Tally, Kinship, Docket, Wavelength, Lexicon and Hearth, which lost on the web an `int`, a `string`, a list and state set in a helper or read only through computed properties, with no `a:Web.Keep` and no warning.*
+
+- **Given** a page whose XAML has no `a:Web.Keep` and whose model, in the app's sources, has a public settable `int`, a `string` set by a helper method its command calls, a CommunityToolkit `[ObservableProperty]` partial property of a `List<int>`, an `[ObservableProperty]` field, an auto-property with a private setter a command steps, a private field a handler created in its constructor assigns, a get-only list a command adds to, and, not state, a computed property, a get-only value the constructor sets, an `init` property, a read-only service field, a command and a private field only the constructor assigns; and the same page under a layout whose model has a public settable `bool`
+- **When** the page registry is generated
+- **Then** the page's definition lists, with the layout's slot first, the layout's `bool` and each of the model's state members by its name (the property's, the generated property's, the field's own for a plain field), and none of the others; each member's reader and writer round-trip its value through invariant text on models created anew.
+
+### GENERATOR-461: Carried state is written through its storage, without its setter or change hooks
+
+*Precedent: Livewire's hydration sets properties without calling `updated` hooks; Avalonia's and the desktop's view model is never set again between clicks; found in the lab's Lexicon, whose `OnDeckIndexChanged` resets the card index and the grades.*
+
+- **Given** a model with an `[ObservableProperty]` partial property whose generated setter (written as CommunityToolkit.Mvvm 8.4 writes it, storing in `field`) calls an `On…Changed` hook that resets another member and counts its calls, an `[ObservableProperty]` field with the same hook, a property whose hand-written setter stores in a field and counts its calls, and a property with a setter whose storage the build cannot name
+- **When** each member's writer restores a value read from another instance
+- **Then** the first three take their values with no hook or setter call counted and the member the hook resets keeps its restored value; the last is written through its setter.
+
+### GENERATOR-462: Records, classes, collections and dictionaries of carried values are carried
+
+*Precedent: Blazor's `[PersistentState]` serializes a component's records and lists of them; Livewire carries arrays and wireable objects; found in the lab's Catalog, whose basket `ImmutableList<CartLine>` could not be kept.*
+
+- **Given** a model with members of every supported type: `string`, the integer and floating-point types, `char`, `decimal`, `bool`, an enum and a `[Flags]` enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, a positional record holding a nested record and a list, a record struct, a class with a public parameterless constructor and settable members, a mutable struct, and arrays, `List<T>`, `HashSet<T>`, `ObservableCollection<T>`, `ImmutableArray<T>`, `ImmutableList<T>`, `IReadOnlyList<T>`, `Dictionary<TKey, TValue>` and `ImmutableDictionary<TKey, TValue>` of those
+- **When** the page registry is generated and each member's text is written and read back into a model created anew
+- **Then** nothing is reported and every value round-trips, a null and an empty collection included, and the writer refuses a text that does not parse, a record of the wrong length, an enum value that is not defined or written as a number, a dictionary with a key twice and a collection longer than 1,024 items.
+
+### GENERATOR-463: The view models a page's model creates for itself are carried by path
+
+- **Given** a model with a get-only `Board { get; } = new()` whose own state is a settable `int` and a `string` its command sets, a nested `Board.Clock` it creates in its constructor, and a get-only `Shared` assigned from a constructor parameter whose type has state
+- **When** the page registry is generated
+- **Then** the definition lists `Board.Score`, `Board.Note` and `Board.Clock.Ticks`, whose writers restore into the instances the model created, and nothing under `Shared`, which the build cannot tell the model owns; listing `Shared.Count` in `a:Web.Keep` carries it.
+
+### GENERATOR-464: A list of view models keeps its instances, and a selection refers to its item
+
+*Precedent: Livewire and Blazor key a list's items (`wire:key`, `@key`) so a rerender keeps each item's state; `a:Web.ItemKey` already identifies a list's items for posts; Avalonia's `SelectedItem` is one of the list's instances.*
+
+- **Given** a model with a get-only `ObservableCollection<Tab>` of view models with state shown by a list with `a:Web.ItemKey="Path"`, a get-only list of view models with no key, a settable `Tab? Current` bound to the first list's `SelectedItem`, and a settable `Sort Order` bound to the `SelectedItem` of a combo box whose items are a static list (`ItemsSource="{x:Static vm:Sort.All}"`)
+- **When** a model's text is written after a command reorders the tabs, closes one, opens a new one and selects it, and is read back into a model created anew whose constructor opened the first tabs
+- **Then** each keyed tab is restored into the instance with its key, in the written order, the closed one is gone and the new one is created; the unkeyed list is restored by place; `Current` refers to the restored instance of the selected tab, not a copy, and `Order` to the same instance of the static list.
+
+### GENERATOR-465: State the web cannot carry is AIOROS044 at its declaration
+
+- **Given** a model whose command sets a settable property of a class with no parameterless constructor and no state, a list of records holding a delegate, an interface-typed member that is no list's item, a tuple, and a private field of an app type; machinery it also holds after construction (a `CancellationTokenSource` a command replaces, an `Action` it sets, a command); a list of those records only its loader's `Receive(data)` assigns; the same model shown by a page that names one of them in `a:Web.Forget`; and a model compiled in another assembly with a settable tuple a list's `SelectedItem` binds
+- **When** the page registry is generated
+- **Then** each data member the command writes is `warning AIOROS044` once, at its declaration's line in the model's file, naming the member, its type and why, and the `a:Web.Forget` to add; the forgotten member, the machinery and the loader's data are not reported, and the member of the compiled model is reported at the page's `x:DataType`.
+
+### GENERATOR-466: a:Web.Forget leaves a member out
+
+- **Given** a page whose model carries `Token`, `Board.Note` and `Board.Score`, with `a:Web.Forget="Token, Board.Note"` on its root, and `a:Web.Forget="Score"` on an element whose data context is `Board`
+- **When** the page registry is generated
+- **Then** none of the three is listed, the other members are, and nothing is reported.
+
+### GENERATOR-467: A view model in a referenced project is carried from its sources
+
+- **Given** a page whose model is compiled in a referenced project whose sources the build reads, with an `[ObservableProperty]` field, a private field a command assigns and a property whose setter counts its calls
+- **When** the page registry is generated
+- **Then** the three are listed and their writers restore their values through their fields, counting no setter call.
+
 ## Kept page state
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*
@@ -840,13 +900,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 - **Given** a layout and a page whose XAML set `a:Web.Keep` on their roots and on an inner element whose data context is a member of the model (`DataContext="{Binding Filters}" x:DataType="vm:Filters"`), naming members of every supported type: `string`, the integer and floating-point types, `decimal`, `bool`, an enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and get-only `HashSet<T>` of them
 - **When** the page registry is generated
-- **Then** the page's definition lists each member with the slot of the model it belongs to (the layout's, the page's) and its path from it (`Filters.Status`), and each member's generated writer and reader round-trip its value through invariant text, a null and an empty collection included, and refuse a text that does not parse, an enum value that is not defined or written as a number, and a collection longer than 1,024 items; a page whose own XAML has no `a:Web.Keep` lists its layouts' members only.
+- **Then** the page's definition lists each member with the slot of the model it belongs to (the layout's, the page's) and its path from it, after the members the model carries on its own, and once: a listed member the model carries already, or one inside a class it carries whole (`Filters.Status` in `Filters`), is not listed again; each member's generated writer and reader round-trip its value through invariant text, a null and an empty collection included, and refuse a text that does not parse, an enum value that is not defined or written as a number, and a collection longer than 1,024 items; a page whose own XAML has no `a:Web.Keep` lists its layouts' members and its own model's.
 
 ### GENERATOR-413: An unknown kept member is a build error
 
 - **Given** `a:Web.Keep` naming a member the data type does not have, a path through a member that does not exist, and an element whose data type is not known (in a template, or under a data context that is not a member path)
 - **When** the page registry is generated
-- **Then** each is `error AIOROS041` at the attribute's line and column, naming the member and the data type.
+- **Then** each is `error AIOROS041` at the attribute's line and column, naming the member and the data type; a member of `a:Web.Forget` that is neither a property nor a field of the data type is the same error, naming `a:Web.Forget`.
 
 ### GENERATOR-414: A read-only kept member is a build error
 
@@ -856,9 +916,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-415: A kept member of an unsupported type is a build error
 
-- **Given** `a:Web.Keep` naming a property of a record type with a member that cannot be kept (a dictionary), a list of such records, a property of a class that is not a record, and a dictionary
+- **Given** `a:Web.Keep` naming a property of a record type with a member that cannot be carried (a delegate), a list of such records, a property of a class with no public parameterless constructor and no state, and a delegate
 - **When** the page registry is generated
-- **Then** each is `error AIOROS043` at the attribute's line and column, naming its type and the supported types.
+- **Then** each is `error AIOROS043` at the attribute's line, naming its type, why (the record's field that cannot be carried, the missing constructor, a delegate), and the supported types.
 
 ### GENERATOR-451: A kept member may be a record of kept values, or a collection of records
 
@@ -874,33 +934,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** each but the last is `error AIOROS040` at the `a:Web.State` attribute's (or setter's) line and column, whose message names `a:Web.Keep`, gives an example and says to delete the hand-written state property, the attached property and their round-trip tests; the last reports nothing.
 
-### GENERATOR-417: A command's state the page does not keep is reported
-
-- **Given** a page whose model's source is in the app, with commands its buttons bind that step an `int` the page shows, set a `bool` the page shows and keeps, clear a string bound to a text box, set a `bool` the page does not show and set a string message the page shows; and the same page with its model compiled in another assembly
-- **When** the page registry is generated
-- **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.
-
-### GENERATOR-452: A command that changes a collection its page shows and does not keep is reported
-
-*Precedent: GENERATOR-417 for a command's value; found in the lab's StudioShell, whose closable tabs (`Tabs.Add(file)` in `OpenAsync`) were lost on every second post, the build silent.*
-
-- **Given** a page whose model's commands add to an `ObservableCollection<Row>` the page shows (`Tabs.Add(…)` in an `OpenAsync` command), remove from it (`Tabs.Remove(…)`), add to a `List<int>` the page keeps, and add to a list the page does not show; and the same page set `a:Web.Live="True"`
-- **When** the page registry is generated
-- **Then** the first two are each `warning AIOROS070` at the call, naming the command, the collection and the call (`Tabs.Add`) and saying to keep what it holds with `a:Web.Keep` or make the page live; the kept and the unshown lists report nothing, and the live page reports nothing.
-
 ### GENERATOR-440: A kept member may be the property of an observable field
 
 *Precedent: CommunityToolkit.Mvvm names the property of an `[ObservableProperty]` field by stripping a leading `_` or `m_` and upper-casing the first letter (`_selectedName` gives `SelectedName`), and ReactiveUI.SourceGenerators names a `[Reactive]` field's the same way; one source generator cannot see another's output, so the name is derived as the plan's accessors already derive it.*
 
-- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type with a member the web cannot keep (a dictionary)
+- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type with a member the web cannot carry (a delegate)
 - **When** the page registry is generated, with the toolkit's generated properties compiled into the app
-- **Then** the first three report nothing and are listed as kept members whose generated reader and writer round-trip each value through the generated property; the reactive one is `error AIOROS042`, the field's own name `error AIOROS041` and the record `error AIOROS043`, each at the attribute.
-
-### GENERATOR-441: A command's unkept state on an observable field's property is reported
-
-- **Given** a page whose model's source is in the app, with commands its buttons bind that step an `[ObservableProperty]` field's `int` the page shows and set its `bool` the page shows and keeps
-- **When** the page registry is generated
-- **Then** only the first is `warning AIOROS044`, at the assignment, naming the command, the generated property (`Page`) and the `a:Web.Keep` to add.
+- **Then** the first three report nothing and are listed, with the reactive one the model carries on its own, by the generated property's name, and their generated readers and writers round-trip each value through the field; listing the reactive one, which the model carries already, adds nothing and reports nothing; the field's own name is `error AIOROS041` and the record `error AIOROS043`, each at the attribute.
 
 ## Key frames
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
@@ -137,6 +138,62 @@ public sealed class SlotScriptTests
         Assert.Equal(("42", "Fake", 1), (await page.GetAttributeAsync("#chart", "data-from"), await page.TextContentAsync("#fake"), await page.EvaluateAsync<int?>("() => window.marker")));
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-682")]
+    public async Task ARegionAnswerCarriesThePagesNewStateAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var restored = new List<int>();
+        site.Engine.Plan = new RenderPlan([], [.. Plan.Body, KeepNode.Instance], []);
+        site.Engine.Fields = true;
+        site.Engine.Command = models =>
+        {
+            var dial = (Dial)models[0]!;
+            var form = site.Engine.Posted!;
+            restored.Add(dial.From);
+            dial.From = form.GetValueOrDefault("_chg") == "0" ? int.Parse(form["f0"], CultureInfo.InvariantCulture) : dial.From;
+            return ValueTask.CompletedTask;
+        };
+        KeptMember from = new(0, "From", static model => KeptValues.Format(((Dial)model).From), static (model, text) => KeptValues.TryValue<int>(text, out var value) && Set((Dial)model, value));
+        await using var app = await StartAsync(site, null, cancellationToken, kept: [from]);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        var answers = new List<(string? Slot, string? Keep)>();
+
+        await page.GotoAsync(Address(app) + "/inbox");
+        var empty = await page.EvaluateAsync<string>("() => document.querySelector('form').elements._k.value");
+        foreach (var value in (string[])["5", "6"])
+        {
+            var answered = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+            await page.EvalOnSelectorAsync("#from", "(input, value) => { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); }", value);
+            var response = await answered.WaitAsync(cancellationToken);
+            answers.Add((await response.HeaderValueAsync("x-aioros-slot"), await response.HeaderValueAsync("x-aioros-keep")));
+            await page.WaitForFunctionAsync($"() => document.querySelector('#chart').dataset.from === '{value}' && !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
+        }
+
+        var held = await page.EvaluateAsync<string>("() => document.querySelector('form').elements._k.value");
+        var chosen = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.ClickAsync("#area");
+        await chosen.WaitAsync(cancellationToken);
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
+
+        Assert.Equal(string.Empty, empty);
+        Assert.Equal(["0", "0"], answers.Select(static answer => answer.Slot));
+        Assert.All(answers, static answer => Assert.False(string.IsNullOrEmpty(answer.Keep)));
+        Assert.NotEqual(answers[0].Keep, answers[1].Keep);
+        Assert.Equal(answers[1].Keep, held);
+        Assert.Equal([10, 5, 6], restored);
+        Assert.Equal("6", await page.GetAttributeAsync("#chart", "data-from"));
+    }
+
+    private static bool Set(Dial dial, int value)
+    {
+        dial.From = value;
+        return true;
+    }
+
     /// <summary>Notes the hashes a post carries; the first one is answered with a view's region when asked, as a view's command would be.</summary>
     private static Task PostAsync(IRoute route, List<string?> posts, bool answersView)
     {
@@ -161,13 +218,18 @@ public sealed class SlotScriptTests
 
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-    private static async Task<WebApplication> StartAsync(Site site, Dial dial, CancellationToken cancellationToken, bool live = false)
+    private static async Task<WebApplication> StartAsync(Site site, Dial? dial, CancellationToken cancellationToken, bool live = false, ImmutableArray<KeptMember> kept = default)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
+        if (!kept.IsDefault)
+        {
+            DataProtectionStateSeal.AddStateSeal(builder.Services);
+        }
+
         var app = builder.Build();
-        app.MapAiorosPages([new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => dial, [], Live: live)]);
+        app.MapAiorosPages([new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => dial ?? new Dial(), [], Live: live) { Kept = kept.IsDefault ? [] : kept }]);
         await app.StartAsync(cancellationToken);
         return app;
     }

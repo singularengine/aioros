@@ -6,5 +6,6 @@
     <Button Content="English" Command="{Binding PickCommand}" CommandParameter="0" />
     <Button Content="Spanish" Command="{Binding PickCommand}" CommandParameter="1" />
     <Button Content="Japanese" Command="{Binding PickCommand}" CommandParameter="2" />
+    <Button Content="Stay" Command="{Binding StayCommand}" />
   </StackPanel>
 </UserControl>

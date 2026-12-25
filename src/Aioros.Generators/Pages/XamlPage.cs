@@ -447,7 +447,7 @@ internal sealed class XamlPage
     }
 
     /// <summary>The member access an <c>{x:Static prefix:Type.Member}</c> names, or nothing when it is not one or its prefix maps no CLR namespace.</summary>
-    private static string? StaticMember(XElement root, string text)
+    internal static string? StaticMember(XElement root, string text)
     {
         var inner = text.Trim();
         if (!inner.StartsWith("{x:Static ", StringComparison.Ordinal) || !inner.EndsWith("}", StringComparison.Ordinal))

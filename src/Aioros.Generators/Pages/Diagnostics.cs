@@ -246,8 +246,8 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor UnknownKeptMember = new(
         "AIOROS041",
-        "A kept member does not exist",
-        "'a:Web.Keep' names '{0}', {1}",
+        "A kept or forgotten member does not exist",
+        "'{0}' names '{1}', {2}",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -262,16 +262,16 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor UnsupportedKeptMember = new(
         "AIOROS043",
-        "A kept member's type cannot be kept",
-        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, a positional record of them, or an array, List<T>, HashSet<T>, ImmutableArray<T> or ImmutableList<T> of either",
+        "A kept member's type cannot be carried",
+        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot carry: {2}; keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, a positional record or a class of them, or an array, a list, a set, an observable collection, an immutable collection or a dictionary of those",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    public static readonly DiagnosticDescriptor UnkeptCommandState = new(
+    public static readonly DiagnosticDescriptor UncarriedState = new(
         "AIOROS044",
-        "A command sets state the page does not keep",
-        "'{0}' sets '{1}', which {2} shows, but the web creates its model again for every post, so the change is lost on the next post; add it to the page's 'a:Web.Keep' (a:Web.Keep=\"{1}\")",
+        "A page's view model holds state the web cannot carry",
+        "'{0}' ({1}) is state of a page's view model that the web cannot carry across posts: {2}. The web creates the view model again for every post and restores its state, so this value is lost there while the desktop keeps it. Hold a string, a number, a bool, an enum, a date, a time, a Guid, a positional record or a class of those, or a list, a set or a dictionary of them; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{3}\").",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -320,14 +320,6 @@ internal static class Diagnostics
         "AIOROS069",
         "A call that moves the focus or the scroll in the page's code does not run in the browser",
         "'{0}' does not run in the browser: {1}",
-        "Aioros",
-        DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
-    public static readonly DiagnosticDescriptor UnkeptCollection = new(
-        "AIOROS070",
-        "A command changes a collection the page shows and does not keep",
-        "'{0}' changes '{1}' ({2}), which the page shows, but the web creates its model again for every post, so the change is lost on the next post; keep what it holds with 'a:Web.Keep' (a list or an immutable list of values or of positional records), or make the page live",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

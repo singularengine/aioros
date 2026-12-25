@@ -714,6 +714,7 @@ async function send(form, data) {
       v: x.headers.get("X-Aioros-View"),
       s: x.headers.get("X-Aioros-Slot"),
       k: x.headers.get("X-Aioros-Slots"),
+      kp: x.headers.get("X-Aioros-Keep"),
       kept: x.headers.has("X-Aioros-Live-Kept"),
       at: +x.headers.get("X-Aioros-Live-Kept"),
       c,
@@ -760,6 +761,18 @@ async function recoverTyped(to) {
   pendingFields.length || typedFields(currentForm()).forEach(e => pendingFields.includes(e.name) || pendingFields.push(e.name));
 }
 const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
+const keepState = v => {
+  const f = currentForm();
+  if (v === null || !f) return;
+  let e = [...f.elements].find(x => x.name === "_k");
+  if (!e) {
+    e = document.createElement("input");
+    e.type = "hidden";
+    e.name = "_k";
+    f.append(e);
+  }
+  e.value = e.defaultValue = v;
+};
 async function applyAnswer(r) {
   if (r.lang && r.ok) document.documentElement.lang = r.lang;
   if (r.to) {
@@ -783,6 +796,7 @@ async function applyAnswer(r) {
       return;
     }
     morphChildren(x, parseFragment("<!--s-->" + r.text + "<!--/s-->"));
+    keepState(r.kp);
     const k = (r.k || "").split(":")[0];
     xs.forEach(e => e.setAttribute("data-aioros-slot", k));
     setSlotsKey(r.k);
@@ -797,6 +811,7 @@ async function applyAnswer(r) {
     }
     setSlotsKey();
     ns.forEach((n, i) => morph(xs[i], n));
+    keepState(r.kp);
     return;
   }
   const moved = r.redirected && r.url !== location.href;

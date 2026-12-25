@@ -42,10 +42,10 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var first = await visitor.GetAsync("/kept");
         var (status, posted) = await visitor.PostAsync("/kept", PressedForms.Press(first, "Add"));
 
-        Assert.DoesNotContain("name=\"_k\"", first, StringComparison.Ordinal);
+        Assert.Contains("<input type=\"hidden\" name=\"_k\" value=\"\">", first, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("Count 1", posted, StringComparison.Ordinal);
-        Assert.Equal(Purpose("/kept", visitor.Id) + "\n{\"0\":\"1\"}", Open(app, "/kept", visitor.Id, posted));
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\"}", Open(app, "/kept", visitor.Id, posted));
         Assert.False(Seal(app).TryOpen(KeptOf(posted), out _));
     }
 
@@ -66,11 +66,12 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         [
             sealedValue[..^2] + (sealedValue[^2] == 'A' ? "B" : "A") + sealedValue[^1],
             purpose + "\n{\"0\":\"5\"}",
-            Seal(app).For(Purpose("/other", visitor.Id), TimeSpan.FromHours(1)).Seal(Purpose("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
-            seal.Seal(Purpose("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
-            seal.Seal(purpose + "\n{\"0\":\"five\"}"),
-            seal.Seal(purpose + "\n{\"9\":\"1\"}"),
-            seal.Seal(purpose + "\n[\"1\"]"),
+            Seal(app).For(Purpose("/other", visitor.Id), TimeSpan.FromHours(1)).Seal(Digest("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
+            seal.Seal(Digest("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
+            seal.Seal(KeptStates.Digest(purpose) + "\n{\"0\":\"five\"}"),
+            seal.Seal(KeptStates.Digest(purpose) + "\n{\"9\":\"1\"}"),
+            seal.Seal(KeptStates.Digest(purpose) + "\n[\"1\"]"),
+            seal.Seal(KeptStates.Digest(purpose) + "\n{\"c\":\"xx-nowhere|en\"}"),
             new string('A', KeptStates.MaxLength + 1),
         ];
 
@@ -116,7 +117,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var opened = Open(app, "/kept", visitor.Id, added);
         var (status, _) = await visitor.PostAsync("/kept", PressedForms.Press(added, "Check").SetItem(note, "typed"));
 
-        Assert.Equal(Purpose("/kept", visitor.Id) + "\n{\"0\":\"1\",\"2\":\"old\"}", opened);
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\",\"2\":\"old\"}", opened);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("1/typed", Volatile.Read(ref _heard)[^1]);
     }
@@ -216,7 +217,31 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Equal(HttpStatusCode.OK, nextStatus);
     }
 
+    [Fact]
+    [Trait("AC", "SSR-681")]
+    public async Task TheLongestCarriedStateIsTheAppsToSetAsync()
+    {
+        await using var app = await StartAsync(static services => ((SsrOptions)services.Single(static service => service.ServiceType == typeof(SsrOptions)).ImplementationInstance!).KeptStateMaxLength = 4096);
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/kept");
+
+        var (writtenStatus, written) = await visitor.PostAsync("/kept", PressedForms.Press(first, "Write"));
+        var warning = fixture.Logs.Entries.LastOrDefault(static entry => entry.Level == LogLevel.Warning && entry.Message.Contains("Note", StringComparison.Ordinal) && entry.Message.Contains("/kept", StringComparison.Ordinal));
+        var (nextStatus, next) = await visitor.PostAsync("/kept", PressedForms.Press(written, "Add"));
+        var longer = await visitor.SendAsync("/kept", PressedForms.Press(first, "Add").SetItem(KeptStates.Field, new string('A', 4097)));
+
+        Assert.Equal(HttpStatusCode.OK, writtenStatus);
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\"}", Open(app, "/kept", visitor.Id, written));
+        Assert.Contains("SsrOptions.KeptStateMaxLength", warning?.Message, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, nextStatus);
+        Assert.Contains("Count 2", next, StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.SeeOther, "/kept"), (longer.Status, longer.Location));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new SsrOptions().KeptStateMaxLength = 1023);
+    }
+
     private static string Purpose(string path, string visitor) => "Aioros.Keep " + path + " " + visitor + " " + Members;
+
+    private static string Digest(string path, string visitor) => KeptStates.Digest(Purpose(path, visitor));
 
     private static bool Set(Action set)
     {

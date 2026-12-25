@@ -506,9 +506,11 @@ public sealed class TextControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, posted, ("f0", "#0a0B0c"));
         var refused = new Palette();
         await fixture.PostInOrderAsync(Body, refused, ("f0", "blue"));
+        var shown = await fixture.HtmlAsync("""<ColorPicker Color="{Binding Accent, Mode=OneWay}" />""", new Palette());
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches("^<input type=\"color\" name=\"f0\" class=\"[^\"]+\" value=\"#336699\">$", html);
+        Assert.Matches("^<input type=\"color\" name=\"f0\" data-change class=\"[^\"]+\" value=\"#336699\">$", html);
+        Assert.Matches("<input type=\"color\" name=\"f\\d+\" (?!data-change)", shown);
         Assert.Contains("value=\"#ff8800\"", other, StringComparison.Ordinal);
         Assert.True(Regex.IsMatch(page.Css, "\\{[^}]*width:[0-9.]+px;height:[0-9.]+px;"), page.Css);
         Assert.Equal(global::Avalonia.Media.Color.FromArgb(0x80, 0x0a, 0x0b, 0x0c), posted.Accent);

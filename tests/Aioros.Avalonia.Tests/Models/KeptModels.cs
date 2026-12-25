@@ -54,6 +54,13 @@ public sealed partial class KeptTally(int generation, Action<string>? heard = nu
     private void Shelve() => Shelf = 5;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Write()
+    {
+        Count++;
+        Note = new string('n', 5000);
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Fill()
     {
         Count++;

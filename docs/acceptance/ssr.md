@@ -2786,18 +2786,18 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 ## Kept page state
 
-*Precedents: Livewire persists a component's public properties between requests in a snapshot it checksums and still treats as untrusted input; Blazor's `[PersistentState]` persists the members a component names, protected with Data Protection; ASP.NET Web Forms' view state travelled in a hidden field signed with a MAC. `a:Web.Keep` names the members in the XAML instead of on the view model, and leaves out those still at the loaders' values (design audit `docs/audits/2026-12-12-ui-state-across-posts.md`).*
+*Precedents: Livewire persists a component's public properties between requests in a snapshot it checksums and still treats as untrusted input; Blazor's `[PersistentState]` persists the members a component names, protected with Data Protection; ASP.NET Web Forms' view state travelled in a hidden field signed with a MAC, written on every page. The build lists a page's view-model state on its own (GENERATOR-460), `a:Web.Keep` adds members to it, and the members still at the loaders' values are left out (design audit `docs/audits/2026-12-12-ui-state-across-posts.md`, decision "The framework carries a page's view-model state").*
 
 ### SSR-501: Only the kept members a post changed travel
 
-- **Given** a page whose `a:Web.Keep` lists members of its model, served with the host's Data Protection seal
+- **Given** a page whose XAML names no `a:Web.Keep` and whose definition lists members of its model, served with the host's Data Protection seal
 - **When** the page is requested, then a button changing one kept member is pressed
-- **Then** the first answer writes no `_k` input, and the post's answer writes one `_k` input, sealed under a purpose naming the request's path, its visitor and the page's kept members, which only the host's seal for that purpose opens, to that purpose followed by the one changed member: the members still at the values the loaders gave a model created anew are left out.
+- **Then** the first answer writes an empty `_k` input, and the post's answer writes one `_k` input, sealed under a purpose naming the request's path, its visitor and the page's kept members, which only the host's seal for that purpose opens, to `Aioros.Keep` and a digest of that purpose (not the members' names) followed by the one changed member: the members still at the values the loaders gave a model created anew are left out.
 
 ### SSR-502: A kept state the server did not write is refused
 
 - **Given** a page with kept members and a post's sealed `_k` from an earlier answer
-- **When** the post presses a button with its `_k` tampered, as plain text, sealed by the host for another path, sealed under this page's purpose with another path written before its values, sealed for this page with a value that does not parse as its member's type, a member index the page does not have or a JSON array, or longer than 65,536 characters
+- **When** the post presses a button with its `_k` tampered, as plain text, sealed by the host for another path, sealed under this page's purpose with another path written before its values, sealed for this page with a value that does not parse as its member's type, a member index the page does not have, a JSON array or a culture that does not exist, or longer than 65,536 characters
 - **Then** each is answered `303` back to the page, and the command does not run.
 
 ### SSR-503: Kept state reaches a model created again after the command
@@ -2837,6 +2837,40 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page whose kept member's setter throws for a value it was given before (a list that shrank), and a kept set that grew past 1,024 items
 - **When** a post's `_k` restores the value the setter now refuses, and a command fills the set past 1,024 items
 - **Then** the first post is answered `303` back to the page instead of `500`; the second answer writes `_k` without that set, logs a warning naming the member, and the next post from it answers `200`.
+
+## Carried page state
+
+*Precedent: the desktop keeps the view model, and the culture its code set, between clicks; Web Forms carried its view state on every answer, and Turbo Frames and LiveView's per-component diffs answer a part of the page without the rest.*
+
+### SSR-680: The culture a view model chose stays for the posts after it
+
+*Found in the lab's Babel, whose language, restored quietly, would leave the culture its change hook set behind.*
+
+- **Given** the page of SSR-651, its `LanguageIndex` carried into its storage without its setter or change hook, as the build carries it, with a button whose command changes nothing, served once with its command run by the plan and once by the engine
+- **When** a visitor picks Spanish, then presses the button twice, then loads the page anew
+- **Then** both answers to the button are formatted in Spanish (`4,92`, `jueves, 12 de junio de 2025`) and carry `Content-Language: es-ES`, on both paths, and the page loaded anew is in the process's culture.
+
+### SSR-681: The longest carried state is the app's to set
+
+- **Given** a page whose carried note a command fills past 4,096 characters, in a host whose `SsrOptions.KeptStateMaxLength` is 4,096
+- **When** the command runs, and a post carries a `_k` of 4,097 characters
+- **Then** the command's answer writes a `_k` without the note, naming it as left out (`"o"`), and logs a warning naming the member, the page and `SsrOptions.KeptStateMaxLength`, and the next post from it answers `200`; the long `_k` is answered `303` back to the page; and setting the option below 1,024 throws `ArgumentOutOfRangeException`.
+
+### SSR-682: A region answer carries the page's new state
+
+*Precedent: Turbo Streams update several parts of a page in one answer; Web Forms' partial postbacks (`UpdatePanel`) sent the new view state with the panel.*
+
+- **Given** a page in Chromium with a slot region holding a field and a button, whose model, created anew for each post, carries `From` (10 from its loader), under the host's Data Protection seal
+- **When** the field is changed to 5, then, with the hashes and the `_k` of that answer, to 6
+- **Then** the page holds an empty `_k`; both answers are the region alone (`X-Aioros-Slot: 0`), the `_k` value being left out of what the hashes cover, and each carries its own sealed state in `X-Aioros-Keep`; the form's `_k` holds the second one once the answer is applied, and a post from the region's button, which sets nothing, finds 6 restored.
+
+### SSR-683: A member whose hooks build what a post left out is restored through its setter
+
+*Found in the lab's Catalog: its results, too large to carry, came back as the loader's while the query that builds them was restored quietly, so its items' posts no longer matched.*
+
+- **Given** the page of SSR-681, whose carried `Count` names `Note` among the members its hooks build and has a replay writer that records it ran
+- **When** a visitor presses Add, then has the note filled past 4,096 characters, then presses Add again
+- **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, on Avalonia's thread, where the page's models are created (a hook may build an Avalonia object), and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
 
 ## Prefetch
 

@@ -88,7 +88,7 @@ public sealed class DispatchStateTests(EngineFixture fixture)
         using var client = app.GetTestClient();
         var route = new Uri(walk.Route, UriKind.Relative);
         var html = await client.GetStringAsync(route, TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("name=\"_k\"", html, StringComparison.Ordinal);
+        Assert.Contains("<input type=\"hidden\" name=\"_k\" value=\"\">", html, StringComparison.Ordinal);
         foreach (var press in walk.Presses)
         {
             using var content = new FormUrlEncodedContent(PressedForms.Press(html, press));

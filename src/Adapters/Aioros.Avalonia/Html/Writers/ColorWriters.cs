@@ -25,7 +25,7 @@ internal static class ColorWriters
         style.Append("cursor:pointer;");
         context.Plan.Literal("<input type=\"color\" name=\"f");
         context.Field(picker);
-        context.Plan.Literal("\"");
+        context.Plan.Literal(LocalBindings.Of(picker, ColorView.ColorProperty) is { } binding && BindingModes.WritesToSource(binding) ? "\" data-change" : "\"");
         context.Root(picker, null, style);
         context.Plan.Literal(" value=\"");
         context.Plan.Value(picker, ColorView.ColorProperty, ValueFormat.HexColor);

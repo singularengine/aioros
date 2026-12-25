@@ -162,3 +162,54 @@ public sealed partial class LongShelf : CommunityToolkit.Mvvm.ComponentModel.Obs
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Add(ShelfRow row) => Added = "added " + row.Name;
 }
+
+public sealed partial class FilledShelf : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    private int _reads;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial IReadOnlyList<FilledRow> Rows { get; set; } = [];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    public int Reads => Volatile.Read(ref _reads);
+
+    public void Read() => Interlocked.Increment(ref _reads);
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task FillAsync()
+    {
+        await Task.Yield();
+        Volatile.Write(ref _reads, 0);
+        Rows = [.. Enumerable.Range(1, 5000).Select(index => new FilledRow(this, "Row " + index.ToString(System.Globalization.CultureInfo.InvariantCulture)))];
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Empty() => Rows = [];
+}
+
+public sealed class FilledRow(FilledShelf shelf, string name)
+{
+    public string Name
+    {
+        get
+        {
+            shelf.Read();
+            return name;
+        }
+    }
+}
+
+public sealed partial class SeatPick(string code) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public string Code { get; } = code;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
+
+public sealed class SeatMap
+{
+    public IReadOnlyList<SeatPick> Seats { get; } = [new("1A"), new("1B")];
+}

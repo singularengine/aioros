@@ -29,9 +29,11 @@ public static class AgentsFile
     public const string WebPatterns = WebPatternsHeading + """
 
 
-        - State the page's view model holds between posts (an open sheet, a selected row, a page number) is listed in the
-          XAML, on the page's root or the element whose data context holds it: `a:Web.Keep="IsSheetOpen, SelectedSku, Page"`.
-          Never serialize it by hand through `a:Web.State` (error `AIOROS040`).
+        - The web carries the page's view-model state between posts on its own (an open sheet, a selected row, a page
+          number): write the view model as for the desktop. A member the web must not carry, or that each post may build
+          again, is named on the page's root: `a:Web.Forget="Cache, Token"`; state the build reports it cannot carry
+          (warning `AIOROS044`) is held in a type it can, or forgotten. Never serialize state by hand through `a:Web.State`
+          (error `AIOROS040`).
         - A list whose items hold fields or buttons gives them an identity: `a:Web.ItemKey` on the list, or an `Id` on the item.
         - View models stay framework-agnostic: no Aioros attribute and no base class; web behavior is declared in the XAML.
         - State that should be shareable lives in the URL.

@@ -91,6 +91,19 @@ public static class KeptValues
         return text is { Length: > 0 } && !char.IsAsciiDigit(text[0]) && text[0] != '-' && Enum.TryParse(text, false, out value) && Enum.IsDefined(value);
     }
 
+    /// <summary>Reads a flags enum's value by the names of its flags, as <see cref="Format{T}(T)"/> writes them, refusing a number or a name the enum does not define.</summary>
+    /// <typeparam name="T">The enum.</typeparam>
+    /// <param name="text">The text.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>Whether the text names flags the enum defines.</returns>
+    public static bool TryFlags<T>(string? text, out T value)
+        where T : struct, Enum
+    {
+        value = default;
+        return text is { Length: > 0 } && text.Split(',').All(static name => name.Trim() is { Length: > 0 } flag && !char.IsAsciiDigit(flag[0]) && flag[0] != '-')
+            && Enum.TryParse(text, false, out value);
+    }
+
     /// <summary>The text of a collection: a JSON array of its items' texts.</summary>
     /// <param name="items">The items' texts.</param>
     /// <returns>The collection's text.</returns>

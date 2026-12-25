@@ -44,7 +44,7 @@ public static class PageCultures
     /// bound and run, which an awaited method would otherwise undo when it returns, so the render that follows takes it,
     /// as Avalonia's UI thread keeps the culture a view model set for what it draws next.
     /// </summary>
-    public static ChosenCulture Follow() => Followed.Value = new ChosenCulture(CultureInfo.CurrentUICulture);
+    public static ChosenCulture Follow() => Followed.Value = new ChosenCulture(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
 
     /// <summary>The culture and UI culture the current flow is in, before the view models' code runs.</summary>
     public static (CultureInfo Culture, CultureInfo UICulture) Mark() => (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
@@ -74,10 +74,17 @@ public sealed class ChosenCulture
 {
     private (CultureInfo Culture, CultureInfo UICulture)? _noted;
 
-    internal ChosenCulture(CultureInfo started) => Started = started;
+    internal ChosenCulture(CultureInfo culture, CultureInfo started)
+    {
+        StartedCulture = culture;
+        Started = started;
+    }
 
     /// <summary>The UI culture the request started in.</summary>
     public CultureInfo Started { get; }
+
+    /// <summary>The culture, which formats values, the request started in.</summary>
+    public CultureInfo StartedCulture { get; }
 
     /// <summary>The language the current flow answers in when it is another than the request started in, else nothing.</summary>
     public string? Language => CultureInfo.CurrentUICulture.Name is var name && name != Started.Name ? name : null;

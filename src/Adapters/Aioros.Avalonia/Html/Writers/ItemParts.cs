@@ -29,7 +29,7 @@ internal static class ItemParts
         if (items.ItemsPanelRoot is VirtualizingPanel virtualizing and not Panels.WindowedPanel)
         {
             var orientation = virtualizing is VirtualizingStackPanel stack ? stack.Orientation : Orientation.Horizontal;
-            items.ItemsPanel = new Panels.RealizedItems(orientation, virtualizing is VirtualizingStackPanel && items is ListBox && items.ItemCount > ListWindows.First);
+            items.ItemsPanel = new Panels.RealizedItems(orientation, virtualizing is VirtualizingStackPanel && items is ListBox && (items.ItemCount > ListWindows.First || (items.ItemsSource is not null && items is not TableView && !ItemPositions.CountsChildren(items))));
             Dispatcher.UIThread.RunJobs();
             ThemeLooks.ExpandTemplates(items);
         }
@@ -55,8 +55,15 @@ internal static class ItemParts
         new global::Avalonia.AvaloniaProperty[] { SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty }
             .Any(property => (LocalBindings.Of(list, property) ?? (list.TemplatedParent is null ? null : BindingOperations.GetBindingExpressionBase(list, property))) is { } binding && BindingModes.WritesToSource(binding))
             || ChangedFields.Handled(list)
+            || (list is ListBox { SelectionMode: var mode } && mode.HasFlag(SelectionMode.Multiple) && SelectsModels(list))
             ? " data-change"
             : string.Empty;
+
+    /// <summary>Whether a realized item's <c>IsSelected</c> is bound two-way, as a container style binds it to each item's own flag.</summary>
+    private static bool SelectsModels(SelectingItemsControl list) =>
+        list.ContainerFromIndex(0) is ListBoxItem container
+        && BindingOperations.GetBindingExpressionBase(container, ListBoxItem.IsSelectedProperty) is { } binding
+        && BindingModes.WritesToSource(binding);
 
     public static string Input(HtmlContext context, bool multiple)
     {

@@ -87,7 +87,7 @@ Most interfaces are now written by agents, so Aioros treats them as first-class 
 
 The agent can then start the preview, list the routes, look up controls and docs, and scaffold pages. When it pushes a XAML source, the running app shows it at once, from memory. The answer carries any error with its line and column, and a frame of the result, taken in a browser when a Chromium is available, and with `--native` the desktop frame as well. Nothing is written to disk until the agent commits, and it can revert instead. The tools are listed in [docs/acceptance/mcp.md](docs/acceptance/mcp.md).
 
-Run `aioros init-agents` once in the app's folder, and its `AGENTS.md` tells agents how to work through `aioros mcp`, the web patterns to follow from the start, such as listing the page state that survives a post in `a:Web.Keep` instead of serializing it by hand, and where client and server code go.
+Run `aioros init-agents` once in the app's folder, and its `AGENTS.md` tells agents how to work through `aioros mcp`, the web patterns to follow from the start, such as writing the view model as for the desktop, since the page's state survives a post on its own, and naming in `a:Web.Forget` what must not travel, and where client and server code go.
 
 ## How it works
 

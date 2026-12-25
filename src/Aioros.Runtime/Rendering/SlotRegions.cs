@@ -76,7 +76,12 @@ public sealed class SlotRegionLog(PooledBuffer measured, string? nonce = null)
 
     private int Position => Base + measured.WrittenSpan.Length;
 
+    internal int At => Position;
+
     internal void NonceAt(int length) => Nonces.Add((Position - length)..Position);
+
+    /// <summary>Leaves what was written since <paramref name="start"/> out of the hashes, as the nonce is: a value that changes with every answer.</summary>
+    internal void LeaveOut(int start) => Nonces.Add(start..Position);
 
     internal void Opened() => _open = Position;
 

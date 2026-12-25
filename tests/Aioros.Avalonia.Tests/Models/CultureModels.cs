@@ -37,4 +37,9 @@ public sealed partial class Tongue : ObservableObject
 
     [RelayCommand]
     private void Pick(string index) => LanguageIndex = int.Parse(index, CultureInfo.InvariantCulture);
+
+    public int Stays { get; private set; }
+
+    [RelayCommand]
+    private void Stay() => Stays++;
 }

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Pages;
@@ -30,8 +31,44 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
         return true;
     }
 
+    private static readonly ImmutableArray<KeptMember> Quiet =
+    [
+        new(0, "LanguageIndex", static model => KeptValues.Format(((Tongue)model).LanguageIndex), static (model, text) => KeptValues.TryValue<int>(text, out var index) && Store((Tongue)model, index)),
+    ];
+
     private static PageDefinition Page(bool planned) =>
         PageServer.Page("/tongue", "Tongue", static _ => new Tongue()) with { Kept = Kept, AnywhereCommands = planned ? ["PickCommand"] : [] };
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LanguageIndex>k__BackingField")]
+    private static extern ref int LanguageIndex(Tongue model);
+
+    private static bool Store(Tongue model, int index)
+    {
+        LanguageIndex(model) = index;
+        return true;
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-680")]
+    public async Task TheCultureAViewModelChoseStaysForThePostsAfterItAsync()
+    {
+        foreach (var planned in new[] { true, false })
+        {
+            await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, Page(planned) with { Kept = Quiet, AnywhereCommands = planned ? ["PickCommand", "StayCommand"] : [] });
+            var visitor = new Visitor(app);
+            var first = await visitor.GetAsync("/tongue");
+
+            var spanish = await visitor.PressAsync(first, "Spanish");
+            var stayed = await visitor.PressAsync(spanish.Html, "Stay");
+            var again = await visitor.PressAsync(stayed.Html, "Stay");
+            var anew = await visitor.GetAsync("/tongue");
+
+            Assert.Equal(("4,92", SpanishDate), Shown(spanish.Html));
+            Assert.Equal((("4,92", SpanishDate), "es-ES"), (Shown(stayed.Html), stayed.Language));
+            Assert.Equal((("4,92", SpanishDate), "es-ES"), (Shown(again.Html), again.Language));
+            Assert.Equal(("4.92", "Thursday, June 12, 2025"), Shown(anew));
+        }
+    }
 
     [Fact]
     [Trait("AC", "SSR-651")]
@@ -154,7 +191,7 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
             return await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         }
 
-        public async Task<(HttpStatusCode Status, string Html)> PressAsync(string html, string press)
+        public async Task<(HttpStatusCode Status, string Html, string? Language)> PressAsync(string html, string press)
         {
             var path = Action().Match(html) is { Success: true } action ? WebUtility.HtmlDecode(action.Groups[1].Value) : "/tongue";
             using var request = Request(HttpMethod.Post, path);
@@ -164,7 +201,7 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
             Remember(answer);
             var text = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.True(answer.StatusCode == HttpStatusCode.OK, text);
-            return (answer.StatusCode, text);
+            return (answer.StatusCode, text, answer.Content.Headers.ContentLanguage.FirstOrDefault());
         }
 
         private HttpRequestMessage Request(HttpMethod method, string path)

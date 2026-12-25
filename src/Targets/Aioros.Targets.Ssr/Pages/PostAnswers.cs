@@ -48,7 +48,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var models = loaded.Models;
         using var kept = held is null ? Keep(http, page, models) : null;
-        if (Restored(kept, values, models) is not { } restored)
+        if (Restored(kept, values, models) is not { } restored || !await ReplayedAsync(kept, page, models, handler.Engine, http.RequestAborted))
         {
             PageHandler.Stale(http);
             return loaded;
@@ -102,7 +102,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private KeptStates? Keep(HttpContext http, PageDefinition page, ImmutableArray<object?> models) =>
         page.Kept.IsDefaultOrEmpty
             ? null
-            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")));
+            : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")) { MaxLength = options.KeptStateMaxLength });
 
     /// <summary>The post's form with its kept values restored into the models and left out, or nothing when they are refused (SSR-502).</summary>
     private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values, ImmutableArray<object?> models) =>
@@ -169,7 +169,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var scripted = entry.Page.Reusable && http.Request.Headers[DocumentParts.NavigationHeader] == "1";
         using var rendered = scripted && entry.Page.Plan.HasSlotRegions ? await PageModels.ReadAsync(page, loaded, () => SlotAnswers.Render(http, entry, loaded), http.RequestAborted) : null;
-        if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known))
+        if (rendered is not null && http.Request.Headers[SlotAnswers.HashesHeader].ToString() is { Length: > 0 } known && await SlotAnswers.WriteAsync(http, rendered, values, known, loaded.Models))
         {
             Live.LiveStates.AnsweredWhole(http);
             return loaded;
@@ -188,6 +188,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     {
         var fresh = await OnModelThreadAsync(page, thread, () => PageLoader.RevalidateAsync(http.RequestServices, page, PageModels.Request(http), loaded, http.RequestAborted), http.RequestAborted);
         KeptStates.Current?.Carry(loaded.Models, fresh.Models);
+        await ReplayedAsync(KeptStates.Current, page, fresh.Models, handler.Engine, http.RequestAborted);
         if (await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, fresh), StatusCodes.Status303SeeOther))
         {
             return fresh;
@@ -236,6 +237,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var request = PageModels.Request(http);
         var fresh = others.IsDefaultOrEmpty ? loaded : await PageLoader.RevalidateSlotsAsync(http.RequestServices, page, request, loaded, others, http.RequestAborted);
         KeptStates.Current?.Carry(loaded.Models, fresh.Models);
+        KeptStates.Current?.Replay(fresh.Models);
         return item is null || fresh.Outcome is { Stops: true } ? fresh : await PageLoader.RevalidateItemAsync(http.RequestServices, page, request, fresh, view.Slot, item, http.RequestAborted);
     }
 
@@ -243,6 +245,11 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// Runs a refresh of the post's models on the thread they belong to: the engine's once the engine loaded or ran them,
     /// since what the controls bound to them subscribed through belongs to Avalonia's one UI thread (SSR-600).
     /// </summary>
+    /// <summary>Restores the kept members left to their setters (<see cref="KeptStates.Replay"/>) on the engine's thread, Avalonia's, where the hooks may build Avalonia objects; whether they took their values.</summary>
+    private static async ValueTask<bool> ReplayedAsync(KeptStates? kept, PageDefinition page, ImmutableArray<object?> models, IModelThread? thread, CancellationToken cancellationToken) =>
+        kept is not { Replaying: true }
+        || (thread is null ? kept.Replay(models) : await thread.LoadAsync(page, () => ValueTask.FromResult(kept.Replay(models)), cancellationToken));
+
     private static ValueTask<LoadedPage> OnModelThreadAsync(PageDefinition page, IModelThread? thread, Func<ValueTask<LoadedPage>> refresh, CancellationToken cancellationToken) =>
         thread is null ? refresh() : PageModels.OnThreadAsync(thread, page, refresh, cancellationToken);
 

@@ -89,6 +89,9 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     /// <summary>The kept members of a page's or a layout's file (<c>a:Web.Keep</c>), as code with <c>{SLOT}</c> where its model's slot goes.</summary>
     public Func<string, IReadOnlyList<(string Path, string Code)>>? Kept { get; set; }
 
+    /// <summary>The code the kept members call to read and write their texts (<c>AiorosCarried</c>).</summary>
+    public CarriedCode? Carried { get; set; }
+
     private readonly StringBuilder _views = new();
     private readonly Dictionary<string, string> _viewFields = new(StringComparer.Ordinal);
 

@@ -57,7 +57,23 @@ public sealed class SsrOptions
     public static readonly TimeSpan DefaultKeptStateLifetime = TimeSpan.FromHours(8);
 
     /// <summary>
-    /// How long the kept state an answer writes (<c>a:Web.Keep</c>, the <c>_k</c> field) opens, 8 hours by default: a post
+    /// The longest sealed view-model state an answer writes and a post may carry (the <c>_k</c> field), 65,536 characters
+    /// unless set: a member that would take it past this is left out of the answer with a warning naming it, and a post
+    /// carrying a longer one is refused as stale. The state travels to the browser sealed (signed and encrypted), so the
+    /// limit bounds what each answer and post adds, not what a visitor can read.
+    /// </summary>
+    public int KeptStateMaxLength
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1024);
+            field = value;
+        }
+    } = Aioros.Runtime.Rendering.KeptStates.MaxLength;
+
+    /// <summary>
+    /// How long the kept state an answer writes (the view models' state, the <c>_k</c> field) opens, 8 hours by default: a post
     /// carrying an older one is stale and the page loads anew, as after a server restart without a shared key ring. A
     /// kept state also opens only on the path that wrote it and for the visitor it was written for.
     /// </summary>

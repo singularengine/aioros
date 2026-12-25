@@ -15,6 +15,7 @@ Where Aioros stands and where it is going. Aioros is in public preview: it works
 - [x] Declared interactions in one small generic script, such as drag and drop with a keyboard alternative
 - [x] Forms that survive a dropped connection, with drafts per signed-in user
 - [x] List items posted by key, so a post never lands on another item
+- [x] A page's view-model state carried across posts on its own, sealed, as the desktop keeps the view model
 - [x] Every Avalonia control written for the web, tracked in [Controls](controls.md)
 - [x] Sign-in and access rules for pages and server functions
 

@@ -21,8 +21,9 @@ public sealed record PageDefinition(
     public LoaderDefinition? Loader { get; init; }
 
     /// <summary>
-    /// The members of the layouts' and the page's models listed in <c>a:Web.Keep</c>, in document order, the layouts' first:
-    /// the web keeps those whose values differ from what the loaders give a model created anew across posts.
+    /// The state members of the layouts' and the page's models, the layouts' first, each model's own state (found by the
+    /// build, less <c>a:Web.Forget</c>) before the members <c>a:Web.Keep</c> adds: the web carries those whose values
+    /// differ from what the loaders give a model created anew across posts.
     /// </summary>
     public ImmutableArray<KeptMember> Kept { get; init; } = [];
 

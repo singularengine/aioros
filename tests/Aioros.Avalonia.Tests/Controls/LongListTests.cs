@@ -142,6 +142,25 @@ public sealed partial class LongListTests(EngineFixture fixture)
         Assert.Equal("101.5 109.5 58 2 4", laid);
     }
 
+    [Fact]
+    [Trait("AC", "ITEMS-164")]
+    public async Task AListBoxACommandFillsIsWrittenInAWindowAsync()
+    {
+        FilledShelf? model = null;
+        await using var app = await PageServer.StartAsync(fixture, PageServer.Page("/shelf", "FilledShelf", _ => model ??= new FilledShelf()));
+        using var client = app.GetTestClient();
+        var page = await client.GetStringAsync(new Uri("/shelf", UriKind.Relative), TestContext.Current.CancellationToken);
+        var emptied = await PostAsync(client, PressedForms.Press(page, "Empty"));
+        var filled = await PostAsync(client, PressedForms.Press(emptied, "Fill"));
+        var again = await PostAsync(client, PressedForms.Press(filled, "Fill"));
+
+        Assert.Equal(0, Regex.Count(page, ">Row \\d+<"));
+        Assert.Equal(0, Regex.Count(emptied, ">Row \\d+<"));
+        Assert.Equal((100, 1), (Regex.Count(filled, ">Row \\d+<"), Regex.Count(filled, "data-aioros-more=\"200\"")));
+        Assert.Equal((100, 1), (Regex.Count(again, ">Row \\d+<"), Regex.Count(again, "data-aioros-more=\"200\"")));
+        Assert.InRange(model!.Reads, 100, 400);
+    }
+
     private static async Task<string> PostAsync(HttpClient client, ImmutableDictionary<string, string> form)
     {
         using var content = new FormUrlEncodedContent(form);

@@ -55,11 +55,15 @@ internal static class FieldIdentity
         return (int)((hash & (ListItemPosts.Structural - 1)) | ListItemPosts.Structural);
     }
 
-    /// <summary>The element's parent, its logical one when it holds it among its children and its visual one otherwise, and its index there.</summary>
+    /// <summary>
+    /// The element's parent, its logical one when it holds it among its children and its visual one otherwise, and its index
+    /// there; a transitioning content control's content is its one content whichever place the transition gives it among
+    /// the contents it holds while it plays (NAVIGATION-127).
+    /// </summary>
     private static (Visual? Parent, int Index) Parent(Visual current)
     {
         var parent = ((ILogical)current).LogicalParent as Visual;
-        var index = parent is ILogical logical ? IndexOf(logical.LogicalChildren, current) : -1;
+        var index = parent is TransitioningContentControl ? 0 : parent is ILogical logical ? IndexOf(logical.LogicalChildren, current) : -1;
         if (index < 0)
         {
             parent = current.GetVisualParent();

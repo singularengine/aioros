@@ -36,6 +36,10 @@ internal static class WebEvents
     private static readonly string[] Discrete =
         ["PointerPressed", "PointerReleased", "PointerCaptureLost", "KeyDown", "TextInput", "GotFocus", "LostFocus", "GettingFocus", "LosingFocus", "Holding", "RightTapped", "ContextCanceled", "SwipeGesture", "SwipeGestureEnded"];
 
+    /// <summary>The events a control raises as its value changes, which the post's binding raises on the server (GENERATOR-455).</summary>
+    private static readonly string[] Changes =
+        ["IsCheckedChanged", "ValueChanged", "SelectionChanged", "TextChanged", "SelectedDateChanged", "SelectedTimeChanged", "ColorChanged"];
+
     private static readonly string[] Shells = ["Application", "Styles", "ResourceDictionary", "Window"];
 
     private const string Sent = "Aioros sends only Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, drag and drop and EffectiveViewportChanged to the server, where the page's handler runs";
@@ -139,6 +143,7 @@ internal static class WebEvents
         "DragEnter" or "DragOver" or "DragLeave" => 'h',
         "Drop" => 'r',
         "MenuItem.Click" => 'l',
+        _ when Array.IndexOf(Changes, kind) >= 0 => 'C',
         _ => null,
     };
 
@@ -189,7 +194,7 @@ internal static class WebEvents
     /// <summary>Why a handler of this event does not run on the web, or nothing when it does or the event is not an input event.</summary>
     private static string? Reason(string kind, bool drags)
     {
-        if (Array.IndexOf(Translated, kind) >= 0)
+        if (Array.IndexOf(Translated, kind) >= 0 || Array.IndexOf(Changes, kind) >= 0)
         {
             return null;
         }
@@ -226,7 +231,7 @@ internal static class WebEvents
             return Clicked(dot < 0 ? StyleSelectors.Type(compilation, element.Name.LocalName) : Owner(compilation, name.Substring(0, dot)));
         }
 
-        if (Array.IndexOf(Translated, kind) < 0 && Array.IndexOf(Continuous, kind) < 0 && Array.IndexOf(Discrete, kind) < 0)
+        if (Array.IndexOf(Translated, kind) < 0 && Array.IndexOf(Continuous, kind) < 0 && Array.IndexOf(Discrete, kind) < 0 && Array.IndexOf(Changes, kind) < 0)
         {
             return null;
         }

@@ -126,6 +126,45 @@ public sealed class FieldThemeTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "TEXT-106")]
+    public async Task ADrawnErrorTemplateIsWrittenForEachMessageAsync()
+    {
+        const string Body = """
+            <StackPanel Width="320" HorizontalAlignment="Left">
+              <StackPanel.Styles>
+                <Style Selector="DataValidationErrors">
+                  <Setter Property="ErrorTemplate">
+                    <DataTemplate x:DataType="{x:Type x:Object}">
+                      <ItemsControl ItemsSource="{Binding}" Margin="2,7,0,0">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                              <Path Data="M6,0 A6,6 0 1 1 5.99,0 Z" Fill="#B3402F" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding}" Foreground="#B3402F" FontSize="12.5" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </DataTemplate>
+                  </Setter>
+                </Style>
+              </StackPanel.Styles>
+              <TextBox Text="{Binding Name}" />
+              <TextBlock Text="After" />
+            </StackPanel>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Registration(), Invalid());
+        var invalid = ControlHarness.OrdinalBody(page, Invalid());
+        var desktop = Places((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300), Invalid())).Texts.RemoveAll(text => text.Text != "A name is required."));
+        var web = (await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, Invalid()), 400, 300, Boxes)).Split('\n').Where(line => line.StartsWith("A name is required.@", StringComparison.Ordinal)).ToArray();
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Matches("<div role=\"alert\"[^>]*>(?:(?!</div>).)*<svg(?:(?!role=).)*A name is required\\.", invalid);
+        Assert.DoesNotContain("role=\"alert\"", ControlHarness.OrdinalBody(page, new Registration()), StringComparison.Ordinal);
+        Assert.Equal(desktop, web);
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-46")]
     public async Task MessagesShareTheirFieldsGridCellAsync()
     {

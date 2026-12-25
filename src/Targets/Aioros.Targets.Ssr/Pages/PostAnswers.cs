@@ -58,7 +58,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows, ran, thread) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        var (status, entry, shows, ran, thread, answered) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        var restyled = answered != theme;
+        theme = answered;
         await PostClock.SettledAsync();
         DataKeys.End();
         Adopt(http, chosen);
@@ -69,7 +71,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             return loaded;
         }
 
-        if (shows)
+        if (shows || restyled)
         {
             await writer.WriteAsync(http, page, theme, entry, loaded, whole: true);
             return loaded;
@@ -251,25 +253,26 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread. The
     /// engine writes nothing for a post whose command asked for another page (<paramref name="leaves"/>): it is redirected.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models, IModelThread? Thread)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models, IModelThread? Thread, string Theme)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
     {
         var cancellationToken = http.RequestAborted;
         var (status, cached) = await PlanAsync(http, page, models, form, files, theme);
         if (status is { } done)
         {
-            return (done, cached, false, default, handler.ModelThread(page, theme));
+            return (done, cached, false, default, handler.ModelThread(page, theme), theme);
         }
 
         var planned = !HandlerForms.RunsCodeBehind(form) && cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
         var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, leaves, cancellationToken);
         var ran = outcome.Models.IsDefault ? models : outcome.Models;
+        theme = outcome.Theme is { } chosen ? ThemeSwitch.Choose(http, chosen) : theme;
         if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, ran, form, fields))
         {
             var answered = await engine.AnswerAsync(page, ran, theme, cancellationToken);
-            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models, handler.Engine);
+            return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models, handler.Engine, theme);
         }
 
-        return (outcome.Status, Answered(page, theme, outcome, planned), outcome.Shows, outcome.Models, handler.Engine);
+        return (outcome.Status, Answered(page, theme, outcome, planned), outcome.Shows, outcome.Models, handler.Engine, theme);
     }
 
     /// <summary>

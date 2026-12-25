@@ -5,7 +5,7 @@ namespace Aioros.Generators.Tests.Pages;
 
 public sealed class WebEventGeneratorTests
 {
-    private const string Avalonia = """
+    internal const string Avalonia = """
         namespace Avalonia
         {
             public class AvaloniaObject { }
@@ -92,7 +92,7 @@ public sealed class WebEventGeneratorTests
                 public void ScrollToEnd() { }
                 public void ScrollToHome() { }
             }
-            public class TextBox : Control { }
+            public class TextBox : Control { public event System.EventHandler<System.EventArgs>? TextChanged; }
             public class ListBox : Control
             {
                 public void ScrollIntoView(int index) { }

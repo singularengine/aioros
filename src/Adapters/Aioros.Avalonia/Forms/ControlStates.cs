@@ -30,12 +30,12 @@ internal static class ControlStates
 
     private static IEnumerable<(Control Control, AvaloniaProperty Property)> All(Control root) =>
         root.GetLogicalDescendants().Prepend(root).OfType<Control>()
-            .Where(static control => Web.GetState(control) is { Length: > 0 } || Html.Variants.BrowserModals.Property(control) is not null)
-            .SelectMany(static control => Names(control)
-                .Select(name => Find(control, name))
-                .OfType<AvaloniaProperty>()
-                .Where(static property => Parses(property.PropertyType))
-                .Select(property => (control, property)));
+            .SelectMany(static control => Named(control).Concat(HeldFields.Of(control) is { } held ? [held] : []).Distinct().Select(property => (control, property)));
+
+    private static IEnumerable<AvaloniaProperty> Named(Control control) =>
+        Web.GetState(control) is { Length: > 0 } || Html.Variants.BrowserModals.Property(control) is not null
+            ? Names(control).Select(name => Find(control, name)).OfType<AvaloniaProperty>().Where(static property => Parses(property.PropertyType))
+            : [];
 
     /// <summary>The travelling properties of the keyed list items under a control, each with its number inside its own item.</summary>
     private static List<(Control Control, AvaloniaProperty Property, int Number)> Keyed(Control root)
@@ -131,7 +131,11 @@ internal static class ControlStates
     private static void Sealed(Plans.PlanRecorder plan, object? scope, Control control, AvaloniaProperty property, int index)
     {
         plan.Begin(scope);
-        plan.Value(control, property);
+        if (plan.Planning || !HeldFields.Unfilled(control, property))
+        {
+            plan.Value(control, property);
+        }
+
         plan.Add(new StateValueNode(Prefix + index.ToString(CultureInfo.InvariantCulture), plan.End()));
     }
 
@@ -145,8 +149,17 @@ internal static class ControlStates
         }
     }
 
-    private static string? TypeName(Type type) =>
-        type == typeof(string) ? "string" : type == typeof(int) ? "int" : type == typeof(double) ? "double" : type == typeof(bool) ? "bool" : type == typeof(bool?) ? "bool?" : null;
+    private static readonly Dictionary<Type, string> TypeNames = new()
+    {
+        [typeof(string)] = "string",
+        [typeof(int)] = "int",
+        [typeof(double)] = "double",
+        [typeof(bool)] = "bool",
+        [typeof(bool?)] = "bool?",
+        [typeof(decimal?)] = "decimal?",
+    };
+
+    private static string? TypeName(Type type) => TypeNames.GetValueOrDefault(type);
 
     /// <summary>A keyed item's travelling property's input name: its number in the item and the item's key.</summary>
     private static string Name(Control control, int number) =>
@@ -172,7 +185,9 @@ internal static class ControlStates
     public static Action Restore(Window window, Control root, IReadOnlyDictionary<string, string> form)
     {
         var undo = new List<Action>();
-        if (Restore(root, form, undo))
+        var restored = false;
+        QuietRestores.While(() => restored = Restore(root, form, undo));
+        if (restored)
         {
             Hosting.PageWindows.Settle(window);
             window.UpdateLayout();
@@ -180,7 +195,7 @@ internal static class ControlStates
 
         return () =>
         {
-            undo.ForEach(static put => put());
+            QuietRestores.While(() => undo.ForEach(static put => put()));
             Hosting.PageWindows.Settle(window);
         };
     }
@@ -206,7 +221,7 @@ internal static class ControlStates
 
     private static bool Apply(Control control, AvaloniaProperty property, string? text, List<Action> undo)
     {
-        if (text is null || Parse(property.PropertyType, text) is not { } value)
+        if (text is null || Parse(property.PropertyType, text) is not { } value || (value.Value is "" && (control.GetValue(property) is null || HeldFields.Unfilled(control, property)) && HeldFields.Holds(control, property)))
         {
             return false;
         }
@@ -217,37 +232,22 @@ internal static class ControlStates
         return true;
     }
 
-    internal static bool Parses(Type type) =>
-        type == typeof(int) || type == typeof(double) || type == typeof(bool) || type == typeof(bool?) || type == typeof(string) || type.IsEnum;
+    internal static bool Parses(Type type) => Parsers.ContainsKey(type) || type.IsEnum;
+
+    private static readonly Dictionary<Type, Func<string, (object? Value, bool Parsed)?>> Parsers = new()
+    {
+        [typeof(string)] = static text => (text, true),
+        [typeof(int)] = static text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? (number, true) : null,
+        [typeof(double)] = static text => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) ? (real, true) : null,
+        [typeof(decimal?)] = static text => Nullable(text, static text => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? (amount, true) : null),
+        [typeof(bool)] = static text => bool.TryParse(text, out var flag) ? (flag, true) : null,
+        [typeof(bool?)] = static text => Nullable(text, static text => bool.TryParse(text, out var flag) ? (flag, true) : null),
+    };
+
+    private static (object? Value, bool Parsed)? Nullable(string text, Func<string, (object? Value, bool Parsed)?> parse) => text.Length == 0 ? (null, true) : parse(text);
 
     /// <summary>The value a hidden input's text stands for, or null when it does not parse.</summary>
-    internal static (object? Value, bool Parsed)? Parse(Type type, string text)
-    {
-        if (type == typeof(string))
-        {
-            return (text, true);
-        }
-
-        if (type == typeof(int))
-        {
-            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? (number, true) : null;
-        }
-
-        if (type == typeof(double))
-        {
-            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) ? (real, true) : null;
-        }
-
-        if (type == typeof(bool?) && text.Length == 0)
-        {
-            return (null, true);
-        }
-
-        if (type == typeof(bool) || type == typeof(bool?))
-        {
-            return bool.TryParse(text, out var flag) ? (flag, true) : null;
-        }
-
-        return Enum.TryParse(type, text, ignoreCase: false, out var named) && Enum.IsDefined(type, named) ? (named, true) : null;
-    }
+    internal static (object? Value, bool Parsed)? Parse(Type type, string text) =>
+        Parsers.TryGetValue(type, out var parse) ? parse(text)
+        : Enum.TryParse(type, text, ignoreCase: false, out var named) && Enum.IsDefined(type, named) ? (named, true) : null;
 }

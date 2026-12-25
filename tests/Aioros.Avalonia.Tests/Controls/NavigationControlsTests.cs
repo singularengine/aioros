@@ -585,6 +585,41 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-127")]
+    public async Task ACommandButtonInATransitioningContentsTemplateRunsInTheContentTheListSelectedAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TransitioningContentControl Content="{Binding Selected}">
+                <TransitioningContentControl.PageTransition><CrossFade Duration="0:0:0.35" /></TransitioningContentControl.PageTransition>
+                <TransitioningContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="m:Planet">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" />
+                      <Button Content="Play" Command="{Binding $parent[UserControl].((m:Arcade)DataContext).PlayCommand}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </TransitioningContentControl.ContentTemplate>
+              </TransitioningContentControl>
+              <ListBox ItemsSource="{Binding Games}" SelectedIndex="{Binding Index}">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="m:Planet"><TextBlock Text="{Binding Name}" /></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+            """;
+        var shown = await fixture.HtmlAsync(Body, new Arcade());
+        var list = Regex.Match(shown, "<input type=\"radio\"[^>]*name=\"(f[^\"]+)\"").Groups[1].Value;
+        var picked = await fixture.PostAsync(Body, new Arcade(), (list, "1"), ("_chg", list[1..]));
+        var answer = EngineFixture.Body(picked.Page!, new Arcade { Index = 1 });
+        var play = Regex.Match(answer, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\"[^>]*>(?:(?!</button>).)*Play").Groups[1].Value;
+        var model = new Arcade();
+
+        var pressed = await fixture.PostAsync(Body, model, (list, "1"), ("_btn", play));
+
+        Assert.Contains(">Jupiter<", answer, StringComparison.Ordinal);
+        Assert.Equal((PostStatus.Rendered, "Jupiter", 1), (pressed.Status, model.Launched, model.Index));
+    }
+
+    [Fact]
     [Trait("AC", "NAVIGATION-14")]
     public async Task RefreshContainersWriteOnlyTheirContentAsync()
     {

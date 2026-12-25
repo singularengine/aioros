@@ -13,6 +13,8 @@ namespace Aioros.Avalonia.Html.Looks;
 /// (<c>ListBoxItem:selected Ellipse.ring</c>): each item's content is written as it is in neither state, and each state's
 /// changes are rules under the item's label in that state (its radio checked, the pointer over it), so every item writes
 /// the same content whatever its state and the plan learns it once, as Avalonia restyles the content when the state changes.
+/// A property of the content bound to its item's selection (<c>$parent[ListBoxItem].IsSelected</c>) is written the same
+/// way: at its unselected value, its selected value a rule under the checked label (ITEMS-163).
 /// </summary>
 internal static class ItemStates
 {
@@ -20,22 +22,37 @@ internal static class ItemStates
 
     public static void Write(HtmlContext context, Control container, Action write)
     {
-        if (!Styled(container) || Writers.ItemParts.Presenter(container, "PART_ContentPresenter")?.Child is not { } content)
+        if (Writers.ItemParts.Presenter(container, "PART_ContentPresenter")?.Child is not { } content)
         {
             write();
             return;
         }
 
         var elements = content.GetSelfAndLogicalDescendants().OfType<Control>().ToList();
+        var bound = SelectedBindings.Of(container, elements);
+        if (!Styled(container) && bound.Count == 0)
+        {
+            write();
+            return;
+        }
+
         var classes = (IPseudoClasses)container.Classes;
         var held = States.Where(state => container.Classes.Contains(state.Pseudo)).Select(state => state.Pseudo).ToList();
-        Still(elements, () => held.ForEach(pseudo => classes.Remove(pseudo)));
-        Register(context, container, elements, classes);
-        write();
-        Still(elements, () => held.ForEach(classes.Add));
+        var unselected = SelectedBindings.Hold(bound, selected: false);
+        try
+        {
+            Still(elements, () => held.ForEach(pseudo => classes.Remove(pseudo)));
+            Register(context, container, elements, classes, bound);
+            write();
+            Still(elements, () => held.ForEach(classes.Add));
+        }
+        finally
+        {
+            unselected.Dispose();
+        }
     }
 
-    private static void Register(HtmlContext context, Control container, List<Control> elements, IPseudoClasses classes)
+    private static void Register(HtmlContext context, Control container, List<Control> elements, IPseudoClasses classes, IReadOnlyList<SelectedBinding> bound)
     {
         context.ForgetStateClasses(container);
         var rules = new StringBuilder();
@@ -45,7 +62,9 @@ internal static class ItemStates
             foreach (var (pseudo, selector) in States)
             {
                 classes.Add(pseudo);
+                var selected = pseudo == ":selected" ? SelectedBindings.Hold(bound, selected: true) : null;
                 var changed = elements.Select(StateStyles.Snapshot).ToList();
+                selected?.Dispose();
                 classes.Remove(pseudo);
                 for (var index = 0; index < elements.Count; index++)
                 {

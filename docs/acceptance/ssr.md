@@ -2959,3 +2959,21 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the link's navigation swaps the page inside `document.startViewTransition`, the new page sliding in from the right (`::view-transition-new(aioros-outlet-0)` from `translateX(100%)`) and the old one out to the left over 400 ms; going back slides the other way (from `translateX(-100%)`), the history's own index telling back from forward; going forward slides as the link did; the post's answer, which stays on the page, and the visitor who prefers reduced motion swap without a transition.
 
 *Precedent: React Router's `<Link viewTransition>` and Next.js's view transitions, which wrap the navigation's update in `document.startViewTransition`; Astro's `ClientRouter`, which plays the transition backwards on a back navigation and none under `prefers-reduced-motion`.*
+
+## Navigated fields
+
+### SSR-659: A field the visitor touched takes the value of the page a link opens
+
+- **Given** two pages that each write an autofocused text area at the same place, holding their own text (Folio's documents), the visitor having edited the first page's area and undone the edit, so its text is the page's again
+- **When** a link opens the second page and then a link opens the first again
+- **Then** the area shows the second page's text, then the first's, instead of keeping the first page's text over the second's, and neither link asks to leave the page, since the visitor changed nothing the page did not write; a refresh of the same page (a theme switch) still keeps what the visitor typed.
+
+## Themes a post chose
+
+### SSR-660: A theme the page's code chose in a post is kept as the visitor's and the whole page answers in it
+
+*Precedent: `/theme/{name}` (SSR-31) keeps the visitor's theme in the `theme` cookie and answers with the page in it; a post whose code set the application's theme (ENGINE-581) is the same choice made from the page.*
+
+- **Given** a page in the light theme whose post the engine answers naming the `dark` theme
+- **When** the browser posts it as a navigation in the page's layout
+- **Then** the answer sets the `theme=dark` cookie and is the whole document, not the page's region alone, so the browser takes the dark stylesheets with it; a post that names no theme sets no theme cookie.

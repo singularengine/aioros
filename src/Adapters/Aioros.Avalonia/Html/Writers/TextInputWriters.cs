@@ -69,19 +69,20 @@ internal static class TextInputWriters
 
     public static void WriteNumericUpDown(HtmlContext context, NumericUpDown number, ParentKind parent)
     {
-        RequireLiteral(context, number, NumericUpDown.MinimumProperty, NumericUpDown.MaximumProperty, NumericUpDown.IncrementProperty);
+        RequireLiteral(context, number, NumericUpDown.MinimumProperty, NumericUpDown.MaximumProperty, NumericUpDown.IncrementProperty, NumericUpDown.FormatStringProperty);
         ThemeLooks.ExpandTemplates(number);
         var field = number.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() ?? new TextBox();
         var frame = new Frame(number.Background, number.BorderBrush, number.BorderThickness, number.CornerRadius, number.Padding);
         var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
-        Open(context, number, "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, spin));
-        context.Plan.Literal(number.Minimum != decimal.MinValue ? $" min=\"{Invariant(number.Minimum)}\"" : string.Empty);
-        context.Plan.Literal(number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
-        context.Plan.Literal(" step=\"any\"");
+        var text = NumberTexts.Typed(number);
+        Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, spin));
+        context.Plan.Literal(!text && number.Minimum != decimal.MinValue ? $" min=\"{Invariant(number.Minimum)}\"" : string.Empty);
+        context.Plan.Literal(!text && number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
+        context.Plan.Literal(text ? string.Empty : " step=\"any\"");
         Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
         context.Plan.Literal(ChangedFields.Checked(number, NumericUpDown.ValueProperty));
         context.Plan.Literal(" value=\"");
-        TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, Slots.FormatOf("invariant"));
+        TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, NumberTexts.Format(number));
         context.Plan.Literal("\">");
     }
 
@@ -122,6 +123,13 @@ internal static class TextInputWriters
         }
     }
 
+    /// <summary>
+    /// The text a posted value gives a box holding <paramref name="held"/>: the box's own when the post leaves it out, or
+    /// when it holds none and the post is empty, as a desktop box whose binding gave it <c>null</c> writes nothing back
+    /// until the person types.
+    /// </summary>
+    public static string? Posted(string? held, string? value) => value is null || (held is null && value.Length == 0) ? held : value;
+
     public static void BindNumber(NumericUpDown number, string? value)
     {
         if (value is null)
@@ -129,7 +137,11 @@ internal static class TextInputWriters
             return;
         }
 
-        if (value.Length == 0)
+        if (NumberTexts.Typed(number))
+        {
+            NumberTexts.Bind(number, value);
+        }
+        else if (value.Length == 0)
         {
             number.Value = null;
         }

@@ -577,6 +577,12 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** it is clicked twice quickly and the answer to the first of those posts is held until the strip has scrolled past slide 2
 - **Then** the last post names slide 3, the model and the strip end on slide 3, and no move is posted twice: an answer that arrives while the strip is still scrolling selects the slide the scroll is going to, not the one it is passing.
 
+### ITEMS-160: A carousel follows the slide a command selects
+
+- **Given** a bound carousel at its first slide and a submit button whose command moves the model's index to the next slide (Haven's photo arrows, `PhotoIndex = (PhotoIndex + 1) % 3`)
+- **When** the button is pressed twice
+- **Then** the carousel scrolls to the slide each answer selects, its field holding that index, and posts nothing of its own, instead of marking the slide it still showed and posting it back, which reset the index on every press; a slide the visitor scrolls to is still the one marked and posted.
+
 ## Tab template
 
 ### ITEMS-127: The panel takes its hosts margin
@@ -697,3 +703,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** an `ItemsRepeater` bound to 250 rows with a `UniformGridLayout` (`MinItemWidth="100"`, `MinItemHeight="50"`, spacings of 8, items stretched), each a 50 px tall border showing its name, in a 430 px wide page, and one bound to 40 rows with a `StackLayout` whose spacing is 4
 - **When** the page is compiled and written, and laid out in Chromium
 - **Then** the plan is reusable and writes what the engine writes; the grid writes its first 100 rows and the long list's window mark (ITEMS-155), the stack its 40; in the browser the grid has four columns of 101.5 px, the sixth item at (109.5, 58), and the stack's items are 4 px apart.
+
+## Item content bound to its selection
+
+### ITEMS-163: An item's content bound to its item's selection follows the selection in the browser
+
+- **Given** a `ListBox` bound to two planets with its `SelectedIndex` bound two way, whose item template's subtitle has its `Opacity` bound to `$parent[ListBoxItem].IsSelected` through a converter giving 1 when selected and 0.6 otherwise (Arcade Hub's tile subtitles), compiled with the first planet selected
+- **When** the plan writes the page with the second one selected
+- **Then** the page keeps its plan and writes what the engine writes: every subtitle at the unselected opacity (0.6) and one class whose rule under `label:has(>input:checked)` gives it opacity 1, so the subtitle of whichever item the visitor checks shows at full opacity, as Avalonia re-evaluates the binding as the selection changes.
+
+*Precedent: Avalonia's `$parent[ListBoxItem].IsSelected` follows the item container's `IsSelected`; Aioros writes the looks a `ListBoxItem:selected` style gives the content the same way (ItemStates), under the item's checked radio.*
+

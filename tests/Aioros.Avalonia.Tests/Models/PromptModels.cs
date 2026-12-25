@@ -32,6 +32,12 @@ public sealed partial class Asking : ObservableObject
     }
 }
 
+public sealed partial class Flying : ObservableObject
+{
+    [RelayCommand]
+    private static void Fly() => PromptHost.Current!.Children.Add(new Border { Width = 10, Height = 10 });
+}
+
 public sealed partial class Question : ObservableObject
 {
     private readonly TaskCompletionSource<string?> _answer = new();

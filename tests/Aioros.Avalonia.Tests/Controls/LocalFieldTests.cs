@@ -152,6 +152,50 @@ public sealed class LocalFieldTests(EngineFixture fixture)
         Assert.Contains("Details", planned, StringComparison.Ordinal);
     }
 
+    private const string Passed = """
+        <StackPanel>
+          <ToggleButton Name="friends" IsChecked="True" Content="Friends" />
+          <TextBlock Text="Online now" IsVisible="{Binding #friends.IsChecked}" />
+          <Slider Name="size" Minimum="180" Maximum="300" Value="230" Width="160" />
+          <TextBlock Text="{Binding #size.Value, StringFormat='Tiles {0:0} px'}" />
+          <ListBox ItemsSource="{Binding Items}" Tag="{Binding #size.Value}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Width="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}"><TextBlock Text="{Binding}" /></Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <CheckBox Content="Quiet" />
+        </StackPanel>
+        """;
+
+    [Fact]
+    [Trait("AC", "ENGINE-579")]
+    public async Task ANamedInputAnotherElementReadsPostsAsItChangesAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync(Passed, Tile.On);
+        var written = EngineFixture.Body(page, Tile.On);
+        var fields = PlanForms.Fields(page.Plan, [Tile.On]).Fields.Where(static field => !field.Button).ToList();
+        var (toggle, slider, check) = (PlanForms.FieldName(fields.First(static field => field.Field?.Kind == "toggle")), PlanForms.FieldName(fields.First(static field => field.Field?.Kind == "slider")), PlanForms.FieldName(fields.Last(static field => field.Field?.Kind is "check" or "toggle")));
+        bool Changes(string name) => Regex.IsMatch(written, $"<input[^>]*name=\"{name}\"[^>]*data-change");
+        var form = PostedForms.Of(written).Remove(toggle).SetItem(slider, "300");
+
+        string planned;
+        using (LocalValues.Use())
+        {
+            await PlanForms.ApplyAsync(page.Plan, [Tile.On], form, new AdapterSlotResolver());
+            planned = EngineFixture.Body(page, Tile.On);
+        }
+
+        var engine = await fixture.PostAsync(Passed, Tile.On, [.. form.Select(static pair => (pair.Key, pair.Value))]);
+
+        Assert.Equal((true, true, false), (Changes(toggle), Changes(slider), Changes(check)));
+        Assert.Equal(EngineFixture.Body(engine.Page!, Tile.On), planned);
+        Assert.Contains("Tiles 300 px", planned, StringComparison.Ordinal);
+        Assert.DoesNotContain("Online now", planned, StringComparison.Ordinal);
+        Assert.Contains("width:300px", planned, StringComparison.Ordinal);
+    }
+
     private const string Paged = """
         <StackPanel>
           <ToggleSplitButton Content="Bold" />

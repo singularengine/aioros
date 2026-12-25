@@ -40,7 +40,7 @@ internal static class FieldSpecs
 
     private static SlotSpec? Describe(PlanRecorder plan, Control control) => control switch
     {
-        _ when LibraryCommands.Inside(control) => null,
+        _ when LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) => null,
         _ when Html.Variants.BrowserModals.Property(control) is { } open => WrittenFlag(plan, control, open) is { } path ? new SlotSpec("toggle", path, "on") : null,
         _ when Drag.IsTarget(control) => ActionFieldSpecs.Drop(plan, control),
         FilePicker => null,
@@ -117,7 +117,7 @@ internal static class FieldSpecs
             : null;
 
     private static SlotSpec? Number(PlanRecorder plan, NumericUpDown number) =>
-        Written(plan, number, NumericUpDown.ValueProperty) is { } path
+        !Html.Writers.NumberTexts.Typed(number) && Written(plan, number, NumericUpDown.ValueProperty) is { } path
             ? new SlotSpec("number", path) { Values = [Invariant(number.Minimum), Invariant(number.Maximum), number.ClipValueToMinMax ? "clip" : "keep"] }
             : null;
 

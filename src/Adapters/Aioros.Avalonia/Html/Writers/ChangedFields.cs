@@ -38,6 +38,7 @@ internal static class ChangedFields
         var hint = Web.GetDelay(control);
         var delay = !double.IsNaN(hint) ? hint
             : LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding) ? BindingModes.Delay(binding).TotalMilliseconds is > 0 and var delayed ? delayed : TypingPause
+            : ElementReaders.Read(control, property) || Handled(control) ? TypingPause
             : 0;
         return delay > 0 ? string.Create(CultureInfo.InvariantCulture, $" data-change data-delay=\"{(long)delay}\"")
             : control is TextBox { Name: "PART_TextBox", TemplatedParent: CalendarDatePicker } ? " data-change"
@@ -53,7 +54,10 @@ internal static class ChangedFields
 
     /// <inheritdoc cref="Checked(Control)"/>
     public static string Checked(Control toggle, AvaloniaProperty property) =>
-        LocalBindings.Of(toggle, property) is { } binding && BindingModes.WritesToSource(binding) ? " data-change" : string.Empty;
+        (LocalBindings.Of(toggle, property) is { } binding && BindingModes.WritesToSource(binding)) || ElementReaders.Read(toggle, property) || Handled(toggle) ? " data-change" : string.Empty;
+
+    /// <summary>Whether the page's code handles the field's change (<c>IsCheckedChanged</c>, <c>ValueChanged</c>), which runs as the post binds it (ENGINE-580).</summary>
+    public static bool Handled(Control control) => Events.HandledEvents.Calls(control, Events.HandledEvents.Changed);
 
     /// <summary>The longest a dragged range waits before it posts the value it reached, while the pointer still holds it.</summary>
     public const int DragThrottle = 100;

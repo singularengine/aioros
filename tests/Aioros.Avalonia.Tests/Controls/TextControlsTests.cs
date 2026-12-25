@@ -333,6 +333,30 @@ public sealed class TextControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "TEXT-105")]
+    public async Task ANumericBoxShowsItsValueInItsFormatStringAsync()
+    {
+        (string Format, string Input, string Posted, decimal Value)[] cases =
+        [
+            ("0.0", "type=\"number\"[^>]*value=\"68.0\"", "68.5", 68.5m),
+            ("F2", "type=\"number\"[^>]*value=\"68.00\"", "68.5", 68.5m),
+            ("N0", "type=\"text\" inputmode=\"decimal\"[^>]*value=\"68\"", "1,234", 1234m),
+            ("{}{0:N0} kg", "type=\"text\" inputmode=\"decimal\"[^>]*value=\"68 kg\"", "70 kg", 70m),
+        ];
+        var results = new List<(bool Planned, bool Rendered, bool Engine, decimal? Posted, decimal? Refused)>();
+        foreach (var (format, input, posted, value) in cases)
+        {
+            var body = $$"""<NumericUpDown Value="{Binding Quantity}" FormatString="{{format}}" />""";
+            var page = await fixture.CompileAsync(body, new Order { Quantity = 68m });
+            var (bound, refused) = (new Order { Quantity = 68m }, new Order { Quantity = 68m });
+            await fixture.PostInOrderAsync(body, bound, ("f0", posted));
+            await fixture.PostInOrderAsync(body, refused, ("f0", "much"));
+            results.Add((page.Failure is null, Regex.IsMatch(ControlHarness.OrdinalBody(page, new Order { Quantity = 68m }), input), Regex.IsMatch(await fixture.OrdinalHtmlAsync(body, new Order { Quantity = 68m }), input), bound.Quantity, refused.Quantity));
+            Assert.Equal((true, true, true, value, 68m), results[^1]);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-13")]
     public async Task PostedNumbersReachTheValueAsync()
     {
@@ -400,6 +424,31 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         Assert.Equal("Cherry", posted.Fruit);
         Assert.Equal("Apple", omitted.Fruit);
+    }
+
+    [Fact]
+    [Trait("AC", "TEXT-104")]
+    public async Task AnEmptyFieldTheModelHoldsNoTextForKeepsItsNullAsync()
+    {
+        string[] bodies =
+        [
+            """<TextBox Text="{Binding Phone}" />""",
+            """<AutoCompleteBox Text="{Binding Phone}" ItemsSource="{Binding Fruits}" />""",
+        ];
+        var results = new List<(string? Held, string? Engine, string? Plan)>();
+        foreach (var body in bodies)
+        {
+            var page = await fixture.CompileAsync(body, new Order());
+            foreach (var held in new[] { null, "Ada" })
+            {
+                var (engine, planned) = (new Order { Phone = held }, new Order { Phone = held });
+                await fixture.PostInOrderAsync(body, engine, ("f0", string.Empty));
+                await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, ("f0", string.Empty)), new AdapterSlotResolver());
+                results.Add((held, engine.Phone, planned.Phone));
+            }
+        }
+
+        Assert.Equal([(null, null, null), ("Ada", "", ""), (null, null, null), ("Ada", "", "")], results);
     }
 
     [Fact]

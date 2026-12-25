@@ -47,6 +47,53 @@ public sealed class StateTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-577")]
+    public async Task TheValuesOfFieldsAPageMayHideTravelWhileTheyAreHiddenAsync()
+    {
+        const string Form = """
+            <StackPanel>
+              <StackPanel IsVisible="{Binding !Submitted}">
+                <TextBox Text="{Binding Name}" />
+                <NumericUpDown Value="{Binding Weight}" />
+                <CheckBox IsChecked="{Binding Consent}" Content="Consent" />
+                <TextBox Text="{Binding Email}" />
+                <Button Content="Check in" Command="{Binding SubmitCommand}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding Submitted}">
+                <TextBlock Text="{Binding Name}" />
+                <Button Content="Change" Command="{Binding EditCommand}" />
+              </StackPanel>
+              <TextBox Text="{Binding Note}" />
+              <StackPanel IsVisible="{Binding !Submitted}"><MaskedTextBox Mask="(000) 000" Text="{Binding Phone}" /></StackPanel>
+            </StackPanel>
+            """;
+        static string Button(string html, string label) => Regex.Match(html, $"name=\"_btn\" value=\"([0-9]+\\|)\"[^>]*>{label}").Groups[1].Value;
+        static (string, string)[] States(string html) => [.. Regex.Matches(html, "<input type=\"hidden\" name=\"(_s[0-9]+)\" value=\"([^\"]*)\">").Select(static match => (match.Groups[1].Value, match.Groups[2].Value))];
+        var shown = await fixture.HtmlAsync(Form, new CheckIn());
+        var fields = Names.Fields(shown);
+
+        var submitted = await fixture.PostAsync(Form, new CheckIn(), (fields[0], "Mara"), (fields[1], "70.5"), (fields[2], "true"), (fields[3], string.Empty), (fields[4], "n"), (fields[5], "(555) 123"), ("_btn", Button(shown, "Check in")));
+        var answer = EngineFixture.Body(submitted.Page!);
+        var states = States(answer);
+        var edited = await fixture.PostAsync(Form, new CheckIn { Submitted = true }, [.. states, (Names.Fields(answer)[0], "n"), ("_btn", Button(answer, "Change"))]);
+        var form = EngineFixture.Body(edited.Page!);
+        var page = await fixture.CompileAsync(Form, new CheckIn());
+        var planned = new CheckIn { Submitted = true };
+        var status = await PlanForms.ApplyAsync(page.Plan, [planned], Names.On(page, planned, [.. states]), new AdapterSlotResolver());
+        var over = new CheckIn();
+        await fixture.PostAsync(Form, over, [.. states, (fields[0], "Ada"), ("_btn", Button(shown, "Check in"))]);
+
+        Assert.Contains(">Mara<", answer, StringComparison.Ordinal);
+        Assert.Equal(5, states.Length);
+        Assert.Contains("value=\"(555) 123\"", form, StringComparison.Ordinal);
+        Assert.Matches("value=\"Mara\"(?:(?!<input).)*<input type=\"number\"[^>]*value=\"70.5\"(?:(?!<input).)*<input type=\"checkbox\"[^>]* checked", form);
+        Assert.Equal((PostStatus?)PostStatus.Rendered, status);
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal(("Mara", 70.5m, true, (string?)null, "(555) 123"), (planned.Name, planned.Weight, planned.Consent, planned.Email, planned.Phone));
+        Assert.Equal("Ada", over.Name);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-283")]
     public async Task AStateBoundToThePageModelIsPlannedBehindALayoutAsync()
     {

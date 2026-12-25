@@ -21,7 +21,8 @@ internal static class SlotFormats
         ["tangent"] = static (_, _) => Tangent,
         ["icon"] = static (_, _) => static value => IconSet.Markup(value as string),
         ["href"] = static (_, _) => static value => LinkSchemes.Safe(Convert.ToString(value, CultureInfo.InvariantCulture)),
-        ["invariant"] = static (_, _) => Invariant,
+        ["invariant"] = static (spec, _) => InvariantIn(spec.Argument),
+        ["number-text"] = static (spec, _) => value => NumberText(spec.Argument ?? string.Empty, value),
         ["sort-key"] = static (_, _) => SortKey,
         ["string-format"] = static (spec, _) => value => string.Format(CultureInfo.CurrentCulture, spec.Argument!, value),
         ["identity"] = static (_, _) => PlanValues.Format,
@@ -113,6 +114,19 @@ internal static class SlotFormats
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? string.Empty,
     };
+
+    /// <summary>A numeric box's text in the request's culture, as Avalonia's <c>NumericUpDown</c> writes it through its <c>FormatString</c>.</summary>
+    private static string NumberText(string format, object? value) => value switch
+    {
+        null => string.Empty,
+        _ when format.Contains("{0", StringComparison.Ordinal) => string.Format(CultureInfo.CurrentCulture, format, value),
+        IFormattable number => number.ToString(format, CultureInfo.CurrentCulture),
+        _ => string.Empty,
+    };
+
+    /// <summary>A number's invariant text, through a format string when the value's control gives one.</summary>
+    private static ValueFormatter InvariantIn(string? format) =>
+        format is null ? Invariant : value => value is IFormattable number ? number.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
 
     private static string Invariant(object? value) => value switch
     {

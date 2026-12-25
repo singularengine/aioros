@@ -372,6 +372,11 @@ public sealed class MonthHeads(params MonthHead[] heads)
     public ImmutableArray<MonthHead> Heads { get; } = [.. heads];
 }
 
+public static class Emphasis
+{
+    public static readonly global::Avalonia.Data.Converters.IValueConverter Selected = new global::Avalonia.Data.Converters.FuncValueConverter<bool, double>(selected => selected ? 1 : 0.6);
+}
+
 public static class Shouting
 {
     public static readonly global::Avalonia.Data.Converters.IValueConverter Loud = new global::Avalonia.Data.Converters.FuncValueConverter<string, string>(text => text?.ToUpperInvariant() ?? string.Empty);

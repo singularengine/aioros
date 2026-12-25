@@ -89,6 +89,7 @@ function syncFlips(panel, on) {
 let askedWindow = "",
   typedInPost = new Set(),
   reloading = 0,
+  navigating = 0,
   changing = null,
   queueRunning = 0,
   leaving = 0;
@@ -116,7 +117,7 @@ function morphValue(current, next, was, prior) {
   if (tag !== "INPUT" && tag !== "TEXTAREA") return;
   if (tag === "TEXTAREA" || textTypes.test(current.type)) {
     const written = tag === "TEXTAREA" ? next.textContent : next.getAttribute("value") ?? "";
-    if (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name) && written === (prior ?? "")) return;
+    if (!navigating && (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name) && written === (prior ?? ""))) return;
   }
   if (current.type === "checkbox" || current.type === "radio") {
     const k = next.hasAttribute("checked");
@@ -379,10 +380,12 @@ async function go(url, push, keep, z, d) {
     return;
   }
   reloading = d ? 1 : 0;
+  navigating = !keep;
   try {
     await showAnswer(r, push, keep);
   } finally {
     reloading = 0;
+    navigating = 0;
   }
 }
 function showSources(o) {

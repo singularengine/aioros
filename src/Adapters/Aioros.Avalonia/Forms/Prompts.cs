@@ -93,10 +93,13 @@ internal sealed class Prompts
 
     private bool Opened(HashSet<Visual> before) => OpenPrompts(before).Any();
 
+    /// <summary>Whether the pointer reaches the control, through it and its ancestors: what it does not reach, as a layer an animation draws on, the visitor cannot answer (ENGINE-578).</summary>
+    private static bool Answerable(Control control) => control.GetSelfAndVisualAncestors().OfType<global::Avalonia.Input.InputElement>().All(static part => part.IsHitTestVisible);
+
     private IEnumerable<Control> OpenPrompts(HashSet<Visual> before) =>
         _window.Content is Visual page
             ? _window.GetVisualDescendants().OfType<Control>().Where(control =>
-                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel && _before.Contains(panel)
+                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel && _before.Contains(panel) && Answerable(control)
                 && (ReferenceEquals(panel, page) || page.IsVisualAncestorOf(panel)))
             : [];
 

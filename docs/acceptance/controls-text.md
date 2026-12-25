@@ -90,6 +90,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** the page is rendered
 - **Then** the first is `type="email"`, and the second `type="text"`, the type an input of an unknown type falls back to in the browser (finding M3 of the 2026-12-12 full security audit).
 
+### TEXT-104: An empty field the model holds no text for keeps its null
+
+- **Given** a `TextBox` and an `AutoCompleteBox` bound to `string?` members holding `null`, and the same boxes bound to members holding `"Ada"`
+- **When** a post carries an empty value for each, through the engine and through the plan
+- **Then** the members holding `null` still hold `null`, as on the desktop, where a text box whose binding gave it `null` writes nothing back until the person types (so `[EmailAddress]` on an optional address left empty passes on both targets), and the members holding `"Ada"` hold `""`.
+
 ### TEXT-12: Numeric up downs are number inputs
 
 - **Given** a `NumericUpDown`
@@ -97,6 +103,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Then**
   - It is an `<input type="number">` with `min` and `max` from `Minimum` and `Maximum` (omitted at the decimal limits) and `step="any"`, because Avalonia accepts any value between the limits (`Increment` only steps the spin buttons, and an HTML `step` would block the form on a value off its grid) and its value in invariant culture, with the Fluent text box look
   - `IsReadOnly` is `readonly` and `ShowButtonSpinner="False"` hides the spin buttons.
+
+### TEXT-105: A numeric box shows its value in its format string
+
+- **Given** `NumericUpDown`s bound to `68` with `FormatString="0.0"`, `"F2"`, `"N0"` and `"{0:N0} kg"` (Avalonia formats with `Value.ToString(FormatString, NumberFormat)`, or `string.Format` when the format holds `{0`)
+- **When** the page is planned and rendered, and posts carry `68.5` for the first two, `1,234` and `70 kg` for the others and `much` for each
+- **Then** a format whose text is an HTML number (`0.0`, `F2`) keeps the `<input type="number">` with `value="68.0"` and `value="68.00"`, the plan writes the same; a format whose text is not (`N0`, `{0:N0} kg`) is an `<input type="text" inputmode="decimal">` with Avalonia's text (`68`, `68 kg`), and its posted text is parsed as Avalonia parses typed text (its `ParsingNumberStyle` and `NumberFormat`, the format's own characters stripped), so the values become `68.5`, `1234` and `70`; a posted text Avalonia cannot parse leaves the value unchanged.
 
 ### TEXT-13: Posted numbers reach the value
 
@@ -303,6 +315,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a `TextBox` whose `DataValidationErrors` theme places its messages 12 px below the field in a 14 px text on a 20 px line in `#e7000b` (Aioros.Cosmo's), and a Fluent `TextBox`
 - **When** the page is rendered
 - **Then** the message class carries that font, color, line height and `margin:12px 0px 0px 0px`, read from the error template Avalonia realizes for a message, and Fluent's carries its 14 px text and 4 px margin, instead of a fixed 12 px text with a 4 px margin; in a vertical stack with a 12 px spacing the margin is the same 12 px, since the message is written inside the field's item (TEXT-46), where the stack's spacing does not reach, as Avalonia lays it inside the field.
+
+### TEXT-106: A drawn error template is written for each message
+
+- **Given** a `TextBox` bound to a validated member, below a style whose `DataValidationErrors.ErrorTemplate` lists the errors in an `ItemsControl` whose item template is a horizontal `StackPanel` of a 12 px red `Path` (an alert circle) and the message's `TextBlock` (Intake's)
+- **When** the page is planned and rendered for a valid and an invalid model, and the invalid one is laid out in a browser and on the desktop
+- **Then** each message is written as the item Avalonia realizes for it, the icon's `<svg>` beside the message's text, inside the `role="alert"` element, instead of the message's text alone; the plan repeats that item over the member's errors and writes what the engine writes for both models; and the message's text stands where the desktop draws it.
 
 ### TEXT-46: Messages share their fields grid cell
 

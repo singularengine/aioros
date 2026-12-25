@@ -25,11 +25,11 @@ internal static class TextFamily
     [
         new FieldBinder<TextBox>((box, value) =>
         {
-            box.Text = value ?? box.Text;
+            box.Text = TextInputWriters.Posted(box.Text, value);
             DatePickerPosts.Typed(box);
         }),
         new FieldBinder<NumericUpDown>(TextInputWriters.BindNumber),
-        new FieldBinder<AutoCompleteBox>((box, value) => box.Text = value ?? box.Text),
+        new FieldBinder<AutoCompleteBox>((box, value) => box.Text = TextInputWriters.Posted(box.Text, value)),
         new FieldBinder<ColorPicker>(ColorWriters.BindColor),
     ];
 }

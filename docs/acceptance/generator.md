@@ -1015,3 +1015,11 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose XAML handles `Click` on a `MenuItem` and on a `Button`, and whose code subscribes to a `NativeMenuItem`'s `Click`
 - **When** the page registry is generated
 - **Then** `AiorosHandlers.All` holds one site of kind `'l'` at the menu item's place in the XAML and none for the button, whose press is posted already, and the native item's subscription is one `warning AIOROS066` saying that a native menu is the desktop's.
+
+### GENERATOR-455: A handler of a field's change is named at build time, so the field posts as it changes
+
+*Precedent: Avalonia raises `IsCheckedChanged`, `ValueChanged`, `SelectionChanged` and `TextChanged` as the control's value changes, and the web sets that value on the server as the post binds the field, so the page's own handler runs there; Blazor Server sends `@onchange` the same way. Found in the lab's Ticker, whose `ToggleSwitch IsCheckedChanged="OnThemeToggled"` flipped in the browser and posted nothing.*
+
+- **Given** an app page whose XAML handles `IsCheckedChanged` on a `ToggleSwitch`, `ValueChanged` on a `Slider` and `TextChanged` on a `TextBox`
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds one site of kind `'C'` at each control's place in the XAML, and the build reports nothing for them: the web marks each control's field to post as it changes, and the post's binding raises the event on the server, where the handler runs.

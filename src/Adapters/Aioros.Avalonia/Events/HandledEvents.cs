@@ -34,6 +34,9 @@ internal static class HandledEvents
     /// <summary>The site of a control whose <c>Click</c> the app's code handles: a menu item without a command then posts its press, as a button does.</summary>
     public const char Clicked = 'l';
 
+    /// <summary>The site of a field whose value's change the app's code handles: it posts as it changes and the engine answers it (ENGINE-580).</summary>
+    public const char Changed = 'C';
+
     /// <summary>The site of a control the app's code focuses as the page loads, which the browser focuses as it shows the page.</summary>
     public const char Focused = 'F';
 

@@ -714,3 +714,17 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 
 *Precedent: Avalonia's `$parent[ListBoxItem].IsSelected` follows the item container's `IsSelected`; Aioros writes the looks a `ListBoxItem:selected` style gives the content the same way (ItemStates), under the item's checked radio.*
 
+## Item container themes
+
+### ITEMS-161: A list's item container theme frames its items
+
+- **Given** a `ListBox` whose `ItemContainerTheme` is a `ControlTheme` for `ListBoxItem` that draws a named root border (`PART_Frame`, radius 16, a 2 px transparent border, 3 px padding) around its content presenter, bordered `#44FFFFFF` under `^:pointerover /template/ Border#PART_Frame` and `#FF3D8B` under `^:selected /template/ Border#PART_Frame` (Arcade Hub's game tiles), its second item selected
+- **When** the page is rendered
+- **Then** every item's `<label>` has one class that takes the frame's look: a 16 px radius, 3 px padding, a 2 px solid transparent border at rest, `#ff3d8b` while its radio is checked and `rgba(255,255,255,0.267)` under `:hover`, instead of Fluent's item look.
+
+### ITEMS-162: A selected style on an item's presenter border is written for the selected item only
+
+- **Given** a `ListBox` whose style gives `ListBoxItem:selected /template/ ContentPresenter` a `BorderThickness` of `3,0,0,0` and an amber `BorderBrush` (Ticker's watchlist), its first item selected
+- **When** the page is rendered
+- **Then** the items' class writes no border at rest and the 3 px left border in amber only while an item's radio is checked, so the unselected rows carry no left border and the selected one shows the amber bar, as Avalonia draws them.
+

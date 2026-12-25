@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -159,11 +160,23 @@ internal static class ListWriters
             return context.Sheet.Class(null, style);
         }
 
-        style.Append(presenter.BorderThickness != default ? $"border-width:{BoxStyles.Edges(presenter.BorderThickness)};border-style:solid;" : string.Empty);
-        style.Append(presenter.CornerRadius != default ? $"border-radius:{BoxStyles.Corners(presenter.CornerRadius)};" : string.Empty);
+        var frame = Frame(item, presenter);
+        Control part = frame is null ? presenter : frame;
+        var border = ItemLooks.RestBorder(item, part);
+        style.Append(border != default ? $"border-width:{BoxStyles.Edges(border)};border-style:solid;" : string.Empty);
+        var corners = frame?.CornerRadius ?? presenter.CornerRadius;
+        style.Append(corners != default ? $"border-radius:{BoxStyles.Corners(corners)};" : string.Empty);
+        style.Append(frame is { Padding: var padding } && padding != default ? $"padding:{BoxStyles.Edges(padding + item.Padding)};" : string.Empty);
         style.Append(presenter.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
-        return context.Sheet.Class(ItemLooks.Class(context, item, presenter, presenter, ItemLooks.Checked), style);
+        return context.Sheet.Class(ItemLooks.Class(context, item, part, presenter, ItemLooks.Checked), style);
     }
+
+    /// <summary>
+    /// The named border an item container theme draws around the content presenter as its template's root (a game tile's
+    /// frame, ITEMS-161), whose look the item's label takes; null for Fluent's, whose presenter is the root.
+    /// </summary>
+    private static Border? Frame(ContentControl item, ContentPresenter presenter) =>
+        item.GetVisualChildren().FirstOrDefault() is Border { Name.Length: > 0 } frame && frame.IsVisualAncestorOf(presenter) ? frame : null;
 
     /// <summary>The item container's box from its theme: padding, sizes, the font its content presenter gives the content where it differs from the list's, and where its content sits.</summary>
     private static string ItemBox(ListBox list, ContentControl item, ContentPresenter? presenter)

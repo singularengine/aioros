@@ -491,6 +491,22 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is rendered
 - **Then** it is a `<label>` taking the card's look with its checked look `:has(input:checked)`, holding its checkbox `<input>` drawn as the indicator (the check as an SVG background while checked) among the template's other parts, and a post that omits it unchecks it as BUTTONS-03 says.
 
+### BUTTONS-145: A toggle button drawn by its own template holds its template's parts
+
+- **Given** a `ToggleButton` whose control theme (not Fluent's) draws a pill: a named root border (`PART_Frame`, radius 999, 14 by 7 px padding, a `#14FFFFFF` fill and a 1 px `#22FFFFFF` border) around a row of an 8 px `Ellipse` dot (`#5B6070`) and its content presenter, its `:checked` styles turning the foreground white, the dot `#2BD18B` (`^:checked /template/ Ellipse#PART_Dot`) and the frame's border `#552BD18B` (Arcade Hub's friends pill), checked, and the same toggle unchecked
+- **When** the page is rendered
+- **Then** each is a `<label>` that takes the frame's look and holds its checkbox `<input>` (posting `on` as BUTTONS-03 says) and the template's parts: the dot an 8 px circle filled `#5B6070` at rest, the checked fill, border and foreground written under `:has(input:checked)`, the same classes for both toggles, and no Fluent accent fill (`#0078d4`-like `ToggleButtonBackgroundChecked`) anywhere.
+
+*Precedent: Avalonia's `ToggleButton` is drawn by whatever template its theme gives (`ControlTheme`, `TargetType="ToggleButton"`); Aioros writes a choice whose theme is a card the same way (BUTTONS-114), its native input keeping the form and the keyboard.*
+
+### BUTTONS-146: A themed button's bound content shown by its template's presenter is planned
+
+- **Given** a `Button` whose control theme's template shows its content through an unnamed `ContentPresenter` (`Content="{TemplateBinding Content}"`) inside a named border, its `Content` bound with `StringFormat='{}{0} played'`, in the `ContentTemplate` of a `TransitioningContentControl` (Arcade Hub's ghost button), compiled for Earth
+- **When** the plan writes the page for Jupiter
+- **Then** the page keeps its plan and the button reads `Jupiter played`, with no `Earth`.
+
+*Precedent: Avalonia's `ContentPresenter` shows whatever its `Content` is bound to, named `PART_ContentPresenter` or not; a template's presenter bound to the button's `Content` shows it as the Fluent one does (BUTTONS-16).*
+
 ## Key binding
 
 ### BUTTONS-97: Key bindings are written as hidden command buttons

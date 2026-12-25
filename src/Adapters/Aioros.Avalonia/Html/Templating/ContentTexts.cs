@@ -88,13 +88,15 @@ internal static class ContentTexts
 
     /// <summary>
     /// The bound property of its templated control a presenter shows as text: a content control's content in its
-    /// <c>PART_ContentPresenter</c>, or any property of a library's control written through its template that the
+    /// <c>PART_ContentPresenter</c> or in a presenter of the app's template bound to it (<c>{TemplateBinding Content}</c>,
+    /// BUTTONS-146), or any property of a library's control written through its template that the
     /// presenter's content reads unchanged (<c>Content="{TemplateBinding Title}"</c>, Aioros.Cosmo's <c>Alert.Title</c>),
     /// which Avalonia shows as a text block as it shows a content.
     /// </summary>
     private static (StyledElement Owner, AvaloniaProperty Property)? Presents(ContentPresenter presenter, StyledElement parent)
     {
-        if (parent is ContentControl owner && presenter.Name == "PART_ContentPresenter" && Equals(presenter.Content, owner.Content))
+        if (parent is ContentControl owner && Equals(presenter.Content, owner.Content)
+            && (presenter.Name == "PART_ContentPresenter" || TemplateBindings.Bound(presenter, ContentPresenter.ContentProperty) is { } bound && ReferenceEquals(bound.Parent, owner) && bound.Property == ContentControl.ContentProperty))
         {
             return Shown(owner) ? (owner, ContentControl.ContentProperty) : null;
         }

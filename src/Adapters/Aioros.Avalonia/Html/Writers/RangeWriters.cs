@@ -6,6 +6,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -37,6 +38,36 @@ internal static class RangeWriters
         }
 
         context.Plan.Literal($"{RangeParts.Disabled(slider)}>");
+    }
+
+    /// <summary>Whether a range control is an app's or a library's own (a knob), which no writer of Avalonia's ranges draws (RANGES-65).</summary>
+    public static bool Drawn(RangeBase range) => range.GetType().Assembly != typeof(RangeBase).Assembly;
+
+    /// <summary>
+    /// An app's own range control as its template's parts with a transparent range input over them, posting its value as
+    /// it changes, so the browser gives it the pointer and the keyboard a range input has; its own input overrides run on
+    /// the desktop only, as the build reports (RANGES-65).
+    /// </summary>
+    public static void WriteDrawnRange(HtmlContext context, RangeBase range, ParentKind parent)
+    {
+        var style = context.Box(range, parent);
+        style.Append("position:relative;");
+        context.Plan.Literal("<div");
+        context.Root(range, null, style);
+        context.Plan.Literal(">");
+        ThemeLooks.ExpandTemplates(range);
+        foreach (var part in range.GetVisualChildren().OfType<Control>())
+        {
+            context.Write(part, ParentKind.Single);
+        }
+
+        context.Sheet.AddRule("rgo", ".rgo{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}\n");
+        var step = range.SmallChange > 0 ? CssValues.Num(range.SmallChange) : "any";
+        context.Plan.Literal("<input type=\"range\" name=\"f");
+        context.Field(range);
+        context.Plan.Literal($"\" min=\"{CssValues.Num(range.Minimum)}\" max=\"{CssValues.Num(range.Maximum)}\" step=\"{step}\" value=\"");
+        context.Plan.Value(range, RangeBase.ValueProperty, ValueFormat.CssNumber);
+        context.Plan.Literal("\"" + ChangedFields.Dragged(range, RangeBase.ValueProperty) + $" class=\"rgo\"{RangeParts.Disabled(range)}></div>");
     }
 
     public static void WriteProgress(HtmlContext context, ProgressBar bar, ParentKind parent)

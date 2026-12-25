@@ -187,6 +187,52 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "BUTTONS-145")]
+    public async Task AToggleButtonDrawnByItsOwnTemplateHoldsItsTemplatesPartsAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel.Resources>
+                <ControlTheme x:Key="Pill" TargetType="ToggleButton">
+                  <Setter Property="Foreground" Value="#A9A9C0" />
+                  <Setter Property="Template">
+                    <ControlTemplate>
+                      <Border Name="PART_Frame" CornerRadius="999" Padding="14,7" Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Ellipse Name="PART_Dot" Width="8" Height="8" Fill="#5B6070" VerticalAlignment="Center" />
+                          <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </ControlTemplate>
+                  </Setter>
+                  <Style Selector="^:checked"><Setter Property="Foreground" Value="#FFFFFF" /></Style>
+                  <Style Selector="^:checked /template/ Ellipse#PART_Dot"><Setter Property="Fill" Value="#2BD18B" /></Style>
+                  <Style Selector="^:checked /template/ Border#PART_Frame"><Setter Property="BorderBrush" Value="#552BD18B" /></Style>
+                </ControlTheme>
+              </StackPanel.Resources>
+              <ToggleButton Theme="{StaticResource Pill}" Content="Friends" IsChecked="True" />
+              <ToggleButton Theme="{StaticResource Pill}" Content="Party" />
+            </StackPanel>
+            """);
+
+        var html = EngineFixture.Body(page);
+        var labels = Regex.Matches(html, "<label class=\"([^\"]+)\">(.*?)</label>").Select(static match => (Classes: match.Groups[1].Value, Inside: match.Groups[2].Value)).ToList();
+        var css = page.Css;
+
+        Assert.Equal(2, labels.Count);
+        Assert.Equal(labels[0].Classes, labels[1].Classes);
+        Assert.All(labels, static label => Assert.Matches("<input type=\"checkbox\"[^>]*name=\"f[^\"]+\"(?: data-aioros-local=\"\")? value=\"on\"", label.Inside));
+        Assert.Contains(" checked", labels[0].Inside.Split('>')[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(" checked", labels[1].Inside.Split('>')[0], StringComparison.Ordinal);
+        Assert.Contains(">Friends<", labels[0].Inside, StringComparison.Ordinal);
+        var dot = Regex.Match(css, ":has\\(input:checked\\) \\.(d[0-9a-f]+)\\{background:#2bd18b!important;\\}").Groups[1].Value;
+        var rest = Regex.Match(labels[0].Inside, $"<div class=\"{dot} (k[0-9a-f]+)\"></div>").Groups[1].Value;
+        Assert.Matches($"\\.{rest}\\{{[^}}]*width:8px;height:8px;[^}}]*background:#5b6070;", css);
+        Assert.Matches(":has\\(input:checked\\)\\{[^}]*color:#ffffff", css);
+        Assert.Contains("border-radius:", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-130")]
     public async Task AToggleContentControlsTakeItsCheckedColorAsync()
     {
@@ -389,6 +435,33 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.Equal(clear.Mark, indeterminate.Mark);
         Assert.DoesNotContain("url(", rest, StringComparison.Ordinal);
         Assert.Contains("url(", checkedRule, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-146")]
+    public async Task AThemedButtonsBoundContentShownByItsTemplatesPresenterIsPlannedAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <UserControl.Resources>
+              <ControlTheme x:Key="Ghost" TargetType="Button">
+                <Setter Property="Template">
+                  <ControlTemplate>
+                    <Border Name="PART_Frame" Padding="{TemplateBinding Padding}"><ContentPresenter Content="{TemplateBinding Content}" /></Border>
+                  </ControlTemplate>
+                </Setter>
+              </ControlTheme>
+            </UserControl.Resources>
+            <TransitioningContentControl Content="{Binding Selected}">
+              <TransitioningContentControl.ContentTemplate>
+                <DataTemplate x:DataType="m:Planet"><Button Theme="{StaticResource Ghost}" Content="{Binding Name, StringFormat='{}{0} played'}" /></DataTemplate>
+              </TransitioningContentControl.ContentTemplate>
+            </TransitioningContentControl>
+            """, new Arcade());
+        var html = EngineFixture.Body(page, new Arcade { Index = 1 });
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Contains("Jupiter played", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Earth", html, StringComparison.Ordinal);
     }
 
     private static string Rules(CompiledPage page, string html, int index)

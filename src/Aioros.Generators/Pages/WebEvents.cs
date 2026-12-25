@@ -74,6 +74,7 @@ internal static class WebEvents
 
             Follow(output, sites, ViewCalls.Find(compilation, interactive, classes, output.CancellationToken));
             DesktopCalls.Report(output, compilation, interactive, files);
+            WebOverrides.Report(output, compilation, interactive);
         }
 
         if (Emits(compilation))

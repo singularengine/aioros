@@ -651,3 +651,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** it is laid out in Chromium at 700×600 and at 900×600
 - **Then** at 700 px the button sits below the title and the blue border fills from the header's bottom to 600 px, the document not scrolling; at 900 px the button sits beside the title and the border fills the rest the same way.
 
+### LAYOUT-117: A uniform grid's rows are equal
+
+*Precedent: Avalonia's `UniformGrid` measures every cell at the size of its largest child and arranges `Rows` rows of equal height; CSS Grid's `1fr` rows in a grid of indefinite height each take the largest row's content height; found in the lab's Calendar, whose month rows were 118 to 185 px on the web and all 146 px on the desktop.*
+
+- **Given** a `UniformGrid` with two columns and three rows in a stack, one cell 80 px tall and the others 20 px, and one 300 px tall with `Rows="3"` and two children
+- **When** they are laid out in Chromium
+- **Then** each row of the first is 80 px tall, and each row of the second 100 px, its empty third row kept.
+

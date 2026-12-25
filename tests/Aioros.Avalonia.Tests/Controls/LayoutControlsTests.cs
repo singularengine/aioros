@@ -1069,6 +1069,27 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-117")]
+    public async Task AUniformGridsRowsAreEqualAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Width="300" HorizontalAlignment="Left">
+              <UniformGrid Columns="2" Rows="3">
+                <Border Height="80" Background="#111" /><Border Height="20" Background="#222" /><Border Height="20" Background="#333" />
+                <Border Height="20" Background="#444" /><Border Height="20" Background="#555" /><Border Height="20" Background="#666" />
+              </UniformGrid>
+              <UniformGrid Height="300" Rows="3" Columns="1"><Border Background="#777" /><Border Background="#888" /></UniformGrid>
+            </StackPanel>
+            """);
+
+        var rows = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 400, 800, """
+            () => [...document.querySelectorAll('div')].filter(e => getComputedStyle(e).display === 'grid' && getComputedStyle(e).gridTemplateRows.split(' ').length === 3).map(e => getComputedStyle(e).gridTemplateRows).join(' | ')
+            """);
+
+        Assert.Equal("80px 80px 80px | 100px 100px 100px", rows);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-112")]
     public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
     {

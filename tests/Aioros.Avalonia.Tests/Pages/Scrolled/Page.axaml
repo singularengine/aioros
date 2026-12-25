@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aioros.Avalonia.Tests.Pages.ScrolledPage">
+  <StackPanel>
+    <ScrollViewer x:Name="Hours" Height="200" Loaded="OnHoursLoaded">
+      <Border Height="2000" Background="LightBlue" />
+    </ScrollViewer>
+    <ScrollViewer x:Name="Still" Height="200">
+      <Border Height="2000" Background="LightGreen" />
+    </ScrollViewer>
+  </StackPanel>
+</UserControl>

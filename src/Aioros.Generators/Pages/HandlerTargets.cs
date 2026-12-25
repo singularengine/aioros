@@ -84,6 +84,10 @@ internal sealed class HandlerTargets(SemanticModel model, INamedTypeSymbol owner
     /// The element of the class's XAML a receiver names by its <c>x:Name</c> when the compilation cannot resolve it: the
     /// field Avalonia's name generator declares for it, which another generator's compilation does not see.
     /// </summary>
+    /// <summary>Whether an element of the page's XAML subscribes the method to one of the events (<c>Loaded="OnHoursLoaded"</c>).</summary>
+    public bool Subscribes(string[] events, string method) =>
+        xaml is not null && xaml.Root.DescendantsAndSelf().Any(element => element.Attributes().Any(attribute => Array.IndexOf(events, attribute.Name.LocalName) >= 0 && attribute.Value.Trim() == method));
+
     public XElement? Unresolved(ExpressionSyntax? receiver) =>
         receiver is not null && xaml is not null && model.GetSymbolInfo(receiver).Symbol is null ? Named(receiver) : null;
 

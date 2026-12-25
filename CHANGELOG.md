@@ -42,6 +42,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A `ScrollViewer`'s `Offset` a page's code sets as it loads (in its `Loaded` handler) scrolls the browser's viewer there, as the desktop does; it was reported (`AIOROS069`) and the viewer opened at its top (LAYOUT-120).
 - A `MenuItem` with a command is clicked as Avalonia's menu clicks it: a toggle item flips before its command runs, and its `Click` is raised, so a handler added with `handledEventsToo` runs after the command; the web ran the command alone (NAVIGATION-126).
 - A post renders in the culture its view model chose: a `CultureInfo.CurrentCulture` set in a changed hook was given back by the execution context, so a `StringFormat` used the previous post's culture (SSR-651, SSR-652, #277).
 - A post answers once the short timers its binding started have fired (a debounced search through the injected `TimeProvider`), and a two-way text box without a `Delay` posts as typing pauses (SSR-654, #277).

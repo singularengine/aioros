@@ -56,5 +56,10 @@ internal static class PageWindows
         Realization.Realize(window);
         CultureDefaults.Apply(window);
         Dispatcher.UIThread.RunJobs();
+        if (Html.Panels.ScrollOffsets.Unmeasured(window))
+        {
+            Realization.Measure(window);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 }

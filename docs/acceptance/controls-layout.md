@@ -674,3 +674,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a dialog's vertical stack holding a border `Height="200"` around a Fluent scroll viewer of a long wrapped text, followed by a button, and, in the same stack, a scroll viewer around a short text with no bounded ancestor below the stack
 - **When** the page is laid out in the browser
 - **Then** the first viewer's box scrolls vertically (`overflow-y:auto`, its scroll height above its client height) and the border stays 200 px tall, so the button below it is what the pointer finds; the second viewer does not scroll (`overflow-y:visible`), as Avalonia measures it with an infinite height.
+
+### LAYOUT-120: A scroll viewer's offset the page's code sets as it loads scrolls the browser's viewer
+
+*Precedent: found in the lab's Calendar, whose day opened at 01:00 on the web and at 08:00 on the desktop, its code setting the hours viewer's `Offset` in its `Loaded` handler; Avalonia raises `Loaded` after the first layout (`DispatcherPriority.Loaded` runs after the layout pass), so the offset is coerced to a real extent, and the value set before an extent exists is coerced again as the extent changes (`ScrollViewer.OnPropertyChanged` calls `CoerceValue(OffsetProperty)` on `Extent` and `Viewport`), Avalonia 12.2.1; a load-time `ScrollToEnd` is followed the same way (GENERATOR-448).*
+
+- **Given** a page whose code-behind sets a 200 px `ScrollViewer`'s `Offset` to `0,700` in the viewer's `Loaded` handler, around a 2000 px box, and a second viewer of the same size whose offset nothing sets
+- **When** the page is rendered
+- **Then** the first viewer's scrolling element carries `data-aioros-offset="0,700"`, which the scroll module scrolls it to as for a bound offset (LAYOUT-110), and the second carries no offset.

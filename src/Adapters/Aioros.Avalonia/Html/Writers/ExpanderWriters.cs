@@ -22,10 +22,15 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class ExpanderWriters
 {
-    /// <summary>The header toggle of an expander whose theme is not Fluent's, when its template root is a named border or a panel; or null.</summary>
+    /// <summary>
+    /// The header toggle of an expander, when its template root is a named border or a panel; or null. Fluent's own
+    /// theme expanding down is written through its template as any other (NAVIGATION-129): its header 48 px tall at
+    /// least, the chevron at its end turned half a turn while open, the content in its bordered box below; the other
+    /// directions keep the summary with a leading chevron.
+    /// </summary>
     public static ToggleButton? Header(Expander expander)
     {
-        if (ThemeLooks.FromFluent(expander, typeof(Expander)) || ItemLooks.Part<ToggleButton>(expander, "ExpanderHeader") is not { } toggle)
+        if ((Fluent(expander) && expander.ExpandDirection != ExpandDirection.Down) || ItemLooks.Part<ToggleButton>(expander, "ExpanderHeader") is not { } toggle)
         {
             return null;
         }
@@ -76,14 +81,16 @@ internal static class ExpanderWriters
         var look = top is Border { Name: { } name } ? ThemeLooks.Of(toggle, name, ThemeLooks.PressStates) : Look.None;
         var summary = new StringBuilder();
         BoxStyles.Font(summary, toggle.FontSize, toggle.FontWeight, Equals(toggle.Foreground, expander.Foreground) ? null : toggle.Foreground);
-        summary.Append(look.Css);
+        summary.Append(Fluent(expander) ? Unrounded(look.Css) : look.Css);
         summary.Append(top is Border ? "display:block;" : "display:flex;flex-direction:column;");
         summary.Append(double.IsNaN(toggle.Height) ? string.Empty : $"height:{CssValues.Px(toggle.Height)};");
+        summary.Append(top is Border && toggle.MinHeight > 0 ? $"display:grid;min-height:{CssValues.Px(toggle.MinHeight)};" : string.Empty);
         summary.Append(Fits(toggle.HorizontalAlignment));
         context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}{Fade(context, expander)}\"");
         Open(context, expander);
-        context.Plan.Literal($"{Marks(context, expander)}><summary class=\"{context.Sheet.Class(context.Sheet.States(look), summary)}\">");
+        context.Plan.Literal($"{Marks(context, expander)}><summary class=\"{context.Sheet.Class(CssValues.Join(context.Sheet.States(look), FluentCorners(context, expander)), summary)}\">");
         OpenLooks(context, expander, toggle);
+        FluentLooks(context, expander, toggle);
         if (top is Border root)
         {
             if (root.Child is { } parts)
@@ -119,6 +126,45 @@ internal static class ExpanderWriters
             context.Sheet.AddRule(name, string.Concat(look.States.Select(state => $"details>summary:{state.Selector} .{name}{{{state.Rule.Replace(";", "!important;", StringComparison.Ordinal)}}}")) + "\n");
             context.AddStateClass(part, name, expander);
         }
+    }
+
+    /// <summary>Whether the expander wears Fluent's own theme, whose template draws its fill on the content's box rather than on the expander.</summary>
+    public static bool Fluent(Expander expander) => ThemeLooks.FromFluent(expander, typeof(Expander));
+
+    /// <summary>
+    /// What Fluent's template changes as the expander opens, which its styles key on the toggle's tag rather than its
+    /// <c>:checked</c>: the chevron turned half a turn in 62.5 ms, and (<see cref="FluentCorners"/>) the header's corners,
+    /// all of the expander's while closed and the top ones while open.
+    /// </summary>
+    private static void FluentLooks(HtmlContext context, Expander expander, ToggleButton toggle)
+    {
+        if (!Fluent(expander))
+        {
+            return;
+        }
+
+        if (toggle.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => part.Name == "ExpandCollapseChevron") is { } chevron)
+        {
+            context.Sheet.AddRule("xfc", "details>summary .xfc{transition:transform 62.5ms}details[open]>summary .xfc{transform:rotate(180deg)}\n");
+            context.AddStateClass(chevron, "xfc", expander);
+        }
+    }
+
+    /// <summary>A look without its corners, which Fluent's header takes from the expander's state (<see cref="FluentCorners"/>) rather than its toggle's.</summary>
+    private static string Unrounded(string css) =>
+        string.Concat(css.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(static declaration => !declaration.StartsWith("border-radius:", StringComparison.Ordinal)).Select(static declaration => declaration + ";"));
+
+    private static string? FluentCorners(HtmlContext context, Expander expander)
+    {
+        if (!Fluent(expander))
+        {
+            return null;
+        }
+
+        var corners = expander.CornerRadius;
+        var name = "xf" + CssValues.Hash(BoxStyles.Corners(corners));
+        context.Sheet.AddRule(name, $"details:not([open])>summary.{name}{{border-radius:{BoxStyles.Corners(corners)}}}details[open]>summary.{name}{{border-radius:{BoxStyles.Corners(new CornerRadius(corners.TopLeft, corners.TopRight, 0, 0))}}}\n");
+        return name;
     }
 
     public static void Open(HtmlContext context, Expander expander) => WhileExpanded(context, expander, " open");
@@ -202,6 +248,13 @@ internal static class ExpanderWriters
         else if (gap > 0)
         {
             box.Append(CultureInfo.InvariantCulture, $"margin-top:{CssValues.Px(gap)};");
+        }
+
+        if (presenter?.GetVisualParent() is Border { Name: "ExpanderContent" } content && Fluent(expander))
+        {
+            var corners = expander.CornerRadius;
+            BoxStyles.Fill(box, content.Background, content.BorderBrush, content.BorderThickness, new CornerRadius(0, 0, corners.BottomRight, corners.BottomLeft), content.Padding);
+            box.Append(content.MinHeight > 0 ? $"min-height:{CssValues.Px(content.MinHeight)};box-sizing:border-box;" : string.Empty);
         }
 
         if (presenter is not null)

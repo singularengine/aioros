@@ -164,8 +164,14 @@ internal static class PageWriters
     public static void WriteHost(HtmlContext context, PageNavigationHost host, ParentKind parent) =>
         WriteChild(context, host.Page ?? host.Content, parent);
 
-    public static void WriteRefreshContainer(HtmlContext context, RefreshContainer container, ParentKind parent) =>
-        WriteChild(context, container.Content, parent);
+    /// <summary>A refresh container as a box placed where Avalonia places it, holding its content: pulling to refresh is the browser's own reload.</summary>
+    public static void WriteRefreshContainer(HtmlContext context, RefreshContainer container, ParentKind parent)
+    {
+        var style = context.Box(container, parent);
+        context.Plan.Literal($"<div class=\"{context.Classes(container, "c", style)}\">");
+        WriteChild(context, container.Content, ParentKind.Single);
+        context.Plan.Literal("</div>");
+    }
 
     /// <summary>
     /// A transitioning content control as its content in an element that names its page transition

@@ -22,7 +22,11 @@ internal static class CompositeWriters
     {
         var style = context.Box(expander, parent);
         BoxStyles.Font(style, expander.FontSize, expander.FontWeight, expander.Foreground);
-        BoxStyles.Fill(style, expander.Background, expander.BorderBrush, expander.BorderThickness, expander.CornerRadius, default);
+        if (!ExpanderWriters.Fluent(expander) || expander.ExpandDirection != ExpandDirection.Down)
+        {
+            BoxStyles.Fill(style, expander.Background, expander.BorderBrush, expander.BorderThickness, expander.CornerRadius, default);
+        }
+
         if (ExpanderWriters.Header(expander) is { } toggle)
         {
             ExpanderWriters.WriteThemed(context, expander, toggle, style);

@@ -25,11 +25,9 @@ internal sealed class ContainerWriter(HtmlContext context)
 {
     private PlanRecorder Plan => context.Plan;
 
-    public void Write(Control control, ParentKind parent)
+    /// <summary>Fails the plan for a panel it cannot write for each render, or warns about one whose places do not follow the browser's width.</summary>
+    private void Judge(Control control, ParentKind kind)
     {
-        var style = context.Box(control, parent);
-        style.Append(control.MinHeight > 0 && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
-        var (classes, kind) = PanelLayouts.Of(control, style, context.Sheet);
         if (kind == ParentKind.Arranged && ArrangedPanels.Unplanned((Panel)control) is { } unplanned)
         {
             Plan.Fail(unplanned);
@@ -38,6 +36,18 @@ internal sealed class ContainerWriter(HtmlContext context)
         {
             Plan.Warn(reflows);
         }
+        else if (Plan.Planning && control is Grid shared && SharedSizes.Unplanned(shared) is { } sized)
+        {
+            Plan.Fail(sized);
+        }
+    }
+
+    public void Write(Control control, ParentKind parent)
+    {
+        var style = context.Box(control, parent);
+        style.Append(control.MinHeight > 0 && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
+        var (classes, kind) = PanelLayouts.Of(control, style, context.Sheet);
+        Judge(control, kind);
 
         classes = CssValues.Join(classes, PanelSurfaces.Surface(control, style, context.Sheet));
         classes = CssValues.Join(classes, EmptyBoxes.Of(control, context.Sheet));
@@ -66,7 +76,18 @@ internal sealed class ContainerWriter(HtmlContext context)
         context.DynamicStyle(control);
         Plan.Literal(IsItemsPanel(control, out _) && AutomationSemantics.Attributes(context, control, tag).Length == 0 ? " role=\"list\">" : ">");
         context.Flags.WriteField(control);
+        var tracks = kind == ParentKind.Dock && control is Panel docked && DockAreas.Requeried(docked) ? docked : null;
+        if (tracks is not null)
+        {
+            var inner = DockAreas.Tracks(tracks);
+            var layout = new StringBuilder("grid-area:1/1;min-height:0;");
+            DockAreas.Layout(tracks, layout);
+            context.Flags.Visit(inner);
+            Plan.Literal($"<div class=\"{context.Flags.Classes(inner, null, layout)}\">");
+        }
+
         WriteChildren(control, kind);
+        Plan.Literal(tracks is null ? string.Empty : "</div>");
         RangeGroups.Close(context, control);
         ChoiceLists.Write(context, control);
         DragWriters.Close(context, control);
@@ -126,7 +147,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         }
 
         var listed = IsItemsPanel(control, out _);
-        var children = control.GetVisualChildren().ToList();
+        var children = control is RelativePanel relative ? RelativePlacement.Ordered(relative).ConvertAll(static child => (global::Avalonia.Visual)child) : control.GetVisualChildren().ToList();
         var list = Plan.Planning ? null : ItemIdentity.OfPanel(Plan, control, children);
         if (list is not null)
         {

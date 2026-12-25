@@ -15,7 +15,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// items in the window the page writes (<see cref="ListWindows"/>), realized through the repeater as its viewport would
 /// realize them, laid out as its layout lays them: a <c>UniformGridLayout</c> as a CSS grid of as many columns of at least
 /// <c>MinItemWidth</c> as fit, its rows at least <c>MinItemHeight</c> tall, a <c>StackLayout</c> as a stack, a
-/// <c>WrapLayout</c> as a wrapping row; a bound repeater is planned as a repeat of its first item.
+/// <c>WrapLayout</c> as a wrapping row, a layout of the app's where it arranged each element; a bound repeater is planned
+/// as a repeat of its first item.
 /// </summary>
 internal static class RepeaterWriters
 {
@@ -27,6 +28,11 @@ internal static class RepeaterWriters
         repeater.UpdateLayout();
         var style = context.Box(repeater, parent);
         var kind = Layout(repeater.Layout, style);
+        if (kind == ParentKind.Arranged)
+        {
+            Arranged(context, repeater, style);
+        }
+
         context.Plan.Literal($"<div role=\"list\" class=\"{context.Classes(repeater, null, style)}\">");
         var bound = LocalBindings.IsBound(repeater, ItemsRepeater.ItemsSourceProperty);
         if (context.Plan.Planning && context.Plan.BoundPath(repeater, ItemsRepeater.ItemsSourceProperty) is { } path)
@@ -108,9 +114,35 @@ internal static class RepeaterWriters
             case StackLayout column:
                 style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-direction:column;row-gap:{CssValues.Px(column.Spacing)};");
                 return ParentKind.Column;
-            default:
+            case null:
                 style.Append("display:flex;flex-direction:column;");
                 return ParentKind.Column;
+            default:
+                return ParentKind.Arranged;
+        }
+    }
+
+    /// <summary>
+    /// A repeater laid out by a layout of the app's (a <c>VirtualizingLayout</c> or <c>NonVirtualizingLayout</c> of its
+    /// own), whose <c>MeasureOverride</c> and <c>ArrangeOverride</c> the browser cannot run: written as a panel of the app's
+    /// that arranges its children (LAYOUT-121), each element where the layout arranged it at the page's size; a bound
+    /// repeater's items are the engine's to place for each render, and one without a width of its own warns that its
+    /// places do not follow another width (LAYOUT-142).
+    /// </summary>
+    private static void Arranged(HtmlContext context, ItemsRepeater repeater, StringBuilder style)
+    {
+        var name = repeater.Layout!.GetType().Name;
+        Panels.ArrangedPanels.LaidOut(repeater);
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{CssValues.Px(repeater.Bounds.Height)};");
+        style.Append(double.IsNaN(repeater.Width) && repeater.HorizontalAlignment != HorizontalAlignment.Stretch ? $"width:{CssValues.Px(repeater.Bounds.Width)};" : string.Empty);
+        if (context.Plan.Planning && LocalBindings.IsBound(repeater, ItemsRepeater.ItemsSourceProperty))
+        {
+            context.Plan.Fail($"an ItemsRepeater laid out by {name}, which places the items of a bound list in its ArrangeOverride, which the plan cannot run for each render's items");
+        }
+
+        if (double.IsNaN(repeater.Width))
+        {
+            context.Plan.Warn($"an ItemsRepeater laid out by {name} arranges its items in the layout's ArrangeOverride, which the browser cannot run, so the web places them where Avalonia arranges them at the page's size ({CssValues.Px(repeater.Bounds.Width)} wide) and they do not follow another width");
         }
     }
 }

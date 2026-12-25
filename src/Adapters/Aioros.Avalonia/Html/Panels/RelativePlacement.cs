@@ -41,7 +41,7 @@ internal static class RelativePlacement
 
         Horizontal(panel, child, style);
         Vertical(panel, child, style);
-        return style.ToString();
+        return style.Append(Layer(panel, child)).ToString();
     }
 
     private static void Horizontal(RelativePanel panel, Control child, StringBuilder style)
@@ -95,14 +95,65 @@ internal static class RelativePlacement
 
         foreach (var (inset, property, side) in siblings)
         {
-            if (Target(panel, child, property) is { } anchor)
+            if (Target(panel, child, property) is { } anchor && child.GetValue(property) is Control target)
             {
-                return $"{inset}:anchor({anchor} {side});";
+                var margin = Beyond(target.Margin, side, aligned: side == inset);
+                return margin == 0
+                    ? $"{inset}:anchor({anchor} {side});"
+                    : string.Create(CultureInfo.InvariantCulture, $"{inset}:calc(anchor({anchor} {side}) {(margin < 0 ? '+' : '-')} {CssValues.Px(Math.Abs(margin))});");
             }
         }
 
         return string.Empty;
     }
+
+    /// <summary>
+    /// How far past an anchor's border edge the sibling's margin box reaches, which Avalonia's <c>RelativePanel</c> places
+    /// children against (it arranges each in a rectangle of its desired size, margin included), where CSS anchors to the
+    /// border box: positive where an aligned edge moves outward, negative where a neighbor's inset grows.
+    /// </summary>
+    private static double Beyond(Thickness margin, string side, bool aligned)
+    {
+        var reach = side switch
+        {
+            "left" => margin.Left,
+            "right" => margin.Right,
+            "top" => margin.Top,
+            _ => margin.Bottom,
+        };
+        return aligned ? reach : -reach;
+    }
+
+    /// <summary>
+    /// The children in an order where each comes after the siblings it is placed against, as Avalonia's <c>RelativePanel</c>
+    /// sorts its dependency graph before arranging: CSS anchors a positioned box only to an anchor laid out before it
+    /// (CSS Anchor Positioning, acceptable anchor elements); a cycle keeps the rest in their order.
+    /// </summary>
+    public static List<Control> Ordered(RelativePanel panel)
+    {
+        var left = panel.Children.ToList();
+        var placed = new List<Control>(left.Count);
+        while (left.Count > 0)
+        {
+            var next = left.Find(child => References.All(property => child.GetValue(property) is not Control target || ReferenceEquals(target, child) || !left.Contains(target)));
+            if (next is null)
+            {
+                placed.AddRange(left);
+                break;
+            }
+
+            placed.Add(next);
+            left.Remove(next);
+        }
+
+        return placed;
+    }
+
+    /// <summary>A child's layer where the panel writes its children in another order than its own: its index, as Avalonia draws children in their order.</summary>
+    private static string Layer(RelativePanel panel, Control child) =>
+        child.ZIndex == 0 && !Ordered(panel).SequenceEqual(panel.Children)
+            ? string.Create(CultureInfo.InvariantCulture, $"z-index:{panel.Children.IndexOf(child)};")
+            : string.Empty;
 
     private static string? Target(RelativePanel panel, Control child, AvaloniaProperty property) =>
         child.GetValue(property) is Control target && panel.Children.Contains(target) ? Anchor(panel, target) : null;

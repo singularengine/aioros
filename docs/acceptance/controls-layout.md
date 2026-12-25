@@ -776,3 +776,133 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a horizontal `StackPanel` holding a `TextBlock` with `MaxWidth="300"` and a 14 px border, and a `TextBlock` with the same maximum in the vertical panel around it
 - **When** the page is rendered
 - **Then** the text in the row has `max-width:300px` and no `margin:0px auto`, and the text in the column keeps `margin:0px auto 0px auto;`, centred in its wider slot as Avalonia centres it.
+## Lab layouts, fourth batch
+
+### LAYOUT-130: An element the page's code brings into view is brought into the browser's view
+
+*Precedent: Avalonia's `BringIntoView` raises `RequestBringIntoView`, which the nearest `ScrollContentPresenter` handles by the least scroll that shows the element (`ComputeScrollOffsetWithMinimalScroll`: its start when it is above and smaller than the viewport, its end when it is below), as the browser's `scrollIntoView({block:"nearest"})` and Chromium's `ScrollRectToVisible` do. The engine lays its window out at its own size, 1280 px wide, so an offset it computed is not the browser's; on the web engine the request is handled where it is raised, before any presenter moves, and its target's element is marked (`data-aioros-into-view`) for the scroll module to bring into view by Avalonia's rule in the browser's viewport. Found in the lab's Atrium, whose hall stopped 320 px short of the picked work and could not scroll back to the first one, and Docket, whose outline never moved the document.*
+
+- **Given** a page whose code-behind calls `BringIntoView` on the work its thumbnail list selects (`SelectionChanged`), the works eight 300 px borders in a horizontal scroll viewer stretched across a 600 px window
+- **When** the visitor picks the last work, then the first, then the third
+- **Then** the viewer scrolls to 1800 px (the last work flush with its right edge), back to 0, then to 300 px (the third work's end at the viewer's right edge), the browser's 600 px viewport rather than the engine's.
+
+### LAYOUT-131: A list scrolls its selected item into view
+
+*Precedent: Avalonia's `SelectingItemsControl.AutoScrollToSelectedItem`, true by default, scrolls the selected container into view as the list is shown and whenever the selection moves (`ScrollIntoView`), by the same least scroll; found in the lab's Atrium, whose desktop window opened at its thumbnail strip while the web opened at the top.*
+
+- **Given** two 200 px high lists of twenty 40 px items, the 13th selected, the second with `AutoScrollToSelectedItem="False"`
+- **When** they are shown in Chromium, and the visitor selects the third item of the first
+- **Then** the first list carries `data-aioros-autoscroll` and opens scrolled to 320 px (the 13th item's end at its bottom), the second stays at 0, and selecting the third item scrolls the first to 80 px (its start at the top); each item keeps its 40 px.
+
+### LAYOUT-132: A scroll viewer's snap points are the browser's
+
+*Precedent: Avalonia's `ScrollViewer.HorizontalSnapPointsType` and `VerticalSnapPointsType` stop a scroll at the snap points of the stack panel it holds, aligned by `HorizontalSnapPointsAlignment`; CSS scroll snapping states the same (`scroll-snap-type` on the scroller, `scroll-snap-align` on its children, `scroll-snap-stop:always` for a single snap per gesture), as the carousel writer already does. Found in the lab's Atrium, whose hall stopped between paintings on the web.*
+
+- **Given** a 300 px wide horizontal scroll viewer with `HorizontalSnapPointsType="MandatorySingle"` and `HorizontalSnapPointsAlignment="Center"` around a horizontal stack of four 200 px borders
+- **When** it is laid out in Chromium and scrolled to 170 px
+- **Then** the viewer carries `scroll-snap-type:x mandatory`, the stack `data-aioros-snap="center always"`, whose children take `scroll-snap-align:center;scroll-snap-stop:always`, and the scroll settles at 150 px, the second border centered.
+
+### LAYOUT-133: An items panel's own size is written
+
+*Precedent: Avalonia lays a list's items panel out at the `Width` and `Height` it sets (`<WrapPanel Width="292" />`), centered across the list when the panel is stretched, as any sized control; found in the lab's Nimbus, whose seat map wrapped at the cabin's full width instead of six seats a row.*
+
+- **Given** a list 600 px wide whose items panel is a `WrapPanel Width="292"` holding twelve 40 px seats
+- **When** it is laid out in Chromium
+- **Then** the seats wrap six to a row, the first and last of each row where the desktop places them.
+
+### LAYOUT-134: An Auto column is as wide as its content
+
+*Precedent: Avalonia's `Grid` measures an `Auto` column with an infinite width, so its content takes the width it wants, beyond the grid's own; CSS's `auto` track caps it at the grid's free space and wraps the content, `max-content` does not. A wrapping text keeps CSS's width of its longest line before wrapping, where Avalonia takes the widest wrapped line (parity). Found in the lab's Atrium, whose text with `MaxWidth="520"` wrapped inside its 390 px card on the web and overflowed it on the desktop.*
+
+- **Given** a 390 px card holding a grid of two `Auto` columns, the first a wrapping text with `MaxWidth="520"` wider than the card on one line, the second a text
+- **When** it is laid out in Chromium
+- **Then** the second text starts where the desktop puts it, after the first text's full line.
+
+### LAYOUT-135: Columns that share a size group line up
+
+*Precedent: WPF's and Avalonia's `Grid.IsSharedSizeScope` with `ColumnDefinition.SharedSizeGroup` sizes every column of a group in the scope to its widest member, across grids no CSS grid holds together (`subgrid` needs one parent grid); each shared column is written at the width Avalonia laid the group out at, never narrower than its own content. Found in the lab's Quorum, whose header's "Seats" and "Vote" sat 10 to 18 px off the numbers under them.*
+
+- **Given** a shared-size scope of three grids, a star column and two `Auto` columns in the groups `Seats` and `Vote`, holding texts of different widths; and a bound list whose item grids share a group
+- **When** they are laid out in Chromium, and the list is compiled
+- **Then** each group's texts start where the desktop puts them, lined up from row to row; the list's plan is not reusable, its reason that the shared columns take the width of the widest member of their group, which the rows of a bound list change with each render.
+
+### LAYOUT-136: A relative panel aligns with a placed sibling and its margin
+
+*Precedent: Avalonia's `RelativePanel` places a child after the siblings it names, aligned with their margin boxes (`AlignRightWith`, `AlignLeftWith`) less its own margin; CSS anchor positioning resolves `anchor()` only against an anchor earlier in the tree, so children are written in the order the panel places them and stacked back in their own order (`z-index`). Found in the lab's Kinship, whose mother's parents were drawn over the father's.*
+
+- **Given** a 900 × 640 relative panel whose centered "Self" has a father and a mother above it, each with two parents placed above them by `AlignRightWith` and `AlignLeftWith` with margins, the parents written before the siblings they name
+- **When** it is laid out in Chromium
+- **Then** every name starts where the desktop puts it.
+
+### LAYOUT-137: A centered content wider than its scroll viewer starts at its left edge
+
+*Precedent: Avalonia's scroll content presenter arranges its child at least as wide as the child wants, so a centered child wider than the viewer starts at the extent's left edge and scrolls; CSS centers it over both edges and cuts its left part, which `align-self:safe center` prevents. Found in the lab's Kinship, whose zoomed family tree (a centered `LayoutTransformControl`) lost its left side.*
+
+- **Given** a 390 px scroll viewer with a horizontal scroll bar around a centered layout transform holding a 900 px grid with a text at its left and one at its right
+- **When** it is laid out in Chromium
+- **Then** both texts start where the desktop puts them, the left one at the viewer's left edge.
+
+### LAYOUT-138: A wrap panel packs its lines at its top
+
+*Precedent: Avalonia's `WrapPanel` arranges its lines from its top, whatever height it is given; a wrapping flex box spreads them over its height (`align-content:normal`), which `align-content:flex-start` turns off. Found in the lab's Tally, whose dish tiles started 313 px down an empty band.*
+
+- **Given** a dock panel holding a header text and a scroll viewer whose items control's panel is a `WrapPanel` with spacing, holding three tiles
+- **When** it is laid out in Chromium
+- **Then** each tile's text starts where the desktop puts it, under the header.
+
+### LAYOUT-139: A stretched control wider than its cell is centered on it
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` centers a stretched child whose minimum size is larger than its slot, overhanging it by half the difference on each side; CSS puts the overflow after the start, which a negative inline margin of half the difference (`min(0px, (100% - W) / 2)`) gives back. Found in the lab's Chorus, whose progress bars (Fluent's 200 px `MinWidth`) ran under the counts of their 187 px column.*
+
+- **Given** a grid of `18,*,40` columns 245 px wide holding a `ProgressBar` in its star column and a count in the last
+- **When** it is laid out in Chromium
+- **Then** the bar spans 12 to 212 px, 6.5 px over each side of its 187 px cell, as the desktop draws it.
+
+### LAYOUT-140: Two width queries on one container apply each at its width
+
+*Precedent: Avalonia applies each `ContainerQuery` of a container on its own; the trace of a query met inside another's must start from the width the outer trace probes and keep the other queries in the state they have there, or the inner query's setters land under the outer one's condition. Found in the lab's Helpdesk, whose 700 px setters applied from 1100 px down and whose rail never hid.*
+
+- **Given** a dock panel named `desk`, a query at `max-width:1100` narrowing its rail and one at `max-width:700` hiding it, docking the list at the top and setting the conversation's margin
+- **When** it is laid out in Chromium 1200, 900 and 600 px wide
+- **Then** the list's and the conversation's texts start where the desktop puts them at each width.
+
+### LAYOUT-141: A dock a width query moves its panel's child to is the browser's
+
+*Precedent: CSS container queries style a container's descendants, never the container, so a dock panel a query restyles (a child's `DockPanel.Dock` changes its tracks) writes its tracks on an element inside it, traced under each query as a descendant is. Found in the lab's Strata, whose side panel covered the map at 390 px, and Helpdesk, whose list did not move to the top.*
+
+- **Given** the dock panel of LAYOUT-140
+- **When** it is written, and laid out in Chromium 600 px wide
+- **Then** under the 700 px query its tracks element has the tracks of the list docked at the top (`auto` and `minmax(0,1fr)` rows, `auto` and `minmax(0,1fr)` columns), and both texts start where the desktop puts them.
+
+### LAYOUT-142: A repeater with a layout of its own is written where the layout places its items
+
+*Precedent: LAYOUT-121 writes a panel of the app's that arranges its children where Avalonia arranged them; a repeater laid out by the app's own `VirtualizingLayout` is the same. Found in the lab's Patchwork, whose 10-column quilt became a single column of 100 patches.*
+
+- **Given** a 300 px repeater whose layout of the app's places three items in two columns 40 px high, bound to a list, and one without a width
+- **When** they are compiled
+- **Then** the first is 80 px high and places its items at 0,0, 150,0 and 0,40, each 150 × 40; its plan is not reusable, its reason naming the layout; the second warns, naming the layout, that its places do not follow another width.
+
+### LAYOUT-143: A flyout button's stretched content fills it
+
+*Precedent: Avalonia's `Button` arranges a content with `HorizontalContentAlignment="Stretch"` across its whole width; a button with a flyout is written as a popover toggle whose content box must stretch as well. Found in the lab's Conductor, whose "Recent pipelines" chevron sat right after its text.*
+
+- **Given** a 300 px stretched button with a `MenuFlyout` and `HorizontalContentAlignment="Stretch"`, its content a dock panel with a chevron docked right and a text
+- **When** it is laid out in Chromium
+- **Then** the text and the chevron start where the desktop puts them, the chevron at the button's right edge.
+
+### LAYOUT-144: A viewbox scales by the smaller of its ratios, its maximum height included
+
+*Precedent: Avalonia's `Viewbox` measures its child against its own constraints, `MaxHeight` and `MaxWidth` included, and scales by the smaller ratio for `Uniform`; found in the lab's Quorum, whose hemicycle, limited by a style's `MaxHeight`, scaled by its width alone and spilled over the card.*
+
+- **Given** a 600 px stack holding a `Uniform` viewbox of a 400 × 214 canvas with `MaxHeight="100"` from a style, and a text after it
+- **When** it is laid out in Chromium
+- **Then** the text starts where the desktop puts it, 100 px and the stack's spacing down.
+
+### LAYOUT-145: A viewbox that only shrinks keeps a content that fits at its size
+
+*Precedent: Avalonia's `StretchDirection="DownOnly"` scales a child down only when it is larger than the viewbox's room, so in a centered stack, which measures it with its natural size, it stays at 1; found in the lab's Lexicon, whose 68 px word showed about 20 px high.*
+
+- **Given** a centered stack in a 580 × 300 border holding a text, a `DownOnly` viewbox of a 68 px word and a text
+- **When** it is laid out in Chromium
+- **Then** the three texts start where the desktop puts them, the word at its full size.
+

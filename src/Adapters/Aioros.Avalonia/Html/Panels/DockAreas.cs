@@ -12,6 +12,28 @@ internal static class DockAreas
     /// <summary>Whether a panel is written as a <c>DockPanel</c>: one, or a library's panel that asks for it with <c>a:Web.Layout="Dock"</c>.</summary>
     public static bool Docks(Panel panel) => panel is DockPanel || Web.GetLayout(panel) == "Dock";
 
+    private static readonly global::Avalonia.AttachedProperty<Border?> TracksProperty =
+        global::Avalonia.AvaloniaProperty.RegisterAttached<Panel, Panel, Border?>("AiorosDockTracks");
+
+    /// <summary>
+    /// Whether a dock panel is a container that its own width queries restyle: CSS queries a container's descendants only,
+    /// never the container, so its tracks, which its children's docks give, are an element inside it (LAYOUT-141).
+    /// </summary>
+    public static bool Requeried(Panel panel) => Variants.ContainerQueries.All(panel).Any();
+
+    /// <summary>The stand-in the tracks element of a requeried dock panel is traced by, one per panel, so its look varies with the panel's queries as a descendant's does.</summary>
+    public static Border Tracks(Panel panel)
+    {
+        if (panel.GetValue(TracksProperty) is { } tracks)
+        {
+            return tracks;
+        }
+
+        var made = new Border();
+        panel.SetValue(TracksProperty, made);
+        return made;
+    }
+
     public static void Layout(Panel panel, StringBuilder style)
     {
         var (top, left, right, bottom) = Counts(panel, panel.Children.Count);

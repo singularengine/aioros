@@ -26,8 +26,10 @@ internal static class ScrollOffsets
     private static bool Set(ScrollViewer scroll) =>
         scroll.TemplatedParent is null && scroll.IsSet(ScrollViewer.OffsetProperty) && !LocalBindings.IsBound(scroll, ScrollViewer.OffsetProperty);
 
+    /// <summary>Writes the scrolling marks of the control's element: an element brought into view (<see cref="IntoView"/>), a panel giving snap points (<see cref="ScrollSnaps"/>), a viewer's offset.</summary>
     public static void Write(HtmlContext context, Control control)
     {
+        context.Plan.Literal(IntoView.Attribute(control, context.Plan) + ScrollSnaps.Attribute(control, context.Sheet));
         if (control is not ScrollViewer scroll)
         {
             return;

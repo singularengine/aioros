@@ -32,7 +32,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("display:grid;min-width:0;grid-template-columns:200px minmax(0,1fr) minmax(0,2fr) auto;grid-template-rows:auto minmax(0,1fr);column-gap:8px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("display:grid;min-width:0;grid-template-columns:200px minmax(0,1fr) minmax(0,2fr) max-content;grid-template-rows:auto minmax(0,1fr);column-gap:8px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-column:2 / span 2;grid-row:2 / span 1;", page.Css, StringComparison.Ordinal);
     }
 
@@ -47,7 +47,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Contains("flex-direction:row;flex-wrap:wrap;column-gap:4px;row-gap:6px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("flex-direction:row;flex-wrap:wrap;align-content:flex-start;column-gap:4px;row-gap:6px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-template-columns:repeat(3,minmax(0,1fr));", page.Css, StringComparison.Ordinal);
     }
 

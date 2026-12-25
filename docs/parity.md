@@ -101,6 +101,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.DropDownButton` | unmeasured | `<button type=button>` with a chevron opening its flyout popover | BUTTONS-11 |
 | `Avalonia.Controls.Embedding.EmbeddableControlRoot` | n/a | Native embedding |  |
 | `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>`; a `CrossFade` content transition fades `::details-content` | NAVIGATION-02, MOTION-112 |
+| `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>`; Fluent's theme expanding down is drawn from its template (48 px header, trailing chevron turned while open, bordered content), the other directions keep a leading chevron | NAVIGATION-02, NAVIGATION-129 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | unmeasured | Its tint over its luminosity color at the material's opacity, as Skia draws it | LAYOUT-18 |
 | `Avalonia.Controls.FlexPanel` | unmeasured | A CSS flexbox with the panel's direction, wrapping, alignments and gaps, and each child's `Flex` order, grow, shrink, basis and alignment | LAYOUT-103 |
 | `Avalonia.Controls.FlyoutPresenter` | unmeasured | Anchored `<div popover class="fly">` with the presenter look | NAVIGATION-07 |
@@ -115,6 +116,8 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.LayoutTransformControl` | unmeasured | A box of the transformed size with the child transformed inside | LAYOUT-13 |
 | `Avalonia.Controls.ListBox` | unmeasured | Hidden radios (single) or checkboxes (multiple) in `<label>`s with the Fluent selected look; a two-way selection posts when it changes | ITEMS-02, ITEMS-03, ITEMS-04, ITEMS-18 |
 | `Avalonia.Controls.ListBoxItem` | unmeasured | A `<label>` with a hidden radio or checkbox, selected look under `:has(:checked)`; clipped as Fluent clips it | ITEMS-02, ITEMS-03, ITEMS-04, LAYOUT-190 |
+| `Avalonia.Controls.ListBox` | unmeasured | Hidden radios (single) or checkboxes (multiple) in `<label>`s with the Fluent selected look; a two-way selection posts when it changes; the selected item is scrolled into view as Avalonia's `AutoScrollToSelectedItem` does | ITEMS-02, ITEMS-03, ITEMS-04, ITEMS-18, LAYOUT-131 |
+| `Avalonia.Controls.ListBoxItem` | unmeasured | A `<label>` with a hidden radio or checkbox, selected look under `:has(:checked)` | ITEMS-02, ITEMS-03, ITEMS-04 |
 | `Avalonia.Controls.MaskedTextBox` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-10, TEXT-11 |
 | `Avalonia.Controls.Menu` | unmeasured | `<menu>` toolbar whose items open anchored popover menus | NAVIGATION-03, NAVIGATION-06 |
 | `Avalonia.Controls.MenuFlyoutPresenter` | unmeasured | Anchored `<div popover class="menu">` of menu items | NAVIGATION-04 |
@@ -162,7 +165,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Primitives.VisualLayerManager` | n/a | Internal layer manager |  |
 | `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text | RANGES-04, RANGES-05, RANGES-40, RANGES-41 |
 | `Avalonia.Controls.RadioButton` | unmeasured | `<input type=radio>` in a `<label>`, one name per group | BUTTONS-08, BUTTONS-09 |
-| `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only: pull to refresh is the browser's reload, which renders the page again | NAVIGATION-14 |
+| `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only, in a box that takes the container's place: pull to refresh is the browser's reload, which renders the page again | NAVIGATION-14 |
 | `Avalonia.Controls.RefreshVisualizer` | n/a | Pull-to-refresh indicator: the browser draws its own when the page is pulled to reload |  |
 | `Avalonia.Controls.RelativePanel` | different | Absolute positioning with CSS anchors, centered with auto margins; on ControlCatalog's RelativePanel page every box now sits where its references sit (chained `Below`, `Above` and `AlignRightWith` included), but the whole panel is 57.5 px higher than in Avalonia, whose `ScrollViewer` centers the fixed-height panel in its viewport (see `ScrollViewer`) | LAYOUT-09, bench:/relativepanel |
 | `Avalonia.Controls.RepeatButton` | unmeasured | `<button type=submit>` running the command once per press | BUTTONS-06 |
@@ -309,10 +312,10 @@ Settable styled and attached properties of the layout types.
 | `Canvas.Top` | equal | The child is placed at its offset; unset means 0 (or `Canvas.Bottom`) | MEDIA-01, MEDIA-11 |
 | `ColumnDefinition.MaxWidth` | not supported | Tracks are written from `Width` only (would be `minmax()`) |  |
 | `ColumnDefinition.MinWidth` | not supported | Tracks are written from `Width` only (would be `minmax()`) |  |
-| `ColumnDefinition.Width` | unmeasured | Pixels, `auto`, stars as `minmax(0,Nfr)` | LAYOUT-02 |
+| `ColumnDefinition.Width` | unmeasured | Pixels, `Auto` as `max-content` (Avalonia measures an `Auto` column with an infinite width; a wrapping text keeps CSS's width of its unwrapped line, where Avalonia takes its widest wrapped line), stars as `minmax(0,Nfr)` | LAYOUT-02, LAYOUT-134 |
 | `Decorator.Child` | unmeasured |  | LAYOUT-06 |
 | `Decorator.Padding` | unmeasured | `padding` | LAYOUT-04, ENGINE-36, ENGINE-159 |
-| `DefinitionBase.SharedSizeGroup` | not supported | Each grid is its own CSS grid; shared sizes across grids are not written |  |
+| `DefinitionBase.SharedSizeGroup` | unmeasured | Each grid is its own CSS grid; a shared column is written at the width Avalonia lays its group out at, never narrower than its content (`minmax(max-content, …)`); in a bound list the page is the engine's | LAYOUT-135 |
 | `DockPanel.Dock` | unmeasured |  | LAYOUT-08 |
 | `DockPanel.HorizontalSpacing` | unmeasured |  | LAYOUT-08 |
 | `DockPanel.LastChildFill` | unmeasured |  | LAYOUT-08 |
@@ -320,7 +323,7 @@ Settable styled and attached properties of the layout types.
 | `Grid.Column` | unmeasured |  | LAYOUT-02, ENGINE-31 |
 | `Grid.ColumnSpacing` | unmeasured | Written as `column-gap`; no criterion yet |  |
 | `Grid.ColumnSpan` | unmeasured |  | LAYOUT-02, ENGINE-31 |
-| `Grid.IsSharedSizeScope` | not supported | Each grid is its own CSS grid; shared sizes across grids are not written |  |
+| `Grid.IsSharedSizeScope` | unmeasured | The scope whose groups' widest members size their columns (see `DefinitionBase.SharedSizeGroup`) | LAYOUT-135 |
 | `Grid.Row` | unmeasured |  | LAYOUT-02, ENGINE-31 |
 | `Grid.RowSpacing` | unmeasured | Written as `row-gap`; no criterion yet |  |
 | `Grid.RowSpan` | unmeasured |  | LAYOUT-02, ENGINE-31 |
@@ -368,15 +371,15 @@ Settable styled and attached properties of the layout types.
 | `ScrollViewer.AllowAutoHide` | n/a | The browser decides how its scroll bars hide |  |
 | `ScrollViewer.BringIntoViewOnFocusChange` | n/a | The browser scrolls focused elements into view |  |
 | `ScrollViewer.HorizontalScrollBarVisibility` | unmeasured | `overflow-x:auto`; the browser draws the scroll bar (RANGES-14) | LAYOUT-05 |
-| `ScrollViewer.HorizontalSnapPointsAlignment` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
-| `ScrollViewer.HorizontalSnapPointsType` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
+| `ScrollViewer.HorizontalSnapPointsAlignment` | unmeasured | `scroll-snap-align` (`start`, `center`, `end`) on the children of the stack panel the viewer holds | LAYOUT-132 |
+| `ScrollViewer.HorizontalSnapPointsType` | unmeasured | `scroll-snap-type:x mandatory` on the viewer; `MandatorySingle` adds `scroll-snap-stop:always` on the snap points | LAYOUT-132 |
 | `ScrollViewer.IsDeferredScrollingEnabled` | n/a | Scrolling behavior of the browser |  |
 | `ScrollViewer.IsScrollChainingEnabled` | n/a | Scrolling behavior of the browser (`overscroll-behavior`) |  |
 | `ScrollViewer.IsScrollInertiaEnabled` | n/a | Scrolling behavior of the browser |  |
 | `ScrollViewer.Offset` | not supported | The initial scroll offset is not written |  |
 | `ScrollViewer.VerticalScrollBarVisibility` | unmeasured | `overflow-y:auto`, or `hidden` for `Disabled`; a viewer given the window's height (a page whose root is a `ScrollViewer`, or one at the end of a chain of stretched parents) is the scroll container itself (`div.vf.vs`, `overflow:hidden auto`, the form as high as the viewport), not the document | LAYOUT-05, LAYOUT-54 |
-| `ScrollViewer.VerticalSnapPointsAlignment` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
-| `ScrollViewer.VerticalSnapPointsType` | not supported | Snap points are written only by carousels (ITEMS-08) |  |
+| `ScrollViewer.VerticalSnapPointsAlignment` | unmeasured | `scroll-snap-align` on the children of the stack panel the viewer holds | LAYOUT-132 |
+| `ScrollViewer.VerticalSnapPointsType` | unmeasured | `scroll-snap-type:y mandatory` on the viewer; `MandatorySingle` adds `scroll-snap-stop:always` | LAYOUT-132 |
 | `StackPanel.AreHorizontalSnapPointsRegular` | n/a | Scroll snapping hint of Avalonia's scroll viewer |  |
 | `StackPanel.AreVerticalSnapPointsRegular` | n/a | Scroll snapping hint of Avalonia's scroll viewer |  |
 | `StackPanel.Orientation` | unmeasured |  | LAYOUT-01 |

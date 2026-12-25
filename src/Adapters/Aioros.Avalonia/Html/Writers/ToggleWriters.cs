@@ -19,6 +19,12 @@ internal static class ToggleWriters
 
     public static void WriteToggleButton(HtmlContext context, ToggleButton toggle, ParentKind parent)
     {
+        if (ChoiceCards.Card(toggle) is { } card)
+        {
+            ChoiceCards.Write(context, toggle, parent, card, look => WriteCardCheck(context, toggle, look));
+            return;
+        }
+
         var (style, own) = StateLooks.OwnStyle(toggle, ToggleLooks.States(toggle), () =>
         {
             var box = context.Box(toggle, parent);
@@ -122,6 +128,19 @@ internal static class ToggleWriters
         context.Plan.Literal(ChangedFields.Checked(toggle, property));
         Condition(context, toggle, property, "true", " checked");
         context.Plan.Literal(toggle.IsEffectivelyEnabled ? $" class=\"{hidden}\">" : $" class=\"{hidden}\" disabled>");
+    }
+
+    /// <summary>A drawn toggle's checkbox, with the attributes its card places it by (BUTTONS-145).</summary>
+    private static void WriteCardCheck(HtmlContext context, ToggleButton toggle, string attributes)
+    {
+        context.Plan.Literal("<input type=\"checkbox\"");
+        context.Attributes(toggle);
+        context.Plan.Literal(" name=\"f");
+        context.Field(toggle);
+        context.Plan.Literal("\" value=\"on\"");
+        context.Plan.Literal(ChangedFields.Checked(toggle, ToggleButton.IsCheckedProperty));
+        Condition(context, toggle, ToggleButton.IsCheckedProperty, "true", " checked");
+        context.Plan.Literal(attributes + (toggle.IsEffectivelyEnabled ? ">" : " disabled>"));
     }
 
     public static void Condition(HtmlContext context, AvaloniaObject control, AvaloniaProperty property, string test, string text)

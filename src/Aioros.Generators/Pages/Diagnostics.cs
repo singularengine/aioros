@@ -339,4 +339,20 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InputOverride = new(
+        "AIOROS072",
+        "An input method a control of the app's overrides does not run on the web",
+        "'{0}' does not run on the web: {1}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor OwnTransition = new(
+        "AIOROS073",
+        "A page transition of the app's own plays a cross-fade on the web",
+        "'{0}' plays its own Start on the desktop, which animates the desktop's visuals; the browser plays Avalonia's default cross-fade instead; compose CrossFade, PageSlide and Rotate3DTransition in a CompositePageTransition, which the browser plays as declared",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

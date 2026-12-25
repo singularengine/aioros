@@ -52,6 +52,7 @@ internal static class FieldSpecs
         ToggleSplitButton toggle => Toggle(plan, toggle, Enabled(toggle)),
         TextBox or AutoCompleteBox or NumericUpDown => TextField(plan, control),
         Slider slider => Slider(plan, slider),
+        RangeBase range => Range(plan, range),
         CalendarDatePicker picker => Simple(plan, picker, CalendarDatePicker.SelectedDateProperty, "date"),
         DatePicker picker => Simple(plan, picker, DatePicker.SelectedDateProperty, "date-offset"),
         TimePicker picker => Simple(plan, picker, TimePicker.SelectedTimeProperty, "time"),
@@ -121,8 +122,13 @@ internal static class FieldSpecs
             ? new SlotSpec("number", path) { Values = [Invariant(number.Minimum), Invariant(number.Maximum), number.ClipValueToMinMax ? "clip" : "keep"] }
             : null;
 
-    private static SlotSpec? Slider(PlanRecorder plan, Slider slider) =>
-        Written(plan, slider, RangeBase.ValueProperty) is { } path ? new SlotSpec("slider", path) { Values = [Invariant(slider.Minimum), Invariant(slider.Maximum)] } : null;
+    private static SlotSpec? Slider(PlanRecorder plan, Slider slider) => Range(plan, slider);
+
+    /// <summary>A slider's value, or an app's own range control's (RANGES-65), as the plan binds a range input's post.</summary>
+    private static SlotSpec? Range(PlanRecorder plan, RangeBase range) =>
+        (range is Slider || RangeWriters.Drawn(range)) && Written(plan, range, RangeBase.ValueProperty) is { } path
+            ? new SlotSpec("slider", path) { Values = [Invariant(range.Minimum), Invariant(range.Maximum)] }
+            : null;
 
     private static SlotSpec? Page(PlanRecorder plan, PipsPager pager) =>
         Written(plan, pager, PipsPager.SelectedPageIndexProperty) is { } path

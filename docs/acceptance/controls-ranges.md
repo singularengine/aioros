@@ -327,3 +327,20 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a `CalendarDatePicker` whose `SelectedDate`, `DisplayDateStart` and `DisplayDateEnd` are bound to the model, the end null in one model
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and writes the dates as slots of the input's `min` and `max` (`min="2026-04-01"`, `max=""` for none), the same HTML as a page compiled with that model.
+
+## Range parts the page styles
+
+### RANGES-64: A gradient a style gives a slider's decrease part fills the track up to the thumb
+
+- **Given** a `Slider` of class `warmth` and a style `Slider.warmth /template/ RepeatButton#PART_DecreaseButton` whose `Background` is a horizontal `LinearGradientBrush` from `#2A6BFF` to `#FF8A2A` (Darkroom's warmth slider), beside a plain slider
+- **When** the page is rendered
+- **Then** the warmth slider's range input fills its track from its start to the thumb with that gradient, stretched over the filled length as Avalonia stretches it over the decrease part (`linear-gradient(90deg,#2a6bff 0%,#ff8a2a 100%)` sized `var(--p)`), the rest of the track keeping the theme's fill, instead of leaving the filled part transparent; the plain slider keeps its solid accent fill.
+
+### RANGES-65: An app's own range control is a range input over its template
+
+- **Given** an app's control deriving from `RangeBase` (a knob, `Minimum` 60, `Maximum` 180, `SmallChange` 5, templated by a `ControlTheme` that draws a disc and its label, its input handled by overrides of `OnPointerPressed`, `OnPointerMoved`, `OnPointerWheelChanged` and `OnKeyDown`, which run only on the desktop), its `Value` bound two way to the model's `Tempo` (Pulsar's knobs)
+- **When** the page is rendered and a post gives its field 150
+- **Then** it is written as its template's parts in a box holding a transparent `<input type="range" min="60" max="180" step="5">` over them with the bound value, which posts as it changes, so the visitor drags it or moves it with the arrows and Page Up and Down as a browser's range input lets them; the post sets `Tempo` to 150 through the engine and through the plan alike.
+
+*Precedent: `Slider` is written as a range input drawn as its template draws it (RANGES-01); HTML's `<input type="range">` is the native control for a value in a range, with the keyboard and the pointer it gives (MDN), and Avalonia's `RangeBase` is that value whatever a subclass draws.*
+

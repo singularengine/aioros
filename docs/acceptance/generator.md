@@ -1023,3 +1023,12 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose XAML handles `IsCheckedChanged` on a `ToggleSwitch`, `ValueChanged` on a `Slider` and `TextChanged` on a `TextBox`
 - **When** the page registry is generated
 - **Then** `AiorosHandlers.All` holds one site of kind `'C'` at each control's place in the XAML, and the build reports nothing for them: the web marks each control's field to post as it changes, and the post's binding raises the event on the server, where the handler runs.
+
+
+### GENERATOR-456: An input method a control of the app's overrides, and a page transition of its own, are reported
+
+*Precedent: the code-behind decision (architecture, "Code-behind on the web"): what the browser does not send the server is a loud build diagnostic, never a silent no-op. Found in the lab's Pulsar, whose `Knob : RangeBase` turned on `OnPointerMoved` and `OnKeyDown` overrides, and Arcade Hub, whose `SlideFade : IPageTransition` played a cross-fade on the web without a word.*
+
+- **Given** an app whose `Knob : RangeBase` overrides `OnPointerMoved` and `OnKeyDown`, whose `Pad : TemplatedControl` overrides `OnPointerPressed` and `OnApplyTemplate`, whose window overrides `OnKeyDown`, and whose `SlideFade` implements `IPageTransition`
+- **When** the page registry is generated
+- **Then** each of the three input overrides of the controls is one `warning AIOROS072` at the method's name, the knob's saying the web writes it over a native range input that posts its `Value`, the pad's naming the events the web sends instead; `OnApplyTemplate` and the window's override report nothing; and `SlideFade` is one `warning AIOROS073` at its name saying the browser plays a cross-fade and to compose Avalonia's transitions instead.

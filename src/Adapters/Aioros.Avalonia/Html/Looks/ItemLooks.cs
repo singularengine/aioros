@@ -32,6 +32,7 @@ internal static class ItemLooks
     {
         string[][] states = [[], [Hover], [Hover, Pressed], [Selected], [Selected, Hover], [Selected, Hover, Pressed], [Focused], [Selected, Focused]];
         var looks = states.Select(state => Paint(item, part, text, state, hoverOnPart)).ToList();
+        Widths(looks);
         var shadowed = looks.Any(look => look.ContainsKey("box-shadow"));
         var css = looks.Select(look => string.Concat(look.Where(entry => entry.Key != "box-shadow" || shadowed).Select(entry => $"{entry.Key}:{entry.Value};"))
             + (shadowed && !look.ContainsKey("box-shadow") ? "box-shadow:none;" : string.Empty)).ToList();
@@ -114,6 +115,45 @@ internal static class ItemLooks
             }
             : null;
 
+    /// <summary>
+    /// Keeps a border width only where the states' widths differ (a <c>:selected</c> style giving the presenter a left
+    /// bar): each state's rule then writes its own width, solid, so the rest look has none and the selected one has its bar.
+    /// </summary>
+    private static void Widths(List<Dictionary<string, string>> looks)
+    {
+        var widths = looks.Select(static look => look.GetValueOrDefault(Width) ?? "0px 0px 0px 0px").ToList();
+        foreach (var look in looks)
+        {
+            if (widths.Distinct(StringComparer.Ordinal).Count() == 1)
+            {
+                look.Remove(Width);
+                continue;
+            }
+
+            look.TryAdd(Width, "0px 0px 0px 0px");
+            look["border-style"] = "solid";
+            look.TryAdd("border-color", "transparent");
+        }
+    }
+
+    private const string Width = "border-width";
+
+    /// <summary>The border of the item's part with the item in none of its states, as every item's class writes it at rest.</summary>
+    public static Thickness RestBorder(TemplatedControl item, Control part)
+    {
+        var classes = (IPseudoClasses)item.Classes;
+        var before = Toggled.Where(item.Classes.Contains).ToList();
+        before.ForEach(state => classes.Remove(state));
+        var thickness = part switch
+        {
+            Border frame => frame.BorderThickness,
+            ContentPresenter presenter => presenter.BorderThickness,
+            _ => default,
+        };
+        before.ForEach(classes.Add);
+        return thickness;
+    }
+
     private static Dictionary<string, string> Paint(TemplatedControl item, Control part, Control text, string[] states, bool hoverOnPart)
     {
         var classes = (IPseudoClasses)item.Classes;
@@ -164,6 +204,7 @@ internal static class ItemLooks
         if (thickness != default)
         {
             css["border-color"] = CssValues.Brush(border) ?? "transparent";
+            css[Width] = BoxStyles.Edges(thickness);
         }
 
         if (shadow.Count > 0)

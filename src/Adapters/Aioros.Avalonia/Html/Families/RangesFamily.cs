@@ -17,6 +17,7 @@ internal static class RangesFamily
         new ControlWriter<CalendarDatePicker>(DateWriters.WriteCalendarDatePicker) { Rooted = true },
         new ControlWriter<DatePicker>(DateWriters.WriteDatePicker) { Rooted = true },
         new ControlWriter<TimePicker>(DateWriters.WriteTimePicker) { Rooted = true },
+        new ControlWriter<global::Avalonia.Controls.Primitives.RangeBase>(RangeWriters.WriteDrawnRange, RangeWriters.Drawn),
     ];
 
     public static ImmutableArray<IFieldBinder> Binders { get; } =
@@ -26,7 +27,16 @@ internal static class RangesFamily
         new FieldBinder<CalendarDatePicker>(BindCalendarDatePicker),
         new FieldBinder<DatePicker>(BindDatePicker),
         new FieldBinder<TimePicker>(BindTimePicker),
+        new FieldBinder<global::Avalonia.Controls.Primitives.RangeBase>(BindRange),
     ];
+
+    private static void BindRange(global::Avalonia.Controls.Primitives.RangeBase range, string? value)
+    {
+        if (RangeWriters.Drawn(range) && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number))
+        {
+            range.Value = number;
+        }
+    }
 
     private static void BindSlider(Slider slider, string? value)
     {

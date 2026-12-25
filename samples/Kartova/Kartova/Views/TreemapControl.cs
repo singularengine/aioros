@@ -398,6 +398,9 @@ public sealed class TreemapControl : Control
         return ((int)(point.X * scaleX), (int)(point.Y * scaleY));
     }
 
+    // The treemap's hover, click and keys act on its own raster, which only the desktop draws;
+    // in a browser the chart is a picture, so these overrides are desktop-only on purpose.
+#pragma warning disable AIOROS072
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -476,6 +479,7 @@ public sealed class TreemapControl : Control
                 break;
         }
     }
+#pragma warning restore AIOROS072
 
     private void MoveToSibling(FileNode node, int direction)
     {

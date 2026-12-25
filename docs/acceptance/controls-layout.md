@@ -52,7 +52,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` with several children
 - **When** it is rendered
-- **Then** it is a one-cell CSS grid (`grid-template:minmax(0,1fr)/minmax(0,1fr)`) where every child sits in `grid-area:1/1`, overlaid, with its alignment as self-alignment.
+- **Then** it is a one-cell CSS grid (`grid-template:minmax(0,1fr)/minmax(0,1fr)`) where every child sits in `grid-area:1/1`, overlaid, with its alignment as self-alignment, and, beside a sibling, `isolation:isolate`, so it paints in the order Avalonia draws the children (LAYOUT-118).
 
 ### LAYOUT-08: Dock panels dock in order around the last child
 
@@ -658,4 +658,12 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a `UniformGrid` with two columns and three rows in a stack, one cell 80 px tall and the others 20 px, and one 300 px tall with `Rows="3"` and two children
 - **When** they are laid out in Chromium
 - **Then** each row of the first is 80 px tall, and each row of the second 100 px, its empty third row kept.
+
+### LAYOUT-118: A later child of a panel covers what an earlier one positions
+
+*Precedent: Avalonia draws a panel's children in order, each over the ones before it, whatever they hold; CSS paints a positioned descendant (a sticky split view pane) over later unpositioned siblings unless each child is its own stacking context (CSS 2's Appendix E, `isolation`); found in the lab's StudioShell, whose About scrim left the pane and the menu bright.*
+
+- **Given** a `Panel` holding a shell (a dock panel of a 33 px menu over a split view whose pane is open inline) and a half-transparent border after it holding a centered "Scrim" text
+- **When** it is laid out in Chromium at 1200×800
+- **Then** the topmost element over the pane, over the menu and over the content is the scrim.
 

@@ -123,8 +123,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         Assert.Contains("display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);", page.Css, StringComparison.Ordinal);
-        Assert.Contains("grid-area:1/1;background:#ff0000;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("grid-area:1/1;justify-self:end;align-self:end;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("grid-area:1/1;isolation:isolate;background:#ff0000;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("grid-area:1/1;isolation:isolate;justify-self:end;align-self:end;", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1087,6 +1087,30 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         Assert.Equal("80px 80px 80px | 100px 100px 100px", rows);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-118")]
+    public async Task ALaterChildOfAPanelCoversWhatAnEarlierOnePositionsAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Panel>
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Height="33" Background="#222222"><TextBlock Text="Menu" /></Border>
+                <SplitView DisplayMode="CompactInline" IsPaneOpen="True" CompactPaneLength="64" OpenPaneLength="250">
+                  <SplitView.Pane><TextBlock Text="Nav" /></SplitView.Pane>
+                  <TextBlock Text="Body" />
+                </SplitView>
+              </DockPanel>
+              <Border Background="#80000000"><TextBlock Text="Scrim" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            </Panel>
+            """);
+
+        var top = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 1200, 800, """
+            () => [[20, 45], [10, 10], [600, 45]].map(([x, y]) => document.elementFromPoint(x, y).textContent.trim()).join(' ')
+            """);
+
+        Assert.Equal("Scrim Scrim Scrim", top);
     }
 
     [Fact]

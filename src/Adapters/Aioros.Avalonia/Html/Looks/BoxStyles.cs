@@ -403,7 +403,7 @@ internal static class BoxStyles
         switch (parent)
         {
             case ParentKind.Overlay:
-                style.Append("grid-area:1/1;");
+                style.Append(Overlapped(control) ? "grid-area:1/1;isolation:isolate;" : "grid-area:1/1;");
                 InCell(style, control);
                 break;
             case ParentKind.Dock:
@@ -509,6 +509,13 @@ internal static class BoxStyles
             style.Append("flex-shrink:0;");
         }
     }
+
+    /// <summary>
+    /// Whether a child of a panel that overlaps its children has siblings, so it paints in its own layer, in the order of
+    /// the children as Avalonia draws them: what it positions inside (a sticky pane, a raised item) stays under the
+    /// children after it, as a scrim after the shell covers the shell's pane.
+    /// </summary>
+    private static bool Overlapped(Control control) => control.GetVisualParent() is Panel { Children.Count: > 1 };
 
     private static void InCell(StringBuilder style, Control control)
     {

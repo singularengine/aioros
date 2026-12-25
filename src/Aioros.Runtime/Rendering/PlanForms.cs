@@ -223,13 +223,10 @@ public static class PlanForms
     /// the fields it holds no description of, the fields it cannot bind, or kept fields the post carries, whose values only the engine shows; nothing when it binds
     /// the post.
     /// </summary>
-    public static string? Refusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver) =>
-        PostedSelections.Of(form ?? throw new ArgumentNullException(nameof(form))) is { } selection ? "a text box's selection, which only the engine binds: " + selection : FieldRefusal(plan, models, form, resolver);
-
-    private static string? FieldRefusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
+    public static string? Refusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
     {
+        ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(resolver);
-
         var fields = Fields(plan, models);
         var states = form.Where(static posted => IsState(posted.Key))
             .Where(posted => PlanStates.StateOf(fields, posted.Key) is not { } state || !PlanStates.Restores(state, posted.Value) || (state.Field.Kind != PlanStates.BrowserKind && resolver.Binding(state.Field) is null))
@@ -237,11 +234,11 @@ public static class PlanForms
         var undescribed = fields.Fields.Where(field => Undescribed(field, form)).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
-        return states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states)
+        return PostedSelections.Refusal(form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states)
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
-            : UndescribedButton(fields, form);
+            : UndescribedButton(fields, form));
     }
 
     /// <summary>The refusal of a post pressing a button the plan wrote without a command (a menu item's, a flyout's), or nothing.</summary>

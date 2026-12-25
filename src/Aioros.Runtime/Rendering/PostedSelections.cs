@@ -10,4 +10,8 @@ public static class PostedSelections
     /// <summary>The first selection field a post carries, or nothing.</summary>
     public static string? Of(ImmutableDictionary<string, string> form) =>
         form.Keys.FirstOrDefault(static key => key.EndsWith(Suffix, StringComparison.Ordinal));
+
+    /// <summary>Why the plan leaves a post carrying a text box's selection to the engine, which binds it, or nothing.</summary>
+    public static string? Refusal(ImmutableDictionary<string, string> form) =>
+        Of(form) is { } selection ? "a text box's selection, which only the engine binds: " + selection : null;
 }

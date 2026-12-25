@@ -227,3 +227,37 @@ public sealed partial class Manuscript : ObservableObject
     [RelayCommand]
     private void Bold() => Text = Text[..SelectionStart] + "**" + Text[SelectionStart..SelectionEnd] + "**" + Text[SelectionEnd..];
 }
+
+/// <summary>A card graded by four buttons whose parameters are numbers, as the lab's Lexicon grades its cards.</summary>
+public sealed partial class Graded : ObservableObject
+{
+    public System.Collections.Immutable.ImmutableList<int> Grades { get; private set; } = [];
+
+    [RelayCommand(CanExecute = nameof(CanGrade))]
+    private void Grade(int grade) => Grades = Grades.Add(grade);
+
+    private static bool CanGrade(int grade) => grade != 3;
+}
+
+/// <summary>A gauge whose arc the model sweeps, as the lab's Tidewater draws its tide ring.</summary>
+public sealed class Swept
+{
+    public double Sweep { get; init; }
+
+    public double Start { get; init; } = -90;
+}
+
+/// <summary>A route the model gives as text, parsed into points by a converter, as the lab's Waypoint draws its routes.</summary>
+public sealed class Routed
+{
+    public static readonly global::Avalonia.Data.Converters.IValueConverter Parse = new global::Avalonia.Data.Converters.FuncValueConverter<string?, global::Avalonia.Collections.AvaloniaList<global::Avalonia.Point>>(text =>
+        [.. (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(static pair => global::Avalonia.Point.Parse(pair))]);
+
+    public string Route { get; init; } = string.Empty;
+}
+
+/// <summary>The routes of a map, each drawn by an item template.</summary>
+public sealed class RouteMap
+{
+    public IReadOnlyList<Routed> Routes { get; init; } = [];
+}

@@ -230,6 +230,8 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         return scope => owner(scope) is INotifyDataErrorInfo model ? model.GetErrors(member) : null;
     }
 
+    private static ValueGetter Fixed(object? value) => _ => value;
+
     /// <summary>Whether the scope enables the control: its <c>IsEnabled</c> path is true and its command can execute.</summary>
     private ValueGetter Enabled(SlotSpec spec)
     {
@@ -239,6 +241,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         {
             "path" => Paths.Getter(spec.Values[1]),
             "text" => _ => spec.Values[1],
+            "int" or "long" or "double" or "bool" => Fixed(ConstantParameters.Read(spec.Values[1], spec.Values[0])),
             _ => static _ => null,
         };
         var negate = spec.Values.Length > 2;

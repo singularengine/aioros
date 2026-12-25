@@ -1159,3 +1159,28 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose code-behind, in `Tapped` handlers, calls `Row.BringIntoView()`, `List.ContainerFromIndex(2)?.BringIntoView()`, `List.ScrollIntoView(0)` on a list box and `Composer.Focus()`; and a second page whose code-behind, with no field for its named `ItemsControl`, calls `Clauses.ContainerFromIndex(1)?.BringIntoView()` and `row.BringIntoView()` on a container it got from it
 - **When** the page registry is generated
 - **Then** the only `AIOROS069` is the focus, at its line, saying the focus a handler gives once the page is shown stays on the server; `AiorosHandlers.All` holds one site of kind `'B'` for each page, and none of kind `'F'`.
+
+
+### GENERATOR-652: A dispatcher timer in a page's code and a read of the clipboard are reported
+
+*Precedent: GENERATOR-453; a `DispatcherTimer` ticks on the server's copy of the page, which is written and let go, so what it changes reaches no visitor, while a live page pushes what its model raises as changed (SSR-10); the server cannot read the visitor's clipboard, which the browser lets a page read only on the visitor's paste. A control's own timer (a debounce) changes only that control's copy, so it is the control's business. Found in the lab's Waypoint, whose code-behind timer moves the vessels every 2 s on the desktop and nothing on the web.*
+
+- **Given** an app page whose code creates a `DispatcherTimer`, calls `DispatcherTimer.Run`, writes the clipboard with `SetTextAsync` and reads it with `TryGetTextAsync`, and a control of the app's that creates a `DispatcherTimer` of its own
+- **When** the page registry is generated
+- **Then** the page's timer and its `Run` are each one `warning AIOROS071` saying they do nothing on the web and to keep what changes in the model of a page marked `a:Web.Live`; the read is one `warning AIOROS071` naming `ClipboardExtensions.TryGetTextAsync()`; the write, which the web follows (ENGINE-782), and the control's timer report nothing.
+
+### GENERATOR-653: Avalonia's OnFormFactor is reported where the web renders it
+
+*Precedent: NATIVE-06 reports Avalonia's `OnPlatform`; `OnFormFactor` reads the form factor of the process's runtime platform (`IRuntimePlatform.GetRuntimeInfo().FormFactor`) as the XAML loads, so a page the server writes for every visitor gives a phone the server's desktop value; a `ContainerQuery`, which the web writes as a CSS container query, sizes for the visitor's width. Found in the lab's Lexicon, whose 68 px word stays 68 px on a 390 px phone without a word from the build.*
+
+- **Given** pages using `{OnFormFactor Default=68, Mobile=44}` in an attribute, `<OnFormFactor>` as an element, the text `OnFormFactor` in a plain value, and a desktop-only page using the markup
+- **When** the page registry is generated
+- **Then** the attribute and the element are each one `warning AIOROS092` at their place, naming `ContainerQuery`; the plain text and the desktop-only page report nothing.
+
+### GENERATOR-654: A stream binding is reported where the web renders it
+
+*Precedent: Avalonia's stream operator (`{Binding Feed^}`) shows each value an observable gives and a task's result as it completes, through the binding's subscription for the control's life; the web writes a page once, with the value the stream holds then, and a live page pushes what its model raises as changed (SSR-10), not what a stream gives; the code-behind decision asks for a loud diagnostic rather than a silent difference. Found in the lab's Quorum, whose results feed (an `Observable.Interval`) stayed at 0% counted and whose exit poll (a `Task<string>`) showed its fallback forever, without a word from the build.*
+
+- **Given** a page whose bindings read `Feed^.Counted` (with a `StringFormat` holding braces), `Path=ExitPoll^` (with a `FallbackValue`), a plain `Title` whose `StringFormat` holds a caret, and a `MultiBinding`'s `<Binding Path="Feed^.Declared" />`, and a desktop-only page binding `Feed^`
+- **When** the page registry is generated
+- **Then** each of the three stream paths is one `warning AIOROS093` at its place naming the path, saying the web writes the value the stream holds as the page is written and offering a property raising `PropertyChanged` on a page marked `a:Web.Live`; the plain binding and the desktop-only page report nothing.

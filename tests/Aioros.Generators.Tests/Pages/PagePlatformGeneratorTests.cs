@@ -99,4 +99,48 @@ public sealed class PagePlatformGeneratorTests
             }
         }
         """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-653")]
+    public void AvaloniasOnFormFactorIsReportedWhereTheWebRendersIt()
+    {
+        var result = new GeneratorHarness()
+            .Xaml("Pages/markup/Page.axaml", "<StackPanel>\n  <TextBlock FontSize=\"{OnFormFactor Default=68, Mobile=44}\" />\n</StackPanel>")
+            .Xaml("Pages/element/Page.axaml", "<TextBlock><TextBlock.FontSize><OnFormFactor Default=\"68\" Mobile=\"44\" /></TextBlock.FontSize></TextBlock>")
+            .Xaml("Pages/plain/Page.axaml", "<TextBlock Text=\"OnFormFactor\" />")
+            .Xaml("Pages/native/Page.axaml", "<TextBlock FontSize=\"{OnFormFactor Default=68, Mobile=44}\" />", extra: " a:Page.Platforms=\"Desktop\"")
+            .Run();
+
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS092").OrderBy(warning => warning.Location.GetLineSpan().Path, StringComparer.Ordinal).ToList();
+        Assert.Equal(["/app/Pages/element/Page.axaml", "/app/Pages/markup/Page.axaml"], warnings.Select(warning => warning.Location.GetLineSpan().Path));
+        Assert.Equal(4, warnings[1].Location.GetLineSpan().StartLinePosition.Line + 1);
+        Assert.All(warnings, warning => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, warning => Assert.Contains("ContainerQuery", warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-654")]
+    public void AStreamBindingIsReportedWhereTheWebRendersIt()
+    {
+        var result = new GeneratorHarness()
+            .Xaml("Pages/night/Page.axaml", """
+                <StackPanel>
+                  <TextBlock Text="{Binding Feed^.Counted, StringFormat='{}{0}%'}" />
+                  <TextBlock Text="{Binding Path=ExitPoll^, FallbackValue='Waiting'}" />
+                  <TextBlock Text="{CompiledBinding Title, StringFormat='{}{0}^'}" />
+                  <TextBlock><TextBlock.Text><MultiBinding StringFormat="{}{0}"><Binding Path="Feed^.Declared" /></MultiBinding></TextBlock.Text></TextBlock>
+                </StackPanel>
+                """)
+            .Xaml("Pages/native/Page.axaml", "<TextBlock Text=\"{Binding Feed^}\" />", extra: " a:Page.Platforms=\"Desktop\"")
+            .Run();
+
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS093").OrderBy(warning => warning.Location.GetLineSpan().StartLinePosition.Line).ToList();
+        var messages = warnings.Select(warning => warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal([4, 5, 7], warnings.Select(warning => warning.Location.GetLineSpan().StartLinePosition.Line + 1));
+        Assert.All(warnings, warning => Assert.Equal("/app/Pages/night/Page.axaml", warning.Location.GetLineSpan().Path));
+        Assert.StartsWith("'Feed^.Counted' reads a stream", messages[0], StringComparison.Ordinal);
+        Assert.StartsWith("'ExitPoll^' reads a stream", messages[1], StringComparison.Ordinal);
+        Assert.StartsWith("'Feed^.Declared' reads a stream", messages[2], StringComparison.Ordinal);
+        Assert.All(messages, message => Assert.Contains("a:Web.Live", message, StringComparison.Ordinal));
+    }
 }

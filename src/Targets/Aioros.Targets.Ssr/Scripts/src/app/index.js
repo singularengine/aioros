@@ -705,6 +705,8 @@ async function send(form, data) {
       body: [...data.values()].some(v => v instanceof File) ? data : new URLSearchParams(data),
       headers: h
     });
+    const copied = x.headers.get("X-Aioros-Copy");
+    if (copied !== null && e === epoch) navigator.clipboard?.writeText(decodeURIComponent(copied)).catch(() => {});
     r = {
       ok: x.ok,
       ct: x.headers.get("content-type") || "",

@@ -79,7 +79,7 @@ internal static class WebEvents
             }
 
             Follow(output, sites, ViewCalls.Find(compilation, interactive, classes, output.CancellationToken));
-            DesktopCalls.Report(output, compilation, interactive, files);
+            DesktopCalls.Report(output, compilation, interactive, files, [.. classes.Where(static file => System.IO.Path.GetFileName(file.Path) is "Page.axaml" or "Layout.axaml").Select(static file => file.Class)]);
             WebOverrides.Report(output, compilation, interactive);
         }
 

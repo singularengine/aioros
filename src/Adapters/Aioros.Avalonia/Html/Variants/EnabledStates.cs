@@ -87,13 +87,14 @@ internal static class EnabledStates
         var parameterPath = parameterProperty is null ? null : plan.PathOf(control, parameterProperty);
         var value = parameterProperty is null ? null : control.GetValue(parameterProperty);
         var unfollowed = parameterPath is null && parameterProperty is not null && LocalBindings.IsBound(control, parameterProperty);
-        if (commandPath is null || unfollowed || (parameterPath is null && value is not (null or string)))
+        var constant = global::Aioros.Runtime.Slots.ConstantParameters.Describe(value);
+        if (commandPath is null || unfollowed || (parameterPath is null && constant is null))
         {
             plan.Fail($"{control.GetType().Name}.Command is bound to a command or parameter the plan cannot follow ({CommandPaths.Describe(control, command)})");
             return null;
         }
 
-        ImmutableArray<string> parameter = parameterPath is not null ? ["path", parameterPath] : value is string text ? ["text", text] : ["none", string.Empty];
+        ImmutableArray<string> parameter = parameterPath is not null ? ["path", parameterPath] : value is null ? ["none", string.Empty] : [constant!.Value.Kind ?? "text", constant.Value.Text];
         return new SlotSpec("enabled", null, commandPath) { Values = parameter };
     }
 

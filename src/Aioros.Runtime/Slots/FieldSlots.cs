@@ -201,7 +201,7 @@ internal static class FieldSlots
         }
 
         var paths = slots.Paths;
-        var parameter = field.Argument is { } path ? paths.Getter(path) : Constant(field.Values.IsEmpty ? null : field.Values[0]);
+        var parameter = field.Argument is { } path ? paths.Getter(path) : Constant(field.Values.IsEmpty ? null : ConstantParameters.Read(field.Values[0], field.Values.Length > 1 ? field.Values[1] : null));
         var command = field.Path is { } commandPath ? paths.Getter(commandPath) : static _ => null;
         return new FieldCommand(parameter, (scope, argument) => slots.RunAsync(command(scope) as System.Windows.Input.ICommand, argument))
         {
@@ -278,7 +278,7 @@ internal static class FieldSlots
         };
     }
 
-    private static ValueGetter Constant(string? value) => _ => value;
+    private static ValueGetter Constant(object? value) => _ => value;
 
     private static void SetIf(Action<object?, object?> set, object? scope, bool apply, object? value)
     {

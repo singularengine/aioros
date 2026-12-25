@@ -150,6 +150,24 @@ public sealed class WebEventGeneratorTests
                 public void StartAnimation(string propertyName, object animation) { }
             }
         }
+        namespace Avalonia.Threading
+        {
+            public class DispatcherTimer
+            {
+                public event System.EventHandler? Tick;
+                public void Start() { }
+                public static System.IDisposable Run(System.Func<bool> action, System.TimeSpan interval) => null!;
+            }
+        }
+        namespace Avalonia.Input.Platform
+        {
+            public interface IClipboard { }
+            public static class ClipboardExtensions
+            {
+                public static System.Threading.Tasks.Task SetTextAsync(this IClipboard clipboard, string? text) => System.Threading.Tasks.Task.CompletedTask;
+                public static System.Threading.Tasks.Task<string?> TryGetTextAsync(this IClipboard clipboard) => System.Threading.Tasks.Task.FromResult<string?>(null);
+            }
+        }
         namespace Avalonia.Animation
         {
             public class Animation
@@ -693,6 +711,53 @@ public sealed class WebEventGeneratorTests
         Assert.StartsWith("'CompositionObject.ImplicitAnimations' does nothing on the web: the compositor animates the desktop's render thread", warnings[0].Message, StringComparison.Ordinal);
         Assert.StartsWith("'CompositionObject.StartAnimation()' does nothing on the web", warnings[1].Message, StringComparison.Ordinal);
         Assert.All(warnings, static warning => Assert.Contains("a:Web.TransitionName", warning.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-652")]
+    public void ATimerAndAClipboardReadInThePagesCodeAreReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+                using Avalonia.Input.Platform;
+                using Avalonia.Threading;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    private readonly DispatcherTimer _timer = new();
+
+                    public async System.Threading.Tasks.Task CopyAsync(IClipboard clipboard)
+                    {
+                        DispatcherTimer.Run(() => true, System.TimeSpan.FromSeconds(1));
+                        await clipboard.SetTextAsync("copied");
+                        _ = await clipboard.TryGetTextAsync();
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Source("""
+                namespace App.Views;
+
+                public sealed class Treemap : Avalonia.Controls.Control
+                {
+                    private readonly Avalonia.Threading.DispatcherTimer _debounce = new();
+                }
+                """, "Views/Treemap.cs")
+            .Xaml("Pages/Page.axaml", "<StackPanel />", extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS071")
+            .Select(static diagnostic => (Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture)))
+            .OrderBy(static warning => warning.Line)
+            .ToList();
+
+        Assert.Equal([9, 13, 15], warnings.Select(static warning => warning.Line));
+        Assert.StartsWith("'new DispatcherTimer()' does nothing on the web", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'DispatcherTimer.Run()' does nothing on the web", warnings[1].Message, StringComparison.Ordinal);
+        Assert.All(warnings.Take(2), static warning => Assert.Contains("a:Web.Live", warning.Message, StringComparison.Ordinal));
+        Assert.StartsWith("'ClipboardExtensions.TryGetTextAsync()' does nothing on the web", warnings[2].Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -35,5 +35,10 @@ internal static class BindingLimits
         || (property == Border.BackgroundProperty && control is Border) || (property == Panel.BackgroundProperty && control is Panel) || (property == Image.SourceProperty && control is Image)
         || ((property == global::Avalonia.Controls.Shapes.Shape.FillProperty || property == global::Avalonia.Controls.Shapes.Shape.StrokeProperty) && control is global::Avalonia.Controls.Shapes.Shape)
         || (property == global::Avalonia.Controls.Documents.TextElement.ForegroundProperty && control is TextBlock)
-        || (property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty && control is RadioButton);
+        || (property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty && control is RadioButton)
+        || Drawn(property);
+
+    /// <summary>A shape's points, which the plan's slot converts and draws for any value (MEDIA-258), as it draws bound points.</summary>
+    private static bool Drawn(AvaloniaProperty property) =>
+        property == global::Avalonia.Controls.Shapes.Polyline.PointsProperty || property == global::Avalonia.Controls.Shapes.Polygon.PointsProperty;
 }

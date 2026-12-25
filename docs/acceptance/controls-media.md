@@ -466,6 +466,30 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **When** the page is compiled for dishes of both arts and rendered for another order of them
 - **Then** the plan is reusable and writes what the engine writes for it; a source bound to a drawing without a converter fails the plan with `Image.Source is bound to a value that is not a bitmap, without a converter from a value the plan can learn it by`.
 
+### MEDIA-257: An arc whose angle the model gives keeps the plan
+
+*Precedent: Avalonia's `Arc` builds its geometry from `StartAngle`, `SweepAngle`, its laid-out size and its stroke thickness (`Arc.CreateDefiningGeometry`: a whole ring is an ellipse, a zero sweep an empty geometry, any other one clockwise arc from the lesser angle to the greater, which its Skia backend draws with `SKPath.ArcTo`), so its element is a function of the bound angle, as a bound polyline's points are; found in the lab's Tidewater, whose tide ring and four gauges kept its page on the engine and answered a station click 0.6 s later than the desktop.*
+
+- **Given** a 120 px arc with a 12 px stroke starting at -90° whose `SweepAngle` the model binds, a 60×40 arc sweeping 200° whose `StartAngle` the model binds, an arc in an 88 px grid with a round cap whose sweep the model binds, and a 204 px arc with a 14 px round-capped stroke whose linear gradient runs from its box's corner to the opposite one (Tidewater's tide ring), whose sweep the model binds
+- **When** the page is compiled for a 120° sweep and written by its plan, and by its plan read back from a plans file, for sweeps of 0°, 270° from 10°, 360°, -45° and 200.5°
+- **Then** the plan is reusable and writes, for each, what Avalonia's geometry gives: an empty path for 0°, an ellipse inset by half the stroke for 360°, the clockwise arc's Skia path otherwise; the gradient's points move with the geometry's bounds, widened by half the stroke, as Skia lays a stroke's relative gradient.
+
+### MEDIA-258: A polyline whose points a converter gives keeps the plan
+
+*Precedent: the plan already converts a bound value through the app's converter for each model (`BoundConverters`) and draws bound points for any value; a point list a converter gives is drawn as bound points are; found in the lab's Waypoint, whose routes parse their points from the model's text and kept its page off the plan.*
+
+- **Given** an `ItemsControl` of routes on a canvas whose item template's `Polyline.Points` binds the route's text through a converter that parses it into points
+- **When** the page is compiled and written by its plan, and by its plan read back from a plans file, for two routes, an empty route and no routes
+- **Then** the plan is reusable and writes what the engine writes for each.
+
+### MEDIA-259: A geometry the plan learns through a converter keeps its gradient fill
+
+*Precedent: the plan learns a geometry a converter gives per value (`LearnedValues`, Ursa's menu icons), so the page's own render must write it as the constant geometry the plan writes, not as a geometry slot (`BoundGeometry`); found in the lab's Tidewater, whose tide chart parses its area from the model's text and fills it with a vertical gradient.*
+
+- **Given** a canvas in a `Viewbox` whose `Path.Data` binds the model's text through a converter that parses a geometry, filled with a vertical linear gradient relative to the shape, the same geometry stroked with round caps and no fill, beside an ellipse the model places
+- **When** the page is compiled and written by its plan, and by its plan read back from a plans file, for two models with the same text and different places
+- **Then** the plan is reusable and writes both paths as the engine writes them: the engine writes a geometry a converter gives as the constant geometry the plan learns, the gradient laid on its bounds and no fill rule on the unfilled path.
+
 ### MEDIA-62: A visual brush paints its visual
 
 *Precedent: Avalonia's `VisualBrush` renders its `Visual` and tiles it as a tile brush (`TileMode`, `DestinationRect`, `Stretch`); the visual rendered into a bitmap and placed as an image brush is (`background-image`, `background-size`, `background-repeat`) paints the same; found in the lab's Pulsar, whose oscilloscope grid and waveform were missing.*

@@ -33,6 +33,7 @@ internal static class EnginePosts
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
             var watched = ChosenThemes.Watch();
+            var copy = Events.WebClipboard.Watch();
             PostStatus status;
             string? theme;
             try
@@ -49,7 +50,7 @@ internal static class EnginePosts
 
             PageCultures.Following?.Adopt();
             ListWindows.Grow();
-            return Answer(page, status, planAnswers && theme is null, leaves, keep) with { Theme = theme };
+            return Answer(page, status, planAnswers && theme is null, leaves, keep) with { Theme = theme, Copied = await copy.TextAsync() };
         }
         finally
         {

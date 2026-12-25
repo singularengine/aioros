@@ -3043,3 +3043,11 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** an app with a page whose `ItemsControl` writes 1,100 lines of a thousand characters, and the same page with 10 lines
 - **When** its plans are verified, as the precompile step and the design check verify them (a host's own warm-up renders no page, so a precompiled app loads nothing a page it is not asked for reads)
 - **Then** the first page's outcome carries one warning, logged with its route, that it writes more than 1 MB of HTML for one request ("the page writes 1… KB of HTML"), naming a list that writes all its items as the usual cause and virtualizing or paging as the way out; the second page has none.
+
+### SSR-881: The text a post's code copied reaches the visitor's clipboard
+
+*Precedent: ENGINE-782; the browser writes the clipboard for a page the visitor is using, during the user activation of the click that posted (the HTML standard's transient activation), so the script writes it as soon as the answer's headers arrive, before its body is read; a header keeps the text apart from every kind of answer's body (a region, the page's dynamics, the whole page), as `X-Aioros-Redirect` is kept.*
+
+- **Given** a page whose engine answers a post on its first button with `Copied` set to `relay-7@mail.test, «Ops» & co` and a post on its second with none, in a browser that lets the page read and write its clipboard, whose clipboard holds `before`
+- **When** the visitor clicks the second button, then the first
+- **Then** after the second click the clipboard still holds `before`; the first click's answer carries the escaped text in `X-Aioros-Copy`, and the clipboard then holds `relay-7@mail.test, «Ops» & co`.

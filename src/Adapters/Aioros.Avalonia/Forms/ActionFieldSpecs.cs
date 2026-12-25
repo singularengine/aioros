@@ -39,11 +39,12 @@ internal static class ActionFieldSpecs
             return new SlotSpec("command", command, path);
         }
 
-        return parameter switch
+        return global::Aioros.Runtime.Slots.ConstantParameters.Describe(parameter) switch
         {
-            null => new SlotSpec("command", command),
-            string text => new SlotSpec("command", command) { Values = [text] },
-            _ => null,
+            null => null,
+            _ when parameter is null => new SlotSpec("command", command),
+            ({ } text, null) => new SlotSpec("command", command) { Values = [text] },
+            ({ } text, { } kind) => new SlotSpec("command", command) { Values = [text, kind] },
         };
     }
 

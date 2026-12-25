@@ -347,4 +347,20 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ServerFormFactor = new(
+        "AIOROS092",
+        "Avalonia's OnFormFactor renders the server's value on the web",
+        "{0}: Avalonia's OnFormFactor is evaluated once for the server, a desktop, so every web visitor, on a phone too, gets its Desktop or Default value; size the page for the visitor's width with a ContainerQuery, which the web writes as a CSS container query",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor StreamBinding = new(
+        "AIOROS093",
+        "A stream binding renders once on the web",
+        "'{0}' reads a stream: the web writes the value the stream holds as the page is written (an observable's latest value given as it is subscribed, a task's result once it has completed, the fallback otherwise), and nothing the stream gives later reaches the visitor; expose the value as a property of the page's model that raises PropertyChanged, on a page marked a:Web.Live, whose changes are pushed to the visitor",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

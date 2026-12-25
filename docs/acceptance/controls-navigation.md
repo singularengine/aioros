@@ -537,3 +537,11 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a page whose menu holds an item without a command whose `Click` the page's code handles (a site of kind `'l'`), and an item with neither
 - **When** the page is written, and a post presses the first item
 - **Then** the first item is a submit button posting `_btn`, the second a plain row, and the post runs the page's handler once.
+
+### NAVIGATION-126: A menu item with a command is clicked as Avalonia's menu clicks it
+
+*Precedent: Avalonia's menu clicks an item (`DefaultMenuInteractionHandler.Click`, Avalonia 12.2.1) by flipping a toggle item without sub-items, then raising `MenuItem.Click`, whose class handler (`MenuItem.OnClick`) runs before the item's own handlers, runs the command unless the click is handled, and marks it handled; a handler subscribed in XAML then does not run, and one added with `handledEventsToo` sees the click handled; Blazor Server and Phoenix LiveView raise the server's event as the browser's click arrives; found reading `CommandPresses`, which ran an item's command without raising its click.*
+
+- **Given** a page whose menu holds an item with a command logging `archived`, a `Click` handler in XAML logging `archive clicked` and a handler added with `handledEventsToo` logging whether the click was handled, and a check box item with a command logging the model's `Pinned`, its `IsChecked` bound two way to `Pinned`, which is false
+- **When** a post presses the first item, and another post presses the second
+- **Then** the first post logs `archived`, then `seen True`, and not `archive clicked`; the second sets `Pinned` before its command runs, which logs `pin True`; the plan leaves both presses to the engine.

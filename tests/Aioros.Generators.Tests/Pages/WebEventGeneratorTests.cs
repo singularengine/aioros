@@ -407,7 +407,16 @@ public sealed class WebEventGeneratorTests
                         List.ScrollIntoView(0);
                         Scroller.Loaded += (_, _) => Scroller.ScrollToHome();
                         Loaded += (_, _) => new Border().Focus();
-                        Scroller.Loaded += (_, _) => Scroller.Offset = 120;
+                        Scroller.Tapped += (_, _) => Scroller.Offset = 120;
+                        Scroller.Loaded += (_, _) => Scroller.Offset = 240;
+                    }
+
+                    private void OnScrollerLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+                    {
+                        if (sender is ScrollViewer scroller)
+                        {
+                            scroller.Offset = 360;
+                        }
                     }
                 }
 
@@ -421,7 +430,7 @@ public sealed class WebEventGeneratorTests
                   <TextBox Name="Composer" />
                   <Border Name="Row" />
                   <ListBox Name="List" />
-                  <ScrollViewer Name="Scroller" />
+                  <ScrollViewer Name="Scroller" Loaded="OnScrollerLoaded" />
                 </StackPanel>
                 """, extra: " x:Class=\"App.Pages.HomePage\"")
             .Run();

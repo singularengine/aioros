@@ -156,6 +156,16 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-120")]
+    public async Task AnOffsetThePagesCodeSetsAsItLoadsScrollsTheViewerAsync()
+    {
+        var page = PageServer.Page("/scrolled", "Scrolled", _ => new Handling());
+        var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", new Handling()), new Handling());
+
+        Assert.Equal(["data-aioros-offset=\"0,700\""], System.Text.RegularExpressions.Regex.Matches(html, "data-aioros-offset=\"[^\"]*\"").Select(static match => match.Value));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-557")]
     public async Task BoundPropertiesOfControlsThatDrawNothingKeepThePlanAsync()
     {

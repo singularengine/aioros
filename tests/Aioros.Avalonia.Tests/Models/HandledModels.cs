@@ -10,6 +10,9 @@ public sealed partial class Handling : ObservableObject
     public List<string> Log { get; } = [];
 
     [ObservableProperty]
+    private bool _pinned;
+
+    [ObservableProperty]
     private IReadOnlyList<Track> _tracks = [new("a", "Alpha"), new("b", "Beta", Fixed: true), new("c", "Gamma")];
 
     public int Pressed { get; private set; }
@@ -26,4 +29,10 @@ public sealed partial class Handling : ObservableObject
 
     [RelayCommand]
     private void Press() => Pressed++;
+
+    [RelayCommand]
+    private void Archive() => Log.Add("archived");
+
+    [RelayCommand]
+    private void Pin() => Log.Add($"pin {Pinned}");
 }

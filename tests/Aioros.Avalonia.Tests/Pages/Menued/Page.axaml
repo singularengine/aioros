@@ -6,6 +6,8 @@
       <MenuItem Name="Clear" Header="Clear" Click="OnClear" />
       <MenuItem Header="Plain" />
       <MenuItem Name="Glance" Header="Glance" Click="OnGlance" />
+      <MenuItem Name="Archive" Header="Archive" Command="{Binding ArchiveCommand}" Click="OnArchive" />
+      <MenuItem Name="Pin" Header="Pin" ToggleType="CheckBox" IsChecked="{Binding Pinned, Mode=TwoWay}" Command="{Binding PinCommand}" />
     </MenuItem>
   </Menu>
 </UserControl>

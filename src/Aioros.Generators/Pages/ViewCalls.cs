@@ -30,7 +30,7 @@ internal static class ViewCalls
 
     private static readonly string[] LoadOverrides = ["OnLoaded", "OnAttachedToVisualTree"];
 
-    private const string Followed = "Aioros follows a focus a named control, or the page itself, gets as the page loads (in a Loaded or AttachedToVisualTree handler), written as the element's autofocus, and ScrollToEnd on a named ScrollViewer, which then follows its end as a:Web.FollowsEnd does";
+    private const string Followed = "Aioros follows a focus a named control, or the page itself, gets as the page loads (in a Loaded or AttachedToVisualTree handler), written as the element's autofocus, ScrollToEnd on a named ScrollViewer, which then follows its end as a:Web.FollowsEnd does, and a ScrollViewer's Offset set as the page loads";
 
     public static IEnumerable<ViewCall> Find(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
     {
@@ -51,7 +51,7 @@ internal static class ViewCalls
                     yield return Judge(model, type, targets, invocation, move!);
                 }
 
-                foreach (var assignment in type.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment => Scrolls(compilation, model, targets, assignment)))
+                foreach (var assignment in type.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment => Scrolls(compilation, model, targets, assignment) && !OnLoad(model, type, assignment, targets)))
                 {
                     yield return new ViewCall(assignment.GetLocation(), assignment.Left + " = …", null, $"the browser keeps its own scroll; bind the viewer's Offset to the model, which the web follows; {Followed}");
                 }
@@ -70,7 +70,7 @@ internal static class ViewCalls
             return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
         }
 
-        if (method.Name == "Focus" && named && OnLoad(model, type, invocation))
+        if (method.Name == "Focus" && named && OnLoad(model, type, invocation, targets))
         {
             return new ViewCall(invocation.GetLocation(), call, target!.With(Focused), null);
         }
@@ -139,9 +139,10 @@ internal static class ViewCalls
 
     /// <summary>
     /// Whether the call runs as the page loads: in a lambda subscribed to <c>Loaded</c> or <c>AttachedToVisualTree</c>
-    /// (or nested in one, as a <c>Dispatcher</c> post), in a method the class subscribes to one, or in their overrides.
+    /// (or nested in one, as a <c>Dispatcher</c> post), in a method the class or its XAML subscribes to one, or in their
+    /// overrides.
     /// </summary>
-    private static bool OnLoad(SemanticModel model, ClassDeclarationSyntax type, SyntaxNode call)
+    private static bool OnLoad(SemanticModel model, ClassDeclarationSyntax type, SyntaxNode call, HandlerTargets targets)
     {
         foreach (var node in call.Ancestors())
         {
@@ -153,6 +154,7 @@ internal static class ViewCalls
             if (node is MethodDeclarationSyntax method)
             {
                 return Array.IndexOf(LoadOverrides, method.Identifier.ValueText) >= 0 && method.Modifiers.Any(SyntaxKind.OverrideKeyword)
+                    || targets.Subscribes(Loads, method.Identifier.ValueText)
                     || (model.GetDeclaredSymbol(method) is { } declared && type.DescendantNodes().OfType<AssignmentExpressionSyntax>()
                         .Any(assignment => LoadSubscription(model, assignment) && model.GetSymbolInfo(assignment.Right) is var info
                             && SymbolEqualityComparer.Default.Equals(info.Symbol ?? info.CandidateSymbols.FirstOrDefault(), declared)));

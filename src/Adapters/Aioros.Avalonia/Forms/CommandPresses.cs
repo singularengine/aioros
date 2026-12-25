@@ -2,7 +2,9 @@ using Aioros.Avalonia.Commands;
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html;
 using Aioros.Runtime.Rendering;
+using System.Windows.Input;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -18,25 +20,45 @@ internal static class CommandPresses
     public static Task PressAsync(FormFields fields, int pressed, ICommandSource button)
     {
         using var stray = StrayWindows.Closing();
-        if (button is MenuItem { Command: null } toggle)
-        {
-            Toggle(fields, toggle);
-            return Task.CompletedTask;
-        }
-
-        var click = new RoutedEventArgs(Button.ClickEvent);
         var culture = PageCultures.Mark();
-        (button as Button)?.RaiseEvent(click);
-        var running = click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(fields.Command(pressed), button.CommandParameter).AsTask();
+        var running = button is MenuItem item ? ClickAsync(fields, item, fields.Command(pressed)) : ButtonAsync(button, fields.Command(pressed));
         Dispatcher.UIThread.RunJobs();
         PageCultures.NoteSince(culture);
         return running;
     }
 
+    private static Task ButtonAsync(ICommandSource button, ICommand? command)
+    {
+        var click = new RoutedEventArgs(Button.ClickEvent);
+        (button as Button)?.RaiseEvent(click);
+        return click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(command, button.CommandParameter).AsTask();
+    }
+
     /// <summary>
-    /// Clicks a toggle menu item as Avalonia's item does: a check box item flips, a radio item is checked and the other
-    /// radio items of its group (its group name, or its parent without one) are unchecked; then its <c>Click</c> is raised,
-    /// which is all a press of an item that only the app's <c>Click</c> handler acts on does.
+    /// Clicks a menu item as Avalonia's menu does (<c>DefaultMenuInteractionHandler.Click</c>): a toggle item without
+    /// sub-items flips first, then <c>Click</c> is raised, and the item's own class handler runs its command unless a
+    /// handler handled the click, before the handlers that take handled clicks too. The command runs through a stand-in
+    /// for the time of the click, so the post awaits it as it awaits a button's.
+    /// </summary>
+    private static Task ClickAsync(FormFields fields, MenuItem item, ICommand? command)
+    {
+        if (item.ItemCount == 0)
+        {
+            Toggle(fields, item);
+        }
+
+        var awaited = new Awaited(command);
+        using (command is null ? null : item.SetValue(MenuItem.CommandProperty, awaited, BindingPriority.Animation))
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        }
+
+        return awaited.Running;
+    }
+
+    /// <summary>
+    /// Flips a toggle menu item as Avalonia's menu does before it raises the click: a check box item flips, a radio item is
+    /// checked and the other radio items of its group (its group name, or its parent without one) are unchecked.
     /// </summary>
     private static void Toggle(FormFields fields, MenuItem toggle)
     {
@@ -55,8 +77,33 @@ internal static class CommandPresses
         {
             toggle.SetCurrentValue(MenuItem.IsCheckedProperty, toggle.ToggleType == MenuItemToggleType.Radio || !toggle.IsChecked);
         }
+    }
 
-        toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+    private sealed class Awaited(ICommand? command) : ICommand
+    {
+        public Task Running { get; private set; } = Task.CompletedTask;
+
+        public event EventHandler? CanExecuteChanged
+        {
+            add
+            {
+                if (command is not null)
+                {
+                    command.CanExecuteChanged += value;
+                }
+            }
+
+            remove
+            {
+                if (command is not null)
+                {
+                    command.CanExecuteChanged -= value;
+                }
+            }
+        }
+
+        public bool CanExecute(object? parameter) => command?.CanExecute(parameter) ?? false;
+
+        public void Execute(object? parameter) => Running = AwaitedCommands.RunAsync(command, parameter).AsTask();
     }
 }

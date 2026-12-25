@@ -234,3 +234,15 @@ public sealed class EdgeChart : Control
         context.FillRectangle(Brushes.Red, new Rect(Bounds.Width - 10, 15, 10, 10));
     }
 }
+
+/// <summary>A clip from a split percentage and an element's bounds, as the lab's Darkroom clips its edited half.</summary>
+public sealed class SplitClip : global::Avalonia.Data.Converters.IMultiValueConverter
+{
+    public object? Convert(IList<object?> values, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+        values is [double split, Rect bounds] ? new RectangleGeometry(new Rect(bounds.Width * split / 100, 0, bounds.Width * (1 - (split / 100)), bounds.Height)) : null;
+}
+
+public sealed class ClipSplit
+{
+    public double Split { get; set; } = 50;
+}

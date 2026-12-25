@@ -44,6 +44,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 - Key frames of a gradient `Foreground`, `Background` or `Fill` move each stop through registered custom properties (`@property`), and key frames of `StrokeDashOffset`, `BoxShadow` and `Effect` are written; they were empty key frames, so Neon's headline never cycled and Mission Control's trajectory and alert pill stood still. An `EffectTransition` is a transition of `filter` (MOTION-42, MOTION-43, MOTION-44, MOTION-45).
 
 ### Fixed
+- A page whose multi-binding reads another element's layout (`#Frame.Bounds`, the lab's Darkroom clip) names the element and its property in its reason; the engine answers it, as the desktop draws it, because no plan knows that value before the page is laid out (ENGINE-588, #283).
 
 - A property of a list item's content bound to its item's selection (`$parent[ListBoxItem].IsSelected`, with its converter) is written at its unselected value with its selected value under the item's checked radio, so it follows the selection in the browser and the page keeps its plan; Arcade Hub's tile subtitles cost the page its plan (Arcade Hub, ITEMS-163, #280).
 - A named input another element reads (`{Binding #size.Value}`, `#friends.IsChecked`) posts as it changes, and an element that passes it on (a list's `Tag` its items read through `RelativeSource`) is read through the input's local path; the toggle and the slider did nothing until another post, and the list's `Tag` cost the page its plan (Arcade Hub, ENGINE-579, #280).

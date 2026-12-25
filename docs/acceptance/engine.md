@@ -2591,3 +2591,12 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a list of days whose `SelectedIndex` is bound two way to the model's chosen day
 - **When** the page is compiled
 - **Then** the plan is reusable and the model's chosen day is never written.
+
+### ENGINE-588: A multi-binding that reads another element's layout names it
+
+*Precedent: Avalonia hands such a binding the element's `Bounds` once its layout ran, so the value follows the page's width and whatever the element holds (the lab's Darkroom clips its edited half from `#Frame.Bounds`, and the frame's size follows the selected crop and the window); a plan is written before any layout of the visitor's page, so the engine answers the page, which it renders as the desktop does, and the reason names the element and its property rather than the multi-binding alone, as React's and Svelte's compilers name the expression they cannot analyze.*
+
+- **Given** a border inside a 200 by 100 grid named `Frame`, its `Clip` a multi-binding of the model's `Split` and `#Frame.Bounds` through a converter
+- **When** the page is compiled
+- **Then** the plan is not reusable, and its reason is that `Border.Clip is bound with a MultiBinding that reads #Frame.Bounds, which Avalonia's layout gives Frame at the page's size and the plan cannot know before the page is laid out`.
+

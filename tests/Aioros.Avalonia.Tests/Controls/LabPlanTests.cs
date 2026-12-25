@@ -82,4 +82,27 @@ public sealed class LabPlanTests(EngineFixture fixture)
         Assert.True(page.Reusable, page.Failure);
         Assert.Empty(model.Written);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-588")]
+    public async Task AMultiBindingThatReadsAnElementsLayoutNamesItAsync()
+    {
+        const string Body = """
+            <Grid x:Name="Frame" Width="200" Height="100">
+              <Grid.Resources><m:SplitClip x:Key="Clip" /></Grid.Resources>
+              <Border Background="Red">
+                <Border.Clip>
+                  <MultiBinding Converter="{StaticResource Clip}">
+                    <Binding Path="Split" />
+                    <Binding Path="#Frame.Bounds" />
+                  </MultiBinding>
+                </Border.Clip>
+              </Border>
+            </Grid>
+            """;
+        var page = await fixture.CompileAsync(Body, new ClipSplit());
+
+        Assert.False(page.Reusable);
+        Assert.Contains("Border.Clip is bound with a MultiBinding that reads #Frame.Bounds, which Avalonia's layout gives Frame at the page's size and the plan cannot know before the page is laid out", page.Failure, StringComparison.Ordinal);
+    }
 }

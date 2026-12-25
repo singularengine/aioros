@@ -131,7 +131,11 @@ internal static class ControlStates
     private static void Sealed(Plans.PlanRecorder plan, object? scope, Control control, AvaloniaProperty property, int index)
     {
         plan.Begin(scope);
-        plan.Value(control, property);
+        if (plan.Planning || !HeldFields.Unfilled(control, property))
+        {
+            plan.Value(control, property);
+        }
+
         plan.Add(new StateValueNode(Prefix + index.ToString(CultureInfo.InvariantCulture), plan.End()));
     }
 
@@ -217,7 +221,7 @@ internal static class ControlStates
 
     private static bool Apply(Control control, AvaloniaProperty property, string? text, List<Action> undo)
     {
-        if (text is null || Parse(property.PropertyType, text) is not { } value || (value.Value is "" && control.GetValue(property) is null && HeldFields.Holds(control, property)))
+        if (text is null || Parse(property.PropertyType, text) is not { } value || (value.Value is "" && (control.GetValue(property) is null || HeldFields.Unfilled(control, property)) && HeldFields.Holds(control, property)))
         {
             return false;
         }

@@ -72,7 +72,7 @@ public sealed class StateTests(EngineFixture fixture)
         var shown = await fixture.HtmlAsync(Form, new CheckIn());
         var fields = Names.Fields(shown);
 
-        var submitted = await fixture.PostAsync(Form, new CheckIn(), (fields[0], "Mara"), (fields[1], "70.5"), (fields[2], "true"), (fields[3], string.Empty), (fields[4], "n"), ("_btn", Button(shown, "Check in")));
+        var submitted = await fixture.PostAsync(Form, new CheckIn(), (fields[0], "Mara"), (fields[1], "70.5"), (fields[2], "true"), (fields[3], string.Empty), (fields[4], "n"), (fields[5], "(555) 123"), ("_btn", Button(shown, "Check in")));
         var answer = EngineFixture.Body(submitted.Page!);
         var states = States(answer);
         var edited = await fixture.PostAsync(Form, new CheckIn { Submitted = true }, [.. states, (Names.Fields(answer)[0], "n"), ("_btn", Button(answer, "Change"))]);
@@ -84,11 +84,12 @@ public sealed class StateTests(EngineFixture fixture)
         await fixture.PostAsync(Form, over, [.. states, (fields[0], "Ada"), ("_btn", Button(shown, "Check in"))]);
 
         Assert.Contains(">Mara<", answer, StringComparison.Ordinal);
-        Assert.Equal(4, states.Length);
+        Assert.Equal(5, states.Length);
+        Assert.Contains("value=\"(555) 123\"", form, StringComparison.Ordinal);
         Assert.Matches("value=\"Mara\"(?:(?!<input).)*<input type=\"number\"[^>]*value=\"70.5\"(?:(?!<input).)*<input type=\"checkbox\"[^>]* checked", form);
         Assert.Equal((PostStatus?)PostStatus.Rendered, status);
         Assert.True(page.Reusable, page.Failure);
-        Assert.Equal(("Mara", 70.5m, true, (string?)null), (planned.Name, planned.Weight, planned.Consent, planned.Email));
+        Assert.Equal(("Mara", 70.5m, true, (string?)null, "(555) 123"), (planned.Name, planned.Weight, planned.Consent, planned.Email, planned.Phone));
         Assert.Equal("Ada", over.Name);
     }
 

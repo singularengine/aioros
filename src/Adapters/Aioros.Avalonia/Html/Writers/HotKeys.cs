@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -21,7 +23,8 @@ internal static class HotKeys
         [Key.OemCloseBrackets] = ("BracketRight", "]"), [Key.OemPipe] = ("Backslash", "\\"), [Key.OemTilde] = ("Backquote", "`"),
     };
 
-    public static string Attributes(Control control) => Attributes(HotKeyManager.GetHotKey(control));
+    public static string Attributes(Control control) => Attributes(HotKeyManager.GetHotKey(control)) + Access(control);
+
 
     /// <summary>The attributes of a key gesture, or nothing for a key the browser's codes do not name.</summary>
     public static string Attributes(KeyGesture? hotKey)
@@ -41,6 +44,25 @@ internal static class HotKeys
             modifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : string.Empty,
             key.Name);
         return $" data-aioros-key=\"{code}\" aria-keyshortcuts=\"{Looks.CssValues.Encode(aria)}\"";
+    }
+
+    /// <summary>
+    /// The access key of a button or another content control, as HTML's <c>accesskey</c>, which the browser runs with Alt as
+    /// Avalonia does: the letter after the first single <c>_</c> of its text content when its presenter recognizes access
+    /// keys, or of the first <c>AccessText</c> it holds whose key it takes (its nearest content control ancestor); nothing
+    /// for a label, which writes its own on its target's label, or for text the model gives, whose letter may change.
+    /// </summary>
+    public static string Access(Control control)
+    {
+        if (control is Label || control is not ContentControl owner)
+        {
+            return string.Empty;
+        }
+
+        var text = owner.Content is string content && Templating.ContentControlContents.RecognizesAccessKey(owner) && !Plans.LocalBindings.IsBound(owner, ContentControl.ContentProperty) ? content
+            : owner.GetVisualDescendants().OfType<AccessText>()
+                .FirstOrDefault(access => ReferenceEquals(access.FindAncestorOfType<ContentControl>(), owner) && !Plans.LocalBindings.IsBound(access, TextBlock.TextProperty))?.Text;
+        return TextWriters.StripAccessKey(text).Key is { } key ? $" accesskey=\"{Looks.CssValues.Encode(char.ToLowerInvariant(key).ToString())}\"" : string.Empty;
     }
 
     /// <summary>The attribute of the keys a button answers inside its key scope (<c>a:Web.Keys</c>), the gestures the browser's codes name, or nothing.</summary>

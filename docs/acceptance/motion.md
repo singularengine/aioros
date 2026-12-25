@@ -369,3 +369,29 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a shelf whose Add button's handler adds a box to a canvas, awaits an animation of it, removes it, writes `1` in the basket's count, awaits an animation of the count and writes `1 added`
 - **When** the Add button is posted
 - **Then** the answer holds no box, the count reads `1 added` and stands at its animation's end, not at its start.
+
+## Lab renders, fourth batch
+
+### MOTION-111: A key spline eases the segment it ends
+
+*Precedent: Avalonia's `KeyFrame.KeySpline` eases the segment that ends at that key frame (`Animator<T>`, the spline of the next key frame applied to the progress between the two), Avalonia 12.2.1; CSS's `animation-timing-function` set in a keyframe block eases the segment that starts there (CSS Animations 1, 3.9). Found in the lab's Tidewater, whose rising cards moved linearly on the web.*
+
+- **Given** a style animation of `Opacity` from 0 at `0%` to 1 at `100%` whose last key frame has `KeySpline="0.16,1,0.3,1"`
+- **When** the page is rendered
+- **Then** its keyframes are `0%{opacity:0;animation-timing-function:cubic-bezier(0.16,1,0.3,1);}100%{opacity:1;}`.
+
+### MOTION-112: An expander's cross fade fades its content
+
+*Precedent: Avalonia's `Expander.ContentTransition` runs its transition on the content as the expander opens and closes (`Expander.OnIsExpandedChanged`), and a `CrossFade` fades the content's opacity over its duration with its fade-in and fade-out easings, the content at its full size (`CrossFade.Start`); CSS's `::details-content` with an `opacity` transition and `content-visibility` allowed to change discretely does the same. Found in the lab's Hearth, whose expanders slid open where the desktop fades their content in.*
+
+- **Given** an open `Expander` whose `ContentTransition` is a 0.3 s `CrossFade` and one with no transition
+- **When** the page is rendered
+- **Then** the first `<details>` has a class whose `::details-content` is at full block size with `opacity:0` and `transition:opacity 300ms linear,content-visibility 300ms allow-discrete`, and `opacity:1` while open; the second has no such class and keeps the default slide.
+
+### MOTION-113: A scale to zero is written as the function a transition interpolates
+
+*Precedent: Avalonia's `TransformOperationsTransition` interpolates transform operations function by function (`TransformOperations.Interpolate`), so `scaleX(1)` to `scaleX(0)` squashes the control smoothly; CSS interpolates transform functions the same way but changes a matrix that cannot be decomposed, a scale to zero, at once (CSS Transforms 2, 11 "Interpolation of Matrices"). Found in the lab's Lexicon, whose card flip swapped its faces in one frame.*
+
+- **Given** a style that sets a border's `RenderTransform` to `scaleX(0)` with a 0.2 s `TransformOperationsTransition` delayed 0.2 s, and a border whose render transform is a `ScaleTransform` with `ScaleX="0"`
+- **When** the page is rendered
+- **Then** the first border's class is `transition:transform 200ms linear 200ms;` with `transform:scale(0,1);`, the function a transition interpolates, and the second keeps its matrix, `transform:matrix(0,0,0,1,0,0);`.

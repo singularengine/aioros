@@ -9,7 +9,7 @@ namespace Aioros.Avalonia.Html;
 /// <summary>
 /// The HTML element and the ARIA attributes of Avalonia's automation properties, as HTML-AAM and WAI-ARIA map the
 /// roles UIA names: a landmark type to its landmark element, a heading level to <c>h1</c>-<c>h6</c> or
-/// <c>role="heading"</c>, a live setting to the <c>alert</c> and <c>status</c> live regions, a control type override to
+/// <c>role="heading"</c>, a live setting to the <c>alert</c> and <c>status</c> live regions with their <c>aria-live</c> politeness written out, a control type override to
 /// its role and a raw accessibility view to <c>aria-hidden</c>.
 /// </summary>
 internal static class AutomationSemantics
@@ -60,8 +60,8 @@ internal static class AutomationSemantics
             : context.Announced.Contains(control) ? Role(AutomationProperties.GetControlTypeOverride(control))
             : AutomationProperties.GetLiveSetting(control) switch
             {
-                AutomationLiveSetting.Assertive => "alert",
-                AutomationLiveSetting.Polite => "status",
+                AutomationLiveSetting.Assertive => "alert\" aria-live=\"assertive",
+                AutomationLiveSetting.Polite => "status\" aria-live=\"polite",
                 _ => Role(AutomationProperties.GetControlTypeOverride(control)),
             };
         var hidden = AutomationProperties.GetAccessibilityView(control) == AccessibilityView.Raw ? " aria-hidden=\"true\"" : string.Empty;

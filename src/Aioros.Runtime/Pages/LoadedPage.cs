@@ -17,6 +17,12 @@ public readonly record struct LoadedPage(ImmutableArray<object?> Models, PageOut
     /// keys carries nothing for them.
     /// </summary>
     public ImmutableArray<ImmutableArray<string>> Keys { get; init; }
+
+    /// <summary>
+    /// The engine thread the models were created on (<see cref="Rendering.IModelThread"/>), where an Avalonia object they
+    /// hold must be read even when a plan writes them; <see langword="null"/> when they were created on the request's thread.
+    /// </summary>
+    public Rendering.IModelThread? Thread { get; init; }
 }
 
 /// <summary>What the loaders of a page and its layouts answered together, merged from the outermost to the page.</summary>

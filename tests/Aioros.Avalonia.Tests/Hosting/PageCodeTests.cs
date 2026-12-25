@@ -74,4 +74,21 @@ public sealed class PageCodeTests(EngineFixture fixture)
         Assert.Equal(HttpStatusCode.OK, planned.StatusCode);
         Assert.Equal([true, false], created.Select(static swatch => swatch.OnUiThread));
     }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-760")]
+    public async Task APlanWritesTheModelsTheEngineCreatedOnTheEnginesThreadAsync()
+    {
+        await using var app = await PageServer.StartAsync(fixture, PageServer.Page("/sign", "ShapedSign", static _ => new ShapedSign("Window")));
+        using var client = app.GetTestClient();
+
+        using var first = await client.GetAsync(new Uri("/sign", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var planned = await client.GetAsync(new Uri("/sign", UriKind.Relative), TestContext.Current.CancellationToken);
+        var drawn = await first.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Contains("<path d=\"M40 0L0 0L0 20L40 20L40 0ZM36 4L4 4L4 16L36 16L36 4Z\"", drawn, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, planned.StatusCode);
+        Assert.Contains("<path d=\"M40 0L0 0L0 20L40 20L40 0ZM36 4L4 4L4 16L36 16L36 4Z\"", await planned.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
 }

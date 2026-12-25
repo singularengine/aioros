@@ -73,7 +73,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | --- | --- | --- | --- |
 | `Avalonia.Controls.AutoCompleteBox` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-14, TEXT-15 |
 | `Avalonia.Controls.Border` | equal | Flex and CSS grid, borders (a thickness keeps its width without a brush; a rounded gradient border around no fill a `::before` ring masked to the border band), scrolling | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-27, LAYOUT-52, bench:/border |
-| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template; its content's looks in the button's states (`Button.link:pointerover TextBlock`) are rules under its `:hover` and `:active` | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-132, MOTION-04, BUTTONS-134 |
+| `Avalonia.Controls.Button` | unmeasured | `<button type=submit>` running the command on post; content that is not bound takes its typed data template; its content's looks in the button's states (`Button.link:pointerover TextBlock`) are rules under its `:hover` and `:active` | BUTTONS-01, BUTTONS-04, BUTTONS-05, BUTTONS-21, BUTTONS-132, MOTION-04, BUTTONS-134, BUTTONS-208, TEXT-175 |
 | `Avalonia.Controls.ButtonSpinner` | unmeasured | Box with its content and increase and decrease submit buttons raising `Spin` on post | BUTTONS-14 |
 | `Avalonia.Controls.Calendar` | unmeasured | Static month, year or decade table of the dates Avalonia computed | RANGES-06, RANGES-07 |
 | `Avalonia.Controls.CalendarDatePicker` | unmeasured | `<input type=date>` bound to `SelectedDate`, posted as it changes when bound two way; the browser writes the date in the visitor's language, not in `CurrentCulture` (`1/8/2027` on the desktop in English, `8/1/2027` in Spanish; the same field in the browser's own order in both) | RANGES-08, RANGES-09, RANGES-61 |
@@ -81,7 +81,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Carousel` | unmeasured | Horizontal scroll-snap slides; the selected slide is the initial scroll target | ITEMS-08 |
 | `Avalonia.Controls.CarouselPage` | unmeasured | A horizontal scroll-snap strip of pages starting at the selected one | NAVIGATION-19 |
 | `Avalonia.Controls.CheckBox` | equal | `<input type=checkbox>` (Fluent's 20 px box) in a `<label>` at least `MinHeight` tall, the disabled foreground when disabled; three-state as three cycling radios | BUTTONS-03, BUTTONS-15, BUTTONS-18, BUTTONS-19 |
-| `Avalonia.Controls.ComboBox` | equal | `<select>` with `<option>`s keyed by index and the selected item matched as Avalonia matches it, as tall as Avalonia lays it out; a two-way selection posts when it changes | ITEMS-01, ITEMS-13, ITEMS-16, ITEMS-18 |
+| `Avalonia.Controls.ComboBox` | equal | `<select>` with `<option>`s keyed by index and the selected item matched as Avalonia matches it, as tall as Avalonia lays it out; a two-way selection posts when it changes | ITEMS-01, ITEMS-13, ITEMS-16, ITEMS-18, BUTTONS-209 |
 | `Avalonia.Controls.ComboBoxItem` | unmeasured | Part of `ComboBox` (`<option>`) | ITEMS-01 |
 | `Avalonia.Controls.CommandBar` | unmeasured | `<menu>` toolbar; secondary commands in a "more" popover menu | NAVIGATION-10 |
 | `Avalonia.Controls.CommandBarButton` | equal | Submitting `<button>` with icon (at its own size) and label | NAVIGATION-10, NAVIGATION-22 |
@@ -99,7 +99,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.DrawerPage` | unmeasured | `<aside popover>` drawer with a toggle button; inline above `DrawerBreakpointLength` | NAVIGATION-18 |
 | `Avalonia.Controls.DropDownButton` | unmeasured | `<button type=button>` with a chevron opening its flyout popover | BUTTONS-11 |
 | `Avalonia.Controls.Embedding.EmbeddableControlRoot` | n/a | Native embedding |  |
-| `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>` | NAVIGATION-02 |
+| `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>`; a `CrossFade` content transition fades `::details-content` | NAVIGATION-02, MOTION-112 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | unmeasured | Its tint over its luminosity color at the material's opacity, as Skia draws it | LAYOUT-18 |
 | `Avalonia.Controls.FlexPanel` | unmeasured | A CSS flexbox with the panel's direction, wrapping, alignments and gaps, and each child's `Flex` order, grow, shrink, basis and alignment | LAYOUT-103 |
 | `Avalonia.Controls.FlyoutPresenter` | unmeasured | Anchored `<div popover class="fly">` with the presenter look | NAVIGATION-07 |
@@ -107,13 +107,13 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.GridSplitter` | unmeasured | A static `role="separator"`; resizing needs script | LAYOUT-11 |
 | `Avalonia.Controls.GroupBox` | unmeasured | `<fieldset>` with a `<legend>` | LAYOUT-15 |
 | `Avalonia.Controls.HyperlinkButton` | unmeasured | `<a href>` | BUTTONS-02 |
-| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36, MEDIA-47, MEDIA-59, MEDIA-60, MEDIA-61 |
+| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots; `RenderOptions.BitmapInterpolationMode="None"` as `image-rendering:pixelated` | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36, MEDIA-47, MEDIA-59, MEDIA-60, MEDIA-61, MEDIA-131 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | unmeasured | Its child, as a `Decorator`; a page has no input pane | LAYOUT-06 |
 | `Avalonia.Controls.ItemsControl` | unmeasured | The items panel, with the item template as a repeat slot | ENGINE-04, ITEMS-150 |
-| `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-07 |
+| `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target; a target without `a:Web.Id` gets an id the label names with `for`, beside its `accesskey` | TEXT-07, TEXT-176 |
 | `Avalonia.Controls.LayoutTransformControl` | unmeasured | A box of the transformed size with the child transformed inside | LAYOUT-13 |
 | `Avalonia.Controls.ListBox` | unmeasured | Hidden radios (single) or checkboxes (multiple) in `<label>`s with the Fluent selected look; a two-way selection posts when it changes | ITEMS-02, ITEMS-03, ITEMS-04, ITEMS-18 |
-| `Avalonia.Controls.ListBoxItem` | unmeasured | A `<label>` with a hidden radio or checkbox, selected look under `:has(:checked)` | ITEMS-02, ITEMS-03, ITEMS-04 |
+| `Avalonia.Controls.ListBoxItem` | unmeasured | A `<label>` with a hidden radio or checkbox, selected look under `:has(:checked)`; clipped as Fluent clips it | ITEMS-02, ITEMS-03, ITEMS-04, LAYOUT-190 |
 | `Avalonia.Controls.MaskedTextBox` | unmeasured | `<input>` with pattern, `type=number` or a `<datalist>` | TEXT-10, TEXT-11 |
 | `Avalonia.Controls.Menu` | unmeasured | `<menu>` toolbar whose items open anchored popover menus | NAVIGATION-03, NAVIGATION-06 |
 | `Avalonia.Controls.MenuFlyoutPresenter` | unmeasured | Anchored `<div popover class="menu">` of menu items | NAVIGATION-04 |
@@ -134,7 +134,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Presenters.TableViewCellsPresenter` | n/a | Template plumbing of TableView |  |
 | `Avalonia.Controls.Presenters.TableViewColumnHeadersPresenter` | n/a | Template plumbing of TableView |  |
 | `Avalonia.Controls.Presenters.TextPresenter` | n/a | Template plumbing of TextBox |  |
-| `Avalonia.Controls.Primitives.AccessText` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-06 |
+| `Avalonia.Controls.Primitives.AccessText` | unmeasured | Text element; `Label` is a `<label>` for its target; its mnemonic is its button's `accesskey`, the marker hidden | TEXT-06, TEXT-175 |
 | `Avalonia.Controls.Primitives.AdornerLayer` | unmeasured | An element's adorner as a box laid over it with CSS anchor positioning | LAYOUT-128 |
 | `Avalonia.Controls.Primitives.CalendarButton` | unmeasured | Part of `Calendar`: a month or year cell of its table | RANGES-07 |
 | `Avalonia.Controls.Primitives.CalendarDayButton` | unmeasured | Part of `Calendar`: a day cell of its table | RANGES-06 |
@@ -170,12 +170,12 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.SelectableTextBlock` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-05 |
 | `Avalonia.Controls.Separator` | unmeasured | `<hr>` with the theme stroke | LAYOUT-14 |
 | `Avalonia.Controls.Shapes.Arc` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
-| `Avalonia.Controls.Shapes.Ellipse` | equal | A CSS box with `border-radius:50%` (a gradient stroke without a fill masked to its border band, as a border image would be square); an `<svg>` `<ellipse>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-12, MEDIA-15, MEDIA-17, MEDIA-20, LAYOUT-52, bench:/controls/vectors |
+| `Avalonia.Controls.Shapes.Ellipse` | equal | A CSS box with `border-radius:50%` (a gradient stroke without a fill masked to its border band, as a border image would be square); an `<svg>` `<ellipse>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-12, MEDIA-15, MEDIA-17, MEDIA-20, LAYOUT-52, bench:/controls/vectors, MEDIA-127 |
 | `Avalonia.Controls.Shapes.Line` | equal | Inline `<svg>` path of its geometry with Avalonia's pen (miter limit 10, caps, dashes) | MEDIA-05, MEDIA-12, MEDIA-13, bench:/controls/vectors, MEDIA-46, MEDIA-50 |
-| `Avalonia.Controls.Shapes.Path` | equal | Inline `<svg>` path from the Skia geometry, view box from `Stretch`; its rendered geometry inside a `Canvas`; gradients on Avalonia's targets | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, bench:/controls/vectors, MEDIA-46, MEDIA-49, MEDIA-51 |
+| `Avalonia.Controls.Shapes.Path` | equal | Inline `<svg>` path from the Skia geometry, view box from `Stretch`; its rendered geometry inside a `Canvas`; gradients on Avalonia's targets; `Stretch="None"` at its own coordinates, its own box as its view | MEDIA-02, MEDIA-12, MEDIA-13, MEDIA-14, MEDIA-18, bench:/controls/vectors, MEDIA-46, MEDIA-49, MEDIA-51, MEDIA-134, MEDIA-135, MEDIA-136 |
 | `Avalonia.Controls.Shapes.Polygon` | equal | Inline `<svg>` path of its geometry; a `<polygon>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-12, bench:/controls/vectors |
-| `Avalonia.Controls.Shapes.Polyline` | equal | Inline `<svg>` path of its geometry; a `<polyline>` of its points (bound points followed) inside a `Canvas` | MEDIA-05, MEDIA-13, MEDIA-19, bench:/controls/vectors, MEDIA-46, MEDIA-49 |
-| `Avalonia.Controls.Shapes.Rectangle` | equal | A CSS box (fill, stroke as border, radius; a gradient stroke as a gradient layer under the fill); an `<svg>` `<rect>` inset by half its stroke inside a `Canvas` or with a size and a gradient | MEDIA-04, MEDIA-11, MEDIA-12, MEDIA-14, MEDIA-17, LAYOUT-52, bench:/controls/vectors |
+| `Avalonia.Controls.Shapes.Polyline` | equal | Inline `<svg>` path of its geometry; a `<polyline>` of its points (bound points followed) inside a `Canvas`; points bound to other controls' bounds drawn once the page is laid out | MEDIA-05, MEDIA-13, MEDIA-19, bench:/controls/vectors, MEDIA-46, MEDIA-49, MEDIA-133 |
+| `Avalonia.Controls.Shapes.Rectangle` | equal | A CSS box (fill, stroke as border, radius; a gradient stroke as a gradient layer under the fill); an `<svg>` `<rect>` inset by half its stroke inside a `Canvas` or with a size and a gradient; one as thin as its stroke as the path of its outline | MEDIA-04, MEDIA-11, MEDIA-12, MEDIA-14, MEDIA-17, LAYOUT-52, bench:/controls/vectors, MEDIA-128 |
 | `Avalonia.Controls.Shapes.Sector` | unmeasured | Inline `<svg>` path of its geometry laid out at its size; its rendered geometry inside a `Canvas` | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Slider` | unmeasured | `<input type=range>` bound to `Value` on post, with the Fluent track and thumb | RANGES-01, RANGES-02, RANGES-03 |
 | `Avalonia.Controls.SplitButton` | unmeasured | Submit button plus a chevron button opening its flyout popover | BUTTONS-12 |
@@ -201,7 +201,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth | ITEMS-07, ITEMS-70 |
 | `Avalonia.Controls.TreeViewItem` | unmeasured | `<li>`: `<details open>` when expanded, a row for leaves | ITEMS-07 |
 | `Avalonia.Controls.UserControl` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-06 |
-| `Avalonia.Controls.Viewbox` | equal | `<svg>` view box scaling its child in a `<foreignObject>`; a canvas of shapes inside draws as Avalonia draws it (Pictor's icon: 0.5% of pixels off in Chromium, 1.7% in Firefox, against its SVG); a child that shows the model's values keeps the plan: it is written at its own size and the fit module scales it in the browser by Avalonia's `CalculateScaling` from its laid-out size, each axis getting its room as Avalonia measures it there (unbounded along a stack, in a canvas or a grid's automatic track, its stretched slot, or its slot measured), within 1% of the desktop render's pixels in every parent for models of different lengths; an unstretched one (`Stretch="None"`) needs no script, its child placed by flex alignment with `safe` keeping an overflowing child at its origin. A stretched one cannot be fitted by CSS alone, so without JavaScript its child shows unscaled: the scale is the room divided by the child's own size, and CSS has no value for an element's content size that a transform, `scale` or `zoom` can take. Container query units give a container's size, but a size container cannot take its content's size; `anchor-size()` measures an element but is only valid in sizing, inset and margin properties; and dividing one length by another (typed arithmetic) ships in Chromium only and would still need that content size as a value | MEDIA-07, MEDIA-18, MEDIA-37, MEDIA-40, MEDIA-42, bench:/controls/vectors |
+| `Avalonia.Controls.Viewbox` | equal | `<svg>` view box scaling its child in a `<foreignObject>`; a canvas of shapes inside draws as Avalonia draws it (Pictor's icon: 0.5% of pixels off in Chromium, 1.7% in Firefox, against its SVG); a child that shows the model's values keeps the plan: it is written at its own size and the fit module scales it in the browser by Avalonia's `CalculateScaling` from its laid-out size, each axis getting its room as Avalonia measures it there (unbounded along a stack, in a canvas or a grid's automatic track, its stretched slot, or its slot measured), within 1% of the desktop render's pixels in every parent for models of different lengths; an unstretched one (`Stretch="None"`) needs no script, its child placed by flex alignment with `safe` keeping an overflowing child at its origin. A stretched one cannot be fitted by CSS alone, so without JavaScript its child shows unscaled: the scale is the room divided by the child's own size, and CSS has no value for an element's content size that a transform, `scale` or `zoom` can take. Container query units give a container's size, but a size container cannot take its content's size; `anchor-size()` measures an element but is only valid in sizing, inset and margin properties; and dividing one length by another (typed arithmetic) ships in Chromium only and would still need that content size as a value | MEDIA-07, MEDIA-18, MEDIA-37, MEDIA-40, MEDIA-42, bench:/controls/vectors, MEDIA-132 |
 | `Avalonia.Controls.VirtualizingCarouselPanel` | unmeasured | Written by its `Carousel` as scroll-snap slides | ITEMS-08 |
 | `Avalonia.Controls.VirtualizingStackPanel` | unmeasured | Every item realized, as a flex stack | LAYOUT-19 |
 | `Avalonia.Controls.Window` | n/a | The host window; the page is its content |  |
@@ -300,7 +300,7 @@ Settable styled and attached properties of the layout types.
 | `Border.BackgroundSizing` | not supported | Always the CSS default (`background-clip:border-box`) |  |
 | `Border.BorderBrush` | equal | `border-color` | LAYOUT-04 |
 | `Border.BorderThickness` | equal | `border-width` | LAYOUT-04 |
-| `Border.BoxShadow` | unmeasured | `box-shadow`; blur radii are defined differently by Skia and CSS | LAYOUT-04, ENGINE-32 |
+| `Border.BoxShadow` | unmeasured | `box-shadow`; blur radii are defined differently by Skia and CSS | LAYOUT-04, ENGINE-32, MEDIA-130 |
 | `Border.CornerRadius` | equal | `border-radius` | LAYOUT-04, ENGINE-36, ENGINE-159 |
 | `Canvas.Bottom` | equal | The child is placed at the canvas height minus its height minus the offset, as Avalonia arranges it | MEDIA-11 |
 | `Canvas.Left` | equal | The child is placed at its offset; unset means 0 (or `Canvas.Right`) | MEDIA-01, MEDIA-11 |
@@ -393,7 +393,7 @@ Settable styled and attached properties of the layout types.
 | `Visual.BackdropEffectCache` | not supported | Backdrop effects are not written |  |
 | `Visual.CacheMode` | n/a | Compositor bitmap cache; nothing to draw |  |
 | `Visual.Clip` | not supported | Geometry clips are not written (would be `clip-path`) |  |
-| `Visual.ClipToBounds` | equal | `overflow:hidden` | LAYOUT-22 |
+| `Visual.ClipToBounds` | equal | `overflow:hidden`; a border's own shadow clipped with `clip-path:inset` | LAYOUT-22, MEDIA-130 |
 | `Visual.Effect` | equal | A CSS `filter`: `blur()` with Skia's sigma for its radius, `drop-shadow()` with its offsets, twice the sigma and the color faded by the effect's opacity; key frames and an `EffectTransition` move the filter | MEDIA-43, MOTION-45 |
 | `Visual.FlowDirection` | not supported | Right-to-left is not written (would be `dir=rtl`) |  |
 | `Visual.IsVisible` | equal | Invisible elements are not written | ENGINE-03 |
@@ -425,7 +425,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `TextBlock.Background` | equal | `background` over the text's box, its padding included, as `TextBlock.Render` fills its bounds; a bound one in its inline style | TEXT-100 |
 | `TextBlock.BaselineOffset` | not supported | Not written |  |
 | `TextBlock.FontFamily` | unmeasured | `font-family` with Avalonia's default, Inter, as the fallback; the font files of a resource family (`avares://`) are served and declared as `@font-face` | TEXT-30 |
-| `TextBlock.FontFeatures` | not supported | Not written (would be `font-feature-settings`) |  |
+| `TextBlock.FontFeatures` | unmeasured | `font-feature-settings` | TEXT-57 |
 | `TextBlock.FontSize` | equal | `font-size`, with Avalonia's line height for it rounded up to a pixel | TEXT-01, TEXT-16, ENGINE-32 |
 | `TextBlock.FontStretch` | not supported | Not written (would be `font-stretch`) |  |
 | `TextBlock.FontStyle` | not supported | Written for inlines only, not on the text block |  |
@@ -445,7 +445,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `TextBlock.TextWrapping` | unmeasured | `white-space:pre` or `pre-wrap`; line breaking rules differ between engines | TEXT-01 |
 | `TextElement.Background` | unmeasured | Set on spans | TEXT-04 |
 | `TextElement.FontFamily` | unmeasured | `font-family` where it changes, inherited as Avalonia's; resource families declared as `@font-face` | TEXT-30 |
-| `TextElement.FontFeatures` | not supported | Not written |  |
+| `TextElement.FontFeatures` | unmeasured | `font-feature-settings` | TEXT-57 |
 | `TextElement.FontSize` | unmeasured | Inherited and set on spans; bound on a text or on a control with text content, its inline style | TEXT-04, ENGINE-158 |
 | `TextElement.FontStretch` | not supported | Not written |  |
 | `TextElement.FontStyle` | unmeasured | Set on spans | TEXT-04 |
@@ -586,14 +586,14 @@ Transitions, key-frame animations, easings and page transitions.
 | `Avalonia.Animation.FloatTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.FontVariationSettingsTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.IntegerTransition` | not supported | Not written as a CSS transition |  |
-| `Avalonia.Animation.KeyFrame` | unmeasured |  | MOTION-01 |
+| `Avalonia.Animation.KeyFrame` | unmeasured |  | MOTION-01, MOTION-111 |
 | `Avalonia.Animation.PageSlide` | unmeasured | CSS enter animation | NAVIGATION-12 |
 | `Avalonia.Animation.PointTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.RelativePointTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.Rotate3DTransition` | unmeasured | CSS 3D animation of both pages as faces of a cube (`perspective() translateZ() rotateY()` or `rotateX()`), Avalonia's angles, easings and depth, unclipped | NAVIGATION-119 |
 | `Avalonia.Animation.SizeTransition` | not supported | Not written as a CSS transition |  |
 | `Avalonia.Animation.ThicknessTransition` | unmeasured | Padding, margin and border thickness | MOTION-38 |
-| `Avalonia.Animation.TransformOperationsTransition` | unmeasured | Render transform | MOTION-03 |
+| `Avalonia.Animation.TransformOperationsTransition` | unmeasured | Render transform | MOTION-03, MOTION-113 |
 | `Avalonia.Animation.VectorTransition` | not supported | Not written as a CSS transition |  |
 | `FillMode.Backward` | unmeasured |  | MOTION-01 |
 | `FillMode.Both` | unmeasured |  | MOTION-01 |

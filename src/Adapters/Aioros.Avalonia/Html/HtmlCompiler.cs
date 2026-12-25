@@ -28,6 +28,7 @@ internal static class HtmlCompiler
         var writer = new HtmlTreeWriter(recorder, new StyleSheet { Log = log }, models);
         writer.Context.Log = log;
         writer.Context.Entrances = entrances;
+        writer.NameLabelTargets(root);
         writer.WritePart(part, root, parent);
         return (recorder.Build(), log, writer.Context.Untouched && Forms.ControlStates.Of(part).Count == 0);
     }
@@ -56,6 +57,7 @@ internal static class HtmlCompiler
         writer.Context.Entrances = entrances ?? Entrances.Settle(window);
         writer.Context.Answering = overlays is not null;
         writer.Context.Modals.Prepare(window, root);
+        writer.NameLabelTargets(root);
         writer.Write(root, ParentKind.Single);
         Forms.ControlStates.Write(writer.Context, root);
         recorder.Add(KeepNode.Instance);
@@ -64,7 +66,7 @@ internal static class HtmlCompiler
         PromptWriters.Write(writer.Context, writer.Context.Overlays, writer.WriteLeftOut);
         if (planning)
         {
-            recorder.FailOnUnfollowed();
+            recorder.FailOnUnfollowed(root);
         }
 
         var body = recorder.Build();

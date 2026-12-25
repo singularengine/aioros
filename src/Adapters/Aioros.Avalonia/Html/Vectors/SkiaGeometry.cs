@@ -10,25 +10,17 @@ internal static class SkiaGeometry
 {
     private static readonly PropertyInfo? PlatformImpl = typeof(Geometry).GetRuntimeProperties().FirstOrDefault(property => property.Name == "PlatformImpl");
 
-    public static SvgPath? Path(Geometry geometry, bool filled = true, bool placed = false)
+    /// <summary>
+    /// The geometry's path as Skia draws it, its <c>Transform</c> already applied: Avalonia's <c>Geometry.PlatformImpl</c>
+    /// wraps the defining geometry in a transformed one whenever the geometry has a transform.
+    /// </summary>
+    public static SvgPath? Path(Geometry geometry, bool filled = true)
     {
         var implementation = PlatformImpl?.GetValue(geometry);
         var fill = Skia(implementation, "FillPath");
         var stroke = Skia(implementation, "StrokePath");
         var path = filled && fill is { IsEmpty: false } ? fill : stroke ?? fill;
-        if (path is null)
-        {
-            return null;
-        }
-
-        if (!placed || geometry.Transform is not { Value: { IsIdentity: false } matrix })
-        {
-            return new SvgPath(path.ToSvgPathData(), path.FillType == SKPathFillType.EvenOdd);
-        }
-
-        using var moved = new SKPath(path);
-        moved.Transform(new SKMatrix((float)matrix.M11, (float)matrix.M21, (float)matrix.M31, (float)matrix.M12, (float)matrix.M22, (float)matrix.M32, 0, 0, 1));
-        return new SvgPath(moved.ToSvgPathData(), moved.FillType == SKPathFillType.EvenOdd);
+        return path is null ? null : new SvgPath(path.ToSvgPathData(), path.FillType == SKPathFillType.EvenOdd);
     }
 
     private static SKPath? Skia(object? implementation, string property) =>

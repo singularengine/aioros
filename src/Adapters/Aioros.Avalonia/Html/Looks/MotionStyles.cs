@@ -165,9 +165,11 @@ internal static partial class MotionStyles
     private static string Animation(Animation animation, StyleSheet sheet, HashSet<string> animated, Control control, GradientMotion.Moved? moved)
     {
         var frames = new StringBuilder();
-        foreach (var frame in animation.Children.OrderBy(child => child.Cue.CueValue))
+        var ordered = animation.Children.OrderBy(child => child.Cue.CueValue).ToList();
+        for (var index = 0; index < ordered.Count; index++)
         {
-            frames.Append(CultureInfo.InvariantCulture, $"{CssValues.Num(frame.Cue.CueValue * 100)}%{{{Declarations(frame, animated, control, moved)}}}");
+            var spline = index + 1 < ordered.Count ? Spline(ordered[index + 1]) : string.Empty;
+            frames.Append(CultureInfo.InvariantCulture, $"{CssValues.Num(ordered[index].Cue.CueValue * 100)}%{{{Declarations(ordered[index], animated, control, moved)}{spline}}}");
         }
 
         var name = "a" + CssValues.Hash(frames.ToString());
@@ -175,6 +177,15 @@ internal static partial class MotionStyles
         var iterations = animation.IterationCount.IsInfinite ? "infinite" : animation.IterationCount.Value.ToString(CultureInfo.InvariantCulture);
         return $"{name} {CssValues.Ms(animation.Duration)} {CssValues.Ease(animation.Easing)} {CssValues.Ms(animation.Delay)} {iterations} {Direction(animation.PlaybackDirection)} {Fill(animation.FillMode)}";
     }
+
+    /// <summary>
+    /// The timing of the run into a key frame with a <c>KeySpline</c>, which Avalonia's animator applies to the progress
+    /// from the frame before to this one (<c>Animator.Interpolate</c> eases by the later frame's spline, as WPF's spline key
+    /// frames do), written in the earlier frame's block, where CSS times the run to the next frame.
+    /// </summary>
+    private static string Spline(KeyFrame frame) => frame.KeySpline is { } spline
+        ? string.Create(CultureInfo.InvariantCulture, $"animation-timing-function:cubic-bezier({CssValues.Num(spline.ControlPointX1)},{CssValues.Num(spline.ControlPointY1)},{CssValues.Num(spline.ControlPointX2)},{CssValues.Num(spline.ControlPointY2)});")
+        : string.Empty;
 
     private static string Declarations(KeyFrame frame, HashSet<string> animated, Control control, GradientMotion.Moved? moved)
     {

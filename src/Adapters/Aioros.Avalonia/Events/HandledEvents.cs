@@ -43,12 +43,18 @@ internal static class HandledEvents
     /// <summary>The site of a scroll viewer the app's code scrolls to its end, which follows its end on the web.</summary>
     public const char FollowsEnd = 'E';
 
+    /// <summary>The width the browser lays out a self-drawn control that stretches with the page at, which the server draws it again at (<see cref="Html.Vectors.DrawnWidths"/>).</summary>
+    public const char Drawn = 'w';
+
     private const char DropHandled = 'r';
 
-    private const string Order = "vextdckgoh";
+    private const string Order = "vextdckgohw";
 
     /// <summary>The letters of the events the app's code handles on the control, in a fixed order; empty when it handles none.</summary>
-    public static string Of(Control control)
+    public static string Of(Control control) =>
+        Handled(control) + (control.TemplatedParent is null && Html.Vectors.DrawnWidths.Follows(control) ? Drawn.ToString() : string.Empty);
+
+    private static string Handled(Control control)
     {
         if (control.TemplatedParent is not null || HandlerSites.All is not { Count: > 0 } sites)
         {

@@ -13,4 +13,5 @@ internal enum ParentKind
     Relative,
     Flex,
     Canvas,
+    Arranged,
 }

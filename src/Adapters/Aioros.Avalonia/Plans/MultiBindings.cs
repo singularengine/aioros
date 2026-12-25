@@ -43,9 +43,14 @@ internal static class MultiBindings
         var type = expression.GetType();
         var converter = Member(type, "Converter")?.GetValue(expression) as IMultiValueConverter;
         var parameter = Member(type, "ConverterParameter")?.GetValue(expression);
-        var paths = (type.GetRuntimeFields().FirstOrDefault(field => field.Name == "_expressions")?.GetValue(expression) as Array)?.Cast<object?>()
-            .Select(item => (item as IDescription)?.Description).ToList();
-        if (converter is null || paths is null || paths.Any(path => path is null || !ElementBindings.IsSimplePath(path)) || !plan.InScope(target))
+        var descriptions = Descriptions(expression);
+        if (ReadsLayout(plan, target, property, descriptions))
+        {
+            return null;
+        }
+
+        var paths = descriptions?.Select(description => Path(plan, target, description)).ToList();
+        if (converter is null || paths is null || paths.Any(path => path is null) || !plan.InScope(target))
         {
             plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding the plan cannot follow");
             return null;
@@ -59,6 +64,40 @@ internal static class MultiBindings
             : new SlotSpec("multi", string.Join('|', paths), reference) { Values = [parameter as string ?? string.Empty, parameter is null ? "null" : "text", property.PropertyType.AssemblyQualifiedName!] };
         return (getter, spec);
     }
+
+    /// <summary>
+    /// The path a binding of the multi-binding reads in the plan: its own simple path, or for one that reads an ancestor's
+    /// data context (<c>$parent[UserControl].((m:Kitchen)DataContext).Servings</c>) the path from the scope that holds it.
+    /// </summary>
+    private static string? Path(PlanRecorder plan, AvaloniaObject target, string? description) =>
+        description is null ? null
+        : ElementBindings.IsSimplePath(description) ? description
+        : plan.AncestorPath(target, description) is { } path && (ElementBindings.IsSimplePath(path) || path.StartsWith('^')) ? path
+        : null;
+
+    /// <summary>The paths of the multi-binding's bindings, as Avalonia describes them; nothing when its expressions are not found.</summary>
+    private static List<string?>? Descriptions(BindingExpressionBase expression) =>
+        (expression.GetType().GetRuntimeFields().FirstOrDefault(field => field.Name == "_expressions")?.GetValue(expression) as Array)?.Cast<object?>()
+            .Select(item => (item as IDescription)?.Description).ToList();
+
+    /// <summary>Fails the plan for a binding of the multi-binding that reads another element's layout (ENGINE-588).</summary>
+    private static bool ReadsLayout(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property, List<string?>? descriptions)
+    {
+        if (descriptions?.FirstOrDefault(description => Layout(target, description) is not null) is not { } layout)
+        {
+            return false;
+        }
+
+        plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding that reads {layout}, which Avalonia's layout gives {Layout(target, layout)} at the page's size and the plan cannot know before the page is laid out");
+        return true;
+    }
+
+    /// <summary>The name of the element whose layout the binding reads (<c>#Frame.Bounds</c>), a value Avalonia's layout gives it, or nothing.</summary>
+    private static string? Layout(AvaloniaObject target, string? description) =>
+        description is not null && ElementBindings.Parse(description) is { Success: true } match && match.Groups["property"].Value == nameof(Visual.Bounds)
+        && ElementBindings.ElementOf(target, description) is Visual element
+            ? element.Name ?? element.GetType().Name
+            : null;
 
     /// <summary>Whether every render gives the binding the value it has now: its sources are app state or constants of its templated control.</summary>
     private static bool Constant(BindingExpressionBase expression, AvaloniaObject target) =>

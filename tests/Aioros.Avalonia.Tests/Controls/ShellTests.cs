@@ -37,8 +37,7 @@ public sealed class ShellTests(EngineFixture fixture)
         Assert.Equal("grid-template-columns:minmax(0,1fr) auto;", Rule(page.Css, Owner(html, "Right side", 2), "grid-template-columns:[^;]+;"));
         Assert.Equal("grid-area:1/2/2/3;", Rule(page.Css, Owner(html, "Right side", 1), "grid-area:[^;]+;"));
         Assert.Equal("grid-area:1/1/2/2;", Rule(page.Css, Owner(html, "Right main", 1), "grid-area:[^;]+;"));
-        Assert.Equal("grid-area:1/1;", Rule(page.Css, Owner(html, "Plain side", 1), "grid-area:[^;]+;"));
-        Assert.Equal("grid-area:1/1;", Rule(page.Css, Owner(html, "Plain main", 1), "grid-area:[^;]+;"));
+        Assert.Equal("position:absolute;left:0px;top:0px;width:240px;", Rule(page.Css, Owner(html, "Plain side", 1), "position:absolute;left:[^;]+;top:[^;]+;width:[^;]+;"));
     }
 
     [Fact]

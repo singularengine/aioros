@@ -59,14 +59,37 @@ internal static class ToggleLooks
         css.Append(minHeight > 0 ? $"min-height:{CssValues.Px(minHeight)};" : string.Empty);
         css.Append(part.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
         css.Append(part.Transitions is { Count: > 0 } transitions && MotionStyles.TransitionList(transitions) is { } moves ? $"transition:{moves};" : string.Empty);
-        css.Append("position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;");
-        css.Append(toggle.HorizontalContentAlignment switch
-        {
-            HorizontalAlignment.Center => "justify-content:center;",
-            HorizontalAlignment.Right => "justify-content:flex-end;",
-            _ => string.Empty,
-        });
+        css.Append("position:relative;cursor:pointer;user-select:none;");
+        css.Append(Placed(toggle));
         return css.ToString();
+    }
+
+    /// <summary>
+    /// Where the label places its content as the toggle's content alignments do: centered on both axes in a row by default,
+    /// and in a grid cell its content fills when either alignment is <c>Stretch</c>, as Avalonia's presenter stretches it.
+    /// </summary>
+    private static string Placed(ContentControl toggle)
+    {
+        var across = toggle.HorizontalContentAlignment switch
+        {
+            HorizontalAlignment.Center => "center",
+            HorizontalAlignment.Right => "end",
+            HorizontalAlignment.Left => "start",
+            _ => "stretch",
+        };
+        var down = toggle.VerticalContentAlignment switch
+        {
+            VerticalAlignment.Top => "start",
+            VerticalAlignment.Bottom => "end",
+            VerticalAlignment.Center => "center",
+            _ => "stretch",
+        };
+        if (across is not "stretch" && down is not "stretch")
+        {
+            return $"display:inline-flex;align-items:{(down is "center" ? "center" : "flex-" + down)};{(across is "start" ? string.Empty : $"justify-content:{(across is "center" ? "center" : "flex-end")};")}";
+        }
+
+        return $"display:inline-grid;justify-items:{across};align-items:{down};";
     }
 
     /// <summary>The browser's focus outline on the label while its input has the keyboard focus, unless the theme draws no focus adorner.</summary>

@@ -13,7 +13,7 @@ namespace Aioros.Avalonia.Html.Templating;
 /// <c>:nth-child</c> or <c>:nth-last-child</c> style is in its scope. Each body is learned from a stand-in list of the
 /// traced item, of three items and of one, as Avalonia's render shows them.
 /// </summary>
-internal static class ItemPositions
+internal static partial class ItemPositions
 {
     public static bool Matter(ItemsControl items) => LibraryValues.FromLibrary(items.GetType()) || CountsChildren(items);
 
@@ -37,6 +37,58 @@ internal static class ItemPositions
 
         return [three[0], three[1], three[2], only[0]];
     }
+
+    /// <summary>
+    /// The places a list's items take their bodies by when its <c>:nth-child(an+b)</c> styles repeat (a speck lit on every
+    /// third item): the number of first places learned one by one, and the period after which every item repeats the
+    /// last of them by its place, as Avalonia matches <c>an+b</c> (<c>SelectorText.Position</c>); none when a style counts
+    /// from the end, the list is a library's, which may prepare its first and last containers, or the places are too many
+    /// to learn.
+    /// </summary>
+    public static (int Count, int Cycle)? Cycle(ItemsControl items)
+    {
+        if (LibraryValues.FromLibrary(items.GetType()))
+        {
+            return null;
+        }
+
+        var arguments = Selectors(items).SelectMany(selector => Nth().Matches(selector)).ToList();
+        if (arguments.Count == 0 || arguments.Any(match => match.Groups["last"].Success))
+        {
+            return null;
+        }
+
+        var (start, cycle) = (1, 1);
+        foreach (var (step, offset) in arguments.Select(match => Looks.SelectorText.Linear(match.Groups["argument"].Value)))
+        {
+            start = Math.Max(start, offset);
+            cycle = step > 0 ? cycle / Gcd(cycle, step) * step : cycle;
+        }
+
+        return start + cycle <= MostPlaces ? (start + cycle, cycle) : null;
+    }
+
+    private const int MostPlaces = 48;
+
+    private static int Gcd(int left, int right) => right == 0 ? left : Gcd(right, left % right);
+
+    /// <summary>The bodies of the first <paramref name="count"/> places, learned from a stand-in list of that many of the traced item.</summary>
+    public static ImmutableArray<ImmutableArray<IPlanNode>> Places(ItemsControl items, Control first, Func<Control, ImmutableArray<IPlanNode>> body, BrowserFlags flags, int count)
+    {
+        var item = items.ItemFromContainer(first) ?? first.DataContext;
+        if (item is null)
+        {
+            return [];
+        }
+
+        var places = Bodies(items, [.. Enumerable.Repeat(item, count)], body, flags, "c");
+        Hosting.Realization.Realize(items);
+        TopLevel.GetTopLevel(items)?.UpdateLayout();
+        return places.Length == count ? places : [];
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@":nth-(?:(?<last>last-)?child)\((?<argument>[^)]+)\)")]
+    private static partial System.Text.RegularExpressions.Regex Nth();
 
     /// <summary>Whether every position has the same body.</summary>
     public static bool Same(ImmutableArray<ImmutableArray<IPlanNode>> positions) =>
@@ -96,7 +148,9 @@ internal static class ItemPositions
         })] : [];
     }
 
-    public static bool CountsChildren(Control control)
+    public static bool CountsChildren(Control control) => Selectors(control).Any(selector => selector.Contains(":nth-", StringComparison.Ordinal));
+
+    private static IEnumerable<string> Selectors(Control control)
     {
         var sources = new List<IStyle>();
         for (StyledElement? element = control; element is not null; element = element.Parent as StyledElement)
@@ -109,7 +163,7 @@ internal static class ItemPositions
             sources.AddRange(application.Styles);
         }
 
-        return Flatten(sources).OfType<Style>().Any(style => style.Selector?.ToString() is { } selector && selector.Contains(":nth-", StringComparison.Ordinal));
+        return Flatten(sources).OfType<Style>().Select(style => style.Selector?.ToString()).OfType<string>();
     }
 
     private static IEnumerable<IStyle> Flatten(IEnumerable<IStyle> styles) =>

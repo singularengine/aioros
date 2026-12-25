@@ -186,6 +186,10 @@ internal static class ListWriters
         style.Append(item.Padding != default ? $"padding:{BoxStyles.Edges(item.Padding)};" : string.Empty);
         style.Append(item.MinHeight > 0 ? $"min-height:{CssValues.Px(item.MinHeight)};" : string.Empty);
         style.Append(!double.IsNaN(item.Height) ? $"height:{CssValues.Px(item.Height)};" : string.Empty);
+        style.Append(!double.IsNaN(item.Width) ? $"width:{CssValues.Px(item.Width)};" : string.Empty);
+        style.Append(item.MinWidth > 0 ? $"min-width:{CssValues.Px(item.MinWidth)};" : string.Empty);
+        style.Append(double.IsFinite(item.MaxWidth) ? $"max-width:{CssValues.Px(item.MaxWidth)};" : string.Empty);
+        style.Append(item.Margin != default ? $"margin:{BoxStyles.Edges(item.Margin)};" : string.Empty);
         style.Append(weight != list.FontWeight ? $"font-weight:{(int)weight};" : string.Empty);
         style.Append(Math.Abs(size - list.FontSize) > 0.001 ? $"font-size:{CssValues.Px(size)};" : string.Empty);
         style.Append(item.VerticalContentAlignment switch

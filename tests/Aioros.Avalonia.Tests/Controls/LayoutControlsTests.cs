@@ -413,7 +413,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "LAYOUT-18")]
-    public async Task AcrylicBordersBlurTheBackdropAsync()
+    public async Task AcrylicBordersTintWhatLiesUnderThemAsTheDesktopDrawsThemAsync()
     {
         var page = await fixture.CompileAsync("""
             <ExperimentalAcrylicBorder CornerRadius="8">
@@ -424,7 +424,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </ExperimentalAcrylicBorder>
             """);
 
-        Assert.Contains("background:linear-gradient(rgba(0,0,255,0.224),rgba(0,0,255,0.224)),#a5a5a5;backdrop-filter:blur(30px);border-radius:8px 8px 8px 8px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("background:linear-gradient(rgba(0,0,255,0.224),rgba(0,0,255,0.224)),rgba(165,165,165,0.6);border-radius:8px 8px 8px 8px;", page.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("backdrop-filter", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -523,7 +524,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             <m:HalfSwatch Width="4" Height="2" HorizontalAlignment="Left" />
             """);
 
-        Assert.Matches("^<svg width=\"4\" height=\"2\" viewBox=\"0 0 4 2\" aria-hidden=\"true\" class=\"k[0-9a-f]+\"><path d=\"M0 0[^\"]*\" fill=\"#ff0000\"/></svg>$", html);
+        Assert.Matches("^<svg width=\"4\" height=\"2\" viewBox=\"0 0 4 2\" overflow=\"visible\" aria-hidden=\"true\" class=\"k[0-9a-f]+\"><path d=\"M0 0[^\"]*\" fill=\"#ff0000\"/></svg>$", html);
     }
 
     [Fact]
@@ -534,7 +535,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             <m:DashedLabel Width="40" Height="30" AutomationProperties.Name="Dashes" HorizontalAlignment="Left" />
             """);
 
-        Assert.StartsWith("<svg width=\"40\" height=\"30\" viewBox=\"0 0 40 30\" role=\"img\" aria-label=\"Dashes\"", html, StringComparison.Ordinal);
+        Assert.StartsWith("<svg width=\"40\" height=\"30\" viewBox=\"0 0 40 30\" overflow=\"visible\" role=\"img\" aria-label=\"Dashes\"", html, StringComparison.Ordinal);
         Assert.Matches("<path d=\"M0 5[^\"]*\" fill=\"none\" stroke=\"#0000ff\" stroke-width=\"2\" stroke-dasharray=\"6 2\" stroke-linecap=\"round\" stroke-miterlimit=\"10\"/>", html);
         Assert.Matches("<g transform=\"matrix\\(1 0 0 1 4 10\\)\"><g opacity=\"0.5\"><path d=\"M[^\"]+\" fill=\"#008000\"/></g></g>", html);
     }
@@ -578,7 +579,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             <m:Greedy HorizontalAlignment="Left" />
             """);
 
-        Assert.Matches("^<svg width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" aria-hidden=\"true\" class=\"k[0-9a-f]+\"><path d=\"M0 0[^\"]*\" fill=\"#ff0000\"/></svg>$", html);
+        Assert.Matches("^<svg width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" overflow=\"visible\" aria-hidden=\"true\" class=\"k[0-9a-f]+\"><path d=\"M0 0[^\"]*\" fill=\"#ff0000\"/></svg>$", html);
     }
 
     private static (int Width, int Height) Size(byte[] png) =>
@@ -1207,7 +1208,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             <m:GradientDrawn Width="40" Height="10" HorizontalAlignment="Left" />
             """);
 
-        Assert.Matches("""^<svg width="40" height="10" viewBox="0 0 40 10" aria-hidden="true" class="k[0-9a-f]+"><defs><linearGradient id="(vg[0-9a-f]{8})" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="20" y2="10">(<stop[^>]+/>){2}</linearGradient><radialGradient id="(vg[0-9a-f]{8})" gradientUnits="userSpaceOnUse" cx="30" cy="5" r="5">(<stop[^>]+/>){2}</radialGradient></defs><path d="M0 0L20 0L20 10L0 10L0 0Z" fill="url\(#\1\)"/><path d="M[^"]+" fill="none" stroke="url\(#\3\)" stroke-width="2" stroke-miterlimit="10"/></svg>$""", html);
+        Assert.Matches("""^<svg width="40" height="10" viewBox="0 0 40 10" overflow="visible" aria-hidden="true" class="k[0-9a-f]+"><defs><linearGradient id="(vg[0-9a-f]{8})" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="20" y2="10">(<stop[^>]+/>){2}</linearGradient><radialGradient id="(vg[0-9a-f]{8})" gradientUnits="userSpaceOnUse" cx="30" cy="5" r="5">(<stop[^>]+/>){2}</radialGradient></defs><path d="M0 0L20 0L20 10L0 10L0 0Z" fill="url\(#\1\)"/><path d="M[^"]+" fill="none" stroke="url\(#\3\)" stroke-width="2" stroke-miterlimit="10"/></svg>$""", html);
     }
 
     [Fact]

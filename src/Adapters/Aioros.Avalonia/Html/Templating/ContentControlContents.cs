@@ -9,8 +9,9 @@ namespace Aioros.Avalonia.Html.Templating;
 
 /// <summary>
 /// A content control's content as its presenter of that name shows it: bound text becomes a slot; a bound value a data
-/// template shows is written in the value's scope when the plan follows its path, and, in Avalonia's render, as the
-/// template built for it, as a value that is not bound is; anything else is written as it is now.
+/// template shows is written in the value's scope when the plan follows its path, once for each typed template when the
+/// template is picked by the value's type (<see cref="TypedContent"/>), and, in Avalonia's render, as the template built
+/// for it, as a value that is not bound is; anything else is written as it is now.
 /// </summary>
 internal static class ContentControlContents
 {
@@ -21,16 +22,16 @@ internal static class ContentControlContents
         var built = Builds(owner) ? Templated(owner, shown) : null;
         if (owner.Content is not Control && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
         {
+            if (plan.Planning && TypedContent.Applies(owner) && ItemParts.Presenter(owner, shown) is { } typed)
+            {
+                TypedContent.Write(plan, owner, typed, holding => WriteChild(context, holding, parent));
+                return;
+            }
+
             if (built is not null && ItemParts.Presenter(owner, shown) is { } presenter && plan.BoundPath(owner, ContentControl.ContentProperty) is { } path)
             {
                 plan.Presented(presenter, ContentPresenter.ContentProperty);
-                TemplatedContents.Write(plan, presenter, path, () =>
-                {
-                    if (presenter.Child is { } child)
-                    {
-                        context.Write(child, parent);
-                    }
-                });
+                TemplatedContents.Write(plan, presenter, path, () => WriteChild(context, presenter, parent));
                 return;
             }
 
@@ -48,6 +49,14 @@ internal static class ContentControlContents
         }
 
         context.Content(owner.Content);
+    }
+
+    private static void WriteChild(HtmlContext context, ContentPresenter presenter, ParentKind parent)
+    {
+        if (presenter.Child is { } child)
+        {
+            context.Write(child, parent);
+        }
     }
 
     /// <summary>Whether a data template may build the content: a value that is not a control, other than text unless the owner's own template shows it.</summary>

@@ -15,7 +15,9 @@ namespace Aioros.Avalonia.Html.Variants;
 /// Bound values no slot can write, learned per value as Avalonia renders each, and each render picks the case of its value
 /// (<see cref="LearnedNode"/>): a geometry bound through a converter (Ursa's demo turns each menu item's name into a
 /// <c>StreamGeometry</c>; no public API gives a geometry's figures and a geometry is thread-affine), written for each value
-/// of the binding's source the compiled page holds with the geometry Avalonia's binding gave the control that shows it; and
+/// of the binding's source the compiled page holds with the geometry Avalonia's binding gave the control that shows it; an
+/// image's source that is not a bitmap bound the same way (a dish's name turned into a <c>DrawingImage</c> or a crop into a
+/// <c>CroppedBitmap</c>), written with the image Avalonia's binding gave each control (<see cref="Vectors.ImageSources"/>); and
 /// a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares.
 /// </summary>
 internal static class LearnedValues
@@ -23,7 +25,11 @@ internal static class LearnedValues
     /// <summary>Whether the property is a geometry bound through a converter, which the plan learns per value.</summary>
     public static bool Learns(AvaloniaObject control, AvaloniaProperty property) =>
         LocalBindings.Of(control, property) is { } binding
-        && (typeof(Geometry).IsAssignableFrom(property.PropertyType) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant));
+        && (typeof(Geometry).IsAssignableFrom(property.PropertyType) || Drawn(control, property) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant));
+
+    /// <summary>Whether the property is an image's source that is not a bitmap (a drawing, a cropped bitmap), which only Avalonia's objects describe.</summary>
+    private static bool Drawn(AvaloniaObject control, AvaloniaProperty property) =>
+        property == Image.SourceProperty && control.GetValue(property) is IImage and not global::Avalonia.Media.Imaging.Bitmap;
 
     public static AvaloniaProperty? Next(Control control, HashSet<(Control, AvaloniaProperty)> expanding) =>
         AvaloniaPropertyRegistry.Instance.GetRegistered(control).FirstOrDefault(property => !expanding.Contains((control, property)) && Learns(control, property));

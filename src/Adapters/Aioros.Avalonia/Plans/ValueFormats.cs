@@ -35,6 +35,8 @@ internal static class ValueFormats
         ValueFormat.SvgPaint => Slots.FormatOf("svg-paint", argument),
         ValueFormat.SvgPaintDefs => Slots.FormatOf("svg-paint-defs", argument),
         ValueFormat.Offset => Slots.FormatOf("offset-vector"),
+        ValueFormat.BlurSigma => Slots.FormatOf("blur-sigma"),
+        ValueFormat.ClipPath => Slots.FormatOf("clip-path"),
         _ => Format.Text,
     };
 

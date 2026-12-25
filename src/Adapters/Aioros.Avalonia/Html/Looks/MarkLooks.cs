@@ -83,6 +83,7 @@ internal static class MarkLooks
         var noOutline = control.IsSet(Control.FocusAdornerProperty) && control.FocusAdorner is null;
         var colors = presenter is null || !presenter.IsSet(ContentPresenter.ForegroundProperty) ? null : StateLooks.Resolve(control, states, () => new Dictionary<string, string>(StringComparer.Ordinal) { ["color"] = CssValues.Brush(presenter.Foreground) ?? "inherit" });
         var rest = colors is { Rules.Count: > 0 } ? colors.Rest["color"] : color;
+
         return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors };
     }
 
@@ -98,7 +99,11 @@ internal static class MarkLooks
     private static List<Control> Elements(TemplatedControl control, string? mark) =>
         [.. (mark is null ? control.GetVisualDescendants() : control.GetVisualDescendants().OfType<Control>().Where(part => part.Name == mark).Take(1).SelectMany(part => part.GetVisualDescendants().Prepend(part))).OfType<Control>()
             .Where(element => element is Shape || (element is Border border && !double.IsNaN(border.Width) && !double.IsNaN(border.Height)))
-            .Where(element => !element.GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, control)).Any(ancestor => ancestor is ContentPresenter))];
+            .Where(element => !InContent(element, control))];
+
+    /// <summary>Whether a part is inside one of the control's content presenters, part of what it holds rather than of its mark.</summary>
+    private static bool InContent(Visual element, Visual control) =>
+        element.GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, control)).Any(ancestor => ancestor is ContentPresenter);
 
     private static Rect Placed(Visual element, Visual control) =>
         element.TransformToVisual(control) is { } matrix ? new Rect(element.Bounds.Size).TransformToAABB(matrix) : default;
@@ -156,7 +161,7 @@ internal static class MarkLooks
     /// </summary>
     private static List<(string Image, string Position, string Size)> Layers(TemplatedControl control, Rect rect, List<Shape> shapes)
     {
-        var knobs = control.GetVisualDescendants().OfType<Panel>().FirstOrDefault(panel => panel.Name == Knobs);
+        var knobs = control.GetVisualDescendants().OfType<Panel>().FirstOrDefault(panel => panel.Name == Knobs && !InContent(panel, control));
         List<Control> moving = knobs is null ? [] : [.. knobs.GetVisualDescendants().OfType<Control>().Where(part => part is Shape or Border && Opacity(part, control) > 0)];
         List<(string Image, string Position, string Size)> layers = [];
         if (knobs is not null && Knob(control, knobs, rect, moving) is { } knob)

@@ -79,6 +79,8 @@ internal sealed class AdapterFallback : ISlotFallback
         ["svg-paint-defs"] = static spec => value => Html.Vectors.BoxedGradients.Defs(value, spec.Argument),
         ["offset-vector"] = static _ => static value => value is Vector offset ? $"{CssValues.Num(offset.X)},{CssValues.Num(offset.Y)}" : "0,0",
         ["hex-color"] = static _ => ColorWriters.Hex,
+        ["clip-path"] = static _ => static value => EffectStyles.ClipPath(value) ?? "none",
+        ["blur-sigma"] = static _ => static value => CssValues.Num(EffectStyles.Sigma(value is double radius ? radius : 0)),
         ["thickness"] = static _ => ThicknessOf,
         ["track"] = static _ => TrackOf,
         ["shadow"] = static _ => ShadowOf,

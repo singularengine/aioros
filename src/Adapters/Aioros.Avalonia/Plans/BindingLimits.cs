@@ -31,7 +31,7 @@ internal static class BindingLimits
     }
 
     private static bool Converts(Control control, AvaloniaProperty property) =>
-        property == Visual.IsVisibleProperty || property == TextBlock.TextProperty || property == ToolTip.TipProperty || property == global::Avalonia.Automation.AutomationProperties.NameProperty || property.Name.StartsWith("__AvaloniaReserved::Classes::", StringComparison.Ordinal)
+        property == Visual.IsVisibleProperty || property == Visual.ClipProperty || property == TextBlock.TextProperty || property == ToolTip.TipProperty || property == global::Avalonia.Automation.AutomationProperties.NameProperty || property.Name.StartsWith("__AvaloniaReserved::Classes::", StringComparison.Ordinal)
         || (property == Border.BackgroundProperty && control is Border) || (property == Panel.BackgroundProperty && control is Panel) || (property == Image.SourceProperty && control is Image)
         || ((property == global::Avalonia.Controls.Shapes.Shape.FillProperty || property == global::Avalonia.Controls.Shapes.Shape.StrokeProperty) && control is global::Avalonia.Controls.Shapes.Shape)
         || (property == global::Avalonia.Controls.Documents.TextElement.ForegroundProperty && control is TextBlock)

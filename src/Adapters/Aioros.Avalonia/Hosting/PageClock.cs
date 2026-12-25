@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Aioros.Avalonia.Hosting;
 
@@ -36,6 +37,51 @@ internal static class PageClock
         {
             Pulse(clock, TimeSpan.Zero);
         }
+    }
+
+    /// <summary>
+    /// Runs the page's own code handling an event (a button's <c>Click</c> in its code-behind) on a clock of its own: an
+    /// animation the code starts (<c>Animation.RunAsync</c>) ends as it ends on the desktop once the handler returns
+    /// (<see cref="Ended"/>), so the code awaiting it goes on (a flyer is removed, a count shown), and the window gets its
+    /// still clock back, on which what a command opens (a prompt's mask) stands at its start for the answer's entrances.
+    /// </summary>
+    public static IDisposable? Running(Visual visual)
+    {
+        if (TopLevel.GetTopLevel(visual) is not Window window || window.GetValue(ClockProperty) is not { } still)
+        {
+            return null;
+        }
+
+        var clock = Create();
+        SetClock(window, clock);
+        Pulse(clock, TimeSpan.Zero);
+        return new Ended(window, still, clock);
+    }
+
+    /// <summary>
+    /// Ends what runs on a post's clock: the clock jumps past every finite animation and transition on it, as many times as
+    /// the code that awaited one starts another (a flight, then a badge's pop), up to sixteen times, and the
+    /// window's still clock is set back.
+    /// </summary>
+    private sealed class Ended(Window window, object still, object clock) : IDisposable
+    {
+        public void Dispose()
+        {
+            for (var round = 1; round <= MostRounds && HasSubscriptions(clock); round++)
+            {
+                Pulse(clock, Round * round);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            SetClock(window, still);
+        }
+
+        private const int MostRounds = 16;
+
+        private static readonly TimeSpan Round = TimeSpan.FromHours(1);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_HasSubscriptions")]
+        private static extern bool HasSubscriptions([UnsafeAccessorType(Base)] object clock);
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Constructor)]

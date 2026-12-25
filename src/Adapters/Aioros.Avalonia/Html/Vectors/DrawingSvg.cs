@@ -37,7 +37,7 @@ internal static class DrawingSvg
         var written = Append(body, clips, paints, drawing);
         clips.Append(paints.Definitions);
         return written
-            ? string.Create(CultureInfo.InvariantCulture, $"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{attributes}>{(clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty)}{body}</svg>")
+            ? string.Create(CultureInfo.InvariantCulture, $"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{(control.ClipToBounds ? string.Empty : " overflow=\"visible\"")}{attributes}>{(clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty)}{body}</svg>")
             : null;
     }
 
@@ -84,6 +84,19 @@ internal static class DrawingSvg
         return string.Create(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\">{(clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty)}{body}</svg>");
     }
 
+    /// <summary>A drawing's SVG elements under a transform, its definitions before them, or null when SVG would not reproduce it.</summary>
+    public static string? Drawn(Drawing drawing, Matrix transform)
+    {
+        var group = new DrawingGroup { Transform = new MatrixTransform(transform), Children = { drawing } };
+        var body = new StringBuilder();
+        var clips = new StringBuilder();
+        var paints = new SvgPaints();
+        var written = Append(body, clips, paints, group);
+        group.Children.Clear();
+        clips.Append(paints.Definitions);
+        return written ? (clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty) + body : null;
+    }
+
     /// <summary>A border as the rounded box it draws (its fill and its border's pen), which its own render records without its radius.</summary>
     private static void Box(DrawingContext context, Border border)
     {
@@ -96,9 +109,12 @@ internal static class DrawingSvg
     }
 
     /// <summary>An SVG as a CSS <c>url()</c> of a data URI, its markup escaped as a URL needs.</summary>
-    public static string Url(string svg) =>
-        "url(\"data:image/svg+xml," + svg.Replace("\"", "'", StringComparison.Ordinal).Replace("%", "%25", StringComparison.Ordinal).Replace("#", "%23", StringComparison.Ordinal)
-            .Replace("<", "%3C", StringComparison.Ordinal).Replace(">", "%3E", StringComparison.Ordinal) + "\")";
+    public static string Url(string svg) => "url(\"" + Data(svg) + "\")";
+
+    /// <summary>An SVG as a data URI, its markup escaped as a URL needs, its quotes single so it fits a double-quoted attribute.</summary>
+    public static string Data(string svg) =>
+        "data:image/svg+xml," + svg.Replace("\"", "'", StringComparison.Ordinal).Replace("%", "%25", StringComparison.Ordinal).Replace("#", "%23", StringComparison.Ordinal)
+            .Replace("<", "%3C", StringComparison.Ordinal).Replace(">", "%3E", StringComparison.Ordinal);
 
     private static bool Append(StringBuilder svg, StringBuilder clips, SvgPaints paints, Drawing drawing) => drawing switch
     {

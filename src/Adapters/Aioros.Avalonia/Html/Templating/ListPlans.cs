@@ -96,6 +96,12 @@ internal static class ListPlans
         var key = ItemIdentity.Path(items, first.DataContext);
         flags.Name(items, first, "i", 0);
         var traced = body(first);
+        if (ItemPositions.Cycle(items) is { } cycle && ItemPositions.Places(items, first, body, flags, cycle.Count) is { IsEmpty: false } places)
+        {
+            plan.Add(ItemIdentity.Keyed(plan, ItemPositions.Same(places) ? new RepeatNode(PropertyPaths.Getter(path), traced) { Source = SlotSpec.Bound(path) } : new RepeatNode(PropertyPaths.Getter(path), places[0]) { Source = SlotSpec.Bound(path), Positions = places, Cycle = cycle.Cycle }, key));
+            return;
+        }
+
         if (ItemPositions.Matter(items) && ItemPositions.Learn(items, first, body, flags) is { IsEmpty: false } positions && !ItemPositions.Same(positions))
         {
             plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), positions[0]) { Source = SlotSpec.Bound(path), Positions = positions }, key));

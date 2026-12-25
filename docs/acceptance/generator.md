@@ -1032,3 +1032,11 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app whose `Knob : RangeBase` overrides `OnPointerMoved` and `OnKeyDown`, whose `Pad : TemplatedControl` overrides `OnPointerPressed` and `OnApplyTemplate`, whose window overrides `OnKeyDown`, and whose `SlideFade` implements `IPageTransition`
 - **When** the page registry is generated
 - **Then** each of the three input overrides of the controls is one `warning AIOROS072` at the method's name, the knob's saying the web writes it over a native range input that posts its `Value`, the pad's naming the events the web sends instead; `OnApplyTemplate` and the window's override report nothing; and `SlideFade` is one `warning AIOROS073` at its name saying the browser plays a cross-fade and to compose Avalonia's transitions instead.
+
+### GENERATOR-457: A composition animation set up in the page's code is reported
+
+*Precedent: found in the lab's Reef, whose species cards glide to their new places on the desktop when the list is sorted, through an implicit `Offset` animation its code sets on each container's composition visual (`ElementComposition.GetElementVisual(visual).ImplicitAnimations`), and jump on the web without a word. Avalonia's compositor animates the desktop's render thread, which the visitor's browser does not have; the web's answer is new HTML morphed into the page by position, with no identity of an item to move it from its old place (a FLIP, or a view transition per item, would need one), so the code-behind decision asks for a loud diagnostic rather than a silent no-op.*
+
+- **Given** an app page whose code sets `ImplicitAnimations` on a composition visual and calls `StartAnimation` on one
+- **When** the page registry is generated
+- **Then** each is one `warning AIOROS071` naming it (`'CompositionObject.ImplicitAnimations'`, `'CompositionObject.StartAnimation()'`), saying it does nothing on the web because the compositor animates the desktop's render thread, and offering to declare the motion in XAML (`Transitions`, `Style.Animations`) or to animate a whole navigation with `a:Web.TransitionName`.

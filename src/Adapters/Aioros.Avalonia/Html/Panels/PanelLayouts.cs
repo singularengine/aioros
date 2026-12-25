@@ -49,6 +49,9 @@ internal static class PanelLayouts
             case Panel docked when DockAreas.Docks(docked):
                 DockAreas.Layout(docked, style);
                 return (string.Empty, ParentKind.Dock);
+            case Panel arranged when ArrangedPanels.ByCode(arranged):
+                ArrangedPanels.Layout(arranged, style);
+                return (string.Empty, ParentKind.Arranged);
             case Panel panel:
                 Realize(panel);
                 style.Append("display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);");
@@ -64,6 +67,8 @@ internal static class PanelLayouts
         style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c")};");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 
+        style.Append(grid.ColumnDefinitions.Count > 0 && grid.ColumnDefinitions.All(static definition => !definition.Width.IsStar) ? "justify-content:start;" : string.Empty);
+        style.Append(grid.RowDefinitions.Count > 0 && grid.RowDefinitions.All(static definition => !definition.Height.IsStar) ? "align-content:start;" : string.Empty);
         style.Append(CultureInfo.InvariantCulture, $"column-gap:{CssValues.Px(grid.ColumnSpacing)};row-gap:{CssValues.Px(grid.RowSpacing)};");
         return CssValues.Join(Stacked(grid, sheet), grid.RowSpacing == 0 && grid.ColumnSpacing > 0 && Web.GetStackBelow(grid) is var stack && !double.IsNaN(stack) ? sheet.StackGap(stack, grid.ColumnSpacing) : null);
     }

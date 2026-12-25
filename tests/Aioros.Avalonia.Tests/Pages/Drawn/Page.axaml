@@ -1,0 +1,7 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models">
+  <StackPanel Margin="20">
+    <TextBlock Text="Heart rate" />
+    <m:EdgeChart Height="40" />
+  </StackPanel>
+</UserControl>

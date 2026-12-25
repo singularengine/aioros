@@ -117,3 +117,32 @@ public sealed class Greedy : Control
 
     public override void Render(DrawingContext context) => context.FillRectangle(Brushes.Red, new Rect(Bounds.Size));
 }
+
+/// <summary>A panel that arranges its children in two columns, each under the shorter column, as a masonry board does.</summary>
+public sealed class Masonry : Panel
+{
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var heights = new double[2];
+        foreach (var child in Children)
+        {
+            child.Measure(new Size(availableSize.Width / 2, double.PositiveInfinity));
+            heights[heights[1] < heights[0] ? 1 : 0] += child.DesiredSize.Height;
+        }
+
+        return new Size(double.IsInfinity(availableSize.Width) ? 200 : availableSize.Width, heights.Max());
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var heights = new double[2];
+        foreach (var child in Children)
+        {
+            var column = heights[1] < heights[0] ? 1 : 0;
+            child.Arrange(new Rect(column * finalSize.Width / 2, heights[column], finalSize.Width / 2, child.DesiredSize.Height));
+            heights[column] += child.DesiredSize.Height;
+        }
+
+        return new Size(finalSize.Width, heights.Max());
+    }
+}

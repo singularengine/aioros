@@ -154,6 +154,12 @@ internal sealed class HtmlTreeWriter
         KeyBindingWriters.Write(_context, control, scoped: !ReferenceEquals(control, _root));
         var sheet = _context.Flags.OpenSheet(control);
 
+        var adorner = Html.Panels.Adorners.Of(control);
+        if (adorner is not null)
+        {
+            _context.Adorned[control] = Html.Panels.Adorners.Anchor(control);
+        }
+
         if (OverlayWriters.Decorates(control) || _context.Flags.OtherTip(control) is not null)
         {
             OverlayWriters.Write(_context, control, parent, WriteControl);
@@ -161,6 +167,13 @@ internal sealed class HtmlTreeWriter
         else
         {
             WriteControl(control, parent);
+        }
+
+        if (adorner is not null)
+        {
+            _context.Plan.Literal($"<div class=\"{_context.Sheet.Class(null, new System.Text.StringBuilder(Html.Panels.Adorners.Box(_context.Adorned[control])))}\">");
+            Write(adorner, ParentKind.Overlay);
+            _context.Plan.Literal("</div>");
         }
 
         _context.Plan.Literal(sheet ? "</dialog>" : string.Empty);

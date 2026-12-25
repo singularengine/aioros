@@ -25,6 +25,19 @@ internal static class ToggleWriters
             return;
         }
 
+        var resting = toggle.Content is Control ? StateStyles.RegisterToggleContent(context, toggle) : null;
+        try
+        {
+            WriteToggle(context, toggle, parent);
+        }
+        finally
+        {
+            resting?.Dispose();
+        }
+    }
+
+    private static void WriteToggle(HtmlContext context, ToggleButton toggle, ParentKind parent)
+    {
         var (style, own) = StateLooks.OwnStyle(toggle, ToggleLooks.States(toggle), () =>
         {
             var box = context.Box(toggle, parent);

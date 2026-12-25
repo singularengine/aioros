@@ -107,17 +107,20 @@ internal static partial class SelectorText
         }
 
         var place = fromEnd ? panel.Children.Count - index : index + 1;
-        var (step, offset) = argument.Replace(" ", string.Empty, StringComparison.Ordinal) switch
-        {
-            "odd" => (2, 1),
-            "even" => (2, 0),
-            var text when text.Contains('n', StringComparison.Ordinal) => Linear(text),
-            var text => (0, int.Parse(text, System.Globalization.CultureInfo.InvariantCulture)),
-        };
+        var (step, offset) = Linear(argument);
         return step == 0 ? place == offset : (place - offset) % step == 0 && (place - offset) / step >= 0;
     }
 
-    private static (int Step, int Offset) Linear(string text)
+    /// <summary>The step and the offset of an <c>an+b</c> argument, <c>odd</c>, <c>even</c> or a place, as <see cref="Position"/> reads it.</summary>
+    public static (int Step, int Offset) Linear(string text) => text.Replace(" ", string.Empty, StringComparison.Ordinal) switch
+    {
+        "odd" => (2, 1),
+        "even" => (2, 0),
+        var plain when plain.Contains('n', StringComparison.Ordinal) => Stepped(plain),
+        var plain => (0, int.Parse(plain, System.Globalization.CultureInfo.InvariantCulture)),
+    };
+
+    private static (int Step, int Offset) Stepped(string text)
     {
         var parts = text.Split('n');
         var step = parts[0] switch { "" or "+" => 1, "-" => -1, var number => int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) };

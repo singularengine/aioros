@@ -127,6 +127,9 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "items-path":
                 var selectedItems = Paths.Getter(spec.Path!);
                 return (scope, _, item) => selectedItems(scope) is System.Collections.IEnumerable chosen && chosen.Cast<object?>().Contains(item);
+            case "item-false":
+                var enabled = Paths.Getter(spec.Path!);
+                return (_, _, item) => enabled(item) is false;
             case "item-text":
                 var selectedText = Paths.Getter(spec.Path!);
                 var texts = spec.Values;

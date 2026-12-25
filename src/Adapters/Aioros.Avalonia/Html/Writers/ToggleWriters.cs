@@ -46,11 +46,20 @@ internal static class ToggleWriters
         });
         var look = ToggleLooks.Of(context, toggle);
         style.Append(look?.Css ?? ToggleStyle(toggle, context.MinHeight(toggle)));
+        style.Append(toggle.Command is null ? string.Empty : "position:relative;");
         var nested = Nested(toggle);
         context.Plan.Literal(nested ? "<span" : "<label");
         context.Root(toggle, CssValues.Join(look?.States ?? ToggleStates(context, toggle, "ToggleButton"), own is null ? null : context.Sheet.Rules(own.Rules.Select(static rule => (rule.Selector, string.Concat(rule.Rule.Select(static entry => $"{entry.Key}:{entry.Value};")))))), style, attributes: false);
         context.Plan.Literal(">");
-        WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty, covers: nested);
+        if (toggle.Command is not null)
+        {
+            WriteCommandCheck(context, toggle);
+        }
+        else
+        {
+            WriteHiddenCheck(context, toggle, ToggleButton.IsCheckedProperty, covers: nested);
+        }
+
         if (toggle.Content is Control)
         {
             WriteContent(context, toggle, toggle.Content);
@@ -143,6 +152,28 @@ internal static class ToggleWriters
         context.Plan.Literal(toggle.IsEffectivelyEnabled ? $" class=\"{hidden}\">" : $" class=\"{hidden}\" disabled>");
     }
 
+    /// <summary>
+    /// A toggle with a command: its checked state shown by a check box the visitor does not reach, and a submit button
+    /// over the toggle that posts its press, which flips it and runs its command as Avalonia's click does, so a state bound
+    /// one way follows the model the command changes (BUTTONS-303).
+    /// </summary>
+    private static void WriteCommandCheck(HtmlContext context, ToggleButton toggle)
+    {
+        AddHidden(context);
+        context.Sheet.AddRule("vc", ".vh.vc{inset:0;width:100%;height:100%;pointer-events:auto;cursor:pointer}\n");
+        context.Plan.Literal("<input type=\"checkbox\" tabindex=\"-1\" aria-hidden=\"true\"");
+        Condition(context, toggle, ToggleButton.IsCheckedProperty, "true", " checked");
+        context.Plan.Literal(" class=\"vh\"><button type=\"submit\" name=\"_btn\" value=\"");
+        context.Button(toggle);
+        context.Plan.Literal("|");
+        context.Plan.Value(toggle, Button.CommandParameterProperty, ValueFormat.Parameter);
+        context.Plan.Literal("\"");
+        Condition(context, toggle, ToggleButton.IsCheckedProperty, "true", " aria-pressed=\"true\"");
+        context.Attributes(toggle);
+        context.Plan.Literal(HotKeys.Attributes(toggle));
+        context.Plan.Literal(toggle.IsEffectivelyEnabled ? " class=\"vh vc\"></button>" : " class=\"vh vc\" disabled></button>");
+    }
+
     /// <summary>A drawn toggle's checkbox, with the attributes its card places it by (BUTTONS-145).</summary>
     private static void WriteCardCheck(HtmlContext context, ToggleButton toggle, string attributes)
     {
@@ -189,9 +220,10 @@ internal static class ToggleWriters
         {
             var box = context.Box(radio, parent);
             BoxStyles.Font(box, radio.FontSize, radio.FontWeight, radio.Foreground);
-            return box;
+            return MarkLooks.Frame(radio, box);
         });
         var mark = MarkLooks.Class(context, radio, style, own: own);
+        style.Append(mark is null ? string.Empty : MarkLooks.Padding(radio, typeof(RadioButton)));
         if (mark is null)
         {
             style.Append(radio.IsEffectivelyEnabled ? string.Empty : $"color:{ThemeResources.Paint(radio, "RadioButtonForegroundDisabled") ?? "GrayText"};");

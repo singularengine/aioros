@@ -179,6 +179,44 @@ internal static class ItemParts
         return ((scope, position, _) => position < items.Length && selected(scope) is System.Collections.IEnumerable chosen && chosen.Cast<object?>().Contains(items[position]), null);
     }
 
+    /// <summary>
+    /// The member of an item a plan reads whether its input is disabled, learned from the container written in the item's
+    /// scope (a style binding <c>ListBoxItem.IsEnabled</c> to the item, a taken seat); null when it is not bound, failing
+    /// the plan when it is bound to a path the plan cannot follow or disabled without a binding (ITEMS-304).
+    /// </summary>
+    public static SlotSpec? LearnDisabled(HtmlContext context, ItemsControl list, Control container)
+    {
+        if (!context.Plan.Planning || !LocalBindings.IsBound(list, ItemsControl.ItemsSourceProperty))
+        {
+            return null;
+        }
+
+        if (!LocalBindings.IsBound(container, global::Avalonia.Input.InputElement.IsEnabledProperty))
+        {
+            if (!container.IsEnabled)
+            {
+                context.Plan.Fail("a list's item is disabled without a binding the plan can follow");
+            }
+
+            return null;
+        }
+
+        if (context.Plan.BoundPath(container, global::Avalonia.Input.InputElement.IsEnabledProperty) is { } path)
+        {
+            return new SlotSpec("item-false", path);
+        }
+
+        context.Plan.Fail("ListBoxItem.IsEnabled is bound to a path the plan cannot follow");
+        return null;
+    }
+
+    /// <summary>The positions of a written list's disabled containers, or null when every one is enabled (ITEMS-304).</summary>
+    public static SlotSpec? DisabledAt(IReadOnlyList<Control> containers)
+    {
+        var off = Enumerable.Range(0, containers.Count).Where(index => !containers[index].IsEnabled).ToList();
+        return off.Count == 0 ? null : new SlotSpec("indexes") { Values = [.. off.Select(at => at.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
+    }
+
     public static ContentPresenter? Presenter(Control container, string name) =>
         container as ContentPresenter ?? ItemLooks.Part<ContentPresenter>(container, name);
 

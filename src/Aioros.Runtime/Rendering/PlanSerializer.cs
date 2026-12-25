@@ -489,7 +489,7 @@ public static class PlanSerializer
 
     private static string? Choice(Utf8JsonWriter writer, ChoiceNode choice)
     {
-        if (choice.Selection is null || (choice.Items is not null && choice.ItemsSource is null))
+        if (choice.Selection is null || (choice.Items is not null && choice.ItemsSource is null) || (choice.IsDisabled is not null && choice.Disabled is null))
         {
             return "a choice slot without a description";
         }
@@ -500,6 +500,7 @@ public static class PlanSerializer
         Flag(writer, "gw", choice.Grows);
         Spec(writer, "s", choice.ItemsSource);
         Spec(writer, "p", choice.Selection);
+        Spec(writer, "dp", choice.Disabled);
         Spec(writer, "fd", choice.Field);
         if (choice.Fixed is { } fixedId)
         {

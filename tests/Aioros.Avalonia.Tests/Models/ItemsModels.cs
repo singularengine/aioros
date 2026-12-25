@@ -209,7 +209,7 @@ public sealed partial class SeatPick(string code) : CommunityToolkit.Mvvm.Compon
     public partial bool IsSelected { get; set; }
 }
 
-public sealed class SeatMap
+public sealed class PickedSeats
 {
     public IReadOnlyList<SeatPick> Seats { get; } = [new("1A"), new("1B")];
 }

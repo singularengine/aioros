@@ -19,7 +19,9 @@ namespace Aioros.Generators.Pages;
 /// where the page's own handler runs, as Blazor Server sends its events and Phoenix LiveView its <c>phx-</c> events: each
 /// is emitted as a <c>HandlerSite</c> naming the control it is subscribed on (its place in the XAML, the control itself,
 /// or its descendants of a type and a class), which the web marks. Any other handler is reported (<c>AIOROS066</c>), as is
-/// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently. A menu
+/// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently: the
+/// handlers an app's own XAML behavior (<c>Behavior&lt;T&gt;</c>) subscribes on its <c>AssociatedObject</c> among them
+/// (GENERATOR-624). A menu
 /// item's <c>Click</c> is a site too, so an item without a command posts its press, as a button's does; a native menu item's
 /// is reported, since the web has no native menu.
 /// </summary>
@@ -56,7 +58,7 @@ internal static class WebEvents
         if (compilation.GetTypeByMetadataName("Avalonia.Interactivity.Interactive") is { } interactive)
         {
             var classes = Classes(files);
-            foreach (var found in InXaml(compilation, classes).Concat(InCode(compilation, interactive, classes, output.CancellationToken)))
+            foreach (var found in InXaml(compilation, classes).Concat(InBehaviors(compilation, classes)).Concat(InCode(compilation, interactive, classes, output.CancellationToken)))
             {
                 if (Reason(found.Kind, found.Dragging) is { } reason)
                 {
@@ -173,16 +175,37 @@ internal static class WebEvents
                 found.Element.Name.LocalName);
         }));
 
+    /// <summary>
+    /// The input events an <c>EventTriggerBehavior</c> of Avalonia's XAML behaviors (<c>Interaction.Behaviors</c>) listens
+    /// to on the element it is attached to, whose actions (an <c>InvokeCommandAction</c>) run where the event is raised: on
+    /// the server, as a handler in the XAML runs, when the web sends the event (GENERATOR-623). A trigger on another
+    /// element (<c>SourceObject</c>) names no control the build can mark.
+    /// </summary>
+    private static IEnumerable<Found> InBehaviors(Compilation compilation, ImmutableArray<XamlClass> classes) =>
+        classes.SelectMany(file => file.Root.Descendants()
+            .Where(trigger => trigger.Name.LocalName == "EventTriggerBehavior" && trigger.Attribute("EventName") is { } name && Input(name.Value.Trim()))
+            .Select(trigger =>
+            {
+                var owner = compilation.GetTypeByMetadataName(file.Class);
+                var host = trigger.Ancestors().FirstOrDefault(element => element.Name.LocalName.IndexOf('.') < 0 && element.Name.LocalName != "BehaviorCollection");
+                var target = owner is null || host is null || trigger.Attribute("SourceObject") is not null ? null : HandlerTargets.Element(owner, file.Path, host);
+                return new Found(KeptMembers.At(file.Path, trigger.Attribute("EventName")!), trigger.Attribute("EventName")!.Value.Trim(), false, target, "EventTriggerBehavior");
+            }));
+
+    private static bool Input(string kind) =>
+        Array.IndexOf(Translated, kind) >= 0 || Array.IndexOf(Continuous, kind) >= 0 || Array.IndexOf(Discrete, kind) >= 0;
+
     /// <summary>The input events the C# of a control (a page's code-behind, a control of the app's, not a window) subscribes to.</summary>
     private static IEnumerable<Found> InCode(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
     {
         var window = compilation.GetTypeByMetadataName("Avalonia.Controls.Window");
+        var behavior = compilation.GetTypeByMetadataName("Avalonia.Xaml.Interactivity.Behavior");
         foreach (var tree in compilation.SyntaxTrees.Where(tree => tree.GetText(cancellationToken).ToString() is var text && (text.IndexOf("+=", StringComparison.Ordinal) >= 0 || text.IndexOf("Handler(", StringComparison.Ordinal) >= 0)))
         {
             var model = compilation.GetSemanticModel(tree);
             foreach (var type in tree.GetRoot(cancellationToken).DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
-                if (model.GetDeclaredSymbol(type, cancellationToken) is not { } owner || !StyleSelectors.Is(owner, interactive) || (window is not null && StyleSelectors.Is(owner, window)))
+                if (model.GetDeclaredSymbol(type, cancellationToken) is not { } owner || Handles(owner, interactive, window, behavior) is not { } attached)
                 {
                     continue;
                 }
@@ -190,11 +213,17 @@ internal static class WebEvents
                 var targets = new HandlerTargets(model, owner, classes.FirstOrDefault(file => file.Class == owner.ToDisplayString()));
                 foreach (var (node, kind, handler, receiver) in Subscriptions(compilation, model, targets, type))
                 {
-                    yield return new Found(node.GetLocation(), kind, StartsDrag(model, handler), targets.Of(receiver), receiver?.ToString() ?? "this");
+                    yield return new Found(node.GetLocation(), kind, StartsDrag(model, handler), attached ? null : targets.Of(receiver), receiver?.ToString() ?? (attached ? "AssociatedObject" : "this"));
                 }
             }
         }
     }
+
+    /// <summary>Whether a class's subscriptions are looked at, and whether it is a XAML behavior (true) or a control (false); null for a window or any other class.</summary>
+    private static bool? Handles(INamedTypeSymbol owner, INamedTypeSymbol interactive, INamedTypeSymbol? window, INamedTypeSymbol? behavior) =>
+        behavior is not null && StyleSelectors.Is(owner, behavior) ? true
+        : StyleSelectors.Is(owner, interactive) && (window is null || !StyleSelectors.Is(owner, window)) ? false
+        : null;
 
     /// <summary>Why a handler of this event does not run on the web, or nothing when it does or the event is not an input event.</summary>
     private static string? Reason(string kind, bool drags)
@@ -292,9 +321,9 @@ internal static class WebEvents
             {
                 yield return (assignment, EventKind(subscribed.Name, subscribed.ContainingType), assignment.Right, (assignment.Left as MemberAccessExpressionSyntax)?.Expression);
             }
-            else if (node is AssignmentExpressionSyntax named && Unresolved(compilation, model, targets, named) is { } kind)
+            else if (Unnamed(compilation, model, targets, node) is { } unnamed)
             {
-                yield return (named, kind, named.Right, ((MemberAccessExpressionSyntax)named.Left).Expression);
+                yield return unnamed;
             }
             else if (node is InvocationExpressionSyntax invocation && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol method && OfAvalonia(method.ContainingType)
                 && Routed(model, method, invocation) is { } routed)
@@ -303,12 +332,26 @@ internal static class WebEvents
                 var handler = arguments.Count > 1 ? arguments[1].Expression : null;
                 yield return (invocation, routed, handler, method.IsStatic ? arguments[0].Expression : (invocation.Expression as MemberAccessExpressionSyntax)?.Expression);
             }
-            else if (UnresolvedRouted(model, targets, node) is { } added)
-            {
-                yield return added;
-            }
         }
     }
+
+    /// <summary>A subscription on an element of the XAML by its name when the compilation cannot resolve that name: a <c>+=</c>, or an <c>AddHandler</c> call.</summary>
+    private static (SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)? Unnamed(Compilation compilation, SemanticModel model, HandlerTargets targets, SyntaxNode node) => node switch
+    {
+        AssignmentExpressionSyntax named when Unresolved(compilation, model, targets, named) is { } kind => (named, kind, named.Right, ((MemberAccessExpressionSyntax)named.Left).Expression),
+        InvocationExpressionSyntax added when UnresolvedRouted(model, targets, added) is { } kind => (added, kind, added.ArgumentList.Arguments[1].Expression, ((MemberAccessExpressionSyntax)added.Expression).Expression),
+        _ => null,
+    };
+
+    /// <summary>
+    /// The event an <c>AddHandler(XEvent, …)</c> call subscribes to on an element of the XAML by its name when the
+    /// compilation cannot resolve that name, so the call itself does not resolve (<c>Sheet.AddHandler(DragDrop.DropEvent, …)</c>, GENERATOR-450, GENERATOR-622).
+    /// </summary>
+    private static string? UnresolvedRouted(SemanticModel model, HandlerTargets targets, InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "AddHandler" } member
+        && model.GetSymbolInfo(invocation).Symbol is null && targets.Unresolved(member.Expression) is not null
+            ? RoutedEvent(model, invocation)
+            : null;
 
     /// <summary>
     /// The event a <c>+=</c> subscribes to on an element of the XAML by its name when the compilation cannot resolve that
@@ -335,13 +378,6 @@ internal static class WebEvents
             ? method.Name.Substring("Add".Length, method.Name.Length - "AddHandler".Length)
             : null;
     }
-
-    /// <summary>An <c>AddHandler(XEvent, …)</c> call on an element of the XAML by its name when the compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>).</summary>
-    private static (SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)? UnresolvedRouted(SemanticModel model, HandlerTargets targets, SyntaxNode node) =>
-        node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "AddHandler" } added } call && model.GetSymbolInfo(call).Symbol is null
-        && targets.Unresolved(added.Expression) is not null && RoutedEvent(model, call) is { } kind
-            ? (call, kind, call.ArgumentList.Arguments[1].Expression, added.Expression)
-            : null;
 
     /// <summary>The event an <c>AddHandler(XEvent, …)</c> call names by Avalonia's routed event field, whether or not the build resolves the control it is called on.</summary>
     private static string? RoutedEvent(SemanticModel model, InvocationExpressionSyntax invocation)

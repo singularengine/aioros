@@ -530,7 +530,7 @@ A selector that builds controls in code for other content, or that cannot be reb
 | `Avalonia.Controls.Templates.FuncControlTemplate` | unmeasured | Realized by Avalonia like a XAML control template; no criterion yet |  |
 | `Avalonia.Controls.Templates.FuncDataTemplate` | unmeasured | Realized by Avalonia like a XAML data template; no criterion yet |  |
 | `Avalonia.Controls.Templates.FuncTreeDataTemplate` | unmeasured | Realized by Avalonia; no criterion yet |  |
-| `Avalonia.Markup.Xaml.Templates.ControlTemplate` | unmeasured |  | LAYOUT-20 |
+| `Avalonia.Markup.Xaml.Templates.ControlTemplate` | unmeasured | A template a style sets on a radio button, a toggle or a progress bar is drawn as its parts, its states' looks under the native input's state; measured for the bar's indicator | LAYOUT-20, BUTTONS-300, RANGES-156 |
 | `Avalonia.Markup.Xaml.Templates.DataTemplate` | equal | The plan repeats the template Avalonia realized | ENGINE-04, ENGINE-26, ENGINE-132, ITEMS-17, BUTTONS-21 |
 | `Avalonia.Markup.Xaml.Templates.FocusAdornerTemplate` | not supported | Avalonia's focus adorner is not drawn; the browser draws its focus ring |  |
 | `Avalonia.Markup.Xaml.Templates.ItemsPanelTemplate` | unmeasured |  | LAYOUT-19 |
@@ -661,7 +661,7 @@ Brushes, effects and transforms.
 
 ## Events (`event`)
 
-Input events a page's own code handles (code-behind, a control of the app's): the discrete ones are sent and raised on the server's page (decision "Events a page's code handles"); the build warns about a handler of any other (`AIOROS066`) and about one on a control it cannot name (`AIOROS067`).
+Input events a page's own code handles (code-behind, a control of the app's, an `EventTriggerBehavior` in its XAML): the discrete ones are sent and raised on the server's page (decision "Events a page's code handles"); the build warns about a handler of any other (`AIOROS066`) and about one on a control it cannot name (`AIOROS067`).
 
 | Construct | Status | Reason | Criteria and evidence |
 | --- | --- | --- | --- |
@@ -675,7 +675,7 @@ Input events a page's own code handles (code-behind, a control of the app's): th
 | `InputElement.GettingFocus` | not supported | Focus stays in the browser, which does not send it |  |
 | `InputElement.GotFocus` | not supported | Focus stays in the browser, which does not send it |  |
 | `InputElement.Holding` | not supported | Not sent to the server |  |
-| `InputElement.KeyDown` | not supported | Key bindings run on the web (a KeyBinding's command); a handler of KeyDown does not, KeyUp is sent instead |  |
+| `InputElement.KeyDown` | not supported | Key bindings run on the web (a KeyBinding's command); a handler of KeyDown does not, KeyUp is sent instead; the build reports one in a page's code or an app's own XAML behavior (`AIOROS066`) | GENERATOR-442, GENERATOR-624 |
 | `InputElement.KeyUp` | unmeasured | The browser's keyup raises it on the focused control, bubbling, with Avalonia's key, physical key, symbol and modifiers | HANDLERS-05, HANDLERS-15 |
 | `InputElement.LosingFocus` | not supported | Focus stays in the browser, which does not send it |  |
 | `InputElement.LostFocus` | not supported | Focus stays in the browser, which does not send it |  |
@@ -699,7 +699,7 @@ Input events a page's own code handles (code-behind, a control of the app's): th
 | `InputElement.ScrollGestureInertiaStarting` | not supported | Not sent to the server |  |
 | `InputElement.SwipeGesture` | not supported | Not sent to the server |  |
 | `InputElement.SwipeGestureEnded` | not supported | Not sent to the server |  |
-| `InputElement.Tapped` | unmeasured | The browser's click raises it on the element under the pointer (its `Source`), bubbling to the parents' handlers, with the position, the modifiers and the pointer's type; only on controls the app's code handles it on, a text box included | HANDLERS-04, HANDLERS-14, HANDLERS-16 |
+| `InputElement.Tapped` | unmeasured | The browser's click raises it on the element under the pointer (its `Source`), bubbling to the parents' handlers, with the position, the modifiers and the pointer's type; only on controls the app's code handles it on (an `AddHandler` on an element's name, an `EventTriggerBehavior` of Avalonia's XAML behaviors among them), a text box included | HANDLERS-04, HANDLERS-14, HANDLERS-16, GENERATOR-622, GENERATOR-623 |
 | `InputElement.TextInput` | not supported | Text fields bind their posted value; typing stays in the browser |  |
 | `InputElement.TextInputMethodClientRequested` | n/a | The platform's input method; the browser's own input method runs |  |
 | `Layoutable.EffectiveViewportChanged` | unmeasured | An IntersectionObserver posts the viewport in the control's coordinates when the control first shows and at each tenth of its visibility, one post at a time, until the handler stops listening; the server's layout never raises it | HANDLERS-02, HANDLERS-09, HANDLERS-11, HANDLERS-18 |

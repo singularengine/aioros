@@ -69,7 +69,9 @@ internal static class StateStyles
     /// on its element for the content written inside it: pointed at and pressed as a button's, and checked while its hidden
     /// check box is (<c>:has(&gt;input:checked)</c>), so each item of a list of toggles lights as the visitor checks it,
     /// before the post, as Avalonia restyles it at once. The toggle is held unchecked until the returned scope ends, so its
-    /// content is written at rest, the same for every item whatever it holds.
+    /// content is written at rest, the same for every item whatever it holds. A part a state shows that is hidden at rest
+    /// (<c>ToggleButton.play:checked Path.pause</c>) is written, hidden by a rule while the toggle is in none of the states
+    /// that show it, and a part a state hides is hidden by a rule in that state (BUTTONS-302).
     /// </summary>
     public static IDisposable? RegisterToggleContent(HtmlContext context, ToggleButton toggle)
     {
@@ -93,6 +95,7 @@ internal static class StateStyles
         var buttonStates = Toggle(toggle);
         var elements = toggle.GetLogicalDescendants().OfType<Control>().Prepend(toggle).ToList();
         var still = elements.Select(element => element.SetValue(Animatable.TransitionsProperty, null, global::Avalonia.Data.BindingPriority.Animation)).ToList();
+        var revealed = new Dictionary<Control, List<string>>();
         try
         {
             Register(context, toggle, elements, ToggleStates, (on, pseudo) =>
@@ -105,15 +108,17 @@ internal static class StateStyles
 
                 classes.Set(":checked", on);
                 classes.Set(":unchecked", !on);
-            }, own: false);
+            }, own: false, revealed);
         }
         finally
         {
             still.ForEach(release => release?.Dispose());
         }
 
+        var shown = revealed.Keys.Select(element => element.SetValue(Visual.IsVisibleProperty, true, global::Avalonia.Data.BindingPriority.Animation)).ToList();
         return new Restored(() =>
         {
+            shown.ForEach(release => release?.Dispose());
             classes.Set(":checked", checkedNow);
             classes.Set(":indeterminate", indeterminate);
             classes.Set(":unchecked", !checkedNow && !indeterminate);
@@ -121,6 +126,10 @@ internal static class StateStyles
     }
 
     private static readonly (string Pseudo, string Selector)[] ToggleStates = [.. ButtonStates, (":checked", ":has(>input:checked)")];
+
+    private const string Display = "display";
+
+    private const string Visible = "visible";
 
     private sealed class Restored(Action restore) : IDisposable
     {
@@ -184,7 +193,7 @@ internal static class StateStyles
     private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states) =>
         Register(context, container, elements, states, Toggle(container));
 
-    private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states, Action<bool, string> toggle, bool own = true)
+    private static void Register(HtmlContext context, Control container, List<Control> elements, (string Pseudo, string Selector)[] states, Action<bool, string> toggle, bool own = true, Dictionary<Control, List<string>>? revealed = null)
     {
         var normal = elements.Select(Snapshot).ToList();
         var rules = new StringBuilder();
@@ -196,7 +205,7 @@ internal static class StateStyles
             toggle(false, pseudo);
             for (var index = 0; index < elements.Count; index++)
             {
-                var difference = Difference(normal[index], changed[index]);
+                var difference = Shown(normal[index], changed[index], index > 0 ? revealed : null, elements[index], selector);
                 if (difference.Length == 0)
                 {
                     continue;
@@ -209,18 +218,13 @@ internal static class StateStyles
                 else
                 {
                     var descendant = "d" + CssValues.Hash(selector + difference);
-                    if (!parts.TryGetValue(elements[index], out var names))
-                    {
-                        names = [];
-                        parts[elements[index]] = names;
-                    }
-
-                    names.Add(descendant);
+                    Add(parts, elements[index], descendant);
                     rules.Append(Rule(selector, "{0} ." + descendant, difference));
                 }
             }
         }
 
+        Reveal(rules, parts, revealed);
         foreach (var (part, names) in parts)
         {
             context.AddStateClass(part, string.Join(' ', names), container);
@@ -234,6 +238,44 @@ internal static class StateStyles
         var name = "h" + CssValues.Hash(rules.ToString());
         context.Sheet.AddRule(name, rules.ToString().Replace("{0}", name, StringComparison.Ordinal) + "\n");
         context.AddStateClass(container, name, container);
+    }
+
+    /// <summary>
+    /// The declarations a state changes on a part, with <c>display:none</c> when the state hides it; a part the state shows
+    /// is noted in <paramref name="revealed"/>, which the caller writes while it is hidden at rest (BUTTONS-302).
+    /// </summary>
+    private static string Shown(Dictionary<string, string> normal, Dictionary<string, string> changed, Dictionary<Control, List<string>>? revealed, Control element, string selector)
+    {
+        var shown = normal[Display] == changed[Display] ? null : changed[Display];
+        if (shown == Visible && revealed is not null)
+        {
+            Add(revealed, element, selector);
+        }
+
+        return Difference(normal, changed) + (shown == "none" && revealed is not null ? "display:none!important;" : string.Empty);
+    }
+
+    /// <summary>Hides each part a state shows while the control is in none of the states that show it (BUTTONS-302).</summary>
+    private static void Reveal(StringBuilder rules, Dictionary<Control, List<string>> parts, Dictionary<Control, List<string>>? revealed)
+    {
+        foreach (var (element, selectors) in revealed ?? [])
+        {
+            var hidden = "." + "{0}" + string.Concat(selectors.Select(selector => ":not(" + selector + ")"));
+            var shown = "r" + CssValues.Hash(hidden);
+            Add(parts, element, shown);
+            rules.Append(hidden).Append(" .").Append(shown).Append("{display:none!important;}");
+        }
+    }
+
+    private static void Add(Dictionary<Control, List<string>> lists, Control key, string value)
+    {
+        if (!lists.TryGetValue(key, out var list))
+        {
+            list = [];
+            lists[key] = list;
+        }
+
+        list.Add(value);
     }
 
     private static Action<bool, string> Toggle(Control container) => (on, pseudo) =>
@@ -311,6 +353,7 @@ internal static class StateStyles
             _ => (IBrush?)null,
         };
         values["background"] = CssValues.Paint(background) ?? "transparent";
+        values[Display] = Base(control, Visual.IsVisibleProperty) ? Visible : "none";
         if (control is Border)
         {
             values["border-color"] = CssValues.Brush(Base(control, Border.BorderBrushProperty)) ?? "transparent";

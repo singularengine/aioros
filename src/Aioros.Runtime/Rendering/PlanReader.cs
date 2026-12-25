@@ -177,6 +177,8 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Each = element.TryGetProperty("im", out var each) ? [.. each.EnumerateArray().Select(Markup)] : [],
             AfterItems = element.TryGetProperty("ai", out var after) ? after.GetString() : null,
             Grows = element.TryGetProperty("gw", out var grows) && grows.GetBoolean(),
+            Disabled = Spec(element, "dp"),
+            IsDisabled = Spec(element, "dp") is { } disabled ? resolver.Predicate(disabled) : null,
         };
     }
 

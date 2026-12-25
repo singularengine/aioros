@@ -624,3 +624,36 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a 200 px `ComboBox` with `PlaceholderText` and no selection
 - **When** the page is rendered
 - **Then** its `<select>` has a class whose rule colours it while its placeholder option is chosen, `:has(>option[value=""]:checked){color:rgba(0,0,0,0.498)}`, the black foreground at the part's opacity.
+## Choices the app's styles draw
+
+### BUTTONS-300: A choice whose template a style sets is drawn as its template
+
+*Precedent: Avalonia draws a `RadioButton` or a `ToggleButton` with the `ControlTemplate` a style's `Template` setter gives it, in place of its theme's, and its states' styles restyle that template (`RadioButton.tab:checked`); the HTML pattern of a styled choice is a label around a native input it covers, as the card choices of BUTTONS-86 are. Found in the lab's Gridlock, whose sheet tabs (a flat border with a rounded bottom, green when checked) were native radio circles on the web.*
+
+- **Given** two `RadioButton`s of one group with the class `tab`, a style `RadioButton.tab` setting a `Template` whose root is a border named `bd` (padding `10,4`, radius `0,0,6,6`, `#EEEEEE`) around a content presenter, and `RadioButton.tab:checked /template/ Border#bd` setting `#22AA55`, the first checked; and the same with `ToggleButton`s, the template's border taking `{TemplateBinding Background}` and `ToggleButton.tab:checked` setting `Background`
+- **When** the page is rendered
+- **Then** each choice is a `<label>` holding its native input (`type="radio"` of the group, or `type="checkbox"`) laid over it and its content, with no native radio circle (no `rb` look class); the label's own look holds `border-radius:0px 0px 6px 6px`, `padding:4px 10px 4px 10px` and the unchecked fill, and its rules hold the checked fill under `:has(input:checked)` (`#22aa55`, and `#eef7f2` for the toggles), not in the label's own look.
+
+### BUTTONS-301: A style's frame on a radio button or a check box draws on its label
+
+*Precedent: Fluent's `RadioButton` and `CheckBox` templates draw their `RootBorder` with the control's `Background`, `BorderBrush`, `BorderThickness` and `CornerRadius`, and place the content at the control's `Padding`; CSS draws the same frame on the label that holds the input. Found in the lab's Nimbus, whose fare choices (outlined cards, the checked one tinted) were bare radios on the web.*
+
+- **Given** a `RadioButton` in a border with the class `fare`, a style `Border.fare > RadioButton` setting `Padding` `12`, `CornerRadius` `8`, `BorderBrush` `#888888` and `BorderThickness` `1`, and `Border.fare > RadioButton:checked` setting `Background` `#DDEEFF`; and a plain `RadioButton` beside it
+- **When** the page is rendered
+- **Then** the styled radio's label class holds `border-width:1px 1px 1px 1px`, `border-style:solid`, `border-color:#888888`, `border-radius:8px 8px 8px 8px` and `padding:12px 12px 12px 0`, and its rules give `background:#ddeeff` under `:has(>input:checked)`; the plain radio's label class holds no `border-width` and no `padding`.
+
+### BUTTONS-302: A toggle's content shows and hides the parts its states' styles show and hide
+
+*Precedent: Avalonia applies `ToggleButton.play:checked Path.pause` to the toggle's content as its state changes, showing a part a style hides at rest (`IsVisible` `False`) and hiding another, as a play button swaps its triangle for its pause bars; CSS shows a part under the checked input's state with `:has(>input:checked)`. Found in the lab's Wavelength, whose play button never drew its pause bars on the web.*
+
+- **Given** a `ToggleButton` with the class `play` whose content is a panel of a `Path` with the class `tri` and a `Path` with the class `pause`, a style `Path.pause` setting `IsVisible` `False`, `ToggleButton.play:checked Path.pause` setting it `True` and `ToggleButton.play:checked Path.tri` setting it `False`
+- **When** the page is rendered and laid out in Chromium, before and after the toggle is clicked
+- **Then** both paths are written; before the click the triangle is shown and the pause bars are not displayed, and after it the pause bars are shown and the triangle is not displayed, as the desktop shows them.
+
+### BUTTONS-303: A toggle with a command runs it when it is pressed
+
+*Precedent: Avalonia's `ToggleButton.OnClick` flips the toggle's state, then raises `Click` and runs its `Command` with its `CommandParameter`, so a state bound one way follows the model the command changes; a button's press posts its command on the web (BUTTONS-01). Found in the lab's Docket, whose theme switches ticked a checkbox in the browser and never switched the theme.*
+
+- **Given** two `ToggleButton`s, `Light` and `Dark`, each with `IsChecked` bound one way to the model's `IsLight` and `IsDark`, `Command` bound to the model's `UseThemeCommand` and `CommandParameter` `light` and `dark`, the model's theme light
+- **When** the page is rendered, and the press of `Dark` is posted
+- **Then** each toggle is written with a submit button (`name="_btn"`) over it and its checked state on an input the visitor does not reach (`tabindex="-1"`), `Light`'s checked and pressed (`aria-pressed="true"`); the post runs the command once with `dark`, and the answer shows `Dark` checked and `Light` not.

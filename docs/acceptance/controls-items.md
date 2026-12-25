@@ -863,3 +863,44 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a window-high `Grid` with an `Auto` row and a `*` row holding a `DockPanel` whose top is a header and whose rest is a `ListBox` of 40 items, and a `ListBox` of 40 items in a `StackPanel`, with `ScrollViewer.VerticalScrollBarVisibility="Disabled"` on a third
 - **When** the page is shown in Chromium at 800 × 600
 - **Then** the first list is a scroll container (`overflow-y:auto`) as tall as the rest of the dock panel, its items taller than it, and the page no taller than the window; the list in the stack panel grows with its items; the third list does not scroll.
+## Item looks the app's styles give
+
+### ITEMS-301: A part that two of its item's states restyle carries the rules of both
+
+*Precedent: Avalonia applies `ListBoxItem:pointerover Border.card` and `ListBoxItem:selected Border.card` to the same card as the item's state changes; CSS gives the element a class per state's rule. Found in the lab's Forge, whose selected field card never took its molten border.*
+
+- **Given** a `ListBox` of two strings whose item template is a border with the class `card` holding a text, a style `ListBoxItem:pointerover Border.card` setting `BorderBrush` `#CCCCCC`, and `ListBoxItem:selected Border.card` setting `BorderBrush` `#FF6600` and `Background` `#FFFBF8`, the second selected
+- **When** the page is rendered
+- **Then** each card's element carries both rules' classes, one under `label:hover` holding `border-color:#cccccc` and one under `label:has(>input:checked)` holding `background:#fffbf8` and `border-color:#ff6600`.
+
+### ITEMS-302: An item's padding a state sets is written for that state only
+
+*Precedent: Avalonia gives `ListBoxItem:selected` a `Padding` only while the item is selected, easing it with the item's `ThicknessTransition`; CSS sets the padding under the checked input's state. Found in the lab's Hearth, whose every room took the selected room's indent on the web.*
+
+- **Given** a `ListBox` with the class `rooms` of two strings, a style `ListBox.rooms ListBoxItem` setting `Padding` `12` with a `ThicknessTransition` on `Padding`, and `ListBox.rooms ListBoxItem:selected` setting `Padding` `20,12,12,12`, the second selected
+- **When** the page is rendered
+- **Then** both items' labels have the same classes, their box class holding `padding:12px 12px 12px 12px`, and their look's rule under `:has(>input:checked)` holding `padding:12px 12px 12px 20px`.
+
+### ITEMS-303: A templated control in an item takes its item's state on its template's parts
+
+*Precedent: Avalonia applies `ListBoxItem:selected v|SeatTile` to the control, whose template binds its border and its text to the properties the style sets; CSS restyles the parts that show those properties. Found in the lab's Nimbus, whose ticked seats never filled teal.*
+
+- **Given** a `ListBox` of two strings whose item template is a templated control of the app's (`m:Seat`), its template a border named `Back` taking `{TemplateBinding Background}` and `{TemplateBinding BorderBrush}` around a text, a style `m|Seat` setting `Background` `#EAF1F4` with a `BrushTransition`, and `ListBoxItem:selected m|Seat` setting `Background` `#0E7C86`, `BorderBrush` `#0A5D64` and `Foreground` `White`
+- **When** the page is rendered
+- **Then** the rules under `label:has(>input:checked)` give the `Back` border's element `background:#0e7c86` and `border-color:#0a5d64`, and its text's element `color:#ffffff`.
+
+### ITEMS-304: An item a style disables is written disabled
+
+*Precedent: Avalonia's `ListBoxItem` with `IsEnabled` `False`, which a style's setter may bind to the item (`<Setter Property="IsEnabled" Value="{Binding IsFree}" />`), takes no press, as HTML's `disabled` input takes no click and posts no value. Found in the lab's Nimbus, where a taken seat could be ticked on the web and was booked at the next post.*
+
+- **Given** a multiple-selection `ListBox` bound to two seats, the first free and the second taken, and a style `ListBox.seats ListBoxItem` with an `x:DataType` binding `IsEnabled` to the seat's `IsFree`
+- **When** the page is compiled for this model, and rendered from its plan for a model whose first seat is the taken one
+- **Then** the plan is reusable; the taken seat's input is written `disabled` and the free one's is not, in each render.
+
+### ITEMS-305: An item's states are read at their values, not where their transitions start
+
+*Precedent: Avalonia eases a `ListBoxItem /template/ ContentPresenter`'s `Background` and `BorderBrush` with the transitions its style gives them, and each state's style sets the value the transition ends at; CSS's states hold those end values. Found in the lab's Helpdesk, whose ticket rows took one look for their rest, hover and selected states.*
+
+- **Given** a `ListBox` with the class `tickets` of two strings, a style on its items' content presenter setting `BorderBrush` `#E0E0E0`, `BorderThickness` `1`, `Background` `White` and `BrushTransition`s on both brushes, `:pointerover` setting `#AAAAAA` and `#FFFDFA`, and `:selected` setting `#B87333` and `#FFF8F1`
+- **When** the page is rendered
+- **Then** the items' look holds `background:#ffffff` and `border-color:#e0e0e0` at rest, `background:#fffdfa` and `border-color:#aaaaaa` under `:hover`, and `background:#fff8f1` and `border-color:#b87333` under `:has(>input:checked)`.

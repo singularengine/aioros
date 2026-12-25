@@ -26,13 +26,26 @@ internal static class ItemLooks
 
     private const string Focused = ":focus-visible";
 
+    private const string Padding = "padding";
+
     private static readonly string[] Toggled = [Hover, Pressed, Selected, Focused];
 
     public static string Class(HtmlContext context, TemplatedControl item, Control part, Control text, string selected, bool hoverOnPart = false)
     {
         string[][] states = [[], [Hover], [Hover, Pressed], [Selected], [Selected, Hover], [Selected, Hover, Pressed], [Focused], [Selected, Focused]];
-        var looks = states.Select(state => Paint(item, part, text, state, hoverOnPart)).ToList();
+        var still = Still(item);
+        List<Dictionary<string, string>> looks;
+        try
+        {
+            looks = [.. states.Select(state => Paint(item, part, text, state, hoverOnPart))];
+        }
+        finally
+        {
+            still.ForEach(release => release?.Dispose());
+        }
+
         Widths(looks);
+        Paddings(looks);
         var shadowed = looks.Any(look => look.ContainsKey("box-shadow"));
         var css = looks.Select(look => string.Concat(look.Where(entry => entry.Key != "box-shadow" || shadowed).Select(entry => $"{entry.Key}:{entry.Value};"))
             + (shadowed && !look.ContainsKey("box-shadow") ? "box-shadow:none;" : string.Empty)).ToList();
@@ -154,6 +167,42 @@ internal static class ItemLooks
         return thickness;
     }
 
+    /// <summary>
+    /// The value a state-dependent property of the item has at rest, read with its states and its transitions taken off, so a
+    /// selected item does not write its selected padding as every item's (ITEMS-302).
+    /// </summary>
+    public static T AtRest<T>(TemplatedControl item, Func<T> read)
+    {
+        var classes = (IPseudoClasses)item.Classes;
+        var before = Toggled.Where(item.Classes.Contains).ToList();
+        var still = Still(item);
+        try
+        {
+            before.ForEach(state => classes.Remove(state));
+            return read();
+        }
+        finally
+        {
+            before.ForEach(classes.Add);
+            still.ForEach(release => release?.Dispose());
+        }
+    }
+
+    /// <summary>Holds the transitions of the item and its parts, so a state's look is read at its value rather than where a transition starts from (ITEMS-302).</summary>
+    private static List<IDisposable?> Still(Control item) =>
+        [.. item.GetVisualDescendants().Prepend(item).OfType<Animatable>()
+            .Where(visual => visual.Transitions is not null)
+            .Select(visual => visual.SetValue(Animatable.TransitionsProperty, null, global::Avalonia.Data.BindingPriority.Animation))];
+
+    /// <summary>Keeps the item's padding in the looks only when a state changes it.</summary>
+    private static void Paddings(List<Dictionary<string, string>> looks)
+    {
+        if (looks.All(look => look.GetValueOrDefault(Padding) == looks[0].GetValueOrDefault(Padding)))
+        {
+            looks.ForEach(look => look.Remove(Padding));
+        }
+    }
+
     private static Dictionary<string, string> Paint(TemplatedControl item, Control part, Control text, string[] states, bool hoverOnPart)
     {
         var classes = (IPseudoClasses)item.Classes;
@@ -170,6 +219,7 @@ internal static class ItemLooks
         }
 
         var css = Css(part, text);
+        css[Padding] = BoxStyles.Edges(item.Padding);
         foreach (var state in states)
         {
             (hoverOnPart && state == Hover ? partClasses : classes).Remove(state);

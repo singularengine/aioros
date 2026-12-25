@@ -30,9 +30,10 @@ internal static partial class InputWriters
         {
             var box = context.Box(check, parent);
             BoxStyles.Font(box, check.FontSize, check.FontWeight, check.Foreground);
-            return box;
+            return MarkLooks.Frame(check, box);
         });
         var mark = MarkLooks.Class(context, check, style, own: own);
+        style.Append(mark is null ? string.Empty : MarkLooks.Padding(check, typeof(CheckBox)));
         style.Append(mark is null ? NativeCheck(check) : string.Empty);
         style.Append(mark is not null ? string.Empty : context.MinHeight(check) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(check))};" : "min-height:32px;");
         context.Plan.Literal("<label");

@@ -23,7 +23,7 @@ internal static class RepeaterWriters
     public static void Write(HtmlContext context, ItemsRepeater repeater, ParentKind parent)
     {
         var count = repeater.ItemsSourceView?.Count ?? 0;
-        var elements = Enumerable.Range(0, Math.Min(count, ListWindows.Current)).Select(repeater.GetOrCreateElement).ToList();
+        var elements = Enumerable.Range(0, Math.Min(count, ListWindows.Current)).Select(index => Element(repeater, index)).ToList();
         Dispatcher.UIThread.RunJobs();
         repeater.UpdateLayout();
         var style = context.Box(repeater, parent);
@@ -46,6 +46,22 @@ internal static class RepeaterWriters
         }
 
         context.Plan.Literal("</div>");
+    }
+
+    /// <summary>
+    /// The element of the item at <paramref name="index"/>, given the item as its data context: the element an earlier
+    /// write realized is kept by the repeater for its index, and a command that replaced the item (<c>Patches[i] = …</c>)
+    /// leaves it with the item it replaced, which Avalonia's layout, holding no such element, never shows (ENGINE-751).
+    /// </summary>
+    private static Control Element(ItemsRepeater repeater, int index)
+    {
+        var element = repeater.GetOrCreateElement(index);
+        if (repeater.ItemsSourceView!.GetAt(index) is var item && item is not Control && !ReferenceEquals(element.DataContext, item))
+        {
+            element.SetCurrentValue(global::Avalonia.StyledElement.DataContextProperty, item);
+        }
+
+        return element;
     }
 
     private static void Planned(HtmlContext context, ItemsRepeater repeater, List<Control> elements, ParentKind kind, string path)

@@ -877,13 +877,13 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
               </ListBox>
               <ListBox ItemsSource="{Binding Seats}" SelectionMode="Multiple" />
             </StackPanel>
-            """, new SeatMap());
+            """, new PickedSeats());
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(
             ["<div role=\"radiogroup\" data-change", "<div role=\"tablist\" data-change", "<div role=\"radiogroup\" class", "<select name=\"f3\" data-change", "<div role=\"radiogroup\" class"],
             Regex.Matches(html, "<div role=\"(radiogroup|tablist)\" (data-change|class)|<select name=\"f\\d\" (data-change|class)").Select(match => match.Value));
-        Assert.Equal(["<div role=\"group\" data-change", "<div role=\"group\" class"], Regex.Matches(EngineFixture.Body(seats, new SeatMap()), "<div role=\"group\" (data-change|class)").Select(match => match.Value));
+        Assert.Equal(["<div role=\"group\" data-change", "<div role=\"group\" class"], Regex.Matches(EngineFixture.Body(seats, new PickedSeats()), "<div role=\"group\" (data-change|class)").Select(match => match.Value));
     }
 
     [Fact]

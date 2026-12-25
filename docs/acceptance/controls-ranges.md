@@ -344,3 +344,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 *Precedent: `Slider` is written as a range input drawn as its template draws it (RANGES-01); HTML's `<input type="range">` is the native control for a value in a range, with the keyboard and the pointer it gives (MDN), and Avalonia's `RangeBase` is that value whatever a subclass draws.*
 
+
+## Ranges the app's templates draw
+
+### RANGES-156: A progress bar whose template a style sets is drawn as its template
+
+*Precedent: Avalonia draws a `ProgressBar` with the template a style's `Template` setter gives it and sizes its `PART_Indicator` to the value's share of the bar (`ProgressBar.UpdateIndicator`); WAI-ARIA's `progressbar` role names the value of a drawn bar. Found in the lab's Wavelength, whose episode bar (a gradient fill over a track with six ticks) was a native `<progress>` on the web.*
+
+- **Given** a 300 px wide `ProgressBar` with the class `episode`, `Value` `30` of `0` to `100`, a style setting its `Template` to a `#2C2535` border around a panel of a border named `PART_Indicator` aligned left with a gradient fill and a uniform grid of six 2 px ticks
+- **When** the page is rendered and laid out in Chromium, and rendered again for `Value` `75`
+- **Then** no `<progress>` is written; the bar is a `role="progressbar"` element with `aria-valuenow="30"` holding the template's parts, its indicator 90 px wide, and the six ticks; at `75` the indicator is 225 px wide and the parts' classes are the same.

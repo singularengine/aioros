@@ -249,6 +249,30 @@ internal static class MarkLooks
         return name;
     }
 
+    /// <summary>
+    /// The frame a choice's template draws around its mark and its content (Fluent's <c>RootBorder</c>, bound to the
+    /// choice's background, border and corners), appended to its label's style in each state, so a style giving the
+    /// choice an outline and a checked fill draws it as Avalonia does (BUTTONS-301).
+    /// </summary>
+    public static StringBuilder Frame(TemplatedControl control, StringBuilder style)
+    {
+        if (control.GetVisualDescendants().OfType<Border>().FirstOrDefault(part => part.Name == "RootBorder") is not { } frame)
+        {
+            return style;
+        }
+
+        style.Append(CssValues.Brush(frame.Background) is { } fill and not "transparent" ? $"background:{fill};" : string.Empty);
+        style.Append(frame.BorderThickness != default ? $"border-width:{BoxStyles.Edges(frame.BorderThickness)};border-style:solid;border-color:{CssValues.Brush(frame.BorderBrush) ?? "transparent"};" : string.Empty);
+        style.Append(frame.CornerRadius != default ? $"border-radius:{BoxStyles.Corners(frame.CornerRadius)};" : string.Empty);
+        return style;
+    }
+
+    /// <summary>The padding a style gives a choice around its content beside the mark, whose start the gap already holds (BUTTONS-301).</summary>
+    public static string Padding(TemplatedControl control, Type type) =>
+        ThemeLooks.Restyled(control, type, TemplatedControl.PaddingProperty) && control.Padding is var padding && (padding.Top, padding.Right, padding.Bottom) != (0, 0, 0)
+            ? $"padding:{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} 0;"
+            : string.Empty;
+
     /// <summary>The CSS of the input that draws the mark: its size and its look at rest.</summary>
     public static string InputCss(MarkLook look) =>
         $"appearance:none;-webkit-appearance:none;display:inline-block;box-sizing:border-box;margin:{(look.Margin == default ? "0" : $"{CssValues.Px(look.Margin.Top)} 0 {CssValues.Px(look.Margin.Bottom)} 0")};flex:0 0 auto;width:{CssValues.Px(look.Size.Width)};height:{CssValues.Px(look.Size.Height)};border-style:solid;background-repeat:no-repeat;background-origin:border-box;cursor:inherit;"

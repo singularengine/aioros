@@ -263,7 +263,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UnsupportedKeptMember = new(
         "AIOROS043",
         "A kept member's type cannot be kept",
-        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, or an array, List<T>, HashSet<T> or ImmutableArray<T> of them",
+        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, a positional record of them, or an array, List<T>, HashSet<T>, ImmutableArray<T> or ImmutableList<T> of either",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);

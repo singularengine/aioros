@@ -237,6 +237,7 @@ internal static class FormBinder
         {
             var controls = before.Select(index => fields[index]).ToHashSet();
             await BindAsync(window, fields, target, posted, control => controls.Contains(control) && filter(control));
+            await PostClock.SettledAsync();
             Dispatcher.UIThread.RunJobs();
             Hosting.PageWindows.Settle(window);
             window.UpdateLayout();

@@ -17,7 +17,7 @@ public static class ListItemPosts
     /// post names as changed left out, since the browser showed them before that change; when they still differ, a post
     /// that only changed such a field binds that field alone, and anything else is refused with what was bound put back.
     /// </summary>
-    public static HeldItems? HoldsItems(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver, (FieldLog Fields, List<(PlannedField Field, FieldBinding? Binding)> Bindings, ViewTarget Target) post)
+    public static async ValueTask<HeldItems?> HoldsItemsAsync(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver, (FieldLog Fields, List<(PlannedField Field, FieldBinding? Binding)> Bindings, ViewTarget Target) post)
     {
         var (fields, bindings, target) = post;
         if (Holds(fields, form, target))
@@ -34,6 +34,7 @@ public static class ListItemPosts
         if (undo is not null)
         {
             PlanForms.Bind(bindings, target, form, Before);
+            await PostClock.SettledAsync();
             var again = PlanForms.Fields(plan, models);
             if (Holds(again, form, target))
             {

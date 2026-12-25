@@ -504,7 +504,7 @@ public static class PlanForms
             return PostStatus.BadRequest;
         }
 
-        if (ListItemPosts.HoldsItems(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
+        if (await ListItemPosts.HoldsItemsAsync(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
         {
             undoStates?.Invoke();
             return PostStatus.Stale;

@@ -642,3 +642,12 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
 - **When** the page is compiled for one model and rendered for another
 - **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.
+
+### LAYOUT-116: A header stacked below its breakpoint only grows taller
+
+*Precedent: Avalonia's `DockPanel` gives the room left by its docked edges to its last child whatever an edge's height; LAYOUT-112 makes the page a document only when the stacked grid holds the page; found in the lab's Calendar, whose page went black below 760 px.*
+
+- **Given** a `DockPanel` whose top edge is a grid of a title and a button with `a:Web.StackBelow="760"`, filled by a blue border
+- **When** it is laid out in Chromium at 700×600 and at 900×600
+- **Then** at 700 px the button sits below the title and the blue border fills from the header's bottom to 600 px, the document not scrolling; at 900 px the button sits beside the title and the border fills the rest the same way.
+

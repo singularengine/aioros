@@ -1044,6 +1044,31 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-116")]
+    public async Task AHeaderStackedBelowItsBreakpointOnlyGrowsTallerAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" a:Web.StackBelow="760">
+                <TextBlock Classes="title" Text="December" FontSize="20" />
+                <Button Grid.Column="1" Classes="today" Content="Today" />
+              </Grid>
+              <Border Classes="fill" Background="#0088ff" />
+            </DockPanel>
+            """);
+        const string Script = """
+            () => { const leaf = t => [...document.querySelectorAll('body *')].find(e => e.children.length === 0 && e.textContent.trim() === t); const r = s => (s === '.title' ? leaf('December') : document.querySelector('button')).getBoundingClientRect(); const fill = [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(0, 136, 255)').getBoundingClientRect();
+              return [r('.today').top >= r('.title').bottom, Math.round(fill.top) === Math.round(Math.max(r('.title').bottom, r('.today').bottom)), Math.round(fill.bottom), document.scrollingElement.scrollHeight].join(' '); }
+            """;
+
+        var narrow = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 700, 600, Script);
+        var wide = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 900, 600, Script);
+
+        Assert.Equal("true true 600 600", narrow);
+        Assert.Equal("false true 600 600", wide);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-112")]
     public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
     {

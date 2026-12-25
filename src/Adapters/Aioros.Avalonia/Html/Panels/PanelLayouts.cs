@@ -75,7 +75,11 @@ internal static class PanelLayouts
         return list.Count == 0 ? BoxStyles.Tracks([]) : string.Join(' ', list.Select((track, index) => track.Bound ? $"var({BoundStyles.Track(axis, index)})" : BoxStyles.Tracks([track.Length])));
     }
 
-    private static string Stacked(Control grid, StyleSheet sheet) => Web.GetStackBelow(grid) is var stack && double.IsNaN(stack) ? string.Empty : sheet.StackBelow(stack);
+    private static string Stacked(Control grid, StyleSheet sheet) => Web.GetStackBelow(grid) is var stack && double.IsNaN(stack) ? string.Empty : sheet.StackBelow(stack, Edge(grid));
+
+    /// <summary>Whether a grid is docked to a side of its dock panel rather than filling it, so stacking it only makes it taller.</summary>
+    private static bool Edge(Control grid) =>
+        grid.GetVisualParent() is DockPanel dock && !(dock.LastChildFill && ReferenceEquals(dock.Children.LastOrDefault(), grid));
 
     /// <summary>The rule of a horizontal stack (class <c>hs</c>) that keeps its children, and those of its items written <c>display:contents</c>, at their width.</summary>
     private const string KeptChildren = ".c.hs>*,.c.hs>:is(.li,[style*=\"display:contents\"])>*,.c.hs>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";

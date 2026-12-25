@@ -59,7 +59,7 @@ internal sealed class WriteLog
                     sheet.AddRule(entry.Name!, entry.Css!);
                     break;
                 case WriteEvent.StackBelow:
-                    sheet.StackBelow(entry.Width);
+                    sheet.StackBelow(entry.Width, entry.Plain);
                     break;
                 case WriteEvent.StackGap:
                     sheet.StackGap(entry.Width, entry.Gap);

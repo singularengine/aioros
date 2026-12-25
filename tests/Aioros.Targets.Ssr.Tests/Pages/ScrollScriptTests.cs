@@ -79,6 +79,52 @@ public sealed class ScrollScriptTests
         Assert.True(away <= -90, $"{away}");
     }
 
+    [Fact]
+    [Trait("AC", "SSR-650")]
+    public async Task AViewersOverlaidThumbDragsAndPagesItAsFluentsScrollBarDoesAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <div id="v" class="vo" style="overflow-y:auto;height:200px;width:300px"><div style="height:1000px"></div></div>
+            <div><div id="f" class="vo ff" data-aioros-follow data-aioros-scroll-name="Log" style="overflow-y:auto;height:200px;width:300px;display:flex;flex-direction:column-reverse"><div style="height:1000px;flex:none"></div></div>
+            <button type="submit" name="_btn" value="0|" id="b" data-aioros-scrolls="Log">End</button></div>
+            """);
+        var page = stage.Page;
+        var edge = await page.EvaluateAsync<double[]>("() => { const r = document.getElementById('v').getBoundingClientRect(); return [r.right - 5, r.top]; }");
+        const string Top = "() => document.getElementById('v').scrollTop";
+        const string Dragging = "() => document.getElementById('v').hasAttribute('data-aioros-dragging')";
+
+        await page.Mouse.MoveAsync((float)edge[0], (float)edge[1] + 10);
+        await page.Mouse.DownAsync();
+        var held = await page.EvaluateAsync<bool>(Dragging);
+        await page.Mouse.MoveAsync((float)edge[0], (float)edge[1] + 49);
+        var dragged = await page.EvaluateAsync<double>(Top);
+        await page.Mouse.UpAsync();
+        var released = await page.EvaluateAsync<bool>(Dragging);
+        await page.Mouse.ClickAsync((float)edge[0], (float)edge[1] + 190);
+        await page.WaitForFunctionAsync("() => document.getElementById('v').scrollTop === 400", null, new() { PollingInterval = 20 });
+        await page.Mouse.ClickAsync((float)edge[0], (float)edge[1] + 10);
+        await page.WaitForFunctionAsync("() => document.getElementById('v').scrollTop === 200", null, new() { PollingInterval = 20 });
+        await page.Mouse.ClickAsync((float)edge[0] - 20, (float)edge[1] + 190);
+        var inside = await page.EvaluateAsync<double>(Top);
+        var log = await page.EvaluateAsync<double[]>("() => { const r = document.getElementById('f').getBoundingClientRect(); return [r.right - 5, r.top]; }");
+        const string AtEnd = "() => document.getElementById('b').hasAttribute('data-aioros-at-end')";
+        await page.WaitForFunctionAsync(AtEnd, null, new() { PollingInterval = 20 });
+        await page.Mouse.ClickAsync((float)log[0], (float)log[1] + 100);
+        await page.WaitForFunctionAsync("() => document.getElementById('f').scrollTop === -200 && !document.getElementById('b').hasAttribute('data-aioros-at-end')", null, new() { PollingInterval = 20 });
+        await page.Mouse.MoveAsync((float)log[0], (float)log[1] + 130);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync((float)log[0], (float)log[1] + 169);
+        await page.Mouse.UpAsync();
+        await page.WaitForFunctionAsync(AtEnd, null, new() { PollingInterval = 20 });
+        var returned = await page.EvaluateAsync<double>("() => document.getElementById('f').scrollTop");
+
+        Assert.True(held);
+        Assert.Equal(200, dragged);
+        Assert.False(released);
+        Assert.Equal(200, inside);
+        Assert.Equal(0, returned);
+    }
+
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page) : IAsyncDisposable
     {
         public IPage Page => page;

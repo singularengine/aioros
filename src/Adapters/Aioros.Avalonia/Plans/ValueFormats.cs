@@ -32,6 +32,9 @@ internal static class ValueFormats
         ValueFormat.ShapeData => Slots.FormatOf("shape-data", argument),
         ValueFormat.ShapeRule => Slots.FormatOf("shape-rule", argument),
         ValueFormat.Parameter => Slots.FormatOf("parameter"),
+        ValueFormat.SvgPaint => Slots.FormatOf("svg-paint", argument),
+        ValueFormat.SvgPaintDefs => Slots.FormatOf("svg-paint-defs", argument),
+        ValueFormat.Offset => Slots.FormatOf("offset-vector"),
         _ => Format.Text,
     };
 

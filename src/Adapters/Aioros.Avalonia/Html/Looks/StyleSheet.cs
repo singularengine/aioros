@@ -132,13 +132,24 @@ internal sealed class StyleSheet
         return $"hb{(int)width}";
     }
 
+    /// <summary>
+    /// The page a stacked grid is in, below its width, as a document that scrolls (LAYOUT-112): the form and every grid,
+    /// filling element and scroll container holding the grid take their content's height, a star row the height of what it
+    /// holds, so the rows after it follow it instead of overlapping it; a stacked cell holding a scroll container of the
+    /// window's shell takes the viewport's height, where its container scrolls what it holds.
+    /// </summary>
+    private static string Document(string name) =>
+        $"form:has(.{name}),form:has(.{name})>*{{height:auto!important;overflow:visible!important}}:has(.{name}){{grid-template-rows:none!important}}"
+        + $":is(.vf,.vs,.vsx):has(.{name}),.{name}.vf{{flex:none!important;height:auto!important;min-height:auto!important;overflow:visible!important;animation:none!important}}"
+        + $".{name}>:has(.vs,.vsx){{height:100dvh!important}}";
+
     public string Build(string colorScheme)
     {
         var css = new StringBuilder(_css.ToString());
         foreach (var width in _stackBelow)
         {
             var name = "sb" + ((int)width).ToString(CultureInfo.InvariantCulture);
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}{Document(name)}}}\n");
         }
 
         foreach (var (name, (width, gap)) in _stackGaps)

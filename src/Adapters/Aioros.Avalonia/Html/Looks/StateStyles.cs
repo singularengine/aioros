@@ -225,7 +225,8 @@ internal static class StateStyles
     private static IEnumerable<IStyle> Flatten(IEnumerable<IStyle> styles) =>
         styles.SelectMany(style => style is Styles nested ? Flatten(nested) : [style]);
 
-    private static Dictionary<string, string> Snapshot(Control control)
+    /// <summary>The CSS of the control's look that a state may change, read without its animations.</summary>
+    public static Dictionary<string, string> Snapshot(Control control)
     {
         var transform = Base(control, Visual.RenderTransformProperty);
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -240,6 +241,7 @@ internal static class StateStyles
             Panel => Base(control, Panel.BackgroundProperty),
             TemplatedControl => Base(control, TemplatedControl.BackgroundProperty),
             TextBlock => Base(control, TextBlock.BackgroundProperty),
+            global::Avalonia.Controls.Shapes.Shape shape when Writers.ShapeWriters.FillsBox(shape) => Base(control, global::Avalonia.Controls.Shapes.Shape.FillProperty),
             _ => (IBrush?)null,
         };
         values["background"] = CssValues.Paint(background) ?? "transparent";
@@ -248,6 +250,11 @@ internal static class StateStyles
             values["border-color"] = CssValues.Brush(Base(control, Border.BorderBrushProperty)) ?? "transparent";
             var shadow = Base(control, Border.BoxShadowProperty);
             values["box-shadow"] = shadow.Count == 0 ? "none" : BoxStyles.Shadow(shadow);
+        }
+
+        if (control is global::Avalonia.Controls.Shapes.Shape box && Writers.ShapeWriters.FillsBox(box))
+        {
+            values["border"] = box.StrokeThickness > 0 && CssValues.Brush(Base(box, global::Avalonia.Controls.Shapes.Shape.StrokeProperty)) is { } stroke ? $"{CssValues.Px(box.StrokeThickness)} solid {stroke}" : "none";
         }
 
         if (control is TextBlock or Icon or TemplatedControl)
@@ -266,10 +273,11 @@ internal static class StateStyles
     private static T Base<T>(AvaloniaObject owner, StyledProperty<T> property) =>
         owner.GetBaseValue(property) is T value ? value : owner.GetValue(property);
 
-    private static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
+    /// <summary>The declarations a state's look changes, each <c>!important</c> over the element's own class.</summary>
+    public static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
     {
         var css = new StringBuilder();
-        foreach (var property in (string[])["background", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
+        foreach (var property in (string[])["background", "border", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
         {
             if (changed.TryGetValue(property, out var value) && normal.GetValueOrDefault(property) != value)
             {

@@ -120,7 +120,7 @@ internal sealed class PlanRecorder
         }
 
         var text = ValueFormats.Apply(format, target.GetValue(property), argument);
-        if (format == ValueFormat.Icon)
+        if (format is ValueFormat.Icon or ValueFormat.SvgPaintDefs)
         {
             Literal(text);
         }

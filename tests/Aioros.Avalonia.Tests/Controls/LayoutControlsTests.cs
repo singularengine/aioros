@@ -350,8 +350,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         Assert.Matches("^<div class=\"k[0-9a-f]+\"><div class=\"k[0-9a-f]+\"><div class=\"c k[0-9a-f]+\"></div></div></div>$", html);
-        Assert.Contains("align-self:flex-start;flex:1 1 0%;min-height:0;width:10px;height:40px;display:grid;place-items:center;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("{transform:matrix(0,1,-1,0,0,0);}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("align-self:flex-start;flex:1 1 0%;min-height:0;width:10px;height:40px;}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{width:40px;height:10px;transform-origin:0 0;transform:matrix(0,1,-1,0,10,0);}", page.Css, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(page.Css, "matrix\\("));
     }
 
@@ -653,7 +653,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </Grid>
             """);
 
-        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:599.98px){.sb600{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}.sb600>*,.sb600>[style*=\"display:contents\"]>*,.sb600>[style*=\"display:contents\"]>[style*=\"display:contents\"]>*{grid-column:1/-1!important;grid-row:auto!important}form:has(.sb600)", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -872,7 +872,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var web = await BrowserLayout.ScreenshotAsync(page, EngineFixture.Body(page, model), 300, 280);
         var desktop = await fixture.CaptureAsync(Body, model, 300, 280);
 
-        Assert.Equal(7, System.Text.RegularExpressions.Regex.Count(page.Css, @"z-index:var\(--aioros-focus\)"));
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Count(page.Css, @"z-index:(?:var\(--aioros-focus\)|0);"));
         Assert.InRange(Pixels.Differing(desktop, web, 300, 280), 0, 0.03);
     }
 
@@ -913,7 +913,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         };
         static string[] Paints(SkiaSharp.SKBitmap bitmap) => [Paint(bitmap, 50, 20), Paint(bitmap, 5, 20), Paint(bitmap, 50, 65), Paint(bitmap, 50, 55), Paint(bitmap, 50, 90), Paint(bitmap, 5, 90)];
 
-        Assert.Equal(4, Regex.Count(page.Css, @"z-index:var\(--aioros-focus\);"));
+        Assert.Equal(4, Regex.Count(page.Css, @"z-index:(?:var\(--aioros-focus\)|0);"));
         Assert.Equal(["blue", "red", "blue", "red", "blue", "red"], Paints(desktop));
         Assert.Equal(Paints(desktop), Paints(web));
     }
@@ -940,6 +940,146 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.False(ring is { Red: < 60, Green: > 200, Blue: < 60 }, ring.ToString());
         Assert.Contains("@property --aioros-focus{syntax:\"<integer>\";inherits:false;initial-value:0}", page.Css, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(page.Css, ":focus-visible,:has\\(:focus-visible\\)\\{--aioros-focus:1\\}"));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-111")]
+    public async Task ChildrenThatOverlapPaintInTheirOrderWhateverTheyHoldAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Grid Width="160" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <StackPanel Orientation="Horizontal" Margin="10">
+                <Button Content="Go" RenderTransform="scale(1)" />
+                <Border Width="40" Height="32" Background="Lime" />
+              </StackPanel>
+              <Border Background="Red" />
+            </Grid>
+            """);
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"] });
+        var tab = await BrowserLayout.ShowAsync(browser, page, EngineFixture.Body(page), new() { ViewportSize = new() { Width = 200, Height = 80 } });
+        await tab.Keyboard.PressAsync("Tab");
+        var box = await tab.Locator("button").BoundingBoxAsync();
+        var shot = SkiaSharp.SKBitmap.Decode(await tab.ScreenshotAsync());
+        var covered = shot.GetPixel((int)(box!.X + (box.Width / 2)), (int)(box.Y + (box.Height / 2)));
+
+        Assert.True(await tab.EvaluateAsync<bool>("() => document.activeElement.matches('button:focus-visible')"));
+        Assert.True(covered is { Red: > 200, Green: < 40, Blue: < 40 }, covered.ToString());
+        Assert.Contains("z-index:0;", page.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-114")]
+    public async Task ItemsAListHoldsInAnOverlappingCellPaintInTheirListsTurnAsync()
+    {
+        const string Body = """
+            <Grid Width="160" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <ItemsControl ItemsSource="{Binding Readings}" Margin="10">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Probe">
+                    <StackPanel Orientation="Horizontal">
+                      <Border Classes="tile" Width="30" Height="30" Background="{Binding From}" RenderTransform="rotate(10deg)" />
+                      <Border Width="20" Height="30" Background="{Binding To}" Opacity="{Binding Fade}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Background="Lime" />
+            </Grid>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new Telemetry(), new Telemetry());
+        var shot = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(planned, EngineFixture.Body(planned, new Telemetry()), 200, 80));
+        var tile = shot.GetPixel(25, 25);
+
+        Assert.True(tile is { Red: < 40, Green: > 200, Blue: < 40 }, tile.ToString());
+        Assert.Contains("z-index:0;", planned.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-112")]
+    public async Task APageStackedBelowItsBreakpointIsADocumentThatScrollsAsync()
+    {
+        var rows = await fixture.CompileAsync("""
+            <Grid RowDefinitions="Auto,*,Auto">
+              <Border Height="40" Background="Navy" />
+              <Grid Grid.Row="1" ColumnDefinitions="*,*" a:Web.StackBelow="600">
+                <Border Height="300" Background="Lime" />
+                <Border Grid.Column="1" Height="300" Background="Teal" />
+              </Grid>
+              <Border Grid.Row="2" Classes="foot" Height="40" Background="Red" />
+            </Grid>
+            """);
+        var shell = await fixture.CompileAsync("""
+            <Grid ColumnDefinitions="200,*" a:Web.StackBelow="600">
+              <Border Height="600" Background="Lime" />
+              <Panel Grid.Column="1">
+                <ScrollViewer Classes="map"><Border Height="2000" Background="Teal" /></ScrollViewer>
+              </Panel>
+            </Grid>
+            """);
+        var stacked = await BrowserLayout.EvaluateAsync(rows, EngineFixture.Body(rows), 390, 500, """
+            () => { const r = el => el.getBoundingClientRect(); const foot = document.querySelector('.foot') ?? [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(255, 0, 0)');
+              const teal = [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(0, 128, 128)');
+              return [Math.round(r(teal).bottom), Math.round(r(foot).top), document.scrollingElement.scrollHeight].join(' '); }
+            """);
+        var wide = await BrowserLayout.EvaluateAsync(rows, EngineFixture.Body(rows), 800, 500, """
+            () => String(Math.round([...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(255, 0, 0)').getBoundingClientRect().bottom))
+            """);
+        var map = await BrowserLayout.EvaluateAsync(shell, EngineFixture.Body(shell), 390, 500, """
+            () => { const s = [...document.querySelectorAll('div')].find(e => e.scrollHeight > 1500 && /auto/.test(getComputedStyle(e).overflowY));
+              return [Math.round(s.getBoundingClientRect().top + scrollY), s.clientHeight, document.scrollingElement.scrollHeight].join(' '); }
+            """);
+
+        Assert.Equal("640 640 680", stacked);
+        Assert.Equal("500", wide);
+        Assert.Equal("600 500 1100", map);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-113")]
+    public async Task AShellsScrollViewerOverlaysItsBarAsAvaloniasHidingOneDoesAsync()
+    {
+        const string Cards = """
+            <WrapPanel ItemSpacing="0">
+              <Border Width="100" Height="300" Background="Red" /><Border Width="100" Height="300" Background="Lime" />
+              <Border Width="100" Height="300" Background="Blue" /><Border Width="100" Height="300" Background="Teal" />
+            </WrapPanel>
+            """;
+        var hiding = await fixture.CompileAsync($"""<ScrollViewer><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        var kept = await fixture.CompileAsync($"""<ScrollViewer AllowAutoHide="False"><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox", "--force-color-profile=srgb"], IgnoreDefaultArgs = ["--hide-scrollbars"] });
+        var tab = await BrowserLayout.ShowAsync(browser, hiding, EngineFixture.Body(hiding), new() { ViewportSize = new() { Width = 400, Height = 300 } });
+        const string Layout = "() => { const s = document.querySelector('.vs'); const cards = [...s.querySelectorAll('div')].filter(e => e.getBoundingClientRect().width === 100); return [s.clientWidth, new Set(cards.map(e => e.getBoundingClientRect().top)).size].join(' '); }";
+        var overlaid = await tab.EvaluateAsync<string>(Layout);
+        var guarded = await tab.EvaluateAsync<string>("() => { const rules = [...document.styleSheets].flatMap(s => [...s.cssRules]); return [rules.some(r => r instanceof CSSSupportsRule && r.conditionText.includes('animation-timeline') && [...r.cssRules].some(x => x.selectorText === '.vo')), rules.some(r => r.selectorText === '.vo')].join(' '); }");
+        await tab.EvaluateAsync("() => document.querySelector('.vs').scrollTo(0, 1200)");
+        await tab.Mouse.MoveAsync(200, 150);
+        await tab.EvaluateAsync("() => new Promise(done => getComputedStyle(document.querySelector('.vs'), '::before').opacity === '1' ? done() : document.querySelector('.vs').addEventListener('transitionend', done, { once: true }))");
+        var shot = SkiaSharp.SKBitmap.Decode(await tab.ScreenshotAsync());
+        var thumb = shot.GetPixel(395, 280);
+        var top = shot.GetPixel(395, 20);
+        var classic = await (await BrowserLayout.ShowAsync(browser, kept, EngineFixture.Body(kept), new() { ViewportSize = new() { Width = 400, Height = 300 } })).EvaluateAsync<string>(Layout);
+        var following = await fixture.CompileAsync($"""<ScrollViewer a:Web.FollowsEnd="True"><StackPanel>{Cards}<Border Height="1200" Background="White" /></StackPanel></ScrollViewer>""");
+        var log = await BrowserLayout.ShowAsync(browser, following, EngineFixture.Body(following), new() { ViewportSize = new() { Width = 400, Height = 300 } });
+        await log.Mouse.MoveAsync(200, 150);
+        const string Shown = "() => new Promise(done => { const s = document.querySelector('.vo.ff'); getComputedStyle(s, '::after').opacity === '1' ? done() : s.addEventListener('transitionend', done, { once: true }); })";
+        await log.EvaluateAsync(Shown);
+        var spacer = await log.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.vo.ff'), '::before').flexGrow");
+        var atEnd = SkiaSharp.SKBitmap.Decode(await log.ScreenshotAsync());
+        await log.EvaluateAsync("() => { const s = document.querySelector('.vo.ff'); s.scrollTop = s.clientHeight - s.scrollHeight; }");
+        await log.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+        var atStart = SkiaSharp.SKBitmap.Decode(await log.ScreenshotAsync());
+        static bool Thumb(SkiaSharp.SKColor pixel) => pixel.Red < 200 && pixel.Red == pixel.Green && pixel.Green == pixel.Blue;
+
+        Assert.Equal("400 1", overlaid);
+        Assert.Equal("true false", guarded);
+        Assert.True(thumb.Red < 200 && thumb.Red == thumb.Green && thumb.Green == thumb.Blue, thumb.ToString());
+        Assert.Equal(SkiaSharp.SKColors.White, top);
+        Assert.NotEqual("400 1", classic);
+        Assert.Equal("1", spacer);
+        Assert.Equal((true, false, false, true), (Thumb(atEnd.GetPixel(395, 280)), Thumb(atEnd.GetPixel(395, 20)), atStart.GetPixel(395, 280) != SkiaSharp.SKColors.Teal, atStart.GetPixel(395, 20) != SkiaSharp.SKColors.Teal));
     }
 
     [Fact]

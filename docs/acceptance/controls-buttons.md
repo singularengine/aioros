@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-76 criteria. Each has an identifier and exactly one test.
+79 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -540,3 +540,29 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Then** each item's button value is its token, `|`, `#` and sixteen hex digits, the same in both, with neither the record's text nor its names in the page; the text parameter is still `7`; both posts run the command with the second record.
 
 *Precedent: React's keys and LiveView's `phx-value-id`, which carry an item's identity rather than the item; found in the lab's Pulse, whose reply and reaction buttons wrote each message's whole `ToString()` (its text and everyone who reacted) into every button.*
+
+## Contents the model gives
+
+### BUTTONS-135: A toggle button's text the model gives follows it
+
+*Precedent: found in Atlas, whose place page went to the engine for `ToggleButton Content="{Binding FavoriteText}"`; Avalonia's presenter shows a text content as a text block, as it does for a `Button`, whose bound text the plan already follows.*
+
+- **Given** a `ToggleButton` whose `Content` is bound to a text of the model, beside one with a constant text
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the model's text in the toggle's label as a slot ("Saved"), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; a toggle whose bound content is a control keeps being written from its control.
+
+### BUTTONS-136: A toggle button inside a list item is no label inside a label
+
+*Precedent: found in Atlas, whose favourite star (`ToggleButton` in a `ListBox` item template) was a `<label>` inside the item's `<label>`, which HTML's content model forbids (a label has no label descendants); a press on interactive content inside a label does not run the label's activation (HTML's label activation behavior), so the star's own check box, covering it, takes the press as Avalonia's inner toggle does.*
+
+- **Given** a `ListBox` whose item template holds a `ToggleButton` beside the item's text, the toggle's `IsChecked` bound to the item
+- **When** the page is rendered and the second item's toggle is clicked in Chromium
+- **Then** no `<label>` holds another (the toggle is a `<span>` whose check box covers it, `class="vh vc"`), the click checks the toggle's box and leaves the item unselected, and a click on the item's text selects the item.
+
+### BUTTONS-142: A toggle a state transforms in a list keeps its rest look in its class
+
+*Precedent: the side finding of LAYOUT-114, a `ToggleButton.star:checked` setting `RenderTransform` on a toggle whose `IsChecked` an item binds, as Atlas's favourite star could. Fluent's `ToggleButton` theme transitions `RenderTransform` (75 ms, for its pressed scale), so taking `:checked` away to read the toggle at rest started a transition and read its start, the checked scale, into the class the plan learned from a checked item. Avalonia's look at rest is the value once the transition ends, as `StateLooks.Resolve` already reads it with transitions held off.*
+
+- **Given** an items control whose items' template holds a `ToggleButton` with the class `star`, its `IsChecked` bound one way to the item, a style `ToggleButton.star:checked` setting `RenderTransform` to `scale(1.2)`, the first item checked and the second not
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the same HTML as a page compiled with each model: each toggle's class holds no `transform`, and the checked state's rule (`:has(>input:checked)`) holds `transform:matrix(1.2,0,0,1.2,0,0)`.

@@ -12,14 +12,15 @@ namespace Aioros.Avalonia.Html.Templating;
 /// <summary>
 /// Lists whose items take their template by type: the typed <c>DataTemplate</c>s in the order Avalonia looks for them
 /// (the item template, then the control's and its ancestors' <c>DataTemplates</c>, then the application's), each
-/// learned from the list's first item of its type, or from a stand-in when the list has none.
+/// learned from the list's first item of its type, or from a stand-in when the list has none; a host's template of a type
+/// the list's items cannot be is never picked, so it is not learned.
 /// </summary>
 internal static class TypedItems
 {
-    public static List<DataTemplate> Templates(ItemsControl items) => Templates(items, items.ItemTemplate);
+    public static List<DataTemplate> Templates(ItemsControl items) => Templates(items, items.ItemTemplate, StandIns.ItemType(items.ItemsSource?.GetType()));
 
-    /// <summary>The typed templates a control's data can take: its own template first, then the hosts' in Avalonia's order.</summary>
-    public static List<DataTemplate> Templates(Control control, IDataTemplate? own)
+    /// <summary>The typed templates a control's data can take: its own template first, then the hosts' in Avalonia's order, of the types data of the held type can be.</summary>
+    public static List<DataTemplate> Templates(Control control, IDataTemplate? own, Type? held = null)
     {
         var found = new List<DataTemplate>();
         var hosts = control.GetLogicalAncestors().Prepend(control).OfType<IDataTemplateHost>()
@@ -28,7 +29,7 @@ internal static class TypedItems
             .Concat(Application.Current?.DataTemplates ?? []);
         foreach (var candidate in candidates)
         {
-            if (candidate is not DataTemplate data || found.Any(known => known.DataType == data.DataType))
+            if (candidate is not DataTemplate data || found.Any(known => known.DataType == data.DataType) || !CanHold(held, data.DataType))
             {
                 continue;
             }
@@ -42,6 +43,9 @@ internal static class TypedItems
 
         return found;
     }
+
+    private static bool CanHold(Type? held, Type? type) =>
+        held is null || type is null || type.IsAssignableFrom(held) || held.IsAssignableFrom(type);
 
     private static object? Sample(ItemsControl items, Type type) =>
         items.ItemsSource?.Cast<object?>().FirstOrDefault(type.IsInstanceOfType);

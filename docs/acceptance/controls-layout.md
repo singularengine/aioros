@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-83 criteria. Each has an identifier and exactly one test.
+89 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -92,7 +92,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `LayoutTransformControl` rotating its child by 90 degrees
 - **When** it is rendered
-- **Then** its box has the size of the transformed child as Avalonia measures it, and the child is centered in it and rotated once with `transform:matrix(0,1,-1,0,0,0)` (the render transform Avalonia puts on the child for the layout transform is not written again).
+- **Then** its box has the size of the transformed child as Avalonia measures it, and the child keeps its own size and is rotated once about its corner and moved into the box as Avalonia arranges it, with `transform-origin:0 0` and `transform:matrix(0,1,-1,0,10,0)` (the render transform Avalonia puts on the child for the layout transform is not written again).
 
 ### LAYOUT-14: Separators are rules
 
@@ -392,7 +392,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` holding a red `Border` whose style sets `RenderTransform="translateX(0px)"` and eases it with a `TransformOperationsTransition` (Motion Lab's tab pill), then a smaller blue `Border` over it, and a `StackPanel` whose first child, a red border, is moved down over its second, a blue one, by `RenderTransform="translateY(10px)"`
 - **When** Chromium paints the page
-- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: the children of a panel holding one with a render transform (its own, or one its styles set or animate) are lifted to the layer CSS paints a transformed element in (`z-index:var(--aioros-focus)`, 0 at rest), where the browser paints them in document order; the children of a panel without one, a panel whose children only ease a transform their states set (a Fluent button's press), are not lifted.
+- **Then** each blue border paints over the red one, as Avalonia paints a panel's children in their order: the children of a panel holding one with a render transform (its own, or one its styles set or animate) are lifted to the layer CSS paints a transformed element in (`z-index:0` in a panel or grid, whose children overlap, `z-index:var(--aioros-focus)`, 0 at rest, in a row or column, LAYOUT-111), where the browser paints them in document order; the children of a panel without one, a panel whose children only ease a transform their states set (a Fluent button's press), are not lifted.
 
 *Precedent: CSS 2.1 Appendix E (a transformed element paints with the positioned descendants, after the in-flow blocks), CSS Grid and Flexbox (`z-index` applies to an item without `position`), Avalonia's `Visual.ZIndex` (children painted in order within one `ZIndex`).*
 
@@ -408,7 +408,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` holding a `TransitioningContentControl` with a `CrossFade` whose template draws a scaled red border and an ellipse (Aurora's backdrop), then a half transparent blue border and a text over it, and a `Panel` holding a blurred red border, then a blue border over it
 - **When** Chromium paints the page
-- **Then** the blue borders and the text paint over the red ones, as Avalonia paints a panel's children in their order: a child whose own element paints with the positioned elements (the transitioning control's `position:relative` box, a `filter` or a `mask`) lifts its siblings and itself to the layer LAYOUT-104 lifts a transformed child's to (`z-index:var(--aioros-focus)`), so the lifted box is a stacking context that keeps the lifted elements of its template inside it; the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+- **Then** the blue borders and the text paint over the red ones, as Avalonia paints a panel's children in their order: a child whose own element paints with the positioned elements (the transitioning control's `position:relative` box, a `filter` or a `mask`) lifts its siblings and itself to the layer LAYOUT-104 lifts a transformed child's to (`z-index:0` among overlapping children), so the lifted box is a stacking context that keeps the lifted elements of its template inside it; the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
 
 *Precedent: CSS 2.1 Appendix E (positioned elements with `z-index: auto` and elements that form stacking contexts, as `filter` and `mask` do, paint after the in-flow blocks), CSS Grid and Flexbox (`z-index` makes an item a stacking context without `position`).*
 
@@ -580,3 +580,51 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Then** the plan is not reusable and its failure says its source is not a bool or an enum, whose values the plan cannot list.
 
 *Precedent: the learned variants of a bound `ThemeVariant` (LearnedValues), which take the app's declared variants; a converter's domain is its source's.*
+
+### LAYOUT-109: A layout transform's scale the model gives is laid out as Avalonia lays it out
+
+*Precedent: found in Atlas, whose zoomed map landed off its slot (`transform-origin` at the child's center in a box centering it) and sent the page to the engine for its bound `ScaleTransform`; Avalonia's `LayoutTransformControl` measures the transformed child's bounds and arranges the child at its own size with its transform about its corner (`TransformRoot.RenderTransformOrigin` 0,0), moved to the corner of those bounds.*
+
+- **Given** a `LayoutTransformControl` whose `ScaleTransform` takes `ScaleX` and `ScaleY` from the model around a 200 × 100 child, followed by a box, and one scaling its child by a constant 0.5
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the box's size as the child's size times each scale (`width:calc(200px*0.75)`) and the child's `transform:scale(0.75,0.75)` about its corner as slots, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels, the child at the box's corner and the following box right after it; around a child with no fixed size the bound scale keeps failing the plan with the reason named.
+
+### LAYOUT-110: A scroll viewer's offset the model gives scrolls the browser's viewer
+
+*Precedent: found in Atlas, whose map stayed at its top left after the model scrolled it to a place, and whose page went to the engine for `ScrollViewer Offset="{Binding Offset}"`; Avalonia's `Offset` binds one way by default (`ScrollViewer.OffsetProperty` registered `BindingMode.OneWay`), scrolls when the value changes and coerces it to the extent, as the browser clamps `scrollLeft` and `scrollTop`.*
+
+- **Given** a 100 × 80 `ScrollViewer` around a larger box whose `Offset` is bound to the model
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium with the framework's scroll module
+- **Then** the plan is reusable and writes the offset as a slot of the viewer's scrolling element (`data-aioros-offset="40,30"`), the same HTML as a page compiled with that model; the module scrolls the element there (`scrollLeft` 40, `scrollTop` 30), and leaves the visitor's own scrolling alone while the offset it carries does not change.
+
+### LAYOUT-111: Children that overlap paint in their order whatever they hold or focus
+
+*Precedent: found in Ledger, whose focused field's scroll viewer rose over its confirmation mask (the layer LAYOUT-105 gives a focused lifted child), in Pulse, whose room pills painted over the thread panel after them at 390 px, and in Aurora, whose transformed backdrop covered the page after it: CSS paints positioned boxes and stacking contexts after the boxes that are not positioned (CSS 2.2 Appendix E), where Avalonia paints a panel's children, and all they hold, in their order, `ZIndex` ordering siblings only. A `z-index:0` on each child of a grid or panel makes each a stacking context of the same layer, painted in their order.*
+
+- **Given** a grid holding a row with a `Button` whose `RenderTransform` is `scale(1)` beside a lime `Border`, and after the row, in the same cell, a red `Border` over it
+- **When** the button is focused from the keyboard in Chromium
+- **Then** the red border still covers the button, as on the desktop: the grid's children, one of which holds a transformed box, are written `z-index:0` without the focus's rise, which the row's children beside each other keep.
+
+### LAYOUT-112: A page stacked below its breakpoint is a document that scrolls
+
+*Precedent: found in Atelier, whose `Auto,*,Auto` page drew its saved looks over its stacked stage at 390 px, and in Atlas, whose stacked map started under the viewport with no way to scroll to it. A stacked page on the web is a document that scrolls, as an app shell's `h-dvh` becomes the content's height on a phone (shadcn/ui's sidebar blocks: `h-svh` from `md`, `min-h-svh` below); the panel of a shell's own scroll container keeps a screen's height, as a map or a feed does when a mobile layout stacks it (`h-dvh` on the stacked panel). Avalonia has no breakpoints, so the decision is the web's (see the architecture's decisions).*
+
+- **Given** a page whose root grid has rows `Auto,*,Auto`, its star row holding a grid of two columns stacked below 600 px, each column a 300 px border, and its last row a 40 px red border; and a page whose root grid of columns `200,*`, stacked below 600 px, holds a 600 px border and a panel with a `ScrollViewer` of 2000 px of content
+- **When** Chromium lays the pages out 390 px wide and 500 px high, and the first 800 px wide
+- **Then** at 390 px the red border starts where the stacked second column ends (640 px) and the document scrolls to 680 px, as the grids holding the stacked grid take their content's height; at 800 px the red border ends at the viewport's bottom (500 px), the star row unchanged; and the stacked scroll viewer starts at 600 px, 500 px high (the viewport's), in a document 1100 px high.
+
+### LAYOUT-113: A shell's scroll viewer overlays its bar as Avalonia's hiding one does
+
+*Precedent: found in Prism, whose root `ScrollViewer` lost a classic scroll bar's 15 px on the web and wrapped the fourth of four KPI cards that fit one row on the desktop. Fluent's `ScrollViewer` hides its bars (`AllowAutoHide`, true by default) and draws them over the content, a thin thumb that shows while the pointer moves over it; the web's overlay scroll bars (macOS, iOS, Android) take no width either, and on a classic one the viewer draws its own thumb, moved by its scroll timeline (`animation-timeline:scroll()`, Scroll-driven Animations), as Fluent's thin indicator. A viewer with `AllowAutoHide="False"`, whose bar takes its width on the desktop, keeps the browser's.*
+
+- **Given** a page whose root `ScrollViewer` holds four 100 px cards in a `WrapPanel` over 1200 px of content, and the same page with `AllowAutoHide="False"`
+- **When** Chromium lays the pages out 400 px wide with classic scroll bars, scrolls the first to its end and moves the pointer over it
+- **Then** the first viewer is 400 px wide inside (`vo`: `scrollbar-width:none`) and its cards fit one row, its thumb is drawn at the viewer's right edge by its bottom and not by its top, and the second viewer keeps the browser's bar, its cards wrapping; the rules that hide the bar and draw the thumb hold only under `@supports (animation-timeline:scroll())`, so a browser without scroll timelines keeps its own bar, which moves with the viewer, where a thumb it could not move would be wrong. A shell's viewer that follows its end (`a:Web.FollowsEnd`, `ff`) keeps its `::before` as the spacer that holds short content at its top (`flex-grow:1`) and draws the thumb as its `::after`, at its bottom while it is at its end and at its top once scrolled to its start. Dragging the thumb and pressing its track is SSR-650.
+
+### LAYOUT-114: Items a list holds in an overlapping cell paint in their list's turn
+
+*Precedent: LAYOUT-111 judged a list by its panel alone, so a transformed or filtered item of a list in a grid's cell painted over the cell's later siblings; Avalonia paints the list, and every item it holds, in the list's turn (CSS 2.2 Appendix E's layer of positioned boxes, as LAYOUT-111). Only what an item's template sets counts, not a look a state gives it, which differs between the item the plan learns the template from and the model's items.*
+
+- **Given** a grid holding an items control whose item template holds a border the model colors with `RenderTransform="rotate(10deg)"`, and after it, in the same cell, a lime `Border` over it
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
+- **Then** the plan is reusable, the same HTML as a page compiled with that model, the grid's children are written `z-index:0`, and the lime border covers the turned item, as on the desktop.

@@ -24,8 +24,27 @@ internal static class DateWriters
 
         var look = ThemeLooks.Of(picker, "Background", PickerStates);
         var height = context.MinHeight(picker) + picker.BorderThickness.Top + picker.BorderThickness.Bottom;
-        var range = Limit("min", picker.DisplayDateStart) + Limit("max", picker.DisplayDateEnd);
-        WriteInput(context, new Input(picker, parent, look, height, "date"), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), range);
+        WriteInput(context, new Input(picker, parent, look, height, "date"), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
+        {
+            Limit(context, picker, "min", CalendarDatePicker.DisplayDateStartProperty);
+            Limit(context, picker, "max", CalendarDatePicker.DisplayDateEndProperty);
+        });
+    }
+
+    private static string Limit(string name, DateTime? date) => date is null ? string.Empty : $" {name}=\"{Date(date)}\"";
+
+    /// <summary>A picker's limit as its attribute: a slot of the model's date when it is bound (empty, which sets no limit, for none), the date otherwise.</summary>
+    private static void Limit(HtmlContext context, CalendarDatePicker picker, string name, StyledProperty<DateTime?> property)
+    {
+        if (!LocalBindings.IsBound(picker, property))
+        {
+            context.Plan.Literal(Limit(name, picker.GetValue(property)));
+            return;
+        }
+
+        context.Plan.Literal($" {name}=\"");
+        RangeParts.Slot(context, picker, property, Slots.FormatOf("date"));
+        context.Plan.Literal("\"");
     }
 
     public static void WriteDatePicker(HtmlContext context, DatePicker picker, ParentKind parent)
@@ -57,9 +76,7 @@ internal static class DateWriters
         _ => string.Empty,
     };
 
-    private static string Limit(string name, DateTime? date) => date is null ? string.Empty : $" {name}=\"{Date(date)}\"";
-
-    private static void WriteInput(HtmlContext context, Input input, AvaloniaProperty property, Format format, string attributes)
+    private static void WriteInput(HtmlContext context, Input input, AvaloniaProperty property, Format format, string attributes, Action? bound = null)
     {
         var control = input.Control;
         var style = context.Box(control, input.Parent);
@@ -73,6 +90,7 @@ internal static class DateWriters
         context.Plan.Literal("\" value=\"");
         RangeParts.Slot(context, control, property, format);
         context.Plan.Literal($"\"{attributes}");
+        bound?.Invoke();
         context.Root(control, states, style);
         context.Plan.Literal($"{RangeParts.Disabled(control)}>");
     }

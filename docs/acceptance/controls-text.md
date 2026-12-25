@@ -2,7 +2,7 @@
 
 Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFamily.cs`).
 
-53 criteria. Each has an identifier and exactly one test.
+54 criteria. Each has an identifier and exactly one test.
 
 ## Text controls
 
@@ -361,3 +361,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Then** the list carries `data-aioros-slots`, the text box `data-aioros-slots-input`, each slot box `data-aioros-slot-box` and the class of a rule under `[data-aioros-active]` with the active look (the border color and the ring), each slot's bound character text `data-aioros-slot-text`, and the plan writes what Avalonia renders.
 
 *Precedent: input-otp (shadcn/ui's), whose slots show the hidden input's characters and ring the caret's slot while it has the focus; WAI-ARIA's one input for the code.*
+
+## Hints the model gives
+
+### TEXT-101: A text box's placeholder the model gives follows it
+
+*Precedent: found in Pulse, whose room page went to the engine for `TextBox PlaceholderText="{Binding …}"`; the HTML `placeholder` attribute shows the text Avalonia's `PART_Placeholder` shows while the box is empty.*
+
+- **Given** a `TextBox` and a `NumericUpDown` whose `PlaceholderText` is bound to the model, and a `MaskedTextBox` whose placeholder is bound
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes the model's text in each field's `placeholder` as a slot ("Search regions"), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; the masked box, whose placeholder decides whether its mask shows, keeps failing the plan with `MaskedTextBox.PlaceholderText is bound`.

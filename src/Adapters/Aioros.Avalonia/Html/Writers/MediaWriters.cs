@@ -135,9 +135,11 @@ internal static class MediaWriters
         var size = child.DesiredSize;
         var style = context.Box(viewbox, parent, size: viewbox.Stretch != Stretch.None);
         style.Append(viewbox.Stretch == Stretch.None ? string.Create(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};") : string.Empty);
-        style.Append(double.IsNaN(viewbox.Width) && double.IsNaN(viewbox.Height) && viewbox.Stretch != Stretch.None ? "width:100%;" : string.Empty);
+        var unsized = double.IsNaN(viewbox.Width) && double.IsNaN(viewbox.Height) && viewbox.Stretch != Stretch.None;
+        style.Append(unsized && viewbox.StretchDirection != StretchDirection.DownOnly ? "width:100%;" : string.Empty);
         style.Append(viewbox.StretchDirection switch
         {
+            StretchDirection.DownOnly when unsized => string.Create(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};max-width:100%;max-height:{CssValues.Px(size.Height)};"),
             StretchDirection.DownOnly => string.Create(CultureInfo.InvariantCulture, $"max-width:{CssValues.Px(size.Width)};max-height:{CssValues.Px(size.Height)};"),
             StretchDirection.UpOnly => string.Create(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(size.Width)};min-height:{CssValues.Px(size.Height)};"),
             _ => string.Empty,

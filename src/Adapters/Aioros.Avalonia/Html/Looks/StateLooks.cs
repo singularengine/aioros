@@ -35,10 +35,7 @@ internal static class StateLooks
     public static StateLook Resolve(TemplatedControl control, IReadOnlyList<WebState> states, Func<Dictionary<string, string>> snapshot)
     {
         ThemeLooks.ExpandTemplates(control);
-        var transitions = control.GetVisualDescendants().Prepend(control).OfType<Animatable>()
-            .Where(visual => visual.Transitions is not null)
-            .Select(visual => visual.SetValue(Animatable.TransitionsProperty, null, BindingPriority.Animation))
-            .ToList();
+        var transitions = Stilled(control);
         var classes = (IPseudoClasses)control.Classes;
         var toggled = control is ToggleButton || states.Any(state => Checks.Contains(state.Pseudo));
         var before = Held(control, states, toggled);
@@ -157,6 +154,7 @@ internal static class StateLooks
     /// <summary>What <paramref name="read"/> gives with the control at rest: its states' pseudo-classes cleared as <see cref="Resolve"/> clears them for the rest look, then put back.</summary>
     public static T AtRest<T>(TemplatedControl control, IReadOnlyList<WebState> states, Func<T> read)
     {
+        var transitions = Stilled(control);
         var classes = (IPseudoClasses)control.Classes;
         var toggled = control is ToggleButton || states.Any(state => Checks.Contains(state.Pseudo));
         var before = Held(control, states, toggled);
@@ -177,8 +175,19 @@ internal static class StateLooks
             held.Dispose();
             classes.Remove(":unchecked");
             before.ForEach(pseudo => classes.Add(pseudo));
+            transitions.ForEach(lease => lease?.Dispose());
         }
     }
+
+    /// <summary>
+    /// The control's and its parts' transitions held off while a state is read, so a value a state changes (a checked
+    /// toggle's scale under the theme's transition on <c>RenderTransform</c>) is its value in that state, not the start of
+    /// a transition from the one before.
+    /// </summary>
+    private static List<IDisposable?> Stilled(Control control) =>
+        [.. control.GetVisualDescendants().Prepend(control).OfType<Animatable>()
+            .Where(visual => visual.Transitions is not null)
+            .Select(visual => visual.SetValue(Animatable.TransitionsProperty, null, BindingPriority.Animation))];
 
     /// <summary>
     /// The pseudo-classes the control holds that its rest must not: its states', and for a control that checks, every check

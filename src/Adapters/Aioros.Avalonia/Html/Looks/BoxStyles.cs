@@ -5,9 +5,11 @@ using Aioros.Avalonia.Html.Panels;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -287,7 +289,7 @@ internal static class BoxStyles
     private static string Layer(Control control) =>
         BoundStyles.Layer(control) ? string.Empty
         : control.ZIndex != 0 ? $"z-index:{control.ZIndex.ToString(CultureInfo.InvariantCulture)};"
-        : Lifted(control) ? LiftedLayer : string.Empty;
+        : Lifted(control) ? LiftedLayerOf(control) : string.Empty;
 
     /// <summary>
     /// The z-index of a panel's children when one of them has a render transform (one not the identity, set on it, or
@@ -300,7 +302,43 @@ internal static class BoxStyles
     /// LAYOUT-105).
     /// </summary>
     private static bool Lifted(Control control) =>
-        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child) || Layered(child)));
+        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child) || Layered(child) || (Overlaps(panel) && Escapes(child))));
+
+    /// <summary>
+    /// Whether the panel's children may overlap, a grid's in their cells and a panel's in its one: what any of them holds
+    /// that paints in the layer of positioned elements (<see cref="Escapes"/>) would otherwise paint over the siblings after
+    /// it, where Avalonia paints each child, and all it holds, in its own turn.
+    /// </summary>
+    private static bool Overlaps(Panel panel) => panel is Grid || panel.GetType() == typeof(Panel);
+
+    /// <summary>
+    /// Whether something the control holds paints in the layer of positioned elements, which CSS paints after the boxes that
+    /// are not positioned whatever their order: a transformed, layered or placed box, a canvas, or a box given a layer, among
+    /// the content it shows (its logical descendants, not the parts of a template a writer writes as it chooses), a list's
+    /// among its panel and what its items show; in an item, only what its template sets, not a look a state gives (a
+    /// checked toggle's scale), which differs between the items the plan learns its template from and the model's.
+    /// </summary>
+    private static bool Escapes(Control control) => Escapes(control, inItem: false);
+
+    private static bool Escapes(Control control, bool inItem) =>
+        control is ItemsControl items
+            ? items.ItemsPanelRoot is Canvas || items.GetRealizedContainers().Any(container => Raised(container, inItem: true) || Shown(container).Any(held => Raised(held, inItem: true)))
+            : control.GetLogicalChildren().OfType<Control>().Any(held => Raised(held, inItem));
+
+    private static IEnumerable<Control> Shown(Control container) =>
+        container is ContentPresenter { Child: { } child } && !container.GetLogicalChildren().Contains(child) ? [child] : container.GetLogicalChildren().OfType<Control>();
+
+    private static bool Raised(Control held, bool inItem) =>
+        held.IsVisible && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
+
+    private static bool Set(Control held, AvaloniaProperty property) => held.GetDiagnostic(property).Priority is not BindingPriority.StyleTrigger and not BindingPriority.Animation;
+
+    /// <summary>
+    /// The layer a lifted child takes: 0, rising to 1 while it is or holds the focused element so no later sibling beside it
+    /// covers its focus ring (LAYOUT-105), except among children that overlap, where a later one (a modal over the page)
+    /// covers the earlier ones whatever holds the focus, as Avalonia paints it (LAYOUT-111).
+    /// </summary>
+    private static string LiftedLayerOf(Control control) => control.GetVisualParent() is Panel panel && Overlaps(panel) ? "z-index:0;" : LiftedLayer;
 
     /// <summary>
     /// Whether the control's own element paints in the layer of positioned elements, as a transformed one does: a filter or

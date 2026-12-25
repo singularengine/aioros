@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-52 criteria. Each has an identifier and exactly one test.
+56 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -353,7 +353,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Then**
   - The plan is reusable and writes what Avalonia's render of each model writes: the `<svg>`'s size and view box computed from each value's bounds as `Shape.CalculateSizeAndTransform` sizes the shape (from the origin without a stretch, the bounds themselves with one), the points as a `<polyline>`, the path data written from the markup Avalonia parses or the geometry the converter gives, with its fill rule.
   - The second model's page matches its desktop render within 3% of its pixels.
-- **Given** a bound geometry whose fill or stroke is a gradient or an image
+- **Given** a bound geometry whose fill or stroke is a gradient at an angle across its box or an image (a gradient written without the geometry follows it, MEDIA-56)
 - **Then** the plan is not reusable and its failure names the bound property (`Polyline.Points is bound`).
 
 *Precedent: Avalonia's `PathMarkupParser` and `IGeometryContext`, which the SVG path data is written through; SVG's `points` and `d` attributes.*
@@ -384,3 +384,38 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a grid of two columns stacked below 1000 px (`a:Web.StackBelow="1000"`) whose first cell is a grid of `Auto,*,Auto` rows holding a title, a `Viewbox` with `StretchDirection="DownOnly"` around a 1040 × 520 stage that shows the model's values, and a caption, its second a box 80 px high
 - **When** the plan is rendered for three models and laid out in Chromium at 390 px and at 1200 px with the framework's fit module
 - **Then** the viewbox's fit mark names the room its height gets below the breakpoint (`data-aioros-fit="u d r r 0.5 0.5 1000 f"`): none, so at 390 px the stage is scaled by the width (0.375) and the viewbox is as high as the scaled stage, the stacked cells taking their own heights from the top as a stack's children do (`align-content:start`); the web's pixels at 390 px are the desktop render's of the same cells in a vertical `StackPanel`, and at 1200 px the desktop render's of the grid itself: at most 1% of the sampled pixels differ.
+
+### MEDIA-53: Paints the model gives shapes drawn as SVG follow it
+
+*Precedent: found in Atelier, Prism and Pulse, whose shaded faces (`Polygon` items in a `Canvas` panel with bound `Points`, `Fill` and `Stroke`), color swatches and avatars (`Ellipse.Fill` through a converter) sent each page to the engine; Avalonia draws a solid brush the same whatever the geometry, so its color alone is the SVG paint (`fill`, `stroke`) as the engine writes it.*
+
+- **Given** an `ItemsControl` with a `Canvas` panel whose items are `Polygon`s with bound `Points`, `Fill` (a color text) and `Stroke`, a `Canvas` holding a `Polygon` of constant points and an `Ellipse` whose fills are bound through a converter to a brush, and an `Ellipse` drawn as a box whose fill is bound through that converter
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and writes each paint as a slot (`fill="#00aa00"`, `stroke="#00aa00"`, `none` for no brush), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; a gradient written without the geometry is followed too (MEDIA-56), and a bound paint whose brush depends on the geometry keeps failing the plan with its property named (ENGINE-509).
+
+### MEDIA-54: Effects on shapes a canvas draws are SVG filters
+
+*Precedent: found in Atelier, whose soft floor shadow (`Polygon` with a `BlurEffect` of radius 26 in a `Canvas`) was a hard black polygon; a canvas of shapes is one `<svg>`, whose elements take an SVG `filter` (Filter Effects Level 1's `feGaussianBlur` and `feDropShadow`) with the deviation MEDIA-43 gives the CSS filter of a box, over a region in the shape's own space that holds the whole blur.*
+
+- **Given** a `Canvas` holding a `Polygon` whose points the model gives with a `BlurEffect` of radius 26, a `Rectangle` with a `DropShadowEffect`, and an `Ellipse` with no effect
+- **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
+- **Then** the plan is reusable and the polygon is written `filter="url(#vf…)"` referring to a `<filter>` of `<feGaussianBlur stdDeviation="8.006"/>` in sRGB, the rectangle to one of `<feDropShadow>`, the ellipse with none, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels.
+
+### MEDIA-55: A shrinking viewbox in a centered stack keeps its child's size
+
+*Precedent: found in Neon, whose `Viewbox StretchDirection="DownOnly"` headline in a centered hero stack was drawn at the width of the sub line under it. Avalonia measures the stack's children with the stack's room, so the viewbox, which only shrinks, keeps its child's size where it fits and the stack is as wide as the headline; a box whose width is a percentage of a stack sized by its content contributes no width to it (CSS Sizing 3, cyclic percentages), where its own width capped by its room (`max-width:100%`) does.*
+
+- **Given** a `StackPanel` centered in the page holding a `Viewbox` with `StretchDirection="DownOnly"` around a 48 px headline, and a narrower 14 px text under it
+- **When** the page is laid out in Chromium 600 px wide, and 300 px wide
+- **Then** at 600 px the web's pixels are the desktop render's, at most 3% of them differing, the viewbox written at its child's width (`width:…px;max-width:100%`); at 300 px, narrower than the headline, the viewbox shrinks to the page's 300 px.
+
+### MEDIA-56: Gradients the model gives shapes in a list follow it without their geometry
+
+*Precedent: found in Atelier, whose turntable faces are `Polygon`s in an items control with a `Canvas` panel, each filled by the model with an `ImmutableLinearGradientBrush` (its knit's stripes, from 0,0 to 3,3 in absolute units, `GradientSpreadMethod.Repeat`). Skia places a gradient's absolute points in the geometry's own coordinates, SVG's `gradientUnits="userSpaceOnUse"`, and its relative points on the geometry's bounds, as `objectBoundingBox` does; the box's scale keeps a linear gradient along one axis and a radial one with equal relative radii where Skia draws them, while one at an angle tilts. So each model's gradient is a definition beside its shape and a reference to it, with no geometry to compute, and a brush that needs the geometry is a plan miss naming it, as Next.js bails out of a static render on what it could not know.*
+
+- **Given** an items control with a `Canvas` panel whose items are `Polygon`s with bound `Points` and `Fill`, one model giving an item a repeating gradient in absolute units and another a solid brush, the other model a radial gradient in relative units, and a `Polygon` with bound points and a constant vertical relative gradient
+- **When** the page is compiled for one model and rendered for both, also from the plans file
+- **Then** the plan is reusable and writes each gradient as `fill="url(#vb…)"` with its `<defs><linearGradient gradientUnits="userSpaceOnUse" … spreadMethod="repeat">` (or `<radialGradient>`) beside the shape and the solid one as its color, the same HTML as a page compiled with that model, and each model's page matches its desktop render within 3% of its pixels.
+- **Given** the list's model giving its second item a gradient at an angle across its box
+- **When** the page is compiled
+- **Then** the plan is not reusable and its failure says the shape's fill is a brush whose SVG paint depends on the shape's geometry, naming the kinds, not only where the bytes part.

@@ -22,7 +22,7 @@ internal static class ShapePaint
         var paint = Attributes(shape, paints, target, toUser, element.EvenOdd, nonScaling);
         if (shape.Fill is not IConicGradientBrush { GradientStops.Count: > 0 } conic)
         {
-            return $"<{element.Tag}{placement}{element.Attributes}{paint}/>";
+            return $"<{element.Tag}{placement}{element.Attributes}{paint}/>{paints.Beside()}";
         }
 
         var bounds = element.Bounds;
@@ -41,12 +41,23 @@ internal static class ShapePaint
             ? string.Create(CultureInfo.InvariantCulture, $" stroke-dashoffset=\"{CssValues.Num(shape.StrokeDashOffset * thickness)}\"")
             : string.Empty;
 
+    /// <summary>
+    /// A fill's or stroke's paint: a slot when the model gives it, a gradient in the shape's box when the geometry is the
+    /// model's and has no bounds here, the paint on <paramref name="target"/> otherwise.
+    /// </summary>
+    private static string? Paint(Shape shape, StyledProperty<IBrush?> property, SvgPaints paints, Rect target, Matrix toUser, bool boxed)
+    {
+        var brush = shape.GetValue(property);
+        return paints.Followed(shape, property) ? paints.FollowedPaint(shape, property)
+            : (boxed ? paints.Boxed(shape, property) : null) ?? paints.Paint(brush, target, toUser);
+    }
+
     public static string Attributes(Shape shape, SvgPaints paints, Rect bounds, Matrix toUser, bool evenOdd, bool nonScaling = false)
     {
-        var fill = paints.Paint(shape.Fill, bounds, toUser);
+        var fill = Paint(shape, Shape.FillProperty, paints, bounds, toUser, bounds == default);
         var paint = new StringBuilder($" fill=\"{fill ?? "none"}\"");
         var thickness = shape.StrokeThickness;
-        if (thickness > 0 && paints.Paint(shape.Stroke, bounds.Inflate(thickness / 2), toUser) is { } stroke)
+        if (thickness > 0 && Paint(shape, Shape.StrokeProperty, paints, bounds.Inflate(thickness / 2), toUser, bounds == default) is { } stroke)
         {
             paint.Append(CultureInfo.InvariantCulture, $" stroke=\"{stroke}\" stroke-width=\"{CssValues.Num(thickness)}\"");
             if (shape.StrokeDashArray is { Count: > 0 } dashes)

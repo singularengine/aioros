@@ -30,7 +30,8 @@ internal static class ShapeWriters
             return;
         }
 
-        FailWhenBound(context, shape);
+        var paints = new SvgPaints { Follows = true };
+        FailWhenBound(context, shape, paints: paints);
         var laidOut = shape is Arc or Sector or Rectangle or Ellipse ? LayOut(shape) : (Rect?)null;
         if (ShapeElements.Of(shape is Path path ? path.Data : shape.DefiningGeometry, shape.Fill is not null) is not { } element)
         {
@@ -47,10 +48,9 @@ internal static class ShapeWriters
         style.Append(stretched ? Across(shape) : string.Empty);
         var preserve = Preserve(stretched ? shape.Stretch : Stretch.None);
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
-        var paints = new SvgPaints { Follows = true };
         context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
         Classed(context, shape, style);
-        context.Plan.Literal(ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched));
+        paints.Write(context.Plan, ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched));
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }
@@ -158,18 +158,22 @@ internal static class ShapeWriters
         context.Plan.Literal($"<path d=\"{data.Data}\"{(data.EvenOdd ? " fill-rule=\"evenodd\"" : string.Empty)}/></svg>");
     }
 
-    /// <summary>Fails the plan when a property that shapes the geometry or its paint reads the model; <paramref name="pointsFollow"/> lets bound points through, written as a slot.</summary>
     /// <summary>
-    /// Fails the plan on a geometric property bound to the model, which the shape's markup holds as a constant; a bound
-    /// fill names the form that follows it, a box shape's fill (<see cref="FillsBox"/>), which <paramref name="fillFollows"/>
-    /// says the shape is.
+    /// Fails the plan on a geometric property bound to the model, which the shape's markup holds as a constant;
+    /// <paramref name="pointsFollow"/> lets bound points through, written as a slot, <paramref name="fillFollows"/> a box
+    /// shape's fill (<see cref="FillsBox"/>), and <paramref name="paints"/> the solid fill and stroke they write as slots
+    /// (<see cref="SvgPaints.Followed"/>); a bound fill or stroke they do not follow names its gradient.
     /// </summary>
-    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false)
+    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false, SvgPaints? paints = null)
     {
-        if (context.Plan.Planning && Geometric.FirstOrDefault(property => (!pointsFollow || (property != Polyline.PointsProperty && property != Polygon.PointsProperty && property != Path.DataProperty)) && (!fillFollows || property != Shape.FillProperty) && context.Plan.ReadsModel(control, property)) is { } bound)
+        bool Follows(AvaloniaProperty property) =>
+            (pointsFollow && (property == Polyline.PointsProperty || property == Polygon.PointsProperty || property == Path.DataProperty))
+            || (fillFollows && property == Shape.FillProperty)
+            || (paints is not null && control is Shape shape && (property == Shape.FillProperty || property == Shape.StrokeProperty) && paints.Followed(shape, property));
+        if (context.Plan.Planning && Geometric.FirstOrDefault(property => !Follows(property) && context.Plan.ReadsModel(control, property)) is { } bound)
         {
-            context.Plan.Fail(bound == Shape.FillProperty
-                ? $"{control.GetType().Name}.{bound.Name} is bound, and a shape drawn as SVG holds its fill as a constant: a bound fill is followed on an Ellipse or a Rectangle drawn as a box, outside a Canvas, without a gradient or dashes"
+            context.Plan.Fail((bound == Shape.FillProperty || bound == Shape.StrokeProperty) && control.GetValue(bound) is IBrush and not ISolidColorBrush
+                ? $"{control.GetType().Name}.{bound.Name} is bound to a brush whose SVG paint depends on the shape's geometry: {BoxedGradients.Unboxed}"
                 : $"{control.GetType().Name}.{bound.Name} is bound");
         }
     }

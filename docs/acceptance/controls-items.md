@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-83 criteria. Each has an identifier and exactly one test.
+85 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 
@@ -636,3 +636,21 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Then** the plan is reusable, each container writes its item's `z-index` and opacity in its inline style (no class holds a `z-index`), and the second model's page matches its desktop render within 3% of its pixels.
 
 *Precedent: ENGINE-552, a style setter bound to the data context read as a local binding; CSS `z-index` orders positioned boxes and flex items as Avalonia's `ZIndex` orders siblings.*
+
+## Lists the lab apps laid out
+
+### ITEMS-153: A list box's items panel lays its items out as Avalonia's does
+
+*Precedent: found in Atelier, whose 6-column swatch grid, 2-column parts list and 3-column finish picker were written as single columns; Avalonia's `UniformGrid` gives every cell the same width (the list's width over its columns) and the same height (its tallest item's), and a `WrapPanel` spaces its items by `ItemSpacing` and its lines by `LineSpacing`.*
+
+- **Given** a `ListBox` whose `ItemsPanel` is a `UniformGrid` of two columns, and one whose `ItemsPanel` is a `WrapPanel` with `ItemSpacing` and `LineSpacing`, each of the model's items a colored box
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and the first list is a grid of two equal columns and rows as tall as its tallest item (`grid-template-columns:repeat(2,minmax(0,1fr))`), the second a wrapping row with the panel's gaps, the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels.
+
+### ITEMS-154: Looks an item's state gives its content are rules of that state
+
+*Precedent: found in Atelier, whose selected swatch's ring (`ListBoxItem:selected Ellipse.ring` setting `Stroke`) failed the plan's self-check, the selected item's ring written with its border and the plan's without; Avalonia restyles the item's content when its `:selected` or `:pointerover` state changes, as CSS restyles under `:has(>input:checked)` and `:hover`.*
+
+- **Given** a `ListBox` of the model's items, the second selected, whose item template holds a ring `Ellipse` with a transparent stroke, a style `ListBoxItem:selected Ellipse.ring` setting its `Stroke`, and a style `ListBoxItem:pointerover Ellipse.ring` setting another
+- **When** the page is compiled for one model and rendered for another, also from the plans file
+- **Then** the plan is reusable and every item's ring is written as it is in neither state, the selected look a rule under the checked item's label (`label:has(>input:checked) .d…{border:2px solid #ff6a3d!important}`) and the pointed look one under `label:hover`, the same HTML as a page compiled with that model, and the second model's page, with its selected ring drawn, matches its desktop render within 3% of its pixels.

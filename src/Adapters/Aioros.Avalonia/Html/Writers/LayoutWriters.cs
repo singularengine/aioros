@@ -85,6 +85,12 @@ internal static class LayoutWriters
         WriteDecorator(context, acrylic, style);
     }
 
+    /// <summary>
+    /// A layout transform as Avalonia's <c>LayoutTransformControl</c> lays it out: its box the bounds of the transformed
+    /// child, and the child at its own size transformed about its corner (<c>RenderTransformOrigin</c> 0,0), moved by the
+    /// corner of its transformed bounds as its arrange moves it; a scale the model gives is a
+    /// slot of the child's transform and of the box's size, the child's own size scaled, around a child of a fixed size.
+    /// </summary>
     public static void WriteLayoutTransform(HtmlContext context, LayoutTransformControl control, ParentKind parent)
     {
         if (control.Child is not { } child)
@@ -92,18 +98,55 @@ internal static class LayoutWriters
             return;
         }
 
-        if (control.LayoutTransform is not { Value: { IsIdentity: false } matrix })
+        var scaled = control.LayoutTransform is ScaleTransform scale && (LocalBindings.IsBound(scale, ScaleTransform.ScaleXProperty) || LocalBindings.IsBound(scale, ScaleTransform.ScaleYProperty)) ? scale : null;
+        if (scaled is null && control.LayoutTransform is not { Value: { IsIdentity: false } })
         {
             context.Write(child, parent);
             return;
         }
 
-        control.Measure(Size.Infinity);
-        var size = control.DesiredSize.Deflate(control.Margin);
+        if (!control.IsMeasureValid)
+        {
+            control.Measure(Size.Infinity);
+        }
+
+        var inner = child.DesiredSize;
+        var matrix = control.LayoutTransform!.Value;
         var style = context.Box(control, parent, size: false);
-        style.Append(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};display:grid;place-items:center;");
-        var transform = new System.Text.StringBuilder($"transform:{CssValues.Matrix(matrix)};");
+        if (scaled is not null)
+        {
+            WriteScaled(context, control, child, scaled, style);
+            return;
+        }
+
+        var bounds = new Rect(inner).TransformToAABB(matrix);
+        var size = bounds.Size;
+        var placed = matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y);
+        style.Append(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};");
+        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;transform:{CssValues.Matrix(placed)};");
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, transform)}\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div>");
+    }
+
+    private static void WriteScaled(HtmlContext context, LayoutTransformControl control, Control child, ScaleTransform scale, System.Text.StringBuilder style)
+    {
+        if (double.IsNaN(child.Width) || double.IsNaN(child.Height) || scale.ScaleX < 0 || scale.ScaleY < 0)
+        {
+            context.Plan.Fail("LayoutTransformControl's ScaleTransform is bound around a child without a fixed Width and Height, or with a negative scale, whose laid out size the plan cannot compute");
+        }
+
+        var inner = child.DesiredSize;
+        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;");
+        context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"width:calc({CssValues.Px(inner.Width)}*");
+        context.Plan.Value(scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber);
+        context.Plan.Literal($");height:calc({CssValues.Px(inner.Height)}*");
+        context.Plan.Value(scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber);
+        context.Plan.Literal($")\"><div class=\"{context.Sheet.Class(null, transform)}\" style=\"transform:scale(");
+        context.Plan.Value(scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber);
+        context.Plan.Literal(",");
+        context.Plan.Value(scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber);
+        context.Plan.Literal(")\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }

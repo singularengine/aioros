@@ -102,7 +102,7 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
         bool? constant = null;
         foreach (var property in RegisteredProperties.Of(target.GetType()))
         {
-            if (LocalBindings.Of(target, property) is { } binding && !_followed.Contains((target, property)) && !ElementBindings.IsElementReference(binding) && !FollowsConstantElement(target, property))
+            if (LocalBindings.Of(target, property) is { } binding && !_followed.Contains((target, property)) && !ElementBindings.IsElementReference(binding) && !FollowsConstantElement(target, property) && !UnseenProperties.Unseen(target, property))
             {
                 yield return $"{Named(target, property)} is bound, and the plan does not follow it";
             }

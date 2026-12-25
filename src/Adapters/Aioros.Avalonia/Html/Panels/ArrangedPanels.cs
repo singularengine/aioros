@@ -56,7 +56,8 @@ internal static class ArrangedPanels
         return string.Create(CultureInfo.InvariantCulture, $"position:absolute;left:{CssValues.Px(bounds.X - margin.Left)};top:{CssValues.Px(bounds.Y - margin.Top)};width:{CssValues.Px(bounds.Width)};height:{CssValues.Px(bounds.Height)};");
     }
 
-    private static void LaidOut(Panel panel)
+    /// <summary>Lays the window out once when the control was not arranged yet, so its children's bounds are where Avalonia places them at the page's size.</summary>
+    public static void LaidOut(Control panel)
     {
         if (!panel.IsArrangeValid && TopLevel.GetTopLevel(panel) is Window window)
         {

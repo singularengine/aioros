@@ -84,7 +84,7 @@ public sealed class CanvasDrawingTests(EngineFixture fixture)
         var planned = await FollowsAsync(Body, 240, 260);
 
         Assert.Contains("grid-template-columns:repeat(2,minmax(0,1fr))", planned.Css, StringComparison.Ordinal);
-        Assert.Contains("flex-wrap:wrap;column-gap:6px;row-gap:4px;", planned.Css, StringComparison.Ordinal);
+        Assert.Contains("flex-wrap:wrap;align-content:flex-start;column-gap:6px;row-gap:4px;", planned.Css, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -12,7 +12,11 @@ namespace Aioros.Generators.Pages;
 /// <summary>
 /// The calls of a page's or a control's code that move the focus or the scroll (<c>Focus</c>, <c>ScrollToEnd</c>,
 /// <c>ScrollIntoView</c>, <c>BringIntoView</c>, <c>ScrollToHome</c>, a scroll viewer's <c>Offset</c> set), which run on the server and never reach the
-/// browser by themselves. Two are followed, as HTML and CSS state them declaratively: a named control focused as the page
+/// browser by themselves, unless the web follows them: <c>BringIntoView</c> and a list's <c>ScrollIntoView</c> raise
+/// Avalonia's request to bring an element into view, which the web engine marks for the browser to follow (LAYOUT-130),
+/// so the page or control calling one is a <c>HandlerSite</c> of kind <c>B</c>, whose posts the engine answers
+/// (ENGINE-600), through a conditional access (<c>x?.BringIntoView()</c>) as well (GENERATOR-500).
+/// Two more are followed, as HTML and CSS state them declaratively: a named control focused as the page
 /// loads (<c>Loaded</c>, <c>AttachedToVisualTree</c> and their overrides), or the page or control itself, is a <c>HandlerSite</c> of kind <c>F</c>, which
 /// the web writes as the element's <c>autofocus</c>; a named <c>ScrollViewer</c> scrolled to its end is one of kind
 /// <c>E</c>, which the web writes as following its end. A control focusing itself later (as it is pressed) is the
@@ -24,6 +28,8 @@ internal static class ViewCalls
     public const char Focused = 'F';
 
     public const char FollowsEnd = 'E';
+
+    public const char IntoView = 'B';
 
     private static readonly string[] Moves = ["Focus", "ScrollToEnd", "ScrollIntoView", "BringIntoView", "ScrollToHome"];
 
@@ -62,7 +68,7 @@ internal static class ViewCalls
 
     private static ViewCall Judge(SemanticModel model, ClassDeclarationSyntax type, HandlerTargets targets, InvocationExpressionSyntax invocation, Move method)
     {
-        var receiver = (invocation.Expression as MemberAccessExpressionSyntax)?.Expression;
+        var receiver = Receiver(invocation);
         var call = (receiver is null ? string.Empty : receiver + ".") + method.Name + "()";
         var target = targets.Of(receiver);
         var named = target is not null;
@@ -71,17 +77,17 @@ internal static class ViewCalls
             return new ViewCall(invocation.GetLocation(), call, target!.With(FollowsEnd), null);
         }
 
-        if (method.Name == "ScrollIntoView" && method.OnDataGrid)
-        {
-            return new ViewCall(invocation.GetLocation(), call, null, null);
-        }
-
         if (method.Name == "Focus" && named && OnLoad(model, type, invocation, targets))
         {
             return new ViewCall(invocation.GetLocation(), call, target!.With(Focused), null);
         }
 
-        if (method.Name == "Focus" && receiver is null or ThisExpressionSyntax)
+        if (method.BringsIntoView)
+        {
+            return new ViewCall(invocation.GetLocation(), call, targets.Of(null)!.With(IntoView), null);
+        }
+
+        if (Silent(method, receiver))
         {
             return new ViewCall(invocation.GetLocation(), call, null, null);
         }
@@ -94,15 +100,30 @@ internal static class ViewCalls
         return new ViewCall(invocation.GetLocation(), call, null, reason);
     }
 
+    /// <summary>Whether the call needs no word from the build: a data grid's <c>ScrollIntoView</c>, which the grid follows itself, or a page's own <c>Focus</c>.</summary>
+    private static bool Silent(Move method, ExpressionSyntax? receiver) =>
+        (method.Name == "ScrollIntoView" && method.OnDataGrid) || (method.Name == "Focus" && receiver is null or ThisExpressionSyntax);
+
+    /// <summary>What a call is made on: the expression before its dot, or before the <c>?.</c> of a conditional access.</summary>
+    private static ExpressionSyntax? Receiver(InvocationExpressionSyntax invocation) => invocation.Expression switch
+    {
+        MemberAccessExpressionSyntax member => member.Expression,
+        MemberBindingExpressionSyntax => (invocation.Parent as ConditionalAccessExpressionSyntax)?.Expression,
+        _ => null,
+    };
+
     /// <summary>
     /// The move an invocation makes: an Avalonia method's, or one called on an element of the XAML by its name when the
-    /// compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>), judged by the element's type.
+    /// compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>), judged by the element's type; a
+    /// <c>BringIntoView</c> the compilation cannot resolve, made on what an element of the XAML gives (its container of an
+    /// item, which the XAML's own generator names where this one cannot see it), is Avalonia's extension of every control.
     /// </summary>
     private static Move? Called(Compilation compilation, SemanticModel model, HandlerTargets targets, InvocationExpressionSyntax invocation)
     {
         var (name, receiver) = invocation.Expression switch
         {
             MemberAccessExpressionSyntax member => (member.Name.Identifier.ValueText, member.Expression),
+            MemberBindingExpressionSyntax bound when bound.Name.Identifier.ValueText is "BringIntoView" or "ScrollIntoView" => (bound.Name.Identifier.ValueText, Receiver(invocation)),
             IdentifierNameSyntax identifier => (identifier.Identifier.ValueText, null),
             _ => (string.Empty, null),
         };
@@ -114,12 +135,17 @@ internal static class ViewCalls
         if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false } method)
         {
             return method.ContainingType?.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal))
-                ? new Move(name, Of(method.ContainingType, "ScrollViewer"), Of(method.ContainingType, "DataGrid"))
+                ? new Move(name, Of(method.ContainingType, "ScrollViewer"), Of(method.ContainingType, "DataGrid"), Brings(name, Of(method.ContainingType, "ItemsControl")))
                 : null;
         }
 
+        if (name == "BringIntoView" && model.GetSymbolInfo(invocation).Symbol is null)
+        {
+            return new Move(name, false, false, true);
+        }
+
         return targets.Unresolved(receiver) is { } element
-            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"), element.Name.LocalName == "DataGrid" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "DataGrid"))
+            ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"), element.Name.LocalName == "DataGrid" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "DataGrid"), Brings(name, element.Name.LocalName == "ItemsControl" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ItemsControl")))
             : null;
     }
 
@@ -187,14 +213,19 @@ internal static class ViewCalls
             _ => false,
         };
 
-    /// <summary>A call that moves the focus or the scroll: its method's name, and whether it is a scroll viewer's.</summary>
-    private sealed class Move(string name, bool onScrollViewer, bool onDataGrid = false)
+    /// <summary>Whether the call raises Avalonia's request to bring an element into view, which the web follows: <c>BringIntoView</c>, or a list's <c>ScrollIntoView</c> (a data grid scrolls itself instead).</summary>
+    private static bool Brings(string name, bool onItemsControl) => name == "BringIntoView" || (name == "ScrollIntoView" && onItemsControl);
+
+    /// <summary>A call that moves the focus or the scroll: its method's name, whether it is a scroll viewer's or a data grid's, and whether the web follows it as a request to bring an element into view.</summary>
+    private sealed class Move(string name, bool onScrollViewer, bool onDataGrid, bool bringsIntoView)
     {
         public string Name { get; } = name;
 
         public bool OnDataGrid { get; } = onDataGrid;
 
         public bool OnScrollViewer { get; } = onScrollViewer;
+
+        public bool BringsIntoView { get; } = bringsIntoView;
     }
 }
 

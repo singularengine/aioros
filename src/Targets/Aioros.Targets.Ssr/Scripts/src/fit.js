@@ -18,8 +18,17 @@ function scaling(stretch, direction, width, height, natural, tall) {
   }
   return [x, y];
 }
-function room(box, mode, axis) {
-  if (mode === "f") return Infinity;
+function room(box, mode, axis, natural, down) {
+  if (mode === "f") {
+    const most = parseFloat(getComputedStyle(box)[axis === "width" ? "maxWidth" : "maxHeight"]);
+    return most > 0 ? most : Infinity;
+  }
+  if (down && axis === "width" && (mode === "a" || mode === "r")) {
+    box.style.width = natural + "px";
+    box.style.maxWidth = "100%";
+    mode === "r" && (getComputedStyle(box.parentElement).display.includes("flex") ? box.style.alignSelf = "center" : box.style.justifySelf = "center");
+    return box.getBoundingClientRect().width;
+  }
   if (mode === "a") box.style[axis] = "100%";
   const length = box.getBoundingClientRect()[axis];
   return length;
@@ -34,8 +43,8 @@ function fit(box) {
   const measured = content.getBoundingClientRect(),
     natural = Math.ceil(measured.width - 0.001),
     tall = Math.ceil(measured.height - 0.001),
-    width = room(box, across, "width"),
-    height = room(box, down, "height"),
+    width = room(box, across, "width", natural, direction === "d"),
+    height = room(box, down, "height", tall, false),
     [x, y] = scaling(stretch, direction, width, height, natural, tall),
     wide = natural * x,
     high = tall * y;

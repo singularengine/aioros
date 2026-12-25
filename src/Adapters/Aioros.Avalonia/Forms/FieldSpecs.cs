@@ -38,9 +38,13 @@ internal static class FieldSpecs
     private static SlotSpec? Pressable(Control control, SlotSpec? spec) =>
         spec is { Kind: "command" or "drop" } && DisabledPresses.Refuses(control) ? DisabledButtons.Of(spec) : spec;
 
+    /// <summary>Whether the engine posts the control: a library's command runs inside it, the page's code handles its change, or the page's code brings an element into view (ENGINE-600).</summary>
+    private static bool Engines(Control control) =>
+        LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) || Html.Panels.IntoView.Brings(control);
+
     private static SlotSpec? Describe(PlanRecorder plan, Control control) => control switch
     {
-        _ when LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) => null,
+        _ when Engines(control) => null,
         _ when Html.Variants.BrowserModals.Property(control) is { } open => WrittenFlag(plan, control, open) is { } path ? new SlotSpec("toggle", path, "on") : null,
         _ when Drag.IsTarget(control) => ActionFieldSpecs.Drop(plan, control),
         FilePicker => null,

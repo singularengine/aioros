@@ -81,7 +81,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, basket, ("f0", "2"));
 
         Assert.Matches(
-            $"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"><label class=\"(?<item>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Apple</label>" +
+            $"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"(?<item>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Apple</label>" +
             $"<label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"1\" checked>Pear</label><label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"2\">Plum</label></div>",
             html);
         Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:column;cursor:pointer;padding:9px 12px 12px 12px;overflow:hidden;\\}", page.Css);
@@ -106,7 +106,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var two = await fixture.PostInOrderAsync(Body, basket, ("f0", "1,2"));
         var none = await fixture.PostInOrderAsync(Body, basket);
 
-        Assert.Matches($"<div role=\"group\" class=\"c [^\"]+\"><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"0\" checked>Apple</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"1\">Pear</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"2\" checked>Plum</label>", html);
+        Assert.Matches($"<div role=\"group\" class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"0\" checked>Apple</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"1\">Pear</label><label class=\"[^\"]+\">{Check} name=\"f0\" value=\"2\" checked>Plum</label>", html);
         Assert.Matches("value=\"0\">Apple.*value=\"1\" checked>Pear.*value=\"2\" checked>Plum", ControlHarness.OrdinalBody(two.Page!, basket));
         Assert.DoesNotContain("checked", ControlHarness.OrdinalBody(none.Page!, basket), StringComparison.Ordinal);
     }
@@ -177,7 +177,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = ControlHarness.OrdinalBody(page, tabs);
         await fixture.PostInOrderAsync(Body, tabs, ("f0", "0"));
 
-        Assert.Matches($"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"><label class=\"(?<tab>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Day</label><label class=\"\\k<tab>\">{Radio} name=\"f0\" value=\"1\" checked>Week</label></div>", html);
+        Assert.Matches($"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"(?<tab>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Day</label><label class=\"\\k<tab>\">{Radio} name=\"f0\" value=\"1\" checked>Week</label></div>", html);
         Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;font-size:24px;", page.Css);
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(0, tabs.Tab);

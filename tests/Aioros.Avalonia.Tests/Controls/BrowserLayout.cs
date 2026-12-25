@@ -33,12 +33,21 @@ internal static class BrowserLayout
     public static Task<ImmutableArray<LaidOutText>> TextsAsync(CompiledPage page, int width, int height) => TextsAsync(page, EngineFixture.Body(page), width, height);
 
     /// <summary>The texts of a body the page's plan wrote for a model, laid out with the page's styles.</summary>
-    public static async Task<ImmutableArray<LaidOutText>> TextsAsync(CompiledPage page, string body, int width, int height)
+    public static Task<ImmutableArray<LaidOutText>> TextsAsync(CompiledPage page, string body, int width, int height) => TextsAsync(page, body, width, height, []);
+
+    /// <summary>The texts of a body the page's plan wrote for a model, laid out with the page's styles and the given modules of the framework's script, once they ran and a frame was laid out.</summary>
+    public static async Task<ImmutableArray<LaidOutText>> TextsAsync(CompiledPage page, string body, int width, int height, IEnumerable<ReadOnlyMemory<byte>> modules)
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var tab = await WithFontsAsync(await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } }));
         await ShowAsync(tab, Document(page, body));
+        foreach (var module in modules)
+        {
+            await tab.AddScriptTagAsync(new() { Content = Encoding.UTF8.GetString(module.Span), Type = "module" });
+            await tab.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+        }
+
         var texts = await tab.EvaluateAsync<string>(Texts);
         return [.. texts.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')).Select(cells => new LaidOutText(cells[0], Number(cells[1]), Number(cells[2]), Number(cells[3]), Number(cells[4])))];
     }

@@ -165,9 +165,11 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ### NAVIGATION-14: Refresh containers write only their content
 
-- **Given** a `RefreshContainer`
-- **When** it is rendered
-- **Then** only its content is written: pull to refresh is the browser's own reload of the page.
+*Precedent: amended for the lab's Tally, whose refresh container in a grid's second row was painted over its first: the container's element takes its place in its panel, as any control's.*
+
+- **Given** a `RefreshContainer`, and one in the second row of a grid under a header
+- **When** they are rendered, the grid laid out in Chromium
+- **Then** only its content is written, in a box of its own that takes the container's place: pull to refresh is the browser's own reload of the page; the grid's content starts under the header, where the desktop puts it.
 
 ### NAVIGATION-15: Content pages are sections with their bars
 
@@ -294,7 +296,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 - **Given** `Expander`s whose control theme (not Fluent's) draws a 1 px bottom border and holds an `ExpanderHeader` `ToggleButton` whose own theme is a `PART_Root` border with a 16 px vertical padding around the header's presenter and a trailing chevron in a `Viewbox` turned 180° under `:checked`, underlined under `:pointerover`, and a content presenter with a 16 px bottom padding, as Aioros.Cosmo's accordion items, one expanded, both inside a panel with `a:Web.Exclusive="True"`, and a Fluent `Expander` beside them
 - **When** the page is rendered
-- **Then** each themed expander is a `<details>` (`open` when expanded) with its border, whose `<summary>` has the header toggle's box, padding and states (the underline on `:hover`) and holds the toggle's template parts in order (the header's text, then the chevron's `<svg>`, with no chevron of Aioros's own), the chevron turned 180° while the details are open (`details[open]>summary …{transform:…}`), and whose content follows in a box with the content presenter's padding; the two share one `name`, so the browser keeps one of them open (HTML's exclusive accordion); the Fluent expander is written as before (NAVIGATION-02), with no `name`.
+- **Then** each themed expander is a `<details>` (`open` when expanded) with its border, whose `<summary>` has the header toggle's box, padding and states (the underline on `:hover`) and holds the toggle's template parts in order (the header's text, then the chevron's `<svg>`, with no chevron of Aioros's own), the chevron turned 180° while the details are open (`details[open]>summary …{transform:…}`), and whose content follows in a box with the content presenter's padding; the two share one `name`, so the browser keeps one of them open (HTML's exclusive accordion); the Fluent expander is written as NAVIGATION-02 and NAVIGATION-129 write it, with no `name`.
 
 ### NAVIGATION-92: Data items of expander lists take their templates
 
@@ -553,4 +555,22 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a `TransitioningContentControl` with a `CrossFade` whose `Content` is the game a `ListBox` selects (`SelectedIndex` bound two way) and whose `ContentTemplate` holds a `Play` button bound to the page's command through `$parent[UserControl]` (Arcade Hub's hero)
 - **When** a post selects the second game, and a post from that answer presses its `Play` button
 - **Then** the second post is answered with 200, runs the command once on the second game and keeps it selected, instead of being refused as stale (409) and reloading the page on the first game: the button the answer wrote is the one the content shows after the selection's transition, whichever of the control's two presenters holds it.
+
+## Lab navigation, fourth batch
+
+### NAVIGATION-128: A tab whose header holds a button keeps it inside it
+
+*Precedent: HTML's parser closes an open `<button>` at a nested `<button>`, so a tab written as a button around a header's close button is cut in two and its parts land outside the tab list; WAI-ARIA's tabs pattern lets a tab be any element with `role="tab"`, so a header holding an interactive control is written as one, the strip's script ignoring a click on that control. Found in the lab's Conductor, whose closable pipeline tabs lost the last one.*
+
+- **Given** a tab control with two tabs whose headers dock a button beside their name and a third with a text header
+- **When** it is parsed by Chromium
+- **Then** the tab list holds the three tabs, the first two `<div role="tab">` each holding its button, the third with none.
+
+### NAVIGATION-129: A Fluent expander is drawn from its template
+
+*Precedent: Fluent's `Expander` template is a dock panel of a toggle header (48 px at least, its content padded 16 px, a 32 px chevron box at its end turned half a turn while expanded, the corners all rounded while closed and the top ones while open) above a bordered content box (`ExpanderContentDownBorderThickness`, 16 px padding); found in the lab's Hearth, whose headers were 36 px with a leading chevron, so every position under the first moved.*
+
+- **Given** a 500 px stack of an expanded expander with `CornerRadius="16"` holding a text, a closed one, and a text
+- **When** they are laid out in Chromium
+- **Then** each header, the content and the text after start where the desktop puts them; the chevron turns `rotate(180deg)` while open, and the open header's corners are `16px 16px 0px 0px`.
 

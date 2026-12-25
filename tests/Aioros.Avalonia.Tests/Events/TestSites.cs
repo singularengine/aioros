@@ -34,6 +34,8 @@ internal static class TestSites
         .. At<ThemedPage>("Themed", "Light", 'C'),
         .. At<GriddedPage>("Gridded", "Editable", 'C'),
         .. At<GriddedPage>("Gridded", "Jump", 't'),
+        new(typeof(IntoViewPage), 'B'),
+        new(typeof(OutlinePage), 'B'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

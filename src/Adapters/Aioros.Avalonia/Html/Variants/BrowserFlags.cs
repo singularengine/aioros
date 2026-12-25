@@ -99,7 +99,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
             }
 
             var width = _frames.Find(frame => frame.Query is not null && ReferenceEquals(frame.Panel, control))?.Width ?? ContainerQueries.Width(control);
-            frame = new Frame(control, null, query.Holds(width), null, query) { Width = width };
+            frame = new Frame(control, null, query.Holds(Probed(control) ?? width), null, query) { Width = width };
         }
         else
         {
@@ -518,45 +518,6 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     }
 
     /// <summary>
-    /// Traces a container in the other state of its query, given the width that state and those of the container's other
-    /// queries traced around it ask for; a state no width gives is not traced, and its looks are the container's own.
-    /// </summary>
-    private void TraceWidth(Frame frame, Action write)
-    {
-        frame.State = Other;
-        var states = _frames.Where(other => other.Query is not null && ReferenceEquals(other.Panel, frame.Panel))
-            .Select(other => (other.Query!, other.State == Current ? other.On : !other.On)).ToList();
-        frame.State = Current;
-        if (ContainerQueries.Probe(frame.Panel, states) is not { } width)
-        {
-            return;
-        }
-
-        var fields = context.Fields.Mark();
-        var popovers = context.Popovers;
-        var reserved = context.Plan.Popovers();
-        IDisposable? probe = null;
-        frame.State = Other;
-        try
-        {
-            Settled.Change(frame.Panel, () => probe = frame.Panel.SetValue(Layoutable.WidthProperty, width, BindingPriority.Animation));
-            Settled.Rebuilt(frame.Panel);
-            context.Plan.Begin(context.Plan.Scope);
-            write();
-            context.Plan.End();
-        }
-        finally
-        {
-            frame.State = Current;
-            Settled.Change(frame.Panel, () => probe?.Dispose());
-            Settled.Rebuilt(frame.Panel);
-            context.Fields.Rewind(fields);
-            context.Popovers = popovers;
-            context.Plan.ForgetPopovers(reserved);
-        }
-    }
-
-    /// <summary>
     /// Traces the panel in a window just narrower than its breakpoint with its flag on and its sheet open, recording each
     /// control's look there, then gives the window its width back; the library reads the shown window's width as
     /// Aioros.Cosmo's provider does, so a panel with a breakpoint is written in a shown window, as a post's answer is.
@@ -611,20 +572,4 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     /// A flagged panel being written, or a container and one of its width queries: its flag or query, the value it is
     /// written in (whether the query holds), its breakpoint, and the value its pass traces.
     /// </summary>
-    private sealed class Frame(Control panel, AvaloniaProperty? property, bool on, double? breakpoint, ContainerQueries.Query? query)
-    {
-        public Control Panel => panel;
-
-        public AvaloniaProperty? Flag => property;
-
-        public ContainerQueries.Query? Query => query;
-
-        public double Width { get; init; }
-
-        public bool On => on;
-
-        public double? Narrows => breakpoint;
-
-        public char State { get; set; } = Current;
-    }
 }

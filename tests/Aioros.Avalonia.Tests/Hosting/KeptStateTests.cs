@@ -29,6 +29,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
     ];
 
     private int _loads;
+    private bool _createdOnAvalonia;
     private int _shelves = 10;
     private ImmutableList<string> _heard = [];
 
@@ -247,7 +248,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         {
             Replay = (model, text) =>
             {
-                ImmutableInterlocked.Update(ref _heard, static (heard, text) => heard.Add("replay " + text), text);
+                ImmutableInterlocked.Update(ref _heard, static (heard, text) => heard.Add("replay " + text + (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess() ? " on Avalonia's thread" : " elsewhere")), text);
                 return Kept[0].Write(model, text);
             },
             Builds = ["Note"],
@@ -265,7 +266,13 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Equal(0, replays);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("Count 3", next, StringComparison.Ordinal);
-        Assert.Equal(["replay 2"], _heard.Where(static said => said.StartsWith("replay", StringComparison.Ordinal)));
+        Assert.Equal(["replay 2" + (Volatile.Read(ref _createdOnAvalonia) ? " on Avalonia's thread" : " elsewhere")], _heard.Where(static said => said.StartsWith("replay", StringComparison.Ordinal)));
+    }
+
+    private KeptTally? Created(bool onAvalonia)
+    {
+        Volatile.Write(ref _createdOnAvalonia, onAvalonia);
+        return null;
     }
 
     private static string Purpose(string path, string visitor) => "Aioros.Keep " + path + " " + visitor + " " + Members;
@@ -283,7 +290,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         kept = kept.IsDefault ? Kept : kept;
         var loader = new LoaderDefinition(
             (_, _, _) => ValueTask.FromResult(new LoaderOutcome(Interlocked.Increment(ref _loads))),
-            (_, data) => new KeptTally((int)data!, said => ImmutableInterlocked.Update(ref _heard, static (heard, said) => heard.Add(said), said), Volatile.Read(ref _shelves)));
+            (_, data) => Created(global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ?? new KeptTally((int)data!, said => ImmutableInterlocked.Update(ref _heard, static (heard, said) => heard.Add(said), said), Volatile.Read(ref _shelves)));
         return PageServer.StartWithAsync(
             fixture,
             services ?? (static _ => { }),

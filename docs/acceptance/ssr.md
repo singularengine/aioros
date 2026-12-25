@@ -2862,7 +2862,7 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 - **Given** the page of SSR-681, whose carried `Count` names `Note` among the members its hooks build and has a replay writer that records it ran
 - **When** a visitor presses Add, then has the note filled past 4,096 characters, then presses Add again
-- **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
+- **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, on Avalonia's thread, where the page's models are created (a hook may build an Avalonia object), and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
 
 ## Prefetch
 

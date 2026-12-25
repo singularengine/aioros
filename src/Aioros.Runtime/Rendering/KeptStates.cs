@@ -39,6 +39,7 @@ public sealed partial class KeptStates : IDisposable
     private readonly string _purpose;
     private readonly KeptScope _scope;
     private readonly string?[] _loaded;
+    private readonly List<(KeptMember Member, string? Text)> _replays = [];
     private (string Plain, string Sealed)? _written;
 
     private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal)
@@ -173,12 +174,12 @@ public sealed partial class KeptStates : IDisposable
             }
         }
 
-        foreach (var (index, value) in carried.OrderBy(kept => Replays(kept.Index, left)))
+        foreach (var (index, value) in carried)
         {
             var member = _members[index];
-            if (Replays(index, left) && member.Replay is { } replay)
+            if (Replays(index, left) && member.Replay is not null)
             {
-                _ = member.Slot >= fresh.Length || fresh[member.Slot] is not { } model || replay(model, value);
+                _replays.Add((member, value));
             }
             else
             {
@@ -242,6 +243,41 @@ public sealed partial class KeptStates : IDisposable
         }
 
         return null;
+    }
+
+    /// <summary>Whether <see cref="Restore"/> or <see cref="Carry"/> left members to restore through their setters (<see cref="Replay"/>).</summary>
+    public bool Replaying => _replays.Count > 0;
+
+    /// <summary>
+    /// Restores, through their setters, the members <see cref="Restore"/> or <see cref="Carry"/> left for it, after every
+    /// other: called where the page's models are created (<see cref="IModelThread"/>), as their change hooks may build
+    /// Avalonia objects. Returns <see langword="false"/> when one refuses its value or throws.
+    /// </summary>
+    public bool Replay(ImmutableArray<object?> models)
+    {
+        var replays = _replays.ToList();
+        _replays.Clear();
+        foreach (var (member, text) in replays)
+        {
+            try
+            {
+                if (member.Slot < models.Length && models[member.Slot] is { } model && !member.Replay!(model, text))
+                {
+                    return false;
+                }
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                if (_scope.Log is { } log)
+                {
+                    NotRestored(log, error, member.Path, _scope.Path);
+                }
+
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void Dispose() => Ambient.Value = _outer;
@@ -351,9 +387,13 @@ public sealed partial class KeptStates : IDisposable
         {
             var member = _members[index];
             var text = kept.Value.GetString();
-            return replay && member.Replay is { } setter
-                ? member.Slot >= models.Length || models[member.Slot] is not { } model || setter(model, text)
-                : Write(member, models, text);
+            if (replay && member.Replay is not null)
+            {
+                _replays.Add((member, text));
+                return true;
+            }
+
+            return Write(member, models, text);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

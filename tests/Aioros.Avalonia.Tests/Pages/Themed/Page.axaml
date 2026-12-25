@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.ThemedPage">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="Paper" Color="#F4F1EA" /></ResourceDictionary>
+        <ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="Paper" Color="#101418" /></ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Border Background="{DynamicResource Paper}">
+    <ToggleSwitch Name="Light" IsChecked="True" IsCheckedChanged="OnThemeToggled" />
+  </Border>
+</UserControl>

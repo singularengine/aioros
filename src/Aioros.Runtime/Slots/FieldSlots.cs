@@ -52,12 +52,13 @@ internal static class FieldSlots
         var set = paths.Setter(path);
         return field.Kind switch
         {
-            "text" or "choice" => (scope, value) => SetIf(set, scope, value is not null, value),
+            "text" => (scope, value) => SetIf(set, scope, value is not null && (value.Length > 0 || get(scope) is not null), value),
+            "choice" => (scope, value) => SetIf(set, scope, value is not null, value),
             "check" => Check(field, set),
             "toggle" => (scope, value) => SetIf(set, scope, field.Argument == "on", value is not null),
             "number" => Number(field, set),
             "masked" => Masked(field, get, set),
-            "state" => State(field, set),
+            "state" => State(field, get, set),
             "slider" => Slider(field, set),
             "date" => (scope, value) => SetIf(set, scope, FieldValues.TryDate(value, out var date), date),
             "date-offset" => (scope, value) => SetIf(set, scope, FieldValues.TryDate(value, out var date), Offset(date, get(scope))),
@@ -134,9 +135,10 @@ internal static class FieldSlots
     };
 
     /// <summary>A travelling state's posted text written as its property's type, as the engine parses it; text that does not parse is left out.</summary>
-    private static FieldBinding? State(SlotSpec field, Action<object?, object?> set) => field.Argument switch
+    private static FieldBinding? State(SlotSpec field, ValueGetter get, Action<object?, object?> set) => field.Argument switch
     {
-        "string" => (scope, value) => SetIf(set, scope, value is not null, value),
+        "string" => (scope, value) => SetIf(set, scope, value is not null && (value.Length > 0 || get(scope) is not null), value),
+        "decimal?" => (scope, value) => SetIf(set, scope, value?.Length == 0 || decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out _), value is { Length: > 0 } text && decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? amount : null),
         "int" => (scope, value) => SetIf(set, scope, int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number), number),
         "double" => (scope, value) => SetIf(set, scope, double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var real), real),
         "bool" => (scope, value) => SetIf(set, scope, bool.TryParse(value, out var flag), flag),

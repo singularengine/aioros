@@ -124,6 +124,13 @@ public sealed record PostOutcome(PostStatus Status, CompiledPage? Page)
     /// models it opened the prompt with, which the page is then written and sealed from. Default when the post ran on its own.
     /// </summary>
     public ImmutableArray<object?> Models { get; init; }
+
+    /// <summary>
+    /// The theme the page's code chose while the post ran (<c>light</c>, <c>dark</c> or <c>system</c>), set on the
+    /// application as a desktop app sets it, which the answer is written in and the web target keeps as the visitor's; null
+    /// when it chose none (ENGINE-581).
+    /// </summary>
+    public string? Theme { get; init; }
 }
 
 /// <summary>A position in an app's XAML: the file relative to the project (<c>Pages/inbox/Page.axaml</c>), the line and the column, from 1.</summary>

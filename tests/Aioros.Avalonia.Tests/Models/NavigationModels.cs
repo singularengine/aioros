@@ -249,6 +249,22 @@ public sealed partial class Planets : ObservableObject
     private void Pick() => Selected = Jupiter;
 }
 
+public sealed partial class Arcade : ObservableObject
+{
+    public ImmutableArray<Planet> Games { get; } = [Planets.Earth, Planets.Jupiter];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Selected))]
+    public partial int Index { get; set; }
+
+    public Planet Selected => Games[Math.Clamp(Index, 0, Games.Length - 1)];
+
+    public string? Launched { get; private set; }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Play() => Launched = Selected.Name;
+}
+
 public sealed partial class Crew : ObservableObject
 {
     [ObservableProperty]

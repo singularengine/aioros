@@ -1,6 +1,7 @@
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Runtime.Rendering;
 using Aioros.Avalonia.Plans;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
@@ -159,7 +160,7 @@ internal static class OverlayWriters
             return;
         }
 
-        var name = ErrorClass(context, control);
+        var (name, item, shown) = ErrorClass(context, control);
         if (!described)
         {
             var color = ThemeResources.Css(control, "SystemControlErrorTextForegroundBrush", "#c42b1c");
@@ -168,11 +169,8 @@ internal static class OverlayWriters
 
         var errors = Slots.ErrorsOf(path);
         var text = Slots.FormatOf("error-text");
-        context.Plan.Add(new RepeatNode(errors.Getter, [
-            new LiteralNode($"<div role=\"alert\" class=\"{name}\">"),
-            new ValueNode(Slots.Self.Getter, text.Formatter) { Source = Slots.Self.Spec, FormatSpec = text.Spec },
-            new LiteralNode("</div>"),
-        ]) { Source = errors.Spec });
+        var message = item.IsDefault ? [new ValueNode(Slots.Self.Getter, text.Formatter) { Source = Slots.Self.Spec, FormatSpec = text.Spec }] : ErrorItems.Planned(item, shown).ToArray();
+        context.Plan.Add(new RepeatNode(errors.Getter, [new LiteralNode($"<div role=\"alert\" class=\"{name}\">"), .. message, new LiteralNode("</div>")]) { Source = errors.Spec });
     }
 
     /// <summary>
@@ -183,43 +181,51 @@ internal static class OverlayWriters
         LocalBindings.Of(control, validated) is IDescription { Description: { } path } && !path.Contains("DataContext", StringComparison.Ordinal)
         && (path.StartsWith("$templatedParent.", StringComparison.Ordinal) || ElementBindings.ElementOf(control, path) is not null);
 
-    private static string ErrorClass(HtmlContext context, Control control)
+    private static (string Name, ImmutableArray<IPlanNode> Item, string Shown) ErrorClass(HtmlContext context, Control control)
     {
-        var css = ErrorLook(control) ?? $"color:{ThemeResources.Css(control, "SystemControlErrorTextForegroundBrush", "#c42b1c")};font-size:12px;margin-top:4px;";
+        var (look, item, shown) = ErrorLook(context, control);
+        var css = look ?? $"color:{ThemeResources.Css(control, "SystemControlErrorTextForegroundBrush", "#c42b1c")};font-size:12px;margin-top:4px;";
         var name = "ve" + CssValues.Hash(css);
         context.Sheet.AddRule(name, $".{name}{{{css}overflow-wrap:anywhere}}\n");
-        return name;
+        return (name, item, shown);
     }
 
     /// <summary>
     /// The look of a message as the control's <c>DataValidationErrors</c> theme writes it: its error template realized for
     /// a message (the control's own, or a probe set with an animation's priority and taken back), its text's color, font
     /// and line height, and the margins between it and the field, both inside the element that holds the control's whole
-    /// box; nothing when the control's template shows no messages.
+    /// box; nothing when the control's template shows no messages. A template that draws more than the text gives the
+    /// item it realizes for the message, written, and the margins around that item (<see cref="ErrorItems"/>).
     /// </summary>
-    private static string? ErrorLook(Control control)
+    private static (string? Css, ImmutableArray<IPlanNode> Item, string Shown) ErrorLook(HtmlContext context, Control control)
     {
         ThemeLooks.ExpandTemplates(control);
         if ((control as DataValidationErrors ?? control.GetVisualDescendants().OfType<DataValidationErrors>().FirstOrDefault()) is not { } errors)
         {
-            return null;
+            return (null, default, string.Empty);
         }
 
-        using var probe = DataValidationErrors.GetHasErrors(control) ? null : control.SetValue(DataValidationErrors.ErrorsProperty, Probe, BindingPriority.Animation);
+        var probed = !DataValidationErrors.GetHasErrors(control);
+        using var probe = probed ? control.SetValue(DataValidationErrors.ErrorsProperty, Probe, BindingPriority.Animation) : null;
         ThemeLooks.ExpandTemplates(errors);
         var shown = DataValidationErrors.GetErrors(control)?.Select(error => error is Exception exception ? exception.Message : error?.ToString()).ToHashSet(StringComparer.Ordinal) ?? [];
         if (errors.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Text is { } message && shown.Contains(message)) is not { } text)
         {
-            return null;
+            return (null, default, string.Empty);
         }
 
-        var margin = text.GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, errors)).OfType<Control>().Prepend(text)
+        var item = ErrorItems.Drawn(errors, text);
+        var margin = (item ?? text).GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, errors)).OfType<Control>().Prepend(item is null ? text : new Control())
             .Aggregate(default(Thickness), (sum, part) => sum + part.Margin);
         var css = new StringBuilder();
-        BoxStyles.Font(css, text.FontSize, text.FontWeight, text.Foreground);
-        css.Append(text.LineHeight > 0 ? $"line-height:{CssValues.Px(text.LineHeight)};" : string.Empty);
+        if (item is null)
+        {
+            BoxStyles.Font(css, text.FontSize, text.FontWeight, text.Foreground);
+            css.Append(text.LineHeight > 0 ? $"line-height:{CssValues.Px(text.LineHeight)};" : string.Empty);
+        }
+
         css.Append(margin == default ? string.Empty : $"margin:{BoxStyles.Edges(margin)};");
-        return css.ToString();
+        return (css.ToString(), item is null ? default : ErrorItems.Write(context, item, probed), text.Text!);
     }
 
     private static readonly object[] Probe = ["\u2060"];
@@ -236,11 +242,23 @@ internal static class OverlayWriters
             context.Plan.Fail($"{control.GetType().Name} shows data validation errors");
         }
 
-        var name = ErrorClass(context, control);
+        var (name, item, shown) = ErrorClass(context, control);
         foreach (var error in errors)
         {
             var message = error is Exception exception ? exception.Message : Convert.ToString(error, CultureInfo.InvariantCulture);
-            context.Plan.Literal($"<div role=\"alert\" class=\"{name}\">{CssValues.Encode(message)}</div>");
+            if (item.IsDefault)
+            {
+                context.Plan.Literal($"<div role=\"alert\" class=\"{name}\">{CssValues.Encode(message)}</div>");
+                continue;
+            }
+
+            context.Plan.Literal($"<div role=\"alert\" class=\"{name}\">");
+            foreach (var node in ErrorItems.For(item, shown, message ?? string.Empty))
+            {
+                context.Plan.Add(node);
+            }
+
+            context.Plan.Literal("</div>");
         }
     }
 

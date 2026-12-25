@@ -10,6 +10,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- A field whose change the page's code handles (`IsCheckedChanged`, `ValueChanged`, `SelectionChanged`, `TextChanged` in its code-behind) posts as it changes, and the engine answers it, so the handler runs on the server; a theme the handler sets on the application (`RequestedThemeVariant`) becomes the visitor's theme, kept in the `theme` cookie as `/theme/{name}` keeps it, without changing the application other visitors share; the field's value travels sealed, so each flip raises its event from where the visitor left it. Ticker's theme switch flipped in the browser and did nothing (Ticker, GENERATOR-455, ENGINE-580, ENGINE-581, ENGINE-582, SSR-660, #PRA).
 - A `ListBox` whose panel virtualizes and an `ItemsRepeater` write their first 100 items and grow by 100 as the visitor scrolls near the end, from the plan; the lab's Catalog of 10,000 rows went from a 9.2 MB page and 19 s GET to 98 KB and 12–23 ms warm, its warm-up from 46 s to 2.6 s (ITEMS-155, ITEMS-156, #277).
 - `ItemsRepeater` (the `Avalonia.Controls.ItemsRepeater` package) is written as its layout lays it out: `UniformGridLayout` as a CSS grid, `StackLayout` and `WrapLayout` as flex, in a window; it was not written at all (ITEMS-157, #277).
 - `a:Web.Keep` keeps positional records and immutable lists of them (`ImmutableList<CartLine>`), so a basket of lines survives posts (GENERATOR-451, #277).
@@ -42,6 +43,15 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A named input another element reads (`{Binding #size.Value}`, `#friends.IsChecked`) posts as it changes, and an element that passes it on (a list's `Tag` its items read through `RelativeSource`) is read through the input's local path; the toggle and the slider did nothing until another post, and the list's `Tag` cost the page its plan (Arcade Hub, ENGINE-579, #PRA).
+- A command button in a `TransitioningContentControl`'s `ContentTemplate` runs after a selection changed the content; its post was refused as stale (409) and the page reloaded (Arcade Hub, NAVIGATION-127, #PRA).
+- An empty optional `TextBox` or `AutoCompleteBox` whose model holds no text keeps its `null`, as the desktop does; it posted `""`, which a validation then rejected (Intake, TEXT-104, #PRA).
+- A `NumericUpDown` shows its value in its `FormatString` (`F2`, `N0`, `{0:N0} kg`), a format that writes more than a number as a text box the server parses as Avalonia does; the format was ignored (Intake, TEXT-105, #PRA).
+- A `DataValidationErrors` `ErrorTemplate` that draws its message (an icon and a text) is written for each message; the web wrote Fluent's plain text (Intake, TEXT-106, #PRA).
+- The values of the fields a page may hide (its form shown by a bound `IsVisible`) travel with each post in a sealed state, so a command that hides them and a later one that shows them again keeps what the visitor entered; they came back empty (Intake, ENGINE-577, #PRA).
+- A carousel whose `SelectedIndex` a command changes follows the selected slide; its script snapped back and posted the old index, so Next reset the slide (Haven, ITEMS-160, #PRA).
+- A link from a page whose text area the visitor touched shows the next page's text there and does not ask to leave the page; the area kept the first page's text and every link asked "Leave this page?", which also hung the lab's demo driver on the dialog (Folio, SSR-659, #PRA).
+- A control a command adds to a layer the pointer passes through (`IsHitTestVisible="False"`, an animation's fly layer) is no prompt, so the next post is not refused and the page not reloaded; Catalog's price filter after Add did not apply (Catalog, ENGINE-578, #PRA).
 - A `ScrollViewer`'s `Offset` a page's code sets as it loads (in its `Loaded` handler) scrolls the browser's viewer there, as the desktop does; it was reported (`AIOROS069`) and the viewer opened at its top (LAYOUT-120, #279).
 - A `MenuItem` with a command is clicked as Avalonia's menu clicks it: a toggle item flips before its command runs, and its `Click` is raised, so a handler added with `handledEventsToo` runs after the command; the web ran the command alone (NAVIGATION-126, #279).
 - A post renders in the culture its view model chose: a `CultureInfo.CurrentCulture` set in a changed hook was given back by the execution context, so a `StringFormat` used the previous post's culture (SSR-651, SSR-652, #277).

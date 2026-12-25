@@ -54,6 +54,7 @@ internal static class ItemParts
     public static string PostsChange(SelectingItemsControl list) =>
         new global::Avalonia.AvaloniaProperty[] { SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty }
             .Any(property => (LocalBindings.Of(list, property) ?? (list.TemplatedParent is null ? null : BindingOperations.GetBindingExpressionBase(list, property))) is { } binding && BindingModes.WritesToSource(binding))
+            || ChangedFields.Handled(list)
             ? " data-change"
             : string.Empty;
 

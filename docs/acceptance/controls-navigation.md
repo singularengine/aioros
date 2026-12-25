@@ -545,3 +545,12 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a page whose menu holds an item with a command logging `archived`, a `Click` handler in XAML logging `archive clicked` and a handler added with `handledEventsToo` logging whether the click was handled, and a check box item with a command logging the model's `Pinned`, its `IsChecked` bound two way to `Pinned`, which is false
 - **When** a post presses the first item, and another post presses the second
 - **Then** the first post logs `archived`, then `seen True`, and not `archive clicked`; the second sets `Pinned` before its command runs, which logs `pin True`; the plan leaves both presses to the engine.
+
+## Transitioning content the visitor acts in
+
+### NAVIGATION-127: A command button in a transitioning content's template runs in the content the list selected
+
+- **Given** a `TransitioningContentControl` with a `CrossFade` whose `Content` is the game a `ListBox` selects (`SelectedIndex` bound two way) and whose `ContentTemplate` holds a `Play` button bound to the page's command through `$parent[UserControl]` (Arcade Hub's hero)
+- **When** a post selects the second game, and a post from that answer presses its `Play` button
+- **Then** the second post is answered with 200, runs the command once on the second game and keeps it selected, instead of being refused as stale (409) and reloading the page on the first game: the button the answer wrote is the one the content shows after the selection's transition, whichever of the control's two presenters holds it.
+

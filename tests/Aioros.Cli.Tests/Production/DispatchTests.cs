@@ -60,7 +60,6 @@ public sealed partial class ProductionAppTests
             Assert.Contains("Precompiled 6 of 6 pages", precompiled.Output, StringComparison.Ordinal);
             Assert.All(answers, answer => Assert.All(DispatchWalks.Single(walk => walk.Route == answer.Route).Shows, shown => Assert.Contains(shown, answer.Body, StringComparison.Ordinal)));
             Assert.All(firsts, static first => Assert.DoesNotContain("name=\"_k\"", first, StringComparison.Ordinal));
-            Assert.All(answers, static answer => Assert.DoesNotContain("name=\"_s0\"", answer.Body, StringComparison.Ordinal));
             Assert.DoesNotContain("Quarter", sealedState, StringComparison.Ordinal);
             Assert.Equal((HttpStatusCode.SeeOther, HttpStatusCode.SeeOther), (tampered.StatusCode, plain.StatusCode));
             var posts = (await File.ReadAllLinesAsync(log, cancellation)).Select(static line => line.Split('\t')).Where(static line => line[1] == "POST" && line[^1] != "409").ToList();

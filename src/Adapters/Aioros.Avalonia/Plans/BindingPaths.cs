@@ -1,8 +1,8 @@
+using Aioros.Runtime.Slots;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 
-using Aioros.Runtime.Slots;
 
 namespace Aioros.Avalonia.Plans;
 
@@ -355,7 +355,7 @@ internal sealed class BindingPaths
     /// <summary>The path of a binding that reads another element: the value of a local input, a property of it bound to a path, or its data context and a member path, from the plan scope that holds that data context.</summary>
     private string? ElementPath(AvaloniaObject target, StyledElement source, string? name, string tail, string description)
     {
-        if (name is not null && tail.Length == 0 && Registered(source, name) is { } read && _local(source, read) is { } local)
+        if (name is not null && tail.Length == 0 && Registered(source, name) is { } read && (_local(source, read) ?? PassedLocal(source, read)) is { } local)
         {
             return local;
         }
@@ -492,6 +492,37 @@ internal sealed class BindingPaths
     private static AvaloniaProperty? Registered(StyledElement source, string name) =>
         AvaloniaPropertyRegistry.Instance.GetRegistered(source).Concat(AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(source.GetType()))
             .FirstOrDefault(candidate => candidate.Name == name);
+
+    /// <summary>
+    /// The local path an element passes on: its property bound to a local input of another element (a list's
+    /// <c>Tag="{Binding #size.Value}"</c>, which its items read through <c>RelativeSource</c>), followed, or nothing.
+    /// </summary>
+    private string? PassedLocal(StyledElement source, AvaloniaProperty property)
+    {
+        if (_passing > 8 || LocalBindings.Of(source, property) is not IDescription { Description: ['#', ..] chained } || ElementBindings.Parse(chained) is not { Success: true } match
+            || match.Groups["rest"].Value.Length > 0)
+        {
+            return null;
+        }
+
+        _passing++;
+        try
+        {
+            if (AncestorPath(source, chained) is not { } path || !LocalPaths.TryRead(path, out _))
+            {
+                return null;
+            }
+
+            _followed.Follow(source, property);
+            return path;
+        }
+        finally
+        {
+            _passing--;
+        }
+    }
+
+    private int _passing;
 
     private string? BoundThrough(StyledElement source, string name, string rest)
     {

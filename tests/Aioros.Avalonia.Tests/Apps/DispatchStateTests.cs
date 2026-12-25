@@ -59,7 +59,6 @@ public sealed class DispatchStateTests(EngineFixture fixture)
         Assert.Equal(walk.Presses.Length, engine.Count);
         Assert.All(walk.Shows, shown => Assert.Contains(shown, WebUtility.HtmlDecode(html), StringComparison.Ordinal));
         Assert.Matches("<input type=\"hidden\" name=\"_k\" value=\"[^\"]+\">", html);
-        Assert.DoesNotContain("name=\"_s0\"", html, StringComparison.Ordinal);
     }
 
     [Theory]

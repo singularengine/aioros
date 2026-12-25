@@ -43,6 +43,21 @@ public sealed partial class DialogPostTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-578")]
+    public async Task AControlAddedToALayerThePointerPassesThroughIsNoPromptAsync()
+    {
+        static string Body(bool hit) => $"""<StackPanel><m:PromptHost Height="40" IsHitTestVisible="{hit}" /><Button Content="Fly" Command="{"{"}Binding FlyCommand{"}"}" /></StackPanel>""";
+        async Task<bool> PromptsAsync(bool hit)
+        {
+            var shown = await fixture.HtmlAsync(Body(hit), new Flying());
+            var posted = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Body(hit), nameof(Flying)), [new Flying()], Names.Form(shown, ("_btn", "0|")), [], "light", TestContext.Current.CancellationToken, planAnswers: true);
+            return posted.Shows;
+        }
+
+        Assert.Equal((false, true), (await PromptsAsync(false), await PromptsAsync(true)));
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-309")]
     public async Task APostThePlanAnswersIsNotWrittenUnlessItLeftAPromptAsync()
     {

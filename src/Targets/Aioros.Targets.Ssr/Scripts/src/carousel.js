@@ -43,6 +43,7 @@ const doc = document,
         t[n].setAttribute("aria-current", "true");
       }
     }
+    (c._m ||= new Set).add(n);
     ownElements(c, '[data-aioros-slide="-1"]').forEach(b => b.disabled = !w && n == 0);
     ownElements(c, '[data-aioros-slide="1"]').forEach(b => b.disabled = !w && n == l.length - 1);
   },
@@ -59,9 +60,12 @@ const doc = document,
     markSelected(c, n);
   },
   init = () => doc.querySelectorAll(carouselSelector).forEach(c => {
-    if (c._i) markSelected(c, c._t ?? nearestIndex(c));else {
+    const j = selectedIndex(c),
+      m = c._m;
+    c._m = null;
+    if (c._i && !m?.has(j)) goTo(c, j);else if (c._i) markSelected(c, c._t ?? nearestIndex(c));else {
       c._i = 1;
-      goTo(c, selectedIndex(c), 1);
+      goTo(c, j, 1);
     }
   });
 doc.addEventListener("click", e => {

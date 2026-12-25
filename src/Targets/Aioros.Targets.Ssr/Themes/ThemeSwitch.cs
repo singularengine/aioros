@@ -38,11 +38,10 @@ public static class ThemeSwitch
             return designed;
         }
 
-        var request = http.Request;
         return Preference(http) switch
         {
             Dark => Dark,
-            SystemPreference => (request.Headers.TryGetValue(Hint, out var hint) ? hint.ToString().Trim().Trim('"') : request.Cookies[SystemCookie]) == Dark ? Dark : Light,
+            SystemPreference => Device(http),
             _ => Light,
         };
     }
@@ -97,6 +96,22 @@ public static class ThemeSwitch
 
         return Results.Redirect(BackTo(http));
     }
+
+    /// <summary>
+    /// Keeps the theme a post's code chose on the application (<c>light</c>, <c>dark</c> or <c>system</c>) as the
+    /// visitor's, as <c>/theme/{name}</c> does, and gives the one the answer is written in (ENGINE-581).
+    /// </summary>
+    public static string Choose(HttpContext http, string chosen)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var next = chosen is Dark or SystemPreference ? chosen : Light;
+        Remember(http, next);
+        return next == SystemPreference ? Device(http) : next;
+    }
+
+    /// <summary>The device's color scheme, from the hint, else from <see cref="SystemCookie"/>; light when the browser tells neither.</summary>
+    private static string Device(HttpContext http) =>
+        (http.Request.Headers.TryGetValue(Hint, out var hint) ? hint.ToString().Trim().Trim('"') : http.Request.Cookies[SystemCookie]) == Dark ? Dark : Light;
 
     /// <summary>The visitor's choice, or the app's default theme for a visitor who has made none (<see cref="Hosting.SsrOptions.Theme"/>).</summary>
     private static string Preference(HttpContext http) =>

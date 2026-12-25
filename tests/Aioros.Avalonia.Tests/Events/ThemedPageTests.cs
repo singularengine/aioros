@@ -1,0 +1,72 @@
+using System.Text.RegularExpressions;
+using Aioros.Avalonia.Plans;
+using Aioros.Avalonia.Tests.Controls;
+using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
+using Avalonia;
+using Avalonia.Styling;
+
+namespace Aioros.Avalonia.Tests.Events;
+
+public sealed class ThemedPageTests(EngineFixture fixture)
+{
+    [Fact]
+    [Trait("AC", "ENGINE-580")]
+    public async Task AFieldWhoseChangeThePagesCodeHandlesPostsAsItChangesAsync()
+    {
+        var model = new Handling();
+        var page = PageServer.Page("/themed", "Themed", _ => model);
+        var compiled = await fixture.RenderAsync(page, "light", model);
+        var html = EngineFixture.Body(compiled, model);
+        var field = Regex.Match(html, "<input type=\"checkbox\" role=\"switch\" name=\"(f[^\"]+)\"[^>]*data-change").Groups[1].Value;
+        var form = Names.Form(html);
+
+        var planned = await PlanForms.ApplyAsync(compiled.Plan, [model], form, new AdapterSlotResolver());
+        var outcome = await fixture.PostInOrderAsync(page, model);
+
+        Assert.NotEmpty(field);
+        Assert.Null(planned);
+        Assert.Equal(PostStatus.Rendered, outcome.Status);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-581")]
+    public async Task AThemeThePagesCodeSetsOnTheApplicationBecomesTheVisitorsThemeAsync()
+    {
+        var model = new Handling();
+        var page = PageServer.Page("/themed", "Themed", _ => model);
+        var before = await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant, TestContext.Current.CancellationToken);
+        await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark, TestContext.Current.CancellationToken);
+
+        try
+        {
+            var outcome = await fixture.PostInOrderAsync(page, model);
+            var html = EngineFixture.Body(outcome.Page!, model);
+
+            Assert.Equal("dark", outcome.Theme);
+            Assert.Contains("#101418", outcome.Page!.Css + html, StringComparison.Ordinal);
+            Assert.Equal(ThemeVariant.Dark, await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await fixture.Engine.DispatchAsync(() => Application.Current!.RequestedThemeVariant = before, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-582")]
+    public async Task AFieldWhoseChangeThePagesCodeHandlesChangesFromTheValueTheVisitorLeftAsync()
+    {
+        var model = new Handling();
+        var page = PageServer.Page("/themed", "Themed", _ => model);
+        var off = await fixture.PostInOrderAsync(page, model);
+        var shown = EngineFixture.Body(off.Page!, model);
+        var held = Regex.Match(shown, "<input type=\"hidden\" name=\"(_s\\d+)\" value=\"([^\"]+)\"");
+
+        var on = await fixture.Engine.PostAsync(page, [model], Names.Form(shown, ("f0", "on"), (held.Groups[1].Value, held.Groups[2].Value)), [], "dark", TestContext.Current.CancellationToken);
+
+        Assert.True(held.Success, shown);
+        Assert.Equal("light", on.Theme);
+    }
+}

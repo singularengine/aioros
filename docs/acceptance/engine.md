@@ -764,6 +764,12 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **When** the engine answers a post of the check box
 - **Then** the answer writes the grid with its rows and opens no prompt: a prompt is a control the post added to a panel of the page the app wrote, not to a panel a template built (the grid's `DataGridRowsPresenter`, whose rows appeared as two open `<dialog class="prompt">` after every post of Gallery's `/controls/items`)
 
+### ENGINE-578: A control added to a layer the pointer passes through is no prompt
+
+- **Given** a page whose command adds a box to a panel that is not hit-testable (`IsHitTestVisible="False"`, the fly layer an add-to-basket animation draws its thumbnail on, Catalog's), and the same page with a hit-testable panel
+- **When** the engine answers a press of the command
+- **Then** the first answer opens no prompt, so the page is not kept for it and the next post (a price filter) is not refused as stale, which reloaded the page and lost its search; the second still opens one, since a prompt is a control the visitor can answer.
+
 ### ENGINE-486: A menu item's command is the plan's, and an item without one is named
 
 - **Given** a menu item with a command and a text parameter (`Open`, `notes`), and one whose parameter the plans file cannot hold (an `x:Int32`)
@@ -1450,6 +1456,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** the pages are rendered
 - **Then** the first carries one hidden input per named property (`<input type="hidden" name="_s0" value="0">`, `_s1`, `_s2`, `_s3`) in the logical tree's order, each holding the property's invariant text, the hidden control's included, and the second carries none.
 
+### ENGINE-577: The values of fields a page may hide travel while they are hidden
+
+- **Given** a page whose form (a `TextBox` bound to `Name`, a `NumericUpDown` bound to `Weight`, a `CheckBox` bound to `Consent`) is shown while `Submitted` is false, beside a summary bound to `Name` shown while it is true, kept with `a:Web.Keep="Submitted"`, a command that sets `Submitted` and one that clears it (Intake's check-in)
+- **When** a post fills the form and presses the first command, and a second post, from its answer, presses the other
+- **Then** the first answer shows the summary with the posted name and carries the hidden form's values in sealed state inputs; the second answer shows the form holding the name, the weight and the consent the first post gave, as the desktop's view model keeps them, through the engine and through the plan; a field the post shows still binds its posted value over the one that travelled, a field holding `null` keeps it, and a field outside any bound visibility carries no state.
+
 ### ENGINE-266: Control states are restored before the button is looked for
 
 - **Given** the control of ENGINE-265 at its first step, its `Next` button shown only at the first step and its `Finish` button only at the second
@@ -1726,6 +1738,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a drawer page whose drawer header and drawer hold local inputs (a toggle switch, a check box), which the drawer page shows without making them its logical children, beside a local text box in its content page
 - **When** it is planned
 - **Then** each of the three reads a local path (the page's inputs are looked for in its logical tree, then in what only its visual tree holds that no template built); a template's own parts (a numeric up-down's text box) are not looked for.
+
+### ENGINE-579: A named input another element reads posts as it changes, through the elements that pass it on
+
+- **Given** a toggle named `friends` whose `IsChecked` a panel's `IsVisible` reads (`#friends.IsChecked`), a slider named `size` whose value a label reads with a `StringFormat` and a list's `Tag` reads, the list's items sizing themselves from that `Tag` (`RelativeSource AncestorType=ListBox`), and a check box no binding reads (Arcade Hub's friends toggle and tile-size slider)
+- **When** the page is planned and a post turns the toggle off and moves the slider to 300
+- **Then** the toggle's and the slider's fields carry `data-change`, so the browser posts them as they change as the desktop's bindings follow at once, and the check box's does not; the plan keeps the page, the list's `Tag` read through the slider's local path, and its answer equals the engine's: the panel hidden, `Tiles 300 px`, and each item 300 px wide.
 
 ### ENGINE-316: Named inputs and the bindings that read them share their local paths
 
@@ -2507,3 +2525,28 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose menu item's `Click` handler opens a new window and logs `opened`, the window logging `closed` as it closes
 - **When** a post presses the item
 - **Then** the log is `opened`, `closed`: the window is closed within the post, and the page's own window is not; a window opened outside a press, as the engine's own and a test's are, stays open.
+
+## Changes the page's code handles
+
+### ENGINE-580: A field whose change the page's code handles posts as it changes and its handler runs on the server
+
+- **Given** a page whose code-behind handles a `ToggleSwitch`'s `IsCheckedChanged` (a site of kind `'C'`, GENERATOR-455), the switch on and bound to nothing
+- **When** the page is written, and a post switches it off
+- **Then** its checkbox carries `data-change`, so the browser posts it as it flips, and the post is answered by the engine, not the plan, so the binding raises `IsCheckedChanged` on the server and the handler runs there.
+
+### ENGINE-581: A theme the page's code sets on the application becomes the visitor's theme
+
+- **Given** the page of ENGINE-580 whose handler sets `Application.Current.RequestedThemeVariant` to `Dark` when the switch is off and `Light` when it is on, its background a `DynamicResource` its `ThemeDictionaries` give for each variant (Ticker's theme switch), rendered in the light theme in an application whose own variant is `Dark` (Ticker's `App.axaml`)
+- **When** a post switches it off, setting the variant the application already has
+- **Then** the outcome names the `dark` theme, the answer is written in the dark variant (the dark dictionary's `#101418` background), and the application's own variant is `Dark` again after the post, so no other visitor's page changes; the web target keeps `dark` in the visitor's `theme` cookie, as `/theme/dark` does.
+
+*Precedent: Avalonia applies `Application.RequestedThemeVariant` to every window that sets none, so the desktop's switch restyles its one window at once; a web server hosts every visitor in one application, so the variant is the visitor's, kept in the theme cookie the framework already reads (`ThemeSwitch`), as a site keeps its color scheme per visitor.*
+
+### ENGINE-582: A field whose change the page's code handles changes from the value the visitor left it at
+
+- **Given** the page of ENGINE-581, its switch on in the XAML and bound to nothing
+- **When** a post switches it off, and a post from that answer switches it on again
+- **Then** the first answer carries the switch's value sealed in a `_s` state, and the second post restores it (off) before binding the switch's field, so `IsCheckedChanged` is raised and the second outcome names the `light` theme; without the state the page's XAML gave the switch on again and the post changed nothing, so the theme stayed dark.
+
+*Precedent: the desktop keeps the switch where the visitor left it, so each flip raises its event; ASP.NET Web Forms raises a control's change event by comparing the posted value with the one its view state carried.*
+

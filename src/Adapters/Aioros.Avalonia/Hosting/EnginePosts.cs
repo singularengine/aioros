@@ -32,11 +32,22 @@ internal static class EnginePosts
             PageWindows.Settle(window);
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
-            var status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
-            await PostClock.SettledAsync();
+            var watched = ChosenThemes.Watch();
+            PostStatus status;
+            string? theme;
+            try
+            {
+                status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
+                await PostClock.SettledAsync();
+            }
+            finally
+            {
+                theme = ChosenThemes.Taken(window, watched);
+            }
+
             PageCultures.Following?.Adopt();
             ListWindows.Grow();
-            return Answer(page, status, planAnswers, leaves, keep);
+            return Answer(page, status, planAnswers && theme is null, leaves, keep) with { Theme = theme };
         }
         finally
         {

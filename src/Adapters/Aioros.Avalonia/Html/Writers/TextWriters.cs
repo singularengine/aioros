@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -133,20 +134,17 @@ internal static class TextWriters
     {
         var tag = AutomationSemantics.Heading(text, context.Sheet) ?? WebTags.Text(text, context.Sheet) ?? (text.Classes.Contains("h1") ? "h1" : text.Classes.Contains("h2") ? "h2" : "div");
         var style = context.Box(text, parent);
-        BoxStyles.Font(style, LocalBindings.IsBound(text, TextElement.FontSizeProperty) ? double.NaN : text.FontSize, text.FontWeight, LocalBindings.IsBound(text, TextElement.ForegroundProperty) || context.ColorFromItem(text) ? null : text.Foreground, text.Bounds.Size);
-        style.Append(Typeface(text));
+        var inheritedSize = InheritedText.Read(text, TextElement.FontSizeProperty, "font-size");
+        BoxStyles.Font(style, LocalBindings.IsBound(text, TextElement.FontSizeProperty) || inheritedSize is not null ? double.NaN : text.FontSize, text.FontWeight, LocalBindings.IsBound(text, TextElement.ForegroundProperty) || context.ColorFromItem(text) ? null : text.Foreground, text.Bounds.Size);
+        style.Append(inheritedSize);
+        style.Append(Typeface(text, context.Sheet));
         style.Append(text.TextWrapping == TextWrapping.NoWrap ? "white-space:pre;" : "white-space:pre-wrap;overflow-wrap:anywhere;");
         style.Append(TextWrap(text));
         style.Append(text.Padding == default || LocalBindings.IsBound(text, TextBlock.PaddingProperty) ? string.Empty : $"padding:{BoxStyles.Edges(text.Padding)};");
         style.Append(CssValues.Paint(text.Background, text.Bounds.Size) is { } background ? $"background:{background};" : string.Empty);
         style.Append(Clamp(text));
-        style.Append(text.TextAlignment switch
-        {
-            TextAlignment.Center => "text-align:center;",
-            TextAlignment.Right => "text-align:right;",
-            _ => string.Empty,
-        });
-        style.Append(double.IsNaN(text.LineHeight) ? string.Empty : $"line-height:{CssValues.Px(text.LineHeight)};");
+        style.Append(Aligned(text.TextAlignment));
+        style.Append(LineHeight(text));
         style.Append(TextDecoration(text));
         style.Append(Features(text));
         style.Append(extra);
@@ -168,6 +166,21 @@ internal static class TextWriters
 
         context.Plan.Literal($"</{tag}>");
     }
+
+    /// <summary>The text's alignment, Avalonia's <c>Justify</c> as CSS's, whose last line is aligned to the start as Avalonia aligns it.</summary>
+    private static string Aligned(TextAlignment alignment) => alignment switch
+    {
+        TextAlignment.Center => "text-align:center;",
+        TextAlignment.Right => "text-align:right;",
+        TextAlignment.End => "text-align:end;",
+        TextAlignment.Justify => "text-align:justify;",
+        _ => string.Empty,
+    };
+
+    /// <summary>The text's line height: its own, none when it is bound (its slot writes it), or the one a panel's binding gives it.</summary>
+    private static string LineHeight(TextBlock text) =>
+        InheritedText.Read(text, TextBlock.LineHeightProperty, "line-height")
+        ?? (double.IsNaN(text.LineHeight) || LocalBindings.IsBound(text, TextBlock.LineHeightProperty) ? string.Empty : $"line-height:{CssValues.Px(text.LineHeight)};");
 
     /// <summary>The OpenType features the text turns on or off (tabular digits for a progress, shadcn/ui's <c>tabular-nums</c>), as CSS's <c>font-feature-settings</c>.</summary>
     private static string Features(TextBlock text) =>
@@ -198,14 +211,14 @@ internal static class TextWriters
             : string.Create(CultureInfo.InvariantCulture, $"max-height:{text.MaxLines}lh;overflow:hidden;");
     }
 
-    /// <summary>The text's letter spacing, added after each character as Avalonia adds it, and its italic or oblique face.</summary>
-    private static string Typeface(TextBlock text) =>
+    /// <summary>The text's letter spacing, added after each character as Avalonia adds it, and its italic or oblique face, an upright one Avalonia slants where the font has none.</summary>
+    private static string Typeface(TextBlock text, StyleSheet sheet) =>
         (text.LetterSpacing != 0 ? $"letter-spacing:{CssValues.Px(text.LetterSpacing)};" : string.Empty) + text.FontStyle switch
         {
             FontStyle.Italic => "font-style:italic;",
             FontStyle.Oblique => "font-style:oblique;",
             _ => string.Empty,
-        };
+        } + FontFaces.Upright(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch, sheet);
 
     private static void WriteInlines(HtmlContext context, InlineCollection inlines)
     {
@@ -272,7 +285,7 @@ internal static class TextWriters
 
     private static void WriteRun(HtmlContext context, Run run)
     {
-        var classes = context.Sheet.Class(null, InlineStyle(run, null));
+        var classes = context.Sheet.Class(null, InlineStyle(run, null, context.Sheet));
         context.Plan.Literal(classes.Length == 0 ? string.Empty : $"<span class=\"{classes}\">");
         context.Plan.Value(run, Run.TextProperty);
         context.Plan.Literal(classes.Length == 0 ? string.Empty : "</span>");
@@ -287,7 +300,7 @@ internal static class TextWriters
             Underline => ("u", Inline.TextDecorationsProperty),
             _ => ("span", (AvaloniaProperty?)null),
         };
-        var classes = context.Sheet.Class(null, InlineStyle(span, implied));
+        var classes = context.Sheet.Class(null, InlineStyle(span, implied, context.Sheet));
         context.Plan.Literal(classes.Length == 0 ? $"<{tag}>" : $"<{tag} class=\"{classes}\">");
         WriteInlines(context, span.Inlines);
         context.Plan.Literal($"</{tag}>");
@@ -310,19 +323,45 @@ internal static class TextWriters
         _ => "display:inline-flex;vertical-align:baseline;",
     };
 
-    private static StringBuilder InlineStyle(Inline inline, AvaloniaProperty? implied)
+    private static StringBuilder InlineStyle(Inline inline, AvaloniaProperty? implied, StyleSheet sheet)
     {
         bool Set(AvaloniaProperty property) => property != implied && inline.IsSet(property);
         var style = new StringBuilder();
         style.Append(Set(TextElement.FontSizeProperty) ? $"font-size:{CssValues.Px(inline.FontSize)};" : string.Empty);
         style.Append(Set(TextElement.FontWeightProperty) ? string.Create(CultureInfo.InvariantCulture, $"font-weight:{(int)inline.FontWeight};") : string.Empty);
         style.Append(Set(TextElement.FontStyleProperty) ? $"font-style:{(inline.FontStyle == FontStyle.Normal ? "normal" : "italic")};" : string.Empty);
+        style.Append(Slanted(inline, implied, sheet));
         style.Append(Set(TextElement.ForegroundProperty) && CssValues.Brush(inline.Foreground) is { } color ? $"color:{color};" : string.Empty);
         style.Append(Set(TextElement.BackgroundProperty) && CssValues.Brush(inline.Background) is { } background ? $"background:{background};" : string.Empty);
         style.Append(Set(Inline.TextDecorationsProperty) ? $"text-decoration:{Decorations(inline.TextDecorations)};" : string.Empty);
         style.Append(Set(Inline.TextDecorationsProperty) && Underlines.Offset(inline, inline.TextDecorations) is not "auto" and var offset ? $"text-underline-offset:{offset};" : string.Empty);
+        style.Append(Set(Inline.BaselineAlignmentProperty) ? Standing(inline.BaselineAlignment) : string.Empty);
+        style.Append(Lined(inline, style.Length > 0));
         return style;
     }
+
+    /// <summary>The line height of a run written as an element of a text with a line height: the text's, as Avalonia lays each of its lines at that height.</summary>
+    private static string Lined(Inline inline, bool styled) =>
+        (inline is Span || styled) && inline.FindLogicalAncestorOfType<TextBlock>() is { LineHeight: not double.NaN } ? "line-height:inherit;" : string.Empty;
+
+    /// <summary>The family of a run whose own style or weight Avalonia draws by slanting an upright face (<see cref="FontFaces.Upright"/>).</summary>
+    private static string? Slanted(Inline inline, AvaloniaProperty? implied, StyleSheet sheet) =>
+        (implied != TextElement.FontStyleProperty && inline.IsSet(TextElement.FontStyleProperty)) || (implied != TextElement.FontWeightProperty && inline.IsSet(TextElement.FontWeightProperty))
+            ? FontFaces.Upright(inline.FontFamily, inline.FontStyle, inline.FontWeight, inline.FontStretch, sheet)
+            : null;
+
+    /// <summary>
+    /// Where a run stands on its line, as Avalonia's text line offsets it (<c>TextLineImpl.GetBaselineOffset</c>, read in
+    /// Avalonia 12.2.1): a superscript's box at the top of the line, which raises a smaller run (a footnote mark), a
+    /// subscript's and a bottom's at its bottom, a centered one in its middle.
+    /// </summary>
+    private static string Standing(BaselineAlignment alignment) => alignment switch
+    {
+        BaselineAlignment.Superscript => "vertical-align:top;",
+        BaselineAlignment.Subscript or BaselineAlignment.Bottom or BaselineAlignment.TextBottom => "vertical-align:bottom;",
+        BaselineAlignment.Center => "vertical-align:middle;",
+        _ => string.Empty,
+    };
 
     private static string Decorations(TextDecorationCollection? decorations)
     {

@@ -41,6 +41,7 @@ internal static class FontFaces
         }
 
         style.Append(CultureInfo.InvariantCulture, $"font-family:{(names.Length == 0 ? Fallback : names + "," + Fallback)};");
+        style.Append(LineSpacing.Changed(family, inherited ?? FontManager.Current.DefaultFontFamily));
         foreach (var (source, name) in Sources(family))
         {
             var key = source + "#" + name;
@@ -92,10 +93,58 @@ internal static class FontFaces
     private static FontFamily Resolved(FontFamily? family) =>
         family is null || family.FamilyNames.PrimaryFamilyName == FontFamily.DefaultFontFamilyName ? FontManager.Current.DefaultFontFamily : family;
 
+    /// <summary>
+    /// The family names as CSS lists them, quoted. A CSS generic family (<c>monospace</c>, <c>serif</c>) is written as the
+    /// generic only where it is the first name and the platform's font manager resolves it to a font of its own
+    /// (fontconfig's alias), as Avalonia looks up only a system family's first name; elsewhere it is left out, since
+    /// Avalonia never reaches it and a browser, even for the quoted name, would take the system's alias.
+    /// </summary>
     private static string Names(FontFamily family) =>
-        string.Join(',', family.FamilyNames.Where(name => name != FontFamily.DefaultFontFamilyName).Select(name => "\"" + name.Replace("\"", string.Empty, StringComparison.Ordinal) + "\""));
+        string.Join(',', family.FamilyNames.Select((name, index) => (Name: name, Index: index))
+            .Where(static entry => entry.Name != FontFamily.DefaultFontFamilyName)
+            .Select(static entry => Generic(entry.Name) is not { } generic ? "\"" + entry.Name.Replace("\"", string.Empty, StringComparison.Ordinal) + "\"" : entry.Index == 0 && Resolves(generic) ? generic : null)
+            .OfType<string>());
 
-    private static string Declare(Uri source, string family)
+    private static string? Generic(string name)
+    {
+        var generic = name.Trim().ToLowerInvariant();
+        return generic is "serif" or "sans-serif" or "monospace" or "cursive" or "fantasy" or "system-ui" or "math" or "emoji" or "fangsong"
+            or "ui-serif" or "ui-sans-serif" or "ui-monospace" or "ui-rounded"
+            ? generic
+            : null;
+    }
+
+    private static bool Resolves(string generic) =>
+        FontManager.Current.TryGetGlyphTypeface(new Typeface(generic), out var face)
+        && FontManager.Current.TryGetGlyphTypeface(new Typeface(FontManager.Current.DefaultFontFamily), out var fallback)
+        && face.FamilyName != fallback.FamilyName;
+
+    /// <summary>
+    /// The family of a slanted text whose app's font has no slanted face of its weight: Avalonia then takes the upright face
+    /// of the nearest weight and slants it (<c>FontCollectionBase.TryGetNearestMatch</c> drops the style before the weight,
+    /// read in Avalonia 12.2.1), where a browser would take the italic face of another weight, which is narrower and wraps
+    /// at another word; so the text names a family of the upright faces alone (<c>"Noto Serif Display upright"</c>), which
+    /// the browser slants as Avalonia does. Null where Avalonia finds a slanted face, or the family is not the app's.
+    /// </summary>
+    public static string? Upright(FontFamily? family, FontStyle style, FontWeight weight, FontStretch stretch, StyleSheet sheet)
+    {
+        var resolved = Resolved(family);
+        var sources = style == FontStyle.Normal ? [] : Sources(resolved).ToList();
+        if (sources.Count == 0 || !LineSpacing.Resolved(new Typeface(resolved, style, weight, stretch), out var face) || !face.FontSimulations.HasFlag(FontSimulations.Oblique))
+        {
+            return null;
+        }
+
+        foreach (var (source, name) in sources)
+        {
+            var key = source + "#" + name + " upright";
+            sheet.AddRule("ff" + CssValues.Hash(key), ImmutableInterlocked.GetOrAdd(ref _faces, key, _ => Declare(source, name, upright: true)));
+        }
+
+        return $"font-family:{string.Join(',', sources.Select(static source => "\"" + source.Name + " upright\""))},{Fallback};";
+    }
+
+    private static string Declare(Uri source, string family, bool upright = false)
     {
         var css = new StringBuilder();
         var files = IsFont(source.AbsolutePath) ? [source] : AssetLoader.GetAssets(source, null).Where(asset => IsFont(asset.AbsolutePath));
@@ -104,18 +153,20 @@ internal static class FontFaces
             using var stream = AssetLoader.Open(file);
             using var bytes = new MemoryStream();
             stream.CopyTo(bytes);
-            if (Face.Read(bytes.ToArray()) is not { } face || !string.Equals(face.Family, family, StringComparison.OrdinalIgnoreCase))
+            if (Face.Read(bytes.ToArray()) is not { } face || !Declared(face, family, upright))
             {
                 continue;
             }
 
             var format = file.AbsolutePath.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) ? "opentype" : "truetype";
             var weight = face.Light == face.Heavy ? face.Light.ToString(CultureInfo.InvariantCulture) : string.Create(CultureInfo.InvariantCulture, $"{face.Light} {face.Heavy}");
-            css.Append(CultureInfo.InvariantCulture, $"@font-face{{font-family:\"{family}\";src:url({Path}/{file.Host}{file.AbsolutePath}) format('{format}'){(face.Color is { } color ? $" tech({color})" : string.Empty)};font-weight:{weight};font-style:{(face.Italic ? "italic" : "normal")};font-display:swap}}\n");
+            css.Append(CultureInfo.InvariantCulture, $"@font-face{{font-family:\"{family}{(upright ? " upright" : string.Empty)}\";src:url({Path}/{file.Host}{file.AbsolutePath}) format('{format}'){(face.Color is { } color ? $" tech({color})" : string.Empty)};font-weight:{weight};font-style:{(face.Italic ? "italic" : "normal")};font-display:swap}}\n");
         }
 
         return css.ToString();
     }
+
+    private static bool Declared(Face face, string family, bool upright) => string.Equals(face.Family, family, StringComparison.OrdinalIgnoreCase) && !(upright && face.Italic);
 
     public static bool IsFont(string path) =>
         path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase);

@@ -1859,6 +1859,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the visitor picks Spanish, then Japanese
 - **Then** each post's answer carries `Content-Language` naming the culture picked (`es-ES`, `ja-JP`), the script sets `<html lang>` to it as it applies the answer in place, and the rating reads `4,92`, then `4.92`.
 
+## Work a post started
+
+*Precedent: Avalonia updates the source as the text changes and the view model's debounced search lands a moment later on the same window; Next.js and Remix answer an action once the promise it returned settles, and React's `act()` flushes the timers and effects an update started before it asserts; found in the lab's Catalog, whose debounced search never reached the page.*
+
+### SSR-654: A post's answer waits for the short timers its binding started
+
+- **Given** a view model whose `Query` change starts a search that waits 250 ms on the app's clock (`Task.Delay(…, TimeProvider, token)`) and then sets `Found`, its clock the framework's (`PostClock`) over a fake one, on a page answered by the plan and on one answered by the engine
+- **When** a post types `lamp` into the query, and the fake clock moves 250 ms once the search waits
+- **Then** each answer is sent only after the search ran and shows `found lamp`; a timer due later than one second, or one the view model cancels, is not waited for.
+
 ## Culture setting
 
 ### SSR-222: The cultures setting localizes the website and not the desktop app

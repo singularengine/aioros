@@ -229,7 +229,7 @@ public sealed partial class DataTableTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Table, new PaymentTable());
         var plain = await fixture.OrdinalHtmlAsync("""
             <StackPanel>
-              <TextBox Text="{Binding Source.FilterText}" />
+              <TextBox Text="{Binding Source.FilterText, Mode=OneWay}" />
               <TableView ItemsSource="{Binding Source.Rows}">
                 <TableView.Columns>
                   <TableViewColumn Header="Email"><TableViewColumn.CellTemplate><DataTemplate x:DataType="m:Payment"><TextBlock Text="{Binding Email}" /></DataTemplate></TableViewColumn.CellTemplate></TableViewColumn>

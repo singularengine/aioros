@@ -67,7 +67,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     private async Task<T> InvokeAsync<T>(string? page, Func<T> action, EngineJobs.Queue queue, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
-        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen);
+        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current);
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var cancelled = cancellationToken.Register(() => done.TrySetCanceled(cancellationToken));
         var queued = _jobs.Enqueue(() =>
@@ -99,7 +99,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
         cancellationToken.ThrowIfCancellationRequested();
-        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen);
+        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current);
         var started = new TaskCompletionSource<Task<T>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var queued = _jobs.Enqueue(() =>
         {
@@ -120,24 +120,24 @@ public sealed class AvaloniaHost : IAsyncDisposable
         return await (await started.Task.ConfigureAwait(false)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
     }
 
-    private static T InCulture<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen, ListWindow? Window) caller, Func<T> action)
+    private static T InCulture<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen, ListWindow? Window, PostTimers? Timers) caller, Func<T> action)
     {
-        var own = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen);
-        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen) = caller;
+        var own = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current);
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current) = caller;
         try
         {
             return action();
         }
         finally
         {
-            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen) = own;
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current) = own;
         }
     }
 
     /// <summary>Runs an asynchronous job in the caller's culture; the culture set in this method flows to its continuations and is undone for the thread when it returns.</summary>
-    private static async Task<T> InCultureAsync<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen, ListWindow? Window) caller, Func<Task<T>> action)
+    private static async Task<T> InCultureAsync<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen, ListWindow? Window, PostTimers? Timers) caller, Func<Task<T>> action)
     {
-        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen) = caller;
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following, ListWindows.Chosen, PostClock.Current) = caller;
         return await action();
     }
 

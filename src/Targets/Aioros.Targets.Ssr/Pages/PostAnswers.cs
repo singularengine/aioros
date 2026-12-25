@@ -59,6 +59,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
         var (status, entry, shows, ran, thread) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        await PostClock.SettledAsync();
         DataKeys.End();
         Adopt(http, chosen);
         (models, loaded) = Ran(models, loaded, ran);
@@ -83,6 +84,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private static ChosenCulture Begin(ref ImmutableDictionary<string, string> values)
     {
         values = ListWindows.Use(values);
+        PostClock.Watch();
         return PageCultures.Follow();
     }
 

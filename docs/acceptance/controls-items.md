@@ -521,7 +521,7 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 
 - **Given** Aioros.Cosmo's data table and its filter, a `TextBox` bound two way to `Source.FilterText` with `a:Web.Delay="300"` (so the desktop filters on every keystroke, as shadcn/ui's does, and the web after a pause)
 - **When** the page is rendered
-- **Then** the table's box carries `data-change`, since check boxes of its header and rows are bound two way, and the filter's `<input>` carries `data-change data-delay="300"` (TEXT-41); a text box bound two way without a delay, and a table whose cells bind nothing two way, carry neither.
+- **Then** the table's box carries `data-change`, since check boxes of its header and rows are bound two way, and the filter's `<input>` carries `data-change data-delay="300"` (TEXT-41); a text box bound one way, and a table whose cells bind nothing two way, carry neither.
 
 *Precedent: LiveView's `phx-debounce`; htmx's `hx-trigger="input changed delay:300ms"`; TanStack Table, whose filter input and row check boxes set the table's state as they change.*
 

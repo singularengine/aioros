@@ -75,7 +75,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
             </StackPanel>
             """, new Profile());
 
-        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" placeholder=\"Name\" value=\"Ada\">", html);
+        Assert.Matches("<input type=\"text\" name=\"f0\" data-change data-delay=\"300\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" placeholder=\"Name\" value=\"Ada\">", html);
         Assert.Matches("<textarea name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" wrap=\"off\">Line</textarea>", html);
         Assert.Matches("<input type=\"email\" name=\"f2\"(?: data-aioros-local=\"\")?", html);
     }
@@ -638,7 +638,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var delays = Regex.Matches(html, "<input type=\"text\" name=\"f[0-9]\"(?<marks>[^>]*?) class=").Select(match => match.Groups["marks"].Value).ToList();
         await fixture.PostInOrderAsync(Body, drafts, ("f0", "a"), ("f1", "b"), ("f2", "c"), ("f3", "d"), ("f4", "e"));
 
-        Assert.Equal([" data-change data-delay=\"250\"", " data-change data-delay=\"200\"", " data-change data-delay=\"400\"", "", ""], delays);
+        Assert.Equal([" data-change data-delay=\"250\"", " data-change data-delay=\"200\"", " data-change data-delay=\"400\"", "", " data-change data-delay=\"300\""], delays);
         Assert.Equal(("a", "b", "c", "d", "e"), (drafts.Hinted, drafts.Bound, drafts.Both, drafts.Off, drafts.Plain));
     }
 

@@ -189,7 +189,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** `TextBox`es bound two way to the model: one with `a:Web.Delay="250"` and no binding delay, one whose binding has `Delay=200` and no hint, one with both (`a:Web.Delay="400"` over `Delay=200`), one with `a:Web.Delay="0"` over `Delay=200`, and one with neither
 - **When** the page is rendered
 - **Then**
-  - The first `<input>` carries `data-change data-delay="250"`, the second `data-delay="200"`, the third `data-delay="400"` (the hint, which speaks for the web, wins over the binding), and the last two neither attribute (a hint of 0 says the web does not post the text as it is typed).
+  - The first `<input>` carries `data-change data-delay="250"`, the second `data-delay="200"`, the third `data-delay="400"` (the hint, which speaks for the web, wins over the binding), the fourth neither attribute (a hint of 0 says the web does not post the text as it is typed), and the last `data-change data-delay="300"`: a text box bound two way posts its text once typing pauses for 300 ms, as Avalonia updates the source as the text changes (the lab's Catalog searched as the visitor typed on the desktop, and never on the web).
   - When a post binds a value into each, every model member holds it at once: the hint leaves Avalonia's binding alone, so the native targets update the model on every keystroke, and a binding's own `Delay` updates its source as the post binds it, since the post is sent once the visitor paused.
 
 *Precedent: WPF's and Avalonia's `Binding.Delay`; LiveView's `phx-debounce`, set on the input for the browser alone; Uno's platform XAML namespaces and Aioros's own `a:Web.*` hints, which the native targets ignore.*

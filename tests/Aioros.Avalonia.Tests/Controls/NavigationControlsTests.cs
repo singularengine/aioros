@@ -309,7 +309,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var applied = new Registration();
         var status = await Runtime.Rendering.PlanForms.ApplyAsync(planned.Plan, [applied], Names.On(planned, applied, ("f0", string.Empty)), new Plans.AdapterSlotResolver());
 
-        Assert.Matches("^<div class=\"wb[^\"]*\"><input [^>]*name=\"f0\" aria-invalid=\"true\" aria-describedby=\"e0\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\" class=\"ve[0-9a-f]+\">Order at least one. \\(Parameter 'value'\\)</div></div></div>$", ControlHarness.OrdinalBody(rejected.Page!, order));
+        Assert.Matches("^<div class=\"wb[^\"]*\"><input [^>]*name=\"f0\" data-change data-delay=\"300\" aria-invalid=\"true\" aria-describedby=\"e0\"[^>]*><div id=\"e0\" class=\"vw\"><div role=\"alert\" class=\"ve[0-9a-f]+\">Order at least one. \\(Parameter 'value'\\)</div></div></div>$", ControlHarness.OrdinalBody(rejected.Page!, order));
         Assert.Equal(1, order.Quantity);
         Assert.True(planned.Reusable, planned.Failure);
         Assert.DoesNotContain("role=\"alert\"", ControlHarness.OrdinalBody(planned, new Registration()), StringComparison.Ordinal);

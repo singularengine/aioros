@@ -22,18 +22,22 @@ internal static class ChoiceCards
     /// <summary>
     /// The card a choice's template is: a named root border that draws a frame or holds parts beside its mark and its
     /// content (a description, a shortcut); null for Fluent's, or for a template a label of its mark and content writes
-    /// whole (BUTTONS-86, BUTTONS-87).
+    /// whole (BUTTONS-86, BUTTONS-87). A template a style sets in place of its theme's, its root a named border with no
+    /// indicator (a sheet's tab), is a card whatever its theme (BUTTONS-300).
     /// </summary>
     public static Border? Card(ToggleButton choice)
     {
         ThemeLooks.ExpandTemplates(choice);
-        if (ThemeLooks.FromFluent(choice, choice switch { RadioButton => typeof(RadioButton), CheckBox => typeof(CheckBox), _ => typeof(ToggleButton) })
+        var type = choice switch { RadioButton => typeof(RadioButton), CheckBox => typeof(CheckBox), _ => typeof(ToggleButton) };
+        var styled = ThemeLooks.StyledTemplate(choice, type);
+        if ((ThemeLooks.FromFluent(choice, type) && !styled)
             || choice.GetVisualChildren().FirstOrDefault() is not Border { Name.Length: > 0, Child: not null } card)
         {
             return null;
         }
 
-        return card.BorderThickness != default || Beside(card, Mark(card)) ? card : null;
+        var mark = Mark(card);
+        return card.BorderThickness != default || (styled && mark is null) || Beside(card, mark) ? card : null;
     }
 
     /// <summary>Whether the card shows a part besides its mark and its content: a text or a sized border of its own.</summary>

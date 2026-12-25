@@ -72,6 +72,14 @@ internal static class RangeWriters
 
     public static void WriteProgress(HtmlContext context, ProgressBar bar, ParentKind parent)
     {
+        ThemeLooks.ExpandTemplates(bar);
+        if (!bar.IsIndeterminate && bar.Orientation == Orientation.Horizontal && ThemeLooks.StyledTemplate(bar, typeof(ProgressBar))
+            && RangeParts.Part<Control>(bar, "PART_Indicator") is { } indicator)
+        {
+            WriteTemplatedProgress(context, bar, parent, indicator);
+            return;
+        }
+
         var style = context.Box(bar, parent);
         var progress = ProgressClass(context.Sheet, bar);
         if (!bar.ShowProgressText)
@@ -138,6 +146,48 @@ internal static class RangeWriters
         }
 
         context.Plan.Literal("></progress>");
+    }
+
+    /// <summary>
+    /// A progress bar whose template a style sets (a gradient fill over a track with tick marks) as its template's parts
+    /// inside a <c>progressbar</c> box, its indicator as wide as its value's share of the bar, as Avalonia sizes
+    /// <c>PART_Indicator</c>, from the value written in the box's style, so every value writes the same parts (RANGES-156).
+    /// </summary>
+    private static void WriteTemplatedProgress(HtmlContext context, ProgressBar bar, ParentKind parent, Control indicator)
+    {
+        var span = bar.Maximum - bar.Minimum;
+        context.Sheet.AddRule("pbx", $".pbx{{max-width:100%}}\n");
+        var fill = $"pbw{CssValues.Hash(CssValues.Num(bar.Minimum) + "|" + CssValues.Num(span))}";
+        context.Sheet.AddRule(fill, $".{fill}{{width:clamp(0%,calc((var(--v) - {CssValues.Num(bar.Minimum)}) / {CssValues.Num(span > 0 ? span : 1)} * 100%),100%)!important}}\n");
+        var style = context.Box(bar, parent);
+        context.Plan.Literal($"<div role=\"progressbar\" aria-valuemin=\"{CssValues.Num(bar.Minimum)}\" aria-valuemax=\"{CssValues.Num(bar.Maximum)}\" aria-valuenow=\"");
+        context.Plan.Value(bar, RangeBase.ValueProperty, ValueFormat.CssNumber);
+        context.Plan.Literal("\"");
+        context.Root(bar, "pbx", style);
+        if (BoundStyles.Slots(bar).Count == 0)
+        {
+            context.Plan.Literal(" style=\"--v:");
+            context.Plan.Value(bar, RangeBase.ValueProperty, ValueFormat.CssNumber);
+            context.Plan.Literal("\"");
+        }
+
+        context.Plan.Literal(">");
+        context.PartClasses[indicator] = fill;
+        var held = indicator.SetValue(Layoutable.WidthProperty, double.NaN, global::Avalonia.Data.BindingPriority.Animation);
+        try
+        {
+            foreach (var part in bar.GetVisualChildren().OfType<Control>())
+            {
+                context.Write(part, ParentKind.Single);
+            }
+        }
+        finally
+        {
+            held?.Dispose();
+            context.PartClasses.Remove(indicator);
+        }
+
+        context.Plan.Literal("</div>");
     }
 
     private static Format ProgressText(ProgressBar bar) =>

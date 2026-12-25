@@ -52,6 +52,34 @@ internal static class ThemeLooks
         return ReferenceEquals(own, standard);
     }
 
+    /// <summary>Whether a style gives the control a template other than its theme's (<c>RadioButton.tab</c> setting <c>Template</c>).</summary>
+    public static bool StyledTemplate(TemplatedControl control, Type type)
+    {
+        if (control.Template is not { } template)
+        {
+            return false;
+        }
+
+        return ThemeSetter(control, type, TemplatedControl.TemplateProperty) is { } setter && !ReferenceEquals(setter.Value, template);
+    }
+
+    /// <summary>Whether a style or the control itself sets <paramref name="property"/> to a value other than its theme's.</summary>
+    public static bool Restyled<T>(TemplatedControl control, Type type, StyledProperty<T> property) =>
+        !EqualityComparer<T>.Default.Equals(ThemeSetter(control, type, property) is { Value: T value } ? value : property.GetDefaultValue(control.GetType()), control.GetValue(property));
+
+    private static Setter? ThemeSetter(TemplatedControl control, Type type, AvaloniaProperty property)
+    {
+        for (var theme = control.Theme ?? (control.TryFindResource(type, control.ActualThemeVariant, out var found) ? found as ControlTheme : null); theme is not null; theme = theme.BasedOn)
+        {
+            if (theme.Setters.OfType<Setter>().FirstOrDefault(setter => setter.Property == property) is { } setter)
+            {
+                return setter;
+            }
+        }
+
+        return null;
+    }
+
     public static void ExpandTemplates(Visual visual)
     {
         if (visual is Control control)

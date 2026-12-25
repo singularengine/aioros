@@ -38,11 +38,14 @@ internal static class ListWriters
         var input = ItemParts.Input(context, multiple) + (list.IsEffectivelyEnabled ? string.Empty : " disabled");
         var markup = new ChoiceMarkup($"<label class=\"{item}\">", $"<label class=\"{item}\">", input, "</label>");
         var positions = PositionClasses(context, list, ref containers);
+        SlotSpec? learned = null;
+        var first = containers.Count > 0 ? containers[0] : null;
         WriteChoices(context, list, containers, markup, container =>
         {
+            learned = ReferenceEquals(container, first) ? ItemParts.LearnDisabled(context, list, container) : learned;
             Named(context, container);
             ItemStates.Write(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true));
-        }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed);
+        }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed, () => learned);
         context.Plan.Literal(sized is null ? "</div>" : "</div></div>");
     }
     /// <summary>The list element's layout class: none for a uniform grid that lays its items out itself, a kept stack for a panel stacking them down (their height kept as a stack panel keeps its children's), a column otherwise.</summary>
@@ -116,15 +119,16 @@ internal static class ListWriters
         return style.Append("grid-auto-rows:1fr;").ToString();
     }
 
-    private static void WriteChoices(HtmlContext context, SelectingItemsControl list, IReadOnlyList<Control> containers, ChoiceMarkup markup, Action<Control> write, ImmutableArray<ChoiceMarkup> positions = default, bool windowed = false)
+    private static void WriteChoices(HtmlContext context, SelectingItemsControl list, IReadOnlyList<Control> containers, ChoiceMarkup markup, Action<Control> write, ImmutableArray<ChoiceMarkup> positions = default, bool windowed = false, Func<SlotSpec?>? learned = null)
     {
         context.Fields.Add(list);
         var (items, bodies) = ItemParts.Bodies(context, list, containers, write);
         var (selected, selection) = ItemParts.Selection(context, list, items is not null);
+        var disabled = learned is null || !list.IsEffectivelyEnabled ? null : items is not null ? learned() : ItemParts.DisabledAt(containers);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(items?.Getter, selected, markup, bodies)
         {
             ItemsSource = items?.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, list), Fixed = context.Fields.FixedOf(list), Positions = positions.IsDefault ? [] : positions,
-            Windowed = windowed && items is not null,
+            Windowed = windowed && items is not null, Disabled = disabled, IsDisabled = disabled is null ? null : Slots.Predicate(disabled),
         }, list, containers));
         if (windowed && items is null && LocalBindings.IsBound(list, ItemsControl.ItemsSourceProperty))
         {
@@ -230,7 +234,8 @@ internal static class ListWriters
     {
         var (weight, size) = presenter is null ? (item.FontWeight, item.FontSize) : (presenter.FontWeight, presenter.FontSize);
         var style = new StringBuilder();
-        style.Append(item.Padding != default ? $"padding:{BoxStyles.Edges(item.Padding)};" : string.Empty);
+        var padding = ItemLooks.AtRest(item, () => item.Padding);
+        style.Append(padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
         style.Append(item.MinHeight > 0 ? $"min-height:{CssValues.Px(item.MinHeight)};" : string.Empty);
         style.Append(!double.IsNaN(item.Height) ? $"height:{CssValues.Px(item.Height)};" : string.Empty);
         style.Append(!double.IsNaN(item.Width) ? $"width:{CssValues.Px(item.Width)};" : string.Empty);

@@ -10,8 +10,8 @@ namespace Aioros.Avalonia.Forms;
 
 /// <summary>
 /// What a window showed before a post's commands ran, to tell what they left for the user: a prompt over the page (a
-/// control added to a panel of the page that is not an items panel, as an overlay dialog host adds its dialog and its
-/// mask), which a command still pending waits on, and the notices of the post's last step (a content control added to a
+/// control added to a panel of the page that is not an items panel or a repeater, which realizes its items' elements anew
+/// as its items are replaced (ENGINE-751), as an overlay dialog host adds its dialog and its mask), which a command still pending waits on, and the notices of the post's last step (a content control added to a
 /// panel outside the page, as a window notification manager adds its cards to the adorner layer, and not a part of a
 /// marked dialog, which the page writes in its own <c>&lt;dialog&gt;</c> wherever the library shows it).
 /// </summary>
@@ -99,7 +99,7 @@ internal sealed class Prompts
     private IEnumerable<Control> OpenPrompts(HashSet<Visual> before) =>
         _window.Content is Visual page
             ? _window.GetVisualDescendants().OfType<Control>().Where(control =>
-                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel && _before.Contains(panel) && Answerable(control)
+                !before.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false, TemplatedParent: null } panel and not ItemsRepeater && _before.Contains(panel) && Answerable(control)
                 && (ReferenceEquals(panel, page) || page.IsVisualAncestorOf(panel)))
             : [];
 

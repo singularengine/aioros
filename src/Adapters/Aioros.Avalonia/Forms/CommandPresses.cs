@@ -12,7 +12,8 @@ using Avalonia.Threading;
 namespace Aioros.Avalonia.Forms;
 
 /// <summary>
-/// Presses a button or a menu item a post names as Avalonia's click does: its <c>Click</c> is raised, then its command
+/// Presses a button or a menu item a post names as Avalonia's click does: a toggle flips first (<c>ToggleButton.OnClick</c>),
+/// then its <c>Click</c> is raised, then its command
 /// runs unless a handler handled the click; the windows the app's code opens meanwhile are closed (<see cref="StrayWindows"/>).
 /// </summary>
 internal static class CommandPresses
@@ -30,6 +31,11 @@ internal static class CommandPresses
     private static Task ButtonAsync(ICommandSource button, ICommand? command)
     {
         var click = new RoutedEventArgs(Button.ClickEvent);
+        if (button is global::Avalonia.Controls.Primitives.ToggleButton toggle)
+        {
+            toggle.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, toggle.IsChecked switch { true => toggle.IsThreeState ? null : false, null => false, false => true });
+        }
+
         if (button is Button pressed)
         {
             using (PageClock.Running(pressed))

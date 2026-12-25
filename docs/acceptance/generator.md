@@ -1088,6 +1088,30 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `AiorosHandlers.All` holds one site of kind `'l'` at the menu item's place in the XAML and none for the button, whose press is posted already, and the native item's subscription is one `warning AIOROS066` saying that a native menu is the desktop's.
 
+### GENERATOR-622: A routed handler added on an element's name that Avalonia's generator declares is followed
+
+*Precedent: GENERATOR-450 follows a `+=` on such a name; `AddHandler(DragDrop.DropEvent, …)` on it does not bind either, since the receiver's type is unknown to the Aioros generator's compilation, though its first argument names Avalonia's routed event. Found in the lab's Forge, whose sheet's drop handlers (`Sheet.AddHandler(DragDrop.DragEnterEvent, …)`) left the sheet unmarked, so no tile was draggable and no warning was given.*
+
+- **Given** an app page whose code-behind calls `Sheet.AddHandler(InputElement.TappedEvent, …)` and `Sheet.AddHandler(InputElement.KeyDownEvent, …)`, `Sheet` being a border of its XAML by its `x:Name` whose field the Aioros generator's compilation does not see
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds `'t'` at the `Sheet` element's file, line and column, and the `KeyDown` handler is one `warning AIOROS066` at its call.
+
+### GENERATOR-623: An event trigger behavior on an input event is named at build time
+
+*Precedent: Avalonia's XAML behaviors run an `EventTriggerBehavior`'s actions (an `InvokeCommandAction`) when the element it is attached to raises the event it names, which the web raises on the server for a site as it does for a handler in the XAML (GENERATOR-444); one on another element (`SourceObject`) names no control the build can mark. Found in the lab's Helpdesk, whose macro chips (`EventName="Tapped"`) and ticket rows (`EventName="DoubleTapped"`) did nothing on the web without a word.*
+
+- **Given** an app page whose XAML attaches an `EventTriggerBehavior` with `EventName="Tapped"` to a border, one with `EventName="PointerMoved"` to another, and one with `EventName="Tapped"` and a `SourceObject` to a third
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds `'t'` at the first border's file, line and column; the second trigger is one `warning AIOROS066` and the third one `warning AIOROS067`, each at its `EventName`.
+
+### GENERATOR-624: An input handler of an app's own behavior is reported
+
+*Precedent: a `Behavior<T>` of Avalonia's XAML behaviors subscribes its handlers on its `AssociatedObject` in `OnAttached`, a control the build cannot name, so a handler the web would send runs only on the desktop, as GENERATOR-446 reports for a control's code. Found in the lab's Helpdesk, whose `SendOnCtrlEnterBehavior` (a `KeyDown` handler) never sent a reply on the web, the warm-up naming only its bound command.*
+
+- **Given** an app's `Behavior<TextBox>` that adds a `KeyDown` handler and a `Tapped` handler on its `AssociatedObject` in `OnAttached`
+- **When** the page registry is generated
+- **Then** the `KeyDown` handler is one `warning AIOROS066` and the `Tapped` handler one `warning AIOROS067`, and `AiorosHandlers.All` holds no site for either.
+
 ### GENERATOR-455: A handler of a field's change is named at build time, so the field posts as it changes
 
 *Precedent: Avalonia raises `IsCheckedChanged`, `ValueChanged`, `SelectionChanged` and `TextChanged` as the control's value changes, and the web sets that value on the server as the post binds the field, so the page's own handler runs there; Blazor Server sends `@onchange` the same way. Found in the lab's Ticker, whose `ToggleSwitch IsCheckedChanged="OnThemeToggled"` flipped in the browser and posted nothing.*

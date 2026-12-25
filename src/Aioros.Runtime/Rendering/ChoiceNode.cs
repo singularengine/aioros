@@ -68,6 +68,12 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
 
     private byte[]? AfterItemsUtf8 { get; init; }
 
+    /// <summary>Which items' inputs are disabled (an item container's <c>IsEnabled</c> a style binds to its item), or null when none is.</summary>
+    public ChoicePredicate? IsDisabled { get; init; }
+
+    /// <summary>The description of <see cref="IsDisabled"/>, which a stored plan reads it back from.</summary>
+    public SlotSpec? Disabled { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var group = Markup.InputUtf8 is null ? -1 : output.ReserveField(Field, scope.Current, fixedId: Fixed);
@@ -169,7 +175,8 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
             output.WriteFieldId(group);
             output.WriteUtf8("\" value=\""u8);
             output.WriteNumber(index);
-            output.WriteUtf8(selected && !markup.InputOnSelected ? "\" checked>"u8 : "\">"u8);
+            output.WriteUtf8(selected && !markup.InputOnSelected ? "\" checked"u8 : "\""u8);
+            output.WriteUtf8(IsDisabled?.Invoke(outer.Current, index, item) == true ? " disabled>"u8 : ">"u8);
         }
 
         var around = output.ItemKey;

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Looks;
 
@@ -14,7 +15,9 @@ namespace Aioros.Avalonia.Html.Looks;
 /// changes are rules under the item's label in that state (its radio checked, the pointer over it), so every item writes
 /// the same content whatever its state and the plan learns it once, as Avalonia restyles the content when the state changes.
 /// A property of the content bound to its item's selection (<c>$parent[ListBoxItem].IsSelected</c>) is written the same
-/// way: at its unselected value, its selected value a rule under the checked label (ITEMS-163).
+/// way: at its unselected value, its selected value a rule under the checked label (ITEMS-163). An element both states
+/// restyle carries the class of each (ITEMS-301), and the parts of a templated control in the content take the looks
+/// its template binds to the properties the state changes (<c>ListBoxItem:selected v|SeatTile</c>, ITEMS-303).
 /// </summary>
 internal static class ItemStates
 {
@@ -28,7 +31,7 @@ internal static class ItemStates
             return;
         }
 
-        var elements = content.GetSelfAndLogicalDescendants().OfType<Control>().ToList();
+        var elements = content.GetSelfAndLogicalDescendants().Concat(content.GetVisualDescendants()).OfType<Control>().Distinct().ToList();
         var bound = SelectedBindings.Of(container, elements);
         if (!Styled(container) && bound.Count == 0)
         {
@@ -56,6 +59,7 @@ internal static class ItemStates
     {
         context.ForgetStateClasses(container);
         var rules = new StringBuilder();
+        var names = new Dictionary<Control, List<string>>();
         Still(elements, () =>
         {
             var normal = elements.Select(StateStyles.Snapshot).ToList();
@@ -71,12 +75,23 @@ internal static class ItemStates
                     if (StateStyles.Difference(normal[index], changed[index]) is { Length: > 0 } difference)
                     {
                         var name = "d" + CssValues.Hash(selector + difference);
-                        context.AddStateClass(elements[index], name, container);
+                        if (!names.TryGetValue(elements[index], out var given))
+                        {
+                            given = [];
+                            names[elements[index]] = given;
+                        }
+
+                        given.Add(name);
                         rules.Append(selector).Append(" .").Append(name).Append('{').Append(difference).Append("}\n");
                     }
                 }
             }
         });
+        foreach (var (element, given) in names)
+        {
+            context.AddStateClass(element, string.Join(' ', given), container);
+        }
+
         if (rules.Length > 0)
         {
             context.Sheet.AddRule("is" + CssValues.Hash(rules.ToString()), rules.ToString());

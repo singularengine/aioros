@@ -2643,3 +2643,21 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the page of ENGINE-600 loaded by a loader, with a button whose command picks the last work
 - **When** a post presses the button
 - **Then** the answer marks the last work's element (`data-aioros-into-view`), and the loader ran once, for the page written first: the answer is the post's own render, not revalidated.
+
+## Repeaters a command changes
+
+### ENGINE-751: A repeater's new elements are not taken for a prompt
+
+*Precedent: Avalonia's `ItemsRepeater` realizes an element anew for an item its source replaces (`ElementManager.DataSourceChanged`) and arranges it among its others, which is no dialog the post waits on; a prompt is a control added to a panel the page did not make for items (an overlay dialog host's). Found in the lab's Patchwork, whose answer to a tapped patch was an empty quilt under an open modal holding a copy of its patches, blocking every later click.*
+
+- **Given** an `ItemsRepeater` bound to three patches, each a button whose command replaces its patch in the model's collection with a turned one
+- **When** the press of the second patch is posted
+- **Then** the answer writes no `<dialog class="prompt">` and is not marked as showing one (`Shows` false), and the repeater writes its three patches.
+
+### ENGINE-752: A repeater writes the item a command put in place of another
+
+*Precedent: Avalonia's `ItemsRepeater` gives the element it realizes for an index the item at that index (`ViewManager.GetElementFromElementFactory`), and keeps an element a caller asked for (`GetOrCreateElement`) for its index until its next layout; the page's write asks for each element, so a command that replaces an item must not leave its element with the item it replaced. Found in the lab's Patchwork, whose turned patch kept its old turn on the web.*
+
+- **Given** the repeater of ENGINE-751, each patch's button showing its turn
+- **When** the press of the second patch is posted
+- **Then** the answer's second patch shows `90` and posts the turned patch as its parameter, and the others show `0`.

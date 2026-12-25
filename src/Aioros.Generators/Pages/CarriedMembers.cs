@@ -196,6 +196,8 @@ internal sealed class CarriedMembers
         }
 
         found.AddRange(references);
+        var hooks = _state.Hooks(type);
+        uncarried.RemoveAll(item => found.Exists(kept => hooks.Builds(kept.Name, kept.Type).Contains(item.Item1.Name)));
         if (inner)
         {
             uncarried.ForEach(item => Report(item.Item1, item.Item2, null));

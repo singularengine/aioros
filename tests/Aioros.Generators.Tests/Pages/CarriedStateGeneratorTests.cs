@@ -454,7 +454,8 @@ public sealed class CarriedStateGeneratorTests
                     public ObservableCollection<Facet> Facets { get; } = [];
                     public List<Node> Nodes { get; } = [];
                     partial void OnQueryChanged(string value) => Search();
-                    partial void OnBandChanged(int value) => Hint = "band";
+                    public (int From, int To) Span { get; private set; }
+                    partial void OnBandChanged(int value) { Hint = "band"; Span = (value, value + 1); }
                     private void Search() => Results = [Query];
                 }
                 """)

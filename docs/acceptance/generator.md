@@ -904,9 +904,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Web Forms raised a control's change event (`TextChanged`, `SelectedIndexChanged`) on a postback, and a control with `EnableViewState="false"` was bound again on every one; the desktop ran the hook once, so the web runs it again only when what it built cannot travel. Found in the lab's Catalog, whose search results, too large to carry, came back as the loader's while the query was restored quietly.*
 
-- **Given** a model whose `Query` hook calls a method that sets the carried `Results`, whose `Band` hook sets `Hint`, which the page names in `a:Web.Forget`, a list of facets whose `PropertyChanged` the constructor subscribes to that method, a settable `Plain` with no hook, and a list of nodes whose `IsOpen` hook sets an `Action` the web cannot carry
+- **Given** a model whose `Query` hook calls a method that sets the carried `Results`, whose `Band` hook sets `Hint`, which the page names in `a:Web.Forget`, and a tuple the web cannot carry, a list of facets whose `PropertyChanged` the constructor subscribes to that method, a settable `Plain` with no hook, and a list of nodes whose `IsOpen` hook sets an `Action` the web cannot carry
 - **When** the page registry is generated
-- **Then** `Query` and the facets carry a replay writer and build `Results`, `Band` carries one it always uses, `Plain` carries none; `Query`'s replay runs its hook and sets `Results` where its writer does not, and restoring a node's state runs its hook.
+- **Then** `Query` and the facets carry a replay writer and build `Results`, `Band` carries one it always uses, `Plain` carries none, and the tuple is not reported, the hook building it again; `Query`'s replay runs its hook and sets `Results` where its writer does not, and restoring a node's state runs its hook.
 
 ## Kept page state
 

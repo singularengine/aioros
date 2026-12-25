@@ -118,4 +118,36 @@ public sealed class RootedStylesTests(EngineFixture fixture)
         Assert.Contains("Ellipse.Fill is bound", drawn.Failure, StringComparison.Ordinal);
         Assert.Contains("a gradient at an angle across the shape's box", drawn.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-575")]
+    public async Task ABoundBorderBrushIsAnInlineBorderColorAsync()
+    {
+        const string Xaml = """
+            <StackPanel>
+              <Border BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" Padding="4"><TextBlock Text="Event" /></Border>
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:LegendRow">
+                    <Border BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" Background="#eee"><TextBlock Text="{Binding Label}" /></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        foreach (var (from, to) in new[] { (Legend.Warm, Legend.Cool), (Legend.Cool, Legend.Warm) })
+        {
+            var planned = await fixture.CompileAsync(Xaml, from);
+            Assert.True(planned.Reusable, planned.Failure);
+            var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+            var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, to), to);
+
+            Assert.Equal(expected, EngineFixture.Body(planned, to));
+            Assert.Equal(expected, EngineFixture.Body(saved, to));
+        }
+
+        var page = await fixture.CompileAsync(Xaml, Legend.Warm);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(page, Legend.Cool), "style=\"border-color:#[0-9a-f]{6}\""));
+        Assert.Contains("border-width:0px 0px 0px 3px;border-style:solid;", page.Css, StringComparison.Ordinal);
+    }
 }

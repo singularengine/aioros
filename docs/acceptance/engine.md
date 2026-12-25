@@ -684,6 +684,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ## Plan reach
 
+
+### ENGINE-575: A bound border brush is an inline border color
+
+*Precedent: ENGINE-159 writes a bound `Border.Background` inline; a colored left border is how a calendar marks its events (the lab's Calendar, whose page left the plan with `Border.BorderBrush is bound, and the plan does not follow it`).*
+
+- **Given** a `Border` whose `BorderBrush` is bound to a color text of the model with a 3 px left edge, and an `ItemsControl` whose item template holds such a border bound to its row's color, beside its label
+- **When** the page is compiled with one model and rendered with another
+- **Then** the plan is reusable and each render writes the model's color as the border's inline `border-color`, its class keeping the edge's width and style, the same HTML as a page compiled with that model, also after the plans file.
 ### ENGINE-160: Hidden controls are not checked
 
 - **Given** a control hidden by a constant `IsVisible="False"` (or `{a:OnPlatform Default=True, Web=False}` on the web) whose own properties are bound in a way no plan follows (a bound `MaxWidth`)

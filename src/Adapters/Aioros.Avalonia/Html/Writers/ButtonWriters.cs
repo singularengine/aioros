@@ -85,6 +85,7 @@ internal static class ButtonWriters
         style.Append(look.Css);
         Bare(style, parts);
         MinHeight(style, button);
+        style.Append("overflow:clip;");
         if (opens)
         {
             WriteToggleButton(context, button, look, style, parts);

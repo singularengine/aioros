@@ -38,7 +38,11 @@ internal static class WebEvents
 
     /// <summary>The events a control raises as its value changes, which the post's binding raises on the server (GENERATOR-455).</summary>
     private static readonly string[] Changes =
-        ["IsCheckedChanged", "ValueChanged", "SelectionChanged", "TextChanged", "SelectedDateChanged", "SelectedTimeChanged", "ColorChanged"];
+        ["IsCheckedChanged", "ValueChanged", "SelectionChanged", "TextChanged", "SelectedDateChanged", "SelectedTimeChanged", "ColorChanged",
+         "CurrentCellChanged", "BeginningEdit", "PreparingCellForEdit", "CellEditEnding", "CellEditEnded", "RowEditEnding", "RowEditEnded"];
+
+    /// <summary>The data grid's events of what the browser does on its own: it sorts the rows and keeps its columns' order and widths, so their handlers never run.</summary>
+    private static readonly string[] GridOwn = ["Sorting", "ColumnReordering", "ColumnReordered", "ColumnDisplayIndexChanged"];
 
     private static readonly string[] Shells = ["Application", "Styles", "ResourceDictionary", "Window"];
 
@@ -207,6 +211,7 @@ internal static class WebEvents
 
         return kind switch
         {
+            _ when Array.IndexOf(GridOwn, kind) >= 0 => "the browser sorts a data grid's rows by its headers and keeps its columns' order and widths on its own, so the handler never runs; sort the model's list from a command, or set the column's SortDirection from the model",
             "NativeMenuItem.Click" => "a native menu (a tray icon's, the application menu) is the desktop's, and the web shows none; put the action on the page, as a Button or a MenuItem",
             "PointerPressed" => drags ? null : $"a press is sent only when its handler starts a drag (DragDrop.DoDragDropAsync); {Sent}, so handle Tapped, or give a button a Command",
             "KeyDown" => $"{Sent}; bind the key with a KeyBinding, which the web runs, or handle KeyUp",
@@ -232,7 +237,7 @@ internal static class WebEvents
             return Clicked(dot < 0 ? StyleSelectors.Type(compilation, element.Name.LocalName) : Owner(compilation, name.Substring(0, dot)));
         }
 
-        if (Array.IndexOf(Translated, kind) < 0 && Array.IndexOf(Continuous, kind) < 0 && Array.IndexOf(Discrete, kind) < 0 && Array.IndexOf(Changes, kind) < 0)
+        if (Array.IndexOf(Translated, kind) < 0 && Array.IndexOf(Continuous, kind) < 0 && Array.IndexOf(Discrete, kind) < 0 && Array.IndexOf(Changes, kind) < 0 && Array.IndexOf(GridOwn, kind) < 0)
         {
             return null;
         }

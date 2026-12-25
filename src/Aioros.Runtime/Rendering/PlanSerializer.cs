@@ -497,6 +497,7 @@ public static class PlanSerializer
         writer.WriteString("t", "choice");
         Identity(writer, choice.ItemKey, choice.Listed);
         Flag(writer, "w", choice.Windowed);
+        Flag(writer, "gw", choice.Grows);
         Spec(writer, "s", choice.ItemsSource);
         Spec(writer, "p", choice.Selection);
         Spec(writer, "fd", choice.Field);
@@ -509,6 +510,11 @@ public static class PlanSerializer
         Markup(writer, choice.Markup);
         Markups(writer, "pm", choice.Positions);
         Markups(writer, "im", choice.Each);
+        if (choice.AfterItems is { } after)
+        {
+            writer.WriteString("ai", after);
+        }
+
         writer.WriteStartArray("bs");
         foreach (var body in choice.Bodies)
         {

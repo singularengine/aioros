@@ -140,6 +140,17 @@
             </DataGridTemplateColumn>
           </DataGrid.Columns>
         </DataGrid>
+        <TextBlock Text="Selected row, grid lines, a frozen column and row details" />
+        <DataGrid ItemsSource="{Binding Countries}" IsReadOnly="True" SelectedIndex="1" GridLinesVisibility="All" FrozenColumnCount="1" RowDetailsVisibilityMode="VisibleWhenSelected" Height="220">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" x:DataType="m:Country" />
+            <DataGridTextColumn Header="Region" Binding="{Binding Region}" Width="160" x:DataType="m:Country" />
+            <DataGridTextColumn Header="Population" Binding="{Binding Population}" Width="140" x:DataType="m:Country" />
+          </DataGrid.Columns>
+          <DataGrid.RowDetailsTemplate>
+            <DataTemplate x:DataType="m:Country"><TextBlock Margin="12,6" Text="{Binding Area, StringFormat='Area: {0} km²'}" /></DataTemplate>
+          </DataGrid.RowDetailsTemplate>
+        </DataGrid>
       </StackPanel>
     </Border>
     <Border Classes="card">

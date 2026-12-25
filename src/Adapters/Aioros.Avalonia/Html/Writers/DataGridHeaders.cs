@@ -23,7 +23,7 @@ internal sealed record DataGridSorting(string Path, char Kind);
 /// </summary>
 internal static class DataGridHeaders
 {
-    public static void Write(HtmlContext context, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, List<DataGridSorting?> sorts)
+    public static void Write(HtmlContext context, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, List<DataGridSorting?> sorts, bool filler)
     {
         var paths = columns.ConvertAll(SortPath);
         context.Plan.Literal("<thead><tr>");
@@ -46,7 +46,7 @@ internal static class DataGridHeaders
             context.Plan.Literal("</th>");
         }
 
-        context.Plan.Literal("</tr></thead>");
+        context.Plan.Literal(filler ? "<th data-fill></th></tr></thead>" : "</tr></thead>");
     }
 
     private const string SortAttribute = "data-aioros-sort";
@@ -134,12 +134,12 @@ internal static class DataGridHeaders
     {
         var below = grid.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Rectangle>().FirstOrDefault(line => line.Name == "PART_ColumnHeadersAndRowsSeparator") is { IsVisible: true } line
             && CssValues.Brush(line.Fill) is { } fill ? $"inset 0 -1px 0 {fill}" : null;
-        var css = new StringBuilder(below is null ? string.Empty : $"| th{{box-shadow:{below}}}");
+        var css = new StringBuilder(below is null ? string.Empty : $"| thead th{{box-shadow:{below}}}");
         for (var index = 0; index < headers.Count; index++)
         {
             if (headers[index] is { AreSeparatorsVisible: true } header && CssValues.Brush(header.SeparatorBrush) is { } brush)
             {
-                css.Append(CultureInfo.InvariantCulture, $"| th:nth-child({index + 1}){{box-shadow:inset -1px 0 0 {brush}{(below is null ? string.Empty : "," + below)}}}");
+                css.Append(CultureInfo.InvariantCulture, $"| thead th:nth-child({index + 1}){{box-shadow:inset -1px 0 0 {brush}{(below is null ? string.Empty : "," + below)}}}");
             }
         }
 
@@ -155,7 +155,7 @@ internal static class DataGridHeaders
     {
         var room = GlyphRoom(header);
         var separator = header is { AreSeparatorsVisible: true } ? 1 : 0;
-        var css = new StringBuilder("| th[aria-sort]{position:relative}");
+        var css = new StringBuilder("| thead th[aria-sort]{position:relative}");
         foreach (var (direction, key) in new[] { ("ascending", "DataGridSortIconAscendingPath"), ("descending", "DataGridSortIconDescendingPath") })
         {
             if (!grid.TryFindResource(key, grid.ActualThemeVariant, out var found) || found is not Geometry glyph || Vectors.SkiaGeometry.Path(glyph) is not { } path || glyph.Bounds is not { Height: > 0 } bounds)
@@ -166,7 +166,7 @@ internal static class DataGridHeaders
             var width = 12 * bounds.Width / bounds.Height;
             var svg = $"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{CssValues.Num(bounds.X)} {CssValues.Num(bounds.Y)} {CssValues.Num(bounds.Width)} {CssValues.Num(bounds.Height)}'><path d='{path.Data}'{(path.EvenOdd ? " fill-rule='evenodd'" : string.Empty)}/></svg>";
             var mask = $"url(\"data:image/svg+xml,{Uri.EscapeDataString(svg)}\") center/100% 100% no-repeat";
-            css.Append(CultureInfo.InvariantCulture, $"| th[aria-sort={direction}]::after{{content:\"\";position:absolute;top:50%;right:{CssValues.Px(separator + ((room - width) / 2))};width:{CssValues.Px(width)};height:12px;margin-top:-6px;background:currentColor;-webkit-mask:{mask};mask:{mask}}}");
+            css.Append(CultureInfo.InvariantCulture, $"| thead th[aria-sort={direction}]::after{{content:\"\";position:absolute;top:50%;right:{CssValues.Px(separator + ((room - width) / 2))};width:{CssValues.Px(width)};height:12px;margin-top:-6px;background:currentColor;-webkit-mask:{mask};mask:{mask}}}");
         }
 
         return css.ToString();

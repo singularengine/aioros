@@ -1040,3 +1040,19 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose code sets `ImplicitAnimations` on a composition visual and calls `StartAnimation` on one
 - **When** the page registry is generated
 - **Then** each is one `warning AIOROS071` naming it (`'CompositionObject.ImplicitAnimations'`, `'CompositionObject.StartAnimation()'`), saying it does nothing on the web because the compositor animates the desktop's render thread, and offering to declare the motion in XAML (`Transitions`, `Style.Animations`) or to animate a whole navigation with `a:Web.TransitionName`.
+
+### GENERATOR-530: A data grid's current-cell and editing handlers are named at build time, and its sorting handlers are reported
+
+*Precedent: GENERATOR-455; Avalonia's `DataGrid` raises `CurrentCellChanged` as its current cell moves and `BeginningEdit`, `PreparingCellForEdit`, `CellEditEnding`, `CellEditEnded`, `RowEditEnding` and `RowEditEnded` as it edits, and the post the grid module sends (ITEMS-200) moves the server's grid and edits it, so those handlers run there. Found in the lab's Gridlock, whose `CurrentCellChanged`, `PreparingCellForEdit` and `CellEditEnded` never ran on the web, with no word from the build.*
+
+- **Given** an app page whose XAML handles `CurrentCellChanged`, `PreparingCellForEdit` and `CellEditEnded` on a `DataGrid`, and whose code subscribes to its `Sorting`
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds one site of kind `'C'` at the grid's place in the XAML for each of the three, the build reports nothing for them, and the `Sorting` subscription is one `warning AIOROS066` saying the browser sorts the rows on its own, so the handler never runs.
+
+### GENERATOR-531: A data grid's ScrollIntoView is followed, and its Focus in a handler is still reported
+
+*Precedent: the code-behind decision (architecture, "Code-behind on the web"); the data grid writes the row its laid-out scroll shows at its top and its current cell (ITEMS-207), which the grid module scrolls to, as the desktop grid scrolls to the row its code names.*
+
+- **Given** an app page whose code, in `Tapped` handlers, calls `ScrollIntoView` on a named `DataGrid` and `Focus` on the same grid
+- **When** the page registry is generated
+- **Then** the build reports nothing for the `ScrollIntoView` call, and the `Focus` call is one `warning AIOROS069`, since a focus given once the page is shown stays on the server.

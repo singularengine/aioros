@@ -108,7 +108,8 @@ internal sealed class WindowedPanel(Orientation orientation, int window) : Virtu
 
 /// <summary>
 /// The panel a virtualizing list's items are realized in for its writer, which remembers the list virtualized: a stack of
-/// every item, or, for a list longer than <see cref="ListWindows.First"/>, a <see cref="WindowedPanel"/> of its window.
+/// every item, or, for a list box, a <see cref="WindowedPanel"/> of its window, whatever it holds when it is first realized,
+/// so a list a command fills after the post realized it empty still realizes only its window (ITEMS-164).
 /// </summary>
 internal sealed class RealizedItems(Orientation orientation, bool windowed) : ITemplate<Panel?>
 {

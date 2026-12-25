@@ -696,6 +696,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** the visitor scrolls the long list to its end, then again, then presses row 230
 - **Then** the page posts its form with no button asking for 200 rows, then for 300 (`_more`), each answer adding the next rows below the ones already shown, which stay the same elements, the mark gone once all 250 rows are shown; the press runs the command for row 230, and the page's GET was written with 100 rows.
 
+### ITEMS-164: A list box a command fills is written in a window
+
+*Found in the lab's Catalog: once its results were carried empty across posts, "Clear all filters" filled the list with 10,000 rows on the engine and took 25 s to answer, as the list had been realized empty, in a panel that stacks every item.*
+
+- **Given** a `ListBox` bound to a list that starts empty, whose item containers' style binds their `Tag` to the row's `Name`, a text box, a command that empties the list and one that fills it with 5,000 rows after a yield
+- **When** the page is written by the engine, posted with the empty command, then with the fill command twice
+- **Then** the page and the first answer write no rows; each fill's answer writes the first 100 rows and the mark asking for 200 (ITEMS-155), and the last fill reads between 100 and 400 names, so only the window is realized.
+
 ### ITEMS-157: An ItemsRepeater is written as its layout lays it out
 
 *Precedent: Avalonia's `ItemsRepeater` (the `Avalonia.Controls.ItemsRepeater` package, WinUI's repeater), the usual answer for a virtualized grid, whose `UniformGridLayout` fits as many columns of at least `MinItemWidth` as the width holds and stretches them to fill it; CSS Grid's `repeat(auto-fill, minmax(…, 1fr))`; found in the lab's Catalog, whose grid of 10,000 cards was an empty area on the web, the build silent.*

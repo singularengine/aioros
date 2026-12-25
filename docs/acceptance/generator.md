@@ -1152,6 +1152,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose code, in `Tapped` handlers, calls `ScrollIntoView` on a named `DataGrid` and `Focus` on the same grid
 - **When** the page registry is generated
 - **Then** the build reports nothing for the `ScrollIntoView` call, and the `Focus` call is one `warning AIOROS069`, since a focus given once the page is shown stays on the server.
+
 ### GENERATOR-500: A bring into view the page's code requests is followed, through a conditional access too
 
 *Precedent: LAYOUT-130 follows `BringIntoView` and a list's `ScrollIntoView`, which raise Avalonia's request to bring an element into view, so they are no longer reported, and the page is a handler site of kind `B`; a call through a conditional access (`row?.BringIntoView()`, an `InvocationExpression` over a `MemberBinding`), which the lab's Docket makes, is one as well, and so is a `BringIntoView` on what the compilation cannot resolve: the container a named list gives (`Clauses.ContainerFromItem(row)`), whose field the XAML's own generator writes where this generator cannot see it, as the lab's Docket and Atrium call it. A data grid's `ScrollIntoView` scrolls the grid itself and is judged on its own.*

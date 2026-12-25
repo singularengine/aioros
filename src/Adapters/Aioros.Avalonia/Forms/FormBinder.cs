@@ -364,8 +364,10 @@ internal static class FormBinder
                 return (PostStatus.Conflict, null);
             }
 
+            var chosen = PageCultures.Mark();
             var ran = AwaitedCommands.RunAsync(key.Command, key.CommandParameter).AsTask();
             Dispatcher.UIThread.RunJobs();
+            PageCultures.NoteSince(chosen);
             return (PostStatus.Rendered, ran);
         }
 
@@ -411,9 +413,11 @@ internal static class FormBinder
         }
 
         var click = new RoutedEventArgs(Button.ClickEvent);
+        var culture = PageCultures.Mark();
         (button as Button)?.RaiseEvent(click);
         var running = click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(fields.Command(pressed), button.CommandParameter).AsTask();
         Dispatcher.UIThread.RunJobs();
+        PageCultures.NoteSince(culture);
         return (PostStatus.Rendered, running);
     }
 
@@ -498,6 +502,7 @@ internal static class FormBinder
 
     private static async Task BindAsync(Window window, FormFields fields, ViewTarget target, PostedForm posted, Func<Control, bool> binds)
     {
+        var culture = PageCultures.Mark();
         var changed = posted.Values.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
         var order = Enumerable.Range(0, fields.Count).OrderBy(index => !fields.IsButton(index) && fields.Named(index, changed)).ToList();
         var bound = new HashSet<(Control, string)>();
@@ -524,6 +529,8 @@ internal static class FormBinder
                 FieldBinders.Bind(fields[index], posted.Values.GetValueOrDefault(name));
             }
         }
+
+        PageCultures.NoteSince(culture);
     }
     /// <summary>Keeps open the overlay a post without a button came from, through the field it changed.</summary>
     private static void Changed(FormFields fields, System.Collections.Immutable.ImmutableDictionary<string, string> form)

@@ -656,6 +656,7 @@ async function send(form, data) {
       at: +x.headers.get("X-Aioros-Live-Kept"),
       c,
       fault: x.headers.has("X-Aioros-Fault"),
+      lang: x.headers.get("Content-Language"),
       text: await x.text()
     };
     if (e === epoch) reportFault(r);
@@ -682,6 +683,7 @@ const formBusy = () => posting || queueRunning || pendingFields.length && !retry
 };
 const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
 async function applyAnswer(r) {
+  if (r.lang && r.ok) document.documentElement.lang = r.lang;
   if (r.to) {
     leaving = !r.ok;
     location.href = r.to;

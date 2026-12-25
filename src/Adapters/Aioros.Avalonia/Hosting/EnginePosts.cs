@@ -33,6 +33,7 @@ internal static class EnginePosts
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
             var status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
+            PageCultures.Following?.Adopt();
             return Answer(page, status, planAnswers, leaves, keep);
         }
         finally

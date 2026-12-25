@@ -1837,6 +1837,28 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the engine renders it from an `en-US` caller
 - **Then** from an `fr-FR` caller, then from an `en-US` caller again, then the two `en-US` renders are the same bytes and the `fr-FR` one is French (`jeudi 12 juin 2025`, `1 234,50`), so nothing of one culture is kept for the next.
 
+### SSR-651: A post renders in the culture its view model chose
+
+*Precedent: Avalonia's and WPF's UI thread, whose `CultureInfo.CurrentCulture` a view model sets the moment its language changes and every binding formatted afterwards follows; ASP.NET Core's request localization, which sets the culture for the rest of one request only. .NET restores an `ExecutionContext` when an awaited method returns, so a culture set in the binding of a post would otherwise be undone before its render.*
+
+- **Given** a page whose view model sets `CultureInfo.CurrentCulture` and `CurrentUICulture` when its `LanguageIndex` changes, keeps `LanguageIndex` (`a:Web.Keep`), and binds a rating with `StringFormat={}{0:0.00}` and a date with `StringFormat={}{0:D}`, served once with its command run by the plan and once by the engine
+- **When** a visitor picks Spanish, then Japanese, then Spanish again
+- **Then** each answer is formatted in the culture that post picked (`4,92` and `jueves, 12 de junio de 2025`, then `4.92` and `2025年6月12日木曜日`, then Spanish again), not the culture of the post before, on both paths.
+
+### SSR-652: A culture a visitor chose never reaches another visitor
+
+- **Given** the page of SSR-651
+- **When** two visitors post at the same time, twenty rounds each, one picking Spanish and the other Japanese, while a third visitor reads the page
+- **Then** every answer of the first is Spanish, every answer of the second Japanese, and every page the third reads is in the process's culture (`4.92`, `Thursday, June 12, 2025`).
+
+### SSR-653: The document's language follows the culture a view model chose
+
+*Precedent: HTML's `lang` attribute, which screen readers and the browser's choice of CJK glyphs follow; ASP.NET Core's `Content-Language` for a localized answer (SSR-215).*
+
+- **Given** the page of SSR-651 open in Chromium, in an app that does not localize (`<html lang="en">`)
+- **When** the visitor picks Spanish, then Japanese
+- **Then** each post's answer carries `Content-Language` naming the culture picked (`es-ES`, `ja-JP`), the script sets `<html lang>` to it as it applies the answer in place, and the rating reads `4,92`, then `4.92`.
+
 ## Culture setting
 
 ### SSR-222: The cultures setting localizes the website and not the desktop app

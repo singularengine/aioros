@@ -30,6 +30,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     public async Task<LoadedPage> AnswerAsync(HttpContext http, PageDefinition page, PostedValues posted, ImmutableDictionary<string, string> values, LoadedPage? held = null, IServiceProvider? scope = null)
     {
         using var locals = LocalValues.Use();
+        var chosen = PageCultures.Follow();
         var theme = ThemeSwitch.Of(http);
         var own = held is null ? Own(http, values) : null;
         var modelsScope = (held is null ? own?.Services : scope) ?? http.RequestServices;
@@ -39,6 +40,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         }
 
         var loaded = held ?? await LoadAsync(http, page, theme, own);
+        chosen.Adopt();
         if (loaded.Outcome is { Stops: true } && await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, loaded), StatusCodes.Status303SeeOther))
         {
             return loaded;
@@ -58,6 +60,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var changes = view is not null ? DataKeys.Begin() : null;
         var (status, entry, shows, ran, thread) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
+        chosen.Adopt();
+        LocalizedRequests.Chosen(http, chosen);
         (models, loaded) = Ran(models, loaded, ran);
 
         if (await NotRenderedAsync(http, page, (status, entry), models, loaded, theme, modelsScope) || entry is null)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -66,7 +67,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     private async Task<T> InvokeAsync<T>(string? page, Func<T> action, EngineJobs.Queue queue, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
-        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following);
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var cancelled = cancellationToken.Register(() => done.TrySetCanceled(cancellationToken));
         var queued = _jobs.Enqueue(() =>
@@ -98,7 +99,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
         cancellationToken.ThrowIfCancellationRequested();
-        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        var caller = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following);
         var started = new TaskCompletionSource<Task<T>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var queued = _jobs.Enqueue(() =>
         {
@@ -119,24 +120,24 @@ public sealed class AvaloniaHost : IAsyncDisposable
         return await (await started.Task.ConfigureAwait(false)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
     }
 
-    private static T InCulture<T>((CultureInfo Culture, CultureInfo Ui) caller, Func<T> action)
+    private static T InCulture<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen) caller, Func<T> action)
     {
-        var own = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
-        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = caller;
+        var own = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following);
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following) = caller;
         try
         {
             return action();
         }
         finally
         {
-            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = own;
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following) = own;
         }
     }
 
     /// <summary>Runs an asynchronous job in the caller's culture; the culture set in this method flows to its continuations and is undone for the thread when it returns.</summary>
-    private static async Task<T> InCultureAsync<T>((CultureInfo Culture, CultureInfo Ui) caller, Func<Task<T>> action)
+    private static async Task<T> InCultureAsync<T>((CultureInfo Culture, CultureInfo Ui, ChosenCulture? Chosen) caller, Func<Task<T>> action)
     {
-        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = caller;
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, PageCultures.Following) = caller;
         return await action();
     }
 

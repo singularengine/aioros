@@ -82,6 +82,7 @@ public sealed partial class KeptStates : IDisposable
             return false;
         }
 
+        var culture = PageCultures.Mark();
         try
         {
             using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 2 });
@@ -90,6 +91,10 @@ public sealed partial class KeptStates : IDisposable
         catch (JsonException)
         {
             return false;
+        }
+        finally
+        {
+            PageCultures.NoteSince(culture);
         }
     }
 
@@ -105,6 +110,7 @@ public sealed partial class KeptStates : IDisposable
             return;
         }
 
+        var culture = PageCultures.Mark();
         for (var index = 0; index < _members.Length; index++)
         {
             var member = _members[index];
@@ -125,6 +131,8 @@ public sealed partial class KeptStates : IDisposable
                 Write(member, fresh, left);
             }
         }
+
+        PageCultures.NoteSince(culture);
     }
 
     /// <summary>

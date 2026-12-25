@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using Aioros.Avalonia.Controls;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Runtime.Rendering;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
@@ -41,12 +42,33 @@ internal static class FilePickerWriters
         context.Plan.Literal(" name=\"f");
         context.Field(picker);
         var accept = Accept(picker.FileTypes);
+        context.Plan.Literal("\"");
+        WhileEmpty(context, picker);
         context.Plan.Literal(string.Concat(
-            "\" class=\"vh\"",
+            " class=\"vh\"",
             picker.AllowsMultiple ? " multiple" : string.Empty,
             accept is null ? string.Empty : $" accept=\"{CssValues.Encode(accept)}\"",
             picker.IsEffectivelyEnabled ? string.Empty : " disabled",
             "></label>"));
+    }
+
+    /// <summary>
+    /// Marks the input <c>data-empty</c> while the picker holds no file (its bound <c>File</c> or <c>Files</c> cleared by
+    /// the view model), read from the model by the plan, so the script forgets the visitor's choice as Avalonia's picker
+    /// shows no file again.
+    /// </summary>
+    private static void WhileEmpty(HtmlContext context, FilePicker picker)
+    {
+        AvaloniaProperty property = picker.AllowsMultiple ? FilePicker.FilesProperty : FilePicker.FileProperty;
+        if (context.Plan.Planning && context.Plan.BoundPath(picker, property) is { } path)
+        {
+            var slot = Plans.Flags.Logical("!!" + path, fallback: true, complement: true);
+            context.Plan.Add(new ConditionNode(slot.Getter, [new LiteralNode(" data-empty")]) { Source = slot.Spec });
+        }
+        else if (picker.File is null && picker.Files is not { Count: > 0 })
+        {
+            context.Plan.Literal(" data-empty");
+        }
     }
 
     /// <summary>The input's <c>accept</c>: each pattern as an extension and each MIME type once, or nothing when a type takes every file.</summary>

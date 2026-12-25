@@ -262,7 +262,7 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 - **Given** an `a:FilePicker` whose `File` is bound two-way and whose `FileTypes` hold Avalonia's `FilePickerFileTypes.ImageAll` and a type with the pattern `*.pdf` and the MIME type `application/pdf`
 - **When** it is rendered
-- **Then** it is a `<label>` with the button's look holding its content and a visually hidden `<input type="file" name="f{id}">` without `multiple`, whose `accept` lists each pattern as an extension (`*.png` as `.png`) and each MIME type once, `disabled` when the picker is not enabled; the page is marked as taking uploads, and its plan is reusable while its field is not described to plans, so its posts go through the engine.
+- **Then** it is a `<label>` with the button's look holding its content and a visually hidden `<input type="file" name="f{id}">` without `multiple`, whose `accept` lists each pattern as an extension (`*.png` as `.png`) and each MIME type once, `disabled` when the picker is not enabled, and `data-empty` while its bound `File` is null, read from the model by the plan (SSR-655); the page is marked as taking uploads, and its plan is reusable while its field is not described to plans, so its posts go through the engine.
 
 ### BUTTONS-64: File pickers of a list take several files
 

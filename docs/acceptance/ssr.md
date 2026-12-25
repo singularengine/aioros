@@ -1307,6 +1307,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ## Prompt script
 
+
+### SSR-655: A file input the answer marks empty forgets the visitor's choice
+
+*Precedent: Avalonia's file picker shows its bound `File`, so a view model that sets it back to null after an import shows an empty picker; a browser keeps an input's files until `value` is set to an empty string (HTML's file upload state); found in the lab's StudioShell, whose picker kept showing the imported file's name.*
+
+- **Given** a page holding a file input in a label whose name text is marked `data-aioros-file-name`, and a submit button whose first answer writes the input as it was and whose second marks it `data-empty`
+- **When** the visitor chooses `notes.txt`, posts, and posts again
+- **Then** after the first answer the input still holds `notes.txt` and the label names it; after the second the input holds no file, the label has no `data-chosen` and its name text reads the answer's `No file chosen`.
 ### SSR-154: A prompt is shown modal and its buttons answer it
 
 - **Given** a page in the browser whose post answer holds a `<dialog open class="prompt">`

@@ -70,6 +70,11 @@ let askedWindow = "",
 const pendingFields = [],
   textTypes = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week|)$/;
 const chosen = x => (x.querySelector("option[selected]") || x.querySelector("option") || {}).value;
+function forgetFiles(input) {
+  input.value = "";
+  const l = input.closest("label") || input.labels && input.labels[0];
+  l && l.removeAttribute("data-chosen");
+}
 function morphValue(current, next, was) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
@@ -79,7 +84,11 @@ function morphValue(current, next, was) {
     if (current.selected !== s && !(field && field.kp)) current.selected = s;
     return;
   }
-  if (tag !== "INPUT" && tag !== "TEXTAREA" || current.type === "file") return;
+  if (current.type === "file") {
+    current.files.length && (next.hasAttribute("data-empty") ? forgetFiles(current) : showChosen(current));
+    return;
+  }
+  if (tag !== "INPUT" && tag !== "TEXTAREA") return;
   if (tag === "TEXTAREA" || textTypes.test(current.type)) {
     if (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name)) return;
   }
@@ -839,15 +848,15 @@ const slotsInputOf = l => {
   const t = e.target;
   t.matches && t.matches("[data-aioros-slots-input]") && fillSlots(t, e.type !== "focusout");
 }));
-document.addEventListener("change", e => {
-  const t = e.target,
-    l = t.type === "file" && (t.closest("label") || t.labels && t.labels[0]);
+function showChosen(t) {
+  const l = t.type === "file" && (t.closest("label") || t.labels && t.labels[0]);
   if (!l) return;
   const c2 = [...t.files].map(x => x.name).join(", "),
     f2 = l.querySelector("[data-aioros-file-name]");
   l.dataset.chosen = c2;
   if (f2 && c2) f2.textContent = c2;
-});
+}
+document.addEventListener("change", e => showChosen(e.target));
 document.addEventListener("toggle", e => {
   const d = e.target,
     c2 = d.tagName === "DETAILS" && d.hasAttribute("data-change") && d.querySelector(":scope>input[type=checkbox][hidden]");

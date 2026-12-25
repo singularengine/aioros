@@ -86,6 +86,42 @@ public sealed class UploadScriptTests
         Assert.Equal(0, posts);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-655")]
+    public async Task AFileInputTheAnswerMarksEmptyForgetsTheVisitorsChoiceAsync()
+    {
+        var box = new Box();
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [
+            new LiteralNode("<i id=\"step\" data-n=\""), new ValueNode(static model => ((Box)model!).Received), new LiteralNode("\"></i>"),
+            new LiteralNode("<label id=\"themed\"><div data-aioros-file-name>No file chosen</div><input type=\"file\" name=\"f0\""),
+            new ValueNode(static model => ((Box)model!).Received == "2" ? " data-empty" : string.Empty, Raw: true),
+            new LiteralNode("></label><button id=\"send\" type=\"submit\" name=\"_btn\" value=\"1|\">Send</button>"),
+        ], []);
+        site.Engine.Command = _ =>
+        {
+            box.Received = box.Received == "1" ? "2" : "1";
+            return ValueTask.CompletedTask;
+        };
+        await using var app = await StartAsync(site, box);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        const string Read = "() => { const i = document.querySelector('input[name=f0]'), l = i.closest('label'); return [i.files.length ? i.files[0].name : '-', l.dataset.chosen ?? '-', l.querySelector('[data-aioros-file-name]').textContent].join(' ') }";
+
+        await page.GotoAsync(Address(app) + "/upload").WaitAsync(TestContext.Current.CancellationToken);
+        await page.SetInputFilesAsync("input[name=f0]", new FilePayload { Name = "notes.txt", MimeType = "text/plain", Buffer = [1] });
+        await page.ClickAsync("#send");
+        await page.WaitForFunctionAsync("() => document.getElementById('step').dataset.n === '1'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var kept = await page.EvaluateAsync<string>(Read);
+        await page.ClickAsync("#send");
+        await page.WaitForFunctionAsync("() => document.getElementById('step').dataset.n === '2'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var forgotten = await page.EvaluateAsync<string>(Read);
+
+        Assert.Equal("notes.txt notes.txt notes.txt", kept);
+        Assert.Equal("- - No file chosen", forgotten);
+    }
+
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
     private static async Task<WebApplication> StartAsync(Site site, Box box)

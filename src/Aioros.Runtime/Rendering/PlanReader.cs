@@ -137,6 +137,8 @@ internal sealed class PlanReader(ISlotResolver resolver)
 
     private static bool Listed(JsonElement element) => element.TryGetProperty("l", out var listed) && listed.GetBoolean();
 
+    private static bool Windowed(JsonElement element) => element.TryGetProperty("w", out var windowed) && windowed.GetBoolean();
+
     private RepeatNode Repeat(JsonElement element) =>
         new(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b")))
         {
@@ -144,6 +146,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             ItemKey = Spec(element, "k"),
             ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null,
             Listed = Listed(element),
+            Windowed = Windowed(element),
             Positions = element.TryGetProperty("ps", out var positions)
                 ? [.. positions.EnumerateArray().Select(body => body.ValueKind == JsonValueKind.Null ? default : Nodes(body))]
                 : [],
@@ -168,6 +171,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             ItemKey = Spec(element, "k"),
             ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null,
             Listed = Listed(element),
+            Windowed = Windowed(element),
             Positions = element.TryGetProperty("pm", out var positions) ? [.. positions.EnumerateArray().Select(Markup)] : [],
             Each = element.TryGetProperty("im", out var each) ? [.. each.EnumerateArray().Select(Markup)] : [],
         };

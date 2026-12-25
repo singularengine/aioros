@@ -132,7 +132,7 @@ public static partial class AiorosHost
         services.AddSingleton(app);
         services.AddSingleton(mode);
         services.AddSingleton<IEventBus, EventBus>();
-        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<TimeProvider>(new PostClock(TimeProvider.System));
         GeneratedCode.Register(app);
         if (RoleServices.Add(builder, app, mode))
         {

@@ -53,7 +53,7 @@ internal sealed class ContainerWriter(HtmlContext context)
             LinkAddresses.Write(Plan, control);
         }
 
-        Plan.Literal($" class=\"{context.Classes(control, classes, style)}\"");
+        Plan.Literal($" class=\"{context.Classes(control, classes, BoundStyles.Strip(style, [.. BoundStyles.Slots(control).Where(static slot => slot.Name == "border-color")]))}\"");
         context.DynamicStyle(control);
         Plan.Literal(IsItemsPanel(control, out _) && AutomationSemantics.Attributes(context, control, tag).Length == 0 ? " role=\"list\">" : ">");
         context.Flags.WriteField(control);

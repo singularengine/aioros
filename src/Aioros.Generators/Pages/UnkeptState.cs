@@ -55,6 +55,11 @@ internal static class UnkeptState
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnkeptCommandState, at, command.Name, property, "the page"));
             }
+
+            foreach (var (property, call, at) in Changed(compilation, command, model).Where(changed => shown.Contains(changed.Property)))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnkeptCollection, at, command.Name, property, call));
+            }
         }
     }
 
@@ -131,6 +136,27 @@ internal static class UnkeptState
             }
         }
     }
+
+    /// <summary>The model's collections a command's body changes in place (<c>Tabs.Add(file)</c>), with the call and where.</summary>
+    private static IEnumerable<(string Property, string Call, Location At)> Changed(Compilation compilation, IMethodSymbol command, INamedTypeSymbol model)
+    {
+        foreach (var body in command.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax()))
+        {
+            var semantic = compilation.GetSemanticModel(body.SyntaxTree);
+            foreach (var call in body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                if (call.Expression is MemberAccessExpressionSyntax { Expression: var target, Name.Identifier.ValueText: var verb } && Changes.Contains(verb)
+                    && (target is IdentifierNameSyntax || target is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+                    && semantic.GetSymbolInfo(target).Symbol is IPropertySymbol { IsStatic: false } property && Inherits(model, property.ContainingType)
+                    && property.Type.AllInterfaces.Any(contract => contract.OriginalDefinition.ToDisplayString() == "System.Collections.Generic.ICollection<T>"))
+                {
+                    yield return (property.Name, property.Name + "." + verb, call.GetLocation());
+                }
+            }
+        }
+    }
+
+    private static readonly HashSet<string> Changes = new(StringComparer.Ordinal) { "Add", "AddRange", "Insert", "InsertRange", "Remove", "RemoveAt", "RemoveAll", "RemoveRange", "Clear", "Move" };
 
     /// <summary>
     /// The property CommunityToolkit.Mvvm or ReactiveUI generates from a field of the model that an assignment names

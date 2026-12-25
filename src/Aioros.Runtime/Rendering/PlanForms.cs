@@ -504,7 +504,7 @@ public static class PlanForms
             return PostStatus.BadRequest;
         }
 
-        if (ListItemPosts.HoldsItems(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
+        if (await ListItemPosts.HoldsItemsAsync(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
         {
             undoStates?.Invoke();
             return PostStatus.Stale;
@@ -598,6 +598,7 @@ public static class PlanForms
     /// </summary>
     internal static void Bind(List<(PlannedField Field, FieldBinding? Binding)> bindings, ViewTarget target, ImmutableDictionary<string, string> form, Func<PlannedField, bool> keeps)
     {
+        using var culture = PageCultures.Watch();
         var changed = form.TryGetValue(ChangeField, out var named) && named.Length > 0 ? named : null;
         foreach (var (field, binding) in bindings.OrderBy(pair => !pair.Field.Button && changed is not null && pair.Field.Named(changed)))
         {
@@ -732,6 +733,7 @@ public static class PlanForms
         var (field, command, _) = pressed;
         ValueTask execution = default;
         ValueTask<PostStatus> dropped = default;
+        var culture = PageCultures.Mark();
         var outer = OuterScopes.Swap(field.Outer);
         try
         {
@@ -750,6 +752,7 @@ public static class PlanForms
             OuterScopes.Swap(outer);
         }
 
+        PageCultures.NoteSince(culture);
         if (command.DropAsync is not null)
         {
             return await dropped;

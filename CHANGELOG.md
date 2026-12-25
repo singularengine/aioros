@@ -10,6 +10,11 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- A `ListBox` whose panel virtualizes and an `ItemsRepeater` write their first 100 items and grow by 100 as the visitor scrolls near the end, from the plan; the lab's Catalog of 10,000 rows went from a 9.2 MB page and 19 s GET to 98 KB and 12–23 ms warm, its warm-up from 46 s to 2.6 s (ITEMS-155, ITEMS-156, #277).
+- `ItemsRepeater` (the `Avalonia.Controls.ItemsRepeater` package) is written as its layout lays it out: `UniformGridLayout` as a CSS grid, `StackLayout` and `WrapLayout` as flex, in a window; it was not written at all (ITEMS-157, #277).
+- `a:Web.Keep` keeps positional records and immutable lists of them (`ImmutableList<CartLine>`), so a basket of lines survives posts (GENERATOR-451, #277).
+- The build warns (`AIOROS070`) about a command that changes a collection its page shows without keeping it (`a:Web.Keep`), which loses the change on the next post (GENERATOR-452, #277).
+- The answer names its culture in `Content-Language`, and the script writes it as the document's `lang` (SSR-653, #277).
 - A layout's `a:Outlet` animates its pages when it sets `PageTransition` (`CrossFade`, `PageSlide`, `Rotate3DTransition` or a composite): the desktop plays it from a picture of the page it leaves, reversed going back; the browser plays it through the View Transitions API on a navigation, reversed on a back navigation and not under reduced motion. An outlet that sets none is unchanged (ENGINE-573, SSR-611, DESKTOP-155).
 - `LivePageOpened` and `LivePageClosed` carry the request's `User`; the installed app's live stream names its page and announces it on the server, and closing the desktop window closes the live page it showed (SSR-610, DESKTOP-153, DESKTOP-154).
 - A live page announces who has it open: `LivePageOpened` and `LivePageClosed` on the app's `IEventBus`, with the page's path and that visitor's view model, as a browser's stream connects and ends and as the desktop window shows and leaves the page (SSR-608, DESKTOP-152).
@@ -34,6 +39,14 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A post renders in the culture its view model chose: a `CultureInfo.CurrentCulture` set in a changed hook was given back by the execution context, so a `StringFormat` used the previous post's culture (SSR-651, SSR-652, #277).
+- A post answers once the short timers its binding started have fired (a debounced search through the injected `TimeProvider`), and a two-way text box without a `Delay` posts as typing pauses (SSR-654, #277).
+- A post that filters a list and presses a button on one of its items binds the item by its key first, instead of reloading the page and losing the press (ENGINE-574, #277).
+- Drawings, images and a slider's fill mirror in right-to-left flow; a two-way bound date or time picker posts as it changes; a 24-hour time picker shows the 24-hour clock (MEDIA-57, RANGES-61, RANGES-62, RANGES-63, #277).
+- An image bound through a converter in a list that is empty at warm-up keeps the plan (MEDIA-58), and so does a bound `Border.BorderBrush`, written as an inline `border-color` (ENGINE-575, #277).
+- A docked header with `a:Web.StackBelow` no longer collapses the page below its breakpoint (LAYOUT-116); a `UniformGrid`'s rows are equal (LAYOUT-117); a button clips what overflows it (BUTTONS-143, #277).
+- A split view's pane fills the split view's height instead of the viewport's, and below its breakpoint follows `IsPaneOpen`, a compact pane keeping its strip (NAVIGATION-121, NAVIGATION-122); a tab's content fills the tab control (ITEMS-158); a later child of a `Panel`, such as a scrim, covers what an earlier one positions (LAYOUT-118, #277).
+- A sub-menu's command items no longer look disabled before their sub-menu opens (NAVIGATION-123), and a file picker whose bound file is cleared shows no file again (SSR-655, #277).
 - A list in an overlapping grid lifts its siblings by its item templates, not by the items the model gives: an empty list lifts them as a full one does, and the transform group Avalonia's animator gives every `Border` a style's key frames animate, at rest, no longer lifts anything, so Atlas's map page keeps its plan at warm-up; a style that a class the model binds would apply (Neon's featured plan button, `Button.cta`) lifts its siblings in every item, not only where the class is on (LAYOUT-115).
 - A live stream rendered by the engine waits for the engine's requests to drain before it renders, so the changes those posts make reach it in one push (ENGINE-572, SSR-609).
 - A link inside a flyout or another popup outside the window's tree navigates the desktop window; the click ended at the popup (DESKTOP-156).

@@ -416,8 +416,12 @@ public static class PageLoader
 
     private static Task? PendingAsync(ValueTask loading) => loading.IsCompletedSuccessfully ? null : loading.AsTask();
 
-    private static void Create(IServiceProvider services, PageDefinition page, LoaderOutcome[]? data, object?[] models, ImmutableArray<object?> kept = default) =>
+    private static void Create(IServiceProvider services, PageDefinition page, LoaderOutcome[]? data, object?[] models, ImmutableArray<object?> kept = default)
+    {
+        var culture = PageCultures.Mark();
         PageCodeContext.Run(services, page, (services, page, data, models, kept), static state => CreateModels(state.services, state.page, state.data, state.models, state.kept));
+        PageCultures.NoteSince(culture);
+    }
 
     private static void CreateModels(IServiceProvider services, PageDefinition page, LoaderOutcome[]? data, object?[] models, ImmutableArray<object?> kept)
     {

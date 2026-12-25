@@ -61,7 +61,7 @@ internal static class BoundStyles
 
     /// <summary>Whether a bound brush on the control is written in its inline style, so the plan follows it.</summary>
     public static bool Paints(Control control, AvaloniaProperty property) =>
-        (property == TextElement.ForegroundProperty && Foreground(control)) || (Background(control) is { } background && background == property);
+        (property == TextElement.ForegroundProperty && Foreground(control)) || (Background(control) is { } background && background == property) || (property == Border.BorderBrushProperty && control is Border);
 
     public static List<InlineSlot> Slots(Control control)
     {
@@ -89,6 +89,7 @@ internal static class BoundStyles
         }
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
+        Add(control is Border && LocalBindings.IsBound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);
         Add(Layer(control), "z-index", Visual.ZIndexProperty, ValueFormat.CssNumber, string.Empty);

@@ -33,6 +33,9 @@ internal static class EnginePosts
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
             var status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
+            await PostClock.SettledAsync();
+            PageCultures.Following?.Adopt();
+            ListWindows.Grow();
             return Answer(page, status, planAnswers, leaves, keep);
         }
         finally

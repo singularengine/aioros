@@ -42,8 +42,8 @@ public sealed class FilePickerTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
         Assert.True(page.Uploads);
-        Assert.Matches("<label class=\"[^\"]+\">Choose a photo<input type=\"file\" name=\"f0\" class=\"vh\" accept=\"[^\"]+\"></label>", html);
-        Assert.Matches("<label class=\"[^\"]+\">Off<input type=\"file\" name=\"f1\" class=\"vh\" disabled></label>", html);
+        Assert.Matches("<label class=\"[^\"]+\">Choose a photo<input type=\"file\" name=\"f0\" data-empty class=\"vh\" accept=\"[^\"]+\"></label>", html);
+        Assert.Matches("<label class=\"[^\"]+\">Off<input type=\"file\" name=\"f1\" data-empty class=\"vh\" disabled></label>", html);
         Assert.DoesNotContain("multiple", html, StringComparison.Ordinal);
         Assert.Contains(".png", accept.Split(','));
         Assert.Contains(".pdf", accept.Split(','));
@@ -68,7 +68,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
 
         var html = await fixture.OrdinalHtmlAsync(Body, new Upload());
 
-        Assert.Matches("<input type=\"file\" name=\"f0\" class=\"vh\" multiple>", html);
+        Assert.Matches("<input type=\"file\" name=\"f0\" data-empty class=\"vh\" multiple>", html);
         Assert.DoesNotContain("accept=", html, StringComparison.Ordinal);
     }
 
@@ -290,7 +290,7 @@ public sealed class FilePickerTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, new Upload());
         var html = ControlHarness.OrdinalBody(page, new Upload());
 
-        Assert.Matches("<label class=\"[^\"]+\">.*Choose File.*<div data-aioros-file-name class=\"[^\"]*\">No file chosen</div>.*<input type=\"file\" name=\"f0\" class=\"vh\"></label>", html);
+        Assert.Matches("<label class=\"[^\"]+\">.*Choose File.*<div data-aioros-file-name class=\"[^\"]*\">No file chosen</div>.*<input type=\"file\" name=\"f0\" data-empty class=\"vh\"></label>", html);
         var label = Regex.Match(html, "<label class=\"([^\"]+)\"").Groups[1].Value.Split(' ');
         var rule = page.Css.Split('\n').First(line => label.Any(name => line.StartsWith("." + name + "{", StringComparison.Ordinal) && line.Contains("border", StringComparison.Ordinal)));
         Assert.Contains("border-radius:6px", rule, StringComparison.Ordinal);

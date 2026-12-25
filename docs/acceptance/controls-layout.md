@@ -52,7 +52,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Panel` with several children
 - **When** it is rendered
-- **Then** it is a one-cell CSS grid (`grid-template:minmax(0,1fr)/minmax(0,1fr)`) where every child sits in `grid-area:1/1`, overlaid, with its alignment as self-alignment.
+- **Then** it is a one-cell CSS grid (`grid-template:minmax(0,1fr)/minmax(0,1fr)`) where every child sits in `grid-area:1/1`, overlaid, with its alignment as self-alignment, and, beside a sibling, `isolation:isolate`, so it paints in the order Avalonia draws the children (LAYOUT-118).
 
 ### LAYOUT-08: Dock panels dock in order around the last child
 
@@ -642,3 +642,28 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
 - **When** the page is compiled for one model and rendered for another
 - **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.
+
+### LAYOUT-116: A header stacked below its breakpoint only grows taller
+
+*Precedent: Avalonia's `DockPanel` gives the room left by its docked edges to its last child whatever an edge's height; LAYOUT-112 makes the page a document only when the stacked grid holds the page; found in the lab's Calendar, whose page went black below 760 px.*
+
+- **Given** a `DockPanel` whose top edge is a grid of a title and a button with `a:Web.StackBelow="760"`, filled by a blue border
+- **When** it is laid out in Chromium at 700×600 and at 900×600
+- **Then** at 700 px the button sits below the title and the blue border fills from the header's bottom to 600 px, the document not scrolling; at 900 px the button sits beside the title and the border fills the rest the same way.
+
+### LAYOUT-117: A uniform grid's rows are equal
+
+*Precedent: Avalonia's `UniformGrid` measures every cell at the size of its largest child and arranges `Rows` rows of equal height; CSS Grid's `1fr` rows in a grid of indefinite height each take the largest row's content height; found in the lab's Calendar, whose month rows were 118 to 185 px on the web and all 146 px on the desktop.*
+
+- **Given** a `UniformGrid` with two columns and three rows in a stack, one cell 80 px tall and the others 20 px, and one 300 px tall with `Rows="3"` and two children
+- **When** they are laid out in Chromium
+- **Then** each row of the first is 80 px tall, and each row of the second 100 px, its empty third row kept.
+
+### LAYOUT-118: A later child of a panel covers what an earlier one positions
+
+*Precedent: Avalonia draws a panel's children in order, each over the ones before it, whatever they hold; CSS paints a positioned descendant (a sticky split view pane) over later unpositioned siblings unless each child is its own stacking context (CSS 2's Appendix E, `isolation`); found in the lab's StudioShell, whose About scrim left the pane and the menu bright.*
+
+- **Given** a `Panel` holding a shell (a dock panel of a 33 px menu over a split view whose pane is open inline) and a half-transparent border after it holding a centered "Scrim" text
+- **When** it is laid out in Chromium at 1200×800
+- **Then** the topmost element over the pane, over the menu and over the content is the scrim.
+

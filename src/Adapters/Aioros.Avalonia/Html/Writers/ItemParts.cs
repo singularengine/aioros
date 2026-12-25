@@ -26,16 +26,25 @@ internal static class ItemParts
 
     public static IReadOnlyList<Control> Containers(ItemsControl items)
     {
-        if (items.ItemsPanelRoot is VirtualizingPanel virtualizing)
+        if (items.ItemsPanelRoot is VirtualizingPanel virtualizing and not Panels.WindowedPanel)
         {
             var orientation = virtualizing is VirtualizingStackPanel stack ? stack.Orientation : Orientation.Horizontal;
-            items.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Orientation = orientation });
+            items.ItemsPanel = new Panels.RealizedItems(orientation, virtualizing is VirtualizingStackPanel && items is ListBox && items.ItemCount > ListWindows.First);
             Dispatcher.UIThread.RunJobs();
             ThemeLooks.ExpandTemplates(items);
         }
 
+        if (items.ItemsPanelRoot is Panels.WindowedPanel window)
+        {
+            window.Follow();
+            ThemeLooks.ExpandTemplates(window);
+        }
+
         return [.. Enumerable.Range(0, items.ItemCount).Select(items.ContainerFromIndex).OfType<Control>()];
     }
+
+    /// <summary>Whether a list virtualizes its items, as a list box's stack does, so a long one is written in a window (<see cref="ListWindows"/>).</summary>
+    public static bool Virtualizes(ItemsControl items) => items.ItemsPanelRoot is VirtualizingStackPanel or Panels.WindowedPanel || items.ItemsPanel is Panels.RealizedItems;
 
     /// <summary>
     /// <c> data-change</c> when the selection is bound two-way, so the model follows it: the framework's script posts the

@@ -119,7 +119,11 @@ internal static class MenuWriters
         if (context.Plan.Planning && LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path)
             && EnabledStates.Varies(item, expanding))
         {
-            EnabledStates.WriteVariants(context.Plan, item, expanding, write);
+            EnabledStates.WriteVariants(context.Plan, item, expanding, () =>
+            {
+                Asked(item);
+                write();
+            });
             return;
         }
 
@@ -187,12 +191,35 @@ internal static class MenuWriters
     }
 
     /// <summary>
+    /// Gives the items of a sub-menu the enabled state of their commands, as Avalonia's item asks its command when its
+    /// sub-menu opens (it skips the question while the sub-menu is closed, so a command bound before the view model came
+    /// leaves its item disabled until then): the page writes the sub-menu open.
+    /// </summary>
+    private static void Opened(MenuItem parent)
+    {
+        foreach (var item in parent.Items.OfType<MenuItem>())
+        {
+            Asked(item);
+        }
+    }
+
+    private static void Asked(MenuItem item)
+    {
+        if (item is { Command: { } command, IsEffectivelyEnabled: false, IsEnabled: true } && command.CanExecute(item.CommandParameter))
+        {
+            item.SetCurrentValue(MenuItem.CommandProperty, null);
+            item.SetCurrentValue(MenuItem.CommandProperty, command);
+        }
+    }
+
+    /// <summary>
     /// The sub-menu of an item, placed as the item's template popup and with the look of what that popup shows: the
     /// popup's surface is lent to the page for the time it is written (a closed popup lays nothing out), so it is styled,
     /// realizes its items and enters as Avalonia shows it, and is given back.
     /// </summary>
     private static void WriteSubMenu(HtmlContext context, string id, MenuItem parent, Control owner, string fallback)
     {
+        Opened(parent);
         var popup = parent.GetVisualDescendants().OfType<Popup>().FirstOrDefault();
         if (popup is null || !Realized(parent))
         {

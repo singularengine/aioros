@@ -176,7 +176,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** an app whose hosted service takes a `TimeProvider` in its constructor and registers none, as a `dotnet new aioros` app does, on the website, in the desktop app running in process and in the installed client
 - **When** the app is built and started
-- **Then** it starts and the service receives `TimeProvider.System`, which the host registers with `TryAddSingleton`, so time-based code waits through an injected clock as the framework's rules ask without the app registering one
+- **Then** it starts and the service receives the framework's clock over `TimeProvider.System` (a `PostClock` reading the system clock, so a post's answer can wait for the short timers it started, SSR-654), which the host registers with `TryAddSingleton`, so time-based code waits through an injected clock as the framework's rules ask without the app registering one
 - **When** the app registers a clock of its own (a `FakeTimeProvider`), after `AiorosApplication.CreateBuilder` or before `builder.AddAioros(args)`
 - **Then** its own clock is the one resolved.
 
@@ -1307,6 +1307,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ## Prompt script
 
+
+### SSR-655: A file input the answer marks empty forgets the visitor's choice
+
+*Precedent: Avalonia's file picker shows its bound `File`, so a view model that sets it back to null after an import shows an empty picker; a browser keeps an input's files until `value` is set to an empty string (HTML's file upload state); found in the lab's StudioShell, whose picker kept showing the imported file's name.*
+
+- **Given** a page holding a file input in a label whose name text is marked `data-aioros-file-name`, and a submit button whose first answer writes the input as it was and whose second marks it `data-empty`
+- **When** the visitor chooses `notes.txt`, posts, and posts again
+- **Then** after the first answer the input still holds `notes.txt` and the label names it; after the second the input holds no file, the label has no `data-chosen` and its name text reads the answer's `No file chosen`.
 ### SSR-154: A prompt is shown modal and its buttons answer it
 
 - **Given** a page in the browser whose post answer holds a `<dialog open class="prompt">`
@@ -1836,6 +1844,38 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** a page with a date and a number bound with `StringFormat`, a themed calendar and a `CalendarDatePicker`
 - **When** the engine renders it from an `en-US` caller
 - **Then** from an `fr-FR` caller, then from an `en-US` caller again, then the two `en-US` renders are the same bytes and the `fr-FR` one is French (`jeudi 12 juin 2025`, `1 234,50`), so nothing of one culture is kept for the next.
+
+### SSR-651: A post renders in the culture its view model chose
+
+*Precedent: Avalonia's and WPF's UI thread, whose `CultureInfo.CurrentCulture` a view model sets the moment its language changes and every binding formatted afterwards follows; ASP.NET Core's request localization, which sets the culture for the rest of one request only. .NET restores an `ExecutionContext` when an awaited method returns, so a culture set in the binding of a post would otherwise be undone before its render.*
+
+- **Given** a page whose view model sets `CultureInfo.CurrentCulture` and `CurrentUICulture` when its `LanguageIndex` changes, keeps `LanguageIndex` (`a:Web.Keep`), and binds a rating with `StringFormat={}{0:0.00}` and a date with `StringFormat={}{0:D}`, served once with its command run by the plan and once by the engine
+- **When** a visitor picks Spanish, then Japanese, then Spanish again
+- **Then** each answer is formatted in the culture that post picked (`4,92` and `jueves, 12 de junio de 2025`, then `4.92` and `2025年6月12日木曜日`, then Spanish again), not the culture of the post before, on both paths.
+
+### SSR-652: A culture a visitor chose never reaches another visitor
+
+- **Given** the page of SSR-651
+- **When** two visitors post at the same time, twenty rounds each, one picking Spanish and the other Japanese, while a third visitor reads the page
+- **Then** every answer of the first is Spanish, every answer of the second Japanese, and every page the third reads is in the process's culture (`4.92`, `Thursday, June 12, 2025`).
+
+### SSR-653: The document's language follows the culture a view model chose
+
+*Precedent: HTML's `lang` attribute, which screen readers and the browser's choice of CJK glyphs follow; ASP.NET Core's `Content-Language` for a localized answer (SSR-215).*
+
+- **Given** the page of SSR-651 open in Chromium, in an app that does not localize (`<html lang="en">`)
+- **When** the visitor picks Spanish, then Japanese
+- **Then** each post's answer carries `Content-Language` naming the culture picked (`es-ES`, `ja-JP`), the script sets `<html lang>` to it as it applies the answer in place, and the rating reads `4,92`, then `4.92`.
+
+## Work a post started
+
+*Precedent: Avalonia updates the source as the text changes and the view model's debounced search lands a moment later on the same window; Next.js and Remix answer an action once the promise it returned settles, and React's `act()` flushes the timers and effects an update started before it asserts; found in the lab's Catalog, whose debounced search never reached the page.*
+
+### SSR-654: A post's answer waits for the short timers its binding started
+
+- **Given** a view model whose `Query` change starts a search that waits 250 ms on the app's clock (`Task.Delay(…, TimeProvider, token)`) and then sets `Found`, its clock the framework's (`PostClock`) over a fake one, on a page answered by the plan and on one answered by the engine
+- **When** a post types `lamp` into the query, and the fake clock moves 250 ms once the search waits
+- **Then** each answer is sent only after the search ran and shows `found lamp`; a timer due later than one second, or one the view model cancels, is not waited for.
 
 ## Culture setting
 

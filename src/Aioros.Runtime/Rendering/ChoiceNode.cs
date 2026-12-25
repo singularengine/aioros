@@ -39,6 +39,9 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
     /// <summary>Whether this is a bound list whose items count in its region's shape.</summary>
     public bool Listed { get; init; }
 
+    /// <summary>Whether the list virtualizes its items, so a long one writes the window of them <see cref="ListWindows"/> gives.</summary>
+    public bool Windowed { get; init; }
+
     /// <summary>The item's markup by position when its look depends on it (a <c>:nth-child</c> style): the first, a middle, the last and an only item, in that order; empty when every item has <see cref="ChoiceNode.Markup"/>.</summary>
     public ImmutableArray<ChoiceMarkup> Positions { get; init; } = [];
 
@@ -67,17 +70,39 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
             return;
         }
 
-        var all = Positions.IsDefaultOrEmpty ? null : items.Cast<object?>().ToList();
-        var position = 0;
+        var all = Windowed ? ListWindows.Listed(items) : Positions.IsDefaultOrEmpty ? null : items.Cast<object?>().ToList();
         var mark = Listed ? output.EnterList() : default;
-        foreach (var item in all ?? items)
+        if (all is null)
         {
-            WriteItem(ref output, scope, scope.With(item), group, (position++, all?.Count ?? 0), item, Bodies[0]);
+            var position = 0;
+            foreach (var item in items)
+            {
+                WriteItem(ref output, scope, scope.With(item), group, (position++, 0), item, Bodies[0]);
+            }
+        }
+        else
+        {
+            WriteAll(ref output, scope, group, all);
         }
 
         if (Listed)
         {
             output.LeaveList(mark);
+        }
+    }
+
+    /// <summary>Writes the items of a list counted ahead: every one, or the window of a virtualizing list and what follows it (<see cref="ListWindows"/>).</summary>
+    private void WriteAll(ref HtmlOutput output, RenderScope scope, int group, IList all)
+    {
+        var written = Windowed ? ListWindows.Written(all.Count) : all.Count;
+        for (var index = 0; index < written; index++)
+        {
+            WriteItem(ref output, scope, scope.With(all[index]), group, (index, all.Count), all[index], Bodies[0]);
+        }
+
+        if (Windowed)
+        {
+            output.WriteRaw(ListWindows.Tail(all.Count));
         }
     }
 

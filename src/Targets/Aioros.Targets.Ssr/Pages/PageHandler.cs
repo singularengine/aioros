@@ -113,7 +113,9 @@ public sealed class PageHandler
             LiveStamps.Note(http);
         }
 
+        var chosen = PageCultures.Follow();
         var loaded = await LoadAsync(http, page, theme);
+        chosen.Adopt();
         if (await AnsweredAsync(http, PageLoader.Answer(http.RequestServices, loaded), StatusCodes.Status302Found))
         {
             return;

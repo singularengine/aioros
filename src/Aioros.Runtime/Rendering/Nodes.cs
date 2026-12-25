@@ -93,6 +93,9 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
     /// <summary>Whether this is a bound list of the page, whose items count in its region's shape.</summary>
     public bool Listed { get; init; }
 
+    /// <summary>Whether the list virtualizes its items, so a long one writes the window of them <see cref="ListWindows"/> gives.</summary>
+    public bool Windowed { get; init; }
+
     /// <summary>The key of an item inside the key around the list.</summary>
     public UInt128? KeyOf(UInt128? outer, object? item) => ItemKeyGetter is { } get ? ItemKeys.Combine(outer, get(item)) : outer;
 
@@ -123,6 +126,9 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
         var mark = Listed ? output.EnterList() : default;
         switch (Get(scope.Current))
         {
+            case IEnumerable windowed when Windowed:
+                WriteWindow(ref output, scope, outerKey, ListWindows.Listed(windowed));
+                break;
             case IList list when list.Count > 0:
                 var around = scope.Around();
                 for (var index = 0; index < list.Count; index++)
@@ -149,6 +155,20 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
         {
             output.LeaveList(mark);
         }
+    }
+
+    /// <summary>Writes the window of a virtualizing list's items and what follows them (<see cref="ListWindows"/>).</summary>
+    private void WriteWindow(ref HtmlOutput output, RenderScope scope, UInt128? outerKey, IList list)
+    {
+        var around = scope.Around();
+        var written = ListWindows.Written(list.Count);
+        for (var index = 0; index < written; index++)
+        {
+            Enter(ref output, outerKey, list[index]);
+            PlanValues.WriteAll(ref output, BodyAt(index, list.Count).AsSpan(), around.Item(scope, list[index]));
+        }
+
+        output.WriteRaw(ListWindows.Tail(list.Count));
     }
 
     /// <summary>Starts an item: its key for the names written in it, and its place in the region's shape.</summary>

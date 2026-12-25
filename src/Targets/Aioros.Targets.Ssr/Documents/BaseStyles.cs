@@ -11,6 +11,8 @@ internal static class BaseStyles
         input,textarea{width:100%;min-width:0;outline:none}
         a{text-decoration:none;cursor:pointer;color:inherit}
         .c{display:flex;flex-direction:column;min-width:0}
+        :is(img,svg[overflow=visible],svg[fill=currentColor]):dir(rtl){scale:-1 1}
+        [data-aioros-more]{grid-column:1/-1;min-height:1px;flex-shrink:0}
         :where(.aioros-body>*){flex-shrink:0}
         :root{interpolate-size:allow-keywords}
         details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}

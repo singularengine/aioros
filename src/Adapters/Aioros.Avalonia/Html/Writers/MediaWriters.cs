@@ -27,7 +27,8 @@ internal static class MediaWriters
             return;
         }
 
-        if (image.Source is not Bitmap)
+        var learnedEmpty = image.Source is null && context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty);
+        if (image.Source is not Bitmap && !learnedEmpty)
         {
             if (context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty))
             {

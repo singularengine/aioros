@@ -22,15 +22,22 @@ internal static class ChangedFields
         container.GetVisualDescendants().OfType<Control>().Any(control => control.TemplatedParent is null && TwoWay(control)) ? " data-change" : string.Empty;
 
     /// <summary>
+    /// How long after the visitor's last keystroke a text box bound two way with no <c>Delay</c> posts its text, as
+    /// Avalonia updates the source as the text changes and LiveView's <c>phx-debounce</c> waits for typing to pause.
+    /// </summary>
+    public const int TypingPause = 300;
+
+    /// <summary>
     /// <c> data-change data-delay="…"</c>, in milliseconds, for a text box with <c>a:Web.Delay</c> above 0, or, without the
-    /// hint, whose property is bound two way with a <c>Delay</c>; <c> data-change</c> for a date picker's text box, posted
-    /// when it changes as the picker parses its text when it loses the focus; nothing for a hint of 0.
+    /// hint, whose property is bound two way, after its binding's <c>Delay</c>, or <see cref="TypingPause"/> without one;
+    /// <c> data-change</c> for a date picker's text box, posted when it changes as the picker parses its text when it
+    /// loses the focus; nothing for a hint of 0.
     /// </summary>
     public static string Delayed(Control control, AvaloniaProperty property)
     {
         var hint = Web.GetDelay(control);
         var delay = !double.IsNaN(hint) ? hint
-            : LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding) ? BindingModes.Delay(binding).TotalMilliseconds
+            : LocalBindings.Of(control, property) is { } binding && BindingModes.WritesToSource(binding) ? BindingModes.Delay(binding).TotalMilliseconds is > 0 and var delayed ? delayed : TypingPause
             : 0;
         return delay > 0 ? string.Create(CultureInfo.InvariantCulture, $" data-change data-delay=\"{(long)delay}\"")
             : control is TextBox { Name: "PART_TextBox", TemplatedParent: CalendarDatePicker } ? " data-change"

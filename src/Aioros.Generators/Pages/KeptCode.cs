@@ -6,8 +6,9 @@ namespace Aioros.Generators.Pages;
 
 /// <summary>
 /// The types a page may keep (<c>a:Web.Keep</c>) and the code that reads and writes a kept member as text: a string, a
-/// number, a bool, an enum, a date, a time, a <c>Guid</c>, their nullables, and arrays, lists, hash sets and immutable
-/// arrays of them, the scalar types Blazor's <c>[SupplyParameterFromQuery]</c> takes.
+/// number, a bool, an enum, a date, a time, a <c>Guid</c>, their nullables, a positional record of them, and arrays,
+/// lists, hash sets, immutable arrays and immutable lists of either, the scalar types Blazor's
+/// <c>[SupplyParameterFromQuery]</c> takes and the records its persisted component state serializes.
 /// </summary>
 internal static class KeptCode
 {
@@ -21,7 +22,7 @@ internal static class KeptCode
     /// <summary>How a type is kept, or nothing when it cannot be.</summary>
     public static KeptType? Of(ITypeSymbol type)
     {
-        if (Scalar(type) is { } scalar)
+        if ((Scalar(type) ?? Record(type)) is { } scalar)
         {
             return scalar;
         }
@@ -32,7 +33,7 @@ internal static class KeptCode
             INamedTypeSymbol { IsGenericType: true, TypeArguments.Length: 1 } named when Collection(named) is { } collection => (collection, named.TypeArguments[0]),
             _ => (Shape.Scalar, null as ITypeSymbol),
         };
-        return item is not null && Scalar(item) is { Nullable: false } element ? new KeptType(element.Kind, Name(item), false, shape) : null;
+        return item is not null && (Scalar(item) ?? Record(item)) is { Nullable: false } element ? new KeptType(element.Kind, element.Type, false, shape) { Fields = element.Fields } : null;
     }
 
     /// <summary>The reader: <paramref name="value"/>'s text, null for null.</summary>
@@ -50,7 +51,7 @@ internal static class KeptCode
         {
             return type.Kind == Kind.String
                 ? target + " = text!; return true;"
-                : (type.Nullable ? "if (text is null) { " + target + " = null; return true; } " : string.Empty)
+                : (type.Nullable || type.Kind == Kind.Record ? "if (text is null) { " + target + " = null!; return true; } " : string.Empty)
                     + "if (!" + Parse(type, "text") + ") return false; " + target + " = v; return true;";
         }
 
@@ -64,6 +65,7 @@ internal static class KeptCode
                 Shape.Array => target + " = items.ToArray(); ",
                 Shape.List => target + " = items; ",
                 Shape.Set => target + " = new global::System.Collections.Generic.HashSet<" + type.Type + ">(items); ",
+                Shape.ImmutableList => target + " = global::System.Collections.Immutable.ImmutableList.CreateRange(items); ",
                 _ => target + " = global::System.Collections.Immutable.ImmutableArray.CreateRange(items); ",
             }
             : "if (" + target + " is not { } kept) return true; kept.Clear(); foreach (var item in items) kept.Add(item); ";
@@ -78,10 +80,12 @@ internal static class KeptCode
     private static string Joined(KeptType type, string value) =>
         Values + ".Join(global::System.Linq.Enumerable.Select(" + value + ", static i => (string?)" + Format(type.Item, "i") + "))";
 
-    private static string Format(KeptType type, string value) => type.Kind switch
+    private static string Format(KeptType type, string value, string name = "v") => type.Kind switch
     {
         Kind.String => value,
-        _ when type.Nullable => value + " is { } v ? " + Values + ".Format(v) : null",
+        Kind.Record => "(" + value + " is { } " + name + " ? " + Values + ".Join(new string?[] { "
+            + string.Join(", ", type.Fields.Select((field, index) => "(string?)(" + Format(field.Type, name + "." + field.Name, name + "f" + index) + ")")) + " }) : null)",
+        _ when type.Nullable => value + " is { } " + name + " ? " + Values + ".Format(" + name + ") : null",
         _ => Values + ".Format(" + value + ")",
     };
 
@@ -89,8 +93,50 @@ internal static class KeptCode
     {
         Kind.Bool => Values + ".TryBool(" + text + ", out var v)",
         Kind.Enum => Values + ".TryEnum<" + type.Type + ">(" + text + ", out var v)",
+        Kind.Record => "(((global::System.Func<string?, (bool, " + type.Type + ")>)(static s => { " + Fields(type) + " }))(" + text + ") is (true, var v))",
         _ => Values + ".TryValue<" + type.Type + ">(" + text + ", out var v)",
     };
+
+    private static string Fields(KeptType type)
+    {
+        var refuse = "return (false, default!);";
+        var body = "if (!" + Values + ".TrySplit(s, out var p) || p.Length != " + type.Fields.Count + ") " + refuse + " ";
+        foreach (var (field, index) in type.Fields.Select(static (field, index) => (field.Type, index)))
+        {
+            var name = "a" + index;
+            var item = "p[" + index + "]";
+            body += field.Kind == Kind.String
+                ? "var " + name + " = " + item + "!; "
+                : field.Type + (field.Nullable ? "? " : " ") + name + "; "
+                    + (field.Nullable ? "if (" + item + " is null) " + name + " = null; else " : string.Empty)
+                    + "{ if (!" + Parse(field, item) + ") " + refuse + " " + name + " = v; } ";
+        }
+
+        return body + "return (true, new " + type.Type + "(" + string.Join(", ", type.Fields.Select(static (_, index) => "a" + index)) + "));";
+    }
+
+    /// <summary>
+    /// A positional record whose constructor's parameters are each kept as a scalar and read back from the property of
+    /// the same name, kept as the array of their texts; nothing for another type.
+    /// </summary>
+    private static KeptType? Record(ITypeSymbol type)
+    {
+        if (type is not INamedTypeSymbol { IsRecord: true, IsAbstract: false } named)
+        {
+            return null;
+        }
+
+        foreach (var constructor in named.InstanceConstructors.Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public && constructor.Parameters.Length > 0))
+        {
+            var fields = constructor.Parameters.Select(parameter => (parameter.Name, Property: named.GetMembers(parameter.Name).OfType<IPropertySymbol>().FirstOrDefault(static property => property.DeclaredAccessibility == Accessibility.Public && property.GetMethod is not null), Kept: Scalar(parameter.Type), parameter.Type)).ToList();
+            if (fields.TrueForAll(static field => field.Property is not null && field.Kept is not null && SymbolEqualityComparer.Default.Equals(field.Property.Type, field.Type)))
+            {
+                return new KeptType(Kind.Record, Name(named.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), false, Shape.Scalar) { Fields = [.. fields.Select(static field => (field.Name, field.Kept!))] };
+            }
+        }
+
+        return null;
+    }
 
     private static KeptType? Scalar(ITypeSymbol type)
     {
@@ -117,6 +163,7 @@ internal static class KeptCode
         "System.Collections.Generic.List<T>" => Shape.List,
         "System.Collections.Generic.HashSet<T>" => Shape.Set,
         "System.Collections.Immutable.ImmutableArray<T>" => Shape.Immutable,
+        "System.Collections.Immutable.ImmutableList<T>" => Shape.ImmutableList,
         _ => null,
     };
 
@@ -126,6 +173,7 @@ internal static class KeptCode
         Bool,
         Enum,
         Value,
+        Record,
     }
 
     public enum Shape
@@ -135,6 +183,7 @@ internal static class KeptCode
         List,
         Set,
         Immutable,
+        ImmutableList,
     }
 }
 
@@ -149,6 +198,9 @@ internal sealed class KeptType(KeptCode.Kind kind, string type, bool nullable, K
 
     public KeptCode.Shape Shape { get; } = shape;
 
+    /// <summary>A record's fields, in its constructor's order, by the name of the property each is read from.</summary>
+    public List<(string Name, KeptType Type)> Fields { get; set; } = [];
+
     /// <summary>The type of one of a collection's items.</summary>
-    public KeptType Item => new(Kind, Type, false, KeptCode.Shape.Scalar);
+    public KeptType Item => new(Kind, Type, false, KeptCode.Shape.Scalar) { Fields = Fields };
 }

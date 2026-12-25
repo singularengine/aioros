@@ -419,3 +419,23 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** the list's model giving its second item a gradient at an angle across its box
 - **When** the page is compiled
 - **Then** the plan is not reusable and its failure says the shape's fill is a brush whose SVG paint depends on the shape's geometry, naming the kinds, not only where the bytes part.
+
+## Right-to-left flow
+
+### MEDIA-57: Images and drawings mirror in right-to-left flow
+
+- **Given** an `Image`, a `Path`, a `PathIcon` and a `TextBlock` inside a panel with `FlowDirection="RightToLeft"`, and the same image and path left to right, open in Chromium
+- **When** the page is shown
+- **Then** the right-to-left image, path and icon are mirrored (`scale: -1 1`), the text and the left-to-right image and path are not, as Avalonia mirrors every visual of a right-to-left subtree but its text.
+
+*Precedent: Avalonia's `Visual.HasMirrorTransform`, set where a visual's flow direction differs from its parent's unless it bypasses the flow policies (`TextBlock`, `TextPresenter`); CSS's `:dir()`, which follows the inherited `dir` of the element; found in the lab's Babel, whose arrows and photos stayed unmirrored in Arabic.*
+
+## Images in lists
+
+### MEDIA-58: An image bound through a converter is planned in a list that is empty at warm-up
+
+- **Given** an `ItemsControl` bound to a basket's lines, each an `Image` whose `Source` a converter makes a bitmap from the line's asset name, compiled while the basket is empty, and the converter failing on the stand-in item the plan learns the template from
+- **When** the plan is compiled and filled for the empty basket and for one holding two lines
+- **Then** the plan is reusable, and it writes for each basket what the engine writes for it: nothing for the empty one, and an `<img>` with each line's address for the other.
+
+*Precedent: MEDIA-36, a source bound to a bitmap through a converter is planned; found in the lab's Catalog, whose empty basket kept its page off the plan with "Image.Source is bound to a value that is not a bitmap".*

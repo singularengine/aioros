@@ -387,6 +387,7 @@ public static class PlanSerializer
     {
         var failure = Bodied(writer, "each", repeat.Source, repeat.Body);
         Identity(writer, repeat.ItemKey, repeat.Listed);
+        Flag(writer, "w", repeat.Windowed);
 
         if (failure is not null || !repeat.Positional)
         {
@@ -490,6 +491,7 @@ public static class PlanSerializer
 
         writer.WriteString("t", "choice");
         Identity(writer, choice.ItemKey, choice.Listed);
+        Flag(writer, "w", choice.Windowed);
         Spec(writer, "s", choice.ItemsSource);
         Spec(writer, "p", choice.Selection);
         Spec(writer, "fd", choice.Field);

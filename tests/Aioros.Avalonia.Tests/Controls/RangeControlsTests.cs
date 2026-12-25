@@ -53,7 +53,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             """);
 
         Assert.Matches(@"height:50px;[^}]*--p:calc\(\(var\(--v,0\) - 0\) / 100 \* \(100% - 20px\) \+ 10px\);--f:#0078d7;--r:rgba\(0,0,0,0\.4\);--tb:#0078d7;", page.Css);
-        Assert.Matches(@"::-webkit-slider-runnable-track\{height:2px;border-radius:1px;background:linear-gradient\(90deg,var\(--f\) 0 var\(--p\),var\(--r\) 0\)\}", page.Css);
+        Assert.Matches(@"::-webkit-slider-runnable-track\{height:2px;border-radius:1px;background:linear-gradient\(var\(--sa,90deg\),var\(--f\) 0 var\(--p\),var\(--r\) 0\)\}", page.Css);
         Assert.Matches(@"::-webkit-slider-thumb\{[^}]*width:20px;height:20px;border-radius:10px;background:var\(--tb\);", page.Css);
         Assert.Matches(@"::-moz-range-progress\{height:2px;border-radius:1px;background:var\(--f\)\}", page.Css);
         Assert.Matches(@"writing-mode:vertical-lr;direction:rtl;[^}]*\}[^\n]*::-webkit-slider-runnable-track\{width:2px;[^}]*linear-gradient\(0deg,", page.Css);
@@ -162,7 +162,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             new Schedule());
 
         Assert.Null(page.Failure);
-        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
+        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" data-change min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
         Assert.Contains("value=\"\"", ControlHarness.OrdinalBody(page, new Schedule { Day = null }), StringComparison.Ordinal);
     }
 
@@ -194,7 +194,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             new Schedule());
 
         Assert.Null(page.Failure);
-        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2000-01-01\" max=\"2030-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
+        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" min=\"2000-01-01\" max=\"2030-12-31\" data-change class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Schedule { At = new TimeSpan(9, 30, 0) });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"time\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"09:30\" step=\"900\" class=\"[^\"]+\">", html);
+        Assert.Matches("<input type=\"time\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"09:30\" step=\"900\" data-change class=\"[^\"]+\">", html);
         Assert.Matches("<input type=\"time\" name=\"f1\"(?: data-aioros-local=\"\")? value=\"08:05:30\" step=\"5\" class=\"[^\"]+\">", html);
     }
 
@@ -442,7 +442,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var desktop = SkiaSharp.SKBitmap.Decode((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 40))).Png);
         static string At(SkiaSharp.SKBitmap bitmap, int x) => bitmap.GetPixel(x, 20) is var pixel && pixel.Red > 200 && pixel.Green > 200 && pixel.Blue > 200 ? "clear" : pixel.Red > 200 && pixel.Green < 80 ? "band" : pixel.ToString();
 
-        Assert.True(page.Css.Contains("linear-gradient(90deg,var(--f) 0 var(--p),var(--r) 0 calc(100% - 3px),transparent 0)", StringComparison.Ordinal), page.Css[page.Css.IndexOf("slider-runnable-track", StringComparison.Ordinal)..][..300]);
+        Assert.True(page.Css.Contains("linear-gradient(var(--sa,90deg),var(--f) 0 var(--p),var(--r) 0 calc(100% - 3px),transparent 0)", StringComparison.Ordinal), page.Css[page.Css.IndexOf("slider-runnable-track", StringComparison.Ordinal)..][..300]);
         Assert.Equal(("band", "clear", "clear"), (At(desktop, 290), At(desktop, 298), At(desktop, 299)));
         Assert.Equal(("band", "clear", "clear"), (At(web, 290), At(web, 298), At(web, 299)));
     }
@@ -470,5 +470,83 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         Assert.Equal(180, model.Yaw);
         Assert.Contains("Facing 180", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
     }
-}
 
+    [Fact]
+    [Trait("AC", "RANGES-61")]
+    public async Task DateAndTimePickersBoundTwoWayPostAsTheyChangeAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <CalendarDatePicker SelectedDate="{Binding Day}" />
+              <DatePicker SelectedDate="{Binding Start}" />
+              <TimePicker SelectedTime="{Binding At}" />
+              <CalendarDatePicker SelectedDate="{Binding Day, Mode=OneWay}" />
+              <TextBlock Text="{Binding Day, StringFormat={}{0:yyyy-MM-dd}}" />
+            </StackPanel>
+            """;
+        var model = new Schedule();
+
+        var html = await fixture.OrdinalHtmlAsync(Body, model);
+        var posted = await fixture.PostInOrderAsync(Body, model, ("_chg", "0"), ("f0", "2027-02-10"));
+
+        Assert.Equal(3, Regex.Count(html, "<input type=\"(?:date|time)\"[^>]* data-change"));
+        Assert.Equal(1, Regex.Count(html, "<input type=\"date\"(?![^>]*data-change)[^>]*>"));
+        Assert.Equal(new DateTime(2027, 2, 10, 0, 0, 0, DateTimeKind.Unspecified), model.Day);
+        Assert.Contains(">2027-02-10<", ControlHarness.OrdinalBody(posted.Page!, model), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-62")]
+    public async Task ATimePickerOnTheTwentyFourHourClockIsATwentyFourHourFieldAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TimePicker ClockIdentifier="24HourClock" MinuteIncrement="15" SelectedTime="{Binding At}" />
+              <TimePicker SelectedTime="09:00:00" />
+            </StackPanel>
+            """;
+        var model = new Schedule { At = new TimeSpan(22, 30, 0) };
+
+        var html = await fixture.OrdinalHtmlAsync(Body, model);
+        await fixture.PostInOrderAsync(Body, model, ("f0", "14:45"));
+
+        var field = Regex.Match(html, "<input type=\"text\" name=\"f0\"[^>]*>").Value;
+        Assert.Contains("value=\"22:30\"", field, StringComparison.Ordinal);
+        Assert.Contains("inputmode=\"numeric\" pattern=\"([01][0-9]|2[0-3]):(00|15|30|45)\" placeholder=\"HH:mm\"", field, StringComparison.Ordinal);
+        Assert.Matches("<input type=\"time\" name=\"f1\"", html);
+        Assert.Equal(new TimeSpan(14, 45, 0), model.At);
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-63")]
+    public async Task ASliderFillsFromItsStartEdgeInRightToLeftFlowAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Width="300">
+              <Slider Minimum="60" Maximum="200" Value="100" FlowDirection="RightToLeft" />
+              <Slider Minimum="60" Maximum="200" Value="100" />
+            </StackPanel>
+            """);
+
+        var (rtl, ltr) = await BrowserLayout.ClockedAsync(page, 400, 200, [], static async tab =>
+        {
+            var png = await tab.ScreenshotAsync();
+            var boxes = await tab.EvaluateAsync<double[][]>("() => [...document.querySelectorAll('input[type=range]')].map(input => { const r = input.getBoundingClientRect(); return [r.left, r.right, r.top + r.height / 2]; })");
+            return (Edge(png, boxes[0]), Edge(png, boxes[1]));
+        });
+
+        Assert.Equal("end", rtl);
+        Assert.Equal("start", ltr);
+    }
+
+    private static string Edge(byte[] png, double[] box)
+    {
+        var (left, right, middle) = ((int)box[0] + 4, (int)box[1] - 4, (int)box[2]);
+        var thumb = Pixels.At(png, (left + right) / 2, middle);
+        var start = Pixels.At(png, left, middle);
+        var end = Pixels.At(png, right, middle);
+        return Blue(start) > Blue(end) ? "start" : Blue(end) > Blue(start) ? "end" : thumb.ToString();
+    }
+
+    private static int Blue((byte R, byte G, byte B) pixel) => pixel.B - pixel.R;
+}

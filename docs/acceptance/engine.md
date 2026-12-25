@@ -684,6 +684,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ## Plan reach
 
+
+### ENGINE-575: A bound border brush is an inline border color
+
+*Precedent: ENGINE-159 writes a bound `Border.Background` inline; a colored left border is how a calendar marks its events (the lab's Calendar, whose page left the plan with `Border.BorderBrush is bound, and the plan does not follow it`).*
+
+- **Given** a `Border` whose `BorderBrush` is bound to a color text of the model with a 3 px left edge, and an `ItemsControl` whose item template holds such a border bound to its row's color, beside its label
+- **When** the page is compiled with one model and rendered with another
+- **Then** the plan is reusable and each render writes the model's color as the border's inline `border-color`, its class keeping the edge's width and style, the same HTML as a page compiled with that model, also after the plans file.
 ### ENGINE-160: Hidden controls are not checked
 
 - **Given** a control hidden by a constant `IsVisible="False"` (or `{a:OnPlatform Default=True, Web=False}` on the web) whose own properties are bound in a way no plan follows (a bound `MaxWidth`)
@@ -1862,6 +1870,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **Given** a page whose list depends on a field of the page outside the list (a filter text box posted with the rows it filtered)
 - **When** a post from the filtered page carries the filter, a row's field and that row's button
 - **Then** both paths bind the fields outside the list first and look at the list again before they bind its items: the row the browser showed takes the value and its command runs, with no `Stale`; when the list after that is not the page's either (the row is gone), the answer is `PostStatus.Stale`.
+
+### ENGINE-574: A list that follows a field of another list's item is looked at once that field is bound
+
+- **Given** a page whose rows depend on facets of a keyed list above them (a category's check box ticked above the products it filters, the lab's Catalog)
+- **When** a post from the filtered page carries the ticked facet, a row's field and that row's button, the page written anew showing every row
+- **Then** both paths bind the fields of the list items the post names by their keys and the page writes, then look at the rows again: the row the browser showed takes the value and its command runs, with no `Stale`; when the rows after that are not the page's either (the row is gone), the answer is `PostStatus.Stale` and nothing is saved.
 
 ### ENGINE-405: The field a post names as changed is not bound before the list is looked at
 

@@ -53,9 +53,19 @@ public static class LocalizedRequests
         return [.. (options.SupportedCultures ?? []).Select(culture => new RequestCulture(culture, interfaces.FirstOrDefault(ui => ui.Name == culture.Name) ?? options.DefaultRequestCulture.UICulture))];
     }
 
-    /// <summary>The language of the answer: the UI culture the request localization chose, else the app's language.</summary>
+    /// <summary>The language of the answer: the UI culture its view models chose, else the one the request localization chose, else the app's language.</summary>
     internal static string Language(HttpContext http, SsrOptions options) =>
-        http.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture.Name is { Length: > 0 } name ? name : options.Language;
+        PageCultures.Following?.Language is { } chosen ? chosen
+        : http.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture.Name is { Length: > 0 } name ? name : options.Language;
+
+    /// <summary>Names in <c>Content-Language</c> the language the request's view models chose, when they chose another than the request's, so the script sets the document's <c>lang</c> from an answer it applies in place.</summary>
+    internal static void Chosen(HttpContext http, ChosenCulture chosen)
+    {
+        if (!http.Response.HasStarted && chosen.Language is { } language)
+        {
+            http.Response.Headers[ContentLanguage] = language;
+        }
+    }
 
     /// <summary>
     /// Names the answer's language in <c>Content-Language</c> and what chose it in <c>Vary</c>: <c>Accept-Language</c>
@@ -70,7 +80,7 @@ public static class LocalizedRequests
         }
 
         var headers = http.Response.Headers;
-        headers[ContentLanguage] = chosen.RequestCulture.UICulture.Name;
+        headers[ContentLanguage] = PageCultures.Following?.Language ?? chosen.RequestCulture.UICulture.Name;
         var vary = chosen.Provider switch
         {
             QueryStringRequestCultureProvider => null,

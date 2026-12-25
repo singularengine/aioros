@@ -97,7 +97,7 @@ internal static class TabWriters
         var host = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost")?.Margin ?? default;
         var margin = new Thickness(padding.Left + host.Left, padding.Top + host.Top, padding.Right + host.Right, padding.Bottom + host.Bottom);
         panel.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
-        panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : string.Empty);
+        panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : "flex:1 1 auto;min-height:0;");
         var name = context.Sheet.Class("c", panel);
         if (HidesEmpty(tabs))
         {

@@ -856,9 +856,17 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-415: A kept member of an unsupported type is a build error
 
-- **Given** `a:Web.Keep` naming a property of a record type, a list of records and a dictionary
+- **Given** `a:Web.Keep` naming a property of a record type with a member that cannot be kept (a dictionary), a list of such records, a property of a class that is not a record, and a dictionary
 - **When** the page registry is generated
 - **Then** each is `error AIOROS043` at the attribute's line and column, naming its type and the supported types.
+
+### GENERATOR-451: A kept member may be a record of kept values, or a collection of records
+
+*Precedent: Blazor's `[PersistentState]` serializes a component's records and lists of them across prerendering; LiveView keeps a socket's assigns of any term; found in the lab's Catalog, whose basket `ImmutableList<CartLine>` of `record CartLine(int Id, string Name, string Image, decimal Price, int Quantity)` could not be kept.*
+
+- **Given** a model with a positional record whose parameters are a number, a string, a `decimal`, a nullable number and an enum (`record Line(int Id, string Name, decimal Price, int? Gift, Mode Mode)`), kept as a property, a nullable property, an `ImmutableList<Line>`, a `List<Line>` and an `ImmutableList<int>`
+- **When** the page registry is generated
+- **Then** nothing is reported, each member's writer and reader round-trip its value through invariant text (a record is the array of its fields' texts, a list the array of its records'), a null record and an empty list included, and the writer refuses a record of the wrong length or with a field that does not parse.
 
 ### GENERATOR-416: Page state carried through a:Web.State is a build error
 
@@ -872,11 +880,19 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** only the first is `warning AIOROS044`, at the assignment in the model's source, naming the command, the property and the `a:Web.Keep` to add; the page whose model is compiled in another assembly reports nothing.
 
+### GENERATOR-452: A command that changes a collection its page shows and does not keep is reported
+
+*Precedent: GENERATOR-417 for a command's value; found in the lab's StudioShell, whose closable tabs (`Tabs.Add(file)` in `OpenAsync`) were lost on every second post, the build silent.*
+
+- **Given** a page whose model's commands add to an `ObservableCollection<Row>` the page shows (`Tabs.Add(…)` in an `OpenAsync` command), remove from it (`Tabs.Remove(…)`), add to a `List<int>` the page keeps, and add to a list the page does not show; and the same page set `a:Web.Live="True"`
+- **When** the page registry is generated
+- **Then** the first two are each `warning AIOROS070` at the call, naming the command, the collection and the call (`Tabs.Add`) and saying to keep what it holds with `a:Web.Keep` or make the page live; the kept and the unshown lists report nothing, and the live page reports nothing.
+
 ### GENERATOR-440: A kept member may be the property of an observable field
 
 *Precedent: CommunityToolkit.Mvvm names the property of an `[ObservableProperty]` field by stripping a leading `_` or `m_` and upper-casing the first letter (`_selectedName` gives `SelectedName`), and ReactiveUI.SourceGenerators names a `[Reactive]` field's the same way; one source generator cannot see another's output, so the name is derived as the plan's accessors already derive it.*
 
-- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type
+- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type with a member the web cannot keep (a dictionary)
 - **When** the page registry is generated, with the toolkit's generated properties compiled into the app
 - **Then** the first three report nothing and are listed as kept members whose generated reader and writer round-trip each value through the generated property; the reactive one is `error AIOROS042`, the field's own name `error AIOROS041` and the record `error AIOROS043`, each at the attribute.
 

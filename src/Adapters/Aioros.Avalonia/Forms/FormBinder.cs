@@ -217,7 +217,7 @@ internal static class FormBinder
 
     /// <summary>
     /// The page's fields once the post's lists are the ones its page wrote. Otherwise the fields written before the first
-    /// list, which no list can shift, are bound and the lists looked at again, the changed field left out; when they
+    /// list, which no list can shift, and those of list items the post names by their keys are bound and the lists looked at again, the changed field left out; when they
     /// still differ, a post that only changed such a field binds it alone, and anything else is refused with what was bound put back.
     /// </summary>
     private static async ValueTask<(FormFields Fields, bool ChangedOnly)?> HoldsItemsAsync(Window window, Control root, ImmutableArray<object?> models, PostedForm posted, Prompts prompts, FormFields fields, ViewTarget target, Func<Control, bool> filter)
@@ -231,12 +231,13 @@ internal static class FormBinder
         var limit = ListItemPosts.Limit(posted.Values, target, fields.ShapeOf(target));
         var lists = Enumerable.Range(0, fields.Count).FirstOrDefault(index => fields.Listed(index) && fields.Target(index) == target, fields.Count);
         var early = Enumerable.Range(0, fields.Count).Where(index => !fields.IsButton(index) && !fields.IsInert(index) && !fields.Listed(index) && fields.Target(index) == target && ListItemPosts.BeforeLists(fields.Id(index), limit, index < lists)).ToList();
-        var before = early.Where(index => !fields.Named(index, changed)).ToList();
+        var before = early.Concat(Standing(fields, target, posted.Values)).Where(index => !fields.Named(index, changed)).ToList();
         var undo = before.Count == 0 ? null : Kept(fields, before);
         if (undo is not null)
         {
             var controls = before.Select(index => fields[index]).ToHashSet();
             await BindAsync(window, fields, target, posted, control => controls.Contains(control) && filter(control));
+            await PostClock.SettledAsync();
             Dispatcher.UIThread.RunJobs();
             Hosting.PageWindows.Settle(window);
             window.UpdateLayout();
@@ -256,6 +257,10 @@ internal static class FormBinder
         Dispatcher.UIThread.RunJobs();
         return null;
     }
+
+    /// <summary>The fields of list items the post names by their keys, which stand for the same items whatever the lists around them hold (<see cref="ListItemPosts.Named"/>).</summary>
+    private static IEnumerable<int> Standing(FormFields fields, ViewTarget target, ImmutableDictionary<string, string> form) =>
+        Enumerable.Range(0, fields.Count).Where(index => !fields.IsButton(index) && !fields.IsInert(index) && fields.Listed(index) && fields.Target(index) == target && ListItemPosts.Named(fields.Token(index), form));
 
     /// <summary>What puts back the values binding these fields would overwrite, or nothing when one cannot be put back.</summary>
     private static List<Action>? Kept(FormFields fields, List<int> indexes)
@@ -364,8 +369,10 @@ internal static class FormBinder
                 return (PostStatus.Conflict, null);
             }
 
+            var chosen = PageCultures.Mark();
             var ran = AwaitedCommands.RunAsync(key.Command, key.CommandParameter).AsTask();
             Dispatcher.UIThread.RunJobs();
+            PageCultures.NoteSince(chosen);
             return (PostStatus.Rendered, ran);
         }
 
@@ -411,9 +418,11 @@ internal static class FormBinder
         }
 
         var click = new RoutedEventArgs(Button.ClickEvent);
+        var culture = PageCultures.Mark();
         (button as Button)?.RaiseEvent(click);
         var running = click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(fields.Command(pressed), button.CommandParameter).AsTask();
         Dispatcher.UIThread.RunJobs();
+        PageCultures.NoteSince(culture);
         return (PostStatus.Rendered, running);
     }
 
@@ -498,6 +507,7 @@ internal static class FormBinder
 
     private static async Task BindAsync(Window window, FormFields fields, ViewTarget target, PostedForm posted, Func<Control, bool> binds)
     {
+        var culture = PageCultures.Mark();
         var changed = posted.Values.TryGetValue(PlanForms.ChangeField, out var named) && named.Length > 0 ? named : null;
         var order = Enumerable.Range(0, fields.Count).OrderBy(index => !fields.IsButton(index) && fields.Named(index, changed)).ToList();
         var bound = new HashSet<(Control, string)>();
@@ -524,6 +534,8 @@ internal static class FormBinder
                 FieldBinders.Bind(fields[index], posted.Values.GetValueOrDefault(name));
             }
         }
+
+        PageCultures.NoteSince(culture);
     }
     /// <summary>Keeps open the overlay a post without a button came from, through the field it changed.</summary>
     private static void Changed(FormFields fields, System.Collections.Immutable.ImmutableDictionary<string, string> form)

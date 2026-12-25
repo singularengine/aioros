@@ -262,7 +262,7 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 - **Given** an `a:FilePicker` whose `File` is bound two-way and whose `FileTypes` hold Avalonia's `FilePickerFileTypes.ImageAll` and a type with the pattern `*.pdf` and the MIME type `application/pdf`
 - **When** it is rendered
-- **Then** it is a `<label>` with the button's look holding its content and a visually hidden `<input type="file" name="f{id}">` without `multiple`, whose `accept` lists each pattern as an extension (`*.png` as `.png`) and each MIME type once, `disabled` when the picker is not enabled; the page is marked as taking uploads, and its plan is reusable while its field is not described to plans, so its posts go through the engine.
+- **Then** it is a `<label>` with the button's look holding its content and a visually hidden `<input type="file" name="f{id}">` without `multiple`, whose `accept` lists each pattern as an extension (`*.png` as `.png`) and each MIME type once, `disabled` when the picker is not enabled, and `data-empty` while its bound `File` is null, read from the model by the plan (SSR-655); the page is marked as taking uploads, and its plan is reusable while its field is not described to plans, so its posts go through the engine.
 
 ### BUTTONS-64: File pickers of a list take several files
 
@@ -566,3 +566,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** an items control whose items' template holds a `ToggleButton` with the class `star`, its `IsChecked` bound one way to the item, a style `ToggleButton.star:checked` setting `RenderTransform` to `scale(1.2)`, the first item checked and the second not
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and writes the same HTML as a page compiled with each model: each toggle's class holds no `transform`, and the checked state's rule (`:has(>input:checked)`) holds `transform:matrix(1.2,0,0,1.2,0,0)`.
+
+### BUTTONS-143: A button clips content wider than itself
+
+*Precedent: Avalonia arranges a button's content in the button's box and its content presenter clips what overflows it, as the desktop render shows; CSS's `overflow:hidden`; found in the lab's Calendar, whose month cells (buttons of event chips) spilled their long titles into the next day on the web.*
+
+- **Given** an 80 px wide `Button` whose content is a horizontal stack of a 200 px red border, over a white page
+- **When** the page is rendered on the desktop and laid out in Chromium
+- **Then** both leave the page white 40 px right of the button and paint red inside it.

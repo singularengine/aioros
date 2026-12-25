@@ -64,6 +64,7 @@ internal static class PanelSurfaces
         style.Append(uniform.Rows == 1 && uniform.Columns == 0
             ? "grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);"
             : $"grid-template-columns:repeat({Math.Max(1, uniform.Columns)},minmax(0,1fr));");
+        style.Append(uniform.Rows > 0 ? $"grid-template-rows:repeat({uniform.Rows},minmax(0,1fr));" : "grid-auto-rows:minmax(0,1fr);");
         style.Append(CultureInfo.InvariantCulture, $"column-gap:{CssValues.Px(uniform.ColumnSpacing)};row-gap:{CssValues.Px(uniform.RowSpacing)};");
     }
     public static bool IsWrapper(Control control)

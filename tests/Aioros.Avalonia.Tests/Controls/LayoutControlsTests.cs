@@ -123,8 +123,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         Assert.Contains("display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);", page.Css, StringComparison.Ordinal);
-        Assert.Contains("grid-area:1/1;background:#ff0000;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("grid-area:1/1;justify-self:end;align-self:end;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("grid-area:1/1;isolation:isolate;background:#ff0000;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("grid-area:1/1;isolation:isolate;justify-self:end;align-self:end;", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1041,6 +1041,76 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.Contains("z-index:0;", turned.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("z-index:0;", still.Css, StringComparison.Ordinal);
         Assert.Contains("z-index:var(--aioros-focus);", featured.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-116")]
+    public async Task AHeaderStackedBelowItsBreakpointOnlyGrowsTallerAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" a:Web.StackBelow="760">
+                <TextBlock Classes="title" Text="December" FontSize="20" />
+                <Button Grid.Column="1" Classes="today" Content="Today" />
+              </Grid>
+              <Border Classes="fill" Background="#0088ff" />
+            </DockPanel>
+            """);
+        const string Script = """
+            () => { const leaf = t => [...document.querySelectorAll('body *')].find(e => e.children.length === 0 && e.textContent.trim() === t); const r = s => (s === '.title' ? leaf('December') : document.querySelector('button')).getBoundingClientRect(); const fill = [...document.querySelectorAll('div')].find(e => getComputedStyle(e).backgroundColor === 'rgb(0, 136, 255)').getBoundingClientRect();
+              return [r('.today').top >= r('.title').bottom, Math.round(fill.top) === Math.round(Math.max(r('.title').bottom, r('.today').bottom)), Math.round(fill.bottom), document.scrollingElement.scrollHeight].join(' '); }
+            """;
+
+        var narrow = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 700, 600, Script);
+        var wide = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 900, 600, Script);
+
+        Assert.Equal("true true 600 600", narrow);
+        Assert.Equal("false true 600 600", wide);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-117")]
+    public async Task AUniformGridsRowsAreEqualAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Width="300" HorizontalAlignment="Left">
+              <UniformGrid Columns="2" Rows="3">
+                <Border Height="80" Background="#111" /><Border Height="20" Background="#222" /><Border Height="20" Background="#333" />
+                <Border Height="20" Background="#444" /><Border Height="20" Background="#555" /><Border Height="20" Background="#666" />
+              </UniformGrid>
+              <UniformGrid Height="300" Rows="3" Columns="1"><Border Background="#777" /><Border Background="#888" /></UniformGrid>
+            </StackPanel>
+            """);
+
+        var rows = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 400, 800, """
+            () => [...document.querySelectorAll('div')].filter(e => getComputedStyle(e).display === 'grid' && getComputedStyle(e).gridTemplateRows.split(' ').length === 3).map(e => getComputedStyle(e).gridTemplateRows).join(' | ')
+            """);
+
+        Assert.Equal("80px 80px 80px | 100px 100px 100px", rows);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-118")]
+    public async Task ALaterChildOfAPanelCoversWhatAnEarlierOnePositionsAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Panel>
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Height="33" Background="#222222"><TextBlock Text="Menu" /></Border>
+                <SplitView DisplayMode="CompactInline" IsPaneOpen="True" CompactPaneLength="64" OpenPaneLength="250">
+                  <SplitView.Pane><TextBlock Text="Nav" /></SplitView.Pane>
+                  <TextBlock Text="Body" />
+                </SplitView>
+              </DockPanel>
+              <Border Background="#80000000"><TextBlock Text="Scrim" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            </Panel>
+            """);
+
+        var top = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page), 1200, 800, """
+            () => [[20, 45], [10, 10], [600, 45]].map(([x, y]) => document.elementFromPoint(x, y).textContent.trim()).join(' ')
+            """);
+
+        Assert.Equal("Scrim Scrim Scrim", top);
     }
 
     [Fact]

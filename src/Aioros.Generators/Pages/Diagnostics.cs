@@ -263,7 +263,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UnsupportedKeptMember = new(
         "AIOROS043",
         "A kept member's type cannot be kept",
-        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, or an array, List<T>, HashSet<T> or ImmutableArray<T> of them",
+        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot keep: keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, a positional record of them, or an array, List<T>, HashSet<T>, ImmutableArray<T> or ImmutableList<T> of either",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -320,6 +320,14 @@ internal static class Diagnostics
         "AIOROS069",
         "A call that moves the focus or the scroll in the page's code does not run in the browser",
         "'{0}' does not run in the browser: {1}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnkeptCollection = new(
+        "AIOROS070",
+        "A command changes a collection the page shows and does not keep",
+        "'{0}' changes '{1}' ({2}), which the page shows, but the web creates its model again for every post, so the change is lost on the next post; keep what it holds with 'a:Web.Keep' (a list or an immutable list of values or of positional records), or make the page live",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

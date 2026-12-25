@@ -231,6 +231,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** the page is compiled and rendered for lists of one, two and four items with another index selected
 - **Then** the plan is reusable and writes Avalonia's render for each, the tabs inside the strip's box, the selected tab and its panel the only ones selected and shown, and the tab list carries `data-change`, so the script posts a selection made in the browser.
 
+
+### ITEMS-158: A tab's content fills the tab control
+
+*Precedent: Avalonia's Fluent `TabControl` template is a dock panel whose content presenter fills what the strip leaves, so a stretched `TextBox` in a tab's content is as tall as the tab control; found in the lab's StudioShell, whose editor was one line high under its tabs.*
+
+- **Given** a 400 px high `TabControl` with two tabs, the first holding a multi-line `TextBox`
+- **When** it is laid out by Avalonia and in Chromium
+- **Then** the text box's bottom edge is the tab control's, within a pixel, in both.
 ### ITEMS-105: A tables theme gives its header and rows their look
 
 - **Given** a `TableView` whose control themes are not Fluent's, as Aioros.Cosmo's table: a `TableViewColumnHeader` 40 px high whose content presenter has no background, a scroll viewer theme whose `PART_Header` border draws a 1 px `#e5e5e5` line under the headers, and a `TableViewRow` whose template border has a 1 px `#e5e5e5` bottom border but on the last row (`:nth-last-child(1)`), bound to the model, and a Fluent `TableView`
@@ -521,7 +529,7 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 
 - **Given** Aioros.Cosmo's data table and its filter, a `TextBox` bound two way to `Source.FilterText` with `a:Web.Delay="300"` (so the desktop filters on every keystroke, as shadcn/ui's does, and the web after a pause)
 - **When** the page is rendered
-- **Then** the table's box carries `data-change`, since check boxes of its header and rows are bound two way, and the filter's `<input>` carries `data-change data-delay="300"` (TEXT-41); a text box bound two way without a delay, and a table whose cells bind nothing two way, carry neither.
+- **Then** the table's box carries `data-change`, since check boxes of its header and rows are bound two way, and the filter's `<input>` carries `data-change data-delay="300"` (TEXT-41); a text box bound one way, and a table whose cells bind nothing two way, carry neither.
 
 *Precedent: LiveView's `phx-debounce`; htmx's `hx-trigger="input changed delay:300ms"`; TanStack Table, whose filter input and row check boxes set the table's state as they change.*
 
@@ -654,3 +662,30 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a `ListBox` of the model's items, the second selected, whose item template holds a ring `Ellipse` with a transparent stroke, a style `ListBoxItem:selected Ellipse.ring` setting its `Stroke`, and a style `ListBoxItem:pointerover Ellipse.ring` setting another
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and every item's ring is written as it is in neither state, the selected look a rule under the checked item's label (`label:has(>input:checked) .d…{border:2px solid #ff6a3d!important}`) and the pointed look one under `label:hover`, the same HTML as a page compiled with that model, and the second model's page, with its selected ring drawn, matches its desktop render within 3% of its pixels.
+
+## Long lists
+
+*Precedent: Avalonia's `VirtualizingStackPanel`, the default panel of a `ListBox`, which realizes only the items its viewport shows and more as it scrolls; Phoenix LiveView's streams with `phx-viewport-bottom`, which add the next page of items as the visitor nears the end of the list, and TanStack Virtual's overscan; found in the lab's Catalog, whose list of 10,000 rows was a 9.2 MB page that took 19 s to answer.*
+
+### ITEMS-155: A long list box is written in a window
+
+- **Given** a `ListBox` bound to 250 rows, each a button showing its name and bound to a command with the row as its parameter, and a `ListBox` bound to 40 rows
+- **When** the page is compiled and written, and then posted with no button asking for a window of 200 (`_more`), then for 500000
+- **Then**
+  - The long list writes its first 100 rows, then `<input type="hidden" name="_win" value="100">` and `<div data-aioros-more="200" aria-hidden="true">`; the short list writes its 40 rows with neither, and the plan writes what the engine writes.
+  - The post asking for 200 is bound in the window the page was written in and answered with 200 rows, `_win` at 200 and a mark asking for 300; the one asking for 500000 is taken as 100,000 and answered with all 250 rows and no mark.
+  - Pressing row 150 in the answer of the 200-row window runs the command for row 150.
+
+### ITEMS-156: The browser asks for more of a long list as the visitor scrolls
+
+- **Given** the page of ITEMS-155 in Chromium, the long list 600 px tall
+- **When** the visitor scrolls the long list to its end, then again, then presses row 230
+- **Then** the page posts its form with no button asking for 200 rows, then for 300 (`_more`), each answer adding the next rows below the ones already shown, which stay the same elements, the mark gone once all 250 rows are shown; the press runs the command for row 230, and the page's GET was written with 100 rows.
+
+### ITEMS-157: An ItemsRepeater is written as its layout lays it out
+
+*Precedent: Avalonia's `ItemsRepeater` (the `Avalonia.Controls.ItemsRepeater` package, WinUI's repeater), the usual answer for a virtualized grid, whose `UniformGridLayout` fits as many columns of at least `MinItemWidth` as the width holds and stretches them to fill it; CSS Grid's `repeat(auto-fill, minmax(…, 1fr))`; found in the lab's Catalog, whose grid of 10,000 cards was an empty area on the web, the build silent.*
+
+- **Given** an `ItemsRepeater` bound to 250 rows with a `UniformGridLayout` (`MinItemWidth="100"`, `MinItemHeight="50"`, spacings of 8, items stretched), each a 50 px tall border showing its name, in a 430 px wide page, and one bound to 40 rows with a `StackLayout` whose spacing is 4
+- **When** the page is compiled and written, and laid out in Chromium
+- **Then** the plan is reusable and writes what the engine writes; the grid writes its first 100 rows and the long list's window mark (ITEMS-155), the stack its 40; in the browser the grid has four columns of 101.5 px, the sixth item at (109.5, 58), and the stack's items are 4 px apart.

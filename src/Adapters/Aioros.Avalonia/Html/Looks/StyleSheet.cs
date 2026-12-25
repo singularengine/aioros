@@ -8,6 +8,8 @@ internal sealed class StyleSheet
     private readonly StringBuilder _css = new();
     private readonly HashSet<string> _rules = [];
     private readonly SortedSet<double> _stackBelow = [];
+
+    private readonly SortedSet<double> _stackEdges = [];
     private readonly SortedDictionary<string, (double Width, double Gap)> _stackGaps = new(StringComparer.Ordinal);
     private readonly SortedSet<double> _hideAbove = [];
     private readonly SortedSet<double> _hideBelow = [];
@@ -84,11 +86,18 @@ internal sealed class StyleSheet
 
     private const string Contents = "[style*=\"display:contents\"]";
 
-    public string StackBelow(double width)
+    public string StackBelow(double width) => StackBelow(width, edge: false);
+
+    /// <summary>
+    /// The class of a grid stacked below <paramref name="width"/>: one that holds the page (<see cref="Document"/>), or an
+    /// <paramref name="edge"/> docked to a side of its dock panel (a header), which only grows taller, as Avalonia's dock
+    /// gives the rest of the room to its filling child whatever the edge's height.
+    /// </summary>
+    public string StackBelow(double width, bool edge)
     {
-        Log?.Add(new WriteEntry(WriteEvent.StackBelow, Width: width));
-        _stackBelow.Add(width);
-        return $"sb{(int)width}";
+        Log?.Add(new WriteEntry(WriteEvent.StackBelow, Width: width, Plain: edge));
+        (edge ? _stackEdges : _stackBelow).Add(width);
+        return edge ? $"sbe{(int)width}" : $"sb{(int)width}";
     }
 
     /// <summary>The class that separates a grid's cells stacked below <paramref name="width"/> by its column spacing.</summary>
@@ -146,10 +155,10 @@ internal sealed class StyleSheet
     public string Build(string colorScheme)
     {
         var css = new StringBuilder(_css.ToString());
-        foreach (var width in _stackBelow)
+        foreach (var (width, edge) in _stackBelow.Select(static width => (width, false)).Concat(_stackEdges.Select(static width => (width, true))))
         {
-            var name = "sb" + ((int)width).ToString(CultureInfo.InvariantCulture);
-            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}{Document(name)}}}\n");
+            var name = (edge ? "sbe" : "sb") + ((int)width).ToString(CultureInfo.InvariantCulture);
+            css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.{name}{{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;align-content:start!important}}.{name}>*,.{name}>{Contents}>*,.{name}>{Contents}>{Contents}>*{{grid-column:1/-1!important;grid-row:auto!important}}{(edge ? string.Empty : Document(name))}}}\n");
         }
 
         foreach (var (name, (width, gap)) in _stackGaps)

@@ -53,17 +53,30 @@ internal static class DateWriters
         WriteInput(context, new Input(picker, parent, FlyoutLook(picker), FlyoutHeight(picker), "date"), DatePicker.SelectedDateProperty, Slots.FormatOf("date"), range);
     }
 
+    /// <summary>
+    /// A time picker as a time input, which the browser draws on its own locale's clock, stepped by the picker's increment;
+    /// one on the 24-hour clock (<c>ClockIdentifier="24HourClock"</c>) as a text input that takes only the times its
+    /// increments reach, written <c>HH:mm</c> as its flyout shows them, since a time input cannot be given a clock.
+    /// </summary>
     public static void WriteTimePicker(HtmlContext context, TimePicker picker, ParentKind parent)
     {
         var seconds = picker.UseSeconds;
         var step = seconds ? picker.SecondIncrement : picker.MinuteIncrement * 60;
-        WriteInput(
-            context,
-            new Input(picker, parent, FlyoutLook(picker), FlyoutHeight(picker), "time"),
-            TimePicker.SelectedTimeProperty,
-            Slots.FormatOf("time", seconds ? "seconds" : "minutes"),
-            string.Create(CultureInfo.InvariantCulture, $" step=\"{step}\""));
+        var format = Slots.FormatOf("time", seconds ? "seconds" : "minutes");
+        if (picker.ClockIdentifier == "24HourClock")
+        {
+            var pattern = "([01][0-9]|2[0-3]):" + Steps(picker.MinuteIncrement) + (seconds ? ":" + Steps(picker.SecondIncrement) : string.Empty);
+            var placeholder = seconds ? "HH:mm:ss" : "HH:mm";
+            WriteInput(context, new Input(picker, parent, FlyoutLook(picker), FlyoutHeight(picker), "text"), TimePicker.SelectedTimeProperty, format, $" inputmode=\"numeric\" pattern=\"{pattern}\" placeholder=\"{placeholder}\" maxlength=\"{placeholder.Length}\"");
+            return;
+        }
+
+        WriteInput(context, new Input(picker, parent, FlyoutLook(picker), FlyoutHeight(picker), "time"), TimePicker.SelectedTimeProperty, format, string.Create(CultureInfo.InvariantCulture, $" step=\"{step}\""));
     }
+
+    /// <summary>The two-digit minutes or seconds an increment reaches from 0, as a pattern's choice.</summary>
+    private static string Steps(int increment) =>
+        increment <= 1 ? "[0-5][0-9]" : "(" + string.Join('|', Enumerable.Range(0, (59 / increment) + 1).Select(step => (step * increment).ToString("D2", CultureInfo.InvariantCulture))) + ")";
 
     public static bool TryDate(string? text, out DateTime? date) => Runtime.Slots.FieldValues.TryDate(text, out date);
 
@@ -89,7 +102,7 @@ internal static class DateWriters
         context.Field(control);
         context.Plan.Literal("\" value=\"");
         RangeParts.Slot(context, control, property, format);
-        context.Plan.Literal($"\"{attributes}");
+        context.Plan.Literal($"\"{attributes}{ChangedFields.Checked(control, property)}");
         bound?.Invoke();
         context.Root(control, states, style);
         context.Plan.Literal($"{RangeParts.Disabled(control)}>");

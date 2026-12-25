@@ -61,7 +61,8 @@ function syncFlips(panel, on) {
   const cookieName = panel.dataset.aiorosCookie;
   cookieName && (document.cookie = cookieName + "=" + on + ";path=/;max-age=604800;samesite=lax" + (isSecureContext ? ";secure" : ""));
 }
-let typedInPost = new Set(),
+let askedWindow = "",
+  typedInPost = new Set(),
   reloading = 0,
   changing = null,
   queueRunning = 0,
@@ -69,6 +70,11 @@ let typedInPost = new Set(),
 const pendingFields = [],
   textTypes = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week|)$/;
 const chosen = x => (x.querySelector("option[selected]") || x.querySelector("option") || {}).value;
+function forgetFiles(input) {
+  input.value = "";
+  const l = input.closest("label") || input.labels && input.labels[0];
+  l && l.removeAttribute("data-chosen");
+}
 function morphValue(current, next, was) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
@@ -78,7 +84,11 @@ function morphValue(current, next, was) {
     if (current.selected !== s && !(field && field.kp)) current.selected = s;
     return;
   }
-  if (tag !== "INPUT" && tag !== "TEXTAREA" || current.type === "file") return;
+  if (current.type === "file") {
+    current.files.length && (next.hasAttribute("data-empty") ? forgetFiles(current) : showChosen(current));
+    return;
+  }
+  if (tag !== "INPUT" && tag !== "TEXTAREA") return;
   if (tag === "TEXTAREA" || textTypes.test(current.type)) {
     if (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name)) return;
   }
@@ -126,7 +136,18 @@ const styleSelector = "style[data-aioros-style]",
   parseFragment = h => adoptStyles(parser.parseFromString("<div>" + h + "</div>", "text/html").body.firstChild),
   initMorphed = x => morphModule && morphModule.i(x),
   importWhenPresent = (s, u, f2) => document.querySelector(s) && import(u).then(x => f2(x.default), () => 0),
+  moreObserver = "IntersectionObserver" in window && new IntersectionObserver(es => es.forEach(e => {
+    const s = e.target,
+      form = currentForm();
+    if (!e.isIntersecting || !form || !form.contains(s)) return;
+    moreObserver.unobserve(s);
+    askedWindow = s.dataset.aiorosMore;
+    queueField("_win");
+  }), {
+    rootMargin: "1200px"
+  }),
   loadModules = () => {
+    moreObserver && document.querySelectorAll("[data-aioros-more]").forEach(s => moreObserver.observe(s));
     document.querySelectorAll("details").forEach(d => d.so ??= d.open);
     document.querySelectorAll("[data-aioros-flag]").forEach(p => p.fo ??= p.hasAttribute("data-aioros-on"));
     document.querySelectorAll("[popover]").forEach(p => {
@@ -656,6 +677,7 @@ async function send(form, data) {
       at: +x.headers.get("X-Aioros-Live-Kept"),
       c,
       fault: x.headers.has("X-Aioros-Fault"),
+      lang: x.headers.get("Content-Language"),
       text: await x.text()
     };
     if (e === epoch) reportFault(r);
@@ -682,6 +704,7 @@ const formBusy = () => posting || queueRunning || pendingFields.length && !retry
 };
 const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
 async function applyAnswer(r) {
+  if (r.lang && r.ok) document.documentElement.lang = r.lang;
   if (r.to) {
     leaving = !r.ok;
     location.href = r.to;
@@ -825,15 +848,15 @@ const slotsInputOf = l => {
   const t = e.target;
   t.matches && t.matches("[data-aioros-slots-input]") && fillSlots(t, e.type !== "focusout");
 }));
-document.addEventListener("change", e => {
-  const t = e.target,
-    l = t.type === "file" && (t.closest("label") || t.labels && t.labels[0]);
+function showChosen(t) {
+  const l = t.type === "file" && (t.closest("label") || t.labels && t.labels[0]);
   if (!l) return;
   const c2 = [...t.files].map(x => x.name).join(", "),
     f2 = l.querySelector("[data-aioros-file-name]");
   l.dataset.chosen = c2;
   if (f2 && c2) f2.textContent = c2;
-});
+}
+document.addEventListener("change", e => showChosen(e.target));
 document.addEventListener("toggle", e => {
   const d = e.target,
     c2 = d.tagName === "DETAILS" && d.hasAttribute("data-change") && d.querySelector(":scope>input[type=checkbox][hidden]");
@@ -876,7 +899,7 @@ async function postPendingFields() {
   while (pendingFields.length && !posting && form === currentForm()) {
     const n = pendingFields.shift(),
       data = new FormData(form);
-    data.set("_chg", n.slice(1));
+    n === "_win" ? data.set("_more", askedWindow) : data.set("_chg", n.slice(1));
     const r = await send(form, data);
     if (r && r.left) return;
     if (!r || r.left) {

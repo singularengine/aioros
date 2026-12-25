@@ -1078,5 +1078,27 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.Equal(2, engine.Replied?.Id);
         Assert.Equal(2, planned.Replied?.Id);
     }
-}
 
+    [Fact]
+    [Trait("AC", "BUTTONS-143")]
+    public async Task AButtonClipsContentWiderThanItselfAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" HorizontalAlignment="Left">
+              <Button Width="80" Height="40" Padding="0">
+                <StackPanel Orientation="Horizontal"><Border Width="200" Height="20" Background="Red" /></StackPanel>
+              </Button>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = await BrowserLayout.ScreenshotAsync(page, 300, 80);
+        var desktop = await fixture.CaptureAsync(Body, width: 300, height: 80);
+
+        Assert.Equal((255, 255, 255), Rgb(Pixels.At(desktop, 130, 30)));
+        Assert.Equal((255, 255, 255), Rgb(Pixels.At(web, 130, 30)));
+        Assert.Equal(255, Pixels.At(web, 50, 30).R);
+        Assert.Equal(255, Pixels.At(desktop, 50, 30).R);
+    }
+
+    private static (int, int, int) Rgb((byte R, byte G, byte B) pixel) => (pixel.R, pixel.G, pixel.B);
+}

@@ -207,11 +207,11 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 ### PRODUCTION-38: A fixture app's kept page state survives posts in production
 
-- **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, every one of its six pages listing its UI state in `a:Web.Keep`, and the off-plan log on (`AIOROS_OFFPLAN_LOG`)
+- **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, none of its six pages naming its UI state (no `a:Web.Keep`: the framework carries its view models' state), and the off-plan log on (`AIOROS_OFFPLAN_LOG`)
 - **When** a browser without the script walks each page, pressing a sequence of buttons and posting each answer's inputs back, and then posts the reports page once with its kept state's hidden input `_k` tampered and once with it replaced by plain text
 - **Then**
   - The precompilation plans the six pages, every post answers 200, and each page's last answer shows every choice its walk made.
-  - A page's first answer writes no `_k`; later answers write it sealed, never as plain text, and both the tampered and the plain post answer `303` back to the page without running the command.
+  - A page's first answer writes an empty `_k`; later answers write it sealed, never as plain text, and both the tampered and the plain post answer `303` back to the page without running the command.
   - The off-plan log records each of those posts as answered by the plan or the engine.
 
 ### PRODUCTION-40: View models of a referenced project post on the plan

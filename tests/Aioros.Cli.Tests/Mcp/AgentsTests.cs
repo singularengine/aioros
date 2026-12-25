@@ -25,7 +25,7 @@ public sealed class AgentsTests
             Assert.StartsWith("# Shop\n\nRun the tests before pushing.\n\n## ", once, StringComparison.Ordinal);
             Assert.All(["aioros mcp", "xaml_push", "render_route", "xaml_commit", "claim"], word => Assert.Contains(word, once, StringComparison.Ordinal));
             Assert.Equal(once, twice);
-            Assert.All(["a:Web.Keep", "a:Web.State", "AIOROS040", "a:Web.ItemKey", "INotifyDataErrorInfo", "INavigator", "URL", "search_docs"], word => Assert.Contains(word, once, StringComparison.Ordinal));
+            Assert.All(["a:Web.Forget", "AIOROS044", "a:Web.State", "AIOROS040", "a:Web.ItemKey", "INotifyDataErrorInfo", "INavigator", "URL", "search_docs"], word => Assert.Contains(word, once, StringComparison.Ordinal));
             Assert.Equal(1, once.Split("## Building the interface with aioros mcp").Length - 1);
             Assert.Equal(1, once.Split("## Web patterns in an Aioros app").Length - 1);
             Assert.Equal(1, once.Split("## Client and server code in an Aioros app").Length - 1);

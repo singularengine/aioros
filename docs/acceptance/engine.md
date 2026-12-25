@@ -2382,11 +2382,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 ## UI state across posts
 
-*The fixture app `tests/Apps/Dispatch` has the UI state of a real app of about 73,000 lines: open sheets and dialogs, a lightbox, filters, grouping, search, three paged lists, a selected row, sets of checked ids and inspector tabs, over data from in-memory fakes of its data-source interfaces. Each page lists that state in `a:Web.Keep` (GENERATOR-412). Before `a:Web.Keep` the app serialized it by hand into a string bound to an attached property of its own named in `a:Web.State`, which is now refused (GENERATOR-416).*
+*The fixture app `tests/Apps/Dispatch` has the UI state of a real app of about 73,000 lines: open sheets and dialogs, a lightbox, filters, grouping, search, three paged lists, a selected row, sets of checked ids and inspector tabs, over data from in-memory fakes of its data-source interfaces. Its pages name none of it: the framework carries its view models' state (GENERATOR-460); they listed it in `a:Web.Keep` (GENERATOR-412) until 2026-12-26. Before `a:Web.Keep` the app serialized it by hand into a string bound to an attached property of its own named in `a:Web.State`, which is now refused (GENERATOR-416).*
 
 ### ENGINE-520: A page's kept state survives stateless engine posts
 
-- **Given** each of the fixture app's six pages (overview, inventory, orders, an order, technicians, reports) served by the web target with the engine answering every post, its view model created anew from the fakes' data for every request
+- **Given** each of the fixture app's six pages (overview, inventory, orders, an order, technicians, reports), naming no `a:Web.Keep`, its view models in a referenced project, served by the web target with the engine answering every post, its view model created anew from the fakes' data for every request
 - **When** a visitor presses a sequence of the page's buttons (filters, grouping, next pages, a row's select and check buttons, a tab, a sheet's or a dialog's open button), each pressed in the last answer and posted with that answer's inputs
 - **Then** every post is answered by the engine with 200, and the last answer shows the state every earlier press set (the filters, the page numbers of each list, the checked set, the selected row's inspector on its tab, the open sheet or dialog).
 

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:a="https://aioros.dev" xmlns:vm="using:Dispatch.Modules.Reports"
              x:DataType="vm:ReportsViewModel">
-  <StackPanel Spacing="16" a:Web.Keep="Period, IsGrouped, IncludeWeekends, Page, Day, IsExportOpen, Format">
+  <StackPanel Spacing="16">
     <TextBlock Text="Reports" FontSize="24" />
     <TextBlock Text="{Binding Feedback}" IsVisible="{Binding HasFeedback}" />
     <StackPanel Orientation="Horizontal" Spacing="4">

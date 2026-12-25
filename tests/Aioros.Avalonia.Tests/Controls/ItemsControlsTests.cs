@@ -84,7 +84,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             $"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"><label class=\"(?<item>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Apple</label>" +
             $"<label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"1\" checked>Pear</label><label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"2\">Plum</label></div>",
             html);
-        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:column;cursor:pointer;padding:9px 12px 12px 12px;\\}", page.Css);
+        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:column;cursor:pointer;padding:9px 12px 12px 12px;overflow:hidden;\\}", page.Css);
         Assert.Matches("\\.it[0-9a-f]+:has\\(>input:checked\\)\\{background:rgba\\(0,120,215,0\\.4\\);", page.Css);
         Assert.Equal("Plum", basket.Fruit);
     }

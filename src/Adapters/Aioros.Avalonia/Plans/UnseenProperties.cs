@@ -18,7 +18,8 @@ internal static class UnseenProperties
         target is Control control && control.GetType().BaseType == typeof(Control) && !Owned(property.OwnerType.Assembly) && !Owned(control.GetType().Assembly)
         && Html.ControlWriters.For(control) is null && !control.GetVisualChildren().Any() && !Draws(control.GetType());
 
-    private static bool Owned(Assembly assembly) => Hosting.AssemblyNames.Of(assembly) is var name && (name.StartsWith("Avalonia", StringComparison.Ordinal) || Framework.Contains(name));
+    /// <summary>Whether an assembly is Avalonia's or the framework's own.</summary>
+    public static bool Owned(Assembly assembly) => Hosting.AssemblyNames.Of(assembly) is var name && (name.StartsWith("Avalonia", StringComparison.Ordinal) || Framework.Contains(name));
 
     private static readonly string[] Framework = ["Aioros", "Aioros.Avalonia", "Aioros.Markup"];
 

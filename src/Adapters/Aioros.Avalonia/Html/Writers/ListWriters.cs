@@ -157,7 +157,7 @@ internal static class ListWriters
         style.Append(ItemBox(list, item, presenter));
         if (presenter is null)
         {
-            return context.Sheet.Class(null, style);
+            return context.Sheet.Class(null, style.Append(Clip(item)));
         }
 
         var frame = Frame(item, presenter);
@@ -168,8 +168,11 @@ internal static class ListWriters
         style.Append(corners != default ? $"border-radius:{BoxStyles.Corners(corners)};" : string.Empty);
         style.Append(frame is { Padding: var padding } && padding != default ? $"padding:{BoxStyles.Edges(padding + item.Padding)};" : string.Empty);
         style.Append(presenter.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
-        return context.Sheet.Class(ItemLooks.Class(context, item, part, presenter, ItemLooks.Checked), style);
+        return context.Sheet.Class(ItemLooks.Class(context, item, part, presenter, ItemLooks.Checked), style.Append(Clip(item)));
     }
+
+    /// <summary>The clip of an item whose theme clips it to its bounds, as Fluent's <c>ListBoxItem</c> does (LAYOUT-190).</summary>
+    private static string Clip(ContentControl item) => item.ClipToBounds ? "overflow:hidden;" : string.Empty;
 
     /// <summary>
     /// The named border an item container theme draws around the content presenter as its template's root (a game tile's

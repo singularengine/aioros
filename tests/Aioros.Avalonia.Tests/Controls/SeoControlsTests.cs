@@ -128,9 +128,9 @@ public sealed class SeoControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<div role=\"alert\" class=\"[^\"]*\">(<div[^>]*>)+Saved<", html);
-        Assert.Matches("<div role=\"status\" aria-label=\"Loading\" class=\"[^\"]*\"><div[^>]*></div></div>", html);
-        Assert.Matches("<div role=\"status\" class=\"[^\"]*\">3 results</div>", html);
+        Assert.Matches("<div role=\"alert\" aria-live=\"assertive\" class=\"[^\"]*\">(<div[^>]*>)+Saved<", html);
+        Assert.Matches("<div role=\"status\" aria-live=\"polite\" aria-label=\"Loading\" class=\"[^\"]*\"><div[^>]*></div></div>", html);
+        Assert.Matches("<div role=\"status\" aria-live=\"polite\" class=\"[^\"]*\">3 results</div>", html);
         Assert.Matches("<div class=\"[^\"]*\"><div[^>]*>Quiet</div></div>", html);
     }
 

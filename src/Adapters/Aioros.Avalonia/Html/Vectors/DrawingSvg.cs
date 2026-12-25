@@ -182,7 +182,7 @@ internal static class DrawingSvg
             return true;
         }
 
-        if (SkiaGeometry.Path(geometry, fill is not null, placed: true) is not { } path)
+        if (SkiaGeometry.Path(geometry, fill is not null) is not { } path)
         {
             return false;
         }

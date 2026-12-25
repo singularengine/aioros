@@ -471,3 +471,21 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a text 76 px high with a `LineHeight` of 86 holding an italic span and a bold run, and a text without a line height holding an italic span
 - **When** they are rendered
 - **Then** the span and the run of the first carry `line-height:inherit`, and the span of the second does not.
+
+## Lab renders, fourth batch
+
+### TEXT-175: A button's mnemonic is its access key
+
+*Precedent: Avalonia's `ContentPresenter` with `RecognizesAccessKey` (Fluent's button template) shows a string content as an `AccessText`, which hides the first single `_` and registers the letter after it as the access key Alt presses (`AccessText`, `AccessKeyHandler`), and an `AccessText` inside a button gives the button its key; HTML's `accesskey` attribute is the browser's counterpart, run with Alt (HTML, 6.7.2). Found in the lab's Lexicon, whose `_Show answer`, `_Again` and `_Check` buttons showed the underscore and answered no key.*
+
+- **Given** a button whose content is `_Show answer`, a button holding a panel with an `AccessText` of `_Again`, and a button whose content is `Plain_text`
+- **When** the page is rendered
+- **Then** the first is `accesskey="s"` and shows `Show answer`, the second is `accesskey="a"` and its access text shows `Again`, and the third is `accesskey="t"` and shows `Plaintext`, as Avalonia strips the marker.
+
+### TEXT-176: A label names its target without an id of its own
+
+*Precedent: Avalonia's `Label.Target` focuses its target when the label's access key is pressed or the label is clicked (`Label.LabelActivated`); HTML's `<label for>` names the element by its `id` and does the same (HTML, 4.10.4). Found in the lab's Lexicon, whose `_Your answer` label had no `for`, so neither Alt+Y nor a click on the label reached the answer box.*
+
+- **Given** a `TextBox` named `Before` and after it a `Label` with `_Name` targeting it, and a `Label` with `_Your answer` targeting a `TextBox` named `Answer` after it, neither box having `a:Web.Id`
+- **When** the page is rendered
+- **Then** each box gets an id (`label-target-0`, `label-target-1`) and its label names it with `for` and carries its access key (`accesskey="n"`, `accesskey="y"`), wherever the box sits.

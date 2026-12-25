@@ -54,7 +54,7 @@ internal static class BoundGeometry
         var argument = string.Create(CultureInfo.InvariantCulture, $"{kind}|{(stretched ? 1 : 0)}|{CssValues.Num(shape.Width)}|{CssValues.Num(shape.Height)}|{(shape.Fill is null ? 0 : 1)}");
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
-        style.Append(stretched ? Writers.ShapeWriters.Across(shape) : string.Empty);
+        style.Append(stretched ? Writers.ShapeWriters.Across(shape) : Writers.ShapeWriters.Unscaled(style));
         var preserve = Writers.ShapeWriters.Preserve(shape.Stretch);
         context.Plan.Literal("<svg width=\"");
         context.Plan.ModelValue(shape, property, ValueFormat.ShapeWidth, argument);
@@ -99,7 +99,7 @@ internal static class BoundGeometry
         {
             "width" => value => CssValues.Num(double.IsNaN(width) ? View(Bounds(kind, value), stretched).Width : width),
             "height" => value => CssValues.Num(double.IsNaN(height) ? View(Bounds(kind, value), stretched).Height : height),
-            "view" => value => ViewBox(Flat(View(Bounds(kind, value), stretched))),
+            "view" => value => ViewBox(Flat(Fixed(View(Bounds(kind, value), stretched), stretched, width, height))),
             "data" => value => Svg(value).Data,
             _ => value => filled && Svg(value).EvenOdd ? "evenodd" : "nonzero",
         };
@@ -108,6 +108,10 @@ internal static class BoundGeometry
     private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
 
     private static Rect View(Rect bounds, bool stretched) => stretched ? bounds : new Rect(0, 0, Math.Max(bounds.Right, 0), Math.Max(bounds.Bottom, 0));
+
+    /// <summary>An unstretched shape's view box at its own width and height, where Avalonia draws its geometry at its coordinates.</summary>
+    private static Rect Fixed(Rect view, bool stretched, double width, double height) =>
+        stretched ? view : new Rect(0, 0, double.IsNaN(width) ? view.Width : width, double.IsNaN(height) ? view.Height : height);
 
     private static Rect Flat(Rect view) => new(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1);
 
@@ -143,7 +147,7 @@ internal static class BoundGeometry
                     return new SvgPath(context.Data, context.EvenOdd);
                 }
 
-            case PathGeometry { Figures: { } figures } path:
+            case PathGeometry { Figures: { } figures } path when path.Transform is null || path.Transform.Value.IsIdentity:
                 using (var context = new SvgPathContext())
                 {
                     foreach (var figure in figures)
@@ -154,7 +158,7 @@ internal static class BoundGeometry
                     return new SvgPath(context.Data, path.FillRule == FillRule.EvenOdd);
                 }
 
-            case Geometry geometry when SkiaGeometry.Path(geometry, placed: true) is { } skia:
+            case Geometry geometry when SkiaGeometry.Path(geometry) is { } skia:
                 return skia;
             default:
                 return new SvgPath(string.Empty, false);

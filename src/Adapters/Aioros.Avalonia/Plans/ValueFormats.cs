@@ -11,7 +11,7 @@ internal static class ValueFormats
     {
         ValueFormat.CssNumber => Slots.FormatOf("css-number"),
         ValueFormat.Points => Slots.FormatOf("points"),
-        ValueFormat.Color => Slots.FormatOf("color"),
+        ValueFormat.Color => Slots.FormatOf("color", argument),
         ValueFormat.Icon => Slots.FormatOf("icon"),
         ValueFormat.Thickness => Slots.FormatOf("thickness"),
         ValueFormat.Shadow => Slots.FormatOf("shadow"),

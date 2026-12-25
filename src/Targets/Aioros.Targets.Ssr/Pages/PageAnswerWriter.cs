@@ -33,12 +33,12 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         Live.LiveStates.AnsweredWhole(http);
         try
         {
-            await WriteEntryAsync(http, entry, loaded, freshness, whole, rendered);
+            await WriteEntryAsync(http, page, entry, loaded, freshness, whole, rendered);
         }
         catch (PlanMissException miss) when (!http.Response.HasStarted)
         {
             PlanMisses.Record(http, page, "page", miss);
-            await WriteEntryAsync(http, await handler.RenderedAsync(page, loaded.Models, theme, http.RequestAborted), loaded, freshness with { Store = null }, whole, null);
+            await WriteEntryAsync(http, page, await handler.RenderedAsync(page, loaded.Models, theme, http.RequestAborted), loaded, freshness with { Store = null }, whole, null);
         }
     }
 
@@ -46,27 +46,16 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
     /// Writes the page's dynamics; a page with slot regions carries their hashes, from the body a post rendered, or from
     /// the body the dynamics walk writes as it goes, so the body is never rendered twice.
     /// </summary>
-    private async Task WriteDynamicsAsync(HttpContext http, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness, RenderedBody? rendered)
+    private async Task WriteDynamicsAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness, RenderedBody? rendered)
     {
         http.Response.ContentType = "application/json";
         Vary(http, PageHandler.PlanHeader);
-        using var dynamics = new PooledBuffer();
         var path = http.Request.Path.Value + http.Request.QueryString.Value;
-        var styles = new PageStyles();
-        if (!entry.Page.Plan.HasSlotRegions)
+        var (dynamics, styles, hashes) = await PageModels.ReadAsync(page, loaded, () => Dynamics(entry, loaded, path, rendered), http.RequestAborted);
+        using var written = dynamics;
+        if (hashes is not null)
         {
-            entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles);
-        }
-        else if (rendered is not null)
-        {
-            entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles, rendered.Regions?.Nonce);
-            http.Response.Headers[SlotAnswers.HashesHeader] = rendered.Hashes;
-        }
-        else
-        {
-            using var body = new PooledBuffer();
-            var regions = entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, body, styles);
-            http.Response.Headers[SlotAnswers.HashesHeader] = SlotAnswers.Hashes(body.WrittenSpan, regions);
+            http.Response.Headers[SlotAnswers.HashesHeader] = hashes;
         }
 
         using var json = new PooledBuffer(dynamics.WrittenSpan.Length + 256);
@@ -79,6 +68,38 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
 
         http.Response.ContentLength = json.WrittenSpan.Length;
         await http.Response.BodyWriter.WriteAsync(json.WrittenMemory, CancellationToken.None);
+    }
+
+    private static ValueTask<RenderedBody> BodyAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded) =>
+        PageModels.ReadAsync(page, loaded, () => RenderedBody.Render(http, entry, loaded), http.RequestAborted);
+
+    private static (PooledBuffer Dynamics, PageStyles Styles, string? Hashes) Dynamics(CachedPage entry, LoadedPage loaded, string path, RenderedBody? rendered)
+    {
+        var dynamics = new PooledBuffer();
+        var styles = new PageStyles();
+        try
+        {
+            if (!entry.Page.Plan.HasSlotRegions)
+            {
+                entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles);
+                return (dynamics, styles, null);
+            }
+
+            if (rendered is not null)
+            {
+                entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles, rendered.Regions?.Nonce);
+                return (dynamics, styles, rendered.Hashes);
+            }
+
+            using var body = new PooledBuffer();
+            var regions = entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, body, styles);
+            return (dynamics, styles, SlotAnswers.Hashes(body.WrittenSpan, regions));
+        }
+        catch
+        {
+            dynamics.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Names the request headers an answer varies by, the theme's client hint among them for a visitor who follows the system.</summary>
@@ -97,11 +118,11 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
             ? antiforgery.GetAndStoreTokens(http)
             : null;
 
-    private async Task WriteEntryAsync(HttpContext http, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness, bool whole, RenderedBody? rendered)
+    private async Task WriteEntryAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness, bool whole, RenderedBody? rendered)
     {
         if (entry.Page.Reusable && http.Request.Headers[PageHandler.PlanHeader] == entry.Page.Plan.Template.Fingerprint)
         {
-            await WriteDynamicsAsync(http, entry, loaded, freshness, rendered);
+            await WriteDynamicsAsync(http, page, entry, loaded, freshness, rendered);
             return;
         }
 
@@ -109,9 +130,9 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         var token = Token(http, entry);
         http.Response.ContentType = "text/html; charset=utf-8";
         Vary(http, DocumentVary);
-        using var own = rendered is null ? RenderedBody.Render(http, entry, loaded) : null;
-        var page = own ?? rendered!;
-        var body = page.Body;
+        using var own = rendered is null ? await BodyAsync(http, page, entry, loaded) : null;
+        var shown = own ?? rendered!;
+        var body = shown.Body;
         var region = PageRegion.Of(body.WrittenSpan);
         var navigation = http.Request.Headers[DocumentParts.NavigationHeader] == "1";
         var partial = !whole && navigation && region is { } layout && http.Request.Headers[PageHandler.LayoutHeader] == layout.Signature;
@@ -121,7 +142,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         }
 
         using var start = new PooledBuffer();
-        WriteStart(start, entry, head, token, navigation ? null : LocalizedRequests.Language(http, options), region?.Signature, page, Live.LiveStamps.Of(http));
+        WriteStart(start, entry, head, token, navigation ? null : LocalizedRequests.Language(http, options), region?.Signature, shown, Live.LiveStamps.Of(http));
         var content = partial ? region!.Value.Page : Range.All;
         var variant = partial ? PageVariant.Partial : navigation ? PageVariant.Navigation : PageVariant.Document;
         if (Validated(http, freshness, entry, loaded, variant, region?.Signature, DocumentVary, start.WrittenSpan, body.WrittenSpan[content], navigation ? DocumentParts.NavigationTail : entry.Parts.Tail))

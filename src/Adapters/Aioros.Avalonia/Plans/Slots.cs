@@ -74,7 +74,7 @@ internal sealed class AdapterFallback : ISlotFallback
     private static readonly FrozenDictionary<string, Func<SlotSpec, ValueFormatter>> Formats = new Dictionary<string, Func<SlotSpec, ValueFormatter>>(StringComparer.Ordinal)
     {
         ["points"] = static _ => Points,
-        ["color"] = static _ => ColorOf,
+        ["color"] = static spec => value => ColorOf(value, Box(spec.Argument)),
         ["svg-paint"] = static spec => value => Html.Vectors.BoxedGradients.Followed(value, spec.Argument, SvgPaintOf),
         ["svg-paint-defs"] = static spec => value => Html.Vectors.BoxedGradients.Defs(value, spec.Argument),
         ["offset-vector"] = static _ => static value => value is Vector offset ? $"{CssValues.Num(offset.X)},{CssValues.Num(offset.Y)}" : "0,0",
@@ -223,9 +223,15 @@ internal sealed class AdapterFallback : ISlotFallback
         _ => "none",
     };
 
-    private static string ColorOf(object? value) => value switch
+    /// <summary>A bound brush or color as CSS: a gradient a converter gives (a show's tile) laid over the box the slot paints, whose size its argument names.</summary>
+    private static Size Box(string? argument) =>
+        argument?.Split(',') is [var width, var height] && double.TryParse(width, NumberStyles.Float, CultureInfo.InvariantCulture, out var across) && double.TryParse(height, NumberStyles.Float, CultureInfo.InvariantCulture, out var down)
+            ? new Size(across, down)
+            : default;
+
+    private static string ColorOf(object? value, Size box) => value switch
     {
-        IBrush brush => CssValues.Brush(brush) ?? ImageFills.Of(brush) ?? "transparent",
+        IBrush brush => CssValues.Paint(brush, box) ?? "transparent",
         Color color => CssValues.Color(color),
         string text when Color.TryParse(text, out var parsed) => CssValues.Color(parsed),
         _ => "transparent",

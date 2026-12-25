@@ -40,12 +40,10 @@ internal static class ShapeWriters
 
         var bounds = element.Bounds;
         var stretched = shape.Stretch != Stretch.None && laidOut is null;
-        var view = laidOut ?? (stretched ? bounds : new Rect(0, 0, Math.Max(bounds.Right, 0), Math.Max(bounds.Bottom, 0)));
-        var width = double.IsNaN(shape.Width) ? view.Width : shape.Width;
-        var height = double.IsNaN(shape.Height) ? view.Height : shape.Height;
+        var (view, width, height) = Viewed(shape, bounds, laidOut, stretched);
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
-        style.Append(stretched ? Across(shape) : string.Empty);
+        style.Append(stretched ? Across(shape) : Unscaled(style));
         var preserve = Preserve(stretched ? shape.Stretch : Stretch.None);
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
         context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
@@ -54,6 +52,26 @@ internal static class ShapeWriters
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }
+
+    /// <summary>
+    /// The view box of a shape's SVG and its size: a laid out box shape's own box, a stretched shape's geometry bounds,
+    /// and an unstretched shape's box from the origin at its own width and height, or at the geometry's right and bottom
+    /// without them, where Avalonia draws its geometry at its own coordinates (<c>Shape.CalculateSizeAndTransform</c>).
+    /// </summary>
+    private static (Rect View, double Width, double Height) Viewed(Shape shape, Rect bounds, Rect? laidOut, bool stretched)
+    {
+        var view = laidOut ?? (stretched ? bounds : new Rect(0, 0, Math.Max(bounds.Right, 0), Math.Max(bounds.Bottom, 0)));
+        var width = double.IsNaN(shape.Width) ? view.Width : shape.Width;
+        var height = double.IsNaN(shape.Height) ? view.Height : shape.Height;
+        return (stretched || laidOut is not null ? view : new Rect(0, 0, width, height), width, height);
+    }
+
+    /// <summary>
+    /// An unstretched shape's drawing kept at its own scale: Avalonia draws a shape with <c>Stretch="None"</c> at its
+    /// geometry's coordinates whatever slot it is arranged in (<c>Shape.CalculateSizeAndTransform</c> leaves its transform
+    /// the identity), so the SVG, whose view box would scale the drawing to a box its panel grows, does not grow.
+    /// </summary>
+    public static string Unscaled(StringBuilder style) => style.ToString().Contains(BoxStyles.Fills, StringComparison.Ordinal) ? "flex-grow:0;" : string.Empty;
 
     /// <summary>The class of a shape drawn as SVG, hit on its painted geometry alone as Avalonia hits a shape (<see cref="Panels.EmptyBoxes"/>), and its place in a canvas that the model binds as its inline style (<see cref="Panels.CanvasPlacement.Slots"/>), closing its opening tag.</summary>
     public static void Classed(HtmlContext context, Shape shape, StringBuilder style)
@@ -76,7 +94,7 @@ internal static class ShapeWriters
     public static void WriteBox(HtmlContext context, Shape shape, ParentKind parent)
     {
         if ((SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 } || shape.Fill is IImageBrush { Opacity: < 1 } || shape.Stroke is IImageBrush)
-            && !double.IsNaN(shape.Width) && !double.IsNaN(shape.Height))
+            && (!double.IsNaN(shape.Width) && !double.IsNaN(shape.Height) || shape is Ellipse { StrokeDashArray.Count: > 0 } && Sized(shape) is { Width: > 0, Height: > 0 }))
         {
             WriteGeometry(context, shape, parent);
             return;
@@ -181,8 +199,28 @@ internal static class ShapeWriters
     /// <summary>Whether a box shape's fill is its element's whole background, so a bound fill is written in its inline style as a bound background is; a gradient stroke shares the background with the fill.</summary>
     public static bool FillsBox(Shape shape) => shape is Ellipse or Rectangle && !(shape.StrokeThickness > 0 && SvgPaints.IsGradient(shape.Stroke));
 
+    /// <summary>
+    /// The size a box shape is drawn at: its own width and height, or on an axis without one the size Avalonia arranged it
+    /// at, since its <c>DefiningGeometry</c> fills its bounds (an <c>Ellipse</c> in a 240 px cell is a 240 px ring);
+    /// nothing on an axis it has neither.
+    /// </summary>
+    private static Size Sized(Shape shape)
+    {
+        if ((double.IsNaN(shape.Width) || double.IsNaN(shape.Height)) && shape.Bounds.Size == default && TopLevel.GetTopLevel(shape) is Window window)
+        {
+            Hosting.Realization.Measure(window);
+        }
+
+        return new(double.IsNaN(shape.Width) ? shape.Bounds.Width : shape.Width, double.IsNaN(shape.Height) ? shape.Bounds.Height : shape.Height);
+    }
+
     private static Rect LayOut(Shape shape)
     {
+        if ((double.IsNaN(shape.Width) || double.IsNaN(shape.Height)) && Sized(shape) is { Width: > 0, Height: > 0 } arranged)
+        {
+            return new Rect(arranged);
+        }
+
         var size = new Size(double.IsNaN(shape.Width) ? 100 : shape.Width, double.IsNaN(shape.Height) ? 100 : shape.Height);
         shape.Measure(size);
         shape.Arrange(new Rect(size));

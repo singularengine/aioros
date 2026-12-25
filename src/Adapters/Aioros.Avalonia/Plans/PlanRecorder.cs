@@ -244,8 +244,13 @@ internal sealed class PlanRecorder
     /// Fails the plan on every binding of a written control (or of an object it holds, such as a transform) that no slot
     /// reads: such a value would be frozen at the compiled model's.
     /// </summary>
-    public void FailOnUnfollowed()
+    public void FailOnUnfollowed(global::Avalonia.Controls.Control root)
     {
+        if (ModelWatchers.Of(root) is { } watcher)
+        {
+            FailAt($"{watcher.Handler} handles the model's PropertyChanged in the app's code, which changes the page where no binding says so and the plan cannot follow it", watcher.Control);
+        }
+
         foreach (var (reason, control) in _followed.Unfollowed().ToList())
         {
             var subject = reason[..(reason.IndexOf(" is bound", StringComparison.Ordinal) + " is bound".Length)];

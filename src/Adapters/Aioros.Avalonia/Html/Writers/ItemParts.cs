@@ -29,7 +29,7 @@ internal static class ItemParts
         if (items.ItemsPanelRoot is VirtualizingPanel virtualizing and not Panels.WindowedPanel)
         {
             var orientation = virtualizing is VirtualizingStackPanel stack ? stack.Orientation : Orientation.Horizontal;
-            items.ItemsPanel = new Panels.RealizedItems(orientation, virtualizing is VirtualizingStackPanel && items is ListBox && (items.ItemCount > ListWindows.First || (items is not TableView && !ItemPositions.CountsChildren(items))));
+            items.ItemsPanel = new Panels.RealizedItems(orientation, virtualizing is VirtualizingStackPanel && items is ListBox && (items.ItemCount > ListWindows.First || (items.ItemsSource is not null && items is not TableView && !ItemPositions.CountsChildren(items))));
             Dispatcher.UIThread.RunJobs();
             ThemeLooks.ExpandTemplates(items);
         }

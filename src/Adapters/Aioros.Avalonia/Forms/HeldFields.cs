@@ -12,7 +12,8 @@ namespace Aioros.Avalonia.Forms;
 /// bound. On the desktop its view model keeps what the field gave it while the field is hidden; on the web the model is
 /// created again for every post and a hidden field is neither written nor posted, so its value travels sealed, as
 /// ASP.NET Web Forms' view state carries a hidden panel's fields, and a post that shows the field binds its own value
-/// over it (ENGINE-577). A field whose change the page's code handles travels the same way, so a post binds the
+/// over it (ENGINE-577). A masked box is left out: its text holds the mask's prompt where its model holds nothing,
+/// which the plan cannot write. A field whose change the page's code handles travels the same way, so a post binds the
 /// visitor's change over the value it had and raises its change event as the desktop does (ENGINE-582).
 /// </summary>
 internal static class HeldFields

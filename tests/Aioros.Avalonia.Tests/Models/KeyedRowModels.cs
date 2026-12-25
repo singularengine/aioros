@@ -131,3 +131,41 @@ public sealed class AskingRows
 
     public IReadOnlyList<AskingRow> Rows { get; }
 }
+
+public sealed partial class RowFacet(string id, Action changed) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
+    partial void OnIsCheckedChanged(bool value) => changed();
+}
+
+public sealed class FacetedRows
+{
+    private readonly List<KeyedRow> _all;
+
+    public FacetedRows(params string[] ids)
+    {
+        _all = [.. ids.Select(id => new KeyedRow(id, Saved))];
+        Rows = new ObservableCollection<KeyedRow>(_all);
+        Facets = [new RowFacet("a", Filter), new RowFacet("b", Filter)];
+    }
+
+    public List<string> Saved { get; } = [];
+
+    public List<RowFacet> Facets { get; }
+
+    public ObservableCollection<KeyedRow> Rows { get; }
+
+    private void Filter()
+    {
+        var picked = Facets.Where(static facet => facet.IsChecked).Select(static facet => facet.Id).ToList();
+        Rows.Clear();
+        foreach (var row in _all.Where(row => picked.Count == 0 || picked.Exists(id => row.Id.StartsWith(id, StringComparison.Ordinal))))
+        {
+            Rows.Add(row);
+        }
+    }
+}

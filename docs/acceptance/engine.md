@@ -1863,6 +1863,12 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 - **When** a post from the filtered page carries the filter, a row's field and that row's button
 - **Then** both paths bind the fields outside the list first and look at the list again before they bind its items: the row the browser showed takes the value and its command runs, with no `Stale`; when the list after that is not the page's either (the row is gone), the answer is `PostStatus.Stale`.
 
+### ENGINE-574: A list that follows a field of another list's item is looked at once that field is bound
+
+- **Given** a page whose rows depend on facets of a keyed list above them (a category's check box ticked above the products it filters, the lab's Catalog)
+- **When** a post from the filtered page carries the ticked facet, a row's field and that row's button, the page written anew showing every row
+- **Then** both paths bind the fields of the list items the post names by their keys and the page writes, then look at the rows again: the row the browser showed takes the value and its command runs, with no `Stale`; when the rows after that are not the page's either (the row is gone), the answer is `PostStatus.Stale` and nothing is saved.
+
 ### ENGINE-405: The field a post names as changed is not bound before the list is looked at
 
 - **Given** a page whose list depends on a field the post names as changed (`_chg`, a filter whose new value is not the one the page was written for)

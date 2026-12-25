@@ -247,6 +247,35 @@ public sealed partial class KeyedListPostsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-574")]
+    public async Task AListThatFollowsAFieldOfAnotherListsItemIsLookedAtOnceThatFieldIsBoundAsync()
+    {
+        const string Body = $"""
+            <StackPanel>
+              <ItemsControl ItemsSource="{"{"}Binding Facets{"}"}" a:Web.ItemKey="Id">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:RowFacet"><CheckBox IsChecked="{"{"}Binding IsChecked{"}"}" /></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              {RowBody}
+            </StackPanel>
+            """;
+        var filtered = new FacetedRows("a1", "b1", "b2");
+        filtered.Facets[1].IsChecked = true;
+        var html = await fixture.OrdinalHtmlAsync(Body, filtered);
+        var (fields, buttons) = (Names(html), Buttons(html));
+        (string, string)[] post = [(fields[1], "on"), (fields[2], "typed"), (PlanForms.ButtonField, buttons[0] + "|")];
+
+        var kept = await PostBothAsync(Body, filtered, post, static () => new FacetedRows("a1", "b1", "b2"));
+        var gone = await PostBothAsync(Body, filtered, post, static () => new FacetedRows("a1", "b2"));
+
+        Assert.Equal((PostStatus.Rendered, PostStatus.Rendered), (kept.Engine, kept.Plan!.Value));
+        Assert.Equal(["b1=typed"], kept.EngineModel.Saved);
+        Assert.Equal(["b1=typed"], kept.PlanModel.Saved);
+        Assert.Equal((PostStatus.Stale, PostStatus.Stale), (gone.Engine, gone.Plan!.Value));
+        Assert.Empty(gone.EngineModel.Saved);
+        Assert.Empty(gone.PlanModel.Saved);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-405")]
     public async Task TheFieldAPostNamesAsChangedIsNotBoundBeforeTheListIsLookedAtAsync()
     {

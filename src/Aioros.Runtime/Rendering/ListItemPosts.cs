@@ -13,7 +13,7 @@ public static class ListItemPosts
 
     /// <summary>
     /// The page's fields once the post's lists are the ones its page wrote. Otherwise the fields written before the first
-    /// list, which no list can shift, are bound (a list that follows a filter) and the lists looked at again, the field the
+    /// list, which no list can shift, and the fields of list items the post names by their keys are bound (a list that follows a filter, or a category ticked above it) and the lists looked at again, the field the
     /// post names as changed left out, since the browser showed them before that change; when they still differ, a post
     /// that only changed such a field binds that field alone, and anything else is refused with what was bound put back.
     /// </summary>
@@ -29,7 +29,7 @@ public static class ListItemPosts
         var limit = Limit(form, target, fields.ShapeOf(target));
         var opening = fields.Fields.TakeWhile(field => !field.Listed || field.Target != target).Select(static field => field.Token).ToHashSet(StringComparer.Ordinal);
         bool Early(PlannedField field) => !field.Button && !field.Listed && BeforeLists(field.Id, limit, opening.Contains(field.Token));
-        bool Before(PlannedField field) => Early(field) && !field.Named(changed);
+        bool Before(PlannedField field) => (Early(field) || Standing(field, form)) && !field.Named(changed);
         var undo = bindings.Exists(pair => pair.Field.Target == target && Before(pair.Field)) ? PlanForms.Kept(bindings, target, resolver, Before) : null;
         if (undo is not null)
         {
@@ -48,6 +48,21 @@ public static class ListItemPosts
 
         undo?.Invoke();
         return null;
+    }
+
+    /// <summary>
+    /// Whether a field of a list item is one the post names by its key and this render writes, so it stands for the same
+    /// item whatever the lists around it hold: a category's check box ticked above the results it filters.
+    /// </summary>
+    private static bool Standing(PlannedField field, ImmutableDictionary<string, string> form) =>
+        !field.Button && field.Listed && Named(field.Token, form);
+
+    /// <summary>Whether the post names this keyed token as one of its fields.</summary>
+    public static bool Named(string token, ImmutableDictionary<string, string> form)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(form);
+        return ItemKeys.Keyed(token) && form.ContainsKey("f" + token);
     }
 
     private static bool Holds(FieldLog fields, ImmutableDictionary<string, string> form, ViewTarget target) =>

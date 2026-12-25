@@ -1,0 +1,188 @@
+using System.Collections;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
+using Avalonia;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Data.Core;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+
+namespace Aioros.Avalonia.Html.Writers;
+
+/// <summary>
+/// The parts of a data grid's rows besides their cells: the hidden cell that holds the row's radio, the headers of its
+/// groups (Avalonia's <c>DataGridRowGroupHeader</c>: a chevron that folds the group's rows in the browser, its key and its
+/// count of items), each row's details (<c>RowDetailsTemplate</c>) in a row of its own under it, shown always or only
+/// while the row is selected as <c>RowDetailsVisibilityMode</c> says, the text an editable cell's editing template starts
+/// from, and the context menu a row's style gives it.
+/// </summary>
+internal static class DataGridParts
+{
+    private static readonly ConditionalWeakTable<DataGridColumn, EditPath> Learned = [];
+
+    /// <summary>
+    /// A row's markup: its class, and the hidden cell that holds its radio, which the row's body closes; the selected row
+    /// is the current cell's (<c>data-aioros-current</c>), in its first column unless the server's grid holds another.
+    /// </summary>
+    public static ChoiceMarkup Markup(HtmlContext context, string row) =>
+        new($"<tr class=\"{row}\"><td hidden>", $"<tr class=\"{row}\" aria-selected=\"true\" data-aioros-current><td hidden>", ItemParts.Input(context, multiple: false), "</tr>");
+
+    /// <summary>The selected row's markup naming the current cell's column, when it is not the first.</summary>
+    public static ChoiceMarkup Current(ChoiceMarkup markup, int column) =>
+        column <= 0 ? markup : new(markup.Open, markup.SelectedOpen.Replace(" data-aioros-current>", string.Create(CultureInfo.InvariantCulture, $" data-aioros-current=\"{column}\">"), StringComparison.Ordinal), markup.Input, markup.Close);
+
+    /// <summary>Whether the visitor edits the column's cells in place: a grid and column that are not read-only, a bound text column or a template column with an editing template.</summary>
+    public static bool Editable(DataGrid grid, DataGridColumn column) =>
+        !grid.IsReadOnly && !column.IsReadOnly && column switch
+        {
+            DataGridTextColumn => true,
+            DataGridTemplateColumn { CellEditingTemplate: not null } => Path(column) is not null,
+            _ => false,
+        };
+
+    /// <summary>
+    /// The text an editing template starts from, as <c>data-aioros-edit</c>: the value its text box's text is bound to,
+    /// which the cell's own text may show formatted (a sum as <c>2,540</c>, its formula as <c>=SUM(B2:B13)</c>).
+    /// </summary>
+    public static void WriteEditText(HtmlContext context, DataGrid grid, DataGridColumn column, DataGridRow row, bool planned)
+    {
+        if (column is not DataGridTemplateColumn || !Editable(grid, column) || Path(column) is not { } path)
+        {
+            return;
+        }
+
+        context.Plan.Literal(" data-aioros-edit=\"");
+        if (planned)
+        {
+            var slot = Slots.Path(path);
+            context.Plan.Add(new ValueNode(slot.Getter) { Source = slot.Spec });
+        }
+        else
+        {
+            context.Plan.Text(PlanValues.Format(PropertyPaths.Getter(path)(row.DataContext)));
+        }
+
+        context.Plan.Literal("\"");
+    }
+
+    /// <summary>The path a template column's editing text box binds its text to, learned once from the template built for no item.</summary>
+    private static string? Path(DataGridColumn column) => Learned.GetValue(column, static column => new EditPath(Learn((DataGridTemplateColumn)column))).Bound;
+
+    private static string? Learn(DataGridTemplateColumn column)
+    {
+        if (column.CellEditingTemplate?.Build(null) is not { } built)
+        {
+            return null;
+        }
+
+        return built.GetSelfAndLogicalDescendants().OfType<TextBox>().FirstOrDefault() is { } box
+            && BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty) is IDescription { Description: { } path }
+            && ElementBindings.IsSimplePath(path)
+                ? path
+                : null;
+    }
+
+    /// <summary>
+    /// The headers of a grouped view's groups, each written before the first row of its group as the start of a body of
+    /// its own (<c>&lt;tbody&gt;</c>), which its chevron folds: its look from the header Avalonia realized (its background,
+    /// foreground, font and least height), its texts (the property's name, the key and the count of items) as its template
+    /// shows them.
+    /// </summary>
+    public static Dictionary<DataGridRow, string> Groups(DataGrid grid, List<DataGridRow> rows, int columns)
+    {
+        var headers = new Dictionary<DataGridRow, string>();
+        if (grid.ItemsSource is not DataGridCollectionView { GroupDescriptions.Count: > 0 })
+        {
+            return headers;
+        }
+
+        foreach (var header in grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Where(header => header.IsVisible))
+        {
+            if (header.DataContext is not DataGridCollectionViewGroup group || First(group) is not { } item || rows.Find(row => ReferenceEquals(row.DataContext, item)) is not { } row)
+            {
+                continue;
+            }
+
+            var texts = header.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsVisible && !string.IsNullOrEmpty(text.Text)).Select(text => CssValues.Encode(text.Text)).DefaultIfEmpty(CssValues.Encode(PlanValues.Format(group.Key)));
+            var html = new StringBuilder(headers.GetValueOrDefault(row));
+            html.Append(CultureInfo.InvariantCulture, $"</tbody><tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group style=\"background:{CssValues.Brush(header.Background) ?? "transparent"};color:{CssValues.Brush(header.Foreground) ?? "inherit"};font-size:{CssValues.Px(header.FontSize)};height:{CssValues.Px(Math.Max(header.MinHeight, header.Bounds.Height))}\">")
+                .Append(CultureInfo.InvariantCulture, $"<th colspan=\"{columns}\"><label><input type=\"checkbox\" checked hidden aria-label=\"{CssValues.Encode(PlanValues.Format(group.Key))}\"></label><span>{string.Join(" ", texts)}</span></th></tr>");
+            headers[row] = html.ToString();
+        }
+
+        return headers;
+    }
+
+    private static object? First(DataGridCollectionViewGroup group) =>
+        group.Items.Cast<object?>().FirstOrDefault() switch
+        {
+            DataGridCollectionViewGroup inner => First(inner),
+            var item => item,
+        };
+
+    /// <summary>The rules of a grouped grid's headers: the chevron Avalonia's template draws, open while the group shows its rows, and the group's rows folded while it is closed.</summary>
+    public static string GroupRules(DataGrid grid)
+    {
+        if (grid.ItemsSource is not DataGridCollectionView { GroupDescriptions.Count: > 0 })
+        {
+            return string.Empty;
+        }
+
+        var css = new StringBuilder("| tbody.dgb:has(>tr.dgh input:not(:checked))>tr:not(.dgh){display:none}| tr.dgh>th{text-align:left;font-weight:inherit;padding:0}| tr.dgh label{display:inline-block;width:12px;height:12px;margin:0 0 0 12px;vertical-align:middle;cursor:pointer;background:currentColor}| tr.dgh span{margin-left:16px}");
+        foreach (var (state, key) in new[] { (":has(>input:not(:checked))", "DataGridRowGroupHeaderIconClosedPath"), (":has(>input:checked)", "DataGridRowGroupHeaderIconOpenedPath") })
+        {
+            if (grid.TryFindResource(key, grid.ActualThemeVariant, out var found) && found is Geometry glyph && Vectors.SkiaGeometry.Path(glyph) is { } path && glyph.Bounds is { Width: > 0, Height: > 0 } bounds)
+            {
+                var svg = $"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{CssValues.Num(bounds.X)} {CssValues.Num(bounds.Y)} {CssValues.Num(bounds.Width)} {CssValues.Num(bounds.Height)}'><path d='{path.Data}'/></svg>";
+                var mask = $"url(\"data:image/svg+xml,{Uri.EscapeDataString(svg)}\") right center/contain no-repeat";
+                css.Append(CultureInfo.InvariantCulture, $"| tr.dgh label{state}{{-webkit-mask:{mask};mask:{mask}}}");
+            }
+        }
+
+        return css.ToString();
+    }
+
+    /// <summary>
+    /// A row's details, in a row of their own under it spanning its columns, as Avalonia's row shows its
+    /// <c>DataGridDetailsPresenter</c> under its cells: written for every row, shown only under the selected one when the
+    /// grid's mode is <c>VisibleWhenSelected</c>.
+    /// </summary>
+    public static void WriteDetails(HtmlContext context, DataGrid grid, DataGridRow row, DataGridRowDetailsVisibilityMode mode, int columns)
+    {
+        if (grid.RowDetailsTemplate is null || mode == DataGridRowDetailsVisibilityMode.Collapsed
+            || row.GetVisualDescendants().OfType<DataGridDetailsPresenter>().FirstOrDefault() is not { } presenter
+            || presenter.Children.OfType<Control>().FirstOrDefault() is not { } content)
+        {
+            return;
+        }
+
+        var name = "dd" + CssValues.Hash(CssValues.Brush(presenter.Background) + mode);
+        var hidden = mode == DataGridRowDetailsVisibilityMode.VisibleWhenSelected ? $"tr:not(:has(>td>input:checked))+.{name}{{display:none}}" : string.Empty;
+        context.Sheet.AddRule(name, $".{name}{{background:{CssValues.Brush(presenter.Background) ?? "transparent"}}}.{name}>td{{padding:0;white-space:normal}}{hidden}\n");
+        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"</tr><tr class=\"{name}\" data-aioros-detail><td colspan=\"{columns}\">"));
+        context.Write(content, ParentKind.Single);
+        context.Plan.Literal("</td>");
+    }
+
+    /// <summary>The popover of the context menu a row's style gives it, or nothing.</summary>
+    public static string? Menu(HtmlContext context, DataGridRow row) => AttachedWriters.HasContextMenu(row) ? context.NextPopover() : null;
+
+    public static void WriteMenu(HtmlContext context, string menu, DataGridRow row)
+    {
+        context.Sheet.AddRule("attached-menu", "[popover].cm{position:fixed;inset:auto;left:var(--aioros-x,0);top:var(--aioros-y,0);margin:0}\n");
+        AttachedWriters.WriteContextMenu(context, menu, row);
+    }
+
+    /// <summary>The items a grid's view shows, as a list.</summary>
+    public static IList Shown(DataGrid grid) => DataGridWriters.Items(grid);
+
+    private sealed record EditPath(string? Bound);
+}

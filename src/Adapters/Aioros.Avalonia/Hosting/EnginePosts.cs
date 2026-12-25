@@ -37,8 +37,10 @@ internal static class EnginePosts
             string? theme;
             try
             {
+                Html.Panels.IntoView.Show(window);
                 status = await FormBinder.ApplyAsync(window, root, models, form, page.Prompts);
                 await PostClock.SettledAsync();
+                Html.Panels.IntoView.Run(window);
             }
             finally
             {
@@ -75,7 +77,7 @@ internal static class EnginePosts
             shown = prompts.Shown();
         }
 
-        if (planAnswers && shown.IsEmpty)
+        if (planAnswers && shown.IsEmpty && !Html.Panels.IntoView.Requested(window))
         {
             return new PostOutcome(status, null);
         }
@@ -86,6 +88,6 @@ internal static class EnginePosts
             shown = prompts.Shown();
         }
 
-        return new PostOutcome(status, HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty };
+        return new PostOutcome(status, HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty || Html.Panels.IntoView.Requested(window) };
     }
 }

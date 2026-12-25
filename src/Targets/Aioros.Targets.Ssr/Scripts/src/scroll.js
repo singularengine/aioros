@@ -29,8 +29,47 @@ const doc = document,
     const [x, y] = o.split(",").map(Number);
     s.scrollTo(x, y);
   }),
+  scrolls = (s, down) => {
+    const o = getComputedStyle(s)[down ? "overflowY" : "overflowX"];
+    return (o == "auto" || o == "scroll") && (down ? s.scrollHeight > s.clientHeight : s.scrollWidth > s.clientWidth);
+  },
+  least = (vs, ve, cs, ce) => {
+    const above = cs < vs - .5 && ce < ve - .5,
+      below = ce > ve + .5 && cs > vs + .5,
+      larger = ce - cs > ve - vs;
+    return above && !larger || below && larger ? cs : above || below ? ce - (ve - vs) : vs;
+  },
+  intoView = e => {
+    for (let s = e.parentElement; s; s = s.parentElement) {
+      const x = scrolls(s, 0), y = scrolls(s, 1);
+      if (!x && !y) continue;
+      const r = s.getBoundingClientRect(),
+        c = e.getBoundingClientRect(),
+        left = c.left - r.left - s.clientLeft + s.scrollLeft,
+        top = c.top - r.top - s.clientTop + s.scrollTop,
+        nx = x ? least(s.scrollLeft, s.scrollLeft + s.clientWidth, left, left + c.width) : s.scrollLeft,
+        ny = y ? least(s.scrollTop, s.scrollTop + s.clientHeight, top, top + c.height) : s.scrollTop,
+        before = s.scrollLeft + "," + s.scrollTop;
+      if (Math.abs(nx - s.scrollLeft) < .5 && Math.abs(ny - s.scrollTop) < .5) continue;
+      s.scrollTo(nx, ny);
+      if (before != s.scrollLeft + "," + s.scrollTop) return;
+    }
+  },
+  shown = new Set(),
+  anchors = new WeakMap(),
+  itemOf = i => i.closest("label,[role=option],[role=treeitem]") || i.parentElement,
+  views = () => {
+    shown.forEach(e => e.isConnected && e.hasAttribute("data-aioros-into-view") || shown.delete(e));
+    doc.querySelectorAll("[data-aioros-into-view]").forEach(e => shown.has(e) || (shown.add(e), intoView(e)));
+    doc.querySelectorAll("[data-aioros-autoscroll]").forEach(l => {
+      const i = l.querySelector("input:checked"),
+        item = i && itemOf(i);
+      item && anchors.get(l) != item && (anchors.set(l, item), intoView(item));
+    });
+  },
   init = () => {
     offsets();
+    views();
     doc.querySelectorAll("[data-aioros-scroll-name]").forEach(s => {
       resizes.observe(s);
       s.firstElementChild && resizes.observe(s.firstElementChild);
@@ -38,6 +77,10 @@ const doc = document,
     update();
   };
 doc.addEventListener("scroll", update, true);
+doc.addEventListener("change", e => {
+  const l = e.target.closest?.("[data-aioros-autoscroll]");
+  l && e.target.checked && (anchors.set(l, itemOf(e.target)), intoView(itemOf(e.target)));
+});
 doc.addEventListener("click", e => {
   const b = e.target.closest?.("[data-aioros-scrolls]"),
     s = b && scrolledBy(b);

@@ -112,7 +112,7 @@ public sealed class LabLayoutTests(EngineFixture fixture)
         var css = page.Css + EngineFixture.Body(page);
 
         Assert.Matches("grid-template-rows:[^;]*;[^}\"]*align-content:start;", css);
-        Assert.Matches("grid-template-columns:auto auto;[^}\"]*justify-content:start;", css);
+        Assert.Matches("grid-template-columns:max-content max-content;[^}\"]*justify-content:start;", css);
         Assert.Equal(1, Regex.Count(css, "align-content:start;"));
         Assert.Equal(1, Regex.Count(css, "justify-content:start;"));
     }

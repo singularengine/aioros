@@ -80,7 +80,7 @@ internal static class TabWriters
         context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class("c", box)}\">");
         var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
         var each = containers.Select(container => Tab(context, container, margin)).ToImmutableArray();
-        var markup = each.FirstOrDefault() ?? Tab(null, string.Empty);
+        var markup = each.FirstOrDefault() ?? Tab("button type=\"button\"", null, string.Empty);
         WriteHeaders(context, tabs, containers, choices, (markup, each));
         context.Plan.Literal("</div>");
     }
@@ -145,16 +145,26 @@ internal static class TabWriters
             context.Flags.Skip(container);
         }
 
-        return Tab(container.IsEffectivelyEnabled ? null : " disabled", ListWriters.TabClass(context, container, margin, SelectedLook));
+        return Holds(container)
+            ? Tab("div", container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"", ListWriters.TabClass(context, container, margin, SelectedLook))
+            : Tab("button type=\"button\"", container.IsEffectivelyEnabled ? null : " disabled", ListWriters.TabClass(context, container, margin, SelectedLook));
     }
 
-    private static ChoiceMarkup Tab(string? disabled, string name) =>
+    private static ChoiceMarkup Tab(string element, string? disabled, string name) =>
         new(
-            string.Create(CultureInfo.InvariantCulture, $"<button type=\"button\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\"{disabled} class=\"{name}\">"),
-            string.Create(CultureInfo.InvariantCulture, $"<button type=\"button\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\"{disabled} class=\"{name}\">"),
+            string.Create(CultureInfo.InvariantCulture, $"<{element} role=\"tab\" aria-selected=\"false\" tabindex=\"-1\"{disabled} class=\"{name}\">"),
+            string.Create(CultureInfo.InvariantCulture, $"<{element} role=\"tab\" aria-selected=\"true\" tabindex=\"0\"{disabled} class=\"{name}\">"),
             "<input type=\"hidden\"",
-            "</button>")
+            element == "div" ? "</div>" : "</button>")
         { InputOnSelected = true };
+
+    /// <summary>
+    /// Whether a tab's header holds a control the web writes as an interactive element (a close button, a field), which
+    /// HTML does not allow inside a <c>&lt;button&gt;</c>: the parser closes the tab at the inner button and the rest of
+    /// the header falls out of the strip, so such a tab is a focusable <c>div</c> with the tab role (NAVIGATION-128).
+    /// </summary>
+    private static bool Holds(Control container) =>
+        container.GetVisualDescendants().OfType<Control>().Any(static part => part is Button or ToggleButton or TextBox or ComboBox or RangeBase or AutoCompleteBox or CalendarDatePicker or NumericUpDown);
 
     private readonly record struct TabChoices(Slot? Items, ImmutableArray<ImmutableArray<IPlanNode>> Headers, ChoicePredicate Selected, SlotSpec? Selection);
 

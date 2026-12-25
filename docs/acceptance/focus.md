@@ -135,3 +135,11 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Given** a scoped key button for `Escape` before a box holding a button, and a page outside the box
 - **When** the visitor focuses the button and clicks the empty page, then presses Escape; and, on a fresh page whose focus is on the body and was never given, presses Escape
 - **Then** the Escape button runs both times.
+
+### FOCUS-54: Tab follows the TabIndex a page sets and enters a TabNavigation="Once" container once
+
+*Precedent: Avalonia's `KeyboardNavigationHandler` orders a container's tab stops by `TabIndex` and enters a container whose `KeyboardNavigation.TabNavigation` is `Once` at one element only (`Local`/`Once` modes); the HTML `tabindex` attribute orders positive values before the document's order, and the WAI-ARIA toolbar pattern keeps one tab stop in a toolbar. Found in the lab's Gridlock, whose name box (`TabIndex="0"`), formula bar (`1`) and grid (`2`) come before a `TabNavigation="Once"` toolbar of two buttons (`3`): the web tabbed through the document's order and stopped on both buttons.*
+
+- **Given** a page with a toolbar `StackPanel` (`KeyboardNavigation.TabNavigation="Once"`) of buttons "AutoSum" and "Clear" with `TabIndex="3"`, then a text box "Name" with `TabIndex="0"`, a text box "Formula" with `TabIndex="1"`, a data grid with `TabIndex="2"` and a button "Last" with no `TabIndex`, in Chromium
+- **When** the visitor presses Tab six times from the page's start
+- **Then** the focus goes to Name, Formula, the grid, AutoSum, Last, and then leaves the page: Clear is no tab stop (`tabindex="-1"`), the others carry `tabindex` one higher than their `TabIndex`.

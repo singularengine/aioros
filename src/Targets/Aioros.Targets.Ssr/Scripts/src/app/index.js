@@ -151,7 +151,7 @@ function morphNodes(current, next) {
   for (let i = 0; i < s; i++) morph(currentNodes[cl - s + i], nextNodes[nl - s + i]);
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
-let sortModule, tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
+let sortModule, gridModule, tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
 let retiredStyles = [];
 const retireStyles = styles => {
     styles.forEach(o => o.remove());
@@ -203,7 +203,7 @@ const retireStyles = styles => {
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);
     flagsModule ? flagsModule.i() : importWhenPresent("[data-aioros-flips]", "/_aioros/flags.js", x => flagsModule = x);
-    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset],.vo", "/_aioros/scroll.js", x => scrollModule = x);
+    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset],[data-aioros-into-view],[data-aioros-autoscroll],.vo", "/_aioros/scroll.js", x => scrollModule = x);
     copyModule || importWhenPresent("[data-aioros-copies]", "/_aioros/copy.js", x => copyModule = x);
     choiceModule || importWhenPresent("[data-aioros-chooses]", "/_aioros/choice.js", x => choiceModule = x);
     modalModule ? modalModule.i() : importWhenPresent("[data-aioros-modal]", "/_aioros/modal.js", x => modalModule = x);
@@ -216,6 +216,7 @@ const retireStyles = styles => {
     fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit]", "/_aioros/fit.js", x => fitModule = x);
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);
+    gridModule ? gridModule.i() : importWhenPresent("[data-aioros-grid]", "/_aioros/grid.js", x => gridModule = x);
     eventsModule ? eventsModule.i() : importWhenPresent("[data-aioros-events]", "/_aioros/events.js", x => eventsModule = x);
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
@@ -884,6 +885,10 @@ const queueField = n => {
   pendingFields.includes(n) || pendingFields.push(n);
   posting || queueRunning || postPendingFields();
 };
+document.addEventListener("aioros-more", e => {
+  askedWindow = e.detail;
+  queueField("_win");
+});
 document.addEventListener("input", e => {
   const t = e.target,
     d = t.dataset && t.dataset.delay,
@@ -949,10 +954,10 @@ document.addEventListener("toggle", e => {
 document.addEventListener("change", e => {
   const t = e.target,
     form = currentForm(),
-    g = t.closest && t.closest("[data-change]");
+    owns = g => (g.querySelector(":scope>input[type=checkbox][hidden]") || t) !== t;
+  let g = t.closest && t.closest("[data-change]");
+  while (g && owns(g)) g = g.parentElement.closest("[data-change]");
   if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay) return;
-  const own = g.querySelector(":scope>input[type=checkbox][hidden]");
-  if (own && own !== t) return;
   clearTimeout(t.tl);
   t.tl = 0;
   queueField(t.name);

@@ -43,6 +43,9 @@ internal static class HandledEvents
     /// <summary>The site of a scroll viewer the app's code scrolls to its end, which follows its end on the web.</summary>
     public const char FollowsEnd = 'E';
 
+    /// <summary>The site of a page or control whose code brings an element into view, whose posts the engine answers so the code runs on the page it marks (ENGINE-600).</summary>
+    public const char IntoView = 'B';
+
     /// <summary>The width the browser lays out a self-drawn control that stretches with the page at, which the server draws it again at (<see cref="Html.Vectors.DrawnWidths"/>).</summary>
     public const char Drawn = 'w';
 

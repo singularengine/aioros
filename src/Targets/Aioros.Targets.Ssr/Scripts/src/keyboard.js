@@ -43,8 +43,9 @@ const init = () => doc.querySelectorAll("[data-aioros-tabs]").forEach(b => {
     }
   };
 doc.addEventListener("click", e => {
-  const t = e.target.closest?.(tabSelector);
-  t && tabsOf(t) && !t.disabled && selectTab(t);
+  const t = e.target.closest?.(tabSelector),
+    inner = t && e.target.closest("button,a,input,select,textarea");
+  t && tabsOf(t) && !t.disabled && t.ariaDisabled != "true" && !(inner && inner != t && t.contains(inner)) && selectTab(t);
 });
 let lastFocus = null;
 doc.addEventListener("focusin", e => lastFocus = e.target, true);

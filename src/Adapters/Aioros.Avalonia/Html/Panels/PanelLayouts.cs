@@ -30,7 +30,7 @@ internal static class PanelLayouts
                 PanelSurfaces.LayoutUniform(uniform, style);
                 return (Stacked(uniform, sheet), ParentKind.Uniform);
             case WrapPanel wrap:
-                style.Append(CultureInfo.InvariantCulture, $"flex-direction:row;flex-wrap:wrap;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};");
+                style.Append(CultureInfo.InvariantCulture, $"flex-direction:row;flex-wrap:wrap;align-content:flex-start;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};");
                 return ("c", ParentKind.Wrap);
             case Grid grid:
                 return (GridTracks(grid, style, sheet), ParentKind.Grid);
@@ -41,13 +41,19 @@ internal static class PanelLayouts
                 return (CssValues.Join(CssValues.Join(ScrollFrames.Layout(framed, frame, style, sheet), ScrollEnds.Layout(framed, sheet)), ScrollFades.Mark(framed, sheet)), ParentKind.Single);
             case ScrollViewer scroll:
                 style.Append(ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow-x:auto;" : string.Empty);
+                style.Append(ScrollSnaps.Type(scroll));
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
                 return (CssValues.Join(CssValues.Join("c", ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
             case Canvas:
                 style.Append("position:relative;isolation:isolate;");
                 return (string.Empty, ParentKind.Canvas);
             case Panel docked when DockAreas.Docks(docked):
-                DockAreas.Layout(docked, style);
+                style.Append(DockAreas.Requeried(docked) ? "display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);" : string.Empty);
+                if (!DockAreas.Requeried(docked))
+                {
+                    DockAreas.Layout(docked, style);
+                }
+
                 return (string.Empty, ParentKind.Dock);
             case Panel arranged when ArrangedPanels.ByCode(arranged):
                 ArrangedPanels.Layout(arranged, style);
@@ -64,7 +70,8 @@ internal static class PanelLayouts
     private static string GridTracks(Grid grid, StringBuilder style, StyleSheet sheet)
     {
         style.Append("display:grid;min-width:0;");
-        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c")};");
+        var shared = SharedSizes.Of(grid);
+        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 
         style.Append(grid.ColumnDefinitions.Count > 0 && grid.ColumnDefinitions.All(static definition => !definition.Width.IsStar) ? "justify-content:start;" : string.Empty);
@@ -73,11 +80,15 @@ internal static class PanelLayouts
         return CssValues.Join(Stacked(grid, sheet), grid.RowSpacing == 0 && grid.ColumnSpacing > 0 && Web.GetStackBelow(grid) is var stack && !double.IsNaN(stack) ? sheet.StackGap(stack, grid.ColumnSpacing) : null);
     }
 
-    /// <summary>A grid's tracks, a bound one read from the custom property its inline style writes (<see cref="BoundStyles.Track"/>).</summary>
+    /// <summary>
+    /// A grid's tracks, a bound one read from the custom property its inline style writes (<see cref="BoundStyles.Track"/>); an <c>Auto</c> column is <c>max-content</c>, as Avalonia's <c>Grid</c> measures the children of an
+    /// <c>Auto</c> column with an unbounded width, so a text there takes its whole width (or its <c>MaxWidth</c>) and the
+    /// column does not shrink to the grid as a CSS <c>auto</c> track does (LAYOUT-134).
+    /// </summary>
     private static string Tracks(IEnumerable<(GridLength Length, bool Bound)> tracks, string axis)
     {
         var list = tracks.ToList();
-        return list.Count == 0 ? BoxStyles.Tracks([]) : string.Join(' ', list.Select((track, index) => track.Bound ? $"var({BoundStyles.Track(axis, index)})" : BoxStyles.Tracks([track.Length])));
+        return list.Count == 0 ? BoxStyles.Tracks([]) : string.Join(' ', list.Select((track, index) => track.Bound ? $"var({BoundStyles.Track(axis, index)})" : track.Length.IsAuto && axis == "c" ? "max-content" : BoxStyles.Tracks([track.Length])));
     }
 
     private static string Stacked(Control grid, StyleSheet sheet) => Web.GetStackBelow(grid) is var stack && double.IsNaN(stack) ? string.Empty : sheet.StackBelow(stack, Edge(grid));
@@ -95,6 +106,13 @@ internal static class PanelLayouts
     /// a stack bounded by its slot (a star row, the viewport) lets them overflow instead of shrinking them (LAYOUT-107).
     /// </summary>
     private const string KeptRows = ".c.ks>*,.c.ks>:is(.li,[style*=\"display:contents\"])>*,.c.ks>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
+
+    /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them down at their height, as a stack panel's own children are kept; the list's element is the stack's.</summary>
+    public static string KeepsRows(StyleSheet sheet)
+    {
+        sheet.AddRule("vstack", KeptRows);
+        return "c ks";
+    }
 
     /// <summary>
     /// A horizontal stack's layout with the shared class whose one rule keeps its children at their width, as Avalonia's

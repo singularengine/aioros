@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Heavy">
+  <ItemsControl ItemsSource="{Binding Lines}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" /></DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

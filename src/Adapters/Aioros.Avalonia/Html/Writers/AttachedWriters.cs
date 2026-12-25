@@ -32,6 +32,8 @@ internal static class AttachedWriters
     /// Whether the control has a context menu of its app's: not one its control theme gives every such control (Fluent's
     /// text box has cut, copy and paste, its scroll bar its scroll commands), which the browser's own menu replaces.
     /// </summary>
+    public static bool HasContextMenu(Control control) => Menu(control);
+
     private static bool Menu(Control control) =>
         (control.ContextMenu is not null && Own(control, Control.ContextMenuProperty)) || (control.ContextFlyout is PopupFlyoutBase && Own(control, Control.ContextFlyoutProperty));
 
@@ -97,6 +99,8 @@ internal static class AttachedWriters
                 break;
         }
     }
+
+    public static void WriteContextMenu(HtmlContext context, string id, Control control) => WriteContext(context, id, control);
 
     private static void WriteContext(HtmlContext context, string id, Control control)
     {

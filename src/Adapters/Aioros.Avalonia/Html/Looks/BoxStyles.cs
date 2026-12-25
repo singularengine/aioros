@@ -36,6 +36,7 @@ internal static class BoxStyles
         if (control.MinWidth > 0)
         {
             style.Append(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(control.MinWidth)};");
+            style.Append(BoxOverhangs.Overhang(control, parent));
         }
 
         if (Bounded(control, parent) is { } bound)
@@ -431,7 +432,6 @@ internal static class BoxStyles
         control.ClipToBounds
         && control.GetDiagnostic(Visual.ClipToBoundsProperty).Priority is BindingPriority.LocalValue or BindingPriority.StyleTrigger or BindingPriority.Template or BindingPriority.Style;
 
-
     private static void Placement(StringBuilder style, Control control, ParentKind parent)
     {
         switch (parent)
@@ -491,18 +491,25 @@ internal static class BoxStyles
 
     /// <summary>
     /// Whether the control is the content of a scroll viewer, which Avalonia measures with an infinite height, or a part of
-    /// a scroll viewer's own template, which the web writes inside the viewer's element where the viewer scrolls them.
+    /// a scroll viewer's own template, which the web writes inside the viewer's element where the viewer scrolls them; or
+    /// the child of a layout transform written in its place, as Kinship's zoomed tree is.
     /// </summary>
     private static bool Scrolled(Control control) =>
         control.TemplatedParent is global::Avalonia.Controls.ScrollViewer
+        || (control.GetVisualParent() is LayoutTransformControl transform && Scrolled(transform))
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ContentPresenter { } presenter && presenter.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter;
 
+    /// <summary>
+    /// A control's place across its column, aligned <c>safe</c> as a scroll viewer's content: Avalonia's scroll content
+    /// presenter arranges its child at least as wide as the child wants, so a centered content wider than the viewer starts
+    /// at the extent's left edge, where CSS would center it over both edges and cut its left part (LAYOUT-137).
+    /// </summary>
     private static void InColumn(StringBuilder style, Control control, ParentKind parent)
     {
         if (!CentersByMaxWidth(control) && HorizontalSelf(control) is { } align)
         {
-            style.Append(CultureInfo.InvariantCulture, $"align-self:{align};");
+            style.Append(CultureInfo.InvariantCulture, $"align-self:{(align != "flex-start" && Scrolled(control) ? "safe " : string.Empty)}{align};");
         }
 
         if (parent != ParentKind.Single)

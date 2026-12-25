@@ -2609,3 +2609,37 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page holding an app's control that handles its model's `PropertyChanged` in its own code, rebuilding its inlines from the model
 - **When** the page is compiled with its model
 - **Then** the page keeps no plan, its failure names the handler (`LabStrandText.OnChanged handles the model's PropertyChanged in the app's code`), which the warm-up reports, and the engine's render writes the inlines the code set.
+
+### ENGINE-630: A post's answer waits for the async void work its binding started
+
+*Found in the lab's Kinship, whose tree nodes load their children from an `async void OnIsExpandedChanged` awaiting a server function: the toggle was posted, and the answer showed the placeholder "Loading…", since nothing awaited the work. Precedent: `SynchronizationContext.OperationStarted` and `OperationCompleted`, which the compiler's `AsyncVoidMethodBuilder` calls, as ASP.NET's legacy context counted outstanding async void operations before ending a request; the post clock already waits for the short timers a post starts (SSR-654).*
+
+- **Given** a served page whose tree item's `IsExpanded` is bound two way to a node that, on expanding, loads its children in an `async void` method awaiting `Task.Run`
+- **When** the visitor's post expands the item
+- **Then** the answer shows the loaded children ("Thomas" and "Clara") in place of the item's placeholder.
+
+### ENGINE-631: Async work a post holds is waited for no longer than the clock's longest wait
+
+*Precedent: the post clock's own bound on the timers it waits for (`PostClock.Longest`, SSR-654); a handler that never finishes must not hold the answer.*
+
+- **Given** a post watched on a fake clock, holding work that never finishes and work that has finished
+- **When** its answer waits for them
+- **Then** the wait is not over before the clock advances, and it ends, successfully, once the clock has advanced by `PostClock.Longest`.
+## Into view
+
+### ENGINE-600: A post whose code brings an element into view is answered with it marked
+
+*Precedent: LAYOUT-130 marks what the page's code brings into view; a page whose code reacts to its model (a `PropertyChanged` handler, the lab's Docket) runs only where the engine applies the post, so the generator names it (GENERATOR-500), its fields are the engine's as a field whose change the code handles is (ENGINE-580), and the engine shows the window it posts on, whether the page is the window's content or inside a layout (the lab's Docket), as the desktop's is shown: Avalonia brings nothing of a window that is not shown into view, and runs a request it queued while the layout was invalid at the next layout pass.*
+
+- **Given** a page whose code-behind brings the clause its model picks into view from the model's `PropertyChanged`, its list's `SelectedIndex` bound two way to the pick, served alone and inside a layout
+- **When** a post picks the sixth clause, and a post from that answer picks it again
+- **Then** the page written first holds no mark, the first answer marks the sixth clause's element and nothing else (`data-aioros-into-view`), and the second, which changes nothing, marks none.
+
+
+### ENGINE-601: A command whose code brings an element into view is answered with its own render
+
+*Precedent: an answer that shows what only the post's own render holds (a prompt its command waits on, a notice it showed) is written as rendered, never revalidated (`PostOutcome.Shows`); an element the post's code brought into view is one more such thing, since a page the loaders render anew from fresh models has run no code that brings anything into view. React Router revalidates after an action, but the client effects of the action still run once its answer lands. Found in the lab's Docket, whose page has a loader, so its "Next change" re-rendered the page and lost the clause it brought into view.*
+
+- **Given** the page of ENGINE-600 loaded by a loader, with a button whose command picks the last work
+- **When** a post presses the button
+- **Then** the answer marks the last work's element (`data-aioros-into-view`), and the loader ran once, for the page written first: the answer is the post's own render, not revalidated.

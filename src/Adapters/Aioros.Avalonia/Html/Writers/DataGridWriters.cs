@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
@@ -8,99 +10,160 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
-using Avalonia.Media;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
-/// A <c>DataGrid</c> as a native <c>&lt;table&gt;</c>: a <c>&lt;colgroup&gt;</c> of its visible columns' widths, a
-/// <c>&lt;thead&gt;</c> of their headers and a <c>&lt;tbody&gt;</c> row per item, each cell as its column builds it (a
-/// text column's text, a template column's content). Rows bound to the model, or shown by a control template from its control's
-/// bound list, are one repeat learned from the first row; rows of a constant list are written as rendered.
+/// A <c>DataGrid</c> as a native <c>&lt;table role="grid"&gt;</c> in its own scroll box: a <c>&lt;colgroup&gt;</c> of its
+/// visible columns' widths, a <c>&lt;thead&gt;</c> of their headers and a <c>&lt;tbody&gt;</c> row per item, each cell as its
+/// column builds it (a text column's text, a template column's content). Each row carries its item's place as a hidden
+/// radio, the grid's field, which the grid module checks as the visitor picks a row and to which it adds the current
+/// column and an edit's text (<see cref="DataGridPosts"/>); a long grid is written in a window, as Avalonia realizes only
+/// the rows its viewport shows (<see cref="ListWindows"/>). Rows bound to the model, or shown by a control template from
+/// its control's bound list, are one repeat learned from the first row; rows of a constant list, and grouped rows, are
+/// written as rendered.
 /// </summary>
 internal static class DataGridWriters
 {
     public static void WriteDataGrid(HtmlContext context, DataGrid grid, ParentKind parent)
     {
-        using var realized = Realized(grid);
-        var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
-        var rows = Rows(grid);
-        var headers = DataGridHeaders.Realized(grid, columns.Count);
-        var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
+        var count = Items(grid).Count;
+        var window = ListWindows.Reaching(count, grid.SelectedIndex);
+        var top = DataGridPosts.Top(context, grid);
         var style = context.Box(grid, parent);
         BoxStyles.Font(style, grid.FontSize, grid.FontWeight, grid.Foreground);
         BoxStyles.Fill(style, grid.Background, grid.BorderBrush, grid.BorderThickness, grid.CornerRadius, default);
-        style.Append("overflow:auto;");
-        var table = TableClass(context, grid, headers, sorts.Exists(sort => sort is not null));
-        context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\"><table class=\"{table}\">{ColumnGroup(columns)}");
+        style.Append("overflow:auto;outline:none;");
+        using var realized = Realized(grid, window);
+        var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
+        var rows = Rows(grid, window);
+        var headers = DataGridHeaders.Realized(grid, columns.Count);
+        var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
+        var table = TableClass(context, grid, columns, headers, sorts.Exists(sort => sort is not null));
+        context.Fields.Add(grid);
+        context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\" data-aioros-grid tabindex=\"{(grid.IsTabStop ? TabOrder.Index(grid) ?? 0 : -1).ToString(CultureInfo.InvariantCulture)}\"{DataGridPosts.Change(grid, columns)}{top}>");
+        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\">{ColumnGroup(grid, columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
-            DataGridHeaders.Write(context, columns, headers, sorts);
+            DataGridHeaders.Write(context, columns, headers, sorts, Filled(grid, columns));
         }
 
         context.Plan.Literal("<tbody>");
-        WriteRows(context, grid, rows, columns, sorts);
-
-        context.Plan.Literal("</tbody></table></div>");
+        WriteRows(context, grid, rows, new Cells(columns, sorts, realized.Mode), count, window);
+        context.Plan.Literal("</div>");
     }
 
-    private static void WriteLiteralRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts)
+    /// <summary>The items the grid shows, in its view's order: its collection view's, or its list's.</summary>
+    public static IList Items(DataGrid grid) => grid.ItemsSource switch
     {
-        var bound = !context.Plan.Planning && LocalBindings.IsBound(grid, DataGrid.ItemsSourceProperty);
-        var key = bound ? ItemIdentity.Getter(ItemIdentity.Path(grid, rows.FirstOrDefault()?.DataContext)) : null;
-        var outer = context.Fields.ItemKey;
-        var mark = bound ? context.Fields.EnterList() : default;
-        foreach (var row in rows)
-        {
-            if (bound)
-            {
-                context.EnterListItem(outer, key, row.DataContext);
-            }
+        null => Array.Empty<object>(),
+        DataGridCollectionView view => view.Cast<object?>().ToList(),
+        var items => ListWindows.Listed(items),
+    };
 
-            WriteRow(context, row, columns, sorts, planned: false);
-        }
-
-        if (bound)
-        {
-            context.EnterItem(outer);
-            context.Fields.LeaveList(mark);
-        }
-    }
-
-    private static void WriteRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts)
+    private static void WriteRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, Cells cells, int count, int window)
     {
+        var columns = cells.Columns;
         var shown = context.Plan.Planning ? context.Plan.TemplateShown(grid, DataGrid.ItemsSourceProperty) : null;
+        var markup = DataGridParts.Markup(context, DataGridLooks.Row(context, grid, rows.FirstOrDefault(), columns));
         if (!context.Plan.Planning || (!LocalBindings.IsBound(grid, DataGrid.ItemsSourceProperty) && shown is null))
         {
-            WriteLiteralRows(context, grid, rows, columns, sorts);
+            WriteLiteralRows(context, grid, rows, cells, markup);
+            context.Plan.Literal("</tbody></table>" + ListWindows.Tail(count, window));
             return;
         }
 
         if (grid.ItemsSource is DataGridCollectionView { GroupDescriptions.Count: > 0 })
         {
-            context.Plan.Fail("DataGrid.ItemsSource is grouped, and the plan writes rows without their groups");
+            Unplanned(context, "DataGrid.ItemsSource is grouped, and the plan writes rows without their groups");
             return;
         }
 
         if ((shown is { } templated ? Shown(context.Plan, grid, templated) : context.Plan.BoundPath(grid, DataGrid.ItemsSourceProperty)) is not { } path)
         {
-            context.Plan.Fail("DataGrid.ItemsSource is bound to a path the plan cannot follow");
+            Unplanned(context, "DataGrid.ItemsSource is bound to a path the plan cannot follow");
             return;
         }
 
         if (rows.FirstOrDefault() is not { } first)
         {
-            context.Plan.Fail("a DataGrid bound to an empty list: there is no row to learn its cells from");
+            Unplanned(context, "a DataGrid bound to an empty list: there is no row to learn its cells from");
             return;
         }
 
+        var (selected, selection) = Selection(context, grid);
         context.Plan.Begin(first.DataContext);
-        WriteRow(context, first, columns, sorts, planned: true);
-        var source = SlotSpec.Bound(path);
-        context.Plan.Add(ItemIdentity.Keyed(context.Plan, new RepeatNode(PropertyPaths.Getter(path), context.Plan.End()) { Source = source }, ItemIdentity.Path(grid, first.DataContext)));
+        WriteRow(context, grid, first, cells, planned: true);
+        var body = context.Plan.End();
+        var source = Slots.Path(path);
+        var choice = new ChoiceNode(source.Getter, selected, markup, [body])
+        {
+            ItemsSource = source.Spec, Selection = selection, Fixed = context.Fields.FixedOf(grid), Windowed = true, Grows = true, AfterItems = "</tbody></table>",
+        };
+        context.Plan.Add(shown is null ? ItemIdentity.Keyed(context.Plan, choice, grid, rows) : choice);
+    }
+
+    private static void Unplanned(HtmlContext context, string reason)
+    {
+        context.Plan.Fail(reason);
+        context.Plan.Literal("</tbody></table>");
+    }
+
+    private static void WriteLiteralRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, Cells cells, ChoiceMarkup markup)
+    {
+        var columns = cells.Columns;
+        var bound = LocalBindings.IsBound(grid, DataGrid.ItemsSourceProperty);
+        var key = bound ? ItemIdentity.Getter(ItemIdentity.Path(grid, rows.FirstOrDefault()?.DataContext)) : null;
+        var outer = context.Fields.ItemKey;
+        var mark = bound ? context.Fields.EnterList() : default;
+        var groups = DataGridParts.Groups(grid, rows, Span(grid, columns));
+        var bodies = ImmutableArray.CreateBuilder<ImmutableArray<IPlanNode>>(rows.Count);
+        var each = ImmutableArray.CreateBuilder<ChoiceMarkup>(rows.Count);
+        var selectedRow = grid.SelectedIndex;
+        var current = grid.CurrentColumn is { } column ? columns.ToList().IndexOf(column) : -1;
+        foreach (var row in rows)
+        {
+            context.Plan.Begin(context.Plan.Scope);
+            if (bound)
+            {
+                context.EnterListItem(outer, key, row.DataContext);
+            }
+
+            WriteRow(context, grid, row, cells, planned: false);
+            if (bound)
+            {
+                context.EnterItem(outer);
+            }
+
+            bodies.Add(context.Plan.End());
+            each.Add(Own(row.Index == selectedRow ? DataGridParts.Current(markup, current) : markup, groups.GetValueOrDefault(row)));
+        }
+
+        if (bound)
+        {
+            context.Fields.LeaveList(mark);
+        }
+
+        var selected = rows.ConvertAll(row => row.Index == selectedRow);
+        context.Plan.Add(new ChoiceNode(null, (_, index, _) => index < selected.Count && selected[index], markup, bodies.ToImmutable())
+        {
+            Selection = new SlotSpec("indexes") { Values = [selectedRow.ToString(CultureInfo.InvariantCulture)] }, Fixed = context.Fields.FixedOf(grid), Each = groups.Count == 0 && current <= 0 ? [] : each.ToImmutable(),
+        });
+    }
+
+    private static ChoiceMarkup Own(ChoiceMarkup markup, string? header) =>
+        header is null ? markup : new(header + markup.Open, header + markup.SelectedOpen, markup.Input, markup.Close);
+
+    /// <summary>The selected row of a planned grid: its bound index or item, or the row selected as it was compiled.</summary>
+    private static (ChoicePredicate Predicate, SlotSpec Spec) Selection(HtmlContext context, DataGrid grid)
+    {
+        var spec = context.Plan.BoundPath(grid, DataGrid.SelectedIndexProperty) is { } index ? new SlotSpec("index-path", index)
+            : context.Plan.BoundPath(grid, DataGrid.SelectedItemProperty) is { } item ? new SlotSpec("item-path", item)
+            : new SlotSpec("indexes") { Values = [grid.SelectedIndex.ToString(CultureInfo.InvariantCulture)] };
+        return (Slots.Predicate(spec), spec);
     }
 
     /// <summary>The path of the list a grid in a control template shows from its control's bound list (<c>ItemsSource="{TemplateBinding Rows}"</c>), followed.</summary>
@@ -110,42 +173,93 @@ internal static class DataGridWriters
         return plan.BoundPath(shown.Parent, shown.Property);
     }
 
-    private static List<DataGridRow> Rows(DataGrid grid) =>
-        [.. grid.GetVisualDescendants().OfType<DataGridRow>().Where(row => row.IsVisible && row.DataContext is not null && row.Index >= 0).OrderBy(row => row.Index)];
+    private static List<DataGridRow> Rows(DataGrid grid, int window) =>
+        [.. grid.GetVisualDescendants().OfType<DataGridRow>().Where(row => row.IsVisible && row.DataContext is not null && row.Index >= 0 && row.Index < window).DistinctBy(row => row.Index).OrderBy(row => row.Index)];
 
     /// <summary>
-    /// Lays the grid out with no limit on its height while it is written, so every row is realized, as a table shows them
-    /// all (a page is written without a layout, and a laid-out grid realizes only the rows its height shows); the layout it
-    /// had comes back after.
+    /// Lays the grid out tall enough for the rows it writes to be realized, from its first row, as a table shows them (a
+    /// page is written without a layout, and a laid-out grid realizes only the rows its height shows, from where it is
+    /// scrolled), with each row's details realized so every row can show them; the layout it had comes back after.
     /// </summary>
-    private static Restored Realized(DataGrid grid)
+    private static Restored Realized(DataGrid grid, int window)
     {
         var width = grid.Bounds.Width > 0 ? grid.Bounds.Width : TopLevel.GetTopLevel(grid)?.Width is > 0 and var top ? top : 1280;
-        grid.Measure(new Size(width, double.PositiveInfinity));
-        grid.Arrange(new Rect(0, 0, width, grid.DesiredSize.Height));
-        Dispatcher.UIThread.RunJobs();
-        ThemeLooks.ExpandTemplates(grid);
-        return new Restored(grid);
+        var mode = grid.RowDetailsVisibilityMode;
+        if (grid.RowDetailsTemplate is not null && mode == DataGridRowDetailsVisibilityMode.VisibleWhenSelected)
+        {
+            grid.SetCurrentValue(DataGrid.RowDetailsVisibilityModeProperty, DataGridRowDetailsVisibilityMode.Visible);
+        }
+
+        var items = Items(grid);
+        if (items.Count > 0)
+        {
+            grid.ScrollIntoView(items[0], null);
+        }
+
+        var restored = new Restored(grid, mode, grid.IsSet(Layoutable.HeightProperty) ? grid.Height : null, grid.IsSet(Layoutable.MaxHeightProperty) ? grid.MaxHeight : null);
+        var wanted = Math.Min(window, items.Count);
+        var height = 64 + (wanted * (double.IsNaN(grid.RowHeight) ? 33 : grid.RowHeight));
+        for (var tries = 0; tries < 8; tries++)
+        {
+            grid.SetCurrentValue(Layoutable.HeightProperty, height);
+            grid.SetCurrentValue(Layoutable.MaxHeightProperty, double.PositiveInfinity);
+            grid.Measure(new Size(width, height));
+            grid.Arrange(new Rect(0, 0, width, height));
+            Dispatcher.UIThread.RunJobs();
+            ThemeLooks.ExpandTemplates(grid);
+            if (Rows(grid, window).Count >= wanted)
+            {
+                break;
+            }
+
+            height *= 2;
+        }
+
+        return restored;
     }
 
-    private sealed class Restored(DataGrid grid) : IDisposable
+    private sealed class Restored(DataGrid grid, DataGridRowDetailsVisibilityMode mode, double? height, double? maxHeight) : IDisposable
     {
+        public DataGridRowDetailsVisibilityMode Mode => mode;
+
         public void Dispose()
         {
+            Put(Layoutable.HeightProperty, height);
+            Put(Layoutable.MaxHeightProperty, maxHeight);
+            if (grid.RowDetailsVisibilityMode != mode)
+            {
+                grid.SetCurrentValue(DataGrid.RowDetailsVisibilityModeProperty, mode);
+            }
+
             grid.InvalidateMeasure();
             TopLevel.GetTopLevel(grid)?.UpdateLayout();
         }
+
+        private void Put(StyledProperty<double> property, double? value)
+        {
+            if (value is { } set)
+            {
+                grid.SetCurrentValue(property, set);
+            }
+            else
+            {
+                grid.ClearValue(property);
+            }
+        }
     }
 
-    private static void WriteRow(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns, IReadOnlyList<DataGridSorting?> sorts, bool planned)
+    private static void WriteRow(HtmlContext context, DataGrid grid, DataGridRow row, Cells cells, bool planned)
     {
-        context.Plan.Literal($"<tr class=\"{RowClass(context, row, columns)}\">");
+        var (columns, sorts, details) = cells;
+        var menu = DataGridParts.Menu(context, row);
+        context.Plan.Literal("</td>");
         for (var index = 0; index < columns.Count; index++)
         {
             var column = columns[index];
             context.Plan.Literal("<td");
             DataGridHeaders.WriteSortKey(context, sorts[index], row.DataContext, planned);
-            context.Plan.Literal(">");
+            DataGridParts.WriteEditText(context, grid, column, row, planned);
+            context.Plan.Literal(menu is null ? ">" : $" data-aioros-overlay data-aioros-context=\"{menu}\">");
             switch (column.GetCellContent(row))
             {
                 case TextBlock text when column is DataGridTextColumn:
@@ -158,88 +272,85 @@ internal static class DataGridWriters
                     break;
             }
 
+            if (menu is not null && index == columns.Count - 1)
+            {
+                DataGridParts.WriteMenu(context, menu, row);
+            }
+
             context.Plan.Literal("</td>");
         }
 
-        context.Plan.Literal("</tr>");
-    }
-
-    /// <summary>
-    /// The look of a row and its cells, from the row's style, which no item changes: its background, its cells' height as
-    /// Avalonia lays them out (the Fluent theme's least height of 32), and each cell's padding and font, a text column's
-    /// text adding the margin and the font its cell style gives it (a <c>DataGridCell</c> style's <c>FontSize</c>).
-    /// </summary>
-    private static string RowClass(HtmlContext context, DataGridRow row, IReadOnlyList<DataGridColumn> columns)
-    {
-        var cells = columns.Select(column => column.GetCellContent(row)).ToList();
-        var lined = row.FindAncestorOfType<DataGrid>() is { } grid && grid.GridLinesVisibility.HasFlag(DataGridGridLinesVisibility.Horizontal) ? 1 : 0;
-        var height = cells.Select(content => content?.FindAncestorOfType<DataGridCell>()?.Bounds.Height ?? 0).DefaultIfEmpty(0).Max() + lined;
-        var css = new StringBuilder($"{{background:{CssValues.Brush(row.Background) ?? "transparent"}}}|>td{{height:{CssValues.Px(height)};padding:0}}");
-        for (var index = 0; index < cells.Count; index++)
+        if (Filled(grid, columns))
         {
-            css.Append(Cell(cells[index], columns[index], index + 1));
+            context.Plan.Literal("<td data-fill></td>");
         }
 
-        var name = "dr" + CssValues.Hash(css.ToString());
-        context.Sheet.AddRule(name, string.Concat(css.ToString().Split('|').Select(rule => "." + name + rule)) + "\n");
-        return name;
+        DataGridParts.WriteDetails(context, grid, row, details, Span(grid, columns));
     }
 
-    private static string Cell(Control? content, DataGridColumn column, int place)
-    {
-        if (content?.FindAncestorOfType<DataGridCell>() is not { } cell)
-        {
-            return string.Empty;
-        }
+    /// <summary>Whether the grid's columns leave room at its right, which Avalonia fills with a column of no content that carries the rows' backgrounds and lines.</summary>
+    public static bool Filled(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
+        !columns.Any(column => column.Width.IsStar) && columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1;
 
-        var padding = cell.Padding + (column is DataGridTextColumn ? content.Margin : default);
-        var font = content is TextBlock text && column is DataGridTextColumn
-            ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};"
-            : string.Empty;
-        return $"|>td:nth-child({place}){{padding:{Padding(padding)};{font}}}";
-    }
+    /// <summary>The cells a row spans, its columns' and the filler's.</summary>
+    public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (Filled(grid, columns) ? 1 : 0);
 
     /// <summary>
-    /// The table's look: its cells', its headers' from the first header Avalonia realized (its font, height, padding and
-    /// colors, and the room its template keeps at the right for the sort glyph and the separator), each header's separator
-    /// as its template draws it (a 1 px line of its <c>SeparatorBrush</c> at its right edge, where <c>AreSeparatorsVisible</c>,
-    /// which Avalonia turns off for the last column), and, where a column sorts, the glyph of its direction.
+    /// The table's look: its cells', its headers' from the first header Avalonia realized (its font, height, padding,
+    /// colors and content alignment, and the room its template keeps at the right for the sort glyph and the separator),
+    /// each header's separator as its template draws it, the grid's lines between rows and between columns, the frozen
+    /// columns held at the left as the grid scrolls sideways, and, where a column sorts, the glyph of its direction.
     /// </summary>
-    private static string TableClass(HtmlContext context, DataGrid grid, List<DataGridColumnHeader?> headers, bool sorted)
+    private static string TableClass(HtmlContext context, DataGrid grid, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, bool sorted)
     {
         var header = headers.FirstOrDefault(part => part is not null) ?? grid.GetVisualDescendants().OfType<DataGridColumnHeader>().FirstOrDefault(part => part.IsVisible);
-        var lines = grid.GridLinesVisibility.HasFlag(DataGridGridLinesVisibility.Horizontal) ? CssValues.Brush(grid.HorizontalGridLinesBrush) : null;
         var padding = (header?.Padding ?? default) + new Thickness(0, 0, DataGridHeaders.GlyphRoom(header) + (header is { AreSeparatorsVisible: true } ? 1 : 0), 0);
         var css =
             "{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}" +
             "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;vertical-align:middle}" +
-            $"| th{{font-weight:{(int)(header?.FontWeight ?? FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header is null ? default : padding)};" +
-            $"background:{CssValues.Brush(header?.Background) ?? "transparent"};color:{CssValues.Brush(header?.Foreground) ?? "inherit"}}}" +
+            $"| thead th{{font-weight:{(int)(header?.FontWeight ?? global::Avalonia.Media.FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header is null ? default : padding)};" +
+            $"background:{CssValues.Brush(header?.Background) ?? DataGridLooks.Opaque(grid)};color:{CssValues.Brush(header?.Foreground) ?? "inherit"}{Align(header)}}}" +
+            "| td>div.c{height:100%}" +
             DataGridHeaders.Separators(grid, headers) +
             (sorted ? DataGridHeaders.Glyphs(grid, header) : string.Empty) +
-            (lines is null ? string.Empty : $"| tr{{border-bottom:1px solid {lines}}}");
+            DataGridLooks.Lines(grid) +
+            DataGridParts.GroupRules(grid) +
+            DataGridLooks.Frozen(grid, columns);
         var name = "dg" + CssValues.Hash(css);
         context.Sheet.AddRule(name, string.Concat(css.Split('|').Select(rule => "." + name + rule)) + "\n");
         return name;
     }
 
-    private static string Padding(Thickness padding) =>
+    /// <summary>A header's text alignment, from its <c>HorizontalContentAlignment</c>, as its template's presenter places its content.</summary>
+    private static string Align(DataGridColumnHeader? header) => header?.HorizontalContentAlignment switch
+    {
+        global::Avalonia.Layout.HorizontalAlignment.Center => ";text-align:center",
+        global::Avalonia.Layout.HorizontalAlignment.Right => ";text-align:right",
+        _ => string.Empty,
+    };
+
+    /// <summary>What a row's cells are written from: the visible columns, their sorts, and the grid's own details mode, which realizing every row's details sets aside while the rows are written.</summary>
+    private readonly record struct Cells(IReadOnlyList<DataGridColumn> Columns, IReadOnlyList<DataGridSorting?> Sorts, DataGridRowDetailsVisibilityMode Details);
+
+    public static string Padding(Thickness padding) =>
         $"{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} {CssValues.Px(padding.Left)}";
 
-    private static string ColumnGroup(IReadOnlyList<DataGridColumn> columns)
+    /// <summary>The columns' widths, each column whose cells the visitor edits in place marked <c>data-aioros-edit</c> for the grid module.</summary>
+    private static string ColumnGroup(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
     {
         var stars = columns.Where(column => column.Width.IsStar).Sum(column => column.Width.Value);
         var html = new StringBuilder("<colgroup>");
-        foreach (var width in columns.Select(column => column.Width))
+        foreach (var column in columns)
         {
-            html.Append(width switch
+            var edit = DataGridParts.Editable(grid, column) ? " data-aioros-edit" : string.Empty;
+            html.Append(column.Width switch
             {
-                { IsAbsolute: true } => $"<col style=\"width:{CssValues.Px(width.Value)}\">",
-                { IsStar: true } when stars > 0 => $"<col style=\"width:{TableColumns.Share(width.Value, stars)}\">",
-                _ => "<col>",
+                { IsAbsolute: true } width => $"<col{edit} style=\"width:{CssValues.Px(width.Value)}\">",
+                { IsStar: true } width when stars > 0 => $"<col{edit} style=\"width:{TableColumns.Share(width.Value, stars)}\">",
+                _ => $"<col{edit}>",
             });
         }
 
-        return html.Append("</colgroup>").ToString();
+        return html.Append(Filled(grid, columns) ? "<col data-fill></colgroup>" : "</colgroup>").ToString();
     }
 }

@@ -3035,3 +3035,11 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page in the light theme whose post the engine answers naming the `dark` theme
 - **When** the browser posts it as a navigation in the page's layout
 - **Then** the answer sets the `theme=dark` cookie and is the whole document, not the page's region alone, so the browser takes the dark stylesheets with it; a post that names no theme sets no theme cookie.
+
+### SSR-730: Verifying the plans reports a page whose body is oversized
+
+*Precedent: Lighthouse's "Avoid an excessive DOM size" and "Avoid enormous network payloads" audits. Found in the lab's Gridlock, whose 27-column grid wrote a 1.6 MB page in 6 to 8 s, held about 4.7 GB on the server, and the build and the warm-up said nothing.*
+
+- **Given** an app with a page whose `ItemsControl` writes 1,100 lines of a thousand characters, and the same page with 10 lines
+- **When** its plans are verified, as the precompile step and the design check verify them (a host's own warm-up renders no page, so a precompiled app loads nothing a page it is not asked for reads)
+- **Then** the first page's outcome carries one warning, logged with its route, that it writes more than 1 MB of HTML for one request ("the page writes 1… KB of HTML"), naming a list that writes all its items as the usual cause and virtualizing or paging as the way out; the second page has none.

@@ -70,6 +70,15 @@ internal static class ContainerQueries
             .Select(Parse).FirstOrDefault(query => query is not null);
     }
 
+    /// <summary>Every width query naming the container, as <see cref="Next"/> finds them one by one.</summary>
+    public static IEnumerable<Query> All(Control container)
+    {
+        var name = Container.GetName(container);
+        return IsContainer(container)
+            ? Styles(container).OfType<ContainerQuery>().Where(query => query.Name is null || query.Name == name).Select(Parse).OfType<Query>()
+            : [];
+    }
+
     /// <summary>The container's width as Avalonia's query reads it: its measured width less its margin, unbounded before it is measured.</summary>
     public static double Width(Control container) =>
         container.IsMeasureValid && container.DesiredSize.Width > 0

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Tests.Pages;
@@ -83,8 +84,11 @@ public sealed class WebEventGeneratorTests
                 public Classes Classes { get; } = new();
                 public event System.EventHandler<Avalonia.Interactivity.RoutedEventArgs>? Loaded;
                 public event System.EventHandler<System.EventArgs>? AttachedToVisualTree;
-                public void BringIntoView() { }
                 protected virtual void OnAttachedToVisualTree(System.EventArgs e) { }
+            }
+            public static class ControlExtensions
+            {
+                public static void BringIntoView(this Control control) { }
             }
             public class ScrollViewer : Control
             {
@@ -93,10 +97,12 @@ public sealed class WebEventGeneratorTests
                 public void ScrollToHome() { }
             }
             public class TextBox : Control { public event System.EventHandler<System.EventArgs>? TextChanged; }
-            public class ListBox : Control
+            public class ItemsControl : Control
             {
                 public void ScrollIntoView(int index) { }
+                public Control? ContainerFromIndex(int index) => null;
             }
+            public class ListBox : ItemsControl { }
             public class Border : Control { }
             public class Button : Control
             {
@@ -414,8 +420,6 @@ public sealed class WebEventGeneratorTests
                     public HomePage()
                     {
                         Tapped += (_, _) => Composer.Focus();
-                        Row.BringIntoView();
-                        List.ScrollIntoView(0);
                         Scroller.Loaded += (_, _) => Scroller.ScrollToHome();
                         Loaded += (_, _) => new Border().Focus();
                         Scroller.Tapped += (_, _) => Scroller.Offset = 120;
@@ -451,16 +455,84 @@ public sealed class WebEventGeneratorTests
             .ToList();
         var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
 
-        Assert.Equal([15, 16, 17, 18, 19, 20], warnings.Select(static warning => warning.Line));
+        Assert.Equal([15, 16, 17, 18], warnings.Select(static warning => warning.Line));
         Assert.All(warnings, static warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
         Assert.All(warnings, static warning => Assert.Contains("does not run in the browser", warning.Message, StringComparison.Ordinal));
         Assert.StartsWith("'Composer.Focus()' does not run in the browser: the focus a handler gives once the page is shown stays on the server", warnings[0].Message, StringComparison.Ordinal);
-        Assert.StartsWith("'Row.BringIntoView()' does not run in the browser: the browser keeps its own scroll", warnings[1].Message, StringComparison.Ordinal);
-        Assert.Contains("cannot find new Border()", warnings[4].Message, StringComparison.Ordinal);
-        Assert.StartsWith("'Scroller.Offset = …' does not run in the browser: the browser keeps its own scroll; bind the viewer's Offset to the model", warnings[5].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'Scroller.ScrollToHome()' does not run in the browser: the browser keeps its own scroll", warnings[1].Message, StringComparison.Ordinal);
+        Assert.Contains("cannot find new Border()", warnings[2].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'Scroller.Offset = …' does not run in the browser: the browser keeps its own scroll; bind the viewer's Offset to the model", warnings[3].Message, StringComparison.Ordinal);
         Assert.All(warnings, static warning => Assert.Contains("ScrollToEnd on a named ScrollViewer", warning.Message, StringComparison.Ordinal));
         Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("'E'", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-500")]
+    public void ABringIntoViewThePageCodeRequestsIsFollowedThroughAConditionalAccessToo()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    private readonly TextBox Composer = new();
+                    private readonly Border Row = new();
+                    private readonly ListBox List = new();
+
+                    public HomePage()
+                    {
+                        Tapped += (_, _) => Row.BringIntoView();
+                        Tapped += (_, _) => List.ContainerFromIndex(2)?.BringIntoView();
+                        Tapped += (_, _) => List.ScrollIntoView(0);
+                        Tapped += (_, _) => Composer.Focus();
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                  <TextBox Name="Composer" />
+                  <Border Name="Row" />
+                  <ListBox Name="List" />
+                </StackPanel>
+                """, extra: " x:Class=\"App.Pages.HomePage\"")
+            .Source("""
+                using Avalonia.Controls;
+
+                namespace App.Pages;
+
+                public partial class ReviewPage : UserControl
+                {
+                    public ReviewPage()
+                    {
+                        Tapped += (_, _) => Clauses.ContainerFromIndex(1)?.BringIntoView();
+                        Tapped += (_, _) =>
+                        {
+                            if (Clauses.ContainerFromIndex(1) is { } row)
+                            {
+                                row.BringIntoView();
+                            }
+                        };
+                    }
+                }
+                """, "Review/Page.axaml.cs")
+            .Xaml("Review/Page.axaml", """
+                <ItemsControl Name="Clauses" />
+                """, extra: " x:Class=\"App.Pages.ReviewPage\"")
+            .Run();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS069").ToList();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+
+        var warning = Assert.Single(warnings);
+        Assert.Equal(16, warning.Location.GetLineSpan().StartLinePosition.Line + 1);
+        Assert.StartsWith("'Composer.Focus()' does not run in the browser: the focus a handler gives once the page is shown stays on the server", warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(generated, "new\\(typeof\\(global::App\\.Pages\\.HomePage\\), 'B'\\),"));
+        Assert.Single(Regex.Matches(generated, "new\\(typeof\\(global::App\\.Pages\\.ReviewPage\\), 'B'\\),"));
+        Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
     }
 
     [Fact]

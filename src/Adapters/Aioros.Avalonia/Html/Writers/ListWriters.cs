@@ -25,9 +25,15 @@ internal static class ListWriters
         var style = context.Box(list, parent);
         BoxStyles.Font(style, list.FontSize, list.FontWeight, list.Foreground);
         BoxStyles.Fill(style, list.Background, list.BorderBrush, list.BorderThickness, list.CornerRadius, list.Padding);
-        style.Append(Flow(list.ItemsPanelRoot));
-        style.Append(double.IsNaN(list.Height) && double.IsInfinity(list.MaxHeight) ? string.Empty : "overflow-y:auto;");
-        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, list.ItemsPanelRoot is global::Avalonia.Controls.Primitives.UniformGrid ? null : "c", style)}\">");
+        var sized = SizedPanel(list.ItemsPanelRoot);
+        style.Append(sized is null ? Flow(list.ItemsPanelRoot) : string.Empty);
+        style.Append(Scrolls(list) ? "overflow-y:auto;" : string.Empty);
+        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)} class=\"{context.Classes(list, ListClass(context, list.ItemsPanelRoot, sized is not null), style)}\"{Panels.IntoView.AutoScroll(list)}>");
+        if (sized is not null)
+        {
+            context.Plan.Literal($"<div class=\"{context.Sheet.Class(list.ItemsPanelRoot is global::Avalonia.Controls.Primitives.UniformGrid ? null : "c", sized.Append(Flow(list.ItemsPanelRoot)))}\">");
+        }
+
         var item = containers.Count > 0 ? ItemClass(context, list, containers[0]) : string.Empty;
         var input = ItemParts.Input(context, multiple) + (list.IsEffectivelyEnabled ? string.Empty : " disabled");
         var markup = new ChoiceMarkup($"<label class=\"{item}\">", $"<label class=\"{item}\">", input, "</label>");
@@ -37,7 +43,37 @@ internal static class ListWriters
             Named(context, container);
             ItemStates.Write(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true));
         }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed);
-        context.Plan.Literal("</div>");
+        context.Plan.Literal(sized is null ? "</div>" : "</div></div>");
+    }
+    /// <summary>The list element's layout class: none for a uniform grid that lays its items out itself, a kept stack for a panel stacking them down (their height kept as a stack panel keeps its children's), a column otherwise.</summary>
+    private static string? ListClass(HtmlContext context, Panel? panel, bool sized) => sized ? "c"
+        : panel is global::Avalonia.Controls.Primitives.UniformGrid ? null
+        : panel is StackPanel { Orientation: Orientation.Vertical } or VirtualizingStackPanel { Orientation: Orientation.Vertical } ? Panels.PanelLayouts.KeepsRows(context.Sheet)
+        : "c";
+
+    /// <summary>
+    /// The box of an items panel with a size of its own (<c>&lt;WrapPanel Width="292" /&gt;</c>), which Avalonia lays out at
+    /// that size inside the list, centered across a stretched slot as a sized control is: the panel's own element inside
+    /// the list's, its items flowing in it; none for a panel the list's box stands for (LAYOUT-133).
+    /// </summary>
+    private static StringBuilder? SizedPanel(Panel? panel)
+    {
+        if (panel is null || (double.IsNaN(panel.Width) && double.IsNaN(panel.Height)))
+        {
+            return null;
+        }
+
+        var style = new StringBuilder();
+        style.Append(double.IsNaN(panel.Width) ? string.Empty : $"width:{CssValues.Px(panel.Width)};");
+        style.Append(double.IsNaN(panel.Height) ? string.Empty : $"height:{CssValues.Px(panel.Height)};");
+        style.Append(panel.HorizontalAlignment switch
+        {
+            HorizontalAlignment.Left => "align-self:flex-start;",
+            HorizontalAlignment.Right => "align-self:flex-end;",
+            HorizontalAlignment.Center => "align-self:center;",
+            _ => double.IsNaN(panel.Width) ? string.Empty : "align-self:center;",
+        });
+        return style;
     }
 
     public static void WriteTabStrip(HtmlContext context, TabStrip strip, ParentKind parent)
@@ -55,11 +91,19 @@ internal static class ListWriters
 
     public static void WriteTabControl(HtmlContext context, TabControl tabs, ParentKind parent) => TabWriters.Write(context, tabs, parent);
 
+    /// <summary>
+    /// Whether the list scrolls its items as its template's <c>ScrollViewer</c> does, whatever gives it its height (a height
+    /// of its own, the remaining height of a dock panel, a star row), unless its vertical scroll bar is disabled; a list
+    /// whose height nothing limits grows with its items, as on the desktop.
+    /// </summary>
+    private static bool Scrolls(ListBox list) =>
+        ScrollViewer.GetVerticalScrollBarVisibility(list) != global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+
     public static string Flow(Panel? panel) => panel switch
     {
         StackPanel { Orientation: Orientation.Horizontal } stack => $"flex-direction:row;gap:{CssValues.Px(stack.Spacing)};",
         StackPanel stack when stack.Spacing > 0 => $"gap:{CssValues.Px(stack.Spacing)};",
-        WrapPanel wrap => $"flex-direction:row;flex-wrap:wrap;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};",
+        WrapPanel wrap => $"flex-direction:row;flex-wrap:wrap;align-content:flex-start;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};",
         global::Avalonia.Controls.Primitives.UniformGrid uniform => Uniform(uniform),
         _ => string.Empty,
     };

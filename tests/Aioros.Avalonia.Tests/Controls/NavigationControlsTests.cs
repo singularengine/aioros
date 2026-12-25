@@ -54,8 +54,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             await fixture.Engine.InvokeAsync(() => global::Avalonia.Application.Current!.Styles.Remove(styles), TestContext.Current.CancellationToken);
         }
 
-        Assert.Matches("<details class=\"c[^\"]*\" open><summary[^>]*><svg class=\"chev\"[^>]*>.*?</svg>Open</summary><div class=\"c\"><div[^>]*>Shown</div></div></details>", html);
-        Assert.Matches("<details class=\"c[^\"]*\"><summary[^>]*><svg class=\"chev\"[^>]*>.*?</svg>Closed</summary>", html);
+        Assert.Matches("<details class=\"c[^\"]*\" open><summary[^>]*>(?:(?!</summary>).)*>Open</div>(?:(?!</summary>).)*<svg [^>]*class=\"[^\"]*xfc[^\"]*\"(?:(?!</summary>).)*</summary><div class=\"c[^\"]*\"><div[^>]*>Shown</div></div></details>", html);
+        Assert.Matches("<details class=\"c[^\"]*\"><summary[^>]*>(?:(?!</summary>).)*>Closed</div>(?:(?!</summary>).)*<svg [^>]*class=\"[^\"]*xfc[^\"]*\"", html);
         Assert.Contains("background:#ff0000", styled.Css, StringComparison.Ordinal);
         Assert.Contains("color:#00ff00", styled.Css, StringComparison.Ordinal);
     }
@@ -623,9 +623,18 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     [Trait("AC", "NAVIGATION-14")]
     public async Task RefreshContainersWriteOnlyTheirContentAsync()
     {
+        const string Rows = """
+            <Grid RowDefinitions="Auto,*" Width="300" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <TextBlock Text="Header" Margin="0,20" />
+              <RefreshContainer Grid.Row="1"><ScrollViewer><TextBlock Text="Lines" /></ScrollViewer></RefreshContainer>
+            </Grid>
+            """;
         var html = await fixture.HtmlAsync("""<RefreshContainer><TextBlock Text="Feed" /></RefreshContainer>""");
+        var desktop = (await fixture.CaptureInAsync(Rows, new CaptureOptions("light", 400, 400))).Texts.Single(text => text.Text == "Lines");
+        var web = (await BrowserLayout.TextsAsync(await fixture.CompileAsync(Rows), 400, 400)).Single(text => text.Text == "Lines");
 
-        Assert.Matches("^<div class=\"k[0-9a-f]+\">Feed</div>$", html);
+        Assert.Matches("^<div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Feed</div></div>$", html);
+        Assert.InRange(web.Y, desktop.Y - 1, desktop.Y + 1);
     }
 
     [Fact]
@@ -1076,7 +1085,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Matches(":hover\\{[^}]*text-decoration:underline", Rules(page, items[0].Groups[4].Value));
         Assert.Matches("padding:0px 0px 16px 0px", Rules(page, items[0].Groups[6].Value));
         Assert.Matches("details\\[open\\]>summary \\.[a-z0-9]+\\{transform:[^}]+\\}", page.Css);
-        Assert.Matches("<details class=\"c[^\"]*\"><summary[^>]*><svg class=\"chev\"[^>]*>.*?</svg>Fluent</summary>", html);
+        Assert.Matches("<details class=\"c[^\"]*\"><summary[^>]*>(?:(?!</summary>).)*>Fluent</div>(?:(?!</summary>).)*<svg [^>]*class=\"[^\"]*xfc[^\"]*\"", html);
     }
 
     [Fact]

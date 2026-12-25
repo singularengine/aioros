@@ -30,7 +30,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     public async Task<LoadedPage> AnswerAsync(HttpContext http, PageDefinition page, PostedValues posted, ImmutableDictionary<string, string> values, LoadedPage? held = null, IServiceProvider? scope = null)
     {
         using var locals = LocalValues.Use();
-        var chosen = PageCultures.Follow();
+        var chosen = Begin(ref values);
         var theme = ThemeSwitch.Of(http);
         var own = held is null ? Own(http, values) : null;
         var modelsScope = (held is null ? own?.Services : scope) ?? http.RequestServices;
@@ -60,8 +60,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var changes = view is not null ? DataKeys.Begin() : null;
         var (status, entry, shows, ran, thread) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         DataKeys.End();
-        chosen.Adopt();
-        LocalizedRequests.Chosen(http, chosen);
+        Adopt(http, chosen);
         (models, loaded) = Ran(models, loaded, ran);
 
         if (await NotRenderedAsync(http, page, (status, entry), models, loaded, theme, modelsScope) || entry is null)
@@ -78,6 +77,21 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         return view is { } commanded
             ? await AnswerViewAsync(http, page, entry, loaded, theme, commanded, changes, thread)
             : await AnswerPageAsync(http, page, entry, loaded, theme, values, thread);
+    }
+
+    /// <summary>Follows the culture the post's view models choose (SSR-651) and takes the window its lists are written in (<see cref="ListWindows"/>) out of its form.</summary>
+    private static ChosenCulture Begin(ref ImmutableDictionary<string, string> values)
+    {
+        values = ListWindows.Use(values);
+        return PageCultures.Follow();
+    }
+
+    /// <summary>Renders the rest of the post in the culture its view models chose, naming it in the answer's language (SSR-653), and in the window of its lists it asked for (<see cref="ListWindows"/>).</summary>
+    private static void Adopt(HttpContext http, ChosenCulture chosen)
+    {
+        chosen.Adopt();
+        LocalizedRequests.Chosen(http, chosen);
+        ListWindows.Grow();
     }
 
     /// <summary>The kept members of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page that keeps none.</summary>

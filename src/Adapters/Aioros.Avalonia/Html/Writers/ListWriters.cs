@@ -18,6 +18,7 @@ internal static class ListWriters
     public static void WriteListBox(HtmlContext context, ListBox list, ParentKind parent)
     {
         using var standIn = ItemParts.StandIn(context, list);
+        var windowed = ItemParts.Virtualizes(list);
         var containers = ItemParts.Containers(list);
         var multiple = list.SelectionMode.HasFlag(SelectionMode.Multiple);
         var style = context.Box(list, parent);
@@ -34,7 +35,7 @@ internal static class ListWriters
         {
             Named(context, container);
             ItemStates.Write(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true));
-        }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))]);
+        }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed);
         context.Plan.Literal("</div>");
     }
 
@@ -70,7 +71,7 @@ internal static class ListWriters
         return style.Append("grid-auto-rows:1fr;").ToString();
     }
 
-    private static void WriteChoices(HtmlContext context, SelectingItemsControl list, IReadOnlyList<Control> containers, ChoiceMarkup markup, Action<Control> write, ImmutableArray<ChoiceMarkup> positions = default)
+    private static void WriteChoices(HtmlContext context, SelectingItemsControl list, IReadOnlyList<Control> containers, ChoiceMarkup markup, Action<Control> write, ImmutableArray<ChoiceMarkup> positions = default, bool windowed = false)
     {
         context.Fields.Add(list);
         var (items, bodies) = ItemParts.Bodies(context, list, containers, write);
@@ -78,7 +79,12 @@ internal static class ListWriters
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(items?.Getter, selected, markup, bodies)
         {
             ItemsSource = items?.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, list), Fixed = context.Fields.FixedOf(list), Positions = positions.IsDefault ? [] : positions,
+            Windowed = windowed && items is not null,
         }, list, containers));
+        if (windowed && items is null && LocalBindings.IsBound(list, ItemsControl.ItemsSourceProperty))
+        {
+            context.Plan.Literal(ListWindows.Tail(list.ItemCount));
+        }
     }
 
     /// <summary>

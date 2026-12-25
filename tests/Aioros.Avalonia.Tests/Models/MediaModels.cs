@@ -46,3 +46,8 @@ public sealed class AssetPicture
 
     public Bitmap Picture => new(AssetLoader.Open(new Uri($"avares://Aioros.Avalonia.Tests/Assets/{Texture}.png")));
 }
+
+public sealed class TexturedBasket
+{
+    public List<TextureModel> Lines { get; init; } = [];
+}

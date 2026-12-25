@@ -61,7 +61,8 @@ function syncFlips(panel, on) {
   const cookieName = panel.dataset.aiorosCookie;
   cookieName && (document.cookie = cookieName + "=" + on + ";path=/;max-age=604800;samesite=lax" + (isSecureContext ? ";secure" : ""));
 }
-let typedInPost = new Set(),
+let askedWindow = "",
+  typedInPost = new Set(),
   reloading = 0,
   changing = null,
   queueRunning = 0,
@@ -126,7 +127,18 @@ const styleSelector = "style[data-aioros-style]",
   parseFragment = h => adoptStyles(parser.parseFromString("<div>" + h + "</div>", "text/html").body.firstChild),
   initMorphed = x => morphModule && morphModule.i(x),
   importWhenPresent = (s, u, f2) => document.querySelector(s) && import(u).then(x => f2(x.default), () => 0),
+  moreObserver = "IntersectionObserver" in window && new IntersectionObserver(es => es.forEach(e => {
+    const s = e.target,
+      form = currentForm();
+    if (!e.isIntersecting || !form || !form.contains(s)) return;
+    moreObserver.unobserve(s);
+    askedWindow = s.dataset.aiorosMore;
+    queueField("_win");
+  }), {
+    rootMargin: "1200px"
+  }),
   loadModules = () => {
+    moreObserver && document.querySelectorAll("[data-aioros-more]").forEach(s => moreObserver.observe(s));
     document.querySelectorAll("details").forEach(d => d.so ??= d.open);
     document.querySelectorAll("[data-aioros-flag]").forEach(p => p.fo ??= p.hasAttribute("data-aioros-on"));
     document.querySelectorAll("[popover]").forEach(p => {
@@ -878,7 +890,7 @@ async function postPendingFields() {
   while (pendingFields.length && !posting && form === currentForm()) {
     const n = pendingFields.shift(),
       data = new FormData(form);
-    data.set("_chg", n.slice(1));
+    n === "_win" ? data.set("_more", askedWindow) : data.set("_chg", n.slice(1));
     const r = await send(form, data);
     if (r && r.left) return;
     if (!r || r.left) {

@@ -147,3 +147,18 @@ public sealed record KanbanBug(string Title, string Due, bool Late = false) : Ka
 public sealed record KanbanLane(string Title, bool IsDone, IList<KanbanItem> Cards, bool IsOverLimit = false);
 
 public sealed record KanbanBoard(IList<KanbanLane> Lanes);
+
+public sealed record ShelfRow(string Id, string Name);
+
+public sealed partial class LongShelf : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public List<ShelfRow> Rows { get; } = [.. Enumerable.Range(1, 250).Select(static index => new ShelfRow("r" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), "Row " + index.ToString(System.Globalization.CultureInfo.InvariantCulture)))];
+
+    public List<ShelfRow> Few { get; } = [.. Enumerable.Range(1, 40).Select(static index => new ShelfRow("f" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), "Few " + index.ToString(System.Globalization.CultureInfo.InvariantCulture)))];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string Added { get; set; } = "nothing";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Add(ShelfRow row) => Added = "added " + row.Name;
+}

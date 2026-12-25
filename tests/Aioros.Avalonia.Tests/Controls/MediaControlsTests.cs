@@ -1105,4 +1105,22 @@ public sealed class MediaControlsTests(EngineFixture fixture)
 
         Assert.Equal("-1 1 | -1 1 | -1 1 | none | none | none", scales);
     }
+
+    [Fact]
+    [Trait("AC", "MEDIA-58")]
+    public async Task AnImageBoundThroughAConverterIsPlannedInAListThatIsEmptyAtWarmUpAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync("""
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.Resources><m:AssetTextures x:Key="Texture" /></ItemsControl.Resources>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:TextureModel">
+                  <Image Source="{Binding Texture, Converter={StaticResource Texture}}" Width="20" HorizontalAlignment="Left" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """, new TexturedBasket(), new TexturedBasket { Lines = [new TextureModel { Texture = "dot" }, new TextureModel()] });
+
+        Assert.Equal(2, Regex.Count(EngineFixture.Body(page, new TexturedBasket { Lines = [new TextureModel { Texture = "dot" }, new TextureModel()] }), "<img src=\"[^\"]+\""));
+    }
 }

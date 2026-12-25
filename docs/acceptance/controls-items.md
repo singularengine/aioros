@@ -654,3 +654,22 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a `ListBox` of the model's items, the second selected, whose item template holds a ring `Ellipse` with a transparent stroke, a style `ListBoxItem:selected Ellipse.ring` setting its `Stroke`, and a style `ListBoxItem:pointerover Ellipse.ring` setting another
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and every item's ring is written as it is in neither state, the selected look a rule under the checked item's label (`label:has(>input:checked) .d…{border:2px solid #ff6a3d!important}`) and the pointed look one under `label:hover`, the same HTML as a page compiled with that model, and the second model's page, with its selected ring drawn, matches its desktop render within 3% of its pixels.
+
+## Long lists
+
+*Precedent: Avalonia's `VirtualizingStackPanel`, the default panel of a `ListBox`, which realizes only the items its viewport shows and more as it scrolls; Phoenix LiveView's streams with `phx-viewport-bottom`, which add the next page of items as the visitor nears the end of the list, and TanStack Virtual's overscan; found in the lab's Catalog, whose list of 10,000 rows was a 9.2 MB page that took 19 s to answer.*
+
+### ITEMS-155: A long list box is written in a window
+
+- **Given** a `ListBox` bound to 250 rows, each a button showing its name and bound to a command with the row as its parameter, and a `ListBox` bound to 40 rows
+- **When** the page is compiled and written, and then posted with no button asking for a window of 200 (`_more`), then for 500000
+- **Then**
+  - The long list writes its first 100 rows, then `<input type="hidden" name="_win" value="100">` and `<div data-aioros-more="200" aria-hidden="true">`; the short list writes its 40 rows with neither, and the plan writes what the engine writes.
+  - The post asking for 200 is bound in the window the page was written in and answered with 200 rows, `_win` at 200 and a mark asking for 300; the one asking for 500000 is taken as 100,000 and answered with all 250 rows and no mark.
+  - Pressing row 150 in the answer of the 200-row window runs the command for row 150.
+
+### ITEMS-156: The browser asks for more of a long list as the visitor scrolls
+
+- **Given** the page of ITEMS-155 in Chromium, the long list 600 px tall
+- **When** the visitor scrolls the long list to its end, then again, then presses row 230
+- **Then** the page posts its form with no button asking for 200 rows, then for 300 (`_more`), each answer adding the next rows below the ones already shown, which stay the same elements, the mark gone once all 250 rows are shown; the press runs the command for row 230, and the page's GET was written with 100 rows.

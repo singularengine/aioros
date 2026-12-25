@@ -31,6 +31,51 @@ public sealed class PostClockTests(EngineFixture fixture)
         Assert.True(settled.IsCompletedSuccessfully);
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-630")]
+    public async Task APostsAnswerWaitsForTheAsyncVoidWorkItsBindingStartedAsync()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loads = new KinLoads(new TaskCompletionSource<PostTimers?>(TaskCreationOptions.RunContinuationsAsynchronously), gate.Task);
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/kin", "Lineage", _ => new Lineage(loads)));
+        using var client = new HttpClient { BaseAddress = new Uri(PageServer.Address(app)) };
+        var written = await client.GetStringAsync(new Uri("/kin", UriKind.Relative), TestContext.Current.CancellationToken);
+        var field = System.Text.RegularExpressions.Regex.Match(written, "<input type=\"checkbox\" hidden name=\"(f[^\"]+)\"").Groups[1].Value;
+        using var content = new FormUrlEncodedContent(PostedForms.Of(written).SetItem(field, "on").SetItem(PlanForms.ChangeField, field[1..]));
+
+        var posting = client.PostAsync(new Uri("/kin", UriKind.Relative), content, TestContext.Current.CancellationToken);
+        var timers = await loads.Started.Task;
+        await Task.WhenAny(posting, timers!.Waited);
+        gate.SetResult();
+        using var answer = await posting;
+        var shown = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Clara", shown, StringComparison.Ordinal);
+        Assert.Contains("Thomas", shown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-631")]
+    public async Task AsyncWorkAPostHoldsIsWaitedForNoLongerThanTheClocksLongestAsync()
+    {
+        var fake = new FakeTimeProvider();
+        PostClock.Watch(new PostClock(fake));
+        var timers = PostClock.Current!;
+        var never = new TaskCompletionSource();
+        var done = new TaskCompletionSource();
+        timers.Hold(never.Task);
+        timers.Hold(done.Task);
+        done.SetResult();
+        var settled = PostClock.SettledAsync();
+        PostClock.Current = null;
+        var before = settled.IsCompleted;
+        fake.Advance(PostClock.Longest);
+        await settled;
+
+        Assert.False(before);
+        Assert.True(settled.IsCompletedSuccessfully);
+    }
+
     private static async Task<string> TypedAsync(Func<Func<DebouncedSearch>, Task<WebApplication>> start)
     {
         var fake = new FakeTimeProvider();

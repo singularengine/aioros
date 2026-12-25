@@ -99,9 +99,34 @@ internal sealed class EngineJobs
         }
     }
 
-    /// <summary>The synchronization context of an asynchronous job: Avalonia's dispatcher, each continuation run as a part of the job.</summary>
+    /// <summary>
+    /// The synchronization context of an asynchronous job: Avalonia's dispatcher, each continuation run as a part of the job.
+    /// The <c>async void</c> work a post starts on it holds the post's answer until it is done (<see cref="PostTimers.Hold"/>),
+    /// as the desktop shows what it loads a moment later.
+    /// </summary>
     private sealed class JobContext(EngineJobs jobs) : SynchronizationContext
     {
+        private int _operations;
+        private TaskCompletionSource? _busy;
+
+        public override void OperationStarted()
+        {
+            if (Interlocked.Increment(ref _operations) == 1 && Aioros.Runtime.Rendering.PostClock.Current is { } post)
+            {
+                var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Volatile.Write(ref _busy, busy);
+                post.Hold(busy.Task);
+            }
+        }
+
+        public override void OperationCompleted()
+        {
+            if (Interlocked.Decrement(ref _operations) == 0)
+            {
+                Interlocked.Exchange(ref _busy, null)?.TrySetResult();
+            }
+        }
+
         public override void Post(SendOrPostCallback d, object? state) =>
             Dispatcher.UIThread.Post(_ => jobs.Run(() => Continue(d, state)), null, DispatcherPriority.Default);
 

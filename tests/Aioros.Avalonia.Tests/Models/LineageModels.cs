@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Aioros.Avalonia.Tests.Models;
@@ -13,11 +14,13 @@ public sealed partial class Kin : ObservableObject
         ["Maya"] = [],
     };
 
+    private readonly KinLoads? _loads;
     private bool _loaded;
 
-    public Kin(string name)
+    public Kin(string name, KinLoads? loads = null)
     {
         Name = name;
+        _loads = loads;
         if (Families.GetValueOrDefault(name) is { Length: > 0 })
         {
             Children.Add(new Kin());
@@ -33,7 +36,9 @@ public sealed partial class Kin : ObservableObject
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
 
-    partial void OnIsExpandedChanged(bool value)
+    [SuppressMessage("Usage", "VSTHRD100", Justification = "The lab's Kinship loads a node's children from an async void OnIsExpandedChanged, which the post's answer waits for.")]
+    [SuppressMessage("Major Bug", "S3168", Justification = "The lab's Kinship loads a node's children from an async void OnIsExpandedChanged, which the post's answer waits for.")]
+    async partial void OnIsExpandedChanged(bool value)
     {
         if (!value || _loaded)
         {
@@ -41,18 +46,30 @@ public sealed partial class Kin : ObservableObject
         }
 
         _loaded = true;
-        var names = Families[Name];
+        if (_loads is { } loads)
+        {
+            loads.Started.TrySetResult(Aioros.Runtime.Rendering.PostClock.Current);
+            await loads.Gate.ConfigureAwait(true);
+        }
+
+        Fill(Families[Name]);
+    }
+
+    private void Fill(string[] names)
+    {
         Children.Clear();
         foreach (var name in names)
         {
-            Children.Add(new Kin(name));
+            Children.Add(new Kin(name, _loads));
         }
     }
 }
 
 public sealed partial class Lineage : ObservableObject
 {
-    public ObservableCollection<Kin> Roots { get; } = [new("Ezra")];
+    public Lineage(KinLoads? loads = null) => Roots = [new("Ezra", loads)];
+
+    public ObservableCollection<Kin> Roots { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Picked))]
@@ -60,3 +77,5 @@ public sealed partial class Lineage : ObservableObject
 
     public string Picked => "picked " + (Selected?.Name ?? "nobody");
 }
+
+public sealed record KinLoads(TaskCompletionSource<Aioros.Runtime.Rendering.PostTimers?> Started, Task Gate);

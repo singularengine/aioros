@@ -523,8 +523,10 @@ public sealed class CarriedStateGeneratorTests
                 public System.Windows.Input.ICommand? Go { get; set; }
                 public IReadOnlyList<Job> Feed { get; set; } = [];
                 public string Label => _last.Name;
-                public void Pick() { _last = new Fixed("b"); _cts.Cancel(); _cts = new(); Chosen = new("y"); Jobs = []; Shape = new Circle(); Spot = (1, 2); Done = static () => { }; }
-                public void Receive(Job[] jobs) => Feed = jobs;
+                public List<Job> Board { get; } = [];
+                public void Pick() { _last = new Fixed("b"); _cts.Cancel(); _cts = new(); Chosen = new("y"); Jobs = []; Shape = new Circle(); Spot = (1, 2); Done = static () => { }; Fill([]); }
+                public void Receive(Job[] jobs) { Feed = jobs; Fill(jobs); }
+                private void Fill(Job[] jobs) { Board.Clear(); Board.AddRange(jobs); }
             }
             """;
         var result = new GeneratorHarness().Source(Models, "Models/SketchModel.cs").Xaml("Pages/Page.axaml", "<TextBlock />", "SketchModel").Run();

@@ -24,6 +24,7 @@ internal sealed class ChangeHooks
     private readonly Dictionary<string, HashSet<string>> _byMember = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _byType = new(StringComparer.Ordinal);
     private readonly Dictionary<IMethodSymbol, List<(SyntaxNode Body, SemanticModel Semantic)>> _methods = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<string> _received = new(StringComparer.Ordinal);
     private readonly INamedTypeSymbol _type;
 
     private ChangeHooks(INamedTypeSymbol type) => _type = type;
@@ -58,6 +59,10 @@ internal sealed class ChangeHooks
             {
                 Add(hooks._byMember, member, hooks.Writes(method));
             }
+            else if (method is { Name: "Receive", Parameters.Length: 1, DeclaredAccessibility: Accessibility.Public })
+            {
+                hooks._received.UnionWith(hooks.Writes(method));
+            }
         }
 
         foreach (var (node, semantic) in bodies)
@@ -84,6 +89,9 @@ internal sealed class ChangeHooks
 
         return built;
     }
+
+    /// <summary>Whether the loader's <c>Receive(data)</c> writes the member, through the methods it calls: data every post gives again.</summary>
+    public bool Received(string member) => _received.Contains(member);
 
     private List<(SyntaxNode Body, SemanticModel Semantic)> Method(IMethodSymbol symbol)
     {

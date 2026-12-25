@@ -119,7 +119,11 @@ internal static class MenuWriters
         if (context.Plan.Planning && LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } && ElementBindings.IsSimplePath(path)
             && EnabledStates.Varies(item, expanding))
         {
-            EnabledStates.WriteVariants(context.Plan, item, expanding, write);
+            EnabledStates.WriteVariants(context.Plan, item, expanding, () =>
+            {
+                Asked(item);
+                write();
+            });
             return;
         }
 
@@ -193,9 +197,16 @@ internal static class MenuWriters
     /// </summary>
     private static void Opened(MenuItem parent)
     {
-        foreach (var item in parent.Items.OfType<MenuItem>().Where(static item => item is { Command: { } command, IsEffectivelyEnabled: false, IsEnabled: true } && command.CanExecute(item.CommandParameter)))
+        foreach (var item in parent.Items.OfType<MenuItem>())
         {
-            var command = item.Command;
+            Asked(item);
+        }
+    }
+
+    private static void Asked(MenuItem item)
+    {
+        if (item is { Command: { } command, IsEffectivelyEnabled: false, IsEnabled: true } && command.CanExecute(item.CommandParameter))
+        {
             item.SetCurrentValue(MenuItem.CommandProperty, null);
             item.SetCurrentValue(MenuItem.CommandProperty, command);
         }

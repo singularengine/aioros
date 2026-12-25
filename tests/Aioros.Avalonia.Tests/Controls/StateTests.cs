@@ -64,6 +64,7 @@ public sealed class StateTests(EngineFixture fixture)
                 <Button Content="Change" Command="{Binding EditCommand}" />
               </StackPanel>
               <TextBox Text="{Binding Note}" />
+              <StackPanel IsVisible="{Binding !Submitted}"><MaskedTextBox Mask="(000) 000" Text="{Binding Phone}" /></StackPanel>
             </StackPanel>
             """;
         static string Button(string html, string label) => Regex.Match(html, $"name=\"_btn\" value=\"([0-9]+\\|)\"[^>]*>{label}").Groups[1].Value;
@@ -86,6 +87,7 @@ public sealed class StateTests(EngineFixture fixture)
         Assert.Equal(4, states.Length);
         Assert.Matches("value=\"Mara\"(?:(?!<input).)*<input type=\"number\"[^>]*value=\"70.5\"(?:(?!<input).)*<input type=\"checkbox\"[^>]* checked", form);
         Assert.Equal((PostStatus?)PostStatus.Rendered, status);
+        Assert.True(page.Reusable, page.Failure);
         Assert.Equal(("Mara", 70.5m, true, (string?)null), (planned.Name, planned.Weight, planned.Consent, planned.Email));
         Assert.Equal("Ada", over.Name);
     }

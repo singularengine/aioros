@@ -21,6 +21,9 @@ public sealed partial class CheckIn : ObservableObject
     public partial string? Note { get; set; }
 
     [ObservableProperty]
+    public partial string? Phone { get; set; }
+
+    [ObservableProperty]
     public partial bool Submitted { get; set; }
 
     [RelayCommand]

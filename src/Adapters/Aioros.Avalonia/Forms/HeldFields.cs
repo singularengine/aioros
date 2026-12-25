@@ -31,6 +31,7 @@ internal static class HeldFields
     private static AvaloniaProperty? Value(Control control) => control switch
     {
         AutoCompleteBox => AutoCompleteBox.TextProperty,
+        MaskedTextBox => null,
         TextBox => TextBox.TextProperty,
         NumericUpDown => NumericUpDown.ValueProperty,
         RadioButton => null,

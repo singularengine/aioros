@@ -332,10 +332,6 @@ internal static class WebEvents
                 var handler = arguments.Count > 1 ? arguments[1].Expression : null;
                 yield return (invocation, routed, handler, method.IsStatic ? arguments[0].Expression : (invocation.Expression as MemberAccessExpressionSyntax)?.Expression);
             }
-            else if (UnresolvedRouted(model, targets, node) is { } added)
-            {
-                yield return added;
-            }
         }
     }
 
@@ -349,14 +345,12 @@ internal static class WebEvents
 
     /// <summary>
     /// The event an <c>AddHandler(XEvent, …)</c> call subscribes to on an element of the XAML by its name when the
-    /// compilation cannot resolve that name, so the call itself does not resolve (<c>Sheet.AddHandler(DragDrop.DropEvent, …)</c>, GENERATOR-622).
+    /// compilation cannot resolve that name, so the call itself does not resolve (<c>Sheet.AddHandler(DragDrop.DropEvent, …)</c>, GENERATOR-450, GENERATOR-622).
     /// </summary>
     private static string? UnresolvedRouted(SemanticModel model, HandlerTargets targets, InvocationExpressionSyntax invocation) =>
-        invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "AddHandler" } member && invocation.ArgumentList.Arguments.Count > 1
+        invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "AddHandler" } member
         && model.GetSymbolInfo(invocation).Symbol is null && targets.Unresolved(member.Expression) is not null
-        && model.GetSymbolInfo(invocation.ArgumentList.Arguments[0].Expression).Symbol is IFieldSymbol { IsStatic: true } field
-        && field.Name.EndsWith("Event", StringComparison.Ordinal) && OfAvalonia(field.ContainingType)
-            ? EventKind(field.Name.Substring(0, field.Name.Length - "Event".Length), field.ContainingType)
+            ? RoutedEvent(model, invocation)
             : null;
 
     /// <summary>
@@ -384,13 +378,6 @@ internal static class WebEvents
             ? method.Name.Substring("Add".Length, method.Name.Length - "AddHandler".Length)
             : null;
     }
-
-    /// <summary>An <c>AddHandler(XEvent, …)</c> call on an element of the XAML by its name when the compilation cannot resolve that name (<see cref="HandlerTargets.Unresolved"/>).</summary>
-    private static (SyntaxNode Node, string Kind, ExpressionSyntax? Handler, ExpressionSyntax? Receiver)? UnresolvedRouted(SemanticModel model, HandlerTargets targets, SyntaxNode node) =>
-        node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "AddHandler" } added } call && model.GetSymbolInfo(call).Symbol is null
-        && targets.Unresolved(added.Expression) is not null && RoutedEvent(model, call) is { } kind
-            ? (call, kind, call.ArgumentList.Arguments[1].Expression, added.Expression)
-            : null;
 
     /// <summary>The event an <c>AddHandler(XEvent, …)</c> call names by Avalonia's routed event field, whether or not the build resolves the control it is called on.</summary>
     private static string? RoutedEvent(SemanticModel model, InvocationExpressionSyntax invocation)

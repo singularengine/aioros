@@ -32,7 +32,7 @@ internal static class TextInputWriters
     public static void WriteTextBox(HtmlContext context, TextBox box, ParentKind parent)
     {
         var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}\n")
-            : double.IsNaN(box.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}\n") : null;
+            : Sized(context, box);
         var classes = FieldLooks.Classes(context, box, parent, box, null, area);
         var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
         Open(context, box, box.AcceptsReturn ? "<textarea" : $"<input type=\"{type}\"", classes);
@@ -59,7 +59,7 @@ internal static class TextInputWriters
         RequireLiteral(context, box, MaskedTextBox.MaskProperty);
         var showsMask = string.IsNullOrEmpty(box.PlaceholderText);
         var mask = showsMask && CssValues.Brush(box.Foreground) is { } color ? Rule(context, "mk" + CssValues.Hash(color), $"input.mk{CssValues.Hash(color)}::placeholder{{color:{color}}}\n") : null;
-        var classes = FieldLooks.Classes(context, box, parent, box, null, mask);
+        var classes = FieldLooks.Classes(context, box, parent, box, null, CssValues.Join(mask, Sized(context, box)));
         Open(context, box, "<input type=\"text\"", classes);
         Flags(context, box, showsMask ? prompt : box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
         context.Plan.Literal($" pattern=\"{CssValues.Encode(MaskPatterns.Of(box.Mask!, box.Culture ?? CultureInfo.CurrentCulture))}\" value=\"");
@@ -75,7 +75,7 @@ internal static class TextInputWriters
         var frame = new Frame(number.Background, number.BorderBrush, number.BorderThickness, number.CornerRadius, number.Padding);
         var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
         var text = NumberTexts.Typed(number);
-        Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, spin));
+        Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
         context.Plan.Literal(!text && number.Minimum != decimal.MinValue ? $" min=\"{Invariant(number.Minimum)}\"" : string.Empty);
         context.Plan.Literal(!text && number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
         context.Plan.Literal(text ? string.Empty : " step=\"any\"");
@@ -199,6 +199,12 @@ internal static class TextInputWriters
             context.Plan.Fail($"{control.GetType().Name}.{bound.Name} is bound");
         }
     }
+
+    /// <summary>
+    /// The class that sizes a field without a width of its own to its text or its placeholder, as Avalonia measures a text
+    /// box, a masked one and a number box's text (TEXT-107), rather than at the browser's twenty characters.
+    /// </summary>
+    private static string? Sized(HtmlContext context, Control field) => double.IsNaN(field.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}\n") : null;
 
     private static string Rule(HtmlContext context, string name, string css)
     {

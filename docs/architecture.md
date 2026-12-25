@@ -313,6 +313,12 @@ The choices that shape the system, and the reasons for them.
 
 **A scroll viewer in a box of fixed height scrolls.** Avalonia measures a viewer with the finite height an ancestor hands down and scrolls what is taller; outside a window-filling shell the web let it spill. A viewer whose own height, maximum or a stretched ancestor's before a vertical stack bounds it is written as a scroll container. Precedent: shadcn's `ScrollArea` in a sized container (`h-72 overflow-auto`).
 
+**A generic family is looked up as Avalonia looks it up.** Avalonia resolves only a system family's first name, through the platform's font manager (fontconfig's aliases on Linux), so a generic name first in the list is written as the CSS generic, and elsewhere is left out, where the browser would otherwise take it. Precedent: Avalonia's `FontManager.TryResolveGlyphTypeface`, read in Avalonia 12.2.1.
+
+**A slanted run without an italic face is slanted as Avalonia slants it.** Avalonia uses an italic face only when one matches the run's style, weight and stretch exactly, and otherwise slants the upright face of the nearest weight (`FontSimulations.Oblique`); the browser would pick the family's italic face of another weight, so such a run names an upright alias of the family (`"X upright"`, an `@font-face` of its upright faces only) and the browser slants it as Avalonia does, as Chromium synthesizes an oblique for a family without an italic (TEXT-112, found in the lab's Folio Mag).
+
+**Line height follows the family a subtree uses.** The root rule writes the line height as a ratio of the font size in a custom property (`--aioros-line`), and a control whose family gives another ratio than its parent's (its ascent, descent and line gap, as Avalonia's `TextLayout` measures a line) sets the property for its subtree, so a serif headline keeps its own line height (TEXT-113, found in the lab's Babel); the runs of a text with a `LineHeight` inherit the text's, as Avalonia lays each of its lines at that height whatever its runs (TEXT-114, found in the lab's Folio Mag).
+
 **A clear guarantee.** What is guaranteed on the web is the base controls under the Fluent theme, Aioros.Cosmo and Aioros.Pictor, each checked by a test that walks every value an input can take. Third-party themes and libraries work on a best-effort basis, and the build reports what it cannot prove.
 
 ## Security

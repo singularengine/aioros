@@ -99,10 +99,31 @@ internal static class BoundStyles
         var radius = FramePart(control, Border.CornerRadiusProperty, TemplatedControl.CornerRadiusProperty);
         Add(radius is not null && LocalBindings.IsBound(control, radius), "border-radius", radius, ValueFormat.CornerRadius, string.Empty);
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);
-        Add(LocalBindings.IsBound(control, TextElement.FontSizeProperty) && (control is TextBlock || TextContent(control)), "font-size", TextElement.FontSizeProperty, ValueFormat.CssNumber, "px");
+        slots.AddRange(Texts(control));
         slots.AddRange(Panels.CanvasPlacement.Slots(control));
         slots.AddRange(Tracks(control));
         return slots.Count == 0 || Inline(control) ? slots : [];
+    }
+
+    /// <summary>
+    /// The bound text size and line height: a text's or a text content's own, and those a panel binds for the texts it holds
+    /// as the custom properties they read (<see cref="InheritedText"/>).
+    /// </summary>
+    private static IEnumerable<InlineSlot> Texts(Control control)
+    {
+        if (LocalBindings.IsBound(control, TextElement.FontSizeProperty) && (control is TextBlock || TextContent(control)))
+        {
+            yield return new InlineSlot("font-size", TextElement.FontSizeProperty, ValueFormat.CssNumber, "px");
+        }
+        else if (InheritedText.Holds(control, TextElement.FontSizeProperty))
+        {
+            yield return new InlineSlot(InheritedText.Name(TextElement.FontSizeProperty), TextElement.FontSizeProperty, ValueFormat.CssNumber, "px");
+        }
+
+        if (LocalBindings.IsBound(control, TextBlock.LineHeightProperty))
+        {
+            yield return new InlineSlot(control is TextBlock ? "line-height" : InheritedText.Name(TextBlock.LineHeightProperty), TextBlock.LineHeightProperty, ValueFormat.CssNumber, "px");
+        }
     }
 
     /// <summary>A grid's bound row heights and column widths, each written as a custom property its tracks read (<see cref="Track"/>).</summary>

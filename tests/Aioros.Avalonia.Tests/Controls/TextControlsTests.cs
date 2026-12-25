@@ -469,7 +469,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body);
         var laid = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts;
 
-        var ratio = double.Parse(Regex.Match(page.Css, @"\*\{line-height:round\(up,([0-9.]+)em,1px\)\}").Groups[1].Value, CultureInfo.InvariantCulture);
+        var ratio = double.Parse(Regex.Match(page.Css, @"\*\{line-height:round\(up,calc\(var\(--aioros-line,([0-9.]+)\)\*1em\),1px\)\}").Groups[1].Value, CultureInfo.InvariantCulture);
         var lines = sizes.Select(size => Math.Ceiling(size * ratio)).ToArray();
         Assert.Equal([14, 17, 22, 25, 34], lines);
         Assert.Equal(lines, laid.Select(text => Math.Ceiling(text.Height)));

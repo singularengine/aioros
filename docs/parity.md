@@ -189,7 +189,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.TableViewColumnHeader` | unmeasured | `<th>` | ITEMS-09 |
 | `Avalonia.Controls.TableViewRow` | unmeasured | `<tr>` with the Fluent row look | ITEMS-09 |
 | `Avalonia.Controls.TextBlock` | equal | Text element (`div`, `h1`, `h2` by class) with Avalonia's line height and font; inlines as spans | TEXT-01, TEXT-16, TEXT-17, bench:/controls/text |
-| `Avalonia.Controls.TextBox` | unmeasured | `<input>` or `<textarea>`; two-way bound on post | TEXT-02, TEXT-03 |
+| `Avalonia.Controls.TextBox` | unmeasured | `<input>` or `<textarea>`, as wide as its text without a width (`field-sizing`); two-way bound on post | TEXT-02, TEXT-03, TEXT-107 |
 | `Avalonia.Controls.ThemeVariantScope` | unmeasured | Its subtree resolved in its variant, with `color-scheme` | LAYOUT-17, LAYOUT-108 |
 | `Avalonia.Controls.TickBar` | unmeasured | Part of `Slider`: ticks drawn as a CSS gradient across the track | RANGES-15 |
 | `Avalonia.Controls.TimePicker` | unmeasured | `<input type=time>` bound to `SelectedTime`, posted as it changes when bound two way; on `ClockIdentifier="24HourClock"` a 24-hour text field (`HH:mm`), since the browser's time input follows the visitor's locale | RANGES-12, RANGES-13, RANGES-61, RANGES-62 |

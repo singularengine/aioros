@@ -405,3 +405,69 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a text box with `AcceptsReturn` and `LineHeight="28"`, and one without a line height
 - **When** the page is written
 - **Then** the first field's style holds `line-height:28px`, and the second's holds no line height.
+
+## Lab texts
+
+### TEXT-107: Fields without a width are as wide as their text
+
+*Precedent: Avalonia measures a text box, a masked text box and a number box's text box by their text or their placeholder (`TextPresenter.MeasureOverride`); CSS's `field-sizing:content` sizes an input the same, where the browser gives one twenty characters; found in the lab's Intake, whose left-aligned form was 440 px on the desktop and 760 px on the web.*
+
+- **Given** a `NumericUpDown` and a `MaskedTextBox` with no `Width`, and a `NumericUpDown` with `Width="120"`
+- **When** they are rendered
+- **Then** the first two inputs carry the `fs` class whose rule is `input.fs{field-sizing:content}`, and the third does not.
+
+### TEXT-108: Justified and end-aligned texts are written
+
+*Precedent: Avalonia's `TextAlignment.Justify` stretches the spaces of every line but the last, as CSS's `text-align:justify`, and `End` aligns to the end of the flow, as `text-align:end`; found in the lab's Folio Mag, whose article columns were ragged on the web.*
+
+- **Given** a wrapped text with `TextAlignment="Justify"` and one with `TextAlignment="End"`
+- **When** they are rendered
+- **Then** they carry `text-align:justify` and `text-align:end`.
+
+### TEXT-109: A raised or lowered run stands where Avalonia puts it
+
+*Precedent: Avalonia's text line offsets a run by its `BaselineAlignment` (`TextLineImpl.GetBaselineOffset`, read in Avalonia 12.2.1): a superscript's box at the top of the line, a subscript's at its bottom; CSS's `vertical-align:top` and `bottom` place an inline box the same; found in the lab's Folio Mag, whose footnote marks sat on the line on the web.*
+
+- **Given** a text holding a run with `BaselineAlignment="Superscript"` and `FontSize="11"`, and a run with `BaselineAlignment="Subscript"`
+- **When** they are rendered
+- **Then** the first run's span carries `vertical-align:top` and the second's `vertical-align:bottom`.
+
+### TEXT-110: A font size and a line height a panel binds for its texts are followed
+
+*Precedent: `TextElement.FontSize` and `TextBlock.LineHeight` are inherited, so the texts under a panel that binds them take the model's values; a CSS custom property set on the panel's element and read by the texts (`var()`) follows them the same, as the plan's slots follow a bound value; found in the lab's Folio Mag, whose reader text size kept the page off the plan, and whose bound font size the plan froze at the compiled model's.*
+
+- **Given** a grid binding `TextElement.FontSize` and `TextBlock.LineHeight` to the model, holding texts that set neither
+- **When** the page is compiled for a model of 15 and 24 and rendered for one of 20 and 32
+- **Then** the plan is reusable, the grid's element sets `--aioros-font-size` and `--aioros-line-height` from the model, its texts read them (`font-size:var(--aioros-font-size)`), and the plan writes what the engine writes for the second model.
+
+### TEXT-111: A generic font family is followed as Avalonia follows it
+
+*Precedent: Avalonia looks up only a system family's first name (`FontManager.TryResolveGlyphTypeface` takes `FamilyNames.PrimaryFamilyName` for a family without a key and falls back to `DefaultFontFamily`, read in Avalonia 12.2.1), and Skia's font manager matches a generic name through fontconfig's aliases (`monospace` is the system's mono font); a browser takes a generic name anywhere in the list, even quoted; found in the lab's Ticker, whose `JetBrains Mono, Cascadia Mono, Consolas, monospace` figures, none installed, were in a mono font on the web and in the default sans on the desktop.*
+
+- **Given** a text with `FontFamily="monospace"` and one with `FontFamily="Missing Mono, monospace"`
+- **When** they are rendered
+- **Then** the first's `font-family` starts with the unquoted generic `monospace`, and the second's is `"Missing Mono"` followed by the page's fallback, without the generic name.
+
+### TEXT-112: A slanted run the app's font has no slanted face of its weight for is slanted from the upright face
+
+*Precedent: Avalonia takes a slanted face only for an exact match of style, weight and stretch, and otherwise drops the style, takes the upright face of the nearest weight and slants it (`FontCollectionBase.TryGetNearestMatchCore` and its oblique simulation, read in Avalonia 12.2.1); a browser matches the style first and takes the italic face of another weight (CSS Fonts 4, §5.2), narrower, so the line breaks at another word; found in the lab's Folio Mag, whose 76 px headline "The last *keepers* of the light", in a Medium weight with an italic span and a font shipping Medium and Italic 400, wrapped "The last / keepers of / the light" on the desktop and "The last / keepers of the / light" on the web.*
+
+- **Given** a text in an app's font of a Medium face and an Italic 400 face, at Medium weight, holding an italic span, and a text in the same font in Italic at weight 400
+- **When** they are rendered
+- **Then** the span's family is the font's upright faces alone (`"Noto Serif Display upright"`, declared with the Medium face and not the italic one), so the browser slants the Medium face as Avalonia does, and the text at weight 400 keeps the font's own family, its italic face matched.
+
+### TEXT-113: Texts under a panel that sets another font take that font's lines
+
+*Precedent: Avalonia gives a text line its font's ascent, descent and line gap (`TextLineImpl` from the shaped runs' font metrics), so the same text is taller in a font of taller metrics; the page's line rule (`*{line-height}`) is the root font's, which CSS does not inherit per element, while a custom property inherits; found in the lab's Babel, whose page in Arabic (Noto Sans Arabic) and Japanese (Noto Sans CJK JP) was laid out taller on the desktop than on the web.*
+
+- **Given** a panel whose `TextElement.FontFamily` is an app's font with taller lines than the page's, holding a text and a text that sets the page's font again, and a text outside the panel
+- **When** they are rendered
+- **Then** the page's rule reads the line from `--aioros-line` with the page's font's ratio as its fallback, the panel sets `--aioros-line` to its font's ratio (`1.362` for Noto Serif Display), which its first text inherits, and the outside text sets nothing.
+
+### TEXT-114: The runs of a text with a line height keep its lines
+
+*Precedent: Avalonia lays every line of a text with a `LineHeight` at that height, whatever the runs on it (`TextLayout` with `LineHeight` set gives each `TextLine` that height); the page's rule gives every element, a run's `<span>` included, its font's line height, and in CSS an inline's own line height can make its line taller, so a run of a text with a line height inherits the text's (`line-height:inherit`); found in the lab's Folio Mag, whose headline of 86 px lines had its italic line 104 px high on the web.*
+
+- **Given** a text 76 px high with a `LineHeight` of 86 holding an italic span and a bold run, and a text without a line height holding an italic span
+- **When** they are rendered
+- **Then** the span and the run of the first carry `line-height:inherit`, and the span of the second does not.

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Microsoft.Playwright;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -54,7 +55,9 @@ public sealed class LabLayoutTests(EngineFixture fixture)
         Assert.Equal(["380x380", "300x110", "500x280"], sizes[..3]);
         Assert.Contains("max-width:100%;height:auto", html, StringComparison.Ordinal);
         Assert.All(Regex.Matches(html, "<svg [^>]*>").Select(static match => match.Value), static svg => Assert.Contains(" overflow=\"visible\"", svg, StringComparison.Ordinal));
-        Assert.Equal([$"LevelBar draws itself in its Render at the page's size ({sizes[3].Split('x')[0]} wide), which the browser cannot run again, so the web scales it down in a narrower page and does not widen it in a wider one"], page.Warnings.Where(static warning => warning.StartsWith("LevelBar draws itself", StringComparison.Ordinal)));
+        Assert.DoesNotContain(page.Warnings, static warning => warning.StartsWith("LevelBar draws itself", StringComparison.Ordinal));
+        Assert.Single(Regex.Matches(html, "<svg [^>]*data-aioros-events=\"w\""));
+        Assert.Contains("width:100%;height:auto;", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -182,5 +185,24 @@ public sealed class LabLayoutTests(EngineFixture fixture)
     {
         var page = await fixture.CompileAsync(body);
         return page.Css + "\n" + EngineFixture.Body(page);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-129")]
+    public async Task AControlThatDrawsItselfAcrossThePageIsDrawnAgainAtTheBrowsersWidthAsync()
+    {
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/drawn", "Drawn", static _ => null));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var drawn = new List<string>();
+        foreach (var (width, height) in new[] { (390, 800), (1600, 1000) })
+        {
+            var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
+            await page.GotoAsync(PageServer.Address(app) + "/drawn");
+            await page.WaitForFunctionAsync("() => { const s = document.querySelector('svg[data-aioros-events=\"w\"]'); return s && Math.abs(s.width.baseVal.value - s.getBoundingClientRect().width) < 1 && !document.querySelector('form[aria-busy=\"true\"]'); }");
+            drawn.Add(await page.EvaluateAsync<string>("() => { const s = document.querySelector('svg[data-aioros-events=\"w\"]'); return s.getBoundingClientRect().width + '|' + [...s.querySelectorAll('path')].map(p => p.getAttribute('d')).join('|'); }"));
+        }
+
+        Assert.Equal(["350|M34 20L340 20|M340 15L350 15L350 25L340 25L340 15Z", "1560|M34 20L1550 20|M1550 15L1560 15L1560 25L1550 25L1550 15Z"], drawn);
     }
 }

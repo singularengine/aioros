@@ -30,7 +30,14 @@ internal static class CommandPresses
     private static Task ButtonAsync(ICommandSource button, ICommand? command)
     {
         var click = new RoutedEventArgs(Button.ClickEvent);
-        (button as Button)?.RaiseEvent(click);
+        if (button is Button pressed)
+        {
+            using (PageClock.Running(pressed))
+            {
+                pressed.RaiseEvent(click);
+            }
+        }
+
         return click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(command, button.CommandParameter).AsTask();
     }
 
@@ -50,7 +57,10 @@ internal static class CommandPresses
         var awaited = new Awaited(command);
         using (command is null ? null : item.SetValue(MenuItem.CommandProperty, awaited, BindingPriority.Animation))
         {
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            using (Events.HandledEvents.Calls(item, Events.HandledEvents.Clicked) ? PageClock.Running(item) : null)
+            {
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            }
         }
 
         return awaited.Running;

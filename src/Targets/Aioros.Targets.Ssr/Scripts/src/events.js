@@ -13,7 +13,8 @@ const marks = "data-aioros-events",
     seen.set(e.target, step);
     if (was === undefined && step < 0 || was === step) return;
     post(e.target, "v", viewport(e.target), 1);
-  }), { threshold: steps });
+  }), { threshold: steps }),
+  sized = new ResizeObserver(es => es.forEach(e => redraw(e.target)));
 const num = v => String(Math.round(v * 100) / 100),
   modifiers = e => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0),
   kindOf = e => e.pointerType === "touch" ? "t" : e.pointerType === "pen" ? "p" : "m",
@@ -32,6 +33,15 @@ const num = v => String(Math.round(v * 100) / 100),
       d = document.documentElement;
     return [-r.left, -r.top, d.clientWidth, d.clientHeight].map(num).join(",");
   };
+const drawnWidth = el => num(el.getBoundingClientRect().width),
+  drawnAt = el => {
+    const svg = el.tagName.toLowerCase() === "svg" ? el : el.querySelector("svg");
+    return svg ? num(svg.width.baseVal.value) : null;
+  };
+function redraw(el) {
+  const at = drawnAt(el), width = drawnWidth(el);
+  if (at !== null && width !== "0" && Math.abs(width - at) >= 1) post(el, "w", width, 1);
+}
 let drag = null,
   later = null;
 function submit(form, value) {
@@ -133,6 +143,10 @@ function init() {
       el.draggable = true;
       el.style.touchAction = "none";
     }
+    if (handles(el, "w")) {
+      sized.observe(el);
+      redraw(el);
+    }
     if (handles(el, "v")) {
       if (!seen.has(el)) observer.observe(el);
     } else if (seen.has(el)) {
@@ -150,7 +164,7 @@ function init() {
     form && submit(form, next);
     return;
   }
-  waiting.forEach(([el, kind]) => el.isConnected && handles(el, kind) && post(el, kind, viewport(el), 1));
+  waiting.forEach(([el, kind]) => el.isConnected && handles(el, kind) && (kind === "w" ? redraw(el) : post(el, kind, viewport(el), 1)));
 }
 init();
 export default { i: init };

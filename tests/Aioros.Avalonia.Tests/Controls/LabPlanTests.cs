@@ -7,7 +7,7 @@ namespace Aioros.Avalonia.Tests.Controls;
 public sealed class LabPlanTests(EngineFixture fixture)
 {
     [Fact]
-    [Trait("AC", "ENGINE-577")]
+    [Trait("AC", "ENGINE-584")]
     public async Task ABoundPropertyOfAControlThatDrawsItselfIsLearnedForEachValueAsync()
     {
         const string Body = """
@@ -25,7 +25,7 @@ public sealed class LabPlanTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-578")]
+    [Trait("AC", "ENGINE-585")]
     public async Task AMultiBindingOfAncestorPathsIsFollowedAsync()
     {
         const string Body = """
@@ -48,7 +48,7 @@ public sealed class LabPlanTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-579")]
+    [Trait("AC", "ENGINE-586")]
     public async Task ATransitioningContentControlsContentTakesTheTemplateOfItsTypeAsync()
     {
         const string Body = """
@@ -68,7 +68,7 @@ public sealed class LabPlanTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ENGINE-583")]
+    [Trait("AC", "ENGINE-587")]
     public async Task AListsSelectionBoundTwoWayIsNotWrittenWhileThePlanLearnsItsItemsAsync()
     {
         var model = new ChosenDay();

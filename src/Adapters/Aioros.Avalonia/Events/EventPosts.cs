@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html;
 using Aioros.Runtime.Rendering;
 using Avalonia;
@@ -37,14 +38,17 @@ internal static class EventPosts
         var before = ControlEffects.Snapshot(root);
         Hosting.Realization.Measure(window);
         WebViewports.Restore(root);
+        var running = PageClock.Running(control);
         var raised = parts[1][0] switch
         {
             HandledEvents.Viewport => Viewport(control, parts[2]),
+            HandledEvents.Drawn => Numbers(parts[2], 1) is [var width] && Html.Vectors.DrawnWidths.Take(control, width),
             HandledEvents.KeyUp => KeyUp(control, posted.Split('|', 6)),
             HandledEvents.Dragged => parts.Length == 5 && Target(fields, parts[3]) is { } target && Drop(window, control, parts[2], target, parts[4]),
             HandledEvents.Hovered => parts.Length == 7 && Hover(window, control, parts[2], (Target(fields, parts[3]), parts[4]), (Target(fields, parts[5]), parts[6])),
             var kind => Pointer(window, control, kind, parts[2]),
         };
+        running?.Dispose();
         WebViewports.Hold(root);
         Dispatcher.UIThread.RunJobs();
         if (parts[1][0] != HandledEvents.Hovered)

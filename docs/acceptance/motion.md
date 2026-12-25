@@ -361,3 +361,11 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a list of seven items whose third, sixth (`:nth-child(3n)`) item a style animates
 - **When** the page is compiled for a list of four items and rendered for seven
 - **Then** the plan is reusable and writes what the engine writes: the animation on the third and the sixth item only.
+
+### MOTION-50: An animation a page's code runs ends as it ends on the desktop
+
+*Precedent: Avalonia completes `Animation.RunAsync` when the animation's last frame is applied, and the code awaiting it goes on (the lab's Catalog removes its flyer, then pops its basket's count); the engine's page clock stands still so entrances are written at their start, and a post's code ran on it, so the await never returned and the flyer stayed on the page. A post's code now runs on a clock of its own that jumps past every finite animation once the code returns, as headless test runners advance their fake clocks until no timer is left (Avalonia.Headless's `ForceRenderTimerTick`, Jest's `runAllTimers`); the motion itself is not played in the browser, which `AIOROS071` reports.*
+
+- **Given** a shelf whose Add button's handler adds a box to a canvas, awaits an animation of it, removes it, writes `1` in the basket's count, awaits an animation of the count and writes `1 added`
+- **When** the Add button is posted
+- **Then** the answer holds no box, the count reads `1 added` and stands at its animation's end, not at its start.

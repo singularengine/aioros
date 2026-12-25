@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 
 namespace Aioros.Avalonia.Tests.Models;
 
@@ -183,5 +185,52 @@ public sealed class ChosenDay
             Written.Add(value);
             _day = value;
         }
+    }
+}
+
+/// <summary>A shelf whose Add button flies a box to its basket with animations its code runs, then pops the basket's count, as the lab's Catalog does.</summary>
+public sealed class FlyingShelf : StackPanel
+{
+    private readonly Canvas _layer = new() { Width = 200, Height = 100 };
+
+    private readonly TextBlock _count = new() { Text = "0" };
+
+    public FlyingShelf()
+    {
+        var add = new Button { Content = "Add" };
+        add.Click += (_, _) => _ = FlyAsync();
+        Children.AddRange([add, _layer, _count]);
+    }
+
+    private static Animation Fade(double from, double to, int milliseconds) => new()
+    {
+        Duration = TimeSpan.FromMilliseconds(milliseconds),
+        FillMode = FillMode.Forward,
+        Children =
+        {
+            new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, from) } },
+            new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, to) } },
+        },
+    };
+
+    private async Task FlyAsync()
+    {
+        var flyer = new Border { Width = 20, Height = 20, Background = Brushes.Red };
+        _layer.Children.Add(flyer);
+        await Fade(1, 0.2, 650).RunAsync(flyer);
+        _layer.Children.Remove(flyer);
+        _count.Text = "1";
+        await Fade(0, 1, 380).RunAsync(_count);
+        _count.Text = "1 added";
+    }
+}
+
+/// <summary>A chart that draws an axis 34 px in from its left to 10 px before its right, and a 10 px mark at its right end, as Vital's heart chart lays out its axis and labels.</summary>
+public sealed class EdgeChart : Control
+{
+    public override void Render(DrawingContext context)
+    {
+        context.DrawLine(new Pen(Brushes.Gray, 2), new Point(34, 20), new Point(Bounds.Width - 10, 20));
+        context.FillRectangle(Brushes.Red, new Rect(Bounds.Width - 10, 15, 10, 10));
     }
 }

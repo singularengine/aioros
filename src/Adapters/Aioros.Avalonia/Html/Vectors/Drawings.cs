@@ -40,6 +40,12 @@ internal static class Drawings
             Hosting.Realization.Measure(window);
         }
 
+        if (control.IsArrangeValid && DrawnWidths.Of(control) is { } width && control.Bounds is { Height: > 0 } bounds)
+        {
+            control.Arrange(bounds.WithWidth(width));
+            return control.Bounds.Size;
+        }
+
         if (control.IsArrangeValid && control.Bounds.Size is { Width: > 0, Height: > 0 } arranged)
         {
             return arranged;

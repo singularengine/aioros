@@ -26,18 +26,18 @@ internal static class DrawnFrames
     public static IReadOnlyList<Animation> Of(Control control) =>
         [.. MotionStyles.AnimationsOf(control).Where(animation => Setters(animation).Any(setter => Drawn(control, setter.Property)))];
 
-    public static bool Write(HtmlContext context, Control control, string attributes, string classes)
+    public static string? Write(HtmlContext context, Control control, string attributes, string classes)
     {
         var animations = Of(control);
         if (animations.Count == 0)
         {
-            return false;
+            return null;
         }
 
         if (animations.Count > 1 || Setters(animations[0]).Any(setter => setter.Value is not double))
         {
             context.Plan.Warn($"{control.GetType().Name} draws a value its styles animate other than one number, so the web draws it at rest");
-            return false;
+            return null;
         }
 
         var animation = animations[0];
@@ -59,11 +59,11 @@ internal static class DrawnFrames
         var rest = Drawings.Svg(control, attributes);
         if (rest is null || frames.Any(frame => frame.Length == 0))
         {
-            return false;
+            return null;
         }
 
         var timing = $"{CssValues.Ms(animation.Duration)} linear {CssValues.Ms(animation.Delay)} {(animation.IterationCount.IsInfinite ? "infinite" : animation.IterationCount.Value.ToString(CultureInfo.InvariantCulture))} {MotionStyles.Direction(animation.PlaybackDirection)} {MotionStyles.Fill(animation.FillMode)}";
-        context.Sheet.AddRule("dfr", ".dfr{display:inline-grid}.dfr>svg{grid-area:1/1}.dfr>svg.dff{opacity:0;animation-timing-function:step-end}\n");
+        context.Sheet.AddRule("dfr", ".dfr{display:inline-grid}.dfr>svg{grid-area:1/1;width:100%;height:auto}.dfr>svg.dff{opacity:0;animation-timing-function:step-end}\n");
         var html = new StringBuilder($"<span class=\"dfr {classes}\">");
         html.Append(Framed(context, rest, "dfrest", "0%{opacity:0}100%{opacity:0}", timing, frame: false));
         for (var index = 0; index < count; index++)
@@ -75,8 +75,7 @@ internal static class DrawnFrames
             html.Append(Framed(context, frames[index], "df" + CssValues.Hash(steps), steps, timing, frame: true));
         }
 
-        context.Plan.Literal(html.Append("</span>").ToString());
-        return true;
+        return html.Append("</span>").ToString();
     }
 
     private static string Framed(HtmlContext context, string svg, string name, string keyframes, string timing, bool frame)

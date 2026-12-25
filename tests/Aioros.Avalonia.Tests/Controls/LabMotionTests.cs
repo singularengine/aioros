@@ -113,4 +113,22 @@ public sealed class LabMotionTests(EngineFixture fixture)
         Assert.Equal(7, classes.Length);
         Assert.Equal([2, 5], classes.Index().Where(entry => entry.Item != classes[0]).Select(static entry => entry.Index));
     }
+
+    [Fact]
+    [Trait("AC", "MOTION-50")]
+    public async Task AnAnimationAPagesCodeRunsEndsAsItEndsOnTheDesktopAsync()
+    {
+        const string Body = """<m:FlyingShelf />""";
+        var model = new Meter();
+        var html = await fixture.HtmlAsync(Body, model);
+        var add = Regex.Match(html, "value=\"(\\d+\\|)\"[^>]*>Add</button>").Groups[1].Value;
+
+        var outcome = await fixture.PostAsync(Body, model, ("_btn", add));
+        var after = EngineFixture.Body(outcome.Page!, model);
+
+        Assert.NotEmpty(add);
+        Assert.DoesNotContain("#ff0000", outcome.Page!.Css + after, StringComparison.Ordinal);
+        Assert.Matches("<div class=\"(k[0-9a-f]+)\">1 added</div>", after);
+        Assert.DoesNotMatch($"\\.{Regex.Match(after, "<div class=\"(k[0-9a-f]+)\">1 added").Groups[1].Value}\\{{[^}}]*opacity:0[;}}]", outcome.Page.Css);
+    }
 }

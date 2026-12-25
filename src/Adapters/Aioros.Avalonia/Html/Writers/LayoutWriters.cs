@@ -165,13 +165,8 @@ internal static class LayoutWriters
     {
         var style = context.Box(control, parent, size: false);
         style.Append("flex-shrink:0;");
-        var stretched = double.IsNaN(control.Width) && control.HorizontalAlignment == HorizontalAlignment.Stretch;
-        style.Append(stretched ? "max-width:100%;height:auto;" : string.Empty);
-        if (stretched && !control.GetVisualAncestors().OfType<Control>().TakeWhile(static ancestor => ancestor is not TopLevel).Any(static ancestor => !double.IsNaN(ancestor.Width)))
-        {
-            context.Plan.Warn($"{control.GetType().Name} draws itself in its Render at the page's size ({CssValues.Num(Drawings.Lay(control).Width)} wide), which the browser cannot run again, so the web scales it down in a narrower page and does not widen it in a wider one");
-        }
-
+        var follows = DrawnWidths.Follows(control);
+        style.Append(follows ? "width:100%;height:auto;" : double.IsNaN(control.Width) && control.HorizontalAlignment == HorizontalAlignment.Stretch ? "max-width:100%;height:auto;" : string.Empty);
         var name = global::Avalonia.Automation.AutomationProperties.GetName(control);
         var label = string.IsNullOrEmpty(name) ? " aria-hidden=\"true\"" : $" role=\"img\" aria-label=\"{CssValues.Encode(name)}\"";
         var classes = context.Classes(control, null, style);
@@ -182,14 +177,15 @@ internal static class LayoutWriters
 
         try
         {
-            if (DrawnFrames.Write(context, control, label, classes))
+            if (DrawnFrames.Write(context, control, label, classes) is { } frames)
             {
+                Drawn(context, control, frames, follows);
                 return;
             }
 
             if (Drawings.Svg(control, $"{label} class=\"{classes}\"") is { } svg)
             {
-                context.Plan.Literal(svg);
+                Drawn(context, control, svg, follows);
                 return;
             }
 
@@ -202,6 +198,21 @@ internal static class LayoutWriters
             context.Plan.Warn($"{control.GetType().Name}.Render threw {error.GetType().Name} ({error.Message}), so the web draws it empty at its size, and the rest of the page is written");
             context.Plan.Literal($"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{label} class=\"{classes}\"></svg>");
         }
+    }
+
+    /// <summary>A drawing, marked where it follows the page's width with the event the browser posts that width in (<see cref="DrawnWidths"/>).</summary>
+    private static void Drawn(HtmlContext context, Control control, string html, bool follows)
+    {
+        var open = html.IndexOf('>', StringComparison.Ordinal);
+        if (!follows || open < 0)
+        {
+            context.Plan.Literal(html);
+            return;
+        }
+
+        context.Plan.Literal(html[..open]);
+        Events.HandledEvents.Write(context, control);
+        context.Plan.Literal(html[open..]);
     }
 
     private static void WriteDecorator(HtmlContext context, Decorator decorator, System.Text.StringBuilder style)

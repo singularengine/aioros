@@ -701,7 +701,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a self-drawn control with no size in a 380×380 panel, one with `Height="110"` stretched in a 300 px wide stack, one in the `*` row of a 500×300 grid under a 20 px `Auto` row, and one 40 px high stretched across the page
 - **When** they are rendered
-- **Then** their drawings are 380×380, 300×110 and 500×280 (`<svg width height viewBox>`), each `overflow="visible"` as Avalonia does not clip a control's drawing to its bounds unless it sets `ClipToBounds`, and the stretched ones carry `max-width:100%;height:auto` so they follow a narrower viewport; the plan warns once, for the one no fixed width holds, that it `draws itself in its Render at the page's size` and the web `does not widen it in a wider one`.
+- **Then** their drawings are 380×380, 300×110 and 500×280 (`<svg width height viewBox>`), each `overflow="visible"` as Avalonia does not clip a control's drawing to its bounds unless it sets `ClipToBounds`, the stretched ones carry `max-width:100%;height:auto` so they follow a narrower viewport, and the one no fixed width holds is `width:100%;height:auto` and marked with the event its width is posted in (`data-aioros-events="w"`, LAYOUT-129), without a warning.
 
 ### LAYOUT-123: A list item's width and margin from a style are written
 
@@ -750,3 +750,12 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a 120×80 border holding an `AdornerLayer.Adorner` panel of a tag at its top center and one at its right, and a list whose items are adorned borders
 - **When** they are rendered, the list compiled for two items and rendered for three
 - **Then** the border's element carries an `anchor-name`, and right after it a box with that `position-anchor`, `top:anchor(top);left:anchor(left);width:anchor-size(width);height:anchor-size(height)` holds the adorner's tags, written as its panel lays them out; the list's plan is reusable and writes what the engine writes, every item named alike.
+
+### LAYOUT-129: A control that draws itself across the page is drawn again at the browser's width
+
+*Precedent: Avalonia runs a control's `Render` again whenever its parent arranges it at another width, so a chart keeps its axis 34 px in, its strokes and its labels at their size at any width; no scaling of one recording does that (`preserveAspectRatio="none"` stretches the labels and the margins). The browser lays the control out at its own width and posts it where it differs from the drawing's, as it posts the viewport a page's code watches and as Phoenix LiveView's hooks push a measured size for the server to render; the server draws it again at that width, and the width travels with the page's later posts (`_se`). Found in the lab's Vital, whose heart chart kept the server's 460 px on a 390 px phone and on a 1600 px window.*
+
+- **Given** a page whose 20 px margin holds a 40 px high self-drawn chart stretched across it, which draws an axis from 34 px to 10 px before its right end and a 10 px mark at its right end
+- **When** the browser shows it 390 px and 1600 px wide
+- **Then** each time the drawing settles at the width the browser gives it, 350 and 1560 px, with its axis from 34 px to 340 and 1550 px and its mark from 340 and 1550 px to its end, as Avalonia draws it at those widths.
+

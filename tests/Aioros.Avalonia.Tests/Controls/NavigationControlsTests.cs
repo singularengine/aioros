@@ -104,6 +104,29 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-123")]
+    public async Task ASubMenusCommandItemsTakeTheLookOfTheirCommandsStateAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Menu VerticalAlignment="Top">
+              <MenuItem Header="_File">
+                <MenuItem Header="Plain" />
+                <MenuItem Header="Open" Command="{Binding OpenCommand}" CommandParameter="notes" />
+                <MenuItem Header="Delete" Command="{Binding DeleteCommand}" />
+              </MenuItem>
+            </Menu>
+            """, new Editor());
+
+        var looks = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, new Editor()), 600, 300, """
+            () => ['Plain', 'Open', 'Delete'].map(t => { const e = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === t); return getComputedStyle(e).color + (e.disabled ? ' disabled' : ''); }).join(' | ')
+            """);
+        var shown = looks.Split(" | ");
+
+        Assert.Equal(shown[0], shown[1]);
+        Assert.EndsWith(" disabled", shown[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-486")]
     public async Task MenuItemsCommandsAreThePlansAsync()
     {

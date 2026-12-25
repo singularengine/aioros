@@ -89,6 +89,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** that value is posted
 - **Then** its command runs.
 
+
+### NAVIGATION-123: A sub-menu's command items take the look of their command's state
+
+*Precedent: Avalonia's `MenuItem` asks its command whether it can run only while its sub-menu is open, so a command bound before the view model came leaves the item's state stale until the sub-menu opens; the page writes the sub-menu open, so it asks then; found in the lab's StudioShell, whose File menu drew its working "Inbox" item dimmed next to its click items.*
+
+- **Given** a menu bar whose File item holds an item without a command, an item whose bound command can run and an item whose bound command cannot
+- **When** the page is rendered with a view model and laid out in Chromium
+- **Then** the item whose command can run has the color of the item without one and no `disabled`; the one whose command cannot run is `disabled`.
 ### NAVIGATION-05: Menu items show icons gestures checks and separators
 
 - **Given** menu items with `a:Web.Href`, an icon, an input gesture, a toggle, an access key and separators

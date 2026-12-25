@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Plans;
 
@@ -12,17 +13,14 @@ namespace Aioros.Avalonia.Plans;
 /// </summary>
 internal static class ModelWatchers
 {
-    public static (Control Control, string Handler)? Of(Control root)
-    {
-        if (root.DataContext is not INotifyPropertyChanged model || Handlers(model) is not { } handlers)
-        {
-            return null;
-        }
-
-        return handlers.GetInvocationList().Where(handler => handler.Target is Control control && !UnseenProperties.Owned(control.GetType().Assembly))
-            .Select(handler => ((Control Control, string Handler)?)((Control)handler.Target!, $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}"))
+    /// <summary>The first app's control handling the <c>PropertyChanged</c> of a model the page shows (its own, a layout's, a view's), and its handler; or null.</summary>
+    public static (Control Control, string Handler)? Of(Control root) =>
+        root.GetSelfAndVisualDescendants().OfType<Control>().Select(static control => control.DataContext).OfType<INotifyPropertyChanged>().Distinct()
+            .Select(Handlers).OfType<PropertyChangedEventHandler>()
+            .SelectMany(static handlers => handlers.GetInvocationList())
+            .Where(static handler => handler.Target is Control control && !UnseenProperties.Owned(control.GetType().Assembly))
+            .Select(static handler => ((Control Control, string Handler)?)((Control)handler.Target!, $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}"))
             .FirstOrDefault();
-    }
 
     private static PropertyChangedEventHandler? Handlers(INotifyPropertyChanged model)
     {

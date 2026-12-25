@@ -179,7 +179,7 @@ public sealed class OfflineFormScriptTests
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-280")]
-    public async Task AStalePageLoadsAnewKeepingItsEditsAsync()
+    public async Task AStalePageIsShownAnewKeepingItsEditsAsync()
     {
         await using var stage = await Stage.StartAsync("""<input type="hidden" name="_s0" value="lost"><input type="text" name="f0" id="t" value="server"><button type="submit" name="_btn" value="0|" id="go">Save</button>""", seal: true);
         var page = stage.Page;
@@ -187,17 +187,15 @@ public sealed class OfflineFormScriptTests
         page.Dialog += (_, dialog) => dialogs.Writer.TryWrite(dialog);
 
         await page.FillAsync("#t", "draft");
-        await page.WaitForFunctionAsync("() => document.documentElement.getAttribute('data-aioros-draft') === 'saved'", null, new() { PollingInterval = 50 });
+        await page.EvaluateAsync("() => window.kept = 1");
         var answered = page.WaitForResponseAsync(response => response.Request.Method == "POST");
-        var loaded = page.WaitForRequestAsync(request => request.Method == "GET" && request.IsNavigationRequest);
+        var loaded = page.WaitForResponseAsync(response => response.Request.Method == "GET" && !response.Request.IsNavigationRequest && response.Request.ResourceType == "fetch");
         await page.ClickAsync("#go");
         var answer = await answered.WaitAsync(TestContext.Current.CancellationToken);
         await loaded.WaitAsync(TestContext.Current.CancellationToken);
-        await page.WaitForSelectorAsync(".aioros-draft[role=status]");
-        var shown = await page.InputValueAsync("#t");
-        await page.ClickAsync(".aioros-draft button[data-restore]");
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')", null, new() { PollingInterval = 50 });
 
-        Assert.Equal((409, false, "server", "draft"), (answer.Status, dialogs.Reader.TryRead(out _), shown, await page.InputValueAsync("#t")));
+        Assert.Equal((409, false, "draft", 1), (answer.Status, dialogs.Reader.TryRead(out _), await page.InputValueAsync("#t"), await page.EvaluateAsync<int>("() => window.kept")));
         Assert.Null(stage.Engine.Posted);
     }
 

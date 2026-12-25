@@ -92,6 +92,7 @@ let askedWindow = "",
   navigating = 0,
   changing = null,
   queueRunning = 0,
+  recovering = 0,
   leaving = 0;
 const pendingFields = [],
   textTypes = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week|)$/;
@@ -742,14 +743,32 @@ const formBusy = () => posting || queueRunning || pendingFields.length && !retry
   markBusy = form => {
   if (form) formBusy() ? form.setAttribute("aria-busy", "true") : form.removeAttribute("aria-busy");
 };
+const sameAddress = to => {
+    const u = new URL(to, location);
+    return u.origin === location.origin && u.pathname + u.search === location.pathname + location.search;
+  },
+  typedFields = form => form ? [...form.elements].filter(e => e.name && e.hasAttribute("data-change") && (e.tagName === "TEXTAREA" || e.tagName === "INPUT" && textTypes.test(e.type)) && e.value !== e.defaultValue) : [];
+async function recoverTyped(to) {
+  const c = changing;
+  changing = null;
+  try {
+    await go(new URL(to, location).href, false, true, 0, 1);
+  } finally {
+    changing = c;
+  }
+  recovering++;
+  pendingFields.length || typedFields(currentForm()).forEach(e => pendingFields.includes(e.name) || pendingFields.push(e.name));
+}
 const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
 async function applyAnswer(r) {
   if (r.lang && r.ok) document.documentElement.lang = r.lang;
   if (r.to) {
+    if (!r.ok && recovering < 3 && sameAddress(r.to)) return recoverTyped(r.to);
     leaving = !r.ok;
     location.href = r.to;
     return;
   }
+  recovering = 0;
   if (r.kept && r.c === connection) {
     if (pushes > r.at) return;
     answeredPushes = r.at;

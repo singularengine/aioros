@@ -1083,4 +1083,26 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             Assert.InRange(Pixels.Differing(desktop, web, 320, 200), 0, 0.01);
         }
     }
+
+    [Fact]
+    [Trait("AC", "MEDIA-57")]
+    public async Task ImagesAndDrawingsMirrorInRightToLeftFlowAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel FlowDirection="RightToLeft">
+                <Image Source="avares://Aioros.Avalonia.Tests/Assets/dot.png" Width="40" HorizontalAlignment="Left" AutomationProperties.Name="rtl" />
+                <Path Data="M0,5 L10,5 M6,1 L10,5 L6,9" Stroke="Black" StrokeThickness="2" />
+                <PathIcon Data="M0,0 L10,5 L0,10 Z" />
+                <TextBlock Text="text" />
+              </StackPanel>
+              <Image Source="avares://Aioros.Avalonia.Tests/Assets/dot.png" Width="40" HorizontalAlignment="Left" AutomationProperties.Name="ltr" />
+              <Path Data="M0,5 L10,5 M6,1 L10,5 L6,9" Stroke="Black" StrokeThickness="2" />
+            </StackPanel>
+            """);
+
+        var scales = await BrowserLayout.EvaluateAsync(page, 400, 300, "() => [...document.querySelectorAll('img, svg')].concat([...document.querySelectorAll('body *')].filter(e => !e.children.length && e.textContent.trim() === 'text')).map(e => getComputedStyle(e).scale).join(' | ')");
+
+        Assert.Equal("-1 1 | -1 1 | -1 1 | none | none | none", scales);
+    }
 }

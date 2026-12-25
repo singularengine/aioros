@@ -82,7 +82,7 @@ Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/A
 
 - **Given** a `TimePicker`
 - **When** it is rendered
-- **Then** it is an `<input type="time" name="f{id}">` whose value is `SelectedTime` as `HH:mm` (`HH:mm:ss` with `UseSeconds`, a slot when bound) and whose `step` is its `MinuteIncrement` in seconds (its `SecondIncrement` with `UseSeconds`).
+- **Then** it is an `<input type="time" name="f{id}">` whose value is `SelectedTime` as `HH:mm` (`HH:mm:ss` with `UseSeconds`, a slot when bound) and whose `step` is its `MinuteIncrement` in seconds (its `SecondIncrement` with `UseSeconds`); one bound two way carries `data-change` (RANGES-61).
 
 ### RANGES-13: Posted times set time pickers
 
@@ -295,6 +295,28 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Then** the two-way slider's `<input type="range">` carries `data-change data-throttle="100"`, the number box's `<input type="number">` carries `data-change`, the one-way slider carries neither; the post sets the model's value to 180 and its answer shows `Facing 180`.
 
 *Precedent: BUTTONS-129, as a two-way toggle posts; Avalonia's slider updates its source as the thumb moves, and LiveView's `phx-throttle` limits a range's events while it is dragged; found in the lab's Atelier and Prism, whose sliders snapped back at the next live push.*
+
+### RANGES-61: Date and time pickers bound two way post as they change
+
+- **Given** a `CalendarDatePicker`, a `DatePicker` and a `TimePicker` whose selections are bound two way (their default), and a `CalendarDatePicker` bound one way
+- **When** the page is written, and the first picker's field is posted alone as the changed field with `2027-02-10`
+- **Then** the three two-way pickers' inputs carry `data-change`, so the browser posts them as they change, the one-way picker's does not, and the post sets the model's date to 10 February 2027, which a text reading it shows in the answer (`2027-02-10`), as Avalonia updates the source the moment a date is picked.
+
+*Precedent: RANGES-60, as a slider and a number box bound two way post; Avalonia's `SelectedDate` and `SelectedTime` bind two way by default; found in the lab's Calendar, whose jump picker did nothing until another control posted.*
+
+### RANGES-62: A time picker on the 24-hour clock is a 24-hour field
+
+- **Given** a `TimePicker` with `ClockIdentifier="24HourClock"` and `MinuteIncrement="15"` bound to 22:30, and one on the default 12-hour clock
+- **When** the page is written, and `14:45` is posted to the first
+- **Then** the first is an `<input type="text" inputmode="numeric">` holding `22:30`, whose `pattern` takes the hours 00 to 23 and only the minutes 00, 15, 30 and 45 (`placeholder="HH:mm"`), the second stays an `<input type="time">`; the post sets the first picker's time to 14:45.
+
+*Precedent: Avalonia's `TimePicker`, whose flyout shows the hours of its `ClockIdentifier` and the minutes of its `MinuteIncrement`; HTML's `<input type="time">`, which the browser draws on its own locale's clock with no attribute to choose one, so the field writes the clock as text, as react-aria's `TimeField` writes its `hourCycle`.*
+
+### RANGES-63: A slider fills from its start edge in right-to-left flow
+
+- **Given** a horizontal `Slider` from 60 to 200 at 100 inside a panel with `FlowDirection="RightToLeft"`, and the same slider left to right, open in Chromium
+- **When** the page is shown
+- **Then** the right-to-left slider's track is filled from its right edge to the thumb (its band drawn at 270 degrees) and the left-to-right one from its left edge (90 degrees), as Avalonia mirrors the slider's track with the flow.
 
 ## Dates the model limits
 

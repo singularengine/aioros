@@ -115,12 +115,13 @@ internal static class SliderLooks
     /// <summary>The track's band, filled up to the thumb and clear where the parts' bands stop short of its ends, and the thumb, for each engine.</summary>
     private static string Bands(bool vertical, string bandSize, double radius, double start, double end, double band, double width, double height, string thumbCss)
     {
-        var angle = vertical ? "0deg" : "90deg";
+        var angle = vertical ? "0deg" : "var(--sa,90deg)";
         var clearStart = start > 0 ? $"transparent 0 {CssValues.Px(start)}," : string.Empty;
         var fill = end > 0 ? $"var(--r) 0 calc(100% - {CssValues.Px(end)}),transparent 0" : "var(--r) 0";
         var track = end > 0 ? $"linear-gradient({angle},var(--r) 0 calc(100% - {CssValues.Px(end)}),transparent 0)" : "var(--r)";
         var progress = start > 0 ? $"linear-gradient({angle},transparent 0 {CssValues.Px(start)},var(--f) 0)" : "var(--f)";
-        return string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-runnable-track{{{bandSize}border-radius:{CssValues.Px(radius)};background:linear-gradient({angle},{clearStart}var(--f) 0 var(--p),{fill})}}")
+        return (vertical ? string.Empty : "$:dir(rtl){--sa:270deg}")
+            + string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-runnable-track{{{bandSize}border-radius:{CssValues.Px(radius)};background:linear-gradient({angle},{clearStart}var(--f) 0 var(--p),{fill})}}")
             + string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-thumb{{-webkit-appearance:none;appearance:none;margin-block-start:{CssValues.Px((band - (vertical ? width : height)) / 2)};{thumbCss}}}")
             + string.Create(CultureInfo.InvariantCulture, $"$::-moz-range-track{{{bandSize}border-radius:{CssValues.Px(radius)};background:{track}}}$::-moz-range-progress{{{bandSize}border-radius:{CssValues.Px(radius)};background:{progress}}}$::-moz-range-thumb{{{thumbCss}}}");
     }

@@ -39,6 +39,7 @@ internal sealed class CarriedMembers
             Members = type => Resolve(type, inner: true),
             KeyOf = Key,
             Holds = type => _state.Holds(type, 0),
+            Built = assembly => referenced?.Builds(assembly.Name) == true,
             Replays = (owner, entry) => Replay(owner, string.Empty, entry, Resolve(owner, inner: false), static _ => false) is { Always: true },
         };
     }
@@ -221,11 +222,13 @@ internal sealed class CarriedMembers
 
     /// <summary>
     /// The list of the same owner whose item a member of a class type refers to (<c>Selected</c> among <c>Tabs</c>): the
-    /// one a list in the XAML shows with its <c>SelectedItem</c> bound to the member, or the only one of its type.
+    /// one a list in the XAML shows with its <c>SelectedItem</c> bound to the member, or the only one of its type. A record
+    /// is a reference only when a list's selection binds it and it cannot travel as a value (it holds a geometry, an image).
     /// </summary>
     private CarriedEntry? List(INamedTypeSymbol owner, List<CarriedEntry> entries, CarriedEntry entry)
     {
-        if (entry.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface, IsRecord: false } || entry.Type.SpecialType == SpecialType.System_String || CarriedTypes.Collection(entry.Type))
+        if (entry.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } named || entry.Type.SpecialType == SpecialType.System_String || CarriedTypes.Collection(entry.Type)
+            || (named.IsRecord && (!_selected.ContainsKey(entry.Name) || Code.Of(entry.Type, null, out _) is not null)))
         {
             return null;
         }
@@ -281,7 +284,7 @@ internal sealed class CarriedMembers
     /// <summary>The key of a list's items: <c>a:Web.ItemKey</c> on a list the XAML binds to it, or the items' <c>Id</c>, as code of an item <c>i</c>; nothing for items that are not view models or have neither.</summary>
     private string? Key(CarriedEntry list)
     {
-        if (CarriedTypes.Item(list.Type) is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsRecord: false } item || item.SpecialType == SpecialType.System_String)
+        if (CarriedTypes.Item(list.Type) is not INamedTypeSymbol { TypeKind: TypeKind.Class } item || item.SpecialType == SpecialType.System_String)
         {
             return null;
         }

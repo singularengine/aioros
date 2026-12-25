@@ -102,6 +102,11 @@ internal static class CarriedLeaf
     private static string? Value(CarriedCode code, CarriedEntry entry, string owner, string text, string read, CarriedCodec codec)
     {
         var assign = Assign(code, entry, owner, "v");
+        if (codec.Rebuild && !codec.Collection && assign is not null)
+        {
+            return "var c = " + read + "; if (!W" + codec.Id + "(c, " + text + ", out var v)) return false; if (!global::System.Object.ReferenceEquals(c, v)) { " + assign + " }";
+        }
+
         if (codec.Fill)
         {
             return "var c = " + read + "; if (c != null && " + text + " != null) { if (!F" + codec.Id + "(c, " + text + ")) return false; }"

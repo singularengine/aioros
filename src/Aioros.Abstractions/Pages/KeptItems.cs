@@ -75,6 +75,50 @@ public static class KeptItems
         return true;
     }
 
+    /// <summary>
+    /// Reads the items of a list written by <see cref="Join{T}"/> through <paramref name="rebuild"/>, given the instance
+    /// <paramref name="current"/> holds with the item's key, or at its place when there is no key, or nothing: a record
+    /// built again from it, keeping what it holds that is not state (a command), or a view model of the type the text
+    /// names, the same instance when it is of that type.
+    /// </summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="current">The list the model holds now, or nothing.</param>
+    /// <param name="text">The list's text.</param>
+    /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
+    /// <param name="rebuild">Builds an item from the instance held for it and its text, or returns <see langword="false"/> when it cannot.</param>
+    /// <param name="items">The items in their order.</param>
+    /// <returns>Whether the text is a list of at most <see cref="KeptValues.MaxItems"/> items whose every item could be built.</returns>
+    public static bool TryRebuild<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, KeptRebuild<T> rebuild, out List<T> items)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rebuild);
+        items = [];
+        if (!KeptValues.TrySplit(text, out var texts))
+        {
+            return false;
+        }
+
+        var held = current?.ToList() ?? [];
+        var keyed = key is null ? null : Keyed(held, key);
+        for (var index = 0; index < texts.Length; index++)
+        {
+            if (texts[index] is not { } posted)
+            {
+                items.Add(null!);
+                continue;
+            }
+
+            if (!Held(held, keyed, index, posted, out var item, out var state) || !rebuild(item, state, out var built) || built is null)
+            {
+                return false;
+            }
+
+            items.Add(built);
+        }
+
+        return true;
+    }
+
     /// <summary>The instance an item's text is restored into, by its key or its place, and the text of its state; <see langword="false"/> when a keyed item's text is not a key and a state.</summary>
     private static bool Held<T>(List<T> held, Dictionary<string, Queue<T>>? keyed, int index, string posted, out T? item, out string? state)
         where T : class
@@ -281,3 +325,11 @@ public static class KeptItems
 /// <param name="value">The value.</param>
 /// <returns>Whether the text is one of the type's values.</returns>
 public delegate bool KeptParse<T>(string? text, out T value);
+
+/// <summary>Builds a value a page carries from the value the model holds for it and its text, or returns <see langword="false"/> when it cannot.</summary>
+/// <typeparam name="T">The value's type.</typeparam>
+/// <param name="current">The value the model holds for it now, or nothing.</param>
+/// <param name="text">The text.</param>
+/// <param name="value">The value.</param>
+/// <returns>Whether the value could be built.</returns>
+public delegate bool KeptRebuild<T>(T? current, string? text, out T value);

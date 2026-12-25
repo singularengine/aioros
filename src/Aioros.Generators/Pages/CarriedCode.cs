@@ -52,6 +52,9 @@ internal sealed class CarriedCode(Compilation compilation)
     /// <summary>The key of a list's items, by the list's member: <c>a:Web.ItemKey</c> on a list bound to it, or nothing.</summary>
     public Func<CarriedEntry, string?>? KeyOf { get; set; }
 
+    /// <summary>Whether the build reads a referenced assembly's sources, so the concrete types it declares are known.</summary>
+    public Func<IAssemblySymbol, bool> Built { get; set; } = static _ => false;
+
     public bool Any => _code.Length > 0;
 
     /// <summary>The generated class, or nothing when no page carries anything.</summary>
@@ -215,7 +218,8 @@ internal sealed class CarriedCode(Compilation compilation)
     {
         why = type switch
         {
-            not INamedTypeSymbol or { TypeKind: TypeKind.Interface } or { IsAbstract: true } => "it is an interface or an abstract class, whose instances the web cannot create; carry a concrete type, or the item of a list it refers to",
+            not INamedTypeSymbol => "its type is not known at build time",
+            _ when CarriedVariants.Behavior(type) => type.TypeKind == TypeKind.Delegate ? "it is a delegate" : "it is a command",
             INamedTypeSymbol { IsTupleType: true } => "a tuple's fields have no names the web can read back; carry a positional record",
             { TypeKind: TypeKind.Delegate } => "it is a delegate",
             _ => string.Empty,
@@ -225,8 +229,14 @@ internal sealed class CarriedCode(Compilation compilation)
             return null;
         }
 
-        var record = Record((INamedTypeSymbol)type, out why);
-        return record is null && why.StartsWith("its field", StringComparison.Ordinal) ? null : record ?? Object((INamedTypeSymbol)type, ref why);
+        var named = (INamedTypeSymbol)type;
+        if (named.TypeKind == TypeKind.Interface || named is { IsAbstract: true, IsValueType: false })
+        {
+            return CarriedVariants.Derived(this, compilation, named, Built, out why);
+        }
+
+        var record = Record(named, out why);
+        return record is null && why.StartsWith("its field", StringComparison.Ordinal) ? null : record ?? Object(named, ref why);
     }
 
     private CarriedCodec? Scalar(ITypeSymbol type)
@@ -286,6 +296,12 @@ internal sealed class CarriedCode(Compilation compilation)
         var itemName = Name(itemType);
         var codec = new CarriedCodec(Next(), Name(type)) { Collection = true, Item = item, ItemType = itemName, Shape = shape };
         var empty = shape == CarriedShape.ImmutableArray ? "v.IsDefault" : "v == null";
+        if (item.Rebuild)
+        {
+            Rebuilt(codec, item, itemName, key, empty);
+            return codec;
+        }
+
         var objects = itemType is INamedTypeSymbol { TypeKind: TypeKind.Class, IsRecord: false } && item.Fill;
         if (objects)
         {
@@ -307,6 +323,16 @@ internal sealed class CarriedCode(Compilation compilation)
         codec.Objects = true;
         Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => " + empty + " ? null : " + Items + ".Join<" + itemName + ">(v, " + keyFn + ", C" + item.Id + ");");
         Add("internal static bool R" + codec.Id + "(global::System.Collections.Generic.IEnumerable<" + itemName + "> c, string s, out global::System.Collections.Generic.List<" + itemName + "> items) => " + Items + ".TryRead<" + itemName + ">(c, s, " + keyFn + ", F" + item.Id + ", " + create + ", out items);");
+        Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = default; if (s == null) return true; if (!R" + codec.Id + "(null, s, out var items)) return false; v = " + CarriedTypes.Build(codec.Shape, codec.Type, itemName, "items") + "; return true; }");
+    }
+
+    /// <summary>A list of items each built from the one the list holds at its key or its place (<c>KeptItems.TryRebuild</c>).</summary>
+    private void Rebuilt(CarriedCodec codec, CarriedCodec item, string itemName, string? key, string empty)
+    {
+        var keyFn = key is null ? "null" : "static i => " + key;
+        codec.Objects = true;
+        Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => " + empty + " ? null : " + Items + ".Join<" + itemName + ">(v, " + keyFn + ", C" + item.Id + ");");
+        Add("internal static bool R" + codec.Id + "(global::System.Collections.Generic.IEnumerable<" + itemName + "> c, string s, out global::System.Collections.Generic.List<" + itemName + "> items) => " + Items + ".TryRebuild<" + itemName + ">(c, s, " + keyFn + ", W" + item.Id + ", out items);");
         Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = default; if (s == null) return true; if (!R" + codec.Id + "(null, s, out var items)) return false; v = " + CarriedTypes.Build(codec.Shape, codec.Type, itemName, "items") + "; return true; }");
     }
 
@@ -350,6 +376,24 @@ internal sealed class CarriedCode(Compilation compilation)
     private CarriedCodec? Positional(INamedTypeSymbol named, List<(string Name, ITypeSymbol Type)> fields, out string why)
     {
         why = string.Empty;
+        var behavior = fields.Where(static field => CarriedVariants.Behavior(field.Type)).ToList();
+        if (behavior.Count > 0)
+        {
+            var data = new List<(string Name, CarriedCodec Codec)>();
+            foreach (var field in fields.Where(static field => !CarriedVariants.Behavior(field.Type)))
+            {
+                if (Of(field.Type, null, out var reason) is not { } codec)
+                {
+                    why = "its field '" + field.Name + "' cannot be carried: " + reason;
+                    return null;
+                }
+
+                data.Add((field.Name, codec));
+            }
+
+            return CarriedVariants.Lent(this, compilation, named, data, behavior, out why);
+        }
+
         var codecs = new List<CarriedCodec>();
         foreach (var field in fields)
         {
@@ -507,6 +551,9 @@ internal sealed class CarriedCodec(int id, string type)
 
     /// <summary>A class with a public parameterless constructor.</summary>
     public bool Create { get; set; }
+
+    /// <summary>A value built from the one the model holds for it and its text (<c>W{Id}</c>): an abstract class's or an interface's, or a record's whose behavior the model's own record keeps.</summary>
+    public bool Rebuild { get; set; }
 
     public CarriedCodec? Item { get; set; }
 

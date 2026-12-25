@@ -165,6 +165,7 @@ public sealed class KeptMemberGeneratorTests
                     public System.Collections.Generic.List<Row> Rows { get; set; } = [];
                     public Plain Other { get; set; } = new(1);
                     public System.Action Done { get; set; } = static () => { };
+                    public void Pick() => Selected = new("b", static () => { });
                 }
                 """)
             .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Selected, Rows, Other, Done\"")
@@ -320,6 +321,7 @@ public sealed class KeptMemberGeneratorTests
                 [ObservableProperty] private int count = 2;
                 [Reactive(SetModifier = AccessModifier.Private)] private int _locked;
                 [ObservableProperty] private Row _row = new("a", static () => { });
+                public void Pick() => _row = new("b", static () => { });
             }
             """;
         const string Generated = """

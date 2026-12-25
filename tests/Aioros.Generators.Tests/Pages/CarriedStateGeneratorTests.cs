@@ -286,6 +286,7 @@ public sealed class CarriedStateGeneratorTests
                     public bool Dirty { get; set; }
                 }
                 public sealed class Row { public int Count { get; set; } }
+                public sealed record Brush(string Kind, System.IO.Stream? Art);
                 public sealed class Sort(string name)
                 {
                     public static Sort ByName { get; } = new("name");
@@ -300,10 +301,13 @@ public sealed class CarriedStateGeneratorTests
                     public System.Collections.Generic.List<Row> Rows { get; } = [];
                     public Tab? Current { get; set; }
                     public Sort Order { get; set; } = Sort.ByName;
+                    public System.Collections.Generic.IReadOnlyList<Brush> Brushes { get; } = [new("pen", null), new("fill", null)];
+                    public Brush? Tool { get; set; }
                 }
                 """)
             .Xaml("Pages/Page.axaml", """
                 <StackPanel>
+                    <ListBox ItemsSource="{Binding Brushes}" SelectedItem="{Binding Tool}" a:Web.ItemKey="Kind" />
                     <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding Current}" a:Web.ItemKey="Path" />
                     <ItemsControl ItemsSource="{Binding Rows}" />
                     <ComboBox ItemsSource="{x:Static vm:Sort.All}" SelectedItem="{Binding Order}" />
@@ -320,12 +324,13 @@ public sealed class CarriedStateGeneratorTests
         source.Rows[1].Count = 5;
         var sorts = (object[])assembly.GetType("App.Models.Sort")!.GetProperty("All")!.GetValue(null)!;
         model.GetProperty("Order")!.SetValue((object)source, sorts[1]);
+        source.Tool = ((IEnumerable<dynamic>)source.Brushes).ElementAt(1);
         var target = (dynamic)Activator.CreateInstance(model)!;
         var first = target.Tabs[0];
         var rows = new object[] { target.Rows[0], target.Rows[1] };
 
         Assert.Empty(result.Diagnostics);
-        Assert.Equal(["Tabs", "Rows", "Current", "Order"], page.Kept.Select(static member => member.Path));
+        Assert.Equal(["Tabs", "Rows", "Current", "Order", "Tool"], page.Kept.Select(static member => member.Path));
         Assert.All(page.Kept, member => Assert.True(member.Write((object)target, member.Read((object)source)), member.Path));
         Assert.Equal(["c.md", "a.md"], ((IEnumerable<dynamic>)target.Tabs).Select(static tab => (string)tab.Path));
         Assert.Same(first, target.Tabs[1]);
@@ -334,6 +339,7 @@ public sealed class CarriedStateGeneratorTests
         Assert.Same(rows[1], target.Rows[1]);
         Assert.Equal(5, (int)target.Rows[1].Count);
         Assert.Same(sorts[1], model.GetProperty("Order")!.GetValue((object)target));
+        Assert.Same(((IEnumerable<object>)target.Brushes).ElementAt(1), (object)target.Tool);
     }
 
     [Fact]
@@ -510,21 +516,21 @@ public sealed class CarriedStateGeneratorTests
             public sealed class Fixed(string name) { public string Name => name; }
             public sealed record Job(string Name, System.Action Run);
             public interface IShape { }
-            public sealed class Circle : IShape { }
+            public sealed class Circle(int radius) : IShape { public int Radius => radius; }
             public sealed class SketchModel
             {
                 private Fixed _last = new("a");
                 private System.Threading.CancellationTokenSource _cts = new();
                 public Fixed Chosen { get; set; } = new("x");
                 public List<Job> Jobs { get; set; } = [];
-                public IShape Shape { get; set; } = new Circle();
+                public IShape Shape { get; set; } = new Circle(1);
                 public (int X, int Y) Spot { get; set; }
                 public System.Action Done { get; set; } = static () => { };
                 public System.Windows.Input.ICommand? Go { get; set; }
                 public IReadOnlyList<Job> Feed { get; set; } = [];
                 public string Label => _last.Name;
                 public List<Job> Board { get; } = [];
-                public void Pick() { _last = new Fixed("b"); _cts.Cancel(); _cts = new(); Chosen = new("y"); Jobs = []; Shape = new Circle(); Spot = (1, 2); Done = static () => { }; Fill([]); }
+                public void Pick() { _last = new Fixed("b"); _cts.Cancel(); _cts = new(); Chosen = new("y"); Jobs = [new("j", static () => { })]; Shape = new Circle(2); Spot = (1, 2); Done = static () => { }; Fill([]); }
                 public void Receive(Job[] jobs) { Feed = jobs; Fill(jobs); }
                 private void Fill(Job[] jobs) { Board.Clear(); Board.AddRange(jobs); }
             }

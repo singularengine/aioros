@@ -14,6 +14,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
+- The state a page carries includes a value of an abstract class or an interface, written after its concrete type among those the build sees derive from it (a form's list of `FieldViewModel` subclasses), and a positional record holding a command or a delegate, carried as its data with its behavior taken from the record the model built anew (a list of promotion choices holding the command that promotes), and a record a list's `SelectedItem` binds that cannot travel as a value (a tool holding a geometry), carried as which of the list's records it is; all were `AIOROS044` (GENERATOR-470, GENERATOR-471, GENERATOR-464).
 - `SsrOptions.KeptStateMaxLength` sets the longest sealed view-model state an answer writes and a post may carry, 65,536 characters by default (SSR-681).
 - A field whose change the page's code handles (`IsCheckedChanged`, `ValueChanged`, `SelectionChanged`, `TextChanged` in its code-behind) posts as it changes, and the engine answers it, so the handler runs on the server; a theme the handler sets on the application (`RequestedThemeVariant`) becomes the visitor's theme, kept in the `theme` cookie as `/theme/{name}` keeps it, without changing the application other visitors share; the field's value travels sealed, so each flip raises its event from where the visitor left it, and the handler runs once per change the visitor made, never for the restored value. Ticker's theme switch flipped in the browser and did nothing (Ticker, GENERATOR-455, ENGINE-580, ENGINE-581, ENGINE-582, ENGINE-583, SSR-660, #280).
 - A range control of the app's own (`Knob : RangeBase`) is written as its template over a transparent native range input, which the visitor drags and steps with the keyboard and which posts its `Value`; it was a static drawing (Pulsar, RANGES-65, #281).
@@ -49,6 +50,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A routed event a page's code subscribes with `AddHandler` on an element of its XAML by its `x:Name` (`Sheet.AddHandler(DragDrop.DropEvent, …)`) is sent to the server; the build could not resolve the name, whose field Avalonia's generator declares, so the lab's Forge sheet took no drop (GENERATOR-450).
 - A list box a command fills after the post realized it empty (a search carried with no results, then cleared) realizes only the window it writes, not every item: the lab's Catalog answered "Clear all filters" in 25 s (ITEMS-164).
 - A multiple-selection `ListBox` whose items' `IsSelected` is bound two-way, and a `ColorPicker` whose `Color` is, post as they change, as the desktop's model follows each tap (ITEMS-18, TEXT-18; lab: Nimbus, Hearth).
 - A page whose multi-binding reads another element's layout (`#Frame.Bounds`, the lab's Darkroom clip) names the element and its property in its reason; the engine answers it, as the desktop draws it, because no plan knows that value before the page is laid out (ENGINE-588, #283).

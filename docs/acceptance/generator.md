@@ -870,13 +870,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Livewire and Blazor key a list's items (`wire:key`, `@key`) so a rerender keeps each item's state; `a:Web.ItemKey` already identifies a list's items for posts; Avalonia's `SelectedItem` is one of the list's instances.*
 
-- **Given** a model with a get-only `ObservableCollection<Tab>` of view models with state shown by a list with `a:Web.ItemKey="Path"`, a get-only list of view models with no key, a settable `Tab? Current` bound to the first list's `SelectedItem`, and a settable `Sort Order` bound to the `SelectedItem` of a combo box whose items are a static list (`ItemsSource="{x:Static vm:Sort.All}"`)
+- **Given** a model with a get-only `ObservableCollection<Tab>` of view models with state shown by a list with `a:Web.ItemKey="Path"`, a get-only list of view models with no key, a settable `Tab? Current` bound to the first list's `SelectedItem`, a settable `Sort Order` bound to the `SelectedItem` of a combo box whose items are a static list (`ItemsSource="{x:Static vm:Sort.All}"`), and a settable `Brush? Tool` bound to the `SelectedItem` of a list of records the web cannot carry as values (each holds a `Stream`)
 - **When** a model's text is written after a command reorders the tabs, closes one, opens a new one and selects it, and is read back into a model created anew whose constructor opened the first tabs
-- **Then** each keyed tab is restored into the instance with its key, in the written order, the closed one is gone and the new one is created; the unkeyed list is restored by place; `Current` refers to the restored instance of the selected tab, not a copy, and `Order` to the same instance of the static list.
+- **Then** each keyed tab is restored into the instance with its key, in the written order, the closed one is gone and the new one is created; the unkeyed list is restored by place; `Current` refers to the restored instance of the selected tab, not a copy, `Order` to the same instance of the static list, and `Tool` to the record the new model holds with its key, with no diagnostic (the lab's Patchwork, whose tools hold geometries).
 
 ### GENERATOR-465: State the web cannot carry is AIOROS044 at its declaration
 
-- **Given** a model whose command sets a settable property of a class with no parameterless constructor and no state, a list of records holding a delegate, an interface-typed member that is no list's item, a tuple, and a private field of an app type; machinery it also holds after construction (a `CancellationTokenSource` a command replaces, an `Action` it sets, a command); a list of those records only its loader's `Receive(data)` assigns, and another its `Receive(data)` fills through a method its command calls too (the lab's Forge); the same model shown by a page that names one of them in `a:Web.Forget`; and a model compiled in another assembly with a settable tuple a list's `SelectedItem` binds
+- **Given** a model whose command sets a settable property of a class with no parameterless constructor and no state, a list of records holding a delegate that its command creates, an interface-typed member that is no list's item and whose only implementation cannot be carried, a tuple, and a private field of an app type; machinery it also holds after construction (a `CancellationTokenSource` a command replaces, an `Action` it sets, a command); a list of those records only its loader's `Receive(data)` assigns, and another its `Receive(data)` fills through a method its command calls too (the lab's Forge); the same model shown by a page that names one of them in `a:Web.Forget`; and a model compiled in another assembly with a settable tuple a list's `SelectedItem` binds
 - **When** the page registry is generated
 - **Then** each data member the command writes is `warning AIOROS044` once, at its declaration's line in the model's file, naming the member, its type and why, and the `a:Web.Forget` to add; the forgotten member, the machinery and the loader's data are not reported, and the member of the compiled model is reported at the page's `x:DataType`.
 
@@ -907,6 +907,22 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a model whose `Query` hook calls a method that sets the carried `Results`, whose `Band` hook sets `Hint`, which the page names in `a:Web.Forget`, and a tuple the web cannot carry, a list of facets whose `PropertyChanged` the constructor subscribes to that method, a settable `Plain` with no hook, and a list of nodes whose `IsOpen` hook sets an `Action` the web cannot carry
 - **When** the page registry is generated
 - **Then** `Query` and the facets carry a replay writer and build `Results`, `Band` carries one it always uses, `Plain` carries none, and the tuple is not reported, the hook building it again; `Query`'s replay runs its hook and sets `Results` where its writer does not, and restoring a node's state runs its hook.
+
+### GENERATOR-470: A value of an abstract class or an interface is carried by its concrete type
+
+*Precedent: System.Text.Json's `[JsonDerivedType]` writes a type discriminator before a derived type's members and reads only the types it names; here the closed set of types comes from the compilation instead of from attributes, and a name outside it is refused, never resolved, unlike Json.NET's `TypeNameHandling`. Found in the lab's Forge, whose form holds a list of `FieldViewModel` subclasses.*
+
+- **Given** a model holding a get-only list of an abstract `Field` view model, built from data through a factory into `Text` and `Rating` subclasses that take that data in their constructors, a selection among them, and a settable abstract `Shape` whose `Circle` and `Square` have public parameterless constructors; a second model with an abstract member whose only concrete type is generic, and an interface no type of the build implements, both written by its command; and a model whose settable member is a library's abstract `Tile`, whose `Stone` the build does not read and whose `Glass` the app declares
+- **When** the page registry is generated, and a model's text is written after a command changes a rating's label and scale, the selection and the shape to a square, and read back into a model built anew from the same data, then into one whose field at that key is a text field
+- **Then** the first model carries `Fields`, `Selected` and `Shape` with no diagnostic; the rating's state is restored into the instance the new model built, the selection refers to it, the shape is a new square with its side; the text naming a rating where the model holds a text field is refused; a tile written from a stone leaves the model's own stone, and one written from a glass is a new glass with its tint; the generic type and the stream are `warning AIOROS044`, naming the generic concrete type and the missing implementation.
+
+### GENERATOR-471: A record holding a command keeps the command its model built
+
+*Precedent: Web Forms keeps a control's data in view state and never its event handlers, which the page's code wires again on every request; React's server components send props across the wire and never functions. The desktop's `choice with { IsWhite = … }` keeps the command the constructor gave the record, so the web carries the record's data and takes the command from the record the model built anew. Found in the lab's Chess, whose promotion choices hold the command that promotes.*
+
+- **Given** a model whose constructor builds a list of positional records holding an `Id`, a `Kind`, an `IsWhite` and the model's command, and whose method replaces them with copies (`choice with { IsWhite = false }`); a model whose command creates a record of that shape with another command, and one whose copy of such a record sets its command
+- **When** the page registry is generated, and the first model's text is written after the method and read back into a model created anew, then into one holding fewer records
+- **Then** the first model carries the list with no diagnostic; each restored record has the text's `IsWhite` and the command of the new model; the text naming more records than the model holds is refused; the other two lists are `warning AIOROS044`, naming the line that creates the record and the one whose copy sets its command.
 
 ## Kept page state
 
@@ -1046,9 +1062,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-450: A subscription on an element's name that Avalonia's generator declares is followed
 
-- **Given** an app page whose code-behind subscribes `Pad.Tapped` and `Pad.PointerMoved` with `+=`, `Pad` being a border of its XAML by its `x:Name` whose field Avalonia's name generator declares, which the Aioros generator's compilation does not see
+- **Given** an app page whose code-behind subscribes `Pad.Tapped` and `Pad.PointerMoved` with `+=` and a drop with `Sheet.AddHandler(DragDrop.DropEvent, …)`, `Pad` and `Sheet` being borders of its XAML by their `x:Name` whose fields Avalonia's name generator declares, which the Aioros generator's compilation does not see
 - **When** the page registry is generated
-- **Then** `Aioros.Generated.AiorosHandlers.All` holds `'t'` at the `Pad` element's file, line and column, and `PointerMoved` is one `warning AIOROS066` at its subscription, as for a field the page declares itself (GENERATOR-442, GENERATOR-444).
+- **Then** `Aioros.Generated.AiorosHandlers.All` holds `'t'` at the `Pad` element's file, line and column and `'r'` at the `Sheet` element's (the lab's Forge, whose sheet took no drop), and `PointerMoved` is one `warning AIOROS066` at its subscription, as for a field the page declares itself (GENERATOR-442, GENERATOR-444).
 
 *Precedent: found in the lab's Pulse, whose chat focuses its composer and keeps its feed at the newest message from code-behind, both lost on the web without a word. HTML's `autofocus` is the declarative form of a focus as a page loads, and LiveView's `phx-mounted` with `JS.focus()` and its `focus_wrap` move focus as an element mounts; CSS anchors a scroller at its end with `flex-direction: column-reverse`, as `a:Web.FollowsEnd` does.*
 

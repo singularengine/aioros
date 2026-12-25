@@ -363,6 +363,7 @@ public sealed class WebEventGeneratorTests
             .Source(Avalonia)
             .Source("""
                 using Avalonia.Controls;
+                using Avalonia.Input;
 
                 namespace App.Pages;
 
@@ -372,12 +373,14 @@ public sealed class WebEventGeneratorTests
                     {
                         Pad.Tapped += (_, _) => { };
                         Pad.PointerMoved += (_, _) => { };
+                        Sheet.AddHandler(DragDrop.DropEvent, (_, _) => { });
                     }
                 }
                 """, "Pages/Page.axaml.cs")
             .Xaml("Pages/Page.axaml", """
                 <StackPanel>
                   <Border Name="Pad" />
+                  <Border Name="Sheet" DragDrop.AllowDrop="True" />
                 </StackPanel>
                 """, extra: " x:Class=\"App.Pages.HomePage\"")
             .Run();
@@ -385,8 +388,8 @@ public sealed class WebEventGeneratorTests
         var sites = generated.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("new(typeof(", StringComparison.Ordinal)).ToList();
         var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS066").Select(static diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1).ToList();
 
-        Assert.Equal(["new(typeof(global::App.Pages.HomePage), 't') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },"], sites);
-        Assert.Equal([10], warnings);
+        Assert.Equal(["new(typeof(global::App.Pages.HomePage), 't') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },", "new(typeof(global::App.Pages.HomePage), 'r') { File = @\"/app/Pages/Page.axaml\", Line = 5, Column = 4 },"], sites);
+        Assert.Equal([11], warnings);
     }
 
     [Fact]

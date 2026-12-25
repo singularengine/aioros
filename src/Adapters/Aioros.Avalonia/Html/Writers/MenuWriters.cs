@@ -1,4 +1,5 @@
 using Aioros.Markup;
+using Aioros.Avalonia.Html.Templating;
 using System.Collections;
 using System.Text;
 using Aioros.Avalonia.Controls;
@@ -83,12 +84,67 @@ internal static class MenuWriters
         var entrance = surface is null ? null : FlyoutWriters.Entered(context, surface);
         var look = surface is null ? PopoverLook(context, owner) : context.Sheet.Class(null, SurfaceLooks.Of(surface));
         context.Plan.Literal($"<div popover id=\"{id}\" role=\"menu\" data-aioros-overlay class=\"{CssValues.Join(CssValues.Join("menu " + look, extra), entrance)}\" style=\"position-anchor:--{id};{placement}\">");
-        foreach (var item in items)
+        if (items is SourcedItems { Parent: var parent } && parent.ItemsPanelRoot is Panel panel)
         {
-            WriteItem(context, item, owner);
+            WriteSourced(context, parent, panel, owner);
+        }
+        else
+        {
+            foreach (var item in items)
+            {
+                WriteItem(context, item, owner);
+            }
         }
 
         context.Plan.Literal("</div>");
+    }
+
+    /// <summary>
+    /// The sub-items an item's <c>ItemsSource</c> gives, as the containers its sub-menu realizes: a bound list on the
+    /// plan, its items' presses named by their keys on the engine, as any bound list's.
+    /// </summary>
+    private static void WriteSourced(HtmlContext context, MenuItem parent, Panel panel, Control owner)
+    {
+        if (context.Plan.Planning)
+        {
+            if (ListPlans.Applies(context.Plan, parent))
+            {
+                ListPlans.Write(context.Plan, parent, panel, container => Sourced(context, container, owner), container => Sourced(context, container, owner), context.Flags);
+            }
+            else
+            {
+                context.Plan.Fail("a menu item whose items source is not bound to the model");
+            }
+
+            return;
+        }
+
+        var outer = context.Fields.ItemKey;
+        var list = ItemIdentity.OfPanel(context.Plan, panel, [.. panel.Children]);
+        var mark = context.Fields.EnterList();
+        foreach (var container in panel.Children)
+        {
+            context.EnterListItem(outer, list?.Key, container.DataContext);
+            WriteItem(context, container, owner);
+        }
+
+        context.EnterItem(outer);
+        context.Fields.LeaveList(mark);
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<IPlanNode> Sourced(HtmlContext context, Control container, Control owner)
+    {
+        context.Plan.Begin(container.DataContext);
+        WriteItem(context, container, owner);
+        return context.Plan.End();
+    }
+
+    /// <summary>An item's sub-items its <c>ItemsSource</c> gives, written from the containers its sub-menu realizes.</summary>
+    private sealed class SourcedItems(MenuItem parent) : IEnumerable
+    {
+        public MenuItem Parent => parent;
+
+        public IEnumerator GetEnumerator() => parent.Items.GetEnumerator();
     }
 
     public static void WriteItem(HtmlContext context, object? item, Control owner)
@@ -103,6 +159,9 @@ internal static class MenuWriters
                 break;
             case MenuItem { IsVisible: false }:
                 break;
+            case MenuItem { ItemsSource: not null } sourced when context.Plan.Planning && context.Plan.BoundPath(sourced, ItemsControl.ItemsSourceProperty) is { } path:
+                WriteSourcedParent(context, sourced, owner, path);
+                break;
             case MenuItem { ItemCount: > 0 } parent:
                 WriteParent(context, parent, owner);
                 break;
@@ -110,6 +169,31 @@ internal static class MenuWriters
                 WriteEnabled(context, leaf, () => WriteLeaf(context, leaf, Realized(leaf) ? MenuItemLooks.Of(context, leaf) : null, "mi"));
                 break;
         }
+    }
+
+    /// <summary>
+    /// An item whose sub-items its bound <c>ItemsSource</c> gives, planned for both of Avalonia's looks: an item that opens
+    /// its sub-menu while the source holds items, and a plain item while it is empty, written with the source emptied for
+    /// the time it is written, as its look then is.
+    /// </summary>
+    private static void WriteSourcedParent(HtmlContext context, MenuItem parent, Control owner, string path)
+    {
+        var filled = Flags.Logical(path + ".Count", fallback: false);
+        var empty = Flags.Logical(path + ".Count", fallback: false, complement: true);
+        context.Plan.Begin(context.Plan.Scope);
+        WriteParent(context, parent, owner);
+        context.Plan.Add(new ConditionNode(filled.Getter, context.Plan.End()) { Source = filled.Spec });
+        context.Plan.Begin(context.Plan.Scope);
+        using (LocalBindings.Override(parent, ItemsControl.ItemsSourceProperty, Array.Empty<object>()))
+        {
+            Settled.Rebuilt(parent);
+            Probes.Resettle(parent);
+            WriteEnabled(context, parent, () => WriteLeaf(context, parent, Realized(parent) ? MenuItemLooks.Of(context, parent) : null, "mi"));
+        }
+
+        Settled.Rebuilt(parent);
+        Probes.Resettle(parent);
+        context.Plan.Add(new ConditionNode(empty.Getter, context.Plan.End()) { Source = empty.Spec });
     }
 
     /// <summary>Writes an item once for each enabled state when its <c>IsEnabled</c> is bound to the model, as any control whose enabled state varies is (<see cref="EnabledStates"/>), so each render writes it disabled or not and its press as the state allows (SSR-491).</summary>
@@ -131,6 +215,12 @@ internal static class MenuWriters
     }
 
     private static bool Realized(MenuItem item) => item.Bounds.Width > 0;
+
+    /// <summary>
+    /// An item's sub-items as its sub-menu shows them: for an <c>ItemsSource</c>, the menu item containers Avalonia makes for its
+    /// data once the sub-menu lays them out, styled by the app's <c>MenuItem.parent &gt; MenuItem</c> setters.
+    /// </summary>
+    private static IEnumerable Containers(MenuItem parent) => parent.ItemsSource is null ? parent.Items : new SourcedItems(parent);
 
     private static void WriteSeparator(HtmlContext context, Control separator)
     {
@@ -223,7 +313,7 @@ internal static class MenuWriters
         var popup = parent.GetVisualDescendants().OfType<Popup>().FirstOrDefault();
         if (popup is null || !Realized(parent))
         {
-            WritePopover(context, id, parent.Items, owner, fallback, null);
+            WritePopover(context, id, Containers(parent), owner, fallback, null);
             return;
         }
 
@@ -245,7 +335,7 @@ internal static class MenuWriters
                 }
                 else
                 {
-                    WritePopover(context, id, parent.Items, owner, placement, shown);
+                    WritePopover(context, id, Containers(parent), owner, placement, shown);
                 }
             });
         }
@@ -260,7 +350,7 @@ internal static class MenuWriters
     {
         if (parent.ItemsSource is not null || parent.Items.Any(item => item is not Control))
         {
-            WritePopover(context, id, parent.Items, owner, placement, surface);
+            WritePopover(context, id, Containers(parent), owner, placement, surface);
             return;
         }
 
@@ -284,6 +374,10 @@ internal static class MenuWriters
     /// click, which Avalonia's item turns into its checked state as it does on the desktop; an item that cannot take the
     /// focus (a label) is a plain row.
     /// </summary>
+    /// <summary>Whether a press of the item posts: it runs a command, toggles, or has a <c>Click</c> the page's code handles, which the server raises.</summary>
+    private static bool Presses(MenuItem item) =>
+        item.Command is not null || (item.IsEffectivelyEnabled && (item.ToggleType != MenuItemToggleType.None || Events.HandledEvents.Calls(item, Events.HandledEvents.Clicked)));
+
     private static void WriteLeaf(HtmlContext context, MenuItem item, MenuItemLook? look, string classes)
     {
         var href = Web.GetHref(item);
@@ -291,7 +385,7 @@ internal static class MenuWriters
         var (on, off) = checks is not null && look is not null ? (MenuItemLooks.Checked(context, item, true), MenuItemLooks.Checked(context, item, false)) : (look, look);
         var names = on?.Classes == off?.Classes ? CssValues.Join(classes, look?.Classes) : null;
         var tab = classes == "mi" ? " tabindex=\"-1\"" : string.Empty;
-        if (item.Command is not null || (item.ToggleType != MenuItemToggleType.None && item.IsEffectivelyEnabled))
+        if (Presses(item))
         {
             context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
             context.Button(item);

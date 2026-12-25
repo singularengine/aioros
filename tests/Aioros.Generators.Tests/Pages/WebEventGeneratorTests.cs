@@ -88,6 +88,7 @@ public sealed class WebEventGeneratorTests
             }
             public class ScrollViewer : Control
             {
+                public double Offset { get; set; }
                 public void ScrollToEnd() { }
                 public void ScrollToHome() { }
             }
@@ -103,7 +104,44 @@ public sealed class WebEventGeneratorTests
                 public event System.EventHandler<Avalonia.Interactivity.RoutedEventArgs>? Click;
             }
             public class UserControl : Control { }
-            public class Window : Control { }
+            public class Window : Control
+            {
+                public void Show() { }
+            }
+            public class MenuItem : Control
+            {
+                public static readonly Avalonia.Interactivity.RoutedEvent<Avalonia.Interactivity.RoutedEventArgs> ClickEvent = new();
+                public event System.EventHandler<Avalonia.Interactivity.RoutedEventArgs>? Click;
+            }
+            public class NativeMenuItem : Avalonia.AvaloniaObject
+            {
+                public event System.EventHandler? Click;
+            }
+        }
+        namespace Avalonia.Controls.ApplicationLifetimes
+        {
+            public interface IClassicDesktopStyleApplicationLifetime
+            {
+                void Shutdown(int exitCode = 0);
+            }
+        }
+        namespace Avalonia.Platform.Storage
+        {
+            public interface IStorageProvider
+            {
+                System.Threading.Tasks.Task<object?> SaveFilePickerAsync(object options);
+                System.Threading.Tasks.Task<object?> OpenFilePickerAsync(object options);
+                System.Threading.Tasks.Task<object?> OpenFolderPickerAsync(object options);
+                bool CanOpen { get; }
+                bool CanPickFolder { get; }
+            }
+        }
+        namespace Avalonia.Animation
+        {
+            public class Animation
+            {
+                public System.Threading.Tasks.Task RunAsync(Avalonia.Visual control) => System.Threading.Tasks.Task.CompletedTask;
+            }
         }
         """;
 
@@ -369,6 +407,7 @@ public sealed class WebEventGeneratorTests
                         List.ScrollIntoView(0);
                         Scroller.Loaded += (_, _) => Scroller.ScrollToHome();
                         Loaded += (_, _) => new Border().Focus();
+                        Scroller.Loaded += (_, _) => Scroller.Offset = 120;
                     }
                 }
 
@@ -392,12 +431,13 @@ public sealed class WebEventGeneratorTests
             .ToList();
         var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
 
-        Assert.Equal([15, 16, 17, 18, 19], warnings.Select(static warning => warning.Line));
+        Assert.Equal([15, 16, 17, 18, 19, 20], warnings.Select(static warning => warning.Line));
         Assert.All(warnings, static warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
         Assert.All(warnings, static warning => Assert.Contains("does not run in the browser", warning.Message, StringComparison.Ordinal));
         Assert.StartsWith("'Composer.Focus()' does not run in the browser: the focus a handler gives once the page is shown stays on the server", warnings[0].Message, StringComparison.Ordinal);
         Assert.StartsWith("'Row.BringIntoView()' does not run in the browser: the browser keeps its own scroll", warnings[1].Message, StringComparison.Ordinal);
         Assert.Contains("cannot find new Border()", warnings[4].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'Scroller.Offset = …' does not run in the browser: the browser keeps its own scroll; bind the viewer's Offset to the model", warnings[5].Message, StringComparison.Ordinal);
         Assert.All(warnings, static warning => Assert.Contains("ScrollToEnd on a named ScrollViewer", warning.Message, StringComparison.Ordinal));
         Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("'E'", generated, StringComparison.Ordinal);
@@ -450,5 +490,121 @@ public sealed class WebEventGeneratorTests
         var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
         Assert.DoesNotContain("'F'", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("'E'", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-453")]
+    public void ACallOrAnElementOnlyTheDesktopHasIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Animation;
+                using Avalonia.Controls;
+                using Avalonia.Controls.ApplicationLifetimes;
+                using Avalonia.Platform.Storage;
+
+                namespace App.Pages;
+
+                public sealed class GlanceWindow : Window { }
+
+                public partial class HomePage : UserControl
+                {
+                    public async void Export(IStorageProvider storage, IClassicDesktopStyleApplicationLifetime desktop, Border flyer)
+                    {
+                        await storage.SaveFilePickerAsync(new object());
+                        await storage.OpenFilePickerAsync(new object());
+                        await new Animation().RunAsync(flyer);
+                        new GlanceWindow().Show();
+                        desktop.Shutdown();
+                    }
+                }
+
+                public sealed class Glance : Window
+                {
+                    public Glance() => new GlanceWindow().Show();
+                }
+
+                public partial class Folders : UserControl
+                {
+                    public async void Choose(IStorageProvider storage)
+                    {
+                        if (storage is { CanPickFolder: true })
+                        {
+                            await storage.OpenFolderPickerAsync(new object());
+                        }
+
+                        if (storage.CanOpen)
+                        {
+                            await storage.OpenFilePickerAsync(new object());
+                        }
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", "<StackPanel />", extra: " x:Class=\"App.Pages.HomePage\"")
+            .File("App.axaml", """
+                <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="App.App">
+                  <TrayIcon.Icons>
+                    <TrayIcons>
+                      <TrayIcon ToolTipText="App" />
+                    </TrayIcons>
+                  </TrayIcon.Icons>
+                </Application>
+                """)
+            .Run();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS071")
+            .Select(static diagnostic => (File: System.IO.Path.GetFileName(diagnostic.Location.GetLineSpan().Path), Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.Severity, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture)))
+            .OrderBy(static warning => warning.File, StringComparer.Ordinal).ThenBy(static warning => warning.Line)
+            .ToList();
+
+        Assert.Equal([("App.axaml", 4), ("Page.axaml.cs", 14), ("Page.axaml.cs", 15), ("Page.axaml.cs", 16), ("Page.axaml.cs", 17), ("Page.axaml.cs", 18)], warnings.Select(static warning => (warning.File, warning.Line)));
+        Assert.All(warnings, static warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, static warning => Assert.Contains("does nothing on the web", warning.Message, StringComparison.Ordinal));
+        Assert.StartsWith("'TrayIcon' does nothing on the web: a tray icon", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'IStorageProvider.SaveFilePickerAsync()' does nothing on the web: the page's code runs on the server, which has no window of the visitor's to open a save dialog in", warnings[1].Message, StringComparison.Ordinal);
+        Assert.Contains("a FilePicker lets the visitor choose a file", warnings[2].Message, StringComparison.Ordinal);
+        Assert.Contains("declare the motion in XAML", warnings[3].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'new GlanceWindow()' does nothing on the web: the web shows one page", warnings[4].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'IClassicDesktopStyleApplicationLifetime.Shutdown()' does nothing on the web", warnings[5].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-454")]
+    public void AMenuItemsClickIsNamedAtBuildTimeAndANativeMenuItemsIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+                using Avalonia.Interactivity;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    private readonly NativeMenuItem _tray = new();
+
+                    public HomePage() => _tray.Click += (_, _) => { };
+
+                    private void OnOpen(object? sender, RoutedEventArgs e) { }
+
+                    private void OnSave(object? sender, RoutedEventArgs e) { }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                  <MenuItem Header="Open" Click="OnOpen" />
+                  <Button Click="OnSave" />
+                </StackPanel>
+                """, extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+        var sites = generated.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("new(typeof(", StringComparison.Ordinal)).ToList();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS067")
+            .Select(static diagnostic => (diagnostic.Id, Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture))).ToList();
+
+        Assert.Equal(["new(typeof(global::App.Pages.HomePage), 'l') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },"], sites);
+        Assert.Equal([("AIOROS066", 10)], warnings.Select(static warning => (warning.Id, warning.Line)));
+        Assert.StartsWith("'NativeMenuItem.Click' is handled here, but its handler does not run on the web and Aioros does not translate it: a native menu", warnings[0].Message, StringComparison.Ordinal);
     }
 }

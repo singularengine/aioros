@@ -2499,3 +2499,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is reusable and writes the control's empty box and the model's text, the same HTML as a page compiled with that model; an app's control that renders the same bound list itself keeps failing the plan with `Marquee.Items is bound, and the plan does not follow it`.
 
 *Precedent: found in Ledger, whose account page went to the engine for its toaster's `Items`; a control that draws nothing is an empty box whatever its own properties hold (Avalonia measures a `Control` without children at nothing), and what it shows elsewhere, a `WindowNotificationManager`'s card, is the engine's (the page's `Notices`).*
+
+### ENGINE-576: A window the page's code opens on the server is closed
+
+*Precedent: Avalonia shows a second `Window` the code opens on the user's desktop; the server has no visitor's desktop, and a window left open there is held for every press, as a Blazor Server circuit holds what its handlers allocate; found in the lab's StudioShell, whose "New window" item opens one.*
+
+- **Given** a page whose menu item's `Click` handler opens a new window and logs `opened`, the window logging `closed` as it closes
+- **When** a post presses the item
+- **Then** the log is `opened`, `closed`: the window is closed within the post, and the page's own window is not; a window opened outside a press, as the engine's own and a test's are, stays open.

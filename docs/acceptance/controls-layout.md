@@ -667,3 +667,10 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** it is laid out in Chromium at 1200×800
 - **Then** the topmost element over the pane, over the menu and over the content is the scrim.
 
+### LAYOUT-119: A scroll viewer in a box of fixed height scrolls inside it
+
+*Precedent: Avalonia measures a scroll viewer with the finite height its ancestors hand down and scrolls what is taller, clipping it; CSS needs `overflow:auto` on the box for the same (shadcn's `ScrollArea` in a sized container); found in the lab's Folio, whose export preview spilled over the dialog's buttons.*
+
+- **Given** a dialog's vertical stack holding a border `Height="200"` around a Fluent scroll viewer of a long wrapped text, followed by a button, and, in the same stack, a scroll viewer around a short text with no bounded ancestor below the stack
+- **When** the page is laid out in the browser
+- **Then** the first viewer's box scrolls vertically (`overflow-y:auto`, its scroll height above its client height) and the border stays 200 px tall, so the button below it is what the pointer finds; the second viewer does not scroll (`overflow-y:visible`), as Avalonia measures it with an infinite height.

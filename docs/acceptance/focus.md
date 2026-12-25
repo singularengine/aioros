@@ -119,3 +119,19 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Then** the first page posts nothing, and the second posts the default button alone (`_btn` naming it), never the first submit button the browser's implicit submission would press.
 
 *Precedent: Avalonia presses a window's `IsDefault` button on an Enter nothing handled and nothing else; the HTML specification's implicit submission presses the form's first submit button, whatever it is.*
+
+### FOCUS-22: An Escape key binding fires while the visitor types in a text field
+
+*Precedent: Avalonia's `TextBox` leaves Escape unhandled, so a window's `KeyBinding Gesture="Escape"` closes an editor whatever has the focus, as the desktop render shows; found in the lab's Calendar, whose editor did not close on Escape with the caret in its title box.*
+
+- **Given** a document-level key button for `Escape` and one for `KeyN` without a modifier, and a text field
+- **When** the visitor presses Escape, then N, in the text field
+- **Then** the Escape button runs once and the N is typed into the field without running its button.
+
+### FOCUS-23: A page's key binding fires after a click on nothing
+
+*Precedent: Avalonia keeps the focus where it was when the pointer presses an element that cannot take it, so a page's `UserControl.KeyBindings` still fire; the browser moves the focus to the body on such a click, or when the focused element leaves the page; found in the lab's Board, whose Escape did not close the drawer opened with the mouse.*
+
+- **Given** a scoped key button for `Escape` before a box holding a button, and a page outside the box
+- **When** the visitor focuses the button and clicks the empty page, then presses Escape; and, on a fresh page whose focus is on the body and was never given, presses Escape
+- **Then** the Escape button runs both times.

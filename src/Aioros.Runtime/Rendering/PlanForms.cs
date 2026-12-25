@@ -219,7 +219,7 @@ public static class PlanForms
         name.Length > 2 && (name.StartsWith("_s", StringComparison.Ordinal) || name.StartsWith("_m", StringComparison.Ordinal)) && ItemKeys.Bare(name.AsSpan(2)).IndexOfAnyExceptInRange('0', '9') < 0;
 
     /// <summary>
-    /// Why the plan would leave this post to the engine, without binding anything: the travelling states it cannot restore,
+    /// Why the plan would leave this post to the engine, without binding anything: a text box's selection, the travelling states it cannot restore,
     /// the fields it holds no description of, the fields it cannot bind, or kept fields the post carries, whose values only the engine shows; nothing when it binds
     /// the post.
     /// </summary>
@@ -234,11 +234,11 @@ public static class PlanForms
         var undescribed = fields.Fields.Where(field => Undescribed(field, form)).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
-        return states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states)
+        return PostedSelections.Refusal(form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states)
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
-            : UndescribedButton(fields, form);
+            : UndescribedButton(fields, form));
     }
 
     /// <summary>The refusal of a post pressing a button the plan wrote without a command (a menu item's, a flyout's), or nothing.</summary>
@@ -494,7 +494,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (!fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (PostedSelections.Of(form) is not null || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }

@@ -290,6 +290,52 @@ public sealed class KeyboardScriptTests
     }
 
     [Fact]
+    [Trait("AC", "FOCUS-22")]
+    public async Task AnEscapeKeyBindingFiresWhileTheVisitorTypesInATextFieldAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <button id="close" type="button" hidden data-aioros-key="Escape" onclick="hits.push(this.id)"></button>
+            <button id="new" type="button" hidden data-aioros-key="KeyN" onclick="hits.push(this.id)"></button><input id="title" value="">
+            """);
+        var page = stage.Page;
+        await page.EvaluateAsync("() => { window.hits = []; }");
+
+        await page.FocusAsync("#title");
+        await page.Keyboard.PressAsync("Escape");
+        await page.Keyboard.PressAsync("n");
+        var hits = await page.EvaluateAsync<string[]>("() => window.hits");
+        var typed = await page.EvaluateAsync<string>("() => document.querySelector('#title').value");
+
+        Assert.Equal(["close"], hits);
+        Assert.Equal("n", typed);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-23")]
+    public async Task APagesKeyBindingFiresAfterAClickOnNothingAsync()
+    {
+        const string Markup = """
+            <button id="close" type="button" hidden data-aioros-scope data-aioros-key="Escape" onclick="hits.push(this.id)"></button>
+            <div id="page" style="height:300px"><button id="open" type="button">Open</button></div>
+            """;
+        await using var stage = await Stage.StartAsync(Markup);
+        var page = stage.Page;
+        await page.EvaluateAsync("() => { window.hits = []; }");
+        await page.FocusAsync("#open");
+        await page.Mouse.ClickAsync(700, 500);
+        var active = await page.EvaluateAsync<string>("() => document.activeElement.tagName");
+        await page.Keyboard.PressAsync("Escape");
+
+        await using var fresh = await Stage.StartAsync(Markup);
+        await fresh.Page.EvaluateAsync("() => { window.hits = []; }");
+        await fresh.Page.Keyboard.PressAsync("Escape");
+
+        Assert.Equal("BODY", active);
+        Assert.Equal(["close"], await page.EvaluateAsync<string[]>("() => window.hits"));
+        Assert.Equal(["close"], await fresh.Page.EvaluateAsync<string[]>("() => window.hits"));
+    }
+
+    [Fact]
     [Trait("AC", "FOCUS-21")]
     public async Task EnterInATextFieldPressesOnlyThePagesDefaultButtonAsync()
     {

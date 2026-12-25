@@ -1101,4 +1101,53 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
     }
 
     private static (int, int, int) Rgb((byte R, byte G, byte B) pixel) => (pixel.R, pixel.G, pixel.B);
+
+    [Fact]
+    [Trait("AC", "BUTTONS-144")]
+    public async Task ACheckBoxWithACommandRunsItAsItIsClickedAsync()
+    {
+        const string Body = """<CheckBox IsChecked="{Binding Done, Mode=OneWay}" Content="Help centre" Command="{Binding ToggleCommand}" CommandParameter="s1" />""";
+        var model = new Checklist();
+        var html = await fixture.HtmlAsync(Body, model);
+        var press = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" hidden data-aioros-presses></button>");
+
+        var outcome = await fixture.PostAsync(Body, model, ("_btn", press.Groups[1].Value));
+        var after = EngineFixture.Body(outcome.Page!, model);
+
+        Assert.True(press.Success, html);
+        Assert.EndsWith("|s1", press.Groups[1].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-change", html, StringComparison.Ordinal);
+        Assert.Equal("s1", model.Toggled);
+        Assert.Contains(" checked", after, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "TEXT-102")]
+    public async Task ATextBoxsBoundSelectionTravelsWithAPressAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TextBox Text="{Binding Text}" SelectionStart="{Binding SelectionStart, Mode=TwoWay}" SelectionEnd="{Binding SelectionEnd, Mode=TwoWay}" />
+              <Button Content="Bold" Command="{Binding BoldCommand}" />
+            </StackPanel>
+            """;
+        var html = await fixture.HtmlAsync(Body, new Manuscript());
+        var field = System.Text.RegularExpressions.Regex.Match(html, "<input type=\"text\" name=\"(f[^\"]+)\"[^>]* data-aioros-selection");
+        var button = System.Text.RegularExpressions.Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\"");
+        var model = new Manuscript();
+
+        var outcome = await fixture.PostAsync(Body, model, (field.Groups[1].Value, "hello world"), (field.Groups[1].Value + "!s", "6,11"), ("_btn", button.Groups[1].Value));
+        var forged = new Manuscript();
+        await fixture.PostAsync(Body, forged, (field.Groups[1].Value, "hello world"), (field.Groups[1].Value + "!s", "6;11"), ("_btn", button.Groups[1].Value));
+
+        Assert.True(field.Success, html);
+        var compiled = await fixture.CompileAsync(Body, new Manuscript());
+        var planned = new Manuscript();
+        var form = System.Collections.Immutable.ImmutableDictionary.CreateRange(new Dictionary<string, string> { [field.Groups[1].Value] = "hello world", [field.Groups[1].Value + "!s"] = "6,11", ["_btn"] = button.Groups[1].Value });
+        Assert.True(compiled.Reusable, compiled.Failure);
+        Assert.Null(await PlanForms.ApplyAsync(compiled.Plan, [planned], form, new Plans.AdapterSlotResolver()));
+        Assert.Equal("hello world", planned.Text);
+        Assert.Contains("hello **world**", EngineFixture.Body(outcome.Page!, model), StringComparison.Ordinal);
+        Assert.Equal("****hello world", forged.Text);
+    }
 }

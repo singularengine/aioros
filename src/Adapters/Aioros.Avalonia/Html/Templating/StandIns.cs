@@ -21,16 +21,7 @@ internal static class StandIns
         ((items.ItemTemplate as DataTemplate)?.DataType ?? ItemType(items.ItemsSource?.GetType())) is { } type ? Fill(items, type) : null;
 
     /// <summary>Fills the list with one stand-in of the given type, or nothing when no stand-in can be made of it.</summary>
-    public static IDisposable? Fill(ItemsControl items, Type type)
-    {
-        if ((type.IsAbstract || type.IsInterface ? Implementation(type) : type) is not { } concrete)
-        {
-            return null;
-        }
-
-        var item = concrete == typeof(string) ? string.Empty : concrete == typeof(object) ? new object() : WithTexts(RuntimeHelpers.GetUninitializedObject(concrete));
-        return Fill(items, item);
-    }
+    public static IDisposable? Fill(ItemsControl items, Type type) => Make(type) is { } item ? Fill(items, item) : null;
 
     /// <summary>Fills the list with the given item alone, above its binding, which the plan still reads.</summary>
     public static IDisposable? Fill(ItemsControl items, object item) => Fill(items, [item]);
@@ -46,6 +37,17 @@ internal static class StandIns
         Realization.Realize(items);
         TopLevel.GetTopLevel(items)?.UpdateLayout();
         return new Leases([lease, .. Enumerable.Reverse(held)]);
+    }
+
+    /// <summary>A stand-in of the given type, or nothing when none can be made of it.</summary>
+    public static object? Make(Type type)
+    {
+        if ((type.IsAbstract || type.IsInterface ? Implementation(type) : type) is not { } concrete)
+        {
+            return null;
+        }
+
+        return concrete == typeof(string) ? string.Empty : concrete == typeof(object) ? new object() : WithTexts(Constructed(concrete) ?? RuntimeHelpers.GetUninitializedObject(concrete));
     }
 
     /// <summary>
@@ -70,6 +72,53 @@ internal static class StandIns
         }
 
         return item;
+    }
+
+    /// <summary>
+    /// The stand-in made by its public constructor of the fewest parameters, each given an empty text, an empty list or
+    /// its type's default, so the members the constructor fills (a primary constructor's lists) are empty, not null.
+    /// </summary>
+    private static object? Constructed(Type type)
+    {
+        if (type.GetConstructors().OrderBy(static constructor => constructor.GetParameters().Length).FirstOrDefault() is not { } constructor)
+        {
+            return null;
+        }
+
+        var arguments = constructor.GetParameters().Select(static parameter => parameter.ParameterType == typeof(string) ? string.Empty
+            : Empty(parameter.ParameterType) ?? (parameter.ParameterType.IsValueType ? RuntimeHelpers.GetUninitializedObject(parameter.ParameterType) : null)).ToArray();
+        try
+        {
+            return constructor.Invoke(arguments);
+        }
+        catch (TargetInvocationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// An empty list of a collection member's type (an array, an immutable array or list, a list or an observable
+    /// collection), so the stand-in's children are no items, as a model's empty list is, rather than a null or default
+    /// value its getters and bindings would fail on.
+    /// </summary>
+    private static object? Empty(Type type)
+    {
+        if (type.IsArray)
+        {
+            return Array.CreateInstance(type.GetElementType()!, 0);
+        }
+
+        if (!type.IsGenericType || type.GetGenericArguments() is not [var element])
+        {
+            return null;
+        }
+
+        var definition = type.GetGenericTypeDefinition();
+        return definition == typeof(ImmutableArray<>) ? typeof(ImmutableArray<>).MakeGenericType(element).GetField(nameof(ImmutableArray<int>.Empty))!.GetValue(null)
+            : definition == typeof(ImmutableList<>) ? typeof(ImmutableList<>).MakeGenericType(element).GetField(nameof(ImmutableList<int>.Empty))!.GetValue(null)
+            : definition == typeof(List<>) || definition == typeof(System.Collections.ObjectModel.ObservableCollection<>) ? Activator.CreateInstance(type)
+            : null;
     }
 
     private static bool Member(Type type, ImmutableHashSet<Type> made) =>

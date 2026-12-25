@@ -56,6 +56,29 @@ public sealed class TransitionScriptTests
         Assert.Equal("0 0 Jupiter", still);
     }
 
+    [Fact]
+    [Trait("AC", "NAVIGATION-120")]
+    public async Task TheLeavingContentKeepsItsLookWhileItLeavesAsync()
+    {
+        static string Faded(string style, string content) =>
+            style + "<div id=\"t\" style=\"position:relative\" data-aioros-transition=\"fade 400 ease-in ease-out\"><div id=\"c\">" + content + "</div></div>";
+        const string Month = "<style data-css data-aioros-style=\"cal:1\">.m{display:grid;grid-template-columns:1fr 1fr}</style>";
+        const string Week = "<style data-css data-aioros-style=\"cal:2\">.w{display:flex}</style>";
+
+        await using var stage = await Stage.StartAsync(ReducedMotion.NoPreference, Faded(string.Empty, "Earth"), Faded(Month, "<div class=\"m\"><i>1</i><i>2</i></div>"), Faded(Week, "<div class=\"w\"><i>Mon</i></div>"));
+        await stage.NextAsync();
+        await stage.Page.EvaluateAsync("() => document.getAnimations().forEach(a => a.finish())");
+        await stage.Page.WaitForFunctionAsync($"() => !document.querySelector('{Leaving}')", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        await stage.NextAsync();
+        var leaving = await stage.Page.EvaluateAsync<string>($"() => {{ const g = getComputedStyle(document.querySelector('#t > {Leaving} .m')); return [g.display, g.gridTemplateColumns.split(' ').length, document.head.querySelectorAll('style[data-aioros-style]').length].join(' ') }}");
+        await stage.Page.EvaluateAsync("() => document.getAnimations().forEach(a => a.finish())");
+        await stage.Page.WaitForFunctionAsync($"() => !document.querySelector('{Leaving}')", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var after = await stage.Page.EvaluateAsync<string>("() => [[...document.styleSheets].some(s => [...s.cssRules].some(r => r.selectorText === '.m')), getComputedStyle(document.querySelector('#c .w')).display].join(' ')");
+
+        Assert.Equal("grid 2 1", leaving);
+        Assert.Equal("false flex", after);
+    }
+
     /// <summary>A page that shows one markup per step, each post moving to the next, in Chromium with the transition module loaded.</summary>
     private sealed class Stage(WebApplication app, IPlaywright playwright, IBrowser browser, IPage page, Steps steps) : IAsyncDisposable
     {
@@ -85,6 +108,9 @@ public sealed class TransitionScriptTests
             var playwright = await Playwright.CreateAsync();
             var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
             var page = await browser.NewPageAsync(new() { ReducedMotion = motion });
+            var devtools = await page.Context.NewCDPSessionAsync(page);
+            await devtools.SendAsync("Animation.enable");
+            await devtools.SendAsync("Animation.setPlaybackRate", new Dictionary<string, object> { ["playbackRate"] = 0 });
             var module = page.WaitForResponseAsync(response => response.Url.Contains(TransitionScript.Prefix, StringComparison.Ordinal));
             await page.GotoAsync(Address(app) + "/transition");
             await module.WaitAsync(TestContext.Current.CancellationToken);

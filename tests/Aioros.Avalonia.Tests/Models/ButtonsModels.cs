@@ -197,3 +197,33 @@ public sealed partial class LockedChoices : ObservableObject
 
     public string State => string.Join('|', Index, Pick, Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), Day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), Tint, First, Second);
 }
+
+public sealed partial class Checklist : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool Done { get; set; }
+
+    public string? Toggled { get; private set; }
+
+    [RelayCommand]
+    private void Toggle(string id)
+    {
+        Toggled = id;
+        Done = !Done;
+    }
+}
+
+public sealed partial class Manuscript : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Text { get; set; } = "hello world";
+
+    [ObservableProperty]
+    public partial int SelectionStart { get; set; }
+
+    [ObservableProperty]
+    public partial int SelectionEnd { get; set; }
+
+    [RelayCommand]
+    private void Bold() => Text = Text[..SelectionStart] + "**" + Text[SelectionStart..SelectionEnd] + "**" + Text[SelectionEnd..];
+}

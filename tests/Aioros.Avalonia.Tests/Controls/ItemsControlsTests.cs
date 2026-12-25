@@ -256,6 +256,45 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-159")]
+    public async Task ABoundTreeViewThatIsEmptyAsThePageIsCompiledIsPlannedAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TreeView ItemsSource="{Binding Folders}">
+                <TreeView.ItemTemplate>
+                  <TreeDataTemplate ItemsSource="{Binding Items}">
+                    <TextBlock Text="{Binding Name}" />
+                  </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+              </TreeView>
+              <TreeView ItemsSource="{Binding Regions}">
+                <TreeView.DataTemplates>
+                  <TreeDataTemplate DataType="m:Region" ItemsSource="{Binding Cities}"><TextBlock Text="{Binding Name}" /></TreeDataTemplate>
+                  <TreeDataTemplate DataType="m:City" ItemsSource="{Binding Streets}"><TextBlock Text="{Binding Name}" FontWeight="Bold" /></TreeDataTemplate>
+                  <TreeDataTemplate DataType="m:Street"><TextBlock Text="{Binding Name}" /></TreeDataTemplate>
+                </TreeView.DataTemplates>
+              </TreeView>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new Forest([], []));
+        Assert.True(page.Reusable, page.Failure);
+        var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+        var models = new[]
+        {
+            new Forest([new Folder("Docs", new Folder("Report")), new Folder("Music")], [new Region("North", new City("Oslo", new Street("Karl Johans gate")))]),
+            new Forest([new Folder("Music", new Folder("Rock", new Folder("1970s")))], [new Region("West", new City("Bergen"), new City("Stavanger", new Street("Torget")))]),
+        };
+
+        foreach (var model in models)
+        {
+            var expected = EngineFixture.Body(await fixture.CompileAsync(Body, model), model);
+            Assert.Equal(expected, EngineFixture.Body(page, model));
+            Assert.Equal(expected, EngineFixture.Body(saved, model));
+        }
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-08")]
     public async Task CarouselsAreScrollSnapSlidesAsync()
     {

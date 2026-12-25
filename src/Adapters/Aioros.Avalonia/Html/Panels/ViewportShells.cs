@@ -53,13 +53,21 @@ internal static class ViewportShells
         var roles = new Dictionary<Control, string>();
         foreach (var scroll in root.GetLogicalDescendants().Prepend(root).OfType<ScrollViewer>())
         {
-            if (scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled || Chain(scroll) is not { } chain)
+            if (scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
             {
                 continue;
             }
 
-            roles[scroll] = Fill + " " + (ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll) + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
-            chain.ForEach(element => roles.TryAdd(element, Fill));
+            var scrolls = ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll;
+            if (Chain(scroll) is { } chain)
+            {
+                roles[scroll] = Fill + " " + scrolls + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
+                chain.ForEach(element => roles.TryAdd(element, Fill));
+            }
+            else if (ScrollFrames.Frame(scroll) is null && Bounded(scroll))
+            {
+                roles[scroll] = scrolls;
+            }
         }
 
         return roles;
@@ -86,6 +94,29 @@ internal static class ViewportShells
                 default:
                     return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether Avalonia gives a scroll viewer outside a window-filling chain a finite height: its own height or maximum, or
+    /// that of an ancestor its stretched parents hand down (a dialog's preview box), before a vertical stack or another
+    /// viewer measures it with an infinite one; such a viewer scrolls its content in its box where the web would let it spill.
+    /// </summary>
+    private static bool Bounded(ScrollViewer scroll)
+    {
+        for (Control child = scroll; ; )
+        {
+            if (!double.IsNaN(child.Height) || !double.IsPositiveInfinity(child.MaxHeight))
+            {
+                return true;
+            }
+
+            if (child.VerticalAlignment != VerticalAlignment.Stretch || child.Parent is not Control parent || parent is TopLevel || parent is StackPanel { Orientation: Orientation.Vertical } or ScrollViewer or ItemsControl or Canvas or WrapPanel)
+            {
+                return false;
+            }
+
+            child = parent;
         }
     }
 

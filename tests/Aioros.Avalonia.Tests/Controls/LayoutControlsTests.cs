@@ -1679,4 +1679,41 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         Assert.Contains("@media (min-width:768px){.pv", split.Css, StringComparison.Ordinal);
         Assert.Contains("@media (max-width:767.98px){.pv", split.Css, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-119")]
+    public async Task AScrollViewerInABoxOfFixedHeightScrollsInsideItAsync()
+    {
+        var text = string.Join(' ', Enumerable.Repeat("words", 400));
+        var page = await fixture.CompileAsync($$"""
+            <Panel>
+              <Border Background="#80000000">
+                <Border Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20" Background="#222222">
+                  <StackPanel Spacing="18">
+                    <Border Height="200" Background="#141518">
+                      <ScrollViewer Name="Preview"><TextBlock TextWrapping="Wrap" Text="{{text}}" /></ScrollViewer>
+                    </Border>
+                    <ScrollViewer><TextBlock Text="short" /></ScrollViewer>
+                    <Button Content="Save" />
+                  </StackPanel>
+                </Border>
+              </Border>
+            </Panel>
+            """);
+
+        var laid = await BrowserLayout.EvaluateAsync(page, 900, 900, """
+            () => {
+              const words = [...document.querySelectorAll('div')].find(d => d.textContent.startsWith('words') && !d.children.length);
+              const short = [...document.querySelectorAll('div')].find(d => d.textContent === 'short' && !d.children.length);
+              let framed = null;
+              for (let y = words; y; y = y.parentElement) if (getComputedStyle(y).height === '200px') framed = y;
+              const box = framed.firstElementChild;
+              const save = [...document.querySelectorAll('button')].find(b => b.textContent === 'Save').getBoundingClientRect();
+              const shortViewer = short.parentElement.parentElement.parentElement;
+              return [getComputedStyle(box).overflowY, box.scrollHeight > box.clientHeight, framed.getBoundingClientRect().height, document.elementFromPoint(save.x + 4, save.y + 4).closest('button')?.textContent, getComputedStyle(shortViewer).overflowY].join(' ');
+            }
+            """);
+
+        Assert.Equal("auto true 200 Save visible", laid);
+    }
 }

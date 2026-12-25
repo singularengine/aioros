@@ -20,6 +20,8 @@ public sealed partial class Editor : ObservableObject
 
     public System.Collections.Immutable.ImmutableArray<string> Commands { get; } = ["Open", "Close"];
 
+    public List<string> Recent { get; init; } = ["Open", "Close"];
+
     public int Saved { get; private set; }
 
     [RelayCommand]

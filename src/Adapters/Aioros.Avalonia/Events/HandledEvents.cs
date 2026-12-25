@@ -31,6 +31,9 @@ internal static class HandledEvents
     public const char Dropped = 'o';
     public const char Hovered = 'h';
 
+    /// <summary>The site of a control whose <c>Click</c> the app's code handles: a menu item without a command then posts its press, as a button does.</summary>
+    public const char Clicked = 'l';
+
     /// <summary>The site of a control the app's code focuses as the page loads, which the browser focuses as it shows the page.</summary>
     public const char Focused = 'F';
 

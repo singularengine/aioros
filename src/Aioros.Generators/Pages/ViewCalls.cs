@@ -11,7 +11,7 @@ namespace Aioros.Generators.Pages;
 
 /// <summary>
 /// The calls of a page's or a control's code that move the focus or the scroll (<c>Focus</c>, <c>ScrollToEnd</c>,
-/// <c>ScrollIntoView</c>, <c>BringIntoView</c>, <c>ScrollToHome</c>), which run on the server and never reach the
+/// <c>ScrollIntoView</c>, <c>BringIntoView</c>, <c>ScrollToHome</c>, a scroll viewer's <c>Offset</c> set), which run on the server and never reach the
 /// browser by themselves. Two are followed, as HTML and CSS state them declaratively: a named control focused as the page
 /// loads (<c>Loaded</c>, <c>AttachedToVisualTree</c> and their overrides), or the page or control itself, is a <c>HandlerSite</c> of kind <c>F</c>, which
 /// the web writes as the element's <c>autofocus</c>; a named <c>ScrollViewer</c> scrolled to its end is one of kind
@@ -35,7 +35,7 @@ internal static class ViewCalls
     public static IEnumerable<ViewCall> Find(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
     {
         var window = compilation.GetTypeByMetadataName("Avalonia.Controls.Window");
-        foreach (var tree in compilation.SyntaxTrees.Where(tree => tree.GetText(cancellationToken).ToString() is var text && Moves.Any(move => text.IndexOf(move + "(", StringComparison.Ordinal) >= 0)))
+        foreach (var tree in compilation.SyntaxTrees.Where(tree => tree.GetText(cancellationToken).ToString() is var text && (text.IndexOf("Offset", StringComparison.Ordinal) >= 0 || Moves.Any(move => text.IndexOf(move + "(", StringComparison.Ordinal) >= 0))))
         {
             var model = compilation.GetSemanticModel(tree);
             foreach (var type in tree.GetRoot(cancellationToken).DescendantNodes().OfType<ClassDeclarationSyntax>())
@@ -49,6 +49,11 @@ internal static class ViewCalls
                 foreach (var (invocation, move) in type.DescendantNodes().OfType<InvocationExpressionSyntax>().Select(invocation => (invocation, Called(compilation, model, targets, invocation))).Where(static found => found.Item2 is not null))
                 {
                     yield return Judge(model, type, targets, invocation, move!);
+                }
+
+                foreach (var assignment in type.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment => Scrolls(compilation, model, targets, assignment)))
+                {
+                    yield return new ViewCall(assignment.GetLocation(), assignment.Left + " = …", null, $"the browser keeps its own scroll; bind the viewer's Offset to the model, which the web follows; {Followed}");
                 }
             }
         }
@@ -111,6 +116,13 @@ internal static class ViewCalls
             ? new Move(name, element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer"))
             : null;
     }
+
+    /// <summary>Whether an assignment sets a scroll viewer's <c>Offset</c>, on a viewer the compilation resolves or on an element of the XAML by its name.</summary>
+    private static bool Scrolls(Compilation compilation, SemanticModel model, HandlerTargets targets, AssignmentExpressionSyntax assignment) =>
+        assignment.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Offset" } member
+        && (model.GetSymbolInfo(member).Symbol is IPropertySymbol property
+            ? Of(property.ContainingType, "ScrollViewer") && property.ContainingType.ContainingNamespace?.ToDisplayString().StartsWith("Avalonia", StringComparison.Ordinal) == true
+            : targets.Unresolved(member.Expression) is { } element && (element.Name.LocalName == "ScrollViewer" || Of(StyleSelectors.Type(compilation, element.Name.LocalName), "ScrollViewer")));
 
     private static bool Of(INamedTypeSymbol? type, string name)
     {

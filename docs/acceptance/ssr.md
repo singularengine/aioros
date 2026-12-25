@@ -1315,6 +1315,30 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** a page holding a file input in a label whose name text is marked `data-aioros-file-name`, and a submit button whose first answer writes the input as it was and whose second marks it `data-empty`
 - **When** the visitor chooses `notes.txt`, posts, and posts again
 - **Then** after the first answer the input still holds `notes.txt` and the label names it; after the second the input holds no file, the label has no `data-chosen` and its name text reads the answer's `No file chosen`.
+
+### SSR-656: A check box with a command presses its button as it changes
+
+*Precedent: Avalonia's `CheckBox` runs its `Command` on a click (BUTTONS-144); HTML's `requestSubmit(submitter)` submits a form as that submitter would.*
+
+- **Given** a check box followed by a hidden submit button marked `data-aioros-presses` whose value is `3|s1`
+- **When** the visitor clicks the check box
+- **Then** one post is sent, carrying `_btn=3|s1` and the check box's field checked.
+
+### SSR-657: The focused field keeps the focus when an answer rewrites it
+
+*Precedent: Avalonia keeps the focus on a control an update leaves in the window; morphdom and Phoenix LiveView restore the focused input and its selection after a patch replaces it; found in the lab's Folio, whose editor lost the focus when focus mode hid the side panels, so the next Ctrl+Shift+F went nowhere.*
+
+- **Given** a page whose text field `q` sits in a `section` holding `hello world`, and a button whose answer writes the same field in a `div` instead
+- **When** the visitor selects `world` in the field and the button is pressed while the focus stays in the field, as a key binding presses it
+- **Then** after the answer the field the answer wrote has the focus and `world` selected.
+
+### SSR-658: A focused field takes the value its answer changed
+
+*Precedent: Avalonia shows a text box's bound text as the view model sets it, focused or not, and leaves what the user typed while the view model's value stays the same; found in the lab's Folio, whose undo (a key binding run in the focused editor) set the text back on the server but not in the browser.*
+
+- **Given** a focused text area written with `draft`, in which the visitor types ` x`, and a key binding's button whose first answer writes the text area with `draft` again and whose second with `plain`
+- **When** the button is pressed twice, the focus staying in the text area
+- **Then** after the first answer the text area still reads `draft x`, and after the second it reads `plain`.
 ### SSR-154: A prompt is shown modal and its buttons answer it
 
 - **Given** a page in the browser whose post answer holds a `<dialog open class="prompt">`

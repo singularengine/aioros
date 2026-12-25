@@ -46,6 +46,9 @@ doc.addEventListener("click", e => {
   const t = e.target.closest?.(tabSelector);
   t && tabsOf(t) && !t.disabled && selectTab(t);
 });
+let lastFocus = null;
+doc.addEventListener("focusin", e => lastFocus = e.target, true);
+const keyTarget = t => t !== doc.body && t !== doc.documentElement ? t : lastFocus?.isConnected ? lastFocus : doc.querySelector("[data-aioros-scope]+:not([data-aioros-scope])") || t;
 doc.addEventListener("keydown", e => {
   const t = e.target,
     m = e.ctrlKey || e.metaKey;
@@ -53,9 +56,9 @@ doc.addEventListener("keydown", e => {
   const q = '[data-aioros-key="' + (m ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + e.code + '"]:not(:disabled)',
     S = "[data-aioros-scope]";
   let b;
-  for (let x = t.closest ? t : null; x && !b; x = x.parentElement) for (let y = x.previousElementSibling; y?.matches(S) && !b; y = y.previousElementSibling) y.matches(q) && (b = y);
+  for (let x = keyTarget(t); x && x.closest && !b; x = x.parentElement) for (let y = x.previousElementSibling; y?.matches(S) && !b; y = y.previousElementSibling) y.matches(q) && (b = y);
   b = b || doc.querySelector(q + ":not(" + S + ")");
-  if (b && (m || e.altKey || !t.closest?.("input,textarea,select,[contenteditable]") || e.code == "Enter" && t.matches?.(singleLine))) {
+  if (b && (m || e.altKey || e.code == "Escape" || !t.closest?.("input,textarea,select,[contenteditable]") || e.code == "Enter" && t.matches?.(singleLine))) {
     e.preventDefault();
     b.matches("dialog") ? b.open ? b.close() : b.showModal() : b.click();
     return;

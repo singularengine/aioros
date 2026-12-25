@@ -54,7 +54,7 @@ internal static class TextWriters
         context.Attributes(label);
         var bound = context.Plan.Planning && label.Content is not Control && context.Plan.ReadsModel(label, ContentControl.ContentProperty);
         var (text, key) = label.Content is string content ? StripAccessKey(content) : (null, null);
-        if (label.Target is Control target && Web.GetId(target) is { } id)
+        if (label.Target is Control target && (Web.GetId(target) ?? context.Ids.Of(target)) is { } id)
         {
             context.Plan.Literal($" for=\"{CssValues.Encode(id)}\"");
             context.Plan.Literal(key is { } access && !LocalBindings.IsBound(label, ContentControl.ContentProperty) ? $" accesskey=\"{CssValues.Encode(char.ToLowerInvariant(access).ToString())}\"" : string.Empty);

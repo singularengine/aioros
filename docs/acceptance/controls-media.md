@@ -505,3 +505,85 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a border whose `Effect` is a `BlurEffect` with `Radius` bound to the model
 - **When** the page is compiled for a radius of 4 and rendered for one of 10
 - **Then** the plan is reusable, the border's class reads `filter:blur(var(--aioros-blur))`, its inline style sets `--aioros-blur` to the deviation of 10, and the plan writes what the engine writes.
+
+## Lab renders, fourth batch
+
+### MEDIA-127: An unsized dashed ellipse is drawn with its marching dashes
+
+*Precedent: Avalonia's `Ellipse` with no size of its own takes the size its cell arranges it at (`Shape.MeasureOverride` of an `Ellipse` is its `DefiningGeometry` over its final bounds), and its dashes are its pen's `DashStyle`, scaled by the stroke thickness; SVG's `stroke-dasharray` and the inherited `stroke-dashoffset` draw the same dashes. Found in the lab's Tidewater, whose 240 px tide ring, dashed and animated, was a plain bordered box with no dashes.*
+
+- **Given** an `Ellipse` with no size in a 240 × 240 `Grid`, a 2 px stroke dashed `0.5,6` with round caps, and a style animation of its `StrokeDashOffset` from 0 to 65 over 9 s
+- **When** the page is rendered
+- **Then** it is a 240 × 240 `<svg>` holding an `<ellipse>` centred at 120,120 with radii 119, `stroke-dasharray="1 12"`, and the svg runs the animation (`9000ms`) whose keyframes take `stroke-dashoffset` from `0px` to `130px`, the dashes marching as on the desktop.
+
+### MEDIA-128: A rectangle as thin as its stroke is drawn as its line
+
+*Precedent: Avalonia draws a `Rectangle` whose height is its stroke thickness as the stroke of a rectangle of no height, a line (Skia strokes a degenerate rectangle's outline); SVG's `<rect>` with a zero height is not rendered at all (SVG 2, 10.2 "A computed value of zero for either dimension disables rendering"), where a path of the same outline is stroked. Found in the lab's Tidewater, whose 3 px dashed tide marks vanished.*
+
+- **Given** a dashed `Rectangle` 18 px wide and 3 px high with a 3 px stroke
+- **When** the page is rendered
+- **Then** it is drawn as the closed path of its outline, `<path d="M1.5 1.5H16.5V1.5H1.5Z"` with its stroke and its dashes (`stroke-dasharray="3.6 2.4"`), and no `<rect>`.
+
+### MEDIA-129: A gradient a converter gives is the bound background
+
+*Precedent: Avalonia paints a `Border.Background` with whatever brush its binding's converter returns, a `LinearGradientBrush` as well as a solid colour (`Border.Render`); CSS's `background` takes the gradient as `linear-gradient`. Found in the lab's Wavelength, whose episode tiles, coloured by a converter of each episode, were transparent.*
+
+- **Given** an items control whose item template is a 40 × 40 `Border` whose `Background` is bound to the item through a converter returning a diagonal red-to-blue gradient for one item and red-to-green for the other
+- **When** the page is rendered with its model
+- **Then** each border's inline style is its own gradient, `background:linear-gradient(135deg,#ff0000 0%,#0000ff 100%)` and `background:linear-gradient(135deg,#ff0000 0%,#008000 100%)`, laid out at the border's size.
+
+### MEDIA-130: A border that clips to its bounds clips its shadow
+
+*Precedent: Avalonia's `ClipToBounds` clips everything a visual draws to its bounds, its own `BoxShadow` included (the clip is pushed before `Border.Render` draws the shadow); CSS's `overflow:hidden` clips a box's children but never its own `box-shadow`, which `clip-path:inset(0 round …)` does. Found in the lab's Wavelength, whose clipped cover art cast a shadow the desktop does not draw.*
+
+- **Given** a 100 × 100 `Border` with a 24 px corner radius, a `BoxShadow` and `ClipToBounds="True"`, and the same border without the clip
+- **When** the page is rendered
+- **Then** the first border's class has `overflow:hidden;clip-path:inset(0 round 24px 24px 24px 24px);`, so its shadow is not drawn, and the second has no `clip-path`.
+
+### MEDIA-131: An image sampled without interpolation is pixelated
+
+*Precedent: Avalonia's `RenderOptions.BitmapInterpolationMode`, inherited from an ancestor's render options, set to `None` draws a scaled bitmap with nearest-neighbour sampling (`RenderOptions.GetBitmapInterpolationMode`); CSS's `image-rendering:pixelated` asks the browser for the same. Found in the lab's Atrium, whose pixel-art sprites were blurred.*
+
+- **Given** a 216 × 216 `Image` of a 2 × 2 bitmap inside a `Border` whose `BitmapInterpolationMode` is `None`, and the same image outside it
+- **When** the page is rendered
+- **Then** the first image's class has `image-rendering:pixelated;` and the second has no `image-rendering`.
+
+### MEDIA-132: A viewbox takes the size its model binds
+
+*Precedent: Avalonia's `Viewbox` is measured at its own `Width` and `Height`, bound or not (`Layoutable.MeasureCore`), and scales its child into that box. Found in the lab's Waypoint, whose map, a `Viewbox` whose size follows the zoom, kept its child's natural 1200 × 800 size.*
+
+- **Given** a `Viewbox` whose `Width` and `Height` are bound to the model's 300 and 200, holding a 1200 × 800 canvas
+- **When** the page is rendered with its model
+- **Then** its `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet">` carries the bound size in its inline style, `style="height:200px;width:300px"`.
+
+### MEDIA-133: Connectors bound to the bounds of other controls are drawn
+
+*Precedent: Avalonia updates a binding to `#Name.Bounds` as layout arranges the named control, so a `MultiBinding` of two controls' bounds through an `IMultiValueConverter` gives a polyline its points once the page is laid out (ENGINE-588 leaves such a page to the engine, whose render must then lay the page out). Found in the lab's Kinship, whose pedigree's eight connector lines were missing.*
+
+- **Given** a 400 × 300 `Grid` holding a `Canvas` with a `Polyline` whose `Points` is a `MultiBinding` of `#Parent.Bounds` and `#Child.Bounds` through a converter that joins the bottom centre of the first to the top centre of the second with an elbow, and the two 80 × 40 borders, one at the top left and one at the bottom right with a 20 px margin
+- **When** the page is rendered
+- **Then** the canvas draws a 400 × 300 `<svg>` holding `<polyline points="60,60 60,150 340,150 340,240"` with its 2 px black stroke.
+
+### MEDIA-134: A geometry's own transform is applied once
+
+*Precedent: Avalonia's `Geometry.Transform` is applied by the geometry's platform implementation (`Geometry.PlatformImpl` wraps it in a `TransformedGeometryImpl`), so its path, and the bounds a `Path` is laid out with, are already transformed. Found in the lab's Strata, whose contour lines, a `StreamGeometry` scaled ten times, were scaled a hundred times on the web.*
+
+- **Given** a `Path` in a 1000 × 600 `Panel` whose `Data` is bound to a `StreamGeometry` from 10,10 to 90,50 whose `Transform` scales it ten times
+- **When** the page is rendered with its model
+- **Then** the path is `<path d="M100 100L900 500"`, scaled once.
+
+### MEDIA-135: An unstretched path in a panel is drawn at its own coordinates
+
+*Precedent: Avalonia draws a shape whose `Stretch` is `None` at its geometry's coordinates whatever slot its panel arranges it in (`Shape.CalculateSizeAndTransform` leaves the transform the identity); an `<svg>` whose box grows in a flex column scales and centres its view box. Found in the lab's Strata, whose summit tints sat up to 182 px below their peaks, and in Conductor, whose connectors missed their ports.*
+
+- **Given** a 960 × 600 `Panel` holding an items control whose items panel is a `Panel` and whose item is a `Path` with no size filled by an `EllipseGeometry` whose centre and radii the item binds
+- **When** the page is rendered with its model
+- **Then** the path's `<svg>` has `flex-grow:0;` in its class, so its box keeps the geometry's size and the drawing stays at its coordinates.
+
+### MEDIA-136: A path of its own size views its own box
+
+*Precedent: Avalonia draws a `Path` with a `Width` and `Height` and `Stretch="None"` at its geometry's coordinates inside that box (`Shape.CalculateSizeAndTransform`), so its view is the box from the origin at its own size, not the geometry's bounds. Found in the lab's Forge, whose 24 × 24 icons, viewed at their geometry's 20 × 21 bounds, were stretched unevenly.*
+
+- **Given** a 24 × 24 `Path` with a 2 px blue stroke from 2,3 to 20,21
+- **When** the page is rendered
+- **Then** it is `<svg width="24" height="24" viewBox="0 0 24 24"`, its line where the desktop draws it.

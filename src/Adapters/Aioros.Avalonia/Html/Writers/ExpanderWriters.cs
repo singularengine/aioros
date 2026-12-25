@@ -50,6 +50,26 @@ internal static class ExpanderWriters
         return $" name=\"{name}\"";
     }
 
+    /// <summary>
+    /// The class of an expander whose <c>ContentTransition</c> is a <c>CrossFade</c>: its content fades in and out over the
+    /// fade's duration and easings, at its full height from the start as Avalonia's cross fade shows it, in place of the
+    /// default slide of the content's block size; nothing for another transition.
+    /// </summary>
+    public static string Fade(HtmlContext context, Expander expander)
+    {
+        if (expander.ContentTransition is not global::Avalonia.Animation.CrossFade fade)
+        {
+            return string.Empty;
+        }
+
+        var duration = CssValues.Ms(fade.Duration);
+        var name = "xf" + CssValues.Hash(duration + CssValues.Ease(fade.FadeInEasing) + CssValues.Ease(fade.FadeOutEasing));
+        context.Sheet.AddRule(name, $".{name}::details-content{{block-size:auto;opacity:0;transition:opacity {duration} {CssValues.Ease(fade.FadeOutEasing)},content-visibility {duration} allow-discrete}}"
+            + $".{name}[open]::details-content{{opacity:1;transition:opacity {duration} {CssValues.Ease(fade.FadeInEasing)},content-visibility {duration} allow-discrete}}"
+            + $"@starting-style{{.{name}[open]::details-content{{opacity:0}}}}\n");
+        return " " + name;
+    }
+
     public static void WriteThemed(HtmlContext context, Expander expander, ToggleButton toggle, StringBuilder style)
     {
         var top = (Control)toggle.GetVisualChildren().First();
@@ -60,7 +80,7 @@ internal static class ExpanderWriters
         summary.Append(top is Border ? "display:block;" : "display:flex;flex-direction:column;");
         summary.Append(double.IsNaN(toggle.Height) ? string.Empty : $"height:{CssValues.Px(toggle.Height)};");
         summary.Append(Fits(toggle.HorizontalAlignment));
-        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}\"");
+        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}{Fade(context, expander)}\"");
         Open(context, expander);
         context.Plan.Literal($"{Marks(context, expander)}><summary class=\"{context.Sheet.Class(context.Sheet.States(look), summary)}\">");
         OpenLooks(context, expander, toggle);

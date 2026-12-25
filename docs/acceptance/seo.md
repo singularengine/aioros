@@ -80,9 +80,9 @@ Search and sharing metadata (`src/Targets/Aioros.Targets.Ssr` and the adapter's 
 
 - **Given** a templated control whose `AutomationProperties.LiveSetting` is `Assertive` (as Aioros.Cosmo's `c:Alert`), a templated control with `Polite` and only one template part (as `c:Spinner`, which would otherwise be written as its part alone) and a `TextBlock` with `Polite`
 - **When** the page is rendered
-- **Then** the assertive control's box has `role="alert"`, the polite control keeps its own box with `role="status"` and its `aria-label`, the text has `role="status"`, and a control with `Off` has no role.
+- **Then** the assertive control's box has `role="alert"` with `aria-live="assertive"`, the polite control keeps its own box with `role="status"`, `aria-live="polite"` and its `aria-label`, the text has `role="status"` with `aria-live="polite"`, and a control with `Off` has neither.
 
-*Precedent: WAI-ARIA's `alert` role is an assertive live region and `status` a polite one, the counterparts of UIA's `LiveSetting` that Avalonia's peers report.*
+*Precedent: WAI-ARIA's `alert` role is an assertive live region and `status` a polite one, the counterparts of UIA's `LiveSetting` that Avalonia's peers report; ARIA in HTML and MDN advise writing the implicit `aria-live` out as well, for assistive technologies that miss the role's (Docket's review status).*
 
 ### SEO-44: Landmark types become landmarks
 

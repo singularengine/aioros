@@ -63,6 +63,10 @@ internal static class BoundStyles
     public static bool Paints(Control control, AvaloniaProperty property) =>
         (property == TextElement.ForegroundProperty && Foreground(control)) || (Background(control) is { } background && background == property) || (property == Border.BorderBrushProperty && control is Border);
 
+    /// <summary>The size of the box a bound background paints, which a gradient the model gives is laid over (its relative points in pixels), as <c>width,height</c>; nothing for a box of no known size.</summary>
+    private static string? Painted(Control control) =>
+        BoxStyles.Sized(control) is { Width: > 0, Height: > 0 } size ? $"{CssValues.Num(size.Width)},{CssValues.Num(size.Height)}" : null;
+
     public static List<InlineSlot> Slots(Control control)
     {
         var slots = new List<InlineSlot>();
@@ -77,7 +81,11 @@ internal static class BoundStyles
         Add(LocalBindings.IsBound(control, Layoutable.HeightProperty), "height", Layoutable.HeightProperty, ValueFormat.CssNumber, "px");
         Add(LocalBindings.IsBound(control, Layoutable.WidthProperty), "width", Layoutable.WidthProperty, ValueFormat.CssNumber, "px");
         var background = Background(control);
-        Add(background is not null && Bound(control, background), "background", background, ValueFormat.Color, string.Empty);
+        if (background is not null && Bound(control, background))
+        {
+            slots.Add(new InlineSlot("background", background, ValueFormat.Color, string.Empty) { Argument = Painted(control) });
+        }
+
         if (background is not null && !Bound(control, background) && Stopped(control.GetValue(background) as IBrush))
         {
             slots.Add(new InlineSlot("background", null, ValueFormat.Color, string.Empty) { Target = (AvaloniaObject)control.GetValue(background)! });

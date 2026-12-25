@@ -47,6 +47,11 @@ internal static class CanvasWriters
     /// </summary>
     private static void Write(HtmlContext context, Canvas canvas, ParentKind parent, (bool Width, bool Height) filled, HashSet<Shape> hidden)
     {
+        if (canvas.Children.OfType<Shape>().Any(shape => FromLayout(context, shape)) && TopLevel.GetTopLevel(canvas) is Window window)
+        {
+            Hosting.Realization.Measure(window);
+        }
+
         var size = LayOut(canvas, filled);
         var children = canvas.Children.OfType<Shape>().Where(child => child.IsVisible).OrderBy(child => child.ZIndex).ToList();
         var background = CssValues.Paint(canvas.Background, size);
@@ -97,6 +102,15 @@ internal static class CanvasWriters
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }
+
+    /// <summary>
+    /// Whether a shape's points or data come from a binding that does not read the model, the bounds of other controls
+    /// through a converter (Kinship's connectors, a <c>MultiBinding</c> of two cards' <c>#Name.Bounds</c>), which exist only
+    /// once the page is laid out, where the engine lays nothing out for a page the browser lays out.
+    /// </summary>
+    private static bool FromLayout(HtmlContext context, Shape shape) =>
+        (shape switch { Polyline => (AvaloniaProperty)Polyline.PointsProperty, Polygon => Polygon.PointsProperty, global::Avalonia.Controls.Shapes.Path => global::Avalonia.Controls.Shapes.Path.DataProperty, _ => null }) is { } property
+        && LocalBindings.HasBinding(shape, property) && !context.Plan.ReadsModel(shape, property);
 
     /// <summary>
     /// The sides an unsized canvas fills: its width when it stretches across its parent, its height when it stretches in a

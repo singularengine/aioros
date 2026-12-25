@@ -436,7 +436,8 @@ internal static class ButtonWriters
     /// <summary>
     /// Where a button lays its content out, instead of the browser centering a button's content: as its content presenter
     /// aligns it when the template is that presenter or a named border around it (a one-cell grid, none when the presenter
-    /// centers it both ways), or over the whole box with its texts from their start when the template is a panel of parts,
+    /// centers a text or a drawing both ways, which the browser centers as a button's inline content, but a panel or a box
+    /// it centers is a grid's centered item, since the browser stretches a block across a button), or over the whole box with its texts from their start when the template is a panel of parts,
     /// as Avalonia stretches a template's root.
     /// </summary>
     /// <summary>A link's centered content, which an <c>&lt;a&gt;</c> does not center by itself as a <c>&lt;button&gt;</c> does.</summary>
@@ -458,7 +459,7 @@ internal static class ButtonWriters
 
         if (presenter.HorizontalContentAlignment == HorizontalAlignment.Center && presenter.VerticalContentAlignment == VerticalAlignment.Center)
         {
-            return string.Empty;
+            return presenter.Child is Panel or Decorator or ContentControl ? "display:grid;justify-items:center;align-items:center;" : string.Empty;
         }
 
         var across = presenter.HorizontalContentAlignment switch

@@ -11,7 +11,8 @@ internal readonly record struct ShapeElement(string Tag, string Attributes, Rect
 /// <summary>
 /// A shape's geometry as the SVG element that states it: an untransformed rectangle geometry is a <c>&lt;rect&gt;</c>
 /// with its corner radii and an ellipse geometry an <c>&lt;ellipse&gt;</c> (what Skia draws for them, without the
-/// curves of their path data), anything else a <c>&lt;path&gt;</c> of its Skia path data.
+/// curves of their path data), a rectangle with no height or no width the closed path around it, which Skia strokes as a
+/// line where SVG draws no <c>&lt;rect&gt;</c> of zero size, anything else a <c>&lt;path&gt;</c> of its Skia path data.
 /// </summary>
 internal static class ShapeElements
 {
@@ -24,6 +25,11 @@ internal static class ShapeElements
 
         var plain = geometry.Transform is null || geometry.Transform.Value.IsIdentity;
         var bounds = geometry.Bounds;
+        if (plain && geometry is RectangleGeometry { RadiusX: 0, RadiusY: 0 } && (bounds.Width <= 0 || bounds.Height <= 0))
+        {
+            return new("path", string.Create(CultureInfo.InvariantCulture, $" d=\"M{CssValues.Num(bounds.X)} {CssValues.Num(bounds.Y)}H{CssValues.Num(bounds.Right)}V{CssValues.Num(bounds.Bottom)}H{CssValues.Num(bounds.X)}Z\""), bounds, false);
+        }
+
         if (plain && geometry is RectangleGeometry rectangle)
         {
             var corners = rectangle.RadiusX > 0 || rectangle.RadiusY > 0

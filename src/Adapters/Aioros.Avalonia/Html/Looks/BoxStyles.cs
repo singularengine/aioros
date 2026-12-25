@@ -223,7 +223,19 @@ internal static class BoxStyles
     }
 
     public static bool CentersByMaxWidth(Control control) =>
-        !double.IsInfinity(control.MaxWidth) && control.HorizontalAlignment == HorizontalAlignment.Stretch;
+        !double.IsInfinity(control.MaxWidth) && control.HorizontalAlignment == HorizontalAlignment.Stretch && !InStack(control);
+
+    /// <summary>
+    /// Whether the control sits in a horizontal stack or wrap panel, directly or as an item's content, whose slot is only
+    /// as wide as the control desires (Avalonia's <c>StackPanel</c> measures a horizontal stack's children with an infinite
+    /// width), so a <c>MaxWidth</c> never leaves room to center it in.
+    /// </summary>
+    private static bool InStack(Control control)
+    {
+        var parent = control.GetVisualParent();
+        parent = parent is global::Avalonia.Controls.Presenters.ContentPresenter presenter ? presenter.GetVisualParent() : parent;
+        return parent is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel { Orientation: Orientation.Horizontal };
+    }
 
     private static void Margin(StringBuilder style, Control control)
     {
@@ -265,6 +277,18 @@ internal static class BoxStyles
         }
     }
 
+    /// <summary>
+    /// A settled render transform as CSS: transform operations a <c>TransformOperationsTransition</c> eases as their functions
+    /// (<c>scaleX(0)</c> as <c>scale(0,1)</c>), which a transition interpolates function by function as Avalonia's does,
+    /// where a matrix that cannot be inverted, a scale to zero, cannot be decomposed and so changes at once (CSS Transforms 2,
+    /// interpolation of matrices); any other transform as its matrix.
+    /// </summary>
+    private static string Settled(Control control, Matrix settled) =>
+        control.RenderTransform is global::Avalonia.Media.Transformation.TransformOperations operations && operations.Value == settled
+            && control.Transitions?.Any(static transition => transition is global::Avalonia.Animation.TransformOperationsTransition { Property: var property } && property == Visual.RenderTransformProperty) == true
+                ? CssValues.Transform(operations)
+                : CssValues.Matrix(settled);
+
     private static void Effects(StringBuilder style, Control control, IReadOnlySet<string> animated)
     {
         var opacity = Entrances.Opacity(control);
@@ -278,11 +302,11 @@ internal static class BoxStyles
         var settled = Entrances.Matrix(control.RenderTransform);
         if ((bound || settled is { IsIdentity: false }) && control.Parent is not LayoutTransformControl)
         {
-            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{CssValues.Matrix(settled!.Value)};");
+            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{Settled(control, settled!.Value)};");
             style.Append(control.RenderTransformOrigin == RelativePoint.Center ? string.Empty : $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
         }
 
-        style.Append(Clips(control) ? "overflow:hidden;" : string.Empty);
+        style.Append(Clips(control) ? "overflow:hidden;" + ShadowClip(control) : string.Empty);
         style.Append(Layer(control));
     }
 
@@ -392,6 +416,16 @@ internal static class BoxStyles
 
         return style;
     }
+
+    /// <summary>
+    /// The clip of a clipping border's own shadow: Avalonia clips a visual's whole drawing to its bounds, the shadow Skia
+    /// draws outside the border included (<c>ClipToBounds</c> is applied to the visual's content in the compositor), while
+    /// CSS's <c>overflow:hidden</c> clips only the children, so a border that casts or eases a shadow is clipped as a whole.
+    /// </summary>
+    private static string ShadowClip(Control control) =>
+        control is Border border && (border.BoxShadow.Count > 0 || (border.Transitions ?? []).OfType<global::Avalonia.Animation.TransitionBase>().Any(static transition => transition.Property == Border.BoxShadowProperty))
+            ? $"clip-path:inset(0 round {Corners(border.CornerRadius)});"
+            : string.Empty;
 
     private static bool Clips(Control control) =>
         control.ClipToBounds

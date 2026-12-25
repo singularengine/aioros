@@ -15,7 +15,7 @@ internal static class MediaFamily
         new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.Positions(canvas)) { Rooted = true },
         new ControlWriter<PathIcon>(ShapeWriters.WritePathIcon),
         new ControlWriter<Image>(MediaWriters.WriteImage) { Rooted = true },
-        new ControlWriter<Viewbox>(MediaWriters.WriteViewbox),
+        new ControlWriter<Viewbox>(MediaWriters.WriteViewbox) { Rooted = true },
         new ControlWriter<Rectangle>(ShapeWriters.WriteBox) { Rooted = true },
         new ControlWriter<Ellipse>(ShapeWriters.WriteBox) { Rooted = true },
         new ControlWriter<Shape>(ShapeWriters.WriteGeometry),

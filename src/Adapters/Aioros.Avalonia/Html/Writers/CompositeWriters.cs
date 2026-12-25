@@ -29,7 +29,7 @@ internal static class CompositeWriters
             return;
         }
 
-        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}\"");
+        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}{ExpanderWriters.Fade(context, expander)}\"");
         ExpanderWriters.Open(context, expander);
         context.Plan.Literal(ExpanderWriters.Marks(context, expander));
         var summary = new StringBuilder();

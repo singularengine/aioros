@@ -606,3 +606,21 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `CheckBox` whose content is a `ToggleSwitch` that is on, and the same with the switch off
 - **When** both are rendered
 - **Then** the check box's mark is the same in both, and its look draws no knob of the switch (no `background-position` of the switch's knob layer).
+
+## Lab renders, fourth batch
+
+### BUTTONS-208: A panel a button centers is centered as Avalonia centers it
+
+*Precedent: Avalonia's `ContentPresenter` arranges its child at its desired size, aligned by `HorizontalContentAlignment` and `VerticalContentAlignment` (`ContentPresenter.ArrangeOverride`), Avalonia 12.2.1; the browser centers only a button's inline content (`text-align:center` in the UA style sheet), and a block child, as a panel is written, takes the button's whole width. Found in the lab's Wavelength, whose back button's icon, a `Path` inside a `Grid`, sat 6 px left of the centre of the 44 px round button.*
+
+- **Given** a 44 px button centering its content both ways whose content is a `Grid` holding a 16 × 17 `Path`, and one whose content is the `Path` itself
+- **When** they are rendered
+- **Then** the first button is a grid that centers its item both ways (`display:grid;justify-items:center;align-items:center;`), so the panel is as wide as its path and in the middle of the button; the second has no grid of its own, its drawing centered as the browser centers a button's inline content.
+
+### BUTTONS-209: A combo box's placeholder is faded as Fluent fades it
+
+*Precedent: Avalonia's Fluent `ComboBox` template shows its `PlaceholderText` in a `TextBlock` named `PlaceholderTextBlock` with `Opacity="0.5"` over the placeholder foreground (`ComboBox.xaml`, Avalonia 12.2.1), so the text is drawn at half its colour's alpha. Found in the lab's Forge, whose placeholder "Bread and grains" was full black on the web.*
+
+- **Given** a 200 px `ComboBox` with `PlaceholderText` and no selection
+- **When** the page is rendered
+- **Then** its `<select>` has a class whose rule colours it while its placeholder option is chosen, `:has(>option[value=""]:checked){color:rgba(0,0,0,0.498)}`, the black foreground at the part's opacity.

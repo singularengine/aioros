@@ -75,6 +75,9 @@ internal sealed class HtmlTreeWriter
         WriteRecorded(control, parent);
     }
 
+    /// <inheritdoc cref="LabelTargets.Name"/>
+    public void NameLabelTargets(Control root) => LabelTargets.Name(_context.Ids, root);
+
     /// <summary>Writes a part of a page as the page's own writer would, the page's root being <paramref name="root"/>.</summary>
     public void WritePart(Control part, Control root, ParentKind parent)
     {

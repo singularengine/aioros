@@ -2600,3 +2600,12 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is compiled
 - **Then** the plan is not reusable, and its reason is that `Border.Clip is bound with a MultiBinding that reads #Frame.Bounds, which Avalonia's layout gives Frame at the page's size and the plan cannot know before the page is laid out`.
 
+## Lab renders, fourth batch
+
+### ENGINE-660: A page whose code watches its model is rendered by the engine
+
+*Precedent: what the app's code sets on a control when its model raises `PropertyChanged` (Helix's strand, a `SelectableTextBlock` whose inlines its code-behind rebuilds from the model's segments) follows the model where no binding says so, so a plan, which writes what is not bound as it was when it was recorded, would keep the first render; Avalonia's own bindings subscribe through its binding objects, never a control. Found in the lab's Helix, whose motif search said "5 matches" and highlighted none.*
+
+- **Given** a page holding an app's control that handles its model's `PropertyChanged` in its own code, rebuilding its inlines from the model
+- **When** the page is compiled with its model
+- **Then** the page keeps no plan, its failure names the handler (`LabStrandText.OnChanged handles the model's PropertyChanged in the app's code`), which the warm-up reports, and the engine's render writes the inlines the code set.

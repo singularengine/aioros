@@ -48,7 +48,20 @@ internal static class ContentControlContents
             return;
         }
 
+        if (owner.Content is string text && RecognizesAccessKey(owner, shown))
+        {
+            plan.Text(TextWriters.StripAccessKey(text).Text);
+            return;
+        }
+
         context.Content(owner.Content);
+    }
+
+    /// <summary>Whether the owner's presenter shows its text content as an <c>AccessText</c>, the access key's marker hidden (Fluent's button and check box templates).</summary>
+    public static bool RecognizesAccessKey(ContentControl owner, string shown = "PART_ContentPresenter")
+    {
+        ThemeLooks.ExpandTemplates(owner);
+        return ItemParts.Presenter(owner, shown) is { RecognizesAccessKey: true };
     }
 
     private static void WriteChild(HtmlContext context, ContentPresenter presenter, ParentKind parent)

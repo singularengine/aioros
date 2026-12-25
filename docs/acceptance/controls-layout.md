@@ -759,3 +759,20 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the browser shows it 390 px and 1600 px wide
 - **Then** each time the drawing settles at the width the browser gives it, 350 and 1560 px, with its axis from 34 px to 340 and 1550 px and its mark from 340 and 1550 px to its end, as Avalonia draws it at those widths.
 
+## Lab renders, fourth batch
+
+### LAYOUT-190: A list item clips its content as Fluent's does
+
+*Precedent: Avalonia's Fluent `ListBoxItem` theme sets `ClipToBounds="True"` (`ListBoxItem.xaml`, Avalonia 12.2.1), so a card's shadow is cut at the item's box. Found in the lab's Hearth, whose lamp cards' glow ran past the items on the web.*
+
+- **Given** a `ListBox` whose item holds a border with a 20 px red `BoxShadow`
+- **When** the page is rendered
+- **Then** the item's `<label>` has `overflow:hidden` in its classes, so the glow is cut at the item.
+
+### LAYOUT-191: A text with a maximum width in a row stays at its start
+
+*Precedent: Avalonia's `StackPanel` arranges a horizontal row's child at its desired width from where the previous one ends, so a `MaxWidth` limits the child without moving it (`StackPanel.ArrangeOverride`); a stretched child with a `MaxWidth` is centred only in a column, where its slot is wider than its maximum (`Layoutable.ArrangeCore`). Found in the lab's Relay, whose ticket titles were centred in their cells, pushing the icon after them out of place.*
+
+- **Given** a horizontal `StackPanel` holding a `TextBlock` with `MaxWidth="300"` and a 14 px border, and a `TextBlock` with the same maximum in the vertical panel around it
+- **When** the page is rendered
+- **Then** the text in the row has `max-width:300px` and no `margin:0px auto`, and the text in the column keeps `margin:0px auto 0px auto;`, centred in its wider slot as Avalonia centres it.

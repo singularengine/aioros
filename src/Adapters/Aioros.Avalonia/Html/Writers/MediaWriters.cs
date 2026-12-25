@@ -51,10 +51,29 @@ internal static class MediaWriters
             _ => string.Empty,
         });
         style.Append(Fit(image.Stretch));
+        style.Append(Sampling(image));
         WriteSource(context, image, drawn);
 
         context.Root(image, null, style, attributes: false);
         context.Plan.Literal(">");
+    }
+
+    /// <summary>
+    /// How the image's pixels are sampled when it is scaled: <c>BitmapInterpolationMode.None</c>, its own or the nearest
+    /// ancestor's that sets one (Avalonia pushes a visual's render options to what it draws inside), is Skia's nearest
+    /// neighbour, CSS's <c>pixelated</c>; the other modes are filtered, as the browser filters by default.
+    /// </summary>
+    private static string Sampling(Image image)
+    {
+        for (Visual? visual = image; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (RenderOptions.GetBitmapInterpolationMode(visual) is var mode && mode != BitmapInterpolationMode.Unspecified)
+            {
+                return mode == BitmapInterpolationMode.None ? "image-rendering:pixelated;" : string.Empty;
+            }
+        }
+
+        return string.Empty;
     }
 
     /// <summary>The element's source and size: a bitmap's from its slot, another image's as it is drawn (<see cref="Vectors.ImageSources"/>).</summary>
@@ -168,7 +187,9 @@ internal static class MediaWriters
         };
         var width = CssValues.Num(size.Width);
         var height = CssValues.Num(size.Height);
-        context.Plan.Literal($"<svg viewBox=\"0 0 {width} {height}\" preserveAspectRatio=\"{preserve}\" class=\"{context.Classes(viewbox, null, style)}\"><foreignObject width=\"{width}\" height=\"{height}\">");
+        context.Plan.Literal($"<svg viewBox=\"0 0 {width} {height}\" preserveAspectRatio=\"{preserve}\"");
+        context.Root(viewbox, null, style, attributes: false);
+        context.Plan.Literal($"><foreignObject width=\"{width}\" height=\"{height}\">");
         context.Plan.Begin(context.Plan.Scope);
         context.Write(child, ParentKind.Single);
         var written = context.Plan.End();
@@ -217,7 +238,9 @@ internal static class MediaWriters
             viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" })
             + Stacked(viewbox, down);
         context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
-        context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
+        context.Plan.Literal("<div");
+        context.Root(viewbox, null, style, attributes: false);
+        context.Plan.Literal($" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }
@@ -245,7 +268,9 @@ internal static class MediaWriters
         style.Append(across is 'g' or 'r' ? $"justify-content:safe {Place(viewbox.HorizontalAlignment == HorizontalAlignment.Left ? 0 : viewbox.HorizontalAlignment == HorizontalAlignment.Right ? 2 : 1)};" : string.Empty);
         style.Append(down is 'g' or 'r' ? $"align-items:safe {Place(viewbox.VerticalAlignment == VerticalAlignment.Top ? 0 : viewbox.VerticalAlignment == VerticalAlignment.Bottom ? 2 : 1)};" : "align-items:flex-start;");
         context.Sheet.AddRule(UnscaledChild, $".{UnscaledChild}{{flex:none;width:max-content;pointer-events:auto}}\n");
-        context.Plan.Literal($"<div class=\"{context.Classes(viewbox, null, style)}\"><div class=\"{UnscaledChild}\">");
+        context.Plan.Literal("<div");
+        context.Root(viewbox, null, style, attributes: false);
+        context.Plan.Literal($"><div class=\"{UnscaledChild}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }

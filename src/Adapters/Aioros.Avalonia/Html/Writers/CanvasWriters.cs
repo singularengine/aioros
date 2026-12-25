@@ -166,6 +166,7 @@ internal static class CanvasWriters
         var animated = MotionStyles.Append(shape, motion, context.Sheet);
         var moving = motion.Length > 0;
         var filter = paints.Filter(shape.Effect, Local(shape, area)) is { } effect ? $" filter=\"{effect}\"" : string.Empty;
+        filter += paints.Mask(shape.OpacityMask, new Rect(shape.Bounds.Size)) is { } mask ? $" mask=\"{mask}\"" : string.Empty;
         var placement = (moving ? Moving(context, shape, motion, animated) : Placement(shape)) + filter;
         context.Plan.Literal(moving ? $"<g{Position(shape.Bounds)}>" : string.Empty);
         if (pointed)

@@ -173,8 +173,8 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
         var drawn = await fixture.CompileAsync("""<Panel><m:Marquee Items="{Binding Toasts}" /></Panel>""", First);
 
         Assert.Contains("Saved", EngineFixture.Body(planned, Studio.Other), StringComparison.Ordinal);
-        Assert.False(drawn.Reusable);
-        Assert.Contains("Marquee.Items is bound, and the plan does not follow it", drawn.Failure, StringComparison.Ordinal);
+        Assert.True(drawn.Reusable, drawn.Failure);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync("""<Panel><m:Marquee Items="{Binding Toasts}" /></Panel>""", First), First), EngineFixture.Body(drawn, First));
     }
 
     /// <summary>Checks that the page plans like Avalonia for two models and that its plan, given the second, draws what Avalonia draws for it.</summary>

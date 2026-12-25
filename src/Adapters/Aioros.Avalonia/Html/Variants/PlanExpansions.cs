@@ -69,6 +69,12 @@ internal static class PlanExpansions
             return true;
         }
 
+        if (DrawnValues.Next(control, expanding) is { Length: > 0 } drawn)
+        {
+            DrawnValues.Write(plan, control, drawn, expanding, write);
+            return true;
+        }
+
         if (LibraryValues.Candidates(control, expanding) is { Length: > 0 } library)
         {
             LibraryValues.Write(plan, control, library, expanding, write);

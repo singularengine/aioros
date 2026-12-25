@@ -2514,7 +2514,7 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 - **Given** a page whose last child is an app's own control deriving from `Control` with no template, no children and no render of its own (a toaster watching the bound list it is given), whose list is bound to the model, beside a bound text
 - **When** the page is compiled for one model and rendered for another, also from the plans file
-- **Then** the plan is reusable and writes the control's empty box and the model's text, the same HTML as a page compiled with that model; an app's control that renders the same bound list itself keeps failing the plan with `Marquee.Items is bound, and the plan does not follow it`.
+- **Then** the plan is reusable and writes the control's empty box and the model's text, the same HTML as a page compiled with that model; an app's control that renders the same bound list itself is learned for each list it is given (ENGINE-577), so its plan is reusable too and draws the list it met.
 
 *Precedent: found in Ledger, whose account page went to the engine for its toaster's `Items`; a control that draws nothing is an empty box whatever its own properties hold (Avalonia measures a `Control` without children at nothing), and what it shows elsewhere, a `WindowNotificationManager`'s card, is the engine's (the page's `Notices`).*
 
@@ -2558,3 +2558,36 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 *Precedent: Avalonia raises `IsCheckedChanged` once per change of `IsChecked`; ASP.NET Web Forms raises a control's change event only when the posted value differs from the one its view state carried, and loading view state raises none.*
 
+## Lab plans
+
+### ENGINE-577: A bound property of a control that draws itself is learned for each value
+
+*Precedent: a self-drawn control's drawing is a function of its own properties, so the plan records the drawing once for each value of its bound properties it meets (the page's instances of the control), as LearnedValues learns a converted value, and a value it never met is answered by the engine; found in the lab's Vital (`ActivityRings.Move`), Ticker (`CandleChart.Candles`) and Darkroom (`Histogram.Exposure`).*
+
+- **Given** a list of self-drawn bars, their `Level` bound to the model's levels 0.3 and 0.6 with a `DoubleTransition` of it, and their `Portions` to a list of portions
+- **When** the page is compiled and rendered for a model that swaps the levels, and for one with a level the plan never met
+- **Then** the plan is reusable and writes the bars as the engine draws them for the swapped levels, each drawn at its value rather than eased from another, and the unmet level is a plan miss the engine answers.
+
+### ENGINE-578: A multi-binding of ancestor paths is followed
+
+*Precedent: Avalonia's `MultiBinding` evaluates each child binding, `$parent[UserControl].((m:KitchenModel)DataContext).Servings` among them, and passes their values to the converter; the plan reads each child's path from its scope, an ancestor's included (`^n.`), and runs the converter at render time; found in the lab's Mise, whose scaled quantities kept the page off the plan.*
+
+- **Given** a list of portions whose text is a `MultiBinding` of the portion's amount and the page's servings (`$parent[UserControl]`) through a multi-value converter
+- **When** the page is compiled and rendered for other servings
+- **Then** the plan is reusable and writes the scaled amounts the engine writes.
+
+### ENGINE-579: A transitioning content control's content takes the template of its type
+
+*Precedent: ENGINE-26 writes a content control's typed content once per typed template; a `TransitioningContentControl` shows its content through one of its two presenters, so each typed template is learned from the presenter that holds the sample; found in the lab's Calendar, whose month view was written with the week's template and showed an empty area.*
+
+- **Given** a `TransitioningContentControl` bound to a content that is a circle or a square, with a typed `DataTemplate` for each
+- **When** the page is compiled for a circle and rendered for a square, and the reverse
+- **Then** the plan is reusable and writes the square's template for the square and the circle's for the circle, what the engine writes.
+
+### ENGINE-583: A list's selection bound two way is not written while the plan learns its items
+
+*Precedent: Avalonia keeps `SelectingItemsControl.SelectedIndex`, `SelectedItem` and `SelectedValue` as direct properties, so no value can be set above their binding, and a list given other items clears its selection (`SelectionModel.SetSource`), which a two way binding writes to the model; the plan fills the list with stand-ins while its data context is held empty, so the binding has no model to write to and reads the model's selection again after, as the stand-ins never reach a page; found in the lab's Vital, whose week list cleared the chosen day while the plan learned it, the page changed under the plan and the self-check refused it.*
+
+- **Given** a list of days whose `SelectedIndex` is bound two way to the model's chosen day
+- **When** the page is compiled
+- **Then** the plan is reusable and the model's chosen day is never written.

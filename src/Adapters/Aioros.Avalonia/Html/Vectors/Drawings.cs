@@ -32,8 +32,19 @@ internal static class Drawings
     /// <summary>The control's own drawing as SVG with the given root attributes, or null when it cannot be recorded as SVG.</summary>
     public static string? Svg(Control control, string attributes) => DrawingSvg.Write(control, Lay(control), attributes);
 
-    private static Size Lay(Control control)
+    /// <summary>The size the control is drawn at: the size Avalonia arranges it, or its own and its desired size where it has none.</summary>
+    public static Size Lay(Control control)
     {
+        if (!control.IsArrangeValid && TopLevel.GetTopLevel(control) is Window window)
+        {
+            Hosting.Realization.Measure(window);
+        }
+
+        if (control.IsArrangeValid && control.Bounds.Size is { Width: > 0, Height: > 0 } arranged)
+        {
+            return arranged;
+        }
+
         var size = new Size(control.Width, control.Height);
         if (double.IsNaN(size.Width) || double.IsNaN(size.Height))
         {

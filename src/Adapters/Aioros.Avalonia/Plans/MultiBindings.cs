@@ -44,8 +44,8 @@ internal static class MultiBindings
         var converter = Member(type, "Converter")?.GetValue(expression) as IMultiValueConverter;
         var parameter = Member(type, "ConverterParameter")?.GetValue(expression);
         var paths = (type.GetRuntimeFields().FirstOrDefault(field => field.Name == "_expressions")?.GetValue(expression) as Array)?.Cast<object?>()
-            .Select(item => (item as IDescription)?.Description).ToList();
-        if (converter is null || paths is null || paths.Any(path => path is null || !ElementBindings.IsSimplePath(path)) || !plan.InScope(target))
+            .Select(item => Path(plan, target, (item as IDescription)?.Description)).ToList();
+        if (converter is null || paths is null || paths.Any(path => path is null) || !plan.InScope(target))
         {
             plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding the plan cannot follow");
             return null;
@@ -59,6 +59,16 @@ internal static class MultiBindings
             : new SlotSpec("multi", string.Join('|', paths), reference) { Values = [parameter as string ?? string.Empty, parameter is null ? "null" : "text", property.PropertyType.AssemblyQualifiedName!] };
         return (getter, spec);
     }
+
+    /// <summary>
+    /// The path a binding of the multi-binding reads in the plan: its own simple path, or for one that reads an ancestor's
+    /// data context (<c>$parent[UserControl].((m:Kitchen)DataContext).Servings</c>) the path from the scope that holds it.
+    /// </summary>
+    private static string? Path(PlanRecorder plan, AvaloniaObject target, string? description) =>
+        description is null ? null
+        : ElementBindings.IsSimplePath(description) ? description
+        : plan.AncestorPath(target, description) is { } path && (ElementBindings.IsSimplePath(path) || path.StartsWith('^')) ? path
+        : null;
 
     /// <summary>Whether every render gives the binding the value it has now: its sources are app state or constants of its templated control.</summary>
     private static bool Constant(BindingExpressionBase expression, AvaloniaObject target) =>

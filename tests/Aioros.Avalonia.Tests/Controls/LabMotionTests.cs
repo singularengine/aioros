@@ -1,0 +1,116 @@
+using System.Text.RegularExpressions;
+using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
+
+namespace Aioros.Avalonia.Tests.Controls;
+
+public sealed class LabMotionTests(EngineFixture fixture)
+{
+    [Fact]
+    [Trait("AC", "MOTION-46")]
+    public async Task AnimationsOfATransformsMembersPlayTogetherAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Canvas Width="1200" Height="400">
+              <Canvas.Styles>
+                <Style Selector="Panel.fish">
+                  <Style.Animations>
+                    <Animation Duration="0:0:22" IterationCount="Infinite">
+                      <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="-140" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="1360" /></KeyFrame>
+                    </Animation>
+                    <Animation Duration="0:0:3" IterationCount="Infinite" PlaybackDirection="Alternate">
+                      <KeyFrame Cue="0%"><Setter Property="TranslateTransform.Y" Value="-10" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="TranslateTransform.Y" Value="12" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </Canvas.Styles>
+              <Panel Classes="fish" Canvas.Top="100" Width="40" Height="20" Background="Orange" />
+            </Canvas>
+            """);
+
+        Assert.Contains("@property --aioros-m3x{syntax:\"<number>\";inherits:false;initial-value:0}", page.Css, StringComparison.Ordinal);
+        Assert.Matches("@keyframes a[0-9a-f]+\\{0%\\{--aioros-m3x:-140;\\}100%\\{--aioros-m3x:1360;\\}\\}", page.Css);
+        Assert.Matches("@keyframes a[0-9a-f]+\\{0%\\{--aioros-m3y:-10;\\}100%\\{--aioros-m3y:12;\\}\\}", page.Css);
+        Assert.Matches("animation:a[0-9a-f]+ 22000ms [^,]*,a[0-9a-f]+ 3000ms [^;]*alternate none;transform:[^;]*translate\\(calc\\(var\\(--aioros-m3x\\)\\*1px\\),calc\\(var\\(--aioros-m3y\\)\\*1px\\)\\)", page.Css);
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-47")]
+    public async Task ASelfDrawnControlsAnimatedNumberPlaysAsFramesAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="m|LevelBar.grow">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5" FillMode="Both">
+                      <KeyFrame Cue="0%"><Setter Property="Level" Value="0" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Level" Value="1" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </StackPanel.Styles>
+              <m:LevelBar Classes="grow" Width="200" Height="20" Level="0.5" />
+              <m:LevelBar Width="200" Height="20" Level="0.5"><m:LevelBar.Transitions><Transitions><DoubleTransition Property="Level" Duration="0:0:0.3" /></Transitions></m:LevelBar.Transitions></m:LevelBar>
+            </StackPanel>
+            """);
+        var html = EngineFixture.Body(page);
+        var frames = Regex.Matches(html, "<svg class=\"dff [^\"]+\"[^>]*><path d=\"M0 0L([0-9.]+) 0").Select(static match => double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+
+        Assert.Equal(12, frames.Length);
+        Assert.Equal(200, frames[^1]);
+        Assert.True(frames.Zip(frames.Skip(1)).All(static pair => pair.First < pair.Second));
+        Assert.Contains("@keyframes dfrest{0%{opacity:0}100%{opacity:0}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains(page.Warnings, static warning => warning.Contains("LevelBar eases Level in its Render", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-48")]
+    public async Task AToggleCheckedLookOfItsContentFollowsEachToggleAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Steps}">
+              <ItemsControl.Styles>
+                <Style Selector="Border.led"><Setter Property="Opacity" Value="0" /><Setter Property="Width" Value="20" /><Setter Property="Height" Value="20" /></Style>
+                <Style Selector="ToggleButton.step:checked Border.led"><Setter Property="Opacity" Value="1" /></Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Beat"><ToggleButton Classes="step" IsChecked="{Binding IsOn}"><Border Classes="led" Background="Orange" /></ToggleButton></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, Sequence.First, Sequence.Second);
+
+        Assert.Matches("\\.h[0-9a-f]+:has\\(>input:checked\\) \\.d[0-9a-f]+\\{opacity:1!important;\\}", page.Css);
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-49")]
+    public async Task AnItemsLookByItsPlaceIsLearnedForEveryPlaceAStepRepeatsAsync()
+    {
+        const string Body = """
+            <ItemsControl Classes="specks" ItemsSource="{Binding Steps}">
+              <ItemsControl.Styles>
+                <Style Selector="Border.speck"><Setter Property="Opacity" Value="0.35" /><Setter Property="Width" Value="20" /><Setter Property="Height" Value="20" /><Setter Property="Background" Value="Teal" /></Style>
+                <Style Selector="ItemsControl.specks ContentPresenter:nth-child(3n) Border.speck">
+                  <Style.Animations>
+                    <Animation Duration="0:0:4" IterationCount="Infinite" PlaybackDirection="Alternate">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.1" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.7" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Beat"><Border Classes="speck" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, Sequence.First, Sequence.Seven);
+        var classes = Regex.Matches(EngineFixture.Body(page, Sequence.Seven), "<div class=\"([^\"]+)\"></div>").Select(static match => match.Groups[1].Value).ToArray();
+
+        Assert.Equal(7, classes.Length);
+        Assert.Equal([2, 5], classes.Index().Where(entry => entry.Item != classes[0]).Select(static entry => entry.Index));
+    }
+}

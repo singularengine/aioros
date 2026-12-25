@@ -327,3 +327,37 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** borders whose `a:Web.TransitionName` is bound to a model's text: `card-42`, and one holding a quote, `</style>` and markup
 - **When** the page is rendered
 - **Then** the first writes the class `vt-card-42` and its rule; the second writes neither, since a name that is not a CSS identifier names no transition, and nothing of it reaches the class attribute or the page's style sheet (finding M3 of the 2026-12-12 full security audit).
+
+## Lab motion
+
+### MOTION-46: Animations of a transform's members play together
+
+*Precedent: Avalonia animates `TranslateTransform.X` and `TranslateTransform.Y` each on its own, so two style animations of different durations move one fish across and up and down at once; two CSS animations of `transform` replace each other, while registered custom properties (`@property`) animate on their own and a transform composed of them (`translate(calc(var(--x)*1px),…)`) follows both; found in the lab's Reef, whose fish only bobbed.*
+
+- **Given** a panel whose style runs one animation of `TranslateTransform.X` over 22 s and one of `TranslateTransform.Y` over 3 s
+- **When** it is rendered
+- **Then** its element's transform reads one custom property per member (`--aioros-m3x`, `--aioros-m3y`), each registered with `@property` as a number with the member's value at rest, and each animation's key frames set only the members it moves.
+
+### MOTION-47: A self-drawn control's animated number plays as frames
+
+*Precedent: Avalonia renders a control again on each frame of a style animation of a property it draws with (`AffectsRender`); the browser cannot run the render, so the drawing is recorded at frames of the animation, eased as Avalonia's animator eases it, and shown one after another, as sprite sheets play a drawn motion; found in the lab's Vital, whose rings swept in on the desktop and stood still on the web.*
+
+- **Given** a self-drawn bar whose style animates its `Level` from 0 to 1 over 0.5 s with `FillMode="Both"`, and a self-drawn control with a `DoubleTransition` of a number it draws with
+- **When** they are rendered
+- **Then** the bar is twelve frames from an empty bar to a full one, each shown for its twelfth of the animation and the last kept after it, over the drawing at rest; the second is drawn at its value and the plan warns that it `eases` the number `in its Render`, so a new value is drawn at once on the web.
+
+### MOTION-48: A toggle's checked look of its content follows each toggle
+
+*Precedent: Avalonia restyles a toggle's content when it is checked (`ToggleButton.step:checked Border.led`); a rule under the toggle's hidden check box (`:has(>input:checked)`) does the same in the browser, as the visitor checks it, before any post, so every toggle of a list is written the same at rest; found in the lab's Pulsar, whose step lights kept the page off the plan.*
+
+- **Given** a list of toggles bound to steps that are on or off, each holding a border a style hides and shows while its toggle is checked
+- **When** the page is compiled for one mix of steps and rendered for another
+- **Then** the plan is reusable and writes what the engine writes; each border is written at rest (`opacity:0`) and its toggle's class holds the rule `:has(>input:checked) .d…{opacity:1!important}`.
+
+### MOTION-49: An item's look by its place is learned for every place a step repeats
+
+*Precedent: Avalonia matches `:nth-child(an+b)` by the item's place (`SelectorText.Position`), so `:nth-child(3n)` lights every third item of any length; the plan learns the first places one by one and repeats the last period of them, as CSS's `:nth-child` repeats; found in the lab's Reef, whose specks every third item twinkled on the desktop and the plan's self-check refused the page.*
+
+- **Given** a list of seven items whose third, sixth (`:nth-child(3n)`) item a style animates
+- **When** the page is compiled for a list of four items and rendered for seven
+- **Then** the plan is reusable and writes what the engine writes: the animation on the third and the sixth item only.

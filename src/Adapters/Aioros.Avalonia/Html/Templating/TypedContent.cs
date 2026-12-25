@@ -6,6 +6,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Markup.Xaml.Templates;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Templating;
 
@@ -17,13 +18,23 @@ namespace Aioros.Avalonia.Html.Templating;
 internal static class TypedContent
 {
     public static bool Applies(Control control) =>
-        control is ContentControl owner && owner.GetType() == typeof(ContentControl) && LocalBindings.Of(owner, ContentControl.ContentProperty) is { } binding
+        control is ContentControl owner && (owner.GetType() == typeof(ContentControl) || owner.GetType() == typeof(TransitioningContentControl)) && LocalBindings.Of(owner, ContentControl.ContentProperty) is { } binding
         && BindingFormats.StringFormat(binding) is null && owner.Content is not Control && !TemplateSelectors.IsSelector(owner.ContentTemplate) && TypedItems.Templates(owner, owner.ContentTemplate).Any(template => template.DataType is not null);
 
     public static ContentControl? Owner(Control control) =>
-        control is ContentPresenter { TemplatedParent: ContentControl owner } presenter && presenter.Name == "PART_ContentPresenter" && Applies(owner) ? owner : null;
+        control is ContentPresenter { TemplatedParent: ContentControl owner } presenter && Shows(owner, presenter) && Applies(owner) ? owner : null;
 
-    public static void Write(PlanRecorder plan, ContentControl owner, ContentPresenter presenter, Action write)
+    /// <summary>Whether the presenter is the one that shows the owner's content: a content control's own, or the one of a transitioning control's two that holds its content now.</summary>
+    private static bool Shows(ContentControl owner, ContentPresenter presenter) =>
+        presenter.Name == "PART_ContentPresenter" || (owner is TransitioningContentControl && presenter.Name == "PART_ContentPresenter2" && ReferenceEquals(presenter.Content, owner.Content));
+
+    public static void Write(PlanRecorder plan, ContentControl owner, ContentPresenter presenter, Action write) => Write(plan, owner, presenter, _ => write());
+
+    /// <summary>
+    /// Writes the content once per typed template, through the presenter that shows each sample: a transitioning content
+    /// control moves a new content to its other presenter, so each case is written from the one that holds it.
+    /// </summary>
+    public static void Write(PlanRecorder plan, ContentControl owner, ContentPresenter presenter, Action<ContentPresenter> write)
     {
         if (plan.BoundPath(owner, ContentControl.ContentProperty) is not { } path)
         {
@@ -44,9 +55,10 @@ internal static class TypedContent
             using (LocalBindings.Override(owner, ContentControl.ContentProperty, sample))
             {
                 TopLevel.GetTopLevel(owner)?.UpdateLayout();
-                ThemeLooks.ExpandTemplates(presenter);
-                plan.Begin(presenter.DataContext);
-                write();
+                var shown = Holding(owner, sample) ?? presenter;
+                ThemeLooks.ExpandTemplates(shown);
+                plan.Begin(shown.DataContext);
+                write(shown);
                 cases.Add(new TypeCase(type, plan.End()));
             }
         }
@@ -55,6 +67,11 @@ internal static class TypedContent
         var source = new SlotSpec("one", path);
         plan.Add(new RepeatNode(Slots.Getter(source), [new TypeSwitchNode(cases.ToImmutable())]) { Source = source });
     }
+
+    private static ContentPresenter? Holding(ContentControl owner, object sample) =>
+        owner is TransitioningContentControl
+            ? owner.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(candidate => candidate.TemplatedParent == owner && ReferenceEquals(candidate.Content, sample))
+            : null;
 
     private static object? Sample(object? current, Type type) =>
         type.IsInstanceOfType(current) ? current

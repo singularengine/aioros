@@ -178,6 +178,7 @@ internal static class PageWriters
     {
         var style = context.Box(control, parent);
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
+        style.Append(control.Padding != default ? $"padding:{BoxStyles.Edges(control.Padding)};" : string.Empty);
         style.Append(transition is null ? string.Empty : transition.Split(';').All(part => part.StartsWith("turn", StringComparison.Ordinal)) ? "position:relative;" : "position:relative;overflow:hidden;");
         context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         ThemeLooks.ExpandTemplates(control);

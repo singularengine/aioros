@@ -8,7 +8,7 @@ internal static class BaseStyles
         h1,h2{margin:0;font-size:inherit;font-weight:inherit}
         button,input,textarea,select{font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;margin:0;border-style:solid}
         button{cursor:pointer;background:none;color:inherit}
-        input,textarea{width:100%;min-width:0;outline:none}
+        input,textarea{width:100%;width:-moz-available;width:stretch;min-width:0;outline:none}
         a{text-decoration:none;cursor:pointer;color:inherit}
         .c{display:flex;flex-direction:column;min-width:0}
         :is(img,svg[overflow=visible],svg[fill=currentColor]):dir(rtl){scale:-1 1}

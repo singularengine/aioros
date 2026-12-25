@@ -136,6 +136,14 @@ public sealed class WebEventGeneratorTests
                 bool CanPickFolder { get; }
             }
         }
+        namespace Avalonia.Rendering.Composition
+        {
+            public class CompositionObject
+            {
+                public object? ImplicitAnimations { get; set; }
+                public void StartAnimation(string propertyName, object animation) { }
+            }
+        }
         namespace Avalonia.Animation
         {
             public class Animation
@@ -575,6 +583,41 @@ public sealed class WebEventGeneratorTests
         Assert.Contains("declare the motion in XAML", warnings[3].Message, StringComparison.Ordinal);
         Assert.StartsWith("'new GlanceWindow()' does nothing on the web: the web shows one page", warnings[4].Message, StringComparison.Ordinal);
         Assert.StartsWith("'IClassicDesktopStyleApplicationLifetime.Shutdown()' does nothing on the web", warnings[5].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-457")]
+    public void ACompositionAnimationSetUpInThePagesCodeIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia.Controls;
+                using Avalonia.Rendering.Composition;
+
+                namespace App.Pages;
+
+                public partial class HomePage : UserControl
+                {
+                    public void Glide(CompositionObject visual, object animations)
+                    {
+                        visual.ImplicitAnimations = animations;
+                        visual.StartAnimation("Offset", animations);
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", "<StackPanel />", extra: " x:Class=\"App.Pages.HomePage\"")
+            .Run();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id == "AIOROS071")
+            .Select(static diagnostic => (Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, diagnostic.Severity, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture)))
+            .OrderBy(static warning => warning.Line)
+            .ToList();
+
+        Assert.Equal([10, 11], warnings.Select(static warning => warning.Line));
+        Assert.All(warnings, static warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
+        Assert.StartsWith("'CompositionObject.ImplicitAnimations' does nothing on the web: the compositor animates the desktop's render thread", warnings[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'CompositionObject.StartAnimation()' does nothing on the web", warnings[1].Message, StringComparison.Ordinal);
+        Assert.All(warnings, static warning => Assert.Contains("a:Web.TransitionName", warning.Message, StringComparison.Ordinal));
     }
 
     [Fact]

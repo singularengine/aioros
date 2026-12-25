@@ -13,13 +13,17 @@ namespace Aioros.Generators.Pages;
 
 /// <summary>
 /// The calls of a page's or a control's code, and the elements of the app's XAML, that only the desktop has: a file dialog
-/// of the storage provider, an animation run from code, a second window, the application's shutdown, a tray icon. The
+/// of the storage provider, an animation run from code or set on a composition visual, a second window, the application's shutdown, a tray icon. The
 /// page's code runs on the server, where none of them reaches the visitor, so each is reported (<c>AIOROS071</c>) with
 /// what the web offers instead, as the code-behind decision says: a loud diagnostic, never a silent no-op.
 /// </summary>
 internal static class DesktopCalls
 {
-    private static readonly string[] Names = ["SaveFilePickerAsync", "OpenFilePickerAsync", "OpenFolderPickerAsync", "RunAsync", "Shutdown", "TryShutdown", "Window", "TrayIcon"];
+    private static readonly string[] Names = ["SaveFilePickerAsync", "OpenFilePickerAsync", "OpenFolderPickerAsync", "RunAsync", "Shutdown", "TryShutdown", "Window", "TrayIcon", "ImplicitAnimations", "StartAnimation"];
+
+    private const string Composition = "Avalonia.Rendering.Composition";
+
+    private const string Composited = "the compositor animates the desktop's render thread, which the visitor's browser does not have, and the web moves no item from its old place to its new one; declare the motion in XAML (Transitions, Style.Animations), or animate a whole navigation with a:Web.TransitionName";
 
     private const string Runs = "the page's code runs on the server";
 
@@ -62,6 +66,8 @@ internal static class DesktopCalls
     {
         ObjectCreationExpressionSyntax creation when window is not null && model.GetTypeInfo(creation).Type is INamedTypeSymbol created && StyleSelectors.Is(created, window) =>
             ("new " + created.Name + "()", "the web shows one page in the visitor's tab and opens no second window; show its content as a page to navigate to, or as an overlay of this one"),
+        AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax target } when model.GetSymbolInfo(target).Symbol is IPropertySymbol { Name: "ImplicitAnimations" } property && InComposition(property.ContainingType) =>
+            (property.ContainingType.Name + "." + property.Name, Composited),
         InvocationExpressionSyntax invocation when model.GetSymbolInfo(invocation).Symbol is IMethodSymbol method && Reason(method) is { } reason && !Asked(model, invocation, method) =>
             (method.ContainingType.Name + "." + method.Name + "()", reason),
         _ => null,
@@ -81,10 +87,13 @@ internal static class DesktopCalls
             $"{Runs}, which has no window of the visitor's to open a save dialog in, so nothing is saved or offered to the visitor",
         ("Avalonia.Animation", "RunAsync") =>
             $"{Runs}, so the animation plays on the server's copy of the page and the browser shows at most where it ends; declare the motion in XAML (Style.Animations, Transitions, a:Web motion), which the browser plays",
+        (Composition, "StartAnimation") => Composited,
         ("Avalonia.Controls.ApplicationLifetimes", "Shutdown" or "TryShutdown") =>
             $"{Runs}, and a visitor's tab is no process of the app's to end; navigate away instead",
         _ => null,
     };
+
+    private static bool InComposition(INamedTypeSymbol? type) => type?.ContainingNamespace?.ToDisplayString() == Composition;
 
     private static Location At(string file, XElement element)
     {

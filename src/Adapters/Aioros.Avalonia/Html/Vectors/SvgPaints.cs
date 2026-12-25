@@ -128,6 +128,21 @@ internal sealed class SvgPaints
         return $"url(#{Define("vf", $"<filter id=\"\" filterUnits=\"userSpaceOnUse\" x=\"{CssValues.Num(area.X)}\" y=\"{CssValues.Num(area.Y)}\" width=\"{CssValues.Num(area.Width)}\" height=\"{CssValues.Num(area.Height)}\" color-interpolation-filters=\"sRGB\">{primitive}</filter>")})";
     }
 
+    /// <summary>
+    /// The reference of an opacity mask over a shape's box in its own space, as Avalonia masks the visual by the brush's
+    /// alpha: an SVG mask of alpha (<c>mask-type:alpha</c>) filled with the brush's paint on the box; null for none.
+    /// </summary>
+    public string? Mask(IBrush? brush, Rect box)
+    {
+        if (brush is null || box.Width <= 0 || box.Height <= 0 || Paint(brush, box, Matrix.Identity) is not { } paint)
+        {
+            return null;
+        }
+
+        var area = string.Create(CultureInfo.InvariantCulture, $"x=\"{CssValues.Num(box.X)}\" y=\"{CssValues.Num(box.Y)}\" width=\"{CssValues.Num(box.Width)}\" height=\"{CssValues.Num(box.Height)}\"");
+        return $"url(#{Define("vm", $"<mask id=\"\" maskUnits=\"userSpaceOnUse\" {area} style=\"mask-type:alpha\"><rect {area} fill=\"{paint}\"/></mask>")})";
+    }
+
     public static bool IsGradient(IBrush? brush) => brush is ILinearGradientBrush or IRadialGradientBrush;
 
     /// <summary>The id of a <c>&lt;clipPath&gt;</c> of <paramref name="element"/>'s geometry, defined once.</summary>

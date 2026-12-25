@@ -24,8 +24,12 @@ namespace Aioros.Avalonia.Html.Looks;
 internal static class ImageFills
 {
     /// <summary>The brush's layer over a box of this size, when it is an image brush with a bitmap.</summary>
-    public static string? Of(IBrush? brush, Size box = default) =>
-        brush is IImageBrush { Source: Bitmap bitmap } image ? Url(bitmap, ImageVariant.Of(image, bitmap.PixelSize.ToSize(1), box)) + Placement(image, bitmap.Size, box) : null;
+    public static string? Of(IBrush? brush, Size box = default) => brush switch
+    {
+        IImageBrush { Source: Bitmap bitmap } image => Url(bitmap, ImageVariant.Of(image, bitmap.PixelSize.ToSize(1), box)) + Placement(image, bitmap.Size, box),
+        VisualBrush visual when VisualFills.Image(visual) is { } image => Of(image, box),
+        _ => null,
+    };
 
     /// <summary>The bitmap of a bound source as a CSS image in the variant its address query names, or <c>none</c> for anything else.</summary>
     public static ValueFormatter Formatter(string? query)

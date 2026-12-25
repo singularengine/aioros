@@ -108,6 +108,13 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
 
     public bool Positional => !Positions.IsDefaultOrEmpty;
 
+    /// <summary>
+    /// The period of the positions when they are an item's bodies by its place (<c>:nth-child(3n)</c>): the
+    /// <see cref="Positions"/> then hold the bodies of the first places, after which every item repeats the last
+    /// <see cref="Cycle"/> of them by its place; zero when they are the first, a middle, the last and an only item.
+    /// </summary>
+    public int Cycle { get; init; }
+
     /// <summary>The body of the item at <paramref name="index"/> of <paramref name="count"/>.</summary>
     public ImmutableArray<IPlanNode> BodyAt(int index, int count)
     {
@@ -116,7 +123,8 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
             return Body;
         }
 
-        var body = Positions[count == 1 ? 3 : index == 0 ? 0 : index == count - 1 ? 2 : 1];
+        var start = Positions.Length - Cycle;
+        var body = Positions[Cycle > 0 ? (index < Positions.Length ? index : start + ((index - start) % Cycle)) : count == 1 ? 3 : index == 0 ? 0 : index == count - 1 ? 2 : 1];
         return body.IsDefault ? throw new PlanMissException($"a list's item at position {index + 1} of {count}, a position the plan did not learn") : body;
     }
 

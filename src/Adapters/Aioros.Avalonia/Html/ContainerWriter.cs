@@ -30,6 +30,15 @@ internal sealed class ContainerWriter(HtmlContext context)
         var style = context.Box(control, parent);
         style.Append(control.MinHeight > 0 && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
         var (classes, kind) = PanelLayouts.Of(control, style, context.Sheet);
+        if (kind == ParentKind.Arranged && ArrangedPanels.Unplanned((Panel)control) is { } unplanned)
+        {
+            Plan.Fail(unplanned);
+        }
+        else if (kind == ParentKind.Arranged && ArrangedPanels.Reflows((Panel)control) is { } reflows)
+        {
+            Plan.Warn(reflows);
+        }
+
         classes = CssValues.Join(classes, PanelSurfaces.Surface(control, style, context.Sheet));
         classes = CssValues.Join(classes, EmptyBoxes.Of(control, context.Sheet));
         var isLink = LinkAddresses.Links(control);
@@ -67,7 +76,7 @@ internal sealed class ContainerWriter(HtmlContext context)
     /// <summary>The only child of a wrapper that adds no box, no web hint, no bound style and no class of its owner's to it, written in its place; or nothing.</summary>
     public Control? PassThrough(Control control, ParentKind parent)
     {
-        if (!PanelSurfaces.IsWrapper(control) || HasWebHints(control) || context.PartClasses.ContainsKey(control))
+        if (!PanelSurfaces.IsWrapper(control) || HasWebHints(control) || context.PartClasses.ContainsKey(control) || context.Adorned.ContainsKey(control))
         {
             return null;
         }

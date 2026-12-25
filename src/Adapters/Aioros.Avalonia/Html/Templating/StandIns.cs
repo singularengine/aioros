@@ -28,7 +28,8 @@ internal static class StandIns
 
     /// <summary>
     /// Fills the list with the given items, above its binding, which the plan still reads; a selection bound two way is
-    /// held at its value meanwhile, so the stand-ins never clear the model's selection.
+    /// held at its value meanwhile, or, as Avalonia keeps a list's selection as a direct property no value can be set
+    /// above, the list's data context is held empty, so the stand-ins never clear the model's selection.
     /// </summary>
     public static IDisposable? Fill(ItemsControl items, object?[] list)
     {
@@ -158,7 +159,7 @@ internal static class StandIns
 
     private static IDisposable? Hold(SelectingItemsControl list, AvaloniaProperty property) =>
         BindingOperations.GetBindingExpressionBase(list, property) is { } binding && Plans.BindingModes.WritesToSource(binding)
-            ? Plans.LocalBindings.Override(list, property, list.GetValue(property))
+            ? property.IsDirect ? list.SetValue(StyledElement.DataContextProperty, null, BindingPriority.Animation) : Plans.LocalBindings.Override(list, property, list.GetValue(property))
             : null;
 
     private sealed class Leases(IReadOnlyList<IDisposable?> leases) : IDisposable

@@ -598,3 +598,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** an 80 px wide `Button` whose content is a horizontal stack of a 200 px red border, over a white page
 - **When** the page is rendered on the desktop and laid out in Chromium
 - **Then** both leave the page white 40 px right of the button and paint red inside it.
+
+### BUTTONS-147: A check box holding a switch draws only its own mark
+
+*Precedent: Avalonia's check box draws its mark from its own template's parts, and what its content presenter holds is drawn by that content; found by the generated pages' check (ENGINE-331) on a `CheckBox` whose content is a `ToggleSwitch`, whose mark took the switch's knob, so its look changed with the switch's state.*
+
+- **Given** a `CheckBox` whose content is a `ToggleSwitch` that is on, and the same with the switch off
+- **When** both are rendered
+- **Then** the check box's mark is the same in both, and its look draws no knob of the switch (no `background-position` of the switch's knob layer).

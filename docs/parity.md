@@ -100,14 +100,14 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.DropDownButton` | unmeasured | `<button type=button>` with a chevron opening its flyout popover | BUTTONS-11 |
 | `Avalonia.Controls.Embedding.EmbeddableControlRoot` | n/a | Native embedding |  |
 | `Avalonia.Controls.Expander` | unmeasured | `<details>`/`<summary>` | NAVIGATION-02 |
-| `Avalonia.Controls.ExperimentalAcrylicBorder` | unmeasured | Material colors with `backdrop-filter:blur()` | LAYOUT-18 |
+| `Avalonia.Controls.ExperimentalAcrylicBorder` | unmeasured | Its tint over its luminosity color at the material's opacity, as Skia draws it | LAYOUT-18 |
 | `Avalonia.Controls.FlexPanel` | unmeasured | A CSS flexbox with the panel's direction, wrapping, alignments and gaps, and each child's `Flex` order, grow, shrink, basis and alignment | LAYOUT-103 |
 | `Avalonia.Controls.FlyoutPresenter` | unmeasured | Anchored `<div popover class="fly">` with the presenter look | NAVIGATION-07 |
 | `Avalonia.Controls.Grid` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-02 |
 | `Avalonia.Controls.GridSplitter` | unmeasured | A static `role="separator"`; resizing needs script | LAYOUT-11 |
 | `Avalonia.Controls.GroupBox` | unmeasured | `<fieldset>` with a `<legend>` | LAYOUT-15 |
 | `Avalonia.Controls.HyperlinkButton` | unmeasured | `<a href>` | BUTTONS-02 |
-| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36, MEDIA-47 |
+| `Avalonia.Controls.Image` | unmeasured | `<img>` from the address the app serves its image file at, a PNG data URI for a bitmap no file decodes to, or a lazy `<img src>` for a URL in AsyncImageLoader's `ImageLoader.Source`; `alt` from the automation name, `object-fit` from `Stretch`; a `Source` bound to a bitmap, through a converter or not, is planned, its address and size slots | MEDIA-06, MEDIA-09, MEDIA-30, MEDIA-36, MEDIA-47, MEDIA-59, MEDIA-60, MEDIA-61 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | unmeasured | Its child, as a `Decorator`; a page has no input pane | LAYOUT-06 |
 | `Avalonia.Controls.ItemsControl` | unmeasured | The items panel, with the item template as a repeat slot | ENGINE-04, ITEMS-150 |
 | `Avalonia.Controls.Label` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-07 |
@@ -135,7 +135,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Presenters.TableViewColumnHeadersPresenter` | n/a | Template plumbing of TableView |  |
 | `Avalonia.Controls.Presenters.TextPresenter` | n/a | Template plumbing of TextBox |  |
 | `Avalonia.Controls.Primitives.AccessText` | unmeasured | Text element; `Label` is a `<label>` for its target | TEXT-06 |
-| `Avalonia.Controls.Primitives.AdornerLayer` | n/a | Internal adorner layer |  |
+| `Avalonia.Controls.Primitives.AdornerLayer` | unmeasured | An element's adorner as a box laid over it with CSS anchor positioning | LAYOUT-128 |
 | `Avalonia.Controls.Primitives.CalendarButton` | unmeasured | Part of `Calendar`: a month or year cell of its table | RANGES-07 |
 | `Avalonia.Controls.Primitives.CalendarDayButton` | unmeasured | Part of `Calendar`: a day cell of its table | RANGES-06 |
 | `Avalonia.Controls.Primitives.CalendarItem` | unmeasured | Part of `Calendar`: its header and table | RANGES-06, RANGES-07 |
@@ -197,7 +197,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.ToggleSplitButton` | unmeasured | Toggle label plus a chevron button opening its flyout popover | BUTTONS-13 |
 | `Avalonia.Controls.ToggleSwitch` | unmeasured | `<input type=checkbox role=switch>` drawn as the Fluent switch | BUTTONS-10 |
 | `Avalonia.Controls.ToolTip` | unmeasured | `<span role="tooltip">` shown by CSS on hover and focus, anchored to the control | NAVIGATION-08 |
-| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115, NAVIGATION-118, LAYOUT-106 |
+| `Avalonia.Controls.TransitioningContentControl` | unmeasured | Its content in an element naming its `PageTransition`; when an answer changes the content, the browser cross-fades or slides the old content out and the new one in with the transition's duration and easings, a composite transition's parts at once, and nothing for the first content, the same content or reduced motion; a bound content is planned like a content control's | NAVIGATION-12, NAVIGATION-114, NAVIGATION-115, NAVIGATION-118, LAYOUT-106, LAYOUT-125, ENGINE-579 |
 | `Avalonia.Controls.TreeView` | unmeasured | Nested `<ul>` with `<details>`/`<summary>`; a bound tree is planned to any depth, each row indented by its depth | ITEMS-07, ITEMS-70 |
 | `Avalonia.Controls.TreeViewItem` | unmeasured | `<li>`: `<details open>` when expanded, a row for leaves | ITEMS-07 |
 | `Avalonia.Controls.UserControl` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-06 |

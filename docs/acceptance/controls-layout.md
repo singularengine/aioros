@@ -118,11 +118,13 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** it is rendered
 - **Then** its element sets `color-scheme:dark` and the scope's foreground, and the resources inside it resolve to the dark variant (a `Border` whose background is `SystemControlBackgroundAltHighBrush` is `#000000`).
 
-### LAYOUT-18: Acrylic borders blur the backdrop
+### LAYOUT-18: Acrylic borders tint what lies under them as the desktop draws them
 
-- **Given** an `ExperimentalAcrylicBorder` with a material
+- **Given** an `ExperimentalAcrylicBorder` with a material whose tint is blue at 0.5 and whose material opacity is 0.6
 - **When** it is rendered
-- **Then** its background is the material's tint layered over its luminosity color as Avalonia composes them, with `backdrop-filter:blur(30px)` and its corner radius.
+- **Then** its background is the material's effective tint (`rgba(0,0,255,0.224)`) layered over its luminosity color at the material's opacity (`rgba(165,165,165,0.6)`), as Skia draws it in a window without transparency, so what lies under the border shows through, with no backdrop blur, which Skia does not draw either, and its corner radius.
+
+*Precedent: Avalonia 12.2.1's `DrawingContextImpl.CreateAcrylicPaint` composes the effective tint over the luminosity color and a 2% noise, with no blur, and `ExperimentalAcrylicMaterial.GetLuminosityColor` gives the luminosity color the material's opacity when the window compensates nothing; measured on the lab's Arcade Hub (`TintColor="#12121E" TintOpacity="0.7" MaterialOpacity="0.55"`), whose desktop bar is rgb(64,70,72) over its dark scene, which this composition gives within a few levels, where the opaque luminosity color painted a flat grey.*
 
 ### LAYOUT-19: Virtualizing panels write their items
 
@@ -452,7 +454,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a library's panel that arranges its children in its own code (Aioros.Cosmo's `c:SidebarProvider`: its sidebar at one side at its own width, the rest beside it) marked `a:Web.Layout="Dock"`, holding a 240 px side docked `Left` and a main area, and a second such panel whose side is docked `Right`, and a third without the hint
 - **When** they are rendered
-- **Then** the first two are written as a `DockPanel` is (LAYOUT-08): a grid of `auto minmax(0,1fr)` columns (`minmax(0,1fr) auto` for the right side) with the side in its own column at its width and the main area in the filling one, so neither covers the other; the third stays a panel whose children share one cell (`grid-area:1/1`).
+- **Then** the first two are written as a `DockPanel` is (LAYOUT-08): a grid of `auto minmax(0,1fr)` columns (`minmax(0,1fr) auto` for the right side) with the side in its own column at its width and the main area in the filling one, so neither covers the other; the third, whose own code arranges its children, places each where Avalonia arranged it (LAYOUT-121), the side at `left:0px` and 240 px wide.
 
 ### LAYOUT-64: Fixed widths in a row do not shrink
 
@@ -682,3 +684,69 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a page whose code-behind sets a 200 px `ScrollViewer`'s `Offset` to `0,700` in the viewer's `Loaded` handler, around a 2000 px box, and a second viewer of the same size whose offset nothing sets
 - **When** the page is rendered
 - **Then** the first viewer's scrolling element carries `data-aioros-offset="0,700"`, which the scroll module scrolls it to as for a bound offset (LAYOUT-110), and the second carries no offset.
+
+## Lab layouts
+
+### LAYOUT-121: A panel of the app's that arranges its children in its own code is written where it places them
+
+*Precedent: Avalonia lays a panel's children out by its `MeasureOverride` and `ArrangeOverride`, code the browser cannot run; the page is laid out on the server at its viewport before it is written, so the arranged bounds are known, as React Native Web and Flutter's HTML renderer place what their own layout computed with absolute positions; found in the lab's Mise, whose masonry of recipe cards was one stacked cell on the web.*
+
+- **Given** an app's `Panel` 300 px wide whose `ArrangeOverride` places four children of 40, 60, 50 and 30 px in two columns, each in the shorter one
+- **When** it is rendered
+- **Then** its element is `position:relative` at its arranged height of 90 px, and each child's element is `position:absolute` at the left, top, width and height the arrange gave it (the fourth at `left:150px;top:60px;width:150px;height:30px`); the same panel without a width of its own warns that the web places its children where Avalonia arranges them at the page's size and `they do not follow another width`; and as the items panel of a list bound to the model it fails the plan with `places the items of a bound list in its ArrangeOverride`, so the engine writes each render's items where the panel places them.
+
+### LAYOUT-122: A control that draws itself is drawn at the size Avalonia arranges it
+
+*Precedent: a control with only `Render` and no `MeasureOverride` desires nothing, and Avalonia draws it at the size its parent arranges it (its cell, its stretched width); found in the lab's Vital (rings in a 380 px panel drawn 0×0), Darkroom (a histogram 110 px high drawn 0 px wide in a 290 px panel) and Ticker (a chart in a `*` row drawn at the window's 1280×800).*
+
+- **Given** a self-drawn control with no size in a 380×380 panel, one with `Height="110"` stretched in a 300 px wide stack, one in the `*` row of a 500×300 grid under a 20 px `Auto` row, and one 40 px high stretched across the page
+- **When** they are rendered
+- **Then** their drawings are 380×380, 300×110 and 500×280 (`<svg width height viewBox>`), each `overflow="visible"` as Avalonia does not clip a control's drawing to its bounds unless it sets `ClipToBounds`, and the stretched ones carry `max-width:100%;height:auto` so they follow a narrower viewport; the plan warns once, for the one no fixed width holds, that it `draws itself in its Render at the page's size` and the web `does not widen it in a wider one`.
+
+### LAYOUT-123: A list item's width and margin from a style are written
+
+*Precedent: Avalonia's `ListBoxItem` is a box like any other, its `Width`, `MinWidth`, `MaxWidth` and `Margin` set by the app's styles; found in the lab's Pulsar (a 46 px wide pad item drawn full width) and Darkroom (thumbnails in a `UniformGrid` without their 8 px gaps).*
+
+- **Given** a `ListBox` whose items a style gives `Width="46"`, `MinWidth="40"`, `MaxWidth="60"` and `Margin="0,0,8,8"`
+- **When** it is rendered
+- **Then** each item's element carries `width:46px`, `min-width:40px`, `max-width:60px` and `margin:0px 8px 8px 0px`.
+
+### LAYOUT-124: A toggle's content alignment places its content
+
+*Precedent: Avalonia's `ContentPresenter` arranges the content at `HorizontalContentAlignment` and `VerticalContentAlignment`, filling the toggle where they are `Stretch`; found in the lab's Pulsar, whose step lights stretched over the pad on the desktop and stood as a dot in its corner on the web.*
+
+- **Given** a `ToggleButton` 56 px square with both content alignments `Stretch` holding a border without a size, and one with `Right` and `Bottom`
+- **When** they are rendered
+- **Then** the first is `display:inline-grid;justify-items:stretch;align-items:stretch`, so its border fills its content box, and the second is a flex box with `justify-content:flex-end;align-items:flex-end`.
+
+### LAYOUT-125: A transitioning content control's padding is written
+
+*Precedent: `TransitioningContentControl` is a `ContentControl`, whose template insets its presenters by `Padding`; found in the lab's Arcade Hub, whose hero lost its 28 px inset on the web.*
+
+- **Given** a `TransitioningContentControl` with `Padding="28,20"` around a text
+- **When** it is rendered
+- **Then** its element carries `padding:20px 28px 20px 28px`.
+
+### LAYOUT-126: A grid of fixed and automatic tracks packs them at its start
+
+*Precedent: Avalonia's `Grid` gives `Auto` and pixel tracks their size and leaves what is left over after the last one when no track is `*`; CSS Grid stretches `auto` tracks over the free space (`align-content:normal`), which `align-content:start` and `justify-content:start` turn off; found in the lab's Intake, whose form rows grew to fill the card.*
+
+- **Given** a grid of two `Auto` rows and `*,24,*` columns, holding text boxes, in a panel stretched to a scroll viewer's height, and a grid whose columns are all `Auto`
+- **When** they are rendered
+- **Then** the first grid carries `align-content:start` and no `justify-content`, the second `justify-content:start`, and a grid with a `*` row carries neither on its rows.
+
+### LAYOUT-127: A field with a margin stays inside its cell
+
+*Precedent: Avalonia arranges a control in its slot less its margin; a field's `width:100%` puts its margins outside its cell, which `width:stretch` (`-moz-available`) keeps inside; found in the lab's Darkroom, whose split slider with `Margin="16,0"` ran 32 px over the "After" label.*
+
+- **Given** a grid of `Auto,*,Auto` columns, 720 px wide, holding a text, a slider with `Margin="16,0"` and a text
+- **When** it is laid out in Chromium
+- **Then** the slider's box starts 16 px after the first text and ends 16 px before the last.
+
+### LAYOUT-128: An element's adorner is laid over it
+
+*Precedent: Avalonia's `AdornerLayer.Adorner` puts a control in the window's adorner layer, arranged to its element's bounds and drawn above it; CSS anchor positioning (`anchor-name`, `position-anchor`, `anchor()`, `anchor-size()`) places a box on another wherever the layout puts it; found in the lab's Haven, whose rooms' dimension tags were missing on the web.*
+
+- **Given** a 120×80 border holding an `AdornerLayer.Adorner` panel of a tag at its top center and one at its right, and a list whose items are adorned borders
+- **When** they are rendered, the list compiled for two items and rendered for three
+- **Then** the border's element carries an `anchor-name`, and right after it a box with that `position-anchor`, `top:anchor(top);left:anchor(left);width:anchor-size(width);height:anchor-size(height)` holds the adorner's tags, written as its panel lays them out; the list's plan is reusable and writes what the engine writes, every item named alike.

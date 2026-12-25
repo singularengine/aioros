@@ -2,6 +2,7 @@ using System.Globalization;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Html.Vectors;
 using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -9,6 +10,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -72,13 +74,21 @@ internal static class LayoutWriters
         WriteDecorator(context, scope, style);
     }
 
+    /// <summary>
+    /// An acrylic border as Skia draws it in a window without transparency (<c>DrawingContextImpl.CreateAcrylicPaint</c>,
+    /// read in Avalonia 12.2.1): the material's effective tint over its luminosity color, which shows what lies under the
+    /// border through the material's opacity, since such a window compensates nothing (LAYOUT-18); Skia blurs nothing under it.
+    /// </summary>
     public static void WriteAcrylic(HtmlContext context, ExperimentalAcrylicBorder acrylic, ParentKind parent)
     {
         var style = context.Box(acrylic, parent);
         if (acrylic.Material is IExperimentalAcrylicMaterial material)
         {
             var tint = CssValues.Color(material.TintColor);
-            style.Append(CultureInfo.InvariantCulture, $"background:linear-gradient({tint},{tint}),{CssValues.Color(material.MaterialColor)};backdrop-filter:blur(30px);");
+            var luminosity = material.MaterialColor;
+            var opacity = material is ExperimentalAcrylicMaterial own ? Math.Clamp(own.MaterialOpacity, 0, 1) : luminosity.A / 255.0;
+            var backdrop = Color.FromArgb((byte)Math.Round(255 * opacity), luminosity.R, luminosity.G, luminosity.B);
+            style.Append(CultureInfo.InvariantCulture, $"background:linear-gradient({tint},{tint}),{CssValues.Color(backdrop)};");
         }
 
         BoxStyles.Fill(style, null, null, default, acrylic.CornerRadius, acrylic.Padding, resetBorder: false);
@@ -155,16 +165,43 @@ internal static class LayoutWriters
     {
         var style = context.Box(control, parent, size: false);
         style.Append("flex-shrink:0;");
-        var name = global::Avalonia.Automation.AutomationProperties.GetName(control);
-        var label = string.IsNullOrEmpty(name) ? " aria-hidden=\"true\"" : $" role=\"img\" aria-label=\"{CssValues.Encode(name)}\"";
-        if (Drawings.Svg(control, $"{label} class=\"{context.Classes(control, null, style)}\"") is { } svg)
+        var stretched = double.IsNaN(control.Width) && control.HorizontalAlignment == HorizontalAlignment.Stretch;
+        style.Append(stretched ? "max-width:100%;height:auto;" : string.Empty);
+        if (stretched && !control.GetVisualAncestors().OfType<Control>().TakeWhile(static ancestor => ancestor is not TopLevel).Any(static ancestor => !double.IsNaN(ancestor.Width)))
         {
-            context.Plan.Literal(svg);
-            return;
+            context.Plan.Warn($"{control.GetType().Name} draws itself in its Render at the page's size ({CssValues.Num(Drawings.Lay(control).Width)} wide), which the browser cannot run again, so the web scales it down in a narrower page and does not widen it in a wider one");
         }
 
-        var png = Drawings.Render(control);
-        context.Plan.Literal($"<img src=\"data:image/png;base64,{png.Base64}\" alt=\"{CssValues.Encode(name)}\" width=\"{png.Width}\" height=\"{png.Height}\" class=\"{context.Classes(control, null, style)}\">");
+        var name = global::Avalonia.Automation.AutomationProperties.GetName(control);
+        var label = string.IsNullOrEmpty(name) ? " aria-hidden=\"true\"" : $" role=\"img\" aria-label=\"{CssValues.Encode(name)}\"";
+        var classes = context.Classes(control, null, style);
+        if (DrawnFrames.Eased(control).ToList() is { Count: > 0 } eased)
+        {
+            context.Plan.Warn($"{control.GetType().Name} eases {string.Join(", ", eased)} in its Render, which the browser cannot run, so a new value is drawn at once on the web");
+        }
+
+        try
+        {
+            if (DrawnFrames.Write(context, control, label, classes))
+            {
+                return;
+            }
+
+            if (Drawings.Svg(control, $"{label} class=\"{classes}\"") is { } svg)
+            {
+                context.Plan.Literal(svg);
+                return;
+            }
+
+            var png = Drawings.Render(control);
+            context.Plan.Literal($"<img src=\"data:image/png;base64,{png.Base64}\" alt=\"{CssValues.Encode(name)}\" width=\"{png.Width}\" height=\"{png.Height}\" class=\"{classes}\">");
+        }
+        catch (Exception error) when (error is not (OutOfMemoryException or PlanMissException))
+        {
+            var size = control.Bounds.Size;
+            context.Plan.Warn($"{control.GetType().Name}.Render threw {error.GetType().Name} ({error.Message}), so the web draws it empty at its size, and the rest of the page is written");
+            context.Plan.Literal($"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{label} class=\"{classes}\"></svg>");
+        }
     }
 
     private static void WriteDecorator(HtmlContext context, Decorator decorator, System.Text.StringBuilder style)

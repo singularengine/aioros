@@ -100,6 +100,7 @@ internal static class BoundStyles
         Add(radius is not null && LocalBindings.IsBound(control, radius), "border-radius", radius, ValueFormat.CornerRadius, string.Empty);
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);
         slots.AddRange(Texts(control));
+        slots.AddRange(Effects(control));
         slots.AddRange(Panels.CanvasPlacement.Slots(control));
         slots.AddRange(Tracks(control));
         return slots.Count == 0 || Inline(control) ? slots : [];
@@ -123,6 +124,20 @@ internal static class BoundStyles
         if (LocalBindings.IsBound(control, TextBlock.LineHeightProperty))
         {
             yield return new InlineSlot(control is TextBlock ? "line-height" : InheritedText.Name(TextBlock.LineHeightProperty), TextBlock.LineHeightProperty, ValueFormat.CssNumber, "px");
+        }
+    }
+
+    /// <summary>A bound clip geometry as its clip path, and a blur's bound radius as the deviation its filter reads (<see cref="EffectStyles.BoundBlur"/>).</summary>
+    private static IEnumerable<InlineSlot> Effects(Control control)
+    {
+        if (EffectStyles.BoundClip(control))
+        {
+            yield return new InlineSlot("clip-path", Visual.ClipProperty, ValueFormat.ClipPath, string.Empty);
+        }
+
+        if (control.Effect is BlurEffect blur && LocalBindings.IsBound(blur, BlurEffect.RadiusProperty))
+        {
+            yield return new InlineSlot(EffectStyles.BoundBlur, BlurEffect.RadiusProperty, ValueFormat.BlurSigma, "px") { Target = blur };
         }
     }
 

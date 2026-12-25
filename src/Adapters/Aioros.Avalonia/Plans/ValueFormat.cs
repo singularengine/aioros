@@ -29,4 +29,6 @@ internal enum ValueFormat
     SvgPaint,
     SvgPaintDefs,
     Offset,
+    BlurSigma,
+    ClipPath,
 }

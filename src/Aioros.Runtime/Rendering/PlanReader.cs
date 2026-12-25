@@ -150,6 +150,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Positions = element.TryGetProperty("ps", out var positions)
                 ? [.. positions.EnumerateArray().Select(body => body.ValueKind == JsonValueKind.Null ? default : Nodes(body))]
                 : [],
+            Cycle = element.TryGetProperty("cy", out var cycle) ? cycle.GetInt32() : 0,
         };
 
     private ChoiceNode Choice(JsonElement element)

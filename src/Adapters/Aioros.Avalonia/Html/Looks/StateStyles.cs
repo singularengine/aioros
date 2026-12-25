@@ -65,6 +65,69 @@ internal static class StateStyles
     }
 
     /// <summary>
+    /// The looks a toggle's styles give its content in its states (<c>ToggleButton.step:checked Border.led</c>), as rules
+    /// on its element for the content written inside it: pointed at and pressed as a button's, and checked while its hidden
+    /// check box is (<c>:has(&gt;input:checked)</c>), so each item of a list of toggles lights as the visitor checks it,
+    /// before the post, as Avalonia restyles it at once. The toggle is held unchecked until the returned scope ends, so its
+    /// content is written at rest, the same for every item whatever it holds.
+    /// </summary>
+    public static IDisposable? RegisterToggleContent(HtmlContext context, ToggleButton toggle)
+    {
+        context.ForgetStateClasses(toggle);
+        if (!HasStateStyles(toggle, ToggleStates))
+        {
+            return null;
+        }
+
+        var classes = (IPseudoClasses)toggle.Classes;
+        var checkedNow = toggle.Classes.Contains(":checked");
+        var indeterminate = toggle.Classes.Contains(":indeterminate");
+        void Rest()
+        {
+            classes.Remove(":checked");
+            classes.Remove(":indeterminate");
+            classes.Add(":unchecked");
+        }
+
+        Rest();
+        var buttonStates = Toggle(toggle);
+        var elements = toggle.GetLogicalDescendants().OfType<Control>().Prepend(toggle).ToList();
+        var still = elements.Select(element => element.SetValue(Animatable.TransitionsProperty, null, global::Avalonia.Data.BindingPriority.Animation)).ToList();
+        try
+        {
+            Register(context, toggle, elements, ToggleStates, (on, pseudo) =>
+            {
+                if (pseudo != ":checked")
+                {
+                    buttonStates(on, pseudo);
+                    return;
+                }
+
+                classes.Set(":checked", on);
+                classes.Set(":unchecked", !on);
+            }, own: false);
+        }
+        finally
+        {
+            still.ForEach(release => release?.Dispose());
+        }
+
+        return new Restored(() =>
+        {
+            classes.Set(":checked", checkedNow);
+            classes.Set(":indeterminate", indeterminate);
+            classes.Set(":unchecked", !checkedNow && !indeterminate);
+        });
+    }
+
+    private static readonly (string Pseudo, string Selector)[] ToggleStates = [.. ButtonStates, (":checked", ":has(>input:checked)")];
+
+    private sealed class Restored(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
+    /// <summary>
     /// The looks a templated control's own theme gives its template's parts in its states (a non-Fluent date picker's
     /// field and icon while it is pointed at, Semi.Avalonia's), as rules on its element for the parts written inside it;
     /// <paramref name="states"/> names other states and the selectors they are written under (a copying button's
@@ -202,7 +265,10 @@ internal static class StateStyles
     /// <summary>Whether a style targets this control in the given state (for example <c>:current</c>).</summary>
     public static bool Styles(Control control, string pseudo) => Selectors(control).Any(selector => selector.Contains(pseudo, StringComparison.Ordinal));
 
-    private static bool HasStateStyles(Control control) => Selectors(control).Any(selector => States.Any(state => selector.Contains(state.Pseudo, StringComparison.Ordinal)));
+    private static bool HasStateStyles(Control control) => HasStateStyles(control, States);
+
+    private static bool HasStateStyles(Control control, (string Pseudo, string Selector)[] states) =>
+        Selectors(control).Any(selector => states.Any(state => selector.Contains(state.Pseudo, StringComparison.Ordinal)));
 
     private static IEnumerable<string> Selectors(Control control)
     {

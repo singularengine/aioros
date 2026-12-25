@@ -27,12 +27,14 @@ internal static class MediaWriters
             return;
         }
 
-        var learnedEmpty = image.Source is null && context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty);
-        if (image.Source is not Bitmap && !learnedEmpty)
+        var bound = context.Plan.Planning && context.Plan.ReadsModel(image, Image.SourceProperty);
+        var learnedEmpty = image.Source is null && bound;
+        var drawn = image.Source is not (null or Bitmap) && !bound ? Vectors.ImageSources.Of(image.Source) : null;
+        if (image.Source is not Bitmap && !learnedEmpty && drawn is null)
         {
-            if (context.Plan.Planning && LocalBindings.IsBound(image, Image.SourceProperty))
+            if (bound)
             {
-                context.Plan.Fail("Image.Source is bound to a value that is not a bitmap");
+                context.Plan.Fail("Image.Source is bound to a value that is not a bitmap, without a converter from a value the plan can learn it by");
             }
 
             return;
@@ -49,6 +51,21 @@ internal static class MediaWriters
             _ => string.Empty,
         });
         style.Append(Fit(image.Stretch));
+        WriteSource(context, image, drawn);
+
+        context.Root(image, null, style, attributes: false);
+        context.Plan.Literal(">");
+    }
+
+    /// <summary>The element's source and size: a bitmap's from its slot, another image's as it is drawn (<see cref="Vectors.ImageSources"/>).</summary>
+    private static void WriteSource(HtmlContext context, Image image, (string Source, Size Size)? drawn)
+    {
+        if (drawn is var (source, size))
+        {
+            context.Plan.Literal($"<img src=\"{CssValues.Encode(source)}\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\"");
+            return;
+        }
+
         context.Plan.Literal("<img src=\"");
         context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageSource);
         context.Plan.Literal($"\" alt=\"{CssValues.Encode(AutomationProperties.GetName(image))}\" width=\"");
@@ -56,8 +73,6 @@ internal static class MediaWriters
         context.Plan.Literal("\" height=\"");
         context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageHeight);
         context.Plan.Literal("\"");
-        context.Root(image, null, style, attributes: false);
-        context.Plan.Literal(">");
     }
 
     /// <summary>The source an image's bitmap is shown from (<see cref="ServedImages.Source"/>), empty for no bitmap.</summary>

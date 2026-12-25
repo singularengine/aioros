@@ -30,6 +30,11 @@ internal static partial class MotionStyles
     {
         Transitions(control, style);
         var animated = new HashSet<string>(StringComparer.Ordinal);
+        if (AnimationsOf(control).Count(MovesMembers) > 1 && control.RenderTransform is Transform)
+        {
+            animated.Add(Members);
+        }
+
         var moved = GradientMotion.Of(control, AnimationsOf(control));
         var animations = AnimationsOf(control)
             .Select(animation => Animation(animation, sheet, animated, control, moved))
@@ -48,6 +53,11 @@ internal static partial class MotionStyles
         if (animations.Count > 0)
         {
             style.Append(CultureInfo.InvariantCulture, $"animation:{string.Join(',', animations)};");
+        }
+
+        if (animated.Contains(Members))
+        {
+            style.Append(CultureInfo.InvariantCulture, $"transform:{TransformMembers.Composed((Transform)control.RenderTransform!, sheet)};");
         }
 
         if (animated.Contains("transform") && Entrances.Matrix(control.RenderTransform) is null or { IsIdentity: true } && control.RenderTransformOrigin != RelativePoint.Center)
@@ -190,7 +200,7 @@ internal static partial class MotionStyles
         if (transforms.Count > 0 && control.RenderTransform is Transform rendered)
         {
             animated.Add("transform");
-            declarations.Append(CultureInfo.InvariantCulture, $"transform:{FrameTransform(rendered, transforms)};");
+            declarations.Append(animated.Contains(Members) ? TransformMembers.Frame(rendered, transforms) : string.Create(CultureInfo.InvariantCulture, $"transform:{FrameTransform(rendered, transforms)};"));
         }
 
         return declarations.ToString();
@@ -227,7 +237,13 @@ internal static partial class MotionStyles
         }));
     }
 
-    private static string Direction(PlaybackDirection direction) => direction switch
+    /// <summary>The mark, among the animated properties, of a control whose transform's members several animations move, each as its own custom property (<see cref="TransformMembers"/>).</summary>
+    public const string Members = "transform-members";
+
+    private static bool MovesMembers(Animation animation) =>
+        animation.Children.SelectMany(frame => frame.Setters.OfType<Setter>()).Any(setter => setter.Property is { } property && typeof(Transform).IsAssignableFrom(property.OwnerType));
+
+    public static string Direction(PlaybackDirection direction) => direction switch
     {
         PlaybackDirection.Reverse => "reverse",
         PlaybackDirection.Alternate => "alternate",
@@ -235,7 +251,7 @@ internal static partial class MotionStyles
         _ => "normal",
     };
 
-    private static string Fill(FillMode mode) => mode switch
+    public static string Fill(FillMode mode) => mode switch
     {
         FillMode.Forward => "forwards",
         FillMode.Backward => "backwards",

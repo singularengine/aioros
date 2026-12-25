@@ -394,6 +394,11 @@ public static class PlanSerializer
             return failure;
         }
 
+        if (repeat.Cycle > 0)
+        {
+            writer.WriteNumber("cy", repeat.Cycle);
+        }
+
         writer.WriteStartArray("ps");
         foreach (var body in repeat.Positions)
         {

@@ -250,7 +250,11 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         }
 
         FontFaces.Append(style, control, Sheet);
-        if (Overlays.Anchor(control) is { } anchor)
+        if (Adorned.TryGetValue(control, out var adorned))
+        {
+            style.Append(CultureInfo.InvariantCulture, $"anchor-name:{adorned};");
+        }
+        else if (Overlays.Anchor(control) is { } anchor)
         {
             style.Append(CultureInfo.InvariantCulture, $"anchor-name:--{anchor};pointer-events:none;");
         }
@@ -261,6 +265,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
 
         return style;
     }
+
+    /// <summary>The anchor name of each adorned control, which its element carries and its adorner is placed on (<see cref="Panels.Adorners"/>).</summary>
+    public Dictionary<Control, string> Adorned { get; } = [];
 
     /// <summary>The tool tip that describes each control (<c>aria-describedby</c>), set before the control is written, its id given where it is first written (<see cref="TipId"/>).</summary>
     public Dictionary<Control, (string? Id, Slot? Shown)> DescribedBy { get; } = [];

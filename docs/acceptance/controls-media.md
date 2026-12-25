@@ -439,3 +439,69 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Then** the plan is reusable, and it writes for each basket what the engine writes for it: nothing for the empty one, and an `<img>` with each line's address for the other.
 
 *Precedent: MEDIA-36, a source bound to a bitmap through a converter is planned; found in the lab's Catalog, whose empty basket kept its page off the plan with "Image.Source is bound to a value that is not a bitmap".*
+
+## Lab drawings
+
+### MEDIA-59: A drawing image is written as its vector drawing
+
+*Precedent: a `DrawingImage` is vector, drawn by Avalonia from its `Drawing` at the image's size; an inline `<svg>` data address draws it the same in an `<img>`, as icon sets ship SVG; found in the lab's Mise, whose icons and dish illustrations were missing on the web.*
+
+- **Given** an `Image` 30 px square whose `Source` is a `DrawingImage` of a red ellipse geometry
+- **When** it is rendered
+- **Then** it is an `<img>` whose source is an SVG data address holding the ellipse as a red path, translated so the drawing's bounds start at its corner.
+
+### MEDIA-60: A cropped bitmap is served cropped
+
+*Precedent: Avalonia's `CroppedBitmap` draws the `SourceRect` of its source; the framework's image address already serves a resized variant of an app's bitmap, so the crop is one more variant (`c=x,y,w,h`), applied before the resize; found in the lab's Darkroom, whose photo and crop thumbnails were missing.*
+
+- **Given** an `Image` whose `Source` is a `CroppedBitmap` of an app's 40×20 asset with `SourceRect="10,5,20,10"`
+- **When** it is rendered and its address is read
+- **Then** its `<img>` address carries `c=10,5,20,10` and the served image is the 20×10 region of the asset.
+
+### MEDIA-61: A source a converter makes into a drawing is learned for each value
+
+*Precedent: MEDIA-36 plans a source bound to a bitmap through a converter; a drawing the converter looks up by the model's value is learned the same, once for each value the plan meets, as LearnedValues learns other converted values; found in the lab's Mise, whose dish illustrations kept its page off the plan.*
+
+- **Given** an `ItemsControl` of dishes whose `Image.Source` binds the dish's art name through a converter that returns a `DrawingImage` for "sun" and "leaf"
+- **When** the page is compiled for dishes of both arts and rendered for another order of them
+- **Then** the plan is reusable and writes what the engine writes for it; a source bound to a drawing without a converter fails the plan with `Image.Source is bound to a value that is not a bitmap, without a converter from a value the plan can learn it by`.
+
+### MEDIA-62: A visual brush paints its visual
+
+*Precedent: Avalonia's `VisualBrush` renders its `Visual` and tiles it as a tile brush (`TileMode`, `DestinationRect`, `Stretch`); the visual rendered into a bitmap and placed as an image brush is (`background-image`, `background-size`, `background-repeat`) paints the same; found in the lab's Pulsar, whose oscilloscope grid and waveform were missing.*
+
+- **Given** a border 600×150 whose background is a `VisualBrush` with `TileMode="Tile"`, `DestinationRect="0,0,240,150"` and `Stretch="None"` of a 240×150 canvas holding a red rectangle from 100 to 140 px across
+- **When** it is laid out in Chromium
+- **Then** its background is an image of the rendered canvas, 240×150 and repeated (`0px 0px/240px 150px repeat`), so the rectangle is red at 120, 360 and 590 px across.
+
+### MEDIA-63: A clip geometry clips
+
+*Precedent: Avalonia's `Visual.Clip` clips a control to a geometry in its own coordinates; CSS's `clip-path` takes `ellipse()` and `path()` in the element's box the same; found in the lab's Haven (round avatars, `EllipseGeometry`) and Darkroom (a before/after split, a `MultiBinding` of the split and the frame's bounds).*
+
+- **Given** a border with `Clip` an `EllipseGeometry` of center 40,40 and radius 40, a border with `Clip` the path `M0,0 L80,0 L40,80 Z`, and a 200 px border whose `Clip` a `MultiBinding` of the model's split and width builds through a multi-value converter
+- **When** the page is compiled and rendered for another model
+- **Then** the first carries `clip-path:ellipse(40px 40px at 40px 40px)`, the second `clip-path:path(evenodd,'M0 0L80 0L40 80L0 0Z')`, and the third's inline style the clip the converter builds for each render's values (`clip-path:path('M50 0L200 0L200 100L50 100L50 0Z')` for a split at 25), the plan reusable.
+
+### MEDIA-64: An opacity mask fades a shape in a canvas
+
+*Precedent: Avalonia's `OpacityMask` multiplies a visual by its brush's alpha; an SVG `<mask>` of `mask-type:alpha` filled with the brush does the same; found in the lab's Reef, whose light rays ended in a hard edge on the web.*
+
+- **Given** a canvas holding a polygon whose `OpacityMask` is a vertical gradient from black to transparent
+- **When** it is rendered
+- **Then** the polygon carries a `mask` whose definition is a `mask-type:alpha` mask over the polygon's box, filled with the gradient.
+
+### MEDIA-65: A control whose render fails is drawn empty and reported
+
+*Precedent: Avalonia's renderer lets a `Render` exception reach the dispatcher; on the web one failing drawing would cost every request of the page a 500, so the drawing is written empty at its size and the failure is warned, as React's error boundaries keep the rest of a tree; found in the lab's Vital, whose heart chart threw at a size it was never drawn at on the desktop.*
+
+- **Given** a page holding a text and a control whose `Render` throws
+- **When** it is rendered
+- **Then** the page is written with the text, the control is an empty `<svg>` at its size, and the plan warns `Fragile.Render threw InvalidOperationException (…), so the web draws it empty at its size`.
+
+### MEDIA-66: A blur's bound radius is followed
+
+*Precedent: a `BlurEffect` is a CSS `blur()` of Skia's deviation (MEDIA effects); its radius bound to the model is a slot of a custom property the filter reads, as a bound opacity is; found in the lab's Darkroom, whose blur slider kept the page off the plan.*
+
+- **Given** a border whose `Effect` is a `BlurEffect` with `Radius` bound to the model
+- **When** the page is compiled for a radius of 4 and rendered for one of 10
+- **Then** the plan is reusable, the border's class reads `filter:blur(var(--aioros-blur))`, its inline style sets `--aioros-blur` to the deviation of 10, and the plan writes what the engine writes.

@@ -278,7 +278,7 @@ internal static class BoxStyles
         var settled = Entrances.Matrix(control.RenderTransform);
         if ((bound || settled is { IsIdentity: false }) && control.Parent is not LayoutTransformControl)
         {
-            style.Append(bound ? string.Empty : $"transform:{CssValues.Matrix(settled!.Value)};");
+            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{CssValues.Matrix(settled!.Value)};");
             style.Append(control.RenderTransformOrigin == RelativePoint.Center ? string.Empty : $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
         }
 
@@ -427,6 +427,9 @@ internal static class BoxStyles
                 break;
             case ParentKind.Canvas:
                 style.Append(Panels.CanvasPlacement.Of(control));
+                break;
+            case ParentKind.Arranged:
+                style.Append(Panels.ArrangedPanels.Of(control));
                 break;
             case ParentKind.Grid:
                 var columns = Math.Max(1, GridOf(control)?.ColumnDefinitions.Count ?? 1);

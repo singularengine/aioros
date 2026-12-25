@@ -10,7 +10,31 @@ let stream = null,
   connection = null,
   pushes = 0,
   answeredPushes = 0;
-function morph(current, next) {
+let morphDepth = 0;
+function holdingFocus(update) {
+  if (morphDepth++) try {
+    return update();
+  } finally {
+    morphDepth--;
+  }
+  const a = document.activeElement,
+    name = a && a !== document.body && a.name,
+    range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
+  try {
+    return update();
+  } finally {
+    morphDepth--;
+    const n = name && !a.isConnected && currentForm()?.querySelector(`[name="${CSS.escape(name)}"]`);
+    if (n && n !== document.activeElement) {
+      n.focus({
+        preventScroll: true
+      });
+      range && n.setSelectionRange && n.setSelectionRange(...range);
+    }
+  }
+}
+const morph = (current, next) => holdingFocus(() => morphNode(current, next));
+function morphNode(current, next) {
   let flagChanged, tr;
   if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
     const x = next.cloneNode(true);
@@ -43,14 +67,15 @@ function morph(current, next) {
     }
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
+      prior = current.tagName === "TEXTAREA" ? current.defaultValue : current.getAttribute("value"),
       k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy(),
       o = morphModule && morphModule.o(current, next);
-    tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next) : null;
+    tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next, retiredStyles) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
     for (const t of [...current.attributes]) if (!k(t) && !next.hasAttribute(t.name)) current.removeAttribute(t.name);
     o && morphModule.v(current, o);
     pointerModule && pointerModule.k(current);
-    morphValue(current, next, was);
+    morphValue(current, next, was, prior);
   }
   morphChildren(current, next);
   tr && transitionModule.a(current, tr);
@@ -75,7 +100,7 @@ function forgetFiles(input) {
   const l = input.closest("label") || input.labels && input.labels[0];
   l && l.removeAttribute("data-chosen");
 }
-function morphValue(current, next, was) {
+function morphValue(current, next, was, prior) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
   if (field && pendingFields.includes(field.name) || current.dl || current.tl || current === heldRange) return;
@@ -90,7 +115,8 @@ function morphValue(current, next, was) {
   }
   if (tag !== "INPUT" && tag !== "TEXTAREA") return;
   if (tag === "TEXTAREA" || textTypes.test(current.type)) {
-    if (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name)) return;
+    const written = tag === "TEXTAREA" ? next.textContent : next.getAttribute("value") ?? "";
+    if (changing === null || typedInPost.has(current.name) || current === document.activeElement && !changing.includes(current.name) && written === (prior ?? "")) return;
   }
   if (current.type === "checkbox" || current.type === "radio") {
     const k = next.hasAttribute("checked");
@@ -101,7 +127,8 @@ function morphValue(current, next, was) {
   if (current.value !== nextValue) current.value = nextValue;
 }
 let livePush = false;
-function morphChildren(current, next) {
+const morphChildren = (current, next) => holdingFocus(() => morphNodes(current, next));
+function morphNodes(current, next) {
   const isDeck = n => n.nodeType === 1 && n.matches(".notice[data-aioros-deck]"),
     isKept = n => isDeck(n) || livePush && n.nodeType === 1 && n.matches(".notice"),
     currentNodes = [...current.childNodes].filter(n => !isKept(n) && !(transitionModule && transitionModule.l(n))),
@@ -123,14 +150,21 @@ function morphChildren(current, next) {
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
 let sortModule, tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
-const styleSelector = "style[data-aioros-style]",
+let retiredStyles = [];
+const retireStyles = styles => {
+    styles.forEach(o => o.remove());
+    styles.length && (retiredStyles = styles);
+  },
+  styleSelector = "style[data-aioros-style]",
   styleKey = e => e.dataset.aiorosStyle.split(":")[0],
   adoptStyles = n => {
-    const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")];
+    const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")],
+      gone = [];
     n.querySelectorAll(styleSelector).forEach(e => {
-      document.head.querySelectorAll(styleSelector).forEach(o => styleKey(o) === styleKey(e) && (c2.some(x => x._y?.includes(o)) ? o.setAttribute("data-aioros-kept", "") : o.remove()));
+      document.head.querySelectorAll(styleSelector).forEach(o => styleKey(o) === styleKey(e) && (c2.some(x => x._y?.includes(o)) ? o.setAttribute("data-aioros-kept", "") : gone.push(o)));
       document.head.appendChild(e);
     });
+    retireStyles(gone);
     return n;
   },
   parseFragment = h => adoptStyles(parser.parseFromString("<div>" + h + "</div>", "text/html").body.firstChild),
@@ -540,7 +574,9 @@ async function adoptStylesheets(d) {
   return () => {
     a.forEach(f => f());
     const c2 = [...document.querySelectorAll(".notice[data-aioros-deck]>.nt")];
-    o.forEach(x => k.has(x) || (c2.some(y => y._y?.includes(x)) ? x.setAttribute("data-aioros-kept", "") : x.remove()));
+    const gone = [];
+    o.forEach(x => k.has(x) || (c2.some(y => y._y?.includes(x)) ? x.setAttribute("data-aioros-kept", "") : gone.push(x)));
+    retireStyles(gone);
   };
 }
 window.aioros = {
@@ -645,6 +681,7 @@ function setSlotsKey(v) {
   document.head.appendChild(n);
 }
 async function send(form, data) {
+  data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
   posting = true;
   const e = epoch;
@@ -856,7 +893,12 @@ function showChosen(t) {
   l.dataset.chosen = c2;
   if (f2 && c2) f2.textContent = c2;
 }
-document.addEventListener("change", e => showChosen(e.target));
+document.addEventListener("change", e => {
+  const t = e.target,
+    b = t.type === "checkbox" && t.nextElementSibling;
+  showChosen(t);
+  b && b.matches("button[data-aioros-presses]") && !b.disabled && currentForm().requestSubmit(b);
+});
 document.addEventListener("toggle", e => {
   const d = e.target,
     c2 = d.tagName === "DETAILS" && d.hasAttribute("data-change") && d.querySelector(":scope>input[type=checkbox][hidden]");

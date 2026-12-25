@@ -54,7 +54,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Controls | 136 | 15 | 3 | 94 | 0 | 24 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
 | Panels and layout properties | 112 | 20 | 0 | 52 | 31 | 9 |
-| Text | 38 | 4 | 0 | 20 | 14 | 0 |
+| Text | 38 | 4 | 0 | 22 | 12 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
@@ -63,7 +63,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 16 | 0 | 6 | 2 | 5 |
 | Events | 38 | 0 | 0 | 12 | 25 | 1 |
-| **Total** | **547** | **71** | **8** | **308** | **97** | **63** |
+| **Total** | **547** | **71** | **8** | **310** | **95** | **63** |
 
 ## Controls (`control`)
 
@@ -424,7 +424,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `Avalonia.Controls.Documents.Underline` | unmeasured | `<u>` | TEXT-04 |
 | `TextBlock.Background` | equal | `background` over the text's box, its padding included, as `TextBlock.Render` fills its bounds; a bound one in its inline style | TEXT-100 |
 | `TextBlock.BaselineOffset` | not supported | Not written |  |
-| `TextBlock.FontFamily` | not supported | The page font is Inter, as Avalonia's default; other families are not written |  |
+| `TextBlock.FontFamily` | unmeasured | `font-family` with Avalonia's default, Inter, as the fallback; the font files of a resource family (`avares://`) are served and declared as `@font-face` | TEXT-30 |
 | `TextBlock.FontFeatures` | not supported | Not written (would be `font-feature-settings`) |  |
 | `TextBlock.FontSize` | equal | `font-size`, with Avalonia's line height for it rounded up to a pixel | TEXT-01, TEXT-16, ENGINE-32 |
 | `TextBlock.FontStretch` | not supported | Not written (would be `font-stretch`) |  |
@@ -444,7 +444,7 @@ Settable properties of `TextBlock` and `TextElement`, and every inline.
 | `TextBlock.TextTrimming` | unmeasured | `text-overflow:ellipsis` for every trimming mode | TEXT-01 |
 | `TextBlock.TextWrapping` | unmeasured | `white-space:pre` or `pre-wrap`; line breaking rules differ between engines | TEXT-01 |
 | `TextElement.Background` | unmeasured | Set on spans | TEXT-04 |
-| `TextElement.FontFamily` | not supported | The page font is Inter; other families are not written |  |
+| `TextElement.FontFamily` | unmeasured | `font-family` where it changes, inherited as Avalonia's; resource families declared as `@font-face` | TEXT-30 |
 | `TextElement.FontFeatures` | not supported | Not written |  |
 | `TextElement.FontSize` | unmeasured | Inherited and set on spans; bound on a text or on a control with text content, its inline style | TEXT-04, ENGINE-158 |
 | `TextElement.FontStretch` | not supported | Not written |  |

@@ -18,6 +18,8 @@ internal readonly record struct Frame(IBrush? Background, IBrush? Border, Thickn
 /// </summary>
 internal static class FieldLooks
 {
+    private static string LineHeight(TextBox field) => field.LineHeight is var line && !double.IsNaN(line) && line > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty;
+
     public static (string Classes, StringBuilder Style) Classes(HtmlContext context, Control owner, ParentKind parent, TextBox field, Frame? frame, string? baseClass)
     {
         ThemeLooks.ExpandTemplates(field);
@@ -35,6 +37,7 @@ internal static class FieldLooks
         normal = frame is { } own && CssValues.Paint(own.Background) is null && part is not null ? own with { Background = rest?.Background ?? part.Background } : normal;
         var style = context.Box(owner, parent);
         BoxStyles.Font(style, field.FontSize, field.FontWeight, field.Foreground);
+        style.Append(LineHeight(field));
         BoxStyles.Fill(style, normal.Background, normal.Border, normal.Thickness, normal.Radius, normal.Padding);
         style.Append(Rest(look, frame, normal));
         style.Append(part?.Transitions is { Count: > 0 } transitions && MotionStyles.TransitionList(transitions) is { } moves ? $"transition:{moves};" : string.Empty);

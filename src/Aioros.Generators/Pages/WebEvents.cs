@@ -19,7 +19,9 @@ namespace Aioros.Generators.Pages;
 /// where the page's own handler runs, as Blazor Server sends its events and Phoenix LiveView its <c>phx-</c> events: each
 /// is emitted as a <c>HandlerSite</c> naming the control it is subscribed on (its place in the XAML, the control itself,
 /// or its descendants of a type and a class), which the web marks. Any other handler is reported (<c>AIOROS066</c>), as is
-/// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently.
+/// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently. A menu
+/// item's <c>Click</c> is a site too, so an item without a command posts its press, as a button's does; a native menu item's
+/// is reported, since the web has no native menu.
 /// </summary>
 internal static class WebEvents
 {
@@ -67,6 +69,7 @@ internal static class WebEvents
             }
 
             Follow(output, sites, ViewCalls.Find(compilation, interactive, classes, output.CancellationToken));
+            DesktopCalls.Report(output, compilation, interactive, files);
         }
 
         if (Emits(compilation))
@@ -135,6 +138,7 @@ internal static class WebEvents
         "PointerPressed" => 'g',
         "DragEnter" or "DragOver" or "DragLeave" => 'h',
         "Drop" => 'r',
+        "MenuItem.Click" => 'l',
         _ => null,
     };
 
@@ -197,6 +201,7 @@ internal static class WebEvents
 
         return kind switch
         {
+            "NativeMenuItem.Click" => "a native menu (a tray icon's, the application menu) is the desktop's, and the web shows none; put the action on the page, as a Button or a MenuItem",
             "PointerPressed" => drags ? null : $"a press is sent only when its handler starts a drag (DragDrop.DoDragDropAsync); {Sent}, so handle Tapped, or give a button a Command",
             "KeyDown" => $"{Sent}; bind the key with a KeyBinding, which the web runs, or handle KeyUp",
             _ => Array.IndexOf(Discrete, kind) >= 0 ? Sent : null,
@@ -216,6 +221,11 @@ internal static class WebEvents
     {
         var dot = name.LastIndexOf('.');
         var kind = dot < 0 ? name : name.Substring(dot + 1);
+        if (kind == "Click")
+        {
+            return Clicked(dot < 0 ? StyleSelectors.Type(compilation, element.Name.LocalName) : Owner(compilation, name.Substring(0, dot)));
+        }
+
         if (Array.IndexOf(Translated, kind) < 0 && Array.IndexOf(Continuous, kind) < 0 && Array.IndexOf(Discrete, kind) < 0)
         {
             return null;
@@ -224,6 +234,22 @@ internal static class WebEvents
         var owner = dot < 0 ? StyleSelectors.Type(compilation, element.Name.LocalName) : Owner(compilation, name.Substring(0, dot));
         return owner is null || Declares(owner, kind) ? kind : null;
     }
+
+    /// <summary>The click of a menu item (<c>MenuItem.Click</c>, <c>NativeMenuItem.Click</c>) by the type it is raised on, or nothing for another control's, a button's being posted as its press.</summary>
+    private static string? Clicked(INamedTypeSymbol? owner)
+    {
+        for (var type = owner; type is not null; type = type.BaseType)
+        {
+            if (type.Name is "MenuItem" or "NativeMenuItem" && OfAvalonia(type))
+            {
+                return type.Name + ".Click";
+            }
+        }
+
+        return null;
+    }
+
+    private static string EventKind(string name, INamedTypeSymbol? owner) => name == "Click" ? Clicked(owner) ?? name : name;
 
     private static INamedTypeSymbol? Owner(Compilation compilation, string name) =>
         StyleSelectors.Type(compilation, name) ?? compilation.GetTypeByMetadataName("Avalonia.Input." + name);
@@ -253,7 +279,7 @@ internal static class WebEvents
             if (node is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
                 && model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol { } subscribed && OfAvalonia(subscribed.ContainingType))
             {
-                yield return (assignment, subscribed.Name, assignment.Right, (assignment.Left as MemberAccessExpressionSyntax)?.Expression);
+                yield return (assignment, EventKind(subscribed.Name, subscribed.ContainingType), assignment.Right, (assignment.Left as MemberAccessExpressionSyntax)?.Expression);
             }
             else if (node is AssignmentExpressionSyntax named && Unresolved(compilation, model, targets, named) is { } kind)
             {
@@ -277,7 +303,7 @@ internal static class WebEvents
         assignment.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(assignment.Left).Symbol is null && assignment.Left is MemberAccessExpressionSyntax member
         && targets.Unresolved(member.Expression) is { } element && StyleSelectors.Type(compilation, element.Name.LocalName) is { } owner
         && member.Name.Identifier.ValueText is var kind && Declares(owner, kind)
-            ? kind
+            ? EventKind(kind, owner)
             : null;
 
     /// <summary>The event an <c>AddHandler(XEvent, …)</c> or a <c>DragDrop.AddXHandler(control, …)</c> call subscribes to.</summary>
@@ -287,7 +313,7 @@ internal static class WebEvents
         if (method.Name == "AddHandler" && arguments.Count > 1 && model.GetSymbolInfo(arguments[0].Expression).Symbol is IFieldSymbol { IsStatic: true } field
             && field.Name.EndsWith("Event", StringComparison.Ordinal) && OfAvalonia(field.ContainingType))
         {
-            return field.Name.Substring(0, field.Name.Length - "Event".Length);
+            return EventKind(field.Name.Substring(0, field.Name.Length - "Event".Length), field.ContainingType);
         }
 
         return method.IsStatic && arguments.Count > 1 && method.Name.StartsWith("Add", StringComparison.Ordinal) && method.Name.EndsWith("Handler", StringComparison.Ordinal) && method.Name.Length > "AddHandler".Length

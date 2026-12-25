@@ -1154,4 +1154,67 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.All(written, hrefs => Assert.Equal(hrefs[0], hrefs[1]));
         Assert.All(written, hrefs => Assert.Equal("#", hrefs[2]));
     }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-124")]
+    public async Task AMenuItemsSubItemsFromItsItemsSourceAreStyledAsAvaloniaStylesThemAsync()
+    {
+        const string Body = """
+            <Menu>
+              <MenuItem Header="_File">
+                <MenuItem Header="Recent" Classes="recent" ItemsSource="{Binding Commands}">
+                  <MenuItem.Styles>
+                    <Style Selector="MenuItem.recent > MenuItem" x:DataType="sys:String">
+                      <Setter Property="Header" Value="{Binding}" />
+                      <Setter Property="Command" Value="{Binding $parent[UserControl].((m:Editor)DataContext).OpenCommand}" />
+                      <Setter Property="CommandParameter" Value="{Binding}" />
+                    </Style>
+                  </MenuItem.Styles>
+                </MenuItem>
+              </MenuItem>
+            </Menu>
+            """;
+        var editor = new Editor();
+        var html = await fixture.HtmlAsync(Body, editor);
+        var items = System.Text.RegularExpressions.Regex.Matches(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">([^<]+)</span>");
+
+        await fixture.PostAsync(Body, editor, ("_btn", items[^1].Groups[1].Value));
+
+        Assert.Equal(["Open", "Close"], items.Select(static item => item.Groups[2].Value));
+        Assert.EndsWith("|Close", items[^1].Groups[1].Value, StringComparison.Ordinal);
+        Assert.Equal("Close", editor.Opened);
+        await fixture.PlansLikeAvaloniaAsync(Body.Replace("Commands", "Recent", StringComparison.Ordinal), new Editor(), new Editor { Recent = ["Notes", "Draft", "Plan"] }, new Editor { Recent = [] });
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-125")]
+    public async Task AMenuItemWhoseClickThePagesCodeHandlesRunsItsHandlerAsync()
+    {
+        var model = new Handling();
+        var page = Hosting.PageServer.Page("/menued", "Menued", _ => model);
+        var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", model), model);
+        var clear = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">Clear</span>");
+
+        await fixture.PostInOrderAsync(page, model, ("_btn", clear.Groups[1].Value));
+
+        Assert.True(clear.Success, html);
+        Assert.Matches("<div role=\"menuitem\" tabindex=\"-1\" class=\"[^\"]+\"><span class=\"mh\">Plain</span></div>", html);
+        Assert.Equal(["cleared"], model.Log);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-576")]
+    public async Task AWindowThePagesCodeOpensOnTheServerIsClosedAsync()
+    {
+        var model = new Handling();
+        var page = Hosting.PageServer.Page("/menued", "Menued", _ => model);
+        var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", model), model);
+        var glance = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">Glance</span>");
+
+        var outcome = await fixture.PostInOrderAsync(page, model, ("_btn", glance.Groups[1].Value));
+
+        Assert.True(glance.Success, html);
+        Assert.Equal(["opened", "closed"], model.Log);
+        Assert.NotNull(outcome.Page);
+    }
 }

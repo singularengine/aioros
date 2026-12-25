@@ -69,6 +69,16 @@ internal static class Probes
         }
     }
 
+    /// <summary>Lays out again the lent surface a control is written in, after a change to it, or nothing outside one.</summary>
+    public static void Resettle(Control control)
+    {
+        if (control.GetVisualAncestors().OfType<Panel>().FirstOrDefault(static host => Anchor(host) is not null) is { Children: [var surface] })
+        {
+            Invalidate(control);
+            Settle(surface);
+        }
+    }
+
     /// <summary>Marks a part and its ancestors to be measured again: a probe measures its surface itself, without the layout manager that would.</summary>
     public static void Invalidate(Visual part)
     {

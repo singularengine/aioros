@@ -256,6 +256,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is laid out in a browser
 - **Then** each text sits where Avalonia places it, the first centered and the second at the right: a link does not center its content by itself, as a `<button>` does.
 
+### BUTTONS-144: A check box with a command runs it as it is clicked
+
+*Precedent: Avalonia's `CheckBox` is a `ToggleButton`, so a click toggles it and runs its `Command` with its `CommandParameter`, as a button's does; found in the lab's Board, whose subtask check boxes (`IsChecked` bound one way, a `ToggleCommand`) ticked in the browser and posted nothing.*
+
+- **Given** a `CheckBox` whose `IsChecked` is bound one way to the model's `Done` and whose `Command` is bound with the parameter `s1`
+- **When** the page is rendered, and a post presses the check box's button
+- **Then** the check box's input is followed by a hidden submit button posting the command's id and `s1`, marked `data-aioros-presses`, and the input carries no `data-change`; the post runs the command with `s1`, and the answer writes the check box checked as the model's `Done` now is.
+
 ## File picker
 
 ### BUTTONS-63: File pickers are file inputs in a label

@@ -371,3 +371,19 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a `TextBox` and a `NumericUpDown` whose `PlaceholderText` is bound to the model, and a `MaskedTextBox` whose placeholder is bound
 - **When** the page is compiled for one model and rendered for another, also from the plans file
 - **Then** the plan is reusable and writes the model's text in each field's `placeholder` as a slot ("Search regions"), the same HTML as a page compiled with that model, and the second model's page matches its desktop render within 3% of its pixels; the masked box, whose placeholder decides whether its mask shows, keeps failing the plan with `MaskedTextBox.PlaceholderText is bound`.
+
+### TEXT-102: A text box's bound selection travels with a press
+
+*Precedent: Avalonia's text box writes `SelectionStart`, `SelectionEnd` and `CaretIndex` back to the view model as the user selects, so a command acts on the selection; Blazor Server and Phoenix LiveView send no selection, which an app reads through a script; found in the lab's Folio, whose Bold wrapped nothing, and whose bound `CaretIndex` kept the page off the plan.*
+
+- **Given** a text box whose `Text`, `SelectionStart` and `SelectionEnd` are bound two way to `hello world`, 0 and 0, and a button running a command that wraps the selection in `**`
+- **When** the page is written, and a post presses the button with the text box's field and its selection field `!s` holding `6,11`
+- **Then** the page keeps its plan, the text box is marked `data-aioros-selection`, the plan leaves that post to the engine, which binds the selection, and the answer writes `hello **world**`; a selection field that is not two offsets changes nothing.
+
+### TEXT-103: A text box's line height is the field's
+
+*Precedent: Avalonia's `TextBox.LineHeight` spaces the lines of its presenter; CSS `line-height` on a `textarea` does the same; found in the lab's Folio, whose editor's `LineHeight` was not written on the web.*
+
+- **Given** a text box with `AcceptsReturn` and `LineHeight="28"`, and one without a line height
+- **When** the page is written
+- **Then** the first field's style holds `line-height:28px`, and the second's holds no line height.

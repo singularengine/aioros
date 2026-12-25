@@ -331,4 +331,12 @@ internal static class Diagnostics
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor DesktopCall = new(
+        "AIOROS071",
+        "A call or an element of the app's that only the desktop has",
+        "'{0}' does nothing on the web: {1}",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

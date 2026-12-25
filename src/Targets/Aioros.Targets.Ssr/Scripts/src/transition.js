@@ -6,7 +6,7 @@ const leaving = n => n.nodeType === 1 && n.hasAttribute(leavingAttribute);
 function init() {
   document.querySelectorAll(`[${transitionAttribute}]`).forEach(e => written.has(e) || written.set(e, e.innerHTML));
 }
-function before(current, next) {
+function before(current, next, retired) {
   const was = written.has(current) ? written.get(current) : current.innerHTML,
     now = next.innerHTML;
   written.set(current, now);
@@ -18,11 +18,22 @@ function before(current, next) {
   layer.style.cssText = "position:absolute;inset:0;width:auto;height:auto;margin:0;pointer-events:none";
   current.childNodes.forEach(n => leaving(n) || layer.appendChild(n.cloneNode(true)));
   layer.querySelectorAll("[name],[id],[form]").forEach(x => ["name", "id", "form"].forEach(a => x.removeAttribute(a)));
+  layer._s = retired || [];
   return layer;
 }
 function after(current, layer) {
   const entering = [...current.children].filter(n => !leaving(n)),
     runs = [];
+  const held = layer._s.filter(s => !s.isConnected).map(s => {
+    const c = s.cloneNode(true);
+    c.removeAttribute("data-aioros-style");
+    c.setAttribute("data-aioros-held", "");
+    return document.head.appendChild(c);
+  }),
+    gone = () => {
+      layer.remove();
+      held.forEach(s => s.remove());
+    };
   current.appendChild(layer);
   for (const part of current.getAttribute(transitionAttribute).split(";")) {
     const [kind, duration, out, into, forward, depth] = part.trim().split(" "),
@@ -45,7 +56,7 @@ function after(current, layer) {
       entering.forEach(n => n.animate([{ transform: `translate${axis}(${side}%)` }, { transform: `translate${axis}(0)` }], { duration: d, easing: into }));
     }
   }
-  Promise.all(runs.map(a => a.finished)).then(() => layer.remove(), () => layer.remove());
+  Promise.all(runs.map(a => a.finished)).then(gone, gone);
 }
 init();
 export default { i: init, b: before, a: after, l: leaving };

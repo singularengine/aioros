@@ -411,41 +411,7 @@ internal static class FormBinder
             return (PostStatus.Rendered, Task.CompletedTask);
         }
 
-        if (button is MenuItem { Command: null } toggle)
-        {
-            Toggle(fields, toggle);
-            return (PostStatus.Rendered, Task.CompletedTask);
-        }
-
-        var click = new RoutedEventArgs(Button.ClickEvent);
-        var culture = PageCultures.Mark();
-        (button as Button)?.RaiseEvent(click);
-        var running = click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(fields.Command(pressed), button.CommandParameter).AsTask();
-        Dispatcher.UIThread.RunJobs();
-        PageCultures.NoteSince(culture);
-        return (PostStatus.Rendered, running);
-    }
-
-    /// <summary>
-    /// Clicks a toggle menu item as Avalonia's item does: a check box item flips, a radio item is checked and the other
-    /// radio items of its group (its group name, or its parent without one) are unchecked; then its <c>Click</c> is raised.
-    /// </summary>
-    private static void Toggle(FormFields fields, MenuItem toggle)
-    {
-        if (toggle.ToggleType == MenuItemToggleType.Radio)
-        {
-            var group = Enumerable.Range(0, fields.Count).Select(index => fields[index]).OfType<MenuItem>()
-                .Where(item => item != toggle && item.ToggleType == MenuItemToggleType.Radio
-                    && (string.IsNullOrEmpty(toggle.GroupName) ? item.Parent == toggle.Parent : item.GroupName == toggle.GroupName));
-            foreach (var item in group)
-            {
-                item.SetCurrentValue(MenuItem.IsCheckedProperty, false);
-            }
-        }
-
-        toggle.SetCurrentValue(MenuItem.IsCheckedProperty, toggle.ToggleType == MenuItemToggleType.Radio || !toggle.IsChecked);
-        toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+        return (PostStatus.Rendered, CommandPresses.PressAsync(fields, pressed, button));
     }
 
     private static int Find(FormFields fields, string token) => Enumerable.Range(0, fields.Count).FirstOrDefault(index => fields.IsButton(index) && !fields.IsInert(index) && fields.Named(index, token), -1);
@@ -533,6 +499,8 @@ internal static class FormBinder
             {
                 FieldBinders.Bind(fields[index], posted.Values.GetValueOrDefault(name));
             }
+
+            TextSelections.Bind(fields[index], posted.Values.GetValueOrDefault(name + PostedSelections.Suffix));
         }
 
         PageCultures.NoteSince(culture);

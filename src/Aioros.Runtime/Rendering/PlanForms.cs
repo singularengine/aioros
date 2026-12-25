@@ -219,14 +219,17 @@ public static class PlanForms
         name.Length > 2 && (name.StartsWith("_s", StringComparison.Ordinal) || name.StartsWith("_m", StringComparison.Ordinal)) && ItemKeys.Bare(name.AsSpan(2)).IndexOfAnyExceptInRange('0', '9') < 0;
 
     /// <summary>
-    /// Why the plan would leave this post to the engine, without binding anything: the travelling states it cannot restore,
+    /// Why the plan would leave this post to the engine, without binding anything: a text box's selection, the travelling states it cannot restore,
     /// the fields it holds no description of, the fields it cannot bind, or kept fields the post carries, whose values only the engine shows; nothing when it binds
     /// the post.
     /// </summary>
-    public static string? Refusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
+    public static string? Refusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver) =>
+        PostedSelections.Of(form ?? throw new ArgumentNullException(nameof(form))) is { } selection ? "a text box's selection, which only the engine binds: " + selection : FieldRefusal(plan, models, form, resolver);
+
+    private static string? FieldRefusal(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
     {
-        ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(resolver);
+
         var fields = Fields(plan, models);
         var states = form.Where(static posted => IsState(posted.Key))
             .Where(posted => PlanStates.StateOf(fields, posted.Key) is not { } state || !PlanStates.Restores(state, posted.Value) || (state.Field.Kind != PlanStates.BrowserKind && resolver.Binding(state.Field) is null))
@@ -494,7 +497,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (!fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (PostedSelections.Of(form) is not null || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }

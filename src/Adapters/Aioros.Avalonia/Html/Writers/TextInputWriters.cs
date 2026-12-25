@@ -37,6 +37,7 @@ internal static class TextInputWriters
         var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
         Open(context, box, box.AcceptsReturn ? "<textarea" : $"<input type=\"{type}\"", classes);
         Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
+        context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
         if (!box.AcceptsReturn)
         {
             context.Plan.Literal(" value=\"");

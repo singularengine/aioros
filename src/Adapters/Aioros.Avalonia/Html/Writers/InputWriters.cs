@@ -18,7 +18,11 @@ internal static partial class InputWriters
     {
         if (ChoiceCards.Card(check) is { } card)
         {
-            ChoiceCards.Write(context, check, parent, card, look => WriteCheckInput(context, check, look + ">"));
+            ChoiceCards.Write(context, check, parent, card, look =>
+            {
+                WriteCheckInput(context, check, look + ">");
+                WritePress(context, check);
+            });
             return;
         }
 
@@ -35,6 +39,7 @@ internal static partial class InputWriters
         context.Root(check, mark, style, attributes: false);
         context.Plan.Literal(">");
         WriteCheckInput(context, check, mark is null ? $" style=\"width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:{Accent(check)}\">" : ">");
+        WritePress(context, check);
         if (mark is null)
         {
             context.Plan.Text(check.Content?.ToString());
@@ -47,6 +52,27 @@ internal static partial class InputWriters
         context.Plan.Literal("</label>");
     }
 
+    /// <summary>Whether a check box runs a command as it is clicked, as Avalonia's toggle button does.</summary>
+    private static bool Presses(CheckBox check) => check.Command is not null || LocalBindings.HasBinding(check, Button.CommandProperty);
+
+    /// <summary>
+    /// The hidden submit button of a check box with a command, after its input: the script presses it as the box
+    /// changes, so the post runs the command with its parameter, as Avalonia's click toggles the box and runs it.
+    /// </summary>
+    private static void WritePress(HtmlContext context, CheckBox check)
+    {
+        if (!Presses(check))
+        {
+            return;
+        }
+
+        context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
+        context.Button(check);
+        context.Plan.Literal("|");
+        context.Plan.Value(check, Button.CommandParameterProperty, ValueFormat.Parameter);
+        context.Plan.Literal("\" hidden data-aioros-presses></button>");
+    }
+
     /// <summary>A check box's native input: its field, its hot key as a page shortcut, its state, then <paramref name="end"/>, which closes the tag.</summary>
     private static void WriteCheckInput(HtmlContext context, CheckBox check, string end)
     {
@@ -56,7 +82,7 @@ internal static partial class InputWriters
         context.Plan.Literal(" name=\"f");
         context.Field(check);
         context.Plan.Literal("\" value=\"on\"");
-        context.Plan.Literal(ChangedFields.Checked(check));
+        context.Plan.Literal(Presses(check) ? string.Empty : ChangedFields.Checked(check));
         context.Invalid(check);
         var negated = NegatedStates.Write(context, check, ToggleButton.IsCheckedProperty, " checked");
         if (!negated && context.Plan.Planning && context.Plan.BoundPath(check, ToggleButton.IsCheckedProperty) is { } path)

@@ -160,6 +160,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 
 *Precedent: Avalonia's `TreeDataTemplate`, which gives each item its children's binding, and `TreeViewItem.Level`.*
 
+
+### ITEMS-159: A bound tree view that is empty as the page is compiled is planned
+
+*Precedent: ITEMS-70's plan, learned from a stand-in item of each template's declared type as an empty list learns its template (`StandIns`); found in the lab's Board, whose card drawer's subtask tree is empty until a card opens and kept the page off the plan.*
+
+- **Given** the tree views of ITEMS-70
+- **When** the page is compiled with both trees empty and rendered for the trees of ITEMS-70
+- **Then** the plan is reusable and each render, also after the plans file, writes the trees as Avalonia's render does.
 ### ITEMS-91: Data grids are tables
 
 - **Given** a `DataGrid` (from `Avalonia.Controls.DataGrid`) bound to a list, with a text column, a template column whose cell template shows a member, and a hidden column

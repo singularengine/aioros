@@ -49,6 +49,7 @@ internal static class TreeWriters
         }
 
         var types = tree.ItemTemplate is null ? tree.DataTemplates.OfType<TreeDataTemplate>().Select(template => template.DataType).OfType<Type>().ToList() : [];
+        using var standIn = All(tree).Any() ? null : StandIn(tree, types);
         ImmutableArray<IPlanNode> body;
         if (types.Count == 0)
         {
@@ -67,6 +68,22 @@ internal static class TreeWriters
 
         var source = SlotSpec.Bound(path);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new TreeNode(Slots.Getter(source), body) { Source = source }, ItemIdentity.Path(tree, All(tree).FirstOrDefault()?.DataContext)));
+    }
+
+    /// <summary>
+    /// A stand-in item of each template's declared data type in a tree that is empty as the page is compiled, so the
+    /// plan learns the template as it does for a list (<see cref="StandIns"/>); none when no template declares one.
+    /// </summary>
+    private static IDisposable? StandIn(TreeView tree, List<Type> types)
+    {
+        var declared = types.Count > 0 ? types : (tree.ItemTemplate as TreeDataTemplate)?.DataType is { } type ? [type] : new List<Type>();
+        if (declared.Count == 0)
+        {
+            return StandIns.Fill(tree);
+        }
+
+        var items = declared.Select(StandIns.Make).OfType<object>().ToArray();
+        return items.Length == declared.Count ? StandIns.Fill(tree, items) : null;
     }
 
     /// <summary>

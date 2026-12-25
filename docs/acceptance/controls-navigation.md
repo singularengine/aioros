@@ -513,3 +513,27 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a `TransitioningContentControl` with a `Rotate3DTransition` of 400 ms, one reversed with a vertical one of 250 ms, a 600 px depth and a cubic ease in, and a 300 × 200 control with the first, showing a red page
 - **When** they are written, and in Chromium with the framework's transition module an answer changes the red page into a blue one and the animations are held at their middle
 - **Then** they are marked `data-aioros-transition="turn-x 400 linear linear 1 _"` and `turn-y 250 linear cubic-bezier(.33,1,.68,1) 0 600` (not the slide their base class names), without clipping; the leaving layer, laid out as the control lays out its content, is the red page turned −45° and the blue page is turned 45°, and the web's pixels are the desktop render's of the two pages with `Rotate3DTransform` angles of −45° and 45°, a depth of 300 and a center 150 px deep: at most 3% of the sampled pixels differ.
+
+### NAVIGATION-120: The leaving content keeps its look while it leaves
+
+*Precedent: Avalonia's `TransitioningContentControl` animates the old content's presenter as it was laid out; React's `<ViewTransition>` and the View Transitions API keep a snapshot of the old view, so the leaving view never takes the new page's styles; found in the lab's Calendar, whose month (a uniform grid of cells) slid out as one row of unstyled boxes.*
+
+- **Given** transitioning content marked `fade 400 ease-in ease-out` whose content is a grid of class `m` whose rules come in a keyed style of the answer, and an answer whose content is a list of class `w` written by a new version of that keyed style, without the rules of `m`
+- **When** the second answer is shown
+- **Then** the leaving layer's grid is still laid out as a grid of two columns while it fades, the head holds no other version of the keyed style, and once the layer is removed the rules of `m` are gone from the page.
+
+### NAVIGATION-124: A menu item's sub-items from its items source are styled as Avalonia styles them
+
+*Precedent: Avalonia's `MenuItem` makes a `MenuItem` container for each datum of its `ItemsSource` and styles it with the app's `MenuItem.parent > MenuItem` setters (the documented way to give generated items their header and command, as in the ControlCatalog's menu page); found in the lab's Folio, whose File › Open recent wrote an empty sub-menu.*
+
+- **Given** a menu whose `File` item holds an item `Recent` with `ItemsSource` bound to the names `Open` and `Close`, and a style `MenuItem.recent > MenuItem` whose setters give each generated item the name as header and the view model's `OpenCommand` with the name as parameter
+- **When** the page is written, and a post presses the second generated item
+- **Then** `Recent`'s sub-menu holds two command items, `Open` and `Close`, each posting `_btn` with its name as parameter, and the post runs `OpenCommand` with `Close`; the page's plan writes what Avalonia shows for two, three and no names, `Recent` being a plain item without a sub-menu for none.
+
+### NAVIGATION-125: A menu item whose click the page's code handles runs its handler
+
+*Precedent: Avalonia raises `MenuItem.Click` as the item is pressed, the usual way to give an item code of its own, as `Button.Click`, whose press the web posts and the server raises; Blazor Server and Phoenix LiveView send such a click to the server, where its handler runs; found in the lab's StudioShell, whose `Click` items were written as inert rows.*
+
+- **Given** a page whose menu holds an item without a command whose `Click` the page's code handles (a site of kind `'l'`), and an item with neither
+- **When** the page is written, and a post presses the first item
+- **Then** the first item is a submit button posting `_btn`, the second a plain row, and the post runs the page's handler once.

@@ -28,6 +28,8 @@ internal static class TestSites
         .. At<ChatPage>("Chat", "Composer", 'F'),
         .. At<ChatPage>("Chat", "Scroller", 'E'),
         .. At<KeysPage>("Keys", "Pad", 'F'),
+        .. At<MenuedPage>("Menued", "Clear", 'l'),
+        .. At<MenuedPage>("Menued", "Glance", 'l'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

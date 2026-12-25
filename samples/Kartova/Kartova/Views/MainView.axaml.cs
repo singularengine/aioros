@@ -68,7 +68,9 @@ public partial class MainView : UserControl
 
     private async Task<IReadOnlyList<string>> PickFoldersAsync()
     {
-        var folders = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanPickFolder: true } storage) return [];
+
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "Choose folders to scan",
             AllowMultiple = true,
@@ -85,7 +87,9 @@ public partial class MainView : UserControl
     {
         var extension = Path.GetExtension(suggestedName).TrimStart('.');
 
-        var file = await TopLevel.GetTopLevel(this)!.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage) return null;
+
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Export scan",
             SuggestedFileName = suggestedName,

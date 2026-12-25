@@ -984,9 +984,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-449: A call of a page's code that moves the focus or the scroll the web cannot follow is reported
 
-- **Given** an app page whose code-behind calls `Composer.Focus()` in a `Tapped` handler, `Row.BringIntoView()` and `List.ScrollIntoView(0)` in its constructor, `Scroller.ScrollToHome()` in a `Loaded` handler, and `Focus()` on a border it creates in a `Loaded` handler; and a control of the app's that calls `Focus()` on itself in its `OnPointerPressed` override
+- **Given** an app page whose code-behind calls `Composer.Focus()` in a `Tapped` handler, `Row.BringIntoView()` and `List.ScrollIntoView(0)` in its constructor, `Scroller.ScrollToHome()` in a `Loaded` handler, `Focus()` on a border it creates in a `Loaded` handler, and sets `Scroller.Offset` in a `Loaded` handler (the lab's Calendar opening its day at the morning); and a control of the app's that calls `Focus()` on itself in its `OnPointerPressed` override
 - **When** the page registry is generated
-- **Then** each is one `warning AIOROS069` at the call, naming the call and saying that it does not run in the browser: a focus is followed only when a named control is focused as the page loads (`Loaded`, `AttachedToVisualTree`), written as the element's `autofocus`; a scroll only as `ScrollToEnd` on a named `ScrollViewer`, which then follows its end as `a:Web.FollowsEnd` does; a control the build cannot name is said so; none of them is a `HandlerSite`. The control focusing itself as it is pressed reports nothing, since the browser focuses what is pressed.
+- **Then** each is one `warning AIOROS069` at the call, naming the call and saying that it does not run in the browser: a focus is followed only when a named control is focused as the page loads (`Loaded`, `AttachedToVisualTree`), written as the element's `autofocus`; a scroll only as `ScrollToEnd` on a named `ScrollViewer`, which then follows its end as `a:Web.FollowsEnd` does, the offset set saying to bind the viewer's `Offset` to the model, which the web follows (LAYOUT-110); a control the build cannot name is said so; none of them is a `HandlerSite`. The control focusing itself as it is pressed reports nothing, since the browser focuses what is pressed.
 
 ### GENERATOR-450: A subscription on an element's name that Avalonia's generator declares is followed
 
@@ -997,3 +997,21 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 *Precedent: found in the lab's Pulse, whose chat focuses its composer and keeps its feed at the newest message from code-behind, both lost on the web without a word. HTML's `autofocus` is the declarative form of a focus as a page loads, and LiveView's `phx-mounted` with `JS.focus()` and its `focus_wrap` move focus as an element mounts; CSS anchors a scroller at its end with `flex-direction: column-reverse`, as `a:Web.FollowsEnd` does.*
 
 *Precedent: Blazor Server and Phoenix LiveView run a page's handlers on the server for the events the browser sends, and LiveView warns against binding high-frequency events (`phx-throttle`, `phx-debounce`); htmx's `revealed` and `intersect` triggers send an element entering the viewport.*
+
+### GENERATOR-453: A call or an element of the app's that only the desktop has is reported
+
+*Precedent: Avalonia's `IStorageProvider` dialogs, `Animation.RunAsync`, a second `Window`, `IClassicDesktopStyleApplicationLifetime.Shutdown` and `TrayIcon` act on the user's desktop; Blazor Server and Phoenix LiveView run such code on the server, where it reaches no visitor; the code-behind decision asks for a loud diagnostic instead of a silent no-op; found in the lab's Folio (a save dialog), Catalog (a fly-to-basket animation) and StudioShell (an open dialog, a new window, Exit and a tray icon).*
+
+- **Given** an app page whose code calls `SaveFilePickerAsync` and `OpenFilePickerAsync` on a storage provider, `RunAsync` on an `Animation`, `Show()` on a new window of its own type and `Shutdown()` on the desktop lifetime, a window of the app's that opens another window, and an `App.axaml` declaring a `TrayIcon`
+- **When** the page registry is generated
+- **Then** each call in the page and the tray icon is one `warning AIOROS071`, naming it, saying it does nothing on the web and what the web offers: a `FilePicker` to open a file, no save dialog, the motion declared in XAML, a page or an overlay for the window, navigating away for the shutdown, a page for the tray icon's actions; the window's own code reports nothing.
+- **When** a control's code asks the storage provider first whether it can open a file or pick a folder (`CanOpen`, `CanSave`, `CanPickFolder`), as Avalonia's documentation asks, and calls the dialog only if it can
+- **Then** that call reports nothing: the server's provider answers that it cannot, so the code already takes the web's path.
+
+### GENERATOR-454: A menu item's click is named at build time, and a native menu item's is reported
+
+*Precedent: Avalonia raises `MenuItem.Click` as the item is pressed, as `Button.Click`, which the web posts and the server raises; `NativeMenuItem` belongs to the desktop's native menus; found in the lab's StudioShell, whose `Click` items were written as inert rows and whose tray menu was silent.*
+
+- **Given** an app page whose XAML handles `Click` on a `MenuItem` and on a `Button`, and whose code subscribes to a `NativeMenuItem`'s `Click`
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds one site of kind `'l'` at the menu item's place in the XAML and none for the button, whose press is posted already, and the native item's subscription is one `warning AIOROS066` saying that a native menu is the desktop's.

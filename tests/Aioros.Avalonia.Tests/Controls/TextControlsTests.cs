@@ -876,4 +876,17 @@ public sealed class TextControlsTests(EngineFixture fixture)
         Assert.StartsWith("<input type=\"text\" ", forged, StringComparison.Ordinal);
         Assert.DoesNotContain("forged", forged, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "TEXT-103")]
+    public async Task ATextBoxsLineHeightIsTheFieldsAsync()
+    {
+        var page = await fixture.CompileAsync("""<StackPanel><TextBox AcceptsReturn="True" LineHeight="28" Text="a" /><TextBox Text="b" /></StackPanel>""");
+        var html = EngineFixture.Body(page);
+        string Rule(string tag) => Regex.Match(page.Css, @"\." + Regex.Match(html, "<" + tag + "[^>]* class=\"[^\"]* (k[0-9a-f]+)\"").Groups[1].Value + @"\{[^}]*\}").Value;
+
+        Assert.Contains("line-height:28px", Rule("textarea"), StringComparison.Ordinal);
+        Assert.DoesNotContain("line-height", Rule("input"), StringComparison.Ordinal);
+        Assert.NotEmpty(Rule("input"));
+    }
 }

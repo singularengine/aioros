@@ -29,6 +29,8 @@ public sealed partial class KeptStates : IDisposable
 
     private const string CultureEntry = "c";
 
+    private const string LeftOutEntry = "o";
+
     private static readonly AsyncLocal<KeptStates?> Ambient = new();
 
     private readonly KeptStates? _outer;
@@ -104,7 +106,25 @@ public sealed partial class KeptStates : IDisposable
         try
         {
             using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 2 });
-            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.EnumerateObject().All(kept => Restored(kept, models));
+            if (document.RootElement.ValueKind != JsonValueKind.Object || Left(document.RootElement) is not { } left)
+            {
+                return false;
+            }
+
+            var replayed = new List<JsonProperty>();
+            foreach (var kept in document.RootElement.EnumerateObject().Where(static kept => kept.Name != LeftOutEntry))
+            {
+                if (Replayed(kept.Name, left))
+                {
+                    replayed.Add(kept);
+                }
+                else if (!Restored(kept, models, replay: false))
+                {
+                    return false;
+                }
+            }
+
+            return replayed.TrueForAll(kept => Restored(kept, models, replay: true));
         }
         catch (JsonException)
         {
@@ -129,6 +149,8 @@ public sealed partial class KeptStates : IDisposable
         }
 
         var culture = PageCultures.Mark();
+        var carried = new List<(int Index, string? Value)>();
+        var left = new HashSet<int>();
         for (var index = 0; index < _members.Length; index++)
         {
             var member = _members[index];
@@ -137,16 +159,30 @@ public sealed partial class KeptStates : IDisposable
                 continue;
             }
 
-            var left = Read(member, ran);
-            var changed = !string.Equals(left, _loaded[index], StringComparison.Ordinal);
+            var value = Read(member, ran);
+            var changed = !string.Equals(value, _loaded[index], StringComparison.Ordinal);
             _loaded[index] = Read(member, fresh);
-            if (changed && Over(member, left))
+            if (changed && Over(member, value))
             {
+                left.Add(index);
                 LeftOut(index);
             }
             else if (changed)
             {
-                Write(member, fresh, left);
+                carried.Add((index, value));
+            }
+        }
+
+        foreach (var (index, value) in carried.OrderBy(kept => Replays(kept.Index, left)))
+        {
+            var member = _members[index];
+            if (Replays(index, left) && member.Replay is { } replay)
+            {
+                _ = member.Slot >= fresh.Length || fresh[member.Slot] is not { } model || replay(model, value);
+            }
+            else
+            {
+                Write(member, fresh, value);
             }
         }
 
@@ -168,6 +204,7 @@ public sealed partial class KeptStates : IDisposable
         }
 
         var changed = new List<(int Index, string? Value)>();
+        var left = new SortedSet<int>();
         for (var index = 0; index < _members.Length; index++)
         {
             var value = Read(_members[index], models);
@@ -178,7 +215,7 @@ public sealed partial class KeptStates : IDisposable
 
             if (Over(_members[index], value))
             {
-                LeftOut(index);
+                Note(index, left);
                 continue;
             }
 
@@ -188,7 +225,7 @@ public sealed partial class KeptStates : IDisposable
         var culture = Culture();
         while (changed.Count > 0 || culture is not null)
         {
-            var written = Sealed(_purpose + Json(changed, culture));
+            var written = Sealed(_purpose + Json(changed, culture, left));
             if (written.Length <= _scope.MaxLength)
             {
                 return written;
@@ -201,7 +238,7 @@ public sealed partial class KeptStates : IDisposable
 
             var longest = changed.MaxBy(static kept => kept.Value?.Length ?? 0);
             changed.Remove(longest);
-            LeftOut(longest.Index);
+            Note(longest.Index, left);
         }
 
         return null;
@@ -227,7 +264,7 @@ public sealed partial class KeptStates : IDisposable
             ? CultureInfo.CurrentCulture.Name + "|" + CultureInfo.CurrentUICulture.Name
             : null;
 
-    private static string Json(List<(int Index, string? Value)> changed, string? culture)
+    private static string Json(List<(int Index, string? Value)> changed, string? culture, SortedSet<int> left)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -243,13 +280,61 @@ public sealed partial class KeptStates : IDisposable
                 writer.WriteString(CultureEntry, culture);
             }
 
+            if (left.Count > 0)
+            {
+                writer.WriteString(LeftOutEntry, string.Join(",", left.Select(static index => index.ToString(CultureInfo.InvariantCulture))));
+            }
+
             writer.WriteEndObject();
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private bool Restored(JsonProperty kept, ImmutableArray<object?> models)
+    /// <summary>The members a post's state names as left out for their size (<see cref="LeftOutEntry"/>), or nothing when the entry is not a list of the page's members.</summary>
+    private HashSet<int>? Left(JsonElement root)
+    {
+        var left = new HashSet<int>();
+        if (!root.TryGetProperty(LeftOutEntry, out var entry))
+        {
+            return left;
+        }
+
+        if (entry.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        foreach (var name in entry.GetString()!.Split(','))
+        {
+            if (!int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= _members.Length)
+            {
+                return null;
+            }
+
+            left.Add(index);
+        }
+
+        return left;
+    }
+
+    /// <summary>Whether a post's entry is a member restored through its setter: one whose hooks build state the page never carries, or a member the post left out.</summary>
+    private bool Replayed(string name, HashSet<int> left) =>
+        int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < _members.Length && _members[index].Replay is not null && Replays(index, left);
+
+    private bool Replays(int index, IReadOnlySet<int> left)
+    {
+        var member = _members[index];
+        return member.Replays || (!member.Builds.IsDefaultOrEmpty && left.Any(other => _members[other].Slot == member.Slot && member.Builds.Contains(_members[other].Path)));
+    }
+
+    private void Note(int index, SortedSet<int> left)
+    {
+        left.Add(index);
+        LeftOut(index);
+    }
+
+    private bool Restored(JsonProperty kept, ImmutableArray<object?> models, bool replay)
     {
         if (kept.Name == CultureEntry)
         {
@@ -264,7 +349,11 @@ public sealed partial class KeptStates : IDisposable
 
         try
         {
-            return Write(_members[index], models, kept.Value.GetString());
+            var member = _members[index];
+            var text = kept.Value.GetString();
+            return replay && member.Replay is { } setter
+                ? member.Slot >= models.Length || models[member.Slot] is not { } model || setter(model, text)
+                : Write(member, models, text);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

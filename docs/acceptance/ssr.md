@@ -2846,7 +2846,7 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 - **Given** a page whose carried note a command fills past 4,096 characters, in a host whose `SsrOptions.KeptStateMaxLength` is 4,096
 - **When** the command runs, and a post carries a `_k` of 4,097 characters
-- **Then** the command's answer writes a `_k` without the note and logs a warning naming the member, the page and `SsrOptions.KeptStateMaxLength`, and the next post from it answers `200`; the long `_k` is answered `303` back to the page; and setting the option below 1,024 throws `ArgumentOutOfRangeException`.
+- **Then** the command's answer writes a `_k` without the note, naming it as left out (`"o"`), and logs a warning naming the member, the page and `SsrOptions.KeptStateMaxLength`, and the next post from it answers `200`; the long `_k` is answered `303` back to the page; and setting the option below 1,024 throws `ArgumentOutOfRangeException`.
 
 ### SSR-682: A region answer carries the page's new state
 
@@ -2855,6 +2855,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page in Chromium with a slot region holding a field and a button, whose model, created anew for each post, carries `From` (10 from its loader), under the host's Data Protection seal
 - **When** the field is changed to 5, then, with the hashes and the `_k` of that answer, to 6
 - **Then** the page holds an empty `_k`; both answers are the region alone (`X-Aioros-Slot: 0`), the `_k` value being left out of what the hashes cover, and each carries its own sealed state in `X-Aioros-Keep`; the form's `_k` holds the second one once the answer is applied, and a post from the region's button, which sets nothing, finds 6 restored.
+
+### SSR-683: A member whose hooks build what a post left out is restored through its setter
+
+*Found in the lab's Catalog: its results, too large to carry, came back as the loader's while the query that builds them was restored quietly, so its items' posts no longer matched.*
+
+- **Given** the page of SSR-681, whose carried `Count` names `Note` among the members its hooks build and has a replay writer that records it ran
+- **When** a visitor presses Add, then has the note filled past 4,096 characters, then presses Add again
+- **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
 
 ## Prefetch
 

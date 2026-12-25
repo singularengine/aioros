@@ -24,6 +24,7 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
     private const string Reactive = "ReactiveUI.SourceGenerators.ReactiveAttribute";
 
     private readonly Dictionary<string, List<CarriedEntry>> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ChangeHooks> _hooks = new(StringComparer.Ordinal);
 
     /// <summary>The state members of a type and those of its base types the app's sources declare, outermost base first.</summary>
     public List<CarriedEntry> Of(INamedTypeSymbol type)
@@ -43,6 +44,18 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
         }
 
         return found;
+    }
+
+    /// <summary>What the change hooks of a type its sources declare write (<see cref="ChangeHooks"/>).</summary>
+    public ChangeHooks Hooks(INamedTypeSymbol type)
+    {
+        var name = type.ToDisplayString();
+        if (!_hooks.TryGetValue(name, out var hooks))
+        {
+            _hooks[name] = hooks = ChangeHooks.Of(Source(type), Owning);
+        }
+
+        return hooks;
     }
 
     /// <summary>Whether the type's declarations are read from source: the app's, or a referenced project's.</summary>
@@ -148,8 +161,44 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
         }
 
         var built = writes.Owns(member) || (storage.Field is { } own && writes.Owns(own));
-        return built && type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false } nested && Read(nested) && !CarriedTypes.Collection(type) ? CarriedKind.Nested : null;
+        if (!built)
+        {
+            return null;
+        }
+
+        if (type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsRecord: false } nested && Read(nested) && !CarriedTypes.Collection(type))
+        {
+            return CarriedKind.Nested;
+        }
+
+        return Holds(type, 0) ? CarriedKind.Contents : null;
     }
+
+    /// <summary>
+    /// Whether a value the type's code builds holds view models whose state is carried in place: a list of them (or of
+    /// records that hold them), or a record whose members do, as a room's lamps; never past a few levels.
+    /// </summary>
+    public bool Holds(ITypeSymbol type, int depth)
+    {
+        if (depth > 3)
+        {
+            return false;
+        }
+
+        if (CarriedTypes.Shape(type) is { } shape)
+        {
+            return shape is not (CarriedShape.Dictionary or CarriedShape.ImmutableDictionary) && CarriedTypes.Item(type) is INamedTypeSymbol { TypeKind: TypeKind.Class } item
+                && (item.IsRecord ? Holds(item, depth + 1) : Read(item) && Of(item).Count > 0);
+        }
+
+        return type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsRecord: true } record && Read(record)
+            && Wrapped(record).Any(property => Holds(property.Type, depth + 1));
+    }
+
+    /// <summary>The public get-only or init-only properties of a record, which the web reads to reach what they hold and never sets.</summary>
+    public static IEnumerable<IPropertySymbol> Wrapped(INamedTypeSymbol record) =>
+        record.GetMembers().OfType<IPropertySymbol>().Where(static property => !property.IsStatic && !property.IsIndexer && property.GetMethod is { DeclaredAccessibility: Accessibility.Public }
+            && property.SetMethod is null or { IsInitOnly: true });
 
     /// <summary>
     /// Where a property's value is stored: the field CommunityToolkit.Mvvm's partial property or an auto-property keeps it in
@@ -205,13 +254,14 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
         symbol.GetAttributes().Any(found => found.AttributeClass?.ToDisplayString() == attribute);
 }
 
-/// <summary>How the web carries a state member: as a value, as the items of a list it refills, as the members of a view model it holds, or as which item of a list it refers to.</summary>
+/// <summary>How the web carries a state member: as a value, as the items of a list it refills, as the members of a view model it holds, as which item of a list it refers to, or as the state of the view models a value it builds holds, in place.</summary>
 internal enum CarriedKind
 {
     Value,
     Items,
     Nested,
     Reference,
+    Contents,
 }
 
 /// <summary>A state member of a view model's type: its name (a property's, or a field's own), its type, where it is stored, how it is carried and its declaration.</summary>

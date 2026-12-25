@@ -231,12 +231,41 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var longer = await visitor.SendAsync("/kept", PressedForms.Press(first, "Add").SetItem(KeptStates.Field, new string('A', 4097)));
 
         Assert.Equal(HttpStatusCode.OK, writtenStatus);
-        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\"}", Open(app, "/kept", visitor.Id, written));
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\",\"o\":\"2\"}", Open(app, "/kept", visitor.Id, written));
         Assert.Contains("SsrOptions.KeptStateMaxLength", warning?.Message, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, nextStatus);
         Assert.Contains("Count 2", next, StringComparison.Ordinal);
         Assert.Equal((HttpStatusCode.SeeOther, "/kept"), (longer.Status, longer.Location));
         Assert.Throws<ArgumentOutOfRangeException>(static () => new SsrOptions().KeptStateMaxLength = 1023);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-683")]
+    public async Task AMemberWhoseHooksBuildWhatAPostLeftOutIsRestoredThroughItsSetterAsync()
+    {
+        var kept = Kept.SetItem(0, Kept[0] with
+        {
+            Replay = (model, text) =>
+            {
+                ImmutableInterlocked.Update(ref _heard, static (heard, text) => heard.Add("replay " + text), text);
+                return Kept[0].Write(model, text);
+            },
+            Builds = ["Note"],
+        });
+        await using var app = await StartAsync(static services => ((SsrOptions)services.Single(static service => service.ServiceType == typeof(SsrOptions)).ImplementationInstance!).KeptStateMaxLength = 4096, kept);
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/kept");
+
+        var added = (await visitor.PostAsync("/kept", PressedForms.Press(first, "Add"))).Html;
+        var written = (await visitor.PostAsync("/kept", PressedForms.Press(added, "Write"))).Html;
+        var replays = _heard.Count(static said => said.StartsWith("replay", StringComparison.Ordinal));
+        var (status, next) = await visitor.PostAsync("/kept", PressedForms.Press(written, "Add"));
+
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"2\",\"o\":\"2\"}", Open(app, "/kept", visitor.Id, written));
+        Assert.Equal(0, replays);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("Count 3", next, StringComparison.Ordinal);
+        Assert.Equal(["replay 2"], _heard.Where(static said => said.StartsWith("replay", StringComparison.Ordinal)));
     }
 
     private static string Purpose(string path, string visitor) => "Aioros.Keep " + path + " " + visitor + " " + Members;
@@ -249,8 +278,9 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         return true;
     }
 
-    private Task<WebApplication> StartAsync(Action<IServiceCollection>? services = null)
+    private Task<WebApplication> StartAsync(Action<IServiceCollection>? services = null, ImmutableArray<KeptMember> kept = default)
     {
+        kept = kept.IsDefault ? Kept : kept;
         var loader = new LoaderDefinition(
             (_, _, _) => ValueTask.FromResult(new LoaderOutcome(Interlocked.Increment(ref _loads))),
             (_, data) => new KeptTally((int)data!, said => ImmutableInterlocked.Update(ref _heard, static (heard, said) => heard.Add(said), said), Volatile.Read(ref _shelves)));
@@ -266,8 +296,8 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
 
                 return next(http);
             }),
-            new PageDefinition("/kept", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = Kept },
-            new PageDefinition("/kept/{id}", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = Kept });
+            new PageDefinition("/kept", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = kept },
+            new PageDefinition("/kept/{id}", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = kept });
     }
 
     private static IStateSeal Seal(WebApplication app) => app.Services.GetRequiredService<IStateSeal>();

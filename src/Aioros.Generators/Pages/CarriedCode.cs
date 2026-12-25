@@ -35,12 +35,19 @@ internal sealed class CarriedCode(Compilation compilation)
     private readonly Dictionary<string, string> _accessors = new(StringComparer.Ordinal);
     private readonly HashSet<string> _building = new(StringComparer.Ordinal);
     private int _next;
+    private bool _loud;
 
     /// <summary>Reports a state member of a class carried as a value that the web cannot carry, with why.</summary>
     public Action<CarriedEntry, string>? Uncarried { get; set; }
 
     /// <summary>The members of a class the generated code reads and writes, those of a type it cannot carry reported and left out.</summary>
     public Func<INamedTypeSymbol, IReadOnlyList<CarriedEntry>>? Members { get; set; }
+
+    /// <summary>Whether a member of a class is written through its setter, after the others, because its change hooks build state the web does not carry.</summary>
+    public Func<INamedTypeSymbol, CarriedEntry, bool>? Replays { get; set; }
+
+    /// <summary>Whether a value of the type holds view models whose state is carried in place (<see cref="CarriedState.Holds"/>).</summary>
+    public Func<ITypeSymbol, bool>? Holds { get; set; }
 
     /// <summary>The key of a list's items, by the list's member: <c>a:Web.ItemKey</c> on a list bound to it, or nothing.</summary>
     public Func<CarriedEntry, string?>? KeyOf { get; set; }
@@ -60,7 +67,7 @@ internal sealed class CarriedCode(Compilation compilation)
     /// <summary>The codec of a type, or nothing, with why, when the web cannot carry it; <paramref name="key"/> names its items' key for a list of view models.</summary>
     public CarriedCodec? Of(ITypeSymbol type, string? key, out string why)
     {
-        var name = Name(type) + "|" + key;
+        var name = (_loud ? "loud|" : string.Empty) + Name(type) + "|" + key;
         if (_codecs.TryGetValue(name, out var known))
         {
             why = _why.TryGetValue(name, out var reason) ? reason : string.Empty;
@@ -82,6 +89,54 @@ internal sealed class CarriedCode(Compilation compilation)
         }
 
         return built;
+    }
+
+    /// <summary>
+    /// The codec that carries the state of the view models a value holds, in place: a list's items by key or by place,
+    /// never creating or removing one, and a record's members that hold them; nothing, with why, when it cannot.
+    /// </summary>
+    public CarriedCodec? Contents(ITypeSymbol type, string? key, out string why)
+    {
+        var name = (_loud ? "loud|" : string.Empty) + "contents|" + Name(type) + "|" + key;
+        if (_codecs.TryGetValue(name, out var known))
+        {
+            why = _why.TryGetValue(name, out var reason) ? reason : string.Empty;
+            return known;
+        }
+
+        if (!_building.Add(name))
+        {
+            why = "it refers back to itself, which the web cannot write as text";
+            return null;
+        }
+
+        var built = CarriedTypes.Item(type) is { } item ? Held(type, item, key, out why) : Wrapper(type, out why);
+        _building.Remove(name);
+        _codecs.Add(name, built);
+        if (built is null)
+        {
+            _why[name] = why;
+        }
+
+        return built;
+    }
+
+    /// <summary>
+    /// Builds codecs that write a class's members through their setters, as a binding would, so their change hooks run:
+    /// the codecs a member restored to build again what the web cannot carry is written with.
+    /// </summary>
+    public T Loud<T>(Func<T> build)
+    {
+        var was = _loud;
+        _loud = true;
+        try
+        {
+            return build();
+        }
+        finally
+        {
+            _loud = was;
+        }
     }
 
     /// <summary>The name of the accessor of a field, an <c>[UnsafeAccessor]</c> method that returns it by reference, or nothing when the generated code cannot name it.</summary>
@@ -316,6 +371,58 @@ internal sealed class CarriedCode(Compilation compilation)
         return record;
     }
 
+    private CarriedCodec? Held(ITypeSymbol type, ITypeSymbol itemType, string? key, out string why)
+    {
+        var inner = itemType is INamedTypeSymbol { IsRecord: true } ? Contents(itemType, null, out why) : Of(itemType, null, out why);
+        if (inner is not { Fill: true })
+        {
+            why = "its items' type '" + itemType.ToDisplayString() + "' cannot be carried: " + why;
+            return null;
+        }
+
+        var itemName = Name(itemType);
+        var codec = new CarriedCodec(Next(), Name(type)) { Fill = true, Collection = true };
+        var keyFn = key is null ? "null" : "static i => " + key;
+        var current = CarriedTypes.Shape(type) == CarriedShape.ImmutableArray ? "(v.IsDefault ? null : (global::System.Collections.Generic.IEnumerable<" + itemName + ">)v)" : "v";
+        Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => " + current + " == null ? null : " + Items + ".Join<" + itemName + ">(" + current + ", " + keyFn + ", C" + inner.Id + ");");
+        Add("internal static bool F" + codec.Id + "(" + codec.Type + " v, string s) => s == null || " + current + " == null || " + Items + ".TryRead<" + itemName + ">(" + current + ", s, " + keyFn + ", F" + inner.Id + ", null, out _);");
+        return codec;
+    }
+
+    private CarriedCodec? Wrapper(ITypeSymbol type, out string why)
+    {
+        why = "it holds no view model whose state the web can carry";
+        if (type is not INamedTypeSymbol { IsRecord: true } record || Holds is null)
+        {
+            return null;
+        }
+
+        var parts = new List<(string Name, CarriedCodec Codec)>();
+        foreach (var property in CarriedState.Wrapped(record).Where(property => Holds(property.Type)))
+        {
+            if (Contents(property.Type, KeyOf?.Invoke(new CarriedEntry(property.Name, property.Type, new CarriedSlot(property.Name, false, null), CarriedKind.Contents, property)), out var reason) is { } codec)
+            {
+                parts.Add((property.Name, codec));
+            }
+            else
+            {
+                why = reason;
+            }
+        }
+
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        var wrapper = new CarriedCodec(Next(), Name(type)) { Fill = true };
+        var count = parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Add("internal static string C" + wrapper.Id + "(" + wrapper.Type + " v) => v == null ? null : " + Values + ".Join(new string[] { " + string.Join(", ", parts.Select(static part => "C" + part.Codec.Id + "(v." + part.Name + ")")) + " });");
+        Add("internal static bool F" + wrapper.Id + "(" + wrapper.Type + " v, string s) { if (s == null || v == null) return true; if (!" + Values + ".TrySplit(s, out var p) || p.Length != " + count + ") return false; return "
+            + string.Join(" && ", parts.Select(static (part, index) => "F" + part.Codec.Id + "(v." + part.Name + ", p[" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "])")) + "; }");
+        return wrapper;
+    }
+
     /// <summary>A class carried as the texts of its state members, filled into the instance a member holds, or created through its public parameterless constructor.</summary>
     private CarriedCodec? Object(INamedTypeSymbol named, ref string why)
     {
@@ -324,7 +431,7 @@ internal sealed class CarriedCode(Compilation compilation)
             return null;
         }
 
-        var create = named.IsValueType || named.InstanceConstructors.Any(constructor => constructor.Parameters.Length == 0 && constructor.DeclaredAccessibility == Accessibility.Public);
+        var create = named.IsValueType || (named.InstanceConstructors.Any(constructor => constructor.Parameters.Length == 0 && constructor.DeclaredAccessibility == Accessibility.Public) && !Required(named));
         var members = Members(named);
         if (members.Count == 0 && !create)
         {
@@ -333,16 +440,7 @@ internal sealed class CarriedCode(Compilation compilation)
         }
 
         var codec = new CarriedCodec(Next(), Name(named)) { Fill = !named.IsValueType, Create = create };
-        var texts = new List<string>();
-        var writes = new StringBuilder();
-        foreach (var member in members)
-        {
-            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, member, "o", "p[" + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
-            {
-                texts.Add(text);
-                writes.Append("{ ").Append(write).Append(" } ");
-            }
-        }
+        var (texts, writes) = Written(named, members);
 
         var split = "if (!" + Values + ".TrySplit(s, out var p) || p.Length != " + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ") return false; ";
         if (named.IsValueType)
@@ -356,6 +454,38 @@ internal sealed class CarriedCode(Compilation compilation)
         Add("internal static bool F" + codec.Id + "(" + codec.Type + " o, string s) { if (s == null) return true; " + split + writes + "return true; }");
         Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = null; if (s == null) return true; " + (create ? "v = new " + codec.Type + "(); return F" + codec.Id + "(v, s);" : "return false;") + " }");
         return codec;
+    }
+
+    /// <summary>The texts of a class's members and the statements that write them back, those its change hooks need written through their setters last.</summary>
+    private (List<string> Texts, string Writes) Written(INamedTypeSymbol named, IReadOnlyList<CarriedEntry> members)
+    {
+        var texts = new List<string>();
+        var writes = new StringBuilder();
+        var replayed = new StringBuilder();
+        foreach (var member in members)
+        {
+            var replays = Replays?.Invoke(named, member) == true;
+            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, _loud || replays ? CarriedLeaf.Loud(member) : member, "o", "p[" + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
+            {
+                texts.Add(text);
+                (replays ? replayed : writes).Append("{ ").Append(write).Append(" } ");
+            }
+        }
+
+        return (texts, writes.Append(replayed).ToString());
+    }
+
+    private static bool Required(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.GetMembers().Any(static member => member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

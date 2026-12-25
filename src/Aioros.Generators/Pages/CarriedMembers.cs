@@ -38,6 +38,8 @@ internal sealed class CarriedMembers
         {
             Members = type => Resolve(type, inner: true),
             KeyOf = Key,
+            Holds = type => _state.Holds(type, 0),
+            Replays = (owner, entry) => Replay(owner, string.Empty, entry, Resolve(owner, inner: false), static _ => false) is { Always: true },
         };
     }
 
@@ -57,7 +59,7 @@ internal sealed class CarriedMembers
     }
 
     /// <summary>The code of one member reached through <paramref name="chain"/> from the model, or nothing, with why, when it cannot be carried.</summary>
-    public string? Member(INamedTypeSymbol model, IReadOnlyList<CarriedEntry> chain, CarriedEntry leaf, string path, out string why)
+    public string? Member(INamedTypeSymbol model, IReadOnlyList<CarriedEntry> chain, CarriedEntry leaf, string path, out string why, CarriedReplay? replay = null)
     {
         why = string.Empty;
         var codec = leaf.Kind == CarriedKind.Reference ? null : CarriedLeaf.Codec(Code, leaf, out why);
@@ -76,8 +78,40 @@ internal sealed class CarriedMembers
 
         Code.Add("internal static string M" + id + "(object m) { if (!(m is " + CarriedCode.Name(model) + " o0)) return null; " + reach.Replace("{NONE}", "null") + "return " + text + "; }");
         Code.Add("internal static bool N" + id + "(object m, string s) { if (!(m is " + CarriedCode.Name(model) + " o0)) return true; " + reach.Replace("{NONE}", "true") + "{ " + write + " } return true; }");
+        var set = new List<string>();
+        if (codec is { Collection: true })
+        {
+            set.Add("Collection = true");
+        }
+
+        if (replay is not null && Code.Loud(() => CarriedLeaf.Write(Code, CarriedLeaf.Loud(leaf), owner, "s")) is { } loud && loud != write)
+        {
+            Code.Add("internal static bool L" + id + "(object m, string s) { if (!(m is " + CarriedCode.Name(model) + " o0)) return true; " + reach.Replace("{NONE}", "true") + "{ " + loud + " } return true; }");
+            set.Add("Replay = static (m, s) => " + CarriedCode.Class + ".L" + id + "(m, s)");
+            set.Add(replay.Always ? "Replays = true" : "Builds = [" + string.Join(", ", replay.Builds.Select(static built => SymbolDisplay.FormatLiteral(built, true))) + "]");
+        }
+
         return "new global::Aioros.Pages.KeptMember({SLOT}, " + SymbolDisplay.FormatLiteral(path, true) + ", static m => " + CarriedCode.Class + ".M" + id + "(m), static (m, s) => " + CarriedCode.Class + ".N" + id + "(m, s))"
-            + (codec is { Collection: true } ? " { Collection = true }" : string.Empty);
+            + (set.Count == 0 ? string.Empty : " { " + string.Join(", ", set) + " }");
+    }
+
+    /// <summary>
+    /// What the change hooks of <paramref name="entry"/> build that may not travel: its siblings the page carries, which a
+    /// post may leave out for their size, and whether they write state the page does not carry at all (forgotten, or of
+    /// a type the web cannot carry); nothing for a member whose hooks build neither.
+    /// </summary>
+    private CarriedReplay? Replay(INamedTypeSymbol owner, string prefix, CarriedEntry entry, List<CarriedEntry> carried, Func<string, bool> forgotten)
+    {
+        var builds = _state.Hooks(owner).Builds(entry.Name, entry.Type);
+        if (builds.Count == 0)
+        {
+            return null;
+        }
+
+        bool Built(CarriedEntry other) => other.Name != entry.Name && (builds.Contains(other.Name) || (other.Storage.Field is { } field && builds.Contains(field.Name)));
+        var always = _state.Of(owner).Any(other => Built(other) && (forgotten(prefix + other.Name) || !carried.Exists(kept => kept.Name == other.Name)));
+        var paths = carried.Where(Built).Select(other => prefix + other.Name).ToList();
+        return always || paths.Count > 0 ? new CarriedReplay(always, paths) : null;
     }
 
     private void Walk(INamedTypeSymbol model, INamedTypeSymbol owner, List<CarriedEntry> chain, string prefix, Func<string, bool> forgotten, Location at, List<(string Path, string Code)> found, HashSet<string> seen)
@@ -87,21 +121,18 @@ internal sealed class CarriedMembers
             return;
         }
 
-        foreach (var entry in Resolve(owner, inner: false))
+        var entries = Resolve(owner, inner: false);
+        var carried = entries.Where(entry => !forgotten(prefix + entry.Name)).ToList();
+        foreach (var entry in carried)
         {
             var path = prefix + entry.Name;
-            if (forgotten(path))
-            {
-                continue;
-            }
-
             if (entry.Kind == CarriedKind.Nested)
             {
                 Walk(model, (INamedTypeSymbol)entry.Type, [.. chain, entry], path + ".", forgotten, at, found, seen);
                 continue;
             }
 
-            if (Member(model, chain, entry, path, out _) is { } code)
+            if (Member(model, chain, entry, path, out _, Replay(owner, prefix, entry, carried, forgotten)) is { } code)
             {
                 found.Add((path, code));
             }
@@ -340,4 +371,12 @@ internal sealed class CarriedMembers
 
         return selected;
     }
+}
+
+/// <summary>What a member's change hooks build: siblings the page carries, by path, and whether they also write state it never carries.</summary>
+internal sealed class CarriedReplay(bool always, IReadOnlyList<string> builds)
+{
+    public bool Always { get; } = always;
+
+    public IReadOnlyList<string> Builds { get; } = builds;
 }

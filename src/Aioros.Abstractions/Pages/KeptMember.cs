@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Aioros.Pages;
 
 /// <summary>
@@ -14,4 +16,16 @@ public sealed record KeptMember(int Slot, string Path, Func<object, string?> Rea
 {
     /// <summary>Whether the member is a collection, whose text is a list of at most <see cref="KeptValues.MaxItems"/> items.</summary>
     public bool Collection { get; init; }
+
+    /// <summary>
+    /// Writes a value through the member's setter, as a binding would, so its change hooks run: how a member is restored,
+    /// after the others, when its hooks build state that does not travel (<see cref="Replays"/>, <see cref="Builds"/>).
+    /// </summary>
+    public Func<object, string?, bool>? Replay { get; init; }
+
+    /// <summary>Whether the member's hooks build state the page never carries, so it is always restored through <see cref="Replay"/>.</summary>
+    public bool Replays { get; init; }
+
+    /// <summary>The paths of the members of the same model its hooks build, so it is restored through <see cref="Replay"/> when a post left one of them out for its size.</summary>
+    public ImmutableArray<string> Builds { get; init; } = [];
 }

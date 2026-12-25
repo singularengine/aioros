@@ -337,6 +337,169 @@ public sealed class CarriedStateGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-468")]
+    public void TheViewModelsInsideWhatAModelBuildsKeepTheirStateInPlace()
+    {
+        var result = new GeneratorHarness()
+            .Source(Toolkit)
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                public sealed partial class Lamp
+                {
+                    public required string Name { get; init; }
+                    public string Id => Name;
+                    [ObservableProperty]
+                    public partial bool IsOn { get; set; }
+                    [ObservableProperty]
+                    public partial int Level { get; set; } = 70;
+                }
+                public sealed record Room(string Name, IReadOnlyList<Lamp> Lamps)
+                {
+                    public string Count => Lamps.Count + " lights";
+                }
+                public sealed class HomeModel
+                {
+                    public HomeModel() : this(true) { }
+                    private HomeModel(bool porch)
+                    {
+                        Rooms =
+                        [
+                            new("Kitchen", [new() { Name = "Island", IsOn = true }]),
+                            new("Porch", porch ? [new() { Name = "Lantern", IsOn = true }, new() { Name = "Path", IsOn = true }] : [new() { Name = "Path", IsOn = true }]),
+                        ];
+                    }
+                    public IReadOnlyList<Room> Rooms { get; }
+                    public static HomeModel Fewer() => new(false);
+                    public void Dim() { Rooms[1].Lamps[1].IsOn = false; Rooms[1].Lamps[1].Level = 20; }
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class Lamp
+                {
+                    public partial bool IsOn { get => field; set => field = value; }
+                    public partial int Level { get => field; set => field = value; }
+                }
+                """)
+            .Xaml("Pages/Page.axaml", """
+                <ItemsControl ItemsSource="{Binding Rooms}" />
+                """, "HomeModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.HomeModel")!;
+        var source = (dynamic)Activator.CreateInstance(model)!;
+        source.Dim();
+        var target = (dynamic)Activator.CreateInstance(model)!;
+        object rooms = target.Rooms;
+        var lamp = Lamp(target, 1, 1);
+        var fewer = model.GetMethod("Fewer")!.Invoke(null, null)!;
+        var member = page.Kept.Single();
+        var text = member.Read((object)source);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("Rooms", member.Path);
+        Assert.True(member.Write((object)target, text));
+        Assert.Same(rooms, target.Rooms);
+        Assert.Same(lamp, Lamp(target, 1, 1));
+        Assert.False((bool)lamp.IsOn);
+        Assert.Equal(20, (int)lamp.Level);
+        Assert.True((bool)Lamp(target, 1, 0).IsOn);
+        Assert.True((bool)Lamp(target, 0, 0).IsOn);
+        Assert.False(member.Write(fewer, text));
+        static dynamic Lamp(dynamic home, int room, int lamp) =>
+            ((IEnumerable<object>)((dynamic)((IEnumerable<object>)home.Rooms).ElementAt(room)).Lamps).ElementAt(lamp);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-469")]
+    public void AMemberWhoseChangeHooksBuildWhatMayNotTravelIsReplayedThroughItsSetter()
+    {
+        var result = new GeneratorHarness()
+            .Source(Toolkit)
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using System.Collections.ObjectModel;
+                using System.ComponentModel;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                public sealed class Facet : INotifyPropertyChanged
+                {
+                    public string Id { get; } = "a";
+                    public bool IsChecked { get; set; }
+                    public event PropertyChangedEventHandler? PropertyChanged;
+                }
+                public sealed partial class Node
+                {
+                    public string Id { get; } = "n";
+                    [ObservableProperty] public partial bool IsOpen { get; set; }
+                    public System.Action? Done { get; set; }
+                    partial void OnIsOpenChanged(bool value) => Done = static () => { };
+                }
+                public sealed partial class SearchModel
+                {
+                    public SearchModel()
+                    {
+                        var facet = new Facet();
+                        facet.PropertyChanged += (_, _) => Search();
+                        Facets.Add(facet);
+                        Nodes.Add(new Node());
+                    }
+                    [ObservableProperty] public partial string Query { get; set; } = "";
+                    [ObservableProperty] public partial int Band { get; set; }
+                    public List<string> Results { get; private set; } = [];
+                    public string Hint { get; set; } = "";
+                    public int Plain { get; set; }
+                    public ObservableCollection<Facet> Facets { get; } = [];
+                    public List<Node> Nodes { get; } = [];
+                    partial void OnQueryChanged(string value) => Search();
+                    partial void OnBandChanged(int value) => Hint = "band";
+                    private void Search() => Results = [Query];
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class Node
+                {
+                    public partial bool IsOpen { get => field; set { if (field != value) { field = value; OnIsOpenChanged(value); } } }
+                    partial void OnIsOpenChanged(bool value);
+                }
+                public sealed partial class SearchModel
+                {
+                    public partial string Query { get => field; set { if (field != value) { field = value; OnQueryChanged(value); } } }
+                    public partial int Band { get => field; set { if (field != value) { field = value; OnBandChanged(value); } } }
+                    partial void OnQueryChanged(string value);
+                    partial void OnBandChanged(int value);
+                }
+                """)
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel a:Web.Forget="Hint" />
+                """, "SearchModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.SearchModel")!;
+        var members = page.Kept.ToDictionary(static member => member.Path);
+        var replayed = (dynamic)Activator.CreateInstance(model)!;
+        var written = (dynamic)Activator.CreateInstance(model)!;
+        var source = (dynamic)Activator.CreateInstance(model)!;
+        source.Nodes[0].IsOpen = true;
+        var opened = (dynamic)Activator.CreateInstance(model)!;
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal((true, false, true), (members["Query"].Replay is not null, members["Query"].Replays, members["Query"].Builds.Contains("Results")));
+        Assert.Equal((true, true), (members["Band"].Replay is not null, members["Band"].Replays));
+        Assert.Equal((true, true), (members["Facets"].Replay is not null, members["Facets"].Builds.Contains("Results")));
+        Assert.Null(members["Plain"].Replay);
+        Assert.True(members["Query"].Replay!((object)replayed, "lamp"));
+        Assert.True(members["Query"].Write((object)written, "lamp"));
+        Assert.Equal(["lamp"], (IEnumerable<string>)replayed.Results);
+        Assert.Empty((IEnumerable<string>)written.Results);
+        Assert.True(members["Nodes"].Write((object)opened, members["Nodes"].Read((object)source)));
+        Assert.NotNull(opened.Nodes[0].Done);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-465")]
     public void StateTheWebCannotCarryIsReportedAtItsDeclaration()
     {

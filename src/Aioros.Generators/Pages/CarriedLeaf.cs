@@ -40,8 +40,9 @@ internal static class CarriedLeaf
     }
 
     /// <summary>The codec of the member's value, its items' key named for a list of view models.</summary>
-    public static CarriedCodec? Codec(CarriedCode code, CarriedEntry entry, out string why) =>
-        code.Of(entry.Kind == CarriedKind.Reference ? entry.List!.Type : entry.Type, code.KeyOf?.Invoke(entry), out why);
+    public static CarriedCodec? Codec(CarriedCode code, CarriedEntry entry, out string why) => entry.Kind == CarriedKind.Contents
+        ? code.Contents(entry.Type, code.KeyOf?.Invoke(entry), out why)
+        : code.Of(entry.Kind == CarriedKind.Reference ? entry.List!.Type : entry.Type, code.KeyOf?.Invoke(entry), out why);
 
     /// <summary>The expression of the member's text on <paramref name="owner"/>, or nothing when it cannot be carried.</summary>
     public static string? Text(CarriedCode code, CarriedEntry entry, string owner)
@@ -84,6 +85,11 @@ internal static class CarriedLeaf
             return null;
         }
 
+        if (entry.Kind is CarriedKind.Contents)
+        {
+            return "var c = " + read + "; if (!F" + codec.Id + "(c, " + text + ")) return false;";
+        }
+
         if (entry.Kind is CarriedKind.Items)
         {
             var items = codec.Objects ? "R" + codec.Id + "(c, " + text + ", out var items)" : "R" + codec.Id + "(" + text + ", out var items)";
@@ -116,6 +122,20 @@ internal static class CarriedLeaf
 
         return "if (!P" + codec.Id + "(" + text + ", out var v)) return false; " + assign;
     }
+
+    /// <summary>The member written through its public setter, so its change hooks run, or the member itself when it has none.</summary>
+    public static CarriedEntry Loud(CarriedEntry entry) =>
+        entry.Kind is CarriedKind.Value or CarriedKind.Reference && Setter(entry) is { } property
+            ? new CarriedEntry(entry.Name, entry.Type, new CarriedSlot(property, true, null), entry.Kind, entry.Symbol) { List = entry.List, Static = entry.Static, Written = entry.Written }
+            : entry;
+
+    /// <summary>The public property a member is set through: its own, or the one a toolkit generates from its field.</summary>
+    public static string? Setter(CarriedEntry entry) => entry.Symbol switch
+    {
+        IPropertySymbol { SetMethod.DeclaredAccessibility: Accessibility.Public, IsStatic: false } property => property.Name,
+        IFieldSymbol field when entry.Storage is { Settable: true, Property: { } generated } && generated != field.Name => generated,
+        _ => null,
+    };
 
     private static string Key(string? key) => key is null ? "null" : "static i => " + key;
 

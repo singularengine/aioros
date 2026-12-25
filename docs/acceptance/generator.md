@@ -892,6 +892,22 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** the three are listed and their writers restore their values through their fields, counting no setter call.
 
+### GENERATOR-468: The view models inside what a model builds keep their state in place
+
+*Precedent: the desktop keeps every instance the model built, so a room's lamp stays off; Livewire and WebForms restore a component's children from its snapshot or view state into the tree the page builds again, by key or by place, never adding one.*
+
+- **Given** a model whose constructor builds a get-only `IReadOnlyList<Room>` of positional records, each holding an `IReadOnlyList<Lamp>` of view models with an `Id` and toolkit state (`IsOn`, `Level`), and whose `Lamp` has `required` init members
+- **When** a model's text is written after a command turns a lamp of the second room off and sets its level, and is read back into a model created anew, then once more into a model whose second room holds one lamp fewer
+- **Then** the definition lists `Rooms`, the generated code compiles, the lamp's state is restored into the instance the new model built, its other lamps and rooms keep theirs, no list is rebuilt and no record created; the text naming a lamp the model does not hold is refused.
+
+### GENERATOR-469: A member whose change hooks build what may not travel is replayed through its setter
+
+*Precedent: Web Forms raised a control's change event (`TextChanged`, `SelectedIndexChanged`) on a postback, and a control with `EnableViewState="false"` was bound again on every one; the desktop ran the hook once, so the web runs it again only when what it built cannot travel. Found in the lab's Catalog, whose search results, too large to carry, came back as the loader's while the query was restored quietly.*
+
+- **Given** a model whose `Query` hook calls a method that sets the carried `Results`, whose `Band` hook sets `Hint`, which the page names in `a:Web.Forget`, a list of facets whose `PropertyChanged` the constructor subscribes to that method, a settable `Plain` with no hook, and a list of nodes whose `IsOpen` hook sets an `Action` the web cannot carry
+- **When** the page registry is generated
+- **Then** `Query` and the facets carry a replay writer and build `Results`, `Band` carries one it always uses, `Plain` carries none; `Query`'s replay runs its hook and sets `Results` where its writer does not, and restoring a node's state runs its hook.
+
 ## Kept page state
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*

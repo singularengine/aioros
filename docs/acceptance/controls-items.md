@@ -231,6 +231,14 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** the page is compiled and rendered for lists of one, two and four items with another index selected
 - **Then** the plan is reusable and writes Avalonia's render for each, the tabs inside the strip's box, the selected tab and its panel the only ones selected and shown, and the tab list carries `data-change`, so the script posts a selection made in the browser.
 
+
+### ITEMS-158: A tab's content fills the tab control
+
+*Precedent: Avalonia's Fluent `TabControl` template is a dock panel whose content presenter fills what the strip leaves, so a stretched `TextBox` in a tab's content is as tall as the tab control; found in the lab's StudioShell, whose editor was one line high under its tabs.*
+
+- **Given** a 400 px high `TabControl` with two tabs, the first holding a multi-line `TextBox`
+- **When** it is laid out by Avalonia and in Chromium
+- **Then** the text box's bottom edge is the tab control's, within a pixel, in both.
 ### ITEMS-105: A tables theme gives its header and rows their look
 
 - **Given** a `TableView` whose control themes are not Fluent's, as Aioros.Cosmo's table: a `TableViewColumnHeader` 40 px high whose content presenter has no background, a scroll viewer theme whose `PART_Header` border draws a 1 px `#e5e5e5` line under the headers, and a `TableViewRow` whose template border has a 1 px `#e5e5e5` bottom border but on the last row (`:nth-last-child(1)`), bound to the model, and a Fluent `TableView`

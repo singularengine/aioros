@@ -767,6 +767,25 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-158")]
+    public async Task ATabsContentFillsTheTabControlAsync()
+    {
+        const string Body = """
+            <TabControl Height="400" Width="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <TabItem Header="One"><TextBox Text="hello" AcceptsReturn="True" Background="#00ff00" BorderThickness="0" /></TabItem>
+              <TabItem Header="Two"><TextBlock Text="two" /></TabItem>
+            </TabControl>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var web = await BrowserLayout.ScreenshotAsync(page, 320, 420);
+        var desktop = await fixture.CaptureAsync(Body, width: 320, height: 420);
+
+        Assert.Equal(255, Pixels.At(desktop, 150, 390).G);
+        Assert.Equal(255, Pixels.At(web, 150, 390).G);
+        Assert.Equal(0, Pixels.At(web, 150, 390).R);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-17")]
     public async Task BoundTabPanelsTakeTheTemplateOfTheirItemTypeAsync()
     {

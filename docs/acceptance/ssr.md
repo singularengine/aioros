@@ -176,7 +176,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** an app whose hosted service takes a `TimeProvider` in its constructor and registers none, as a `dotnet new aioros` app does, on the website, in the desktop app running in process and in the installed client
 - **When** the app is built and started
-- **Then** it starts and the service receives `TimeProvider.System`, which the host registers with `TryAddSingleton`, so time-based code waits through an injected clock as the framework's rules ask without the app registering one
+- **Then** it starts and the service receives the framework's clock over `TimeProvider.System` (a `PostClock` reading the system clock, so a post's answer can wait for the short timers it started, SSR-654), which the host registers with `TryAddSingleton`, so time-based code waits through an injected clock as the framework's rules ask without the app registering one
 - **When** the app registers a clock of its own (a `FakeTimeProvider`), after `AiorosApplication.CreateBuilder` or before `builder.AddAioros(args)`
 - **Then** its own clock is the one resolved.
 

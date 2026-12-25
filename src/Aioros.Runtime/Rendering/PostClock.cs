@@ -48,6 +48,9 @@ public sealed class PostClock(TimeProvider inner) : TimeProvider
     }
 
     /// <inheritdoc/>
+    /// <summary>The clock this one reads the time from and starts its timers on.</summary>
+    public TimeProvider Inner => inner;
+
     public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
 
     /// <inheritdoc/>

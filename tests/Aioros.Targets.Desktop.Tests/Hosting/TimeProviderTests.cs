@@ -20,7 +20,7 @@ public sealed class TimeProviderTests
             builder.Services.AddHostedService<Ticker>();
             await using var app = builder.Build();
             await app.StartAsync(TestContext.Current.CancellationToken);
-            clocks.Add((builder.Role, ReferenceEquals(app.Services.GetRequiredService<Ticks>().Clock, TimeProvider.System)));
+            clocks.Add((builder.Role, app.Services.GetRequiredService<Ticks>().Clock is Aioros.Runtime.Rendering.PostClock { Inner: var inner } && ReferenceEquals(inner, TimeProvider.System)));
             await app.StopAsync(TestContext.Current.CancellationToken);
         }
 

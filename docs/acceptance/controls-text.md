@@ -142,9 +142,9 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 ### TEXT-18: Color pickers are color inputs
 
-- **Given** a `ColorPicker` whose `Color` is bound two-way
+- **Given** a `ColorPicker` whose `Color` is bound two-way, and one bound one way
 - **When** it is rendered
-- **Then** it is an `<input type="color">` named after its field whose `value` is the color as `#rrggbb` (the browser's color input has no alpha), sized as Avalonia lays out the picker's button, and the plan is reusable and writes another model's color
+- **Then** it is an `<input type="color">` named after its field whose `value` is the color as `#rrggbb` (the browser's color input has no alpha), sized as Avalonia lays out the picker's button, carrying `data-change` so the framework's script posts a picked color as the desktop's binding follows it (the lab's Hearth, whose accent line waited for the next post), while the one-way picker carries none; the plan is reusable and writes another model's color
 - **When** a post names `#rrggbb`
 - **Then** the bound color takes those channels and keeps its alpha, and a posted value that is not a color leaves it unchanged.
 

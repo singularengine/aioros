@@ -867,10 +867,23 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Shelf(1, new Item("c"), new Item("d")));
 
+        var seats = await fixture.CompileAsync("""
+            <StackPanel>
+              <ListBox ItemsSource="{Binding Seats}" SelectionMode="Multiple,Toggle">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem" x:DataType="m:SeatPick"><Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" /></Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate><DataTemplate x:DataType="m:SeatPick"><TextBlock Text="{Binding Code}" /></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <ListBox ItemsSource="{Binding Seats}" SelectionMode="Multiple" />
+            </StackPanel>
+            """, new SeatMap());
+
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(
             ["<div role=\"radiogroup\" data-change", "<div role=\"tablist\" data-change", "<div role=\"radiogroup\" class", "<select name=\"f3\" data-change", "<div role=\"radiogroup\" class"],
             Regex.Matches(html, "<div role=\"(radiogroup|tablist)\" (data-change|class)|<select name=\"f\\d\" (data-change|class)").Select(match => match.Value));
+        Assert.Equal(["<div role=\"group\" data-change", "<div role=\"group\" class"], Regex.Matches(EngineFixture.Body(seats, new SeatMap()), "<div role=\"group\" (data-change|class)").Select(match => match.Value));
     }
 
     [Fact]

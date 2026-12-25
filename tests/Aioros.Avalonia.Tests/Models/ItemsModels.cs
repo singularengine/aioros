@@ -200,3 +200,16 @@ public sealed class FilledRow(FilledShelf shelf, string name)
         }
     }
 }
+
+public sealed partial class SeatPick(string code) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public string Code { get; } = code;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
+
+public sealed class SeatMap
+{
+    public IReadOnlyList<SeatPick> Seats { get; } = [new("1A"), new("1B")];
+}

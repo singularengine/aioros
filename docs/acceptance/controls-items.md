@@ -133,6 +133,8 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** a `ListBox`, a `TabControl` and a `ComboBox` whose selection is bound two-way, a `TabStrip` bound one way and a `ListBox` with no bound selection
 - **When** they are rendered
 - **Then** the first three carry `data-change` on their group, tab list or `<select>`, which the framework's script reads to post the selection when it changes in the browser, and the other two do not, since nothing in the model follows their selection; the plan is reusable.
+- **Given** a `ListBox` with multiple selection whose item containers' style binds `IsSelected` two-way to each item (the lab's Nimbus seat map), and one with multiple selection and nothing bound
+- **Then** the first one's group carries `data-change`, so ticking an item posts it as the desktop's model follows each tap, and the second one's does not.
 
 ### ITEMS-28: Container themes style tabs before their templates
 

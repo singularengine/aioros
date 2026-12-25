@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-89 criteria. Each has an identifier and exactly one test.
+90 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -628,3 +628,17 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a grid holding an items control whose item template holds a border the model colors with `RenderTransform="rotate(10deg)"`, and after it, in the same cell, a lime `Border` over it
 - **When** the page is compiled for one model and rendered for another, also from the plans file, and laid out in Chromium
 - **Then** the plan is reusable, the same HTML as a page compiled with that model, the grid's children are written `z-index:0`, and the lime border covers the turned item, as on the desktop.
+
+### LAYOUT-115: A list lifts its overlapping siblings by its template, whatever items the model gives
+
+*Precedent: found in Atlas, whose map page lost its plan at warm-up: its place list's thumbs had a transform only in one of the two compiles the self-check makes. Avalonia's transform animator gives every control of the type a style's key frames animate (`Border`, for its pins) a `TransformGroup` of its own when the style attaches, at rest, and LAYOUT-114 read the list's realized items, so the lift followed when that happened and how many items the model gave (none in an empty list). Avalonia paints the list and all it holds in its own turn whatever its items; the plan is the template's, so whether the list's siblings are lifted is read from its item templates, each built on its own, as React keys a list's layout by its component rather than its rows. Neon's plans showed the same inside an item: its featured plan's button takes `Button.cta`, whose style sets a transform, by a bound class.*
+
+- **Given** a grid whose second row is an items control whose item template holds a border set to `rotate(10deg)`, under a border holding a text in its first row, and a model with two items and one with none
+- **When** the page is compiled for the first model and rendered for both, also from the plans file
+- **Then** the plan is reusable and writes the same HTML as a page compiled with each model, the grid's children lifted (`z-index:0`) for both, the empty list's included.
+- **Given** the same grid whose item template's border sets no transform, beside a `Border.pin` a style animates with key frames on `RotateTransform.Angle`, which gives the grid's first border the animator's group at rest
+- **When** the page is compiled for the first model and rendered for both
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and no child of the grid is lifted: the animator's group at rest moves nothing.
+- **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.

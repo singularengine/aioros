@@ -75,6 +75,10 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A popup the page declares (`<Popup>` with a `PlacementTarget` its code sets) opens anchored on its target as an anchored popover, placed as Avalonia places it, and opens again on another target; it was written as a notice at a fixed spot (Waypoint, NAVIGATION-130).
+- A data grid's template column is edited through its `CellEditingTemplate`, the template's text box with its theme and styles filling the cell, instead of a plain input; parity.md no longer lists it as a difference, and the editors keep the page's plan (Gridlock, ITEMS-306).
+- A color view's spectrum picks the color the visitor clicks, its selection ring stands on the color, its third component slider is drawn, its tabs follow `IsColorPaletteVisible` and center their icons; the spectrum and sliders are drawn by CSS gradients, since Avalonia draws them from bitmaps its code builds on a background thread (Hearth, TEXT-177).
+- A viewbox whose child reads the model keeps the `Width` and `Height` its model binds; the fit script cleared the bound height and scaled the child to nothing (Waypoint's map, MEDIA-260).
 - A routed event a page's code subscribes with `AddHandler` on an element of its XAML by its `x:Name` (`Sheet.AddHandler(DragDrop.DropEvent, …)`) is sent to the server; the build could not resolve the name, whose field Avalonia's generator declares, so the lab's Forge sheet took no drop (GENERATOR-450).
 - A list box bound to a list a command fills after the post realized it empty (a search carried with no results, then cleared) realizes only the window it writes, not every item: the lab's Catalog answered "Clear all filters" in 25 s (ITEMS-164).
 - A multiple-selection `ListBox` whose items' `IsSelected` is bound two-way, and a `ColorPicker` whose `Color` is, post as they change, as the desktop's model follows each tap (ITEMS-18, TEXT-18; lab: Nimbus, Hearth).

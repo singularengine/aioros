@@ -103,7 +103,7 @@ function gesture(kind, e) {
   post(el, kind, pointer(el, e));
   return true;
 }
-document.addEventListener("click", e => e.detail <= 1 && e.button === 0 && gesture("t", e));
+document.addEventListener("click", e => e.detail <= 1 && e.button === 0 && (gesture("t", e) || gesture("p", e)));
 document.addEventListener("dblclick", e => gesture("d", e));
 document.addEventListener("contextmenu", e => {
   const el = marked(e.target, "c");

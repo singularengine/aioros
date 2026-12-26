@@ -2,7 +2,7 @@
 
 Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFamily.cs`).
 
-54 criteria. Each has an identifier and exactly one test.
+55 criteria. Each has an identifier and exactly one test.
 
 ## Text controls
 
@@ -489,3 +489,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a `TextBox` named `Before` and after it a `Label` with `_Name` targeting it, and a `Label` with `_Your answer` targeting a `TextBox` named `Answer` after it, neither box having `a:Web.Id`
 - **When** the page is rendered
 - **Then** each box gets an id (`label-target-0`, `label-target-1`) and its label names it with `for` and carries its access key (`accesskey="n"`, `accesskey="y"`), wherever the box sits.
+
+### TEXT-177: A color view is drawn and picks as Avalonia's does
+
+*Precedent: Avalonia's `ColorView` shows the spectrum and components tabs only (`IsColorPaletteVisible="False"` hides the palette's `TabItem`) in its template's `UniformGrid` strip, its `ColorSpectrum` draws hue around a ring clockwise from its right (across a box from its left) and saturation from its centre (up a box) and picks the color under a press (`ColorSpectrum.UpdateColorFromPoint`), and its `ColorSlider` draws its component's gradient with its thumb where its `Track` puts the value; both draw from bitmaps their code builds on a background thread, which CSS gradients draw exactly (HSV is linear in sRGB between the six hues). The web's own picker would be `<input type="color">` (TEXT-18), which has no spectrum to draw inline. Found in the lab's Hearth, whose spectrum did nothing when clicked, whose third component slider and selection ring were missing or at the top-left corner, and whose strip showed the hidden palette tab.*
+
+- **Given** a 300 px `ColorView` with `ColorSpectrumShape="Ring"`, the palette, alpha, model and accent parts hidden, its `Color` bound two way to the model's `#AA5500`
+- **When** it is rendered and laid out in Chromium beside Avalonia's own layout of it
+- **Then** its strip shows two tabs of equal width (the palette's written `hidden`), each tab's icon centred in it as Avalonia centres it in the header the tab stretches, the spectrum's selection ring stands where Avalonia's stands on the ring (within 1% of the ring's size), and the third component slider is a vertical gradient from black to the color's hue at full value filling the slider, its thumb where Avalonia's track puts it (within 2 px), under a transparent vertical range input
+- **When** the visitor clicks the spectrum halfway between its centre and the bottom of the ring (`_evt` with the press `p`)
+- **Then** the model's color is a quarter of the spectrum's hue range (`MaxHue` 359) at half saturation with the value it had, as Avalonia's spectrum picks there.

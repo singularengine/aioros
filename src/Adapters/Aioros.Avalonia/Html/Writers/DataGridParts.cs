@@ -172,6 +172,47 @@ internal static class DataGridParts
         context.Plan.Literal("</td>");
     }
 
+    /// <summary>
+    /// The editing templates of the grid's editable template columns, each written once after the table as a
+    /// <c>&lt;template data-aioros-editor&gt;</c> of its column, its parts realized as Avalonia shows the template in a cell
+    /// (its styles, its text box's theme and font) for no item, so it reads no model: the grid module shows a copy in the
+    /// cell it edits, its text box holding the cell's <c>data-aioros-edit</c>, as Avalonia swaps a cell's content for the
+    /// column's <c>CellEditingTemplate</c>. Its fields are inert, as the browser sends nothing from a template.
+    /// </summary>
+    public static void WriteEditors(HtmlContext context, DataGrid grid, IReadOnlyList<DataGridColumn> columns)
+    {
+        for (var index = 0; index < columns.Count; index++)
+        {
+            if (columns[index] is not DataGridTemplateColumn { CellEditingTemplate: { } template } || !Editable(grid, columns[index]) || template.Build(null) is not { } built)
+            {
+                continue;
+            }
+
+            built.DataContext = null;
+            var at = index;
+            Probes.With(grid, built, surface =>
+            {
+                if (surface is null)
+                {
+                    return;
+                }
+
+                var inert = context.Fields.Inert;
+                context.Fields.Inert = true;
+                try
+                {
+                    context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"<template data-aioros-editor=\"{at}\">"));
+                    context.Plan.WriteUnread(() => context.Write(surface, ParentKind.Single));
+                    context.Plan.Literal("</template>");
+                }
+                finally
+                {
+                    context.Fields.Inert = inert;
+                }
+            });
+        }
+    }
+
     /// <summary>The popover of the context menu a row's style gives it, or nothing.</summary>
     public static string? Menu(HtmlContext context, DataGridRow row) => AttachedWriters.HasContextMenu(row) ? context.NextPopover() : null;
 

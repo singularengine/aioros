@@ -234,3 +234,20 @@ public sealed record Measured(string Name)
 }
 
 public sealed record Measures(IReadOnlyList<Measured> Items);
+
+/// <summary>A callout the model opens, as the lab's Waypoint opens its vessel callout.</summary>
+public sealed partial class Pinned : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool Open { get; set; }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Show() => Open = true;
+}
+
+/// <summary>A lamp's tint the page picks in a color view, as the lab's Hearth tints its lamps.</summary>
+public sealed partial class Tinted : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial global::Avalonia.Media.Color Color { get; set; } = global::Avalonia.Media.Color.Parse("#AA5500");
+}

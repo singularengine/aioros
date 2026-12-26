@@ -4,7 +4,7 @@ Selection and collections (`src/Adapters/Aioros.Avalonia/Html/Families/ItemsFami
 
 Selection works without JavaScript: a list whose selection posts is a group of visually hidden radio inputs (single selection) or checkboxes (multiple selection) inside `<label>`s that carry the item's Fluent look, and the selected look and the selected tab's panel follow `:has(>input:checked)` in CSS, as in the ARIA radio group and the CSS-only tab patterns. All of a group's inputs share the list's field name and post the item index, so the selection binds back by index. A bound `ItemsSource` becomes one repeat in the plan: the item body is learned from the first item, and the checked or selected mark is evaluated per item against the bound `SelectedIndex` or `SelectedItem`.
 
-85 criteria. Each has an identifier and exactly one test.
+86 criteria. Each has an identifier and exactly one test.
 
 ## Items controls
 
@@ -781,7 +781,7 @@ Avalonia's `DataGrid` realizes only the rows its viewport shows, selects a row a
 - **Given** a `DataGrid` with an editable text column and a template column whose `CellEditingTemplate` is a `TextBox` bound to `Raw`, its cell showing a formatted value, a code-behind handler for `CellEditEnded` counting the commits, in Chromium
 - **When** the visitor presses F2 on the text cell, types and presses Enter; clicks the current template cell, types and presses Tab; then starts an edit and presses Escape
 - **Then**
-  - F2 shows an editor holding the cell's text with the caret at its end; a click on the current template cell shows an editor holding `Raw` (`data-aioros-edit`), all of it selected.
+  - F2 shows an editor holding the cell's text with the caret at its end; a click on the current template cell shows its editing template (ITEMS-306) holding `Raw` (`data-aioros-edit`), all of it selected.
   - Enter posts `row,column,d,text`; the model takes the text, the answer shows it, and the current cell is the one below; Tab posts `row,column,r,text` and the current cell is the next editable one; `CellEditEnded` ran twice.
   - Escape removes the editor, keeps the cell's text and posts nothing.
   - A read-only grid's cells show no editor.
@@ -791,6 +791,16 @@ Avalonia's `DataGrid` realizes only the rows its viewport shows, selects a row a
 - **Given** a `DataGrid` bound to products with an editable `Name` text column, and handlers for `BeginningEdit`, `PreparingCellForEdit` and `CellEditEnded`
 - **When** its field is posted `1,0,d,Brushes`, then `3,0,r,Glue` with four products, then `9,0,d,x`
 - **Then** the second product's name is `Brushes`, the third row is selected with the first column current, the three handlers ran in that order; the fourth product's name is `Glue` and the selection stays on it; the out-of-range row changes nothing.
+
+### ITEMS-306: A template column's cell is edited through its editing template
+
+*Precedent: Avalonia's `DataGridTemplateColumn` swaps an edited cell's content for its `CellEditingTemplate` (`GenerateEditingElement`), so the editor is the template's text box with its theme and styles; the WAI-ARIA grid pattern edits a cell with a widget inside it. Found in the lab's Gridlock, whose cells were edited in a plain input, without the template text box's monospace font, padding and border, as parity.md then said.*
+
+- **Given** the grid of ITEMS-199, whose template column's `CellEditingTemplate` is a `TextBox` with the class `edit` bound to `Raw`, a style giving `TextBox.edit` a 12.5 px font and a `7,3` padding, in Chromium
+- **When** the page is written
+- **Then** the grid holds, after its table, one `<template data-aioros-editor="1">` for that column, the text box written as Avalonia's theme and styles draw it, reading no item; a grid whose editing template binds a row's cell by index (`Cells[0].Raw`, as the lab's Gridlock) and reads its grid (`$parent[DataGrid].Name`) keeps its plan, the template written by it as the same constant skeleton
+- **When** the visitor clicks the current template cell, types `2500` and presses Enter
+- **Then** the cell shows a copy of that template filling it (`aioros-edited`), its text box holding `Raw` all selected, with the 12.5 px font and the `3px 7px` padding, and neither a `name` nor a `data-change` of its own; the post carries only the grid's field `0,1,d,2500`, and the model's `Raw` is `2500`.
 
 ### ITEMS-201: A grouped data grid writes its groups' headers, which fold their rows
 

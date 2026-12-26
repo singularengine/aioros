@@ -296,6 +296,12 @@ internal static class ListWriters
         style.Append(root.BorderThickness != default ? $"border-width:{BoxStyles.Edges(root.BorderThickness)};border-style:solid;" : button ? "border-width:0;" : string.Empty);
         style.Append(!item.IsEffectivelyEnabled && item.Opacity < 1 ? $"opacity:{CssValues.Num(item.Opacity)};" : string.Empty);
         var look = ItemLooks.Class(context, item, root, root, selected);
+        if (item is HeaderedContentControl { HorizontalContentAlignment: HorizontalAlignment.Stretch, Header: Control { HorizontalAlignment: HorizontalAlignment.Stretch } header } && double.IsNaN(header.Width))
+        {
+            context.Sheet.AddRule("tbs", ".tbs>:last-child{flex:1 1 auto;min-width:0}\n");
+            look = CssValues.Join(look, "tbs");
+        }
+
         var pipe = ItemLooks.Pipe(container);
         if (pipe.Length > 0)
         {

@@ -51,7 +51,7 @@ internal static class TabWriters
         });
         var spacing = strip?.GetVisualParent() is StackPanel stack ? stack.Spacing : 0;
         style.Append(spacing > 0 ? $"gap:{CssValues.Px(spacing)};" : string.Empty);
-        context.Sheet.AddRule("tph", "[role=tabpanel][hidden]{display:none!important}\n");
+        context.Sheet.AddRule("tph", "[role=tabpanel][hidden],[role=tab][hidden]{display:none!important}\n");
         context.Plan.Literal($"<div data-aioros-tabs class=\"{context.Classes(tabs, "c", style)}\">");
         context.Fields.Add(tabs);
         var (items, headers) = ItemParts.Bodies(context, tabs, containers, container =>
@@ -73,11 +73,10 @@ internal static class TabWriters
         }
 
         box.Append(strip is null && padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
-        box.Append(vertical ? "flex-direction:column;" : strip is null ? "flex-direction:row;flex-wrap:wrap;" : "flex-direction:row;align-items:center;");
-        var gap = ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Panel is StackPanel { Spacing: > 0 } items ? items.Spacing : 0;
-        box.Append(gap > 0 ? $"gap:{CssValues.Px(gap)};" : string.Empty);
+        var (flow, uniform) = Flow(tabs, strip is null, vertical);
+        box.Append(flow);
         var orientation = vertical ? " aria-orientation=\"vertical\"" : string.Empty;
-        context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class("c", box)}\">");
+        context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class(uniform ? null : "c", box)}\">");
         var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
         var each = containers.Select(container => Tab(context, container, margin)).ToImmutableArray();
         var markup = each.FirstOrDefault() ?? Tab("button type=\"button\"", null, string.Empty);
@@ -134,9 +133,23 @@ internal static class TabWriters
             && converter.Convert(null, typeof(bool), TemplateConverters.Parameter(expression), CultureInfo.InvariantCulture) is false;
     }
 
+    /// <summary>How the strip lays out its tabs: as the template's uniform grid lays them out (equal columns), else in a row or a column, with the stack panel's spacing.</summary>
+    private static (string Flow, bool Uniform) Flow(TabControl tabs, bool bare, bool vertical)
+    {
+        var panel = ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Panel;
+        if (panel is global::Avalonia.Controls.Primitives.UniformGrid)
+        {
+            return (ListWriters.Flow(panel), true);
+        }
+
+        var flow = vertical ? "flex-direction:column;" : bare ? "flex-direction:row;flex-wrap:wrap;" : "flex-direction:row;align-items:center;";
+        return (flow + (panel is StackPanel { Spacing: > 0 } items ? $"gap:{CssValues.Px(items.Spacing)};" : string.Empty), false);
+    }
+
     private static ChoiceMarkup Tab(HtmlContext context, Control container, Thickness margin)
     {
-        if (container.IsVisible || context.Flags.ShownInOther(container))
+        var shown = container.IsVisible || context.Flags.ShownInOther(container);
+        if (shown)
         {
             context.Flags.Visit(container);
         }
@@ -145,9 +158,10 @@ internal static class TabWriters
             context.Flags.Skip(container);
         }
 
+        var hidden = shown ? null : " hidden";
         return Holds(container)
-            ? Tab("div", container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"", ListWriters.TabClass(context, container, margin, SelectedLook))
-            : Tab("button type=\"button\"", container.IsEffectivelyEnabled ? null : " disabled", ListWriters.TabClass(context, container, margin, SelectedLook));
+            ? Tab("div", (container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"") + hidden, ListWriters.TabClass(context, container, margin, SelectedLook))
+            : Tab("button type=\"button\"", (container.IsEffectivelyEnabled ? null : " disabled") + hidden, ListWriters.TabClass(context, container, margin, SelectedLook));
     }
 
     private static ChoiceMarkup Tab(string element, string? disabled, string name) =>

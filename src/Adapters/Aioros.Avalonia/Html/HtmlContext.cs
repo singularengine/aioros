@@ -28,6 +28,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>The library panels' flags the browser switches (<see cref="Variants.BrowserFlags"/>).</summary>
     public Variants.BrowserFlags Flags => field ??= new(this);
 
+    /// <summary>The anchor names of the page's own popups and of the controls they are placed on (<see cref="Writers.PopupWriters"/>).</summary>
+    public Dictionary<Control, string> PopupAnchors { get; } = [];
+
     /// <summary>The library's overlays the browser opens and closes (<see cref="Variants.BrowserModals"/>).</summary>
     public Variants.BrowserModals Modals => field ??= new(this);
 
@@ -261,6 +264,10 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         else if (Modals.Anchor(control) is { } covered)
         {
             style.Append(CultureInfo.InvariantCulture, $"anchor-name:--{covered};");
+        }
+        else if (PopupAnchors.TryGetValue(control, out var placed))
+        {
+            style.Append(CultureInfo.InvariantCulture, $"anchor-name:{placed};");
         }
 
         return style;

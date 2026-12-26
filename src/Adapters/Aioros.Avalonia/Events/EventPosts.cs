@@ -81,6 +81,11 @@ internal static class EventPosts
             return false;
         }
 
+        if (kind == HandledEvents.Pressed)
+        {
+            return control is global::Avalonia.Controls.Primitives.ColorSpectrum spectrum && press.Size is { } size && Forms.ColorPicks.Pick(spectrum, press.At, size);
+        }
+
         var (element, at) = kind is HandledEvents.Entered or HandledEvents.Exited ? (control, press.At) : HitTargets.At(control, press.At, press.Size);
         var released = kind == HandledEvents.Context ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased;
         if (ArgsOf(window, element, kind, press with { At = at }, released) is not { } args)

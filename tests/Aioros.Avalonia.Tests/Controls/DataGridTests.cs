@@ -135,7 +135,7 @@ public sealed partial class DataGridTests(EngineFixture fixture)
         var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 900 } });
         var posted = Posted(tab);
         await tab.GotoAsync(PageServer.Address(app) + "/grid");
-        const string Editor = "() => { const e = document.querySelector('.aioros-editor'); return e ? e.value + '|' + e.selectionStart + '-' + e.selectionEnd : 'none' }";
+        const string Editor = "() => { const e = document.querySelector('.aioros-editor, input.aioros-edited, .aioros-edited input'); return e ? e.value + '|' + e.selectionStart + '-' + e.selectionEnd : 'none' }";
 
         await Cell(tab, 0, 0, 0).ClickAsync();
         await tab.WaitForFunctionAsync(Idle);
@@ -173,6 +173,51 @@ public sealed partial class DataGridTests(EngineFixture fixture)
         Assert.Contains(posted, field => field.EndsWith("=0,0,d,Penss", StringComparison.Ordinal));
         Assert.Contains(posted, field => field.EndsWith("=0,1,r,2500", StringComparison.Ordinal));
         Assert.DoesNotContain(posted, field => field.Contains("zzz", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-306")]
+    public async Task ATemplateColumnsCellIsEditedThroughItsEditingTemplateAsync()
+    {
+        var model = new GridShelf();
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/grid", "Gridded", _ => model));
+        await using var browser = await LaunchAsync();
+        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 900 } });
+        var posted = Posted(tab);
+        await tab.GotoAsync(PageServer.Address(app) + "/grid");
+        var templates = await tab.EvaluateAsync<string>("() => [...document.querySelectorAll('[data-aioros-grid]>template')].map(t => t.dataset.aiorosEditor + ':' + !!t.content.querySelector('input')).join(',')");
+
+        await Cell(tab, 0, 0, 1).ClickAsync();
+        await tab.WaitForFunctionAsync(Idle);
+        await Cell(tab, 0, 0, 1).ClickAsync();
+        var editor = await tab.EvaluateAsync<string>("""
+            () => {
+              const box = document.querySelector('td[data-editing]>.aioros-edited'), input = box.matches('input') ? box : box.querySelector('input'), td = box.parentElement;
+              const [b, c, s] = [box.getBoundingClientRect(), td.getBoundingClientRect(), getComputedStyle(input)];
+              return [input.value, input.selectionStart + '-' + input.selectionEnd, s.fontSize, s.padding, input.hasAttribute('name') || input.hasAttribute('data-change'), Math.abs(b.width - c.width) < 1 && Math.abs(b.height - c.height) < 1].join('|');
+            }
+            """);
+        await tab.Keyboard.TypeAsync("2500");
+        await tab.Keyboard.PressAsync("Enter");
+        await tab.WaitForFunctionAsync("() => document.body.textContent.includes('2,500')");
+
+        var planned = await fixture.PlansLikeAvaloniaAsync("""
+            <DataGrid Name="Sheet" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" Width="400">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="A" Width="200" x:DataType="m:GridLine">
+                  <DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="m:GridLine"><TextBlock Text="{Binding Cells[0].Raw}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                  <DataGridTemplateColumn.CellEditingTemplate><DataTemplate x:DataType="m:GridLine"><TextBox Text="{Binding Cells[0].Raw}" Watermark="{Binding $parent[DataGrid].Name}" /></DataTemplate></DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+            """, new GridSheet());
+
+        Assert.Equal("1:true", templates);
+        Assert.Contains("<template data-aioros-editor=\"0\">", EngineFixture.Body(planned, new GridSheet()), StringComparison.Ordinal);
+        Assert.Equal("1200|0-4|12.5px|3px 7px|false|true", editor);
+        Assert.Equal("2500", model.Items[0].Raw);
+        Assert.Contains(posted, field => field.EndsWith("=0,1,d,2500", StringComparison.Ordinal));
+        Assert.DoesNotContain(posted, field => field.EndsWith("=2500", StringComparison.Ordinal) && !field.Contains(",d,", StringComparison.Ordinal));
     }
 
     [Fact]

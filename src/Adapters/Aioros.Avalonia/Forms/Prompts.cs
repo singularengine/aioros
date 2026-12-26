@@ -111,7 +111,7 @@ internal sealed class Prompts
         }
 
         var shown = _window.GetVisualDescendants().OfType<ContentControl>()
-            .Where(control => !since.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } && !ReferenceEquals(control, page) && !page.IsVisualAncestorOf(control) && !Marked(control))
+            .Where(control => !since.Contains(control) && control.GetVisualParent() is Panel { IsItemsHost: false } && !ReferenceEquals(control, page) && !page.IsVisualAncestorOf(control) && !Marked(control) && !PopupWriters.Hosts(control))
             .ToList();
         var set = shown.ToHashSet();
         return shown.Where(control => !control.GetVisualAncestors().Any(ancestor => ancestor is ContentControl outer && set.Contains(outer)));

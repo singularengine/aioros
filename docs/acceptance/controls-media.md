@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-56 criteria. Each has an identifier and exactly one test.
+57 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -611,3 +611,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a 24 × 24 `Path` with a 2 px blue stroke from 2,3 to 20,21
 - **When** the page is rendered
 - **Then** it is `<svg width="24" height="24" viewBox="0 0 24 24"`, its line where the desktop draws it.
+
+### MEDIA-260: A fitted viewbox keeps the size its model binds
+
+*Precedent: as MEDIA-132, Avalonia measures a `Viewbox` at its own bound `Width` and `Height` (`Layoutable.MeasureCore`); a viewbox whose child reads the model is scaled by the fit module, which must keep the bound size written in its inline style and clear only a height it set itself. Found in the lab's Waypoint, whose harbour map, a viewbox bound to the zoom holding texts and items, was scaled to nothing.*
+
+- **Given** a `Viewbox` whose `Width` and `Height` are bound to the model's 300 and 200, holding a 1200 × 800 canvas with a text bound to the model at (600, 400), and a text below it
+- **When** the page is laid out in Chromium with the fit module, beside Avalonia's own layout of it
+- **Then** the bound text stands where Avalonia scales it to (150, 100) and the text below the viewbox 200 px down, within 2 px of the desktop's places.

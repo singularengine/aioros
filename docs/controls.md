@@ -8,6 +8,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | --- | --- | --- | --- | --- |
 | `Avalonia.Controls.AutoCompleteBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-14, TEXT-15, TEXT-32 |
 | `Avalonia.Controls.ColorPicker` | Text | `<input type=color>` (`#rrggbb`, the alpha kept on post), sized as its button; two-way bound on post (from `Avalonia.Controls.ColorPicker`) | done | TEXT-18 |
+| `Avalonia.Controls.ColorView` | Text | Its template's tabs, the palette's hidden as the view hides it; a hue and saturation spectrum drawn by CSS gradients with its selection ring on the color, a click posting the point it picks; its sliders their component's gradient under a transparent range input (from `Avalonia.Controls.ColorPicker`) | done | ENGINE-178, ENGINE-179, TEXT-177 |
 | `Avalonia.Controls.FlexPanel` | Layout | A CSS flexbox: direction, wrapping, alignments, gaps, and each child's order, grow, shrink, basis and own alignment | done | LAYOUT-103 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | Layout | Its child, as a `Decorator`; a page has no input pane | done | LAYOUT-06 |
 | `Avalonia.Controls.Label` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-07, TEXT-28, TEXT-33, TEXT-176 |
@@ -142,7 +143,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Primitives.AdornerLayer` | — | Internal adorner layer | n/a | |
 | `Avalonia.Controls.Primitives.OverlayLayer` | — | Internal overlay layer | n/a | |
 | `Avalonia.Controls.Primitives.OverlayPopupHost` | — | Internal popup host | n/a | |
-| `Avalonia.Controls.Primitives.Popup` | — | Rendered through the control that owns it (flyouts, menus, tool tips) | n/a | |
+| `Avalonia.Controls.Primitives.Popup` | Navigation | A popup the page declares: an anchored `<div popover class="fly">` on its `PlacementTarget` (else the control that holds it), placed as Avalonia places it and open in every answer while `IsOpen`; a template's popup is written by the control that owns it (flyouts, menus, tool tips, pickers) | done | NAVIGATION-130 |
 | `Avalonia.Controls.Primitives.PopupRoot` | — | Native popup window | n/a | |
 | `Avalonia.Controls.Primitives.TextSelectionHandle` | — | Touch text selection handle | n/a | |
 | `Avalonia.Controls.Primitives.TextSelectorLayer` | — | Touch text selection layer | n/a | |

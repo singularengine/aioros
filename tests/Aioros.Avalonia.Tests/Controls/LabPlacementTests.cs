@@ -284,6 +284,21 @@ public sealed class LabPlacementTests(EngineFixture fixture)
         </DockPanel>
         """;
 
+    [Fact]
+    [Trait("AC", "MEDIA-260")]
+    public async Task AFittedViewboxKeepsTheSizeItsModelBindsAsync()
+    {
+        var model = await fixture.Engine.DispatchAsync(static () => new LabChart(), TestContext.Current.CancellationToken);
+        await SamePlacesAsync("""
+            <StackPanel HorizontalAlignment="Left">
+              <Viewbox Width="{Binding MapWidth}" Height="{Binding MapHeight}" Stretch="Uniform">
+                <Canvas Width="1200" Height="800"><TextBlock Canvas.Left="600" Canvas.Top="400" FontSize="80" Text="{Binding MapWidth}" /></Canvas>
+              </Viewbox>
+              <TextBlock Text="Below" />
+            </StackPanel>
+            """, 500, 400, model, "300", "Below");
+    }
+
     private Task SamePlacesAsync(string body, int width, int height, params string[] texts) => SamePlacesAsync(body, width, height, null, texts);
 
     private async Task SamePlacesAsync(string body, int width, int height, object? model, params string[] texts)

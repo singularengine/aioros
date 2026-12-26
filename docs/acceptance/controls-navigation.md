@@ -2,7 +2,7 @@
 
 Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Families/NavigationFamily.cs`).
 
-70 criteria. Each has an identifier and exactly one test.
+71 criteria. Each has an identifier and exactly one test.
 
 ## Navigation controls
 
@@ -574,3 +574,15 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** they are laid out in Chromium
 - **Then** each header, the content and the text after start where the desktop puts them; the chevron turns `rotate(180deg)` while open, and the open header's corners are `16px 16px 0px 0px`.
 
+
+### NAVIGATION-130: A page's own popup opens anchored on its target in every answer
+
+*Precedent: Avalonia places a `Popup` on its `PlacementTarget` (else the control that holds it) for as long as `IsOpen` holds; the web's equivalent is an anchored popover (the `popover` attribute with CSS anchor positioning, as Radix Popover floats its content on its trigger). Found in the lab's Waypoint, whose callout, placed by the page's code on the selected marker, was written as a post's notice fixed in the middle of the map that faded after 5 s and never opened again for another vessel.*
+
+- **Given** a page of three named boxes and a `Popup` with `Placement="Top"`, `VerticalOffset="-8"` and `PlacementTarget` bound to the second box, its `IsOpen` bound to the model's flag, its child a bordered text and a button
+- **When** the page is rendered with the flag set and laid out in Chromium
+- **Then** the second box's element carries the popup's anchor name, the popup is a `<div popover="manual" class="fly" data-aioros-open>` holding the text whose `position-anchor` is that name, and its bottom edge is 8 px above the box with its centre on the box's centre
+- **When** the flag is clear and a command sets it, and when it is set and another command leaves it set
+- **Then** both answers write the popover open on the box, and neither writes it as a notice (`class="notice`)
+- **When** the flag is clear
+- **Then** the popover is written without `data-aioros-open`, its text inside it.

@@ -49,13 +49,20 @@ internal static class HandledEvents
     /// <summary>The width the browser lays out a self-drawn control that stretches with the page at, which the server draws it again at (<see cref="Html.Vectors.DrawnWidths"/>).</summary>
     public const char Drawn = 'w';
 
+    /// <summary>
+    /// A press the control's own class answers where it lands, though no code of the app handles it: a click on a color
+    /// spectrum, which the server answers with the color at that point (<see cref="Forms.ColorPicks"/>).
+    /// </summary>
+    public const char Pressed = 'p';
+
     private const char DropHandled = 'r';
 
     private const string Order = "vextdckgohw";
 
     /// <summary>The letters of the events the app's code handles on the control, in a fixed order; empty when it handles none.</summary>
     public static string Of(Control control) =>
-        Handled(control) + (control.TemplatedParent is null && Html.Vectors.DrawnWidths.Follows(control) ? Drawn.ToString() : string.Empty);
+        Handled(control) + (control.TemplatedParent is null && Html.Vectors.DrawnWidths.Follows(control) ? Drawn.ToString() : string.Empty)
+        + (control is global::Avalonia.Controls.Primitives.ColorSpectrum { IsEffectivelyEnabled: true } ? Pressed.ToString() : string.Empty);
 
     private static string Handled(Control control)
     {

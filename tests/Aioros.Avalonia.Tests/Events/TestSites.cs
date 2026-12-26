@@ -44,6 +44,7 @@ internal static class TestSites
         .. At<GesturedPage>("Gestured", "Line", 's'),
         .. At<GesturedPage>("Gestured", "Bare", 's'),
         .. At<GesturedPage>("Gestured", "Refresher", 'f'),
+        .. At<StrandPage>("Strand", "Gutter", 'V').Select(static site => site with { Leader = At<StrandPage>("Strand", "Bases", ' ').Single() }),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

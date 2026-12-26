@@ -35,10 +35,13 @@ internal sealed class HandlerTarget(string owner, string? file, int line, int co
 
     public char Kind { get; } = kind;
 
-    public HandlerTarget With(char letter) => new(Owner, File, Line, Column, Of, Class, letter);
+    /// <summary>For a scroll viewer that follows another's scroll (<see cref="ScrollFollows"/>), the viewer it follows.</summary>
+    public HandlerTarget? Leader { get; set; }
+
+    public HandlerTarget With(char letter) => new(Owner, File, Line, Column, Of, Class, letter) { Leader = Leader };
 
     public bool Equals(HandlerTarget? other) =>
-        other is not null && Owner == other.Owner && File == other.File && Line == other.Line && Column == other.Column && Of == other.Of && Class == other.Class && Kind == other.Kind;
+        other is not null && Owner == other.Owner && File == other.File && Line == other.Line && Column == other.Column && Of == other.Of && Class == other.Class && Kind == other.Kind && Equals(Leader, other.Leader);
 
     public override bool Equals(object? obj) => Equals(obj as HandlerTarget);
 
@@ -85,6 +88,12 @@ internal sealed class HandlerTargets(SemanticModel model, INamedTypeSymbol owner
     /// field Avalonia's name generator declares for it, which another generator's compilation does not see.
     /// </summary>
     /// <summary>Whether an element of the page's XAML subscribes the method to one of the events (<c>Loaded="OnHoursLoaded"</c>).</summary>
+    /// <summary>The element of the page's XAML that subscribes the method to the event (<c>ScrollChanged="OnStrandScrolled"</c>), as a target, and where the subscription is.</summary>
+    public (HandlerTarget Target, Location At, string? Name)? Subscriber(string @event, string method) =>
+        xaml?.Root.DescendantsAndSelf().Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == @event && attribute.Value.Trim() == method) is { Parent: { } element } attribute
+            ? (Element(owner, xaml.Path, element), KeptMembers.At(xaml.Path, attribute), element.Attributes().FirstOrDefault(static named => named.Name.LocalName == "Name")?.Value.Trim())
+            : null;
+
     public bool Subscribes(string[] events, string method) =>
         xaml is not null && xaml.Root.DescendantsAndSelf().Any(element => element.Attributes().Any(attribute => Array.IndexOf(events, attribute.Name.LocalName) >= 0 && attribute.Value.Trim() == method));
 

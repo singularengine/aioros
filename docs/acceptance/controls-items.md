@@ -792,6 +792,14 @@ Avalonia's `DataGrid` realizes only the rows its viewport shows, selects a row a
 - **When** its field is posted `1,0,d,Brushes`, then `3,0,r,Glue` with four products, then `9,0,d,x`
 - **Then** the second product's name is `Brushes`, the third row is selected with the first column current, the three handlers ran in that order; the fourth product's name is `Glue` and the selection stays on it; the out-of-range row changes nothing.
 
+### ITEMS-338: A cell's editor stays open when a post's answer arrives
+
+*Precedent: Avalonia's `DataGrid` keeps a cell in edit mode until the edit is committed or cancelled (`DataGrid.cs` `EndCellEdit`), whatever the view model does meanwhile; a double-click makes the cell current and then edits it. Found in the lab's Gridlock, where a double-click on a cell opened the editor before the first click's post answered, and the answer's morph removed the editor, whose blur handler removed it as well, so the page script threw "NotFoundError: Failed to execute 'remove' on 'Element'" and the edit was lost.*
+
+- **Given** the grid of ITEMS-199 in Chromium, with the first post's answer held
+- **When** the visitor clicks a template cell, clicks it again, which opens its editor while that post is held, the answer is then written, and the visitor types and presses Enter
+- **Then** the editor is still in the cell after the answer, holding the cell's text and focused, the page throws no script error, and Enter posts `row,column,d,text` so the model's `Raw` is the typed text.
+
 ### ITEMS-306: A template column's cell is edited through its editing template
 
 *Precedent: Avalonia's `DataGridTemplateColumn` swaps an edited cell's content for its `CellEditingTemplate` (`GenerateEditingElement`), so the editor is the template's text box with its theme and styles; the WAI-ARIA grid pattern edits a cell with a widget inside it. Found in the lab's Gridlock, whose cells were edited in a plain input, without the template text box's monospace font, padding and border, as parity.md then said.*

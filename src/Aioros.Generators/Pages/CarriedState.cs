@@ -280,6 +280,9 @@ internal sealed class CarriedEntry(string name, ITypeSymbol type, CarriedSlot st
     /// <summary>For a reference, the list of the same owner whose item it refers to.</summary>
     public CarriedEntry? List { get; set; }
 
+    /// <summary>For a reference to an item of a list each of <see cref="List"/>'s items holds (a row's cells), that list's member.</summary>
+    public string? Within { get; set; }
+
     /// <summary>Whether the type's own code writes the member after the instance is built (a command, a handler), not only its constructor, its loader's <c>Receive</c> or a binding.</summary>
     public bool Written { get; set; }
 

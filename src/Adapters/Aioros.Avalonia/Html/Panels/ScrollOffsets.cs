@@ -10,7 +10,9 @@ namespace Aioros.Avalonia.Html.Panels;
 /// <c>x,y</c> in pixels) as a slot, and the scroll module scrolls it there when the page loads and whenever an answer
 /// changes the offset, as Avalonia scrolls when the bound value changes and leaves the visitor's own scrolling alone
 /// while it does not; the browser clamps the offset to the content as Avalonia coerces it. An offset the app's code sets
-/// as the page loads is written as the viewer's first position, as the engine measured it (<see cref="Unmeasured"/>).
+/// as the page loads is written as the viewer's first position, as the engine measured it (<see cref="Unmeasured"/>). A viewer
+/// the app's code keeps at another's offset (GENERATOR-687) names the one it follows (<c>data-aioros-follows</c>, on its
+/// axes), which names itself (<c>data-aioros-leads</c>), and the scroll module keeps it there (HANDLERS-23).
 /// </summary>
 internal static class ScrollOffsets
 {
@@ -33,6 +35,16 @@ internal static class ScrollOffsets
         if (control is not ScrollViewer scroll)
         {
             return;
+        }
+
+        if (Events.HandledEvents.Follows(scroll) is { } follows)
+        {
+            context.Plan.Literal($" data-aioros-follows=\"{CssValues.Encode(follows.Key)}\" data-aioros-follows-axes=\"{follows.Axes}\"");
+        }
+
+        if (Events.HandledEvents.Leads(scroll) is { } key)
+        {
+            context.Plan.Literal($" data-aioros-leads=\"{CssValues.Encode(key)}\"");
         }
 
         if (!LocalBindings.IsBound(scroll, ScrollViewer.OffsetProperty))

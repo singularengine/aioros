@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-79 criteria. Each has an identifier and exactly one test.
+80 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -657,3 +657,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** two `ToggleButton`s, `Light` and `Dark`, each with `IsChecked` bound one way to the model's `IsLight` and `IsDark`, `Command` bound to the model's `UseThemeCommand` and `CommandParameter` `light` and `dark`, the model's theme light
 - **When** the page is rendered, and the press of `Dark` is posted
 - **Then** each toggle is written with a submit button (`name="_btn"`) over it and its checked state on an input the visitor does not reach (`tabindex="-1"`), `Light`'s checked and pressed (`aria-pressed="true"`); the post runs the command once with `dark`, and the answer shows `Dark` checked and `Light` not.
+
+## Lab plan reach, fourth batch
+
+### BUTTONS-304: Radios of one group across a list's items keep the plan
+
+*Precedent: Avalonia groups radio buttons by `GroupName` across the whole visual root (`RadioButton`'s group manager), so the radios of an items control's items, one per item, are one group, which its render names after its first member and numbers in order; the HTML radio group is the set of inputs of one `name` in a form. Found in the lab's Gridlock, whose sheet tabs sent its page to the engine: the plan, which writes an item template once, gave each item's radio a field of its own and its stand-in's position.*
+
+- **Given** an `ItemsControl` of sheet names whose item template is a `RadioButton` of the class `tab`, which a style templates as a tab, with `GroupName="sheets"`, checked for the name `Plan` through `ObjectConverters.Equal` once, in a panel Tab enters once (`KeyboardNavigation.TabNavigation="Once"`)
+- **When** the page is planned and written for `Plan`, `Suppliers`, `Rota` and for `Rota`, `Plan`
+- **Then** the plan is reusable, also read back from a plans file, and writes byte for byte what Avalonia renders: the three radios share one name and carry the values `0`, `1` and `2`, and only the first is a tab stop, the others written `tabindex="-1"` (FOCUS-54).

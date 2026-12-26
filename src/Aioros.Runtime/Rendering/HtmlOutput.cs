@@ -130,6 +130,18 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>Remembers an id under a key, for the other elements of the same field.</summary>
     public void Remember(string key, int id) => (_keyed ??= new Dictionary<string, (int Id, UInt128? ItemKey)>(StringComparer.Ordinal))[key] = (id, ItemKey);
 
+    /// <summary>Whether an id is remembered under the key.</summary>
+    public readonly bool Remembers(string key) => _keyed?.ContainsKey(key) == true;
+
+    /// <summary>The position of the next member counted under the key, from 0: a radio group's members across a list's items.</summary>
+    public int NextMember(string key)
+    {
+        var counted = "#" + key;
+        var next = _keyed is not null && _keyed.TryGetValue(counted, out var kept) ? kept.Id + 1 : 0;
+        (_keyed ??= new Dictionary<string, (int Id, UInt128? ItemKey)>(StringComparer.Ordinal))[counted] = (next, null);
+        return next;
+    }
+
     /// <summary>The id last remembered under the key, or the id reserved last when there is none.</summary>
     public readonly int Recall(string key) => _keyed is not null && _keyed.TryGetValue(key, out var kept) ? kept.Id : LastId;
 

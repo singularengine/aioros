@@ -337,8 +337,21 @@ public sealed record IdNode : IPlanNode
     /// <summary>Whether a post may leave the field out with its control kept as it is (a submit button not pressed, no file chosen, a disabled input), so a post without it needs no description of it.</summary>
     public bool Optional { get; init; }
 
+    /// <summary>
+    /// Whether the first element written under <see cref="Key"/> reserves the id and the others write it again: a radio
+    /// group whose members a list's items hold (a <c>GroupName</c> across an items control's items), which Avalonia's
+    /// render names after its first member, with that member's item key, wherever the others stand.
+    /// </summary>
+    public bool Shared { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
+        if (Shared && Key is not null && output.Remembers(Key))
+        {
+            output.WriteRecalled(Key);
+            return;
+        }
+
         var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional);
         if (Key is not null)
         {

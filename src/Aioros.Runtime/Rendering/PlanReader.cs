@@ -57,7 +57,14 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "sel" => Select(element),
         "choice" => Choice(element),
         "pick" => new SelectorNode(resolver.Chooser(Spec(element, "s")!), [.. element.GetProperty("bs").EnumerateArray().Select(body => Nodes(body))]) { Selector = Spec(element, "s") },
-        var kind => throw new JsonException($"Unknown plan node '{kind}'."),
+        var kind => Other(element, kind),
+    };
+
+    private static IPlanNode Other(JsonElement element, string? kind) => kind switch
+    {
+        "group-at" => GroupPositionNode.Read(element),
+        "after-first" => AfterFirstNode.Read(element),
+        _ => throw new JsonException($"Unknown plan node '{kind}'."),
     };
 
     private static IdNode Id(JsonElement element) => new()
@@ -68,6 +75,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         Command = element.TryGetProperty("c", out var command) ? command.GetUInt32() : 0,
         Fixed = element.TryGetProperty("x", out var fixedId) ? fixedId.GetInt32() : null,
         Optional = element.TryGetProperty("op", out var optional) && optional.GetBoolean(),
+        Shared = element.TryGetProperty("sh", out var shared) && shared.GetBoolean(),
     };
 
     private WriterNode Written(JsonElement element)

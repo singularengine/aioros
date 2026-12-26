@@ -247,22 +247,47 @@ internal static class ToggleWriters
         context.Attributes(radio);
         context.Plan.Literal(HotKeys.Attributes(radio));
         context.Plan.Literal(" name=\"f");
-        var leader = group.FirstOrDefault(context.Fields.Contains);
-        if (leader is null || ReferenceEquals(leader, radio))
+        if (radio.GroupName is { } shared && InListItem(radio))
         {
-            context.Field(radio, GroupKey(radio));
+            WriteListedRadio(context, radio, group.FirstOrDefault(context.Fields.Contains) is { } leader && !ReferenceEquals(leader, radio), "group:" + shared);
         }
         else
         {
-            context.Plan.Add(new SameIdNode(GroupKey(leader)));
+            var leader = group.FirstOrDefault(context.Fields.Contains);
+            if (leader is null || ReferenceEquals(leader, radio))
+            {
+                context.Field(radio, GroupKey(radio));
+            }
+            else
+            {
+                context.Plan.Add(new SameIdNode(GroupKey(leader)));
+            }
+
+            context.Plan.Literal($"\" value=\"{group.IndexOf(radio).ToString(CultureInfo.InvariantCulture)}\"");
         }
 
-        context.Plan.Literal($"\" value=\"{group.IndexOf(radio).ToString(CultureInfo.InvariantCulture)}\"");
         context.Plan.Literal(ChangedFields.Checked(radio));
         Condition(context, radio, ToggleButton.IsCheckedProperty, "true", " checked");
         context.Plan.Literal(look);
         context.Plan.Literal(radio.IsEffectivelyEnabled ? ">" : " disabled>");
     }
+
+    /// <summary>
+    /// A radio of a group whose members a list's items hold: the group's field, named after the first member written
+    /// and its item, and the member's position among those written, so an item template planned once writes each item's
+    /// radio as Avalonia's render does (Gridlock's sheet tabs).
+    /// </summary>
+    private static void WriteListedRadio(HtmlContext context, RadioButton radio, bool led, string key)
+    {
+        var fixedId = led ? null : context.Fields.Add(radio);
+        context.Plan.Add(new IdNode { Field = Forms.FieldSpecs.Of(context.Plan, radio), Key = key, Shared = true, Fixed = fixedId, Optional = Forms.FieldSpecs.Optional(radio) });
+        context.Plan.Literal("\" value=\"");
+        context.Plan.Add(new GroupPositionNode(key));
+        context.Plan.Literal("\"");
+    }
+
+    private static bool InListItem(Control control) =>
+        control.GetVisualAncestors().OfType<Control>().Any(static ancestor => ancestor.GetVisualParent() is Panel { IsItemsHost: true });
 
     private static string GroupKey(RadioButton leader) => "radio" + RuntimeHelpers.GetHashCode(leader).ToString(CultureInfo.InvariantCulture);
 

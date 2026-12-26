@@ -96,6 +96,8 @@ internal sealed class AdapterFallback : ISlotFallback
         ["shape-view"] = static spec => Html.Vectors.BoundGeometry.Formatter("view", spec.Argument),
         ["shape-data"] = static spec => Html.Vectors.BoundGeometry.Formatter("data", spec.Argument),
         ["shape-rule"] = static spec => Html.Vectors.BoundGeometry.Formatter("rule", spec.Argument),
+        ["arc-element"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: false),
+        ["arc-definitions"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: true),
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

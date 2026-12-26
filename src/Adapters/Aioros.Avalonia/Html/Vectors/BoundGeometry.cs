@@ -17,7 +17,8 @@ namespace Aioros.Avalonia.Html.Vectors;
 /// Avalonia's <c>Shape.CalculateSizeAndTransform</c> sizes the shape: its geometry's bounds from the origin without a
 /// stretch, the bounds themselves in the view box with one. Path data is written from the markup Avalonia parses
 /// (<see cref="PathMarkupParser"/>) and keeps its fill rule. Its paint must not depend on the bounds, so a gradient or
-/// image fill or stroke leaves the geometry to the engine.
+/// image fill or stroke leaves the geometry to the engine. A geometry a converter gives is not one: the plan learns it per
+/// value (<see cref="Variants.LearnedValues"/>), so the page's own render writes it as a constant geometry, as the plan does.
 /// </summary>
 internal static class BoundGeometry
 {
@@ -26,7 +27,7 @@ internal static class BoundGeometry
     {
         Polyline when context.Plan.ReadsModel(shape, Polyline.PointsProperty) => Polyline.PointsProperty,
         Polygon when context.Plan.ReadsModel(shape, Polygon.PointsProperty) => Polygon.PointsProperty,
-        Path when context.Plan.ReadsModel(shape, Path.DataProperty) => Path.DataProperty,
+        Path when context.Plan.ReadsModel(shape, Path.DataProperty) && !Variants.LearnedValues.Learns(shape, Path.DataProperty) => Path.DataProperty,
         _ => null,
     };
 

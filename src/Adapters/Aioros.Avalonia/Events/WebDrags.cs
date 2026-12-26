@@ -46,10 +46,10 @@ internal static class WebDrags
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "get_CurrentMutable")]
-    private static extern AvaloniaLocator Locator(AvaloniaLocator? locator);
+    internal static extern AvaloniaLocator Locator(AvaloniaLocator? locator);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_registry")]
-    private static extern ref Dictionary<Type, Func<object?>> Registry(AvaloniaLocator locator);
+    internal static extern ref Dictionary<Type, Func<object?>> Registry(AvaloniaLocator locator);
 
     [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
     [return: UnsafeAccessorType(Source)]

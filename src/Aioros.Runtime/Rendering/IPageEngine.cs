@@ -132,6 +132,12 @@ public sealed record PostOutcome(PostStatus Status, CompiledPage? Page)
     /// when it chose none (ENGINE-581).
     /// </summary>
     public string? Theme { get; init; }
+
+    /// <summary>
+    /// The text the page's code put on the clipboard while the post ran (<c>TopLevel.Clipboard.SetTextAsync</c>), which
+    /// the web target hands the visitor's browser to copy as the desktop copies it; null when it copied nothing (ENGINE-782).
+    /// </summary>
+    public string? Copied { get; init; }
 }
 
 /// <summary>A position in an app's XAML: the file relative to the project (<c>Pages/inbox/Page.axaml</c>), the line and the column, from 1.</summary>

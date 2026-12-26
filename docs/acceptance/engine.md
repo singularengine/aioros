@@ -388,6 +388,14 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 Given the page of ENGINE-52, when a post carries every field and names the second instance's button with a parameter it was not written with (`2.0|forged`), then, through the plan and through the engine alike, the post is refused as a conflict before any field is bound: the second instance's name keeps its value and no command runs.
 
+### ENGINE-781: A button whose parameter is a number keeps the plan and passes the number
+
+*Precedent: XAML passes `<x:Int32>`, `<x:Int64>`, `<x:Double>` and `<x:Boolean>` command parameters as typed values, which the desktop hands `ICommand.CanExecute` and `Execute`; the plan carries a text parameter already, so a number or a flag is one more constant it carries with its type, as a key binding's text parameter is; found in the lab's Lexicon, whose four grade buttons pass `<x:Int32>` grades and kept its page off the plan.*
+
+- **Given** three buttons bound to one `GradeCommand(int)` whose parameters are `<x:Int32>1</x:Int32>`, `2` and `3`, whose command cannot execute for `3`
+- **When** the page is compiled and its plan writes it, and a post presses the second button through the plan
+- **Then** the plan is reusable, the third button is written disabled and the others enabled; the post is rendered and the command ran once with the number `2`.
+
 ## Repeated view engine
 
 ### ENGINE-53: Each item of a list takes its own view model
@@ -772,9 +780,9 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-486: A menu item's command is the plan's, and an item without one is named
 
-- **Given** a menu item with a command and a text parameter (`Open`, `notes`), and one whose parameter the plans file cannot hold (an `x:Int32`)
+- **Given** a menu item with a command and a text parameter (`Open`, `notes`), one with a number parameter (an `x:Int32`, which the plan carries with its type, ENGINE-781), and one whose parameter the plans file cannot hold (an enum given with `x:Static`)
 - **When** the page is planned, and a post presses each
-- **Then** the menu item's press is described as a button's (`command` over its command and parameter), so the plan runs it (`Rendered`, the model's `Opened` is `notes`) and refuses nothing; the other item's press is refused with its name, `a button it holds no command of: <its value>`, which `PostAnswers` records as `undescribed-button` (SSR-480) instead of the unnamed `declined`
+- **Then** the menu item's press is described as a button's (`command` over its command and parameter), so the plan runs it (`Rendered`, the model's `Opened` is `notes`) and refuses nothing, and runs the number item's command (`Saved` is 1); the enum item's press is refused with its name, `a button it holds no command of: <its value>`, which `PostAnswers` records as `undescribed-button` (SSR-480) instead of the unnamed `declined`
 
 ### ENGINE-178: Templates reading their own constants are written as rendered
 
@@ -2541,6 +2549,14 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the outcome names the `dark` theme, the answer is written in the dark variant (the dark dictionary's `#101418` background), and the application's own variant is `Dark` again after the post, so no other visitor's page changes; the web target keeps `dark` in the visitor's `theme` cookie, as `/theme/dark` does.
 
 *Precedent: Avalonia applies `Application.RequestedThemeVariant` to every window that sets none, so the desktop's switch restyles its one window at once; a web server hosts every visitor in one application, so the variant is the visitor's, kept in the theme cookie the framework already reads (`ThemeSwitch`), as a site keeps its color scheme per visitor.*
+
+### ENGINE-782: Text the page's code puts on the clipboard is the answer's to copy
+
+*Precedent: Avalonia's `TopLevel.Clipboard.SetTextAsync` writes the user's clipboard on the desktop; on the web the visitor's clipboard is the browser's, which the page writes with `navigator.clipboard.writeText` during the visitor's click, as a copy button's script does; each post's code reaches a clipboard of its own, so what one visitor's handler copies is never another's. Found in the lab's Relay, whose copy menu item and button copied nothing and showed no toast on the web.*
+
+- **Given** a page whose menu item's `Click` handler awaits `TopLevel.GetTopLevel(this).Clipboard.SetTextAsync("relay-7@mail.test")`, and another item whose handler copies nothing
+- **When** a post presses each item on its own model
+- **Then** both handlers run; the first post's outcome names the copied text (`Copied`), and the second's names none.
 
 ### ENGINE-582: A field whose change the page's code handles changes from the value the visitor left it at
 

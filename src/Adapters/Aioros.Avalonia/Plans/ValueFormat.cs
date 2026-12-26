@@ -31,4 +31,6 @@ internal enum ValueFormat
     Offset,
     BlurSigma,
     ClipPath,
+    ArcElement,
+    ArcDefinitions,
 }

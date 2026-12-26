@@ -52,16 +52,23 @@ internal static class PlatformDeclarations
         return flags.Count == 0 ? null : Type + string.Join(" | " + Type, flags);
     }
 
-    /// <summary>Reports <c>AIOROS030</c> at each file that uses Avalonia's <c>OnPlatform</c>, unless it is a page the web never renders.</summary>
+    /// <summary>Reports <c>AIOROS030</c> at each file that uses Avalonia's <c>OnPlatform</c>, and the values <see cref="ServerValues"/> names, unless it is a page the web never renders.</summary>
     private static void ReportServerValues(GeneratorOutput output, Dictionary<string, (string Path, string Text)> sources, Dictionary<string, string?> platforms)
     {
         foreach (var source in sources.OrderBy(source => source.Key, StringComparer.Ordinal))
         {
             var nativeOnly = platforms[source.Key] is { } declared && !declared.Contains(Type + "Web");
-            if (!nativeOnly && XamlPage.Parse(source.Value.Text).UsesAvaloniaOnPlatform)
+            if (nativeOnly)
+            {
+                continue;
+            }
+
+            if (XamlPage.Parse(source.Value.Text).UsesAvaloniaOnPlatform)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerPlatform, At(source.Value.Path), source.Value.Path));
             }
+
+            ServerValues.Report(output, source.Value.Path, source.Value.Text);
         }
     }
 

@@ -13,13 +13,13 @@ namespace Aioros.Generators.Pages;
 
 /// <summary>
 /// The calls of a page's or a control's code, and the elements of the app's XAML, that only the desktop has: a file dialog
-/// of the storage provider, an animation run from code or set on a composition visual, a second window, the application's shutdown, a tray icon. The
+/// of the storage provider, an animation run from code or set on a composition visual, a second window, the application's shutdown, a tray icon, a dispatcher timer in a page's or a layout's code, a read of the clipboard. The
 /// page's code runs on the server, where none of them reaches the visitor, so each is reported (<c>AIOROS071</c>) with
 /// what the web offers instead, as the code-behind decision says: a loud diagnostic, never a silent no-op.
 /// </summary>
 internal static class DesktopCalls
 {
-    private static readonly string[] Names = ["SaveFilePickerAsync", "OpenFilePickerAsync", "OpenFolderPickerAsync", "RunAsync", "Shutdown", "TryShutdown", "Window", "TrayIcon", "ImplicitAnimations", "StartAnimation"];
+    private static readonly string[] Names = ["SaveFilePickerAsync", "OpenFilePickerAsync", "OpenFolderPickerAsync", "RunAsync", "Shutdown", "TryShutdown", "Window", "TrayIcon", "ImplicitAnimations", "StartAnimation", "DispatcherTimer", "TryGet"];
 
     private const string Composition = "Avalonia.Rendering.Composition";
 
@@ -29,10 +29,12 @@ internal static class DesktopCalls
 
     private const string Storage = "Avalonia.Platform.Storage";
 
-    public static void Report(GeneratorOutput output, Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<(string Path, string Text)> files)
+    private const string Ticks = "the page's code runs on the server, which writes the page and lets it go, so its ticks change nothing the visitor sees; keep what changes in the model of a page marked a:Web.Live, whose changes are pushed to the visitor, and drive it from the model (PeriodicTimer, TimeProvider.CreateTimer)";
+
+    public static void Report(GeneratorOutput output, Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<(string Path, string Text)> files, ImmutableHashSet<string> pages)
     {
         var window = compilation.GetTypeByMetadataName("Avalonia.Controls.Window");
-        foreach (var (node, call, reason) in InCode(compilation, interactive, window, output.CancellationToken))
+        foreach (var (node, call, reason) in InCode(compilation, interactive, window, output.CancellationToken).Where(found => found.Reason != Ticks || Paged(compilation, found.Node, pages)))
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.DesktopCall, node.GetLocation(), call, reason));
         }
@@ -64,6 +66,8 @@ internal static class DesktopCalls
 
     private static (string Call, string Reason)? Judge(SemanticModel model, INamedTypeSymbol? window, SyntaxNode node) => node switch
     {
+        BaseObjectCreationExpressionSyntax creation when model.GetTypeInfo(creation).Type is INamedTypeSymbol { Name: "DispatcherTimer" } timer && timer.ContainingNamespace?.ToDisplayString() == "Avalonia.Threading" =>
+            ("new DispatcherTimer()", Ticks),
         ObjectCreationExpressionSyntax creation when window is not null && model.GetTypeInfo(creation).Type is INamedTypeSymbol created && StyleSelectors.Is(created, window) =>
             ("new " + created.Name + "()", "the web shows one page in the visitor's tab and opens no second window; show its content as a page to navigate to, or as an overlay of this one"),
         AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax target } when model.GetSymbolInfo(target).Symbol is IPropertySymbol { Name: "ImplicitAnimations" } property && InComposition(property.ContainingType) =>
@@ -88,10 +92,19 @@ internal static class DesktopCalls
         ("Avalonia.Animation", "RunAsync") =>
             $"{Runs}, so the animation plays on the server's copy of the page and the browser shows at most where it ends; declare the motion in XAML (Style.Animations, Transitions, a:Web motion), which the browser plays",
         (Composition, "StartAnimation") => Composited,
+        ("Avalonia.Threading", "Run" or "RunOnce") when method.ContainingType.Name == "DispatcherTimer" => Ticks,
+        ("Avalonia.Input.Platform", "TryGetTextAsync" or "TryGetDataAsync" or "TryGetInProcessDataAsync" or "TryGetBitmapAsync" or "TryGetFileAsync" or "TryGetFilesAsync" or "TryGetValueAsync" or "TryGetValuesAsync") =>
+            $"{Runs}, which cannot read the visitor's clipboard, so it reads nothing; let the visitor paste into a TextBox, whose field the post sends",
         ("Avalonia.Controls.ApplicationLifetimes", "Shutdown" or "TryShutdown") =>
             $"{Runs}, and a visitor's tab is no process of the app's to end; navigate away instead",
         _ => null,
     };
+
+    /// <summary>Whether the node is in the code of a page or a layout, whose timer ticks on a copy the server lets go; a control's own timer (a debounce) is the control's business.</summary>
+    private static bool Paged(Compilation compilation, SyntaxNode node, ImmutableHashSet<string> pages) =>
+        node.FirstAncestorOrSelf<ClassDeclarationSyntax>() is { } type
+        && compilation.GetSemanticModel(node.SyntaxTree).GetDeclaredSymbol(type) is { } owner
+        && pages.Contains(owner.ToDisplayString());
 
     private static bool InComposition(INamedTypeSymbol? type) => type?.ContainingNamespace?.ToDisplayString() == Composition;
 

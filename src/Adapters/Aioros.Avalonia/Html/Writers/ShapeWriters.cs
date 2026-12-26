@@ -31,7 +31,8 @@ internal static class ShapeWriters
         }
 
         var paints = new SvgPaints { Follows = true };
-        FailWhenBound(context, shape, paints: paints);
+        var angle = BoundArcs.Angle(context.Plan, shape);
+        FailWhenBound(context, shape, anglesFollow: angle is not null, paints: paints);
         var laidOut = shape is Arc or Sector or Rectangle or Ellipse ? LayOut(shape) : (Rect?)null;
         if (ShapeElements.Of(shape is Path path ? path.Data : shape.DefiningGeometry, shape.Fill is not null) is not { } element)
         {
@@ -48,8 +49,13 @@ internal static class ShapeWriters
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
         context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
         Classed(context, shape, style);
-        paints.Write(context.Plan, ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched));
-        paints.Write(context.Plan);
+        var full = ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched);
+        var markup = BoundArcs.Slotted(context.Plan, shape, angle, element, full, view.Size, paints);
+        paints.Write(context.Plan, markup);
+        if (!BoundArcs.WritesDefinitions(context.Plan, shape, angle, paints, view.Size, full[(element.Tag.Length + element.Attributes.Length + 1)..]))
+        {
+            paints.Write(context.Plan);
+        }
         context.Plan.Literal("</svg>");
     }
 
@@ -182,10 +188,10 @@ internal static class ShapeWriters
     /// shape's fill (<see cref="FillsBox"/>), and <paramref name="paints"/> the solid fill and stroke they write as slots
     /// (<see cref="SvgPaints.Followed"/>); a bound fill or stroke they do not follow names its gradient.
     /// </summary>
-    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false, SvgPaints? paints = null)
+    public static void FailWhenBound(HtmlContext context, Control control, bool pointsFollow = false, bool fillFollows = false, SvgPaints? paints = null, bool anglesFollow = false)
     {
         bool Follows(AvaloniaProperty property) =>
-            (pointsFollow && (property == Polyline.PointsProperty || property == Polygon.PointsProperty || property == Path.DataProperty))
+            Drawn(property, pointsFollow, anglesFollow)
             || (fillFollows && property == Shape.FillProperty)
             || (paints is not null && control is Shape shape && (property == Shape.FillProperty || property == Shape.StrokeProperty) && paints.Followed(shape, property));
         if (context.Plan.Planning && Geometric.FirstOrDefault(property => !Follows(property) && context.Plan.ReadsModel(control, property)) is { } bound)
@@ -195,6 +201,10 @@ internal static class ShapeWriters
                 : $"{control.GetType().Name}.{bound.Name} is bound");
         }
     }
+
+    private static bool Drawn(AvaloniaProperty property, bool pointsFollow, bool anglesFollow) =>
+        (anglesFollow && (property == Arc.StartAngleProperty || property == Arc.SweepAngleProperty))
+        || (pointsFollow && (property == Polyline.PointsProperty || property == Polygon.PointsProperty || property == Path.DataProperty));
 
     /// <summary>Whether a box shape's fill is its element's whole background, so a bound fill is written in its inline style as a bound background is; a gradient stroke shares the background with the fill.</summary>
     public static bool FillsBox(Shape shape) => shape is Ellipse or Rectangle && !(shape.StrokeThickness > 0 && SvgPaints.IsGradient(shape.Stroke));

@@ -37,6 +37,8 @@ internal static class ValueFormats
         ValueFormat.Offset => Slots.FormatOf("offset-vector"),
         ValueFormat.BlurSigma => Slots.FormatOf("blur-sigma"),
         ValueFormat.ClipPath => Slots.FormatOf("clip-path"),
+        ValueFormat.ArcElement => Slots.FormatOf("arc-element", argument),
+        ValueFormat.ArcDefinitions => Slots.FormatOf("arc-definitions", argument),
         _ => Format.Text,
     };
 

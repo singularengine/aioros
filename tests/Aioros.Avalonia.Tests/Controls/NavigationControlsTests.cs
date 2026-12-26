@@ -136,6 +136,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
                 <MenuItem Header="_File">
                   <MenuItem Header="Open" Command="{Binding OpenCommand}" CommandParameter="notes" />
                   <MenuItem Header="Third" Command="{Binding SaveCommand}"><MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter></MenuItem>
+                  <MenuItem Header="High" Command="{Binding SaveCommand}" CommandParameter="{x:Static m:Level.High}" />
                 </MenuItem>
               </Menu>
             </StackPanel>
@@ -144,6 +145,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, new Editor());
         var open = Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|notes)\"").Groups[1].Value;
         var third = Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|3)\"").Groups[1].Value;
+        var high = Regex.Match(html, "name=\"_btn\" value=\"(\\d+\\|High)\"").Groups[1].Value;
         var resolver = new Plans.AdapterSlotResolver();
         var editor = new Editor();
 
@@ -152,7 +154,12 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Equal(PostStatus.Rendered, status);
         Assert.Equal("notes", editor.Opened);
         Assert.Null(PlanForms.Refusal(page.Plan, [new Editor()], ImmutableDictionary<string, string>.Empty.Add("_btn", open), resolver));
-        Assert.Equal("a button it holds no command of: " + third, PlanForms.Refusal(page.Plan, [new Editor()], ImmutableDictionary<string, string>.Empty.Add("_btn", third), resolver));
+        var saving = new Editor();
+        var saved = await PlanForms.ApplyAsync(page.Plan, [saving], ImmutableDictionary<string, string>.Empty.Add("_btn", third), resolver);
+        Assert.Equal(PostStatus.Rendered, saved);
+        Assert.Equal(1, saving.Saved);
+        Assert.NotEmpty(high);
+        Assert.Equal("a button it holds no command of: " + high, PlanForms.Refusal(page.Plan, [new Editor()], ImmutableDictionary<string, string>.Empty.Add("_btn", high), resolver));
     }
 
     [Fact]

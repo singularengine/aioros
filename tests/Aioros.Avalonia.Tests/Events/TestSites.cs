@@ -36,6 +36,8 @@ internal static class TestSites
         .. At<GriddedPage>("Gridded", "Jump", 't'),
         new(typeof(IntoViewPage), 'B'),
         new(typeof(OutlinePage), 'B'),
+        .. At<CopyingPage>("Copying", "Copy", 'l'),
+        .. At<CopyingPage>("Copying", "Note", 'l'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

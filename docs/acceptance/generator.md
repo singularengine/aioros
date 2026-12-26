@@ -804,6 +804,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** their definitions carry `ModelsUseAvalonia = true`; a page whose models use only Avalonia's values (`Color.Parse`, `Thickness`, `KeyGesture.Parse`), create a converter whose lambda would build an image only when it converts, or use no Avalonia at all, does not.
 
+### GENERATOR-685: Pages whose models' change hooks or setters create Avalonia objects are marked
+
+*Precedent: GENERATOR-119 marks what a model's construction creates; a change hook and a setter run whenever a post sets their member (a field, a command, a restored state), as WPF's and Avalonia's property changes run on the thread that sets them, so what they create belongs to the thread that runs the post. Found in the lab's Strata, whose constructor sets the selected interval, whose `OnSelectedIntervalChanged` builds the contours as `StreamGeometry`: the page was not marked, its posts' models were created on the request's thread, and a post the engine ran answered 500 ("Path.Data holds a StreamGeometry created on another thread").*
+
+- **Given** pages whose models: set, in their constructor, a property whose `OnLevelChanged` builds a geometry through a helper of the app; have an `OnTintChanged` that creates a brush, which the constructor never runs; have a hand-written setter that creates a brush; and have an `OnCountChanged` that only sets a number
+- **When** the page registry is generated
+- **Then** the first three pages carry `ModelsUseAvalonia = true` and the last does not.
+
 ## Item loader
 
 ### GENERATOR-123: Caches that could depend on the user are fixed

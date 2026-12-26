@@ -140,6 +140,9 @@ public sealed partial class SectionLine : CommunityToolkit.Mvvm.ComponentModel.O
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Nudge() => Offset++;
 
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Step() => Offset++;
+
     private static global::Avalonia.Media.StreamGeometry Build(int offset)
     {
         var line = new global::Avalonia.Media.StreamGeometry();

@@ -139,4 +139,75 @@ public sealed class AvaloniaModelGeneratorTests
         Assert.Empty(result.WarningsAsErrors());
         Assert.Equal(["/brush", "/geometry", "/helper", "/loaded", "/shell/inner", "/viewed"], marked);
     }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-685")]
+    public void PagesWhoseModelsChangeHooksOrSettersCreateAvaloniaObjectsAreMarked()
+    {
+        var result = new GeneratorHarness()
+            .Library("Avalonia.Base", Avalonia, Libraries.Framework)
+            .Source("""
+                using Avalonia.Media;
+                namespace App.Models;
+                public static class Shapes
+                {
+                    public static object Line(int at) => Geometry.Parse("M0 " + at + "h1");
+                }
+                public sealed partial class LevelModel
+                {
+                    public LevelModel() => Level = 2;
+                    public partial int Level { get; set; }
+                    public object? Shape { get; private set; }
+                    partial void OnLevelChanged(int value) => Shape = Shapes.Line(value);
+                }
+                public sealed partial class TintModel
+                {
+                    public partial string Tint { get; set; }
+                    public object? Fill { get; private set; }
+                    partial void OnTintChanged(string value) => Fill = new SolidColorBrush(Color.Parse(value));
+                }
+                public sealed class SetterModel
+                {
+                    private object? _fill;
+                    public string Tint
+                    {
+                        get => _fill?.ToString() ?? "";
+                        set => _fill = new SolidColorBrush(Color.Parse(value));
+                    }
+                }
+                public sealed partial class CountModel
+                {
+                    public partial int Count { get; set; }
+                    public int Twice { get; private set; }
+                    partial void OnCountChanged(int value) => Twice = value * 2;
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class LevelModel
+                {
+                    public partial int Level { get => field; set { field = value; OnLevelChanged(value); } }
+                    partial void OnLevelChanged(int value);
+                }
+                public sealed partial class TintModel
+                {
+                    public partial string Tint { get => field; set { field = value; OnTintChanged(value); } } = "";
+                    partial void OnTintChanged(string value);
+                }
+                public sealed partial class CountModel
+                {
+                    public partial int Count { get => field; set { field = value; OnCountChanged(value); } }
+                    partial void OnCountChanged(int value);
+                }
+                """)
+            .Xaml("Pages/level/Page.axaml", "<TextBlock />", "LevelModel")
+            .Xaml("Pages/tint/Page.axaml", "<TextBlock />", "TintModel")
+            .Xaml("Pages/setter/Page.axaml", "<TextBlock />", "SetterModel")
+            .Xaml("Pages/count/Page.axaml", "<TextBlock />", "CountModel")
+            .Run();
+        var marked = result.Pages(out _).Where(page => page.ModelsUseAvalonia).Select(page => page.Route).Order(StringComparer.Ordinal);
+
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["/level", "/setter", "/tint"], marked);
+    }
 }

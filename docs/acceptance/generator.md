@@ -940,6 +940,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `CustomizingId` carries a replay writer it always uses and still names `Options` among the members it builds; `Size` carries one it uses only when a post leaves `Picks` out, naming it.
 
+### GENERATOR-684: A view model's member its replayed hook writes is restored after the hook
+
+*Precedent: SSR-942 restores the members a replayed member builds after it, into what its hooks built; Web Forms loaded a control's view state only after the page had created the control again. Found in the lab's Kinship, whose tree node loads its children in its `IsExpanded` hook, which returns at once when its private `_loaded` flag is set and otherwise sets it first: the next post restored the flag before it replayed `IsExpanded`, so the hook did nothing, the node held only its placeholder, and choosing one of its children was refused as stale (409), which reloaded the page.*
+
+- **Given** a model holding a list of node view models whose `IsExpanded` hook returns when a private `_loaded` field is set and otherwise sets it and fills the node's `Children` with nodes, which the web does not carry
+- **When** the page registry is generated, and the model's text is written after a node is expanded and read back into a model created anew
+- **Then** nothing is reported; the restored node is expanded, its hook ran once, adding its two children, and its `_loaded` is set.
+
 ## Kept page state
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*

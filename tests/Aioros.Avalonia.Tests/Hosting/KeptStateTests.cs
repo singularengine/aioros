@@ -297,6 +297,30 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Equal(["Count 1", "Hooks 1", "Spicy False", "Extra True"], Texts(added.Html));
     }
 
+    [Fact]
+    [Trait("AC", "SSR-943")]
+    public async Task AReplayedMembersHooksBuildOnTheThreadItsModelWasCreatedOnAsync()
+    {
+        ImmutableArray<KeptMember> kept =
+        [
+            new(0, "Offset", static model => KeptValues.Format(((SectionLine)model).Offset), static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset))
+            {
+                Replay = static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset),
+                Replays = true,
+            },
+        ];
+        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Kept = kept, AnywhereCommands = ["NudgeCommand"] });
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/section");
+
+        var once = await visitor.PostAsync("/section", PressedForms.Press(first, "Nudge"));
+        var twice = await visitor.PostAsync("/section", PressedForms.Press(once.Html, "Nudge"));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], [once.Status, twice.Status]);
+        Assert.Contains("Offset 2", twice.Html, StringComparison.Ordinal);
+        Assert.Contains("d=\"M0 2L40 2\"", twice.Html, StringComparison.Ordinal);
+    }
+
     private static bool Refilled(System.Collections.ObjectModel.ObservableCollection<DishOption> options, string? text)
     {
         if (!KeptItems.TryRead(options, text, static option => option.Name, static (option, state) => KeptValues.TryBool(state, out var on) && Set(() => option.IsOn = on), null, out var items))

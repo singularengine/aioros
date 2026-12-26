@@ -41,6 +41,7 @@ internal sealed class CarriedMembers
             Holds = type => _state.Holds(type, 0),
             Built = assembly => referenced?.Builds(assembly.Name) == true,
             Replays = (owner, entry) => Replay(owner, string.Empty, entry, Resolve(owner, inner: false), static _ => false) is { Always: true },
+            Builds = (owner, entry) => _state.Hooks(owner).Builds(entry.Name, entry.Type),
         };
     }
 

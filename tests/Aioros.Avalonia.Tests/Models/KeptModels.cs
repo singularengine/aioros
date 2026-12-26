@@ -116,3 +116,40 @@ public sealed partial class DishCustomizer : CommunityToolkit.Mvvm.ComponentMode
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Add() => Count++;
 }
+
+/// <summary>A cross-section whose offset's hook builds the line a path draws, as the lab's Strata builds its profile.</summary>
+public sealed partial class SectionLine : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    private int _offset;
+
+    public int Offset
+    {
+        get => _offset;
+        set
+        {
+            if (SetProperty(ref _offset, value))
+            {
+                Line = Build(value);
+                OnPropertyChanged(nameof(Line));
+            }
+        }
+    }
+
+    public global::Avalonia.Media.Geometry Line { get; private set; } = Build(0);
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Nudge() => Offset++;
+
+    private static global::Avalonia.Media.StreamGeometry Build(int offset)
+    {
+        var line = new global::Avalonia.Media.StreamGeometry();
+        using (var context = line.Open())
+        {
+            context.BeginFigure(new global::Avalonia.Point(0, offset), false);
+            context.LineTo(new global::Avalonia.Point(40, offset));
+            context.EndFigure(false);
+        }
+
+        return line;
+    }
+}

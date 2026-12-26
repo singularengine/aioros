@@ -26,4 +26,32 @@ public sealed class AuditPlanTests(EngineFixture fixture)
         Assert.Equal(2, other.Split("Downloaded · 42 MB").Length - 1);
         Assert.DoesNotContain(">Download<", other, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-206")]
+    public async Task ALayoutTransformAConverterGivesIsLaidOutAsAvaloniaLaysItOutAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <LayoutTransformControl HorizontalAlignment="Left" LayoutTransform="{Binding Zoom, Converter={x:Static m:Zooms.Scale}}">
+                <Grid Width="200" Height="100" Background="Red" ColumnDefinitions="*,*"><Border Grid.Column="1" Background="Blue" /></Grid>
+              </LayoutTransformControl>
+              <Border Width="30" Height="10" Background="Green" HorizontalAlignment="Left" />
+              <LayoutTransformControl HorizontalAlignment="Left" LayoutTransform="{Binding Angle, Converter={x:Static m:Zooms.Turn}}">
+                <Grid Width="120" Height="40" Background="Orange" ColumnDefinitions="*,*"><Border Background="Purple" /></Grid>
+              </LayoutTransformControl>
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, Zoomed.First, Zoomed.Other);
+        var other = EngineFixture.Body(planned, Zoomed.Other);
+        var desktop = await fixture.CaptureAsync(Body, Zoomed.Other, 240, 220);
+        var web = await BrowserLayout.ScreenshotAsync(planned, other, 240, 220);
+        var unsized = await fixture.CompileAsync("""<LayoutTransformControl LayoutTransform="{Binding Zoom, Converter={x:Static m:Zooms.Scale}}"><Border Background="Red" /></LayoutTransformControl>""", Zoomed.First);
+
+        Assert.Contains("width:150px;height:75px", other, StringComparison.Ordinal);
+        Assert.Contains("width:40px;height:120px", other, StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(desktop, web, 240, 220), 0, 0.03);
+        Assert.False(unsized.Reusable);
+        Assert.Contains("without a fixed Width and Height", unsized.Failure, StringComparison.Ordinal);
+    }
 }

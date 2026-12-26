@@ -33,4 +33,6 @@ internal enum ValueFormat
     ClipPath,
     ArcElement,
     ArcDefinitions,
+    LayoutBox,
+    LayoutPlacement,
 }

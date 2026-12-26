@@ -99,6 +99,8 @@ internal sealed class AdapterFallback : ISlotFallback
         ["ellipse"] = static spec => Html.Vectors.BoundEllipses.Formatter(spec.Argument),
         ["arc-element"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: false),
         ["arc-definitions"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: true),
+        ["layout-box"] = static spec => Html.Writers.LayoutWriters.Box(spec.Argument),
+        ["layout-placement"] = static spec => Html.Writers.LayoutWriters.Placement(spec.Argument),
         ["inlines"] = static spec => Html.Writers.BoundInlines.Formatter(spec.Argument),
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);

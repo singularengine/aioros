@@ -596,3 +596,29 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a page `Popup` placed on a named border with `IsOpen` bound to the model, light dismiss off, holding a text bound to the model
 - **When** the page is compiled with the popup closed and written from its plan with it open, and the other way round
 - **Then** the page keeps its plan, also read back from a plans file, and writes what Avalonia renders for each: the popover marked `data-aioros-open` with the model's text while the model opens it, and without the mark while it does not.
+
+## Lab layouts, control batch 1
+
+### NAVIGATION-141: A narrow pane opens in its split view at its placement
+
+*Precedent: Avalonia's `SplitView` template lays its pane in the split view's own box at the side of its `PanePlacement`, at any width; the drawer below `a:Web.CollapseBelow` is this framework's (NAVIGATION-01). Found in the lab's Harvest, whose box (`PanePlacement="Right"`, an overlay below 700 px) covered the page from its top, over the header, at the left, where the desktop overlays it below the header, flush right.*
+
+- **Given** a dock panel of a 60 px header over an overlay split view whose 300 px pane at the right is open by its binding
+- **When** the page is written from its plan and laid out in Chromium at 390 × 600, below the breakpoint
+- **Then** the pane is at `90 60 300 540` (left, top, width, height) and the page matches Avalonia's render within 1% of its pixels.
+
+### NAVIGATION-142: A tree item's header stretches across its row
+
+*Precedent: Fluent's `TreeViewItem` template lays the header presenter in the star column of its `Auto, *` grid, stretched by the item's `HorizontalAlignment`, and the presenter stretches its content. Found in the lab's Rota, whose rooms' `*,Auto` grids put their counts next to the names on the web, at the row's right edge on the desktop.*
+
+- **Given** a 300 px tree whose branches' template is a `*,Auto` grid of the name and the count, expanded
+- **When** the page is laid out by Avalonia and in Chromium
+- **Then** each count ends where Avalonia's does, within 2 px.
+
+### NAVIGATION-143: An expander's chevron rests as Avalonia's after a post in a container query
+
+*Precedent: Fluent's `Expander` turns `Path#ExpandCollapseChevron` with `FillMode="Both"` animations keyed on the toggle's tag (`Expander.xaml`, `[Tag=expanded]` ends at 180°, `[Tag=collapsed]` runs from 180° to 0°), so a settled chevron is at 0° closed and 180° open; the engine answers a post on a clock that stands still (`PageClock`), and tracing a container query restyles the page, which restarts the closed chevron's animation at its first frame. Found in the lab's Kiln, whose collapsed "Notes" expander showed the open chevron after "Reset".*
+
+- **Given** a dock panel with a container query holding an expander whose `IsExpanded` the model gives, closed, a second expander, closed, and a button whose command opens the first
+- **When** the button is pressed and the post's answer is laid out in Chromium
+- **Then** the open expander's chevron is turned half a turn (`matrix(-1, 0, 0, -1, 0, 0)`) and the closed one's is not turned (`none`).

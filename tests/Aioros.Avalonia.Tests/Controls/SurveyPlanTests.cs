@@ -166,7 +166,7 @@ public sealed class SurveyPlanTests(EngineFixture fixture)
               await frames();
               card.style.transform = '';
               await frames();
-              return box.style.width + ' ' + box.firstElementChild.style.transform + ' ' + Math.round(box.firstElementChild.getBoundingClientRect().width);
+              return Math.round(parseFloat(getComputedStyle(box).width)) + 'px ' + box.firstElementChild.style.transform + ' ' + Math.round(box.firstElementChild.getBoundingClientRect().width);
             }
             """);
 

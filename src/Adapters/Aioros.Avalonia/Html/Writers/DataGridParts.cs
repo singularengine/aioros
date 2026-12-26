@@ -193,15 +193,32 @@ internal static class DataGridParts
             var item => item,
         };
 
-    /// <summary>The rules of a grouped grid's headers: the chevron Avalonia's template draws, open while the group shows its rows, and the group's rows folded while it is closed.</summary>
-    public static string GroupRules(DataGrid grid)
+    /// <summary>
+    /// The room a grouped grid keeps at the left of its column headers and rows, under its group headers: the sublevel
+    /// indent of each level of groups (<c>DataGridRowGroupHeader.SublevelIndent</c>, 20 by default), by which Avalonia's
+    /// grid places its headers and cells right of the group headers (Cellar's wines grouped by country); nothing for a
+    /// grid that is not grouped.
+    /// </summary>
+    public static double Indent(DataGrid grid) =>
+        grid.ItemsSource is DataGridCollectionView { GroupDescriptions.Count: var levels and > 0 }
+            ? levels * (grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().FirstOrDefault()?.SublevelIndent ?? 20)
+            : 0;
+
+    /// <summary>
+    /// The rules of a grouped grid's headers: the chevron Avalonia's template draws, open while the group shows its rows,
+    /// the group's rows folded while it is closed, and the indent (<see cref="Indent"/>) its rows' hidden first cell and
+    /// its first column header take.
+    /// </summary>
+    public static string GroupRules(DataGrid grid, Thickness padding)
     {
         if (grid.ItemsSource is not DataGridCollectionView { GroupDescriptions.Count: > 0 })
         {
             return string.Empty;
         }
 
+        var indent = Indent(grid);
         var css = new StringBuilder("| tbody.dgb:has(>tr.dgh input:not(:checked))>tr:not(.dgh){display:none}| tr.dgh>th{text-align:left;font-weight:inherit;padding:0}| tr.dgh label{display:inline-block;width:12px;height:12px;margin:0 0 0 12px;vertical-align:middle;cursor:pointer;background:currentColor}| tr.dgh span{margin-left:16px}");
+        css.Append(indent > 0 ? $"| tbody>tr:not(.dgh)>td[hidden]:first-child{{display:table-cell;padding:0}}| thead th:first-child{{padding-left:{CssValues.Px(padding.Left + indent)}}}" : string.Empty);
         foreach (var (state, key) in new[] { (":has(>input:not(:checked))", "DataGridRowGroupHeaderIconClosedPath"), (":has(>input:checked)", "DataGridRowGroupHeaderIconOpenedPath") })
         {
             if (grid.TryFindResource(key, grid.ActualThemeVariant, out var found) && found is Geometry glyph && Vectors.SkiaGeometry.Path(glyph) is { } path && glyph.Bounds is { Width: > 0, Height: > 0 } bounds)

@@ -396,3 +396,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a `Slider` from 0 to 100 with `SmallChange="5"` and `LargeChange="20"`, one with the default changes (1 and 10), and one snapping to ticks every 10
 - **When** they are rendered
 - **Then** the first keeps `step="any"` and carries `data-aioros-small="5"` and `data-aioros-large="20"`; the others carry neither, the snapping one stepping by its ticks (`step="10"`), as its keys do on the desktop.
+
+## Lab layouts, control batch 1
+
+### RANGES-175: A progress bar's own height wins over its theme's
+
+*Precedent: Avalonia's layout gives `Height` precedence over `MinHeight` only where `Height` is larger, and a style setting a bar's `Height` to 8 makes it 8 px tall over Fluent's `ProgressBarThemeMinHeight` of 4 (`Layoutable.MeasureCore`); the native bar's look rule was written after the bar's box rule in some pages and set its height back to the minimum. Found in the lab's Parcel, whose 8 px trip bars were 4 px on the web.*
+
+- **Given** two progress bars in `*,Auto` grids, both given `Height="8"` by a class style, one also colored by a second class
+- **When** the page is written from its plan and laid out in Chromium
+- **Then** both bars are 8 px tall: the look's size is under `:where()`.

@@ -134,7 +134,9 @@ internal static class ExpanderWriters
     /// <summary>
     /// What Fluent's template changes as the expander opens, which its styles key on the toggle's tag rather than its
     /// <c>:checked</c>: the chevron turned half a turn in 62.5 ms, and (<see cref="FluentCorners"/>) the header's corners,
-    /// all of the expander's while closed and the top ones while open.
+    /// all of the expander's while closed and the top ones while open. The chevron rests where Fluent's animations end
+    /// (<c>FillMode="Both"</c>: 0° closed, 180° open), whatever angle its box was written at: a restyle on the engine's still
+    /// clock (a container query traced while a post is answered) restarts the closed one at its first frame, 180°.
     /// </summary>
     private static void FluentLooks(HtmlContext context, Expander expander, ToggleButton toggle)
     {
@@ -145,7 +147,7 @@ internal static class ExpanderWriters
 
         if (toggle.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => part.Name == "ExpandCollapseChevron") is { } chevron)
         {
-            context.Sheet.AddRule("xfc", "details>summary .xfc{transition:transform 62.5ms}details[open]>summary .xfc{transform:rotate(180deg)}\n");
+            context.Sheet.AddRule("xfc", "details>summary .xfc{transition:transform 62.5ms;transform:none}details[open]>summary .xfc{transform:rotate(180deg)}\n");
             context.AddStateClass(chevron, "xfc", expander);
         }
     }

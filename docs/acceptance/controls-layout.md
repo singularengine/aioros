@@ -988,3 +988,29 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Then** the plan is reusable, writes the same HTML as a page compiled with that model, the scaled box `width:150px;height:75px` and the turned box `width:40px;height:120px` as slots, and the second model's page matches its desktop render within 3% of its pixels
 - **Given** the same converter around a child with no fixed size
 - **Then** the plan is not reusable, and its failure says the child has no fixed Width and Height.
+
+## Lab layouts, control batch 1
+
+### LAYOUT-209: A fractional border is rounded as Avalonia rounds it
+
+*Precedent: Avalonia's `Border.LayoutThickness` rounds the border with `LayoutHelper.RoundLayoutThickness` when `UseLayoutRounding` is on (the default), and `LayoutHelper.RoundLayoutValue` rounds half to even at a scale of 1 (`Math.Round`), so a 0.5 px side is drawn as nothing and a 1.5 px side as 2 px; at a higher scale the value is rounded to the device pixel. Found in the lab's Stitch, whose 22 px chart cells have `BorderThickness="0.5"`: no grid lines on the desktop, a hairline round every cell on the web.*
+
+- **Given** three 22 px borders side by side, of 0.5, 1.5 and 1 px
+- **When** the page is written from its plan and laid out in Chromium at a scale of 1
+- **Then** their border widths are `0px`, `2px` and `1px` and the page matches Avalonia's render within 1% of its pixels; at a higher resolution a fractional side keeps its width (`--aioros-1x` cleared by the base styles).
+
+### LAYOUT-210: A star column's text is clipped to its cell
+
+*Precedent: Avalonia clips a text block by default (`ClipToBoundsProperty.OverrideDefaultValue<TextBlock>(true)`, `TextBlock.cs`), so a line that does not wrap ends at its box; a browser lets it run on over its neighbours. Found in the lab's Dockside, Shelf, Roster and Stitch, whose star column titles ran under the badges and buttons of their `Auto` columns at 390 px.*
+
+- **Given** a 220 px grid of `*,Auto` columns, a long 16 px text in the first and a 60 px box in the second
+- **When** the page is laid out by Avalonia and in Chromium
+- **Then** neither draws ink in the second column's cell, and both draw the text up to it (`overflow-x:clip` on a text that does not wrap and does not trim).
+
+### LAYOUT-211: A button with a tooltip in a horizontal stack keeps its width
+
+*Precedent: Avalonia's `StackPanel` measures each child with an unbounded width along a horizontal stack, so a child is never narrower than it asks, and a button's string content is a text that does not wrap; a tooltip changes nothing of the button's layout. Found in the lab's Rota, whose "Pass it on" button, which has a tooltip, wrapped onto two lines on the web at 390 px where the desktop keeps one line clipped by its panel.*
+
+- **Given** a split button and a button with a `ToolTip.Tip` in a horizontal stack inside a panel narrower than both
+- **When** the page is written from its plan and laid out in Chromium
+- **Then** the button keeps its text on one line, its width its content's: the stack's rule keeps the children of its `.tip` hosts, written `display:contents`, at their width.

@@ -240,12 +240,25 @@ internal static class MediaWriters
         context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
         context.Plan.Literal("<div");
         context.Root(viewbox, null, style, attributes: false);
-        context.Plan.Literal($" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}\">");
+        var clipped = viewbox.ClipToBounds ? " " + ClippedChild : string.Empty;
+        if (viewbox.ClipToBounds)
+        {
+            context.Sheet.AddRule(ClippedChild, $".{ClippedChild}{{overflow:hidden}}\n");
+        }
+
+        context.Plan.Literal($" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}{clipped}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }
 
     private const string FittedChild = "vbf";
+
+    /// <summary>
+    /// The class that clips a fitted child to its own box, which the fit module scales to the viewbox's: Avalonia's
+    /// <c>Viewbox</c> clips by default (<c>ClipToBoundsProperty.OverrideDefaultValue&lt;Viewbox&gt;(true)</c>) at the bounds
+    /// it arranges, the child's size scaled, so what the child draws past its edges (Dockside's river cap) is hidden.
+    /// </summary>
+    private const string ClippedChild = "vbc";
 
     /// <summary>
     /// The room a fitted viewbox's height gets below the width at which a grid it fills stacks its cells, when it is not the

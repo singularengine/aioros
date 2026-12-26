@@ -130,6 +130,17 @@ internal static class TextWriters
         return index;
     }
 
+    /// <summary>
+    /// The least height of a text, which Avalonia lays out one line tall even with nothing to show
+    /// (<c>TextBlock.MeasureOverride</c> measures its text layout, whose empty line keeps the font's line height; Shelf's
+    /// empty notice), where an empty element has none: one line of its own line height (<c>1lh</c>) with its padding, for
+    /// every text whose height is not set or capped, so its look is the same whatever text the model gives it.
+    /// </summary>
+    private static string Unwritten(TextBlock text) =>
+        double.IsNaN(text.Height) && double.IsPositiveInfinity(text.MaxHeight)
+            ? text.Padding.Top + text.Padding.Bottom is var padding and > 0 ? $"min-height:calc(1lh + {CssValues.Px(padding)});" : "min-height:1lh;"
+            : string.Empty;
+
     private static void WriteText(HtmlContext context, TextBlock text, ParentKind parent, string? baseClass, string? extra, Format? format)
     {
         var tag = AutomationSemantics.Heading(text, context.Sheet) ?? WebTags.Text(text, context.Sheet) ?? (text.Classes.Contains("h1") ? "h1" : text.Classes.Contains("h2") ? "h2" : "div");
@@ -145,6 +156,7 @@ internal static class TextWriters
         style.Append(Clamp(text));
         style.Append(Aligned(text.TextAlignment));
         style.Append(LineHeight(text));
+        style.Append(Unwritten(text));
         style.Append(TextDecoration(text));
         style.Append(Features(text));
         style.Append(extra);
@@ -205,14 +217,16 @@ internal static class TextWriters
 
     /// <summary>
     /// How a text is cut: a wrapping text with <c>MaxLines</c> after that many lines, with an ellipsis where it trims
-    /// (Tailwind's <c>line-clamp</c>), else its trimming on its one line.
+    /// (Tailwind's <c>line-clamp</c>), else its trimming on its one line, or, a line that does not wrap, clipped to its box
+    /// across, as Avalonia clips a text block by default (<c>ClipToBoundsProperty.OverrideDefaultValue&lt;TextBlock&gt;(true)</c>)
+    /// where a browser lets the line run on over its neighbours (a star column's title under its Auto column's badge).
     /// </summary>
     private static string Clamp(TextBlock text)
     {
         var trims = text.TextTrimming != TextTrimming.None;
         if (text.MaxLines <= 0 || text.TextWrapping == TextWrapping.NoWrap)
         {
-            return trims ? "overflow:hidden;text-overflow:ellipsis;" : string.Empty;
+            return trims ? "overflow:hidden;text-overflow:ellipsis;" : text.ClipToBounds && text.TextWrapping == TextWrapping.NoWrap ? "overflow-x:clip;" : string.Empty;
         }
 
         return trims

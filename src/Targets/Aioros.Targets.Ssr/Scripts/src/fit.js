@@ -29,7 +29,16 @@ function room(box, mode, axis, natural, down) {
     return most > 0 ? most : Infinity;
   }
   if (down && axis === "width" && (mode === "a" || mode === "r")) {
-    box.style.width = natural + "px";
+    let spacer = box.querySelector(":scope>svg.vbs");
+    if (!spacer) {
+      spacer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      spacer.setAttribute("class", "vbs");
+      spacer.setAttribute("aria-hidden", "true");
+      spacer.style.cssText = "display:block;height:0;max-width:100%";
+      box.append(spacer);
+    }
+    spacer.setAttribute("width", natural);
+    box.style.width = "";
     box.style.maxWidth = "100%";
     mode === "r" && (getComputedStyle(box.parentElement).display.includes("flex") ? box.style.alignSelf = "center" : box.style.justifySelf = "center");
     return laid(box, "width");
@@ -52,7 +61,7 @@ function fit(box) {
     [x, y] = scaling(stretch, direction, width, height, natural, tall),
     wide = natural * x,
     high = tall * y;
-  if (across === "f" || across === "a") box.style.width = Math.min(wide, width) + "px";
+  if (across === "f" || across === "a" && direction !== "d") box.style.width = Math.min(wide, width) + "px";
   if (down === "f" || down === "a") {
     const was = own && box.style.height === own.set ? own.was : box.style.height;
     box.style.height = Math.min(high, height) + "px";

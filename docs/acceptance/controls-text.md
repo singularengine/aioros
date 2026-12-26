@@ -545,3 +545,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Then** the page keeps its plan and writes each piece as Avalonia renders it: an unchanged piece as its encoded text (`Rent &lt;due&gt; `), a changed one as a `span` with the class of its look (`>in advance</span>`); the same holds for the plan read back from a plans file
 - **When** the plan is written for a diff holding a span of a kind the compiled page never showed (`moved`)
 - **Then** the plan misses (`PlanMissException`), so the engine answers it.
+
+## Lab layouts, control batch 1
+
+### TEXT-204: An empty text keeps one line of height
+
+*Precedent: Avalonia's `TextBlock.MeasureOverride` measures its text layout, whose one empty line keeps the font's line height, so an empty text is one line tall; an empty element is 0 px tall in CSS. Found in the lab's Shelf, whose empty notice made the desktop's toolbar 75 px tall and the web's 61 px.*
+
+- **Given** a grid of two `Auto` rows, the first a text bound to an empty name, the second "after"
+- **When** the page is written from its plan and laid out in Chromium
+- **Then** both texts are 17 px tall, the empty one by its `min-height:1lh`.

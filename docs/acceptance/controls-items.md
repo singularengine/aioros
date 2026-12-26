@@ -1030,3 +1030,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a list of queues and a list of tickets, both selections bound two-way to the model, whose queue change clears and refills the tickets with new rows and selects the first one only when no ticket is selected or the selected one's id is not among the new rows, ticket `3` selected
 - **When** the page posts the second queue, whose rows are `4` then `3`, through the plan and through the engine
 - **Then** both select the new row `4`, one of the new rows; and a post that leaves the tickets as they are keeps ticket `3`.
+
+## Lab layouts, control batch 1
+
+### ITEMS-348: A grouped data grid indents its headers and rows as Avalonia does
+
+*Precedent: Avalonia's `DataGrid` keeps the sublevel indent of each level of groups (`DataGridRowGroupHeader.SublevelIndent`, 20 by default) left of its column headers and cells, under its group headers, with a header of no content in that room; the header presenter's text is a `TextBlock`, which the app's `TextBlock` styles reach and which clips rather than trims (`ClipToBoundsProperty.OverrideDefaultValue<TextBlock>(true)`). Found in the lab's Cellar, whose columns sat 20 px to the left on the web, whose headers kept their muted color where the app's ink applies on the desktop, and whose narrow header ended in an ellipsis.*
+
+- **Given** a grouped data grid of a 200 px and a 60 px text column, in a border whose `TextBlock` style colors text `#C00000`
+- **When** the page is laid out by Avalonia and in Chromium
+- **Then** the first header, the first row's name and its quantity start where Avalonia's do, within 2 px, and the second header's color is `rgb(192, 0, 0)` and its text is clipped (`text-overflow:clip`).

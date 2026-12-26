@@ -190,6 +190,17 @@ public sealed class Pipeline(params StageItem[] stages)
     public static Pipeline Other { get; } = new(new("Package", "build", "running", true), new("Smoke", "test", "done", false));
 }
 
+public sealed class PipelineTabs(params Pipeline[] tabs)
+{
+    public IReadOnlyList<Pipeline> Tabs { get; } = tabs;
+
+    public Pipeline? Shown { get; set; } = tabs.FirstOrDefault();
+
+    public static PipelineTabs First() => new(Pipeline.First, new Pipeline(new StageItem("Deploy", "build", "failed", false), new StageItem("Notify", "test", "queued", false)));
+
+    public static PipelineTabs Other() => new(new Pipeline(new StageItem("Audit", "test", "failed", true)), Pipeline.Other, Pipeline.First);
+}
+
 public sealed class Fares(params string[] names)
 {
     public IReadOnlyList<string> Names { get; } = names;

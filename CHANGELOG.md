@@ -15,7 +15,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Added
 
-- An app's own control in a bound list's items keeps the page on its plan: its flags, enums, keyed values, brushes and geometries are learned by the values the items take, a text its template shows is a slot wherever the other values let the template show it, and a value no item of the compiled page held is answered by the engine (Nimbus, Conductor, ITEMS-330, ITEMS-331).
+- An app's own control in a bound list's items keeps the page on its plan: its flags, enums, keyed values, brushes and geometries are learned by the values the items take, a text its template shows is a slot wherever the other values let the template show it, the values come from every item the model holds (each tab's lists included), and a value no item of the compiled page held is answered by the engine (Nimbus, Conductor, ITEMS-330, ITEMS-331, ITEMS-336).
 - A button in a data grid's rows is numbered in the order the page writes it, as in a list's items, so a grid with a button column keeps its plan (Relay, ITEMS-335).
 - `Inlines` a converter builds from the model keep a text on its plan, rebuilt by the converter for each render (Docket, TEXT-200).
 - A radio button, check box or switch showing its item (`Content="{Binding}"`) in an item template follows each item (BUTTONS-320).

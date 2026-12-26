@@ -976,3 +976,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a data grid of messages bound to the model, its first column a template column holding a button bound to the page's command with the row as its parameter
 - **When** the page is compiled and written from its plan for another list of messages
 - **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and the first row's button is numbered as the engine numbers it (`name="_btn" value="0|…"`).
+
+### ITEMS-336: An app control in every tab's list learns the values of every tab's items
+
+*Precedent: a tab control's content template is written once, from its first tab, for every tab (as a list's item template from its first item), so what a control in it learns per item must come from every tab's items, which the model holds though only the shown tab is realized; Avalonia binds each tab's content to its own item. Found in the lab's Conductor, whose stage pills in each pipeline tab learned only the statuses of the shown pipeline, and whose page was dropped from its plan for a `failed` stage in another tab.*
+
+- **Given** a tab control bound to pipelines, its content template a list of the pipeline's stages each written as an app control whose string `Tone`, bound to the stage's status without a converter, sets its pseudo-classes in the control's code, the shown pipeline's stages only `done` and `running` and another tab's `failed` and `queued`
+- **When** the page is compiled and written from its plan for other pipelines whose statuses are among those the compiled tabs held
+- **Then** the page keeps its plan, also read back from a plans file, and writes each tab as Avalonia renders it (`>Audit<` for a failed stage).

@@ -221,6 +221,40 @@ public sealed class LimitPlanTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-336")]
+    public async Task AnAppControlInEveryTabsListLearnsTheValuesOfEveryTabsItemsAsync()
+    {
+        const string Body = """
+            <TabControl ItemsSource="{Binding Tabs}" SelectedItem="{Binding Shown}" Width="400">
+              <TabControl.Styles>
+                <Style Selector="m|StatusChip">
+                  <Setter Property="Template"><ControlTemplate><Border Background="{TemplateBinding Background}"><TextBlock Text="{TemplateBinding Text}" /></Border></ControlTemplate></Setter>
+                </Style>
+                <Style Selector="m|StatusChip:done"><Setter Property="Background" Value="#14301f" /></Style>
+                <Style Selector="m|StatusChip:queued"><Setter Property="Background" Value="#3a3a14" /></Style>
+              </TabControl.Styles>
+              <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Pipeline"><TextBlock Text="{Binding Stages[0].Title}" /></DataTemplate>
+              </TabControl.ItemTemplate>
+              <TabControl.ContentTemplate>
+                <DataTemplate x:DataType="m:Pipeline">
+                  <ItemsControl ItemsSource="{Binding Stages}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="m:StageItem">
+                        <m:StatusChip Text="{Binding Title}" Tone="{Binding Status}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </DataTemplate>
+              </TabControl.ContentTemplate>
+            </TabControl>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, PipelineTabs.First(), PipelineTabs.Other());
+
+        Assert.Contains(">Audit<", EngineFixture.Body(planned, PipelineTabs.Other()), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-335")]
     public async Task AButtonInAPlannedGridsRowsIsNumberedAsTheEngineNumbersItAsync()
     {

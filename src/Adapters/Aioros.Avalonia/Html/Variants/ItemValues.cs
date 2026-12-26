@@ -45,7 +45,7 @@ internal static class ItemValues
         {
             if (plan.PathOf(control, property) is { } path && !path.StartsWith('^'))
             {
-                learned.Add(new Entry(property, path, Values(control, property)));
+                learned.Add(new Entry(property, path, Values(control, property, path)));
             }
         }
 
@@ -70,7 +70,7 @@ internal static class ItemValues
         }
     }
 
-    private sealed record Learning(PlanRecorder Plan, Control Control, IReadOnlyCollection<AvaloniaProperty> Showable, Func<IReadOnlyCollection<AvaloniaProperty>> Shown, Action WriteControl, Func<ImmutableArray<IPlanNode>?> Slotted)
+    private sealed record Learning(PlanRecorder Plan, Control Control, IReadOnlyCollection<AvaloniaProperty> Showable, Func<IReadOnlyCollection<AvaloniaProperty>> ShownNow, Action WriteControl, Func<ImmutableArray<IPlanNode>?> Slotted)
     {
         /// <summary>Whether the control writes the same for another value of a property its template does not show for the values set so far (a taken seat's letter, under its cross), so it is not learned there.</summary>
         public required Func<AvaloniaProperty, bool> Unread { get; init; }
@@ -96,7 +96,7 @@ internal static class ItemValues
             return Learned(learning, next, [.. remaining.Where(entry => entry != next)], tried);
         }
 
-        var shown = learning.Shown();
+        var shown = learning.ShownNow();
         if (remaining.Find(entry => !shown.Contains(entry.Property)) is { } unshown)
         {
             List<Entry> rest = [.. remaining.Where(entry => entry != unshown)];
@@ -215,7 +215,50 @@ internal static class ItemValues
     /// The values a property takes in the list's items: both of a flag's, else the distinct values the compiled page's
     /// controls of the same type hold where they bind the property the same way, the item's own first.
     /// </summary>
-    private static List<object?> Values(Control control, AvaloniaProperty property)
+    private static List<object?> Values(Control control, AvaloniaProperty property, string path)
+    {
+        var found = Shown(control, property);
+        if (LocalBindings.Of(control, property) is { } binding && BindingFormats.Converter(binding) is null)
+        {
+            var keys = found.Select(value => LearnedNode.KeyOf(KeyOf(value) ?? value)).ToHashSet(StringComparer.Ordinal);
+            var getter = Slots.Path(path).Getter;
+            foreach (var item in Scopes(control, MostItems))
+            {
+                if (getter(item) is var value && (value is null ? !property.PropertyType.IsValueType : property.PropertyType.IsInstanceOfType(value)) && keys.Add(LearnedNode.KeyOf(KeyOf(value) ?? value)))
+                {
+                    found.Add(value);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private const int MostItems = 4096;
+
+    /// <summary>
+    /// The data contexts the control's template is written for across the model: the items of its list, and of every list
+    /// its list's items repeat in (a tab's stages, for each tab), past those the compiled page shows.
+    /// </summary>
+    private static List<object?> Scopes(Control control, int most)
+    {
+        var scope = control.DataContext;
+        if (Owner(control, scope) is not { } list || LocalBindings.Of(list, ItemsControl.ItemsSourceProperty) is not { } binding || BindingFormats.Converter(binding) is not null
+            || (binding as IDescription)?.Description is not { } path || !ElementBindings.IsSimplePath(path))
+        {
+            return [scope];
+        }
+
+        var getter = Slots.Path(path).Getter;
+        return [.. Scopes(list, most).SelectMany(outer => getter(outer) is System.Collections.IEnumerable items ? items.Cast<object?>() : []).Take(most)];
+    }
+
+    /// <summary>The nearest list above the control whose bound items hold its data context.</summary>
+    private static ItemsControl? Owner(Control control, object? scope) =>
+        scope is null ? null : control.GetVisualAncestors().OfType<ItemsControl>().FirstOrDefault(list => LocalBindings.IsBound(list, ItemsControl.ItemsSourceProperty)
+            && list.ItemsSource is System.Collections.IEnumerable items && items.Cast<object?>().Any(item => ReferenceEquals(item, scope)));
+
+    private static List<object?> Shown(Control control, AvaloniaProperty property)
     {
         if (property.PropertyType == typeof(bool))
         {

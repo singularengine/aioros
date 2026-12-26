@@ -510,6 +510,8 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** it is shown in Chromium, Ctrl+A is pressed on the page, the selectable text is dragged over, and Ctrl+A is pressed in the text box
 - **Then** the page's selection holds no plain text, the drag selects "Copy me", and the text box selects "typed".
 
+## Lab web limits
+
 ### TEXT-200: Inlines a converter builds follow the model
 
 *Precedent: Avalonia's `TextBlock.Inlines` takes the `InlineCollection` a binding's converter returns and styles each inline by its classes as a logical child of the text; a plan learns per value what it cannot compute (LearnedNode), and React writes a list of elements a function returns from its props. Found in the lab's Docket, whose `SelectableTextBlock.Inlines` bound through a converter turning a diff into runs and `added`/`removed` spans sent its review page to the engine.*

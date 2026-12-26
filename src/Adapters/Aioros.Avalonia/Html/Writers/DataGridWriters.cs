@@ -110,7 +110,7 @@ internal static class DataGridWriters
         var groups = header is null ? null : new SlotSpec(DataGridParts.GroupsKind, path);
         var choice = new ChoiceNode(source.Getter, selected, markup, [body])
         {
-            ItemsSource = source.Spec, Selection = selection, Fixed = context.Fields.FixedOf(grid), Windowed = true, Grows = true, AfterItems = "</tbody></table>",
+            ItemsSource = source.Spec, Selection = selection, Field = Forms.FieldSpecs.Of(context.Plan, grid), Fixed = context.Fields.FixedOf(grid), Windowed = true, Grows = true, AfterItems = "</tbody></table>",
             GroupsSource = groups, Groups = groups is null ? null : Slots.Getter(groups), GroupHeader = header,
         };
         context.Plan.Add(shown is null ? ItemIdentity.Keyed(context.Plan, choice, grid, rows) : choice);

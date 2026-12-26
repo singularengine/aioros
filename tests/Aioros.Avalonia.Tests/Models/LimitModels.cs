@@ -282,6 +282,14 @@ public sealed class MailGrid
     public static MailGrid First() => new(2, new("Today", "Standup notes"), new("Today", "Lunch"), new("Yesterday", "Invoice <42>"));
 
     public static MailGrid Other() => new(-1, new("Today", "Release"), new("Monday", "Hiring plan"), new("Monday", "Offsite"), new("Monday", "Budget"));
+
+    public static MailGrid Searched(string text)
+    {
+        var grid = Other();
+        grid.Messages.Filter = row => ((MailRow)row).Subject.Contains(text, StringComparison.Ordinal);
+        grid.Messages.Refresh();
+        return grid;
+    }
 }
 
 public sealed record Relative(string Name, params Relative[] Children);

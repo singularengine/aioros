@@ -959,7 +959,9 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 
 - **Given** a data grid over the model's collection view grouped by one member (`Day`), its selected item bound to the model, its messages' subjects in a text column, one subject holding markup characters (`Invoice <42>`)
 - **When** the page is compiled for three messages in two days and written from its plan for four messages in two other days
-- **Then** the page keeps its plan, also read back from a plans file, and writes what Avalonia renders for each model: a header before each group's first row (two headers, one labelled `Monday`), the selected row, and each subject encoded (`Invoice &lt;42&gt;`).
+- **Then** the page keeps its plan, also read back from a plans file, and writes what Avalonia renders for each model: a header before each group's first row (two headers, one labelled `Monday`), the selected row, and each subject encoded (`Invoice &lt;42&gt;`)
+- **When** the plan is written for the four messages filtered to one subject (`Offsite`), and a post picks the grid's first row
+- **Then** it writes the one group's header (`Monday`), the plan describes the grid's field (a `choice-item` of its view), so it binds the post without the engine, and the model's selected message is `Offsite`.
 
 ### ITEMS-334: A tree selected by the model follows the model
 

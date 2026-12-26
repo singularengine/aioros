@@ -971,7 +971,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 ## Lab audit plans
 
-### LAYOUT-206: A layout transform a converter gives from the model is laid out as Avalonia lays it out
+### LAYOUT-207: A layout transform a converter gives from the model is laid out as Avalonia lays it out
 
 *Precedent: Avalonia's `LayoutTransformControl` sizes its box to the bounds of the child's size under the transform's matrix (`Rect.TransformToAABB`) and arranges the child at its own size, transformed about its corner and moved by those bounds' corner, whatever transform it holds (LAYOUT-109 for a bound scale); a converter named by a static member is run by the plan as Avalonia's binding runs it (`BoundConverters`), as a bound `RenderTransform` is. Found in the lab's Kinship, whose zoom (`LayoutTransform="{Binding Zoom, Converter={x:Static v:ZoomTransform.Scale}}"`, a `FuncValueConverter<double, ITransform>`) was a plan miss.*
 

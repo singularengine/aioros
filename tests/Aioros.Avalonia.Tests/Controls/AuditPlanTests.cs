@@ -29,7 +29,7 @@ public sealed class AuditPlanTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "LAYOUT-206")]
+    [Trait("AC", "LAYOUT-207")]
     public async Task ALayoutTransformAConverterGivesIsLaidOutAsAvaloniaLaysItOutAsync()
     {
         const string Body = """
@@ -81,7 +81,7 @@ public sealed class AuditPlanTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "ITEMS-338")]
+    [Trait("AC", "ITEMS-346")]
     public async Task ASelectsPlaceholderTheModelGivesFollowsTheModelAsync()
     {
         var planned = await fixture.PlansLikeAvaloniaAsync("""<ComboBox Width="200" PlaceholderText="{Binding First}" />""", Stall.Bread, Stall.Fish, Stall.Empty);

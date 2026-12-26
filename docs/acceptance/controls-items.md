@@ -1005,7 +1005,7 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 
 ## Lab audit plans
 
-### ITEMS-338: A select's placeholder the model gives follows the model
+### ITEMS-346: A select's placeholder the model gives follows the model
 
 *Precedent: Avalonia's `ComboBox` shows its `PlaceholderText` while nothing is selected, whatever value its binding gives it, and shows none for an empty one; the plan writes the placeholder option as ITEMS-94 does, its text read from the binding. Found in the lab's Forge, whose dropdown preview (`ComboBox PlaceholderText="{Binding First}"`, in the view its view locator builds) sent the page to the engine.*
 

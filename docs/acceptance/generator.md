@@ -460,7 +460,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: CommunityToolkit.Mvvm's `IMessenger` (`Send` runs every registered recipient's handler synchronously on the sender's thread) and ReactiveUI's `Interaction<TInput, TOutput>.Handle`, which runs the handlers views register with `RegisterHandler`.*
 
-### GENERATOR-686: A command that handles an interaction of ReactiveUI's binding package is not listed
+### GENERATOR-688: A command that handles an interaction of ReactiveUI's binding package is not listed
 
 - **Given** an app view model whose method commands call `Handle` on an `Interaction<TInput, TOutput>` of `ReactiveUI.Binding` (the package ReactiveUI 12 moved its interactions to), directly and through its `IInteraction<TInput, TOutput>`, beside one that only sets the model's own property
 - **When** the page registry is generated

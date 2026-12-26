@@ -339,7 +339,7 @@ public sealed class HandedOffCallGeneratorTests
     }
 
     [Fact]
-    [Trait("AC", "GENERATOR-686")]
+    [Trait("AC", "GENERATOR-688")]
     public void ACommandThatHandlesAnInteractionOfReactiveUIsBindingPackageIsNotListed()
     {
         var page = Assert.Single(new GeneratorHarness()

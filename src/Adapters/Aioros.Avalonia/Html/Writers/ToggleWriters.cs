@@ -85,10 +85,11 @@ internal static class ToggleWriters
     /// no foreground of its own takes the toggle's color, so its checked look colors it as Avalonia's inherited foreground does.
     /// </summary>
     /// <summary>
-    /// A toggle's content its own presenter shows: a text bound to the model (<c>Content="{Binding}"</c> in an item
-    /// template) as the slot of its binding, as Avalonia's presenter shows the text; any other content as it is.
+    /// A button's content its own presenter shows: a text bound to the model (<c>Content="{Binding}"</c> in an item
+    /// template, a split button's <c>Content="{Binding DownloadText}"</c>) as the slot of its binding, as Avalonia's
+    /// presenter shows the text; any other content as it is.
     /// </summary>
-    private static void BoundContent(HtmlContext context, ContentControl owner)
+    public static void BoundContent(HtmlContext context, ContentControl owner)
     {
         if (context.Plan.Planning && owner.Content is null or string && owner.ContentTemplate is null && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
         {

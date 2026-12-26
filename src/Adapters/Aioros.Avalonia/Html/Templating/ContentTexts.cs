@@ -19,14 +19,14 @@ internal static class ContentTexts
     /// transitioning content control's, which its writer shows from the presenter its code fills.
     /// </summary>
     public static bool Followed(Control control, AvaloniaProperty property) =>
-        property == ContentControl.ContentProperty && ((control is Label { Content: not Control, Target: null }) || ((control.GetType() == typeof(Button) || control.GetType() == typeof(global::Avalonia.Controls.Primitives.ToggleButton)) && ((ContentControl)control).Content is not Control) || TypedContent.Applies(control)
+        property == ContentControl.ContentProperty && ((control is Label { Content: not Control, Target: null }) || ((control.GetType() == typeof(Button) || control.GetType() == typeof(global::Avalonia.Controls.Primitives.ToggleButton)) && ((ContentControl)control).Content is not Control) || LocatedContent.Applies(control) || TypedContent.Applies(control)
             || control is TransitioningContentControl { Content: not Control }
             || ChosenContent.Applies(control) || (control is ContentControl owner && Shown(owner)));
 
     /// <summary>Whether the control's bound content is shown as text by its template.</summary>
     public static bool Shown(ContentControl owner) =>
         LocalBindings.Of(owner, ContentControl.ContentProperty) is not null && owner.Content is not Control
-        && (ControlWriters.For(owner) is null || (owner is Button button && Writers.ButtonWriters.WritesParts(button))) && !TypedContent.Applies(owner) && owner.ContentTemplate is null;
+        && (ControlWriters.For(owner) is null || (owner is Button button && Writers.ButtonWriters.WritesParts(button))) && !LocatedContent.Applies(owner) && !TypedContent.Applies(owner) && owner.ContentTemplate is null;
 
     /// <summary>
     /// Writes the content's text as the text block shows it: the binding's <c>TargetNullValue</c> for a null value, the

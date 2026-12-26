@@ -34,7 +34,7 @@ public static class PlanScan
         LearnedNode learned => learned.Bodies.Any(body => Any(body, found)),
         ScopeNode scope => Any(scope.Body, found),
         ViewNode view => Any(view.Body, found) || Any(view.Error, found),
-        TypeSwitchNode types => types.Cases.Any(item => Any(item.Body, found)),
+        TypeSwitchNode types => types.Cases.Any(item => Any(item.Body, found)) || Any(types.None, found),
         SelectorNode selector => selector.Cases.Any(body => Any(body, found)),
         _ => false,
     };

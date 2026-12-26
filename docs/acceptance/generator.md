@@ -460,6 +460,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: CommunityToolkit.Mvvm's `IMessenger` (`Send` runs every registered recipient's handler synchronously on the sender's thread) and ReactiveUI's `Interaction<TInput, TOutput>.Handle`, which runs the handlers views register with `RegisterHandler`.*
 
+### GENERATOR-688: A command that handles an interaction of ReactiveUI's binding package is not listed
+
+- **Given** an app view model whose method commands call `Handle` on an `Interaction<TInput, TOutput>` of `ReactiveUI.Binding` (the package ReactiveUI 12 moved its interactions to), directly and through its `IInteraction<TInput, TOutput>`, beside one that only sets the model's own property
+- **When** the page registry is generated
+- **Then** only the last command is listed (`Rename()`): handling the interaction runs the handler a view registered (a page's code-behind in `WhenActivated`), which only the engine builds, so a post pressing the others is answered by the engine.
+
+*Precedent: GENERATOR-431, which lists ReactiveUI's `Interaction<TInput, TOutput>.Handle` in its `ReactiveUI` namespace; ReactiveUI 12 declares the type in `ReactiveUI.Binding` (`ReactiveUI.Binding.Interaction`2`, whose `Handle` throws `UnhandledInteractionException` with no handler registered). Found in the lab's Chorus, whose "Clear the plan" awaits `ConfirmClear.Handle`, handled by its page's code-behind: once its pages kept their plans, the plan ran the command without the page's view and the post answered `500`.*
+
 ### GENERATOR-432: A command with a dynamic operation is not listed
 
 - **Given** an app view model with method commands that call a method on a `dynamic` value (`((dynamic)Target).Show()`), invoke a `dynamic` value (`((dynamic)Target)()`), read a member of one, create an object with a `dynamic` argument, index one, and one that reads the same member through a cast to its type (`((Row)Target).Size`)

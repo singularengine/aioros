@@ -65,7 +65,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
     /// <summary>The panel's flag the browser switches, when it names a <c>bool</c> property of the library's own.</summary>
     public static AvaloniaProperty? Property(Control control) =>
         control is Panel panel && Web.GetFlag(panel) is { } name && AvaloniaPropertyRegistry.Instance.FindRegistered(panel, name) is { } property
-        && property.PropertyType == typeof(bool) && LibraryValues.FromLibrary(property.OwnerType)
+        && property.PropertyType == typeof(bool) && LibraryValues.FromLibrary(property)
             ? property
             : null;
 

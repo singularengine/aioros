@@ -38,6 +38,8 @@ internal static class Handoffs
         (["GalaSoft.MvvmLight"], "T:GalaSoft.MvvmLight.ViewModelBase", ["Broadcast"]),
         (["ReactiveUI"], "T:ReactiveUI.IInteraction`2", ["Handle"]),
         (["ReactiveUI"], "T:ReactiveUI.Interaction`2", ["Handle"]),
+        (["ReactiveUI.Binding"], "T:ReactiveUI.Binding.IInteraction`2", ["Handle"]),
+        (["ReactiveUI.Binding"], "T:ReactiveUI.Binding.Interaction`2", ["Handle"]),
         (["ReactiveUI"], "T:ReactiveUI.IMessageBus", ["SendMessage"]),
         (["Prism", "Prism.Events"], "T:Prism.Events.PubSubEvent", ["Publish"]),
         (["Prism", "Prism.Events"], "T:Prism.Events.PubSubEvent`1", ["Publish"]),

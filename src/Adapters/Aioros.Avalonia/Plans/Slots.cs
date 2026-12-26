@@ -99,6 +99,8 @@ internal sealed class AdapterFallback : ISlotFallback
         ["ellipse"] = static spec => Html.Vectors.BoundEllipses.Formatter(spec.Argument),
         ["arc-element"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: false),
         ["arc-definitions"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: true),
+        ["layout-box"] = static spec => Html.Writers.LayoutWriters.Box(spec.Argument),
+        ["layout-placement"] = static spec => Html.Writers.LayoutWriters.Placement(spec.Argument),
         ["inlines"] = static spec => Html.Writers.BoundInlines.Formatter(spec.Argument),
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
@@ -239,6 +241,7 @@ internal sealed class AdapterFallback : ISlotFallback
 
     private static string ColorOf(object? value, Size box) => value switch
     {
+        AvaloniaObject owned when !owned.CheckAccess() => throw new PlanMissException("a brush another thread made, which only Avalonia's thread can read"),
         IBrush brush => CssValues.Paint(brush, box) ?? "transparent",
         Color color => CssValues.Color(color),
         string text when Color.TryParse(text, out var parsed) => CssValues.Color(parsed),
@@ -259,6 +262,8 @@ public sealed class AdapterSlotResolver(bool generated = true) : ISlotResolver, 
     public FieldCommand? Command(SlotSpec field) => _slots.Command(field);
 
     public Action? Kept(SlotSpec field, object? scope) => _slots.Kept(field, scope);
+
+    public IDisposable? Follow(SlotSpec field, object? scope) => _slots.Follow(field, scope);
 
     public ValueGetter Getter(SlotSpec spec) => _slots.Getter(spec);
 

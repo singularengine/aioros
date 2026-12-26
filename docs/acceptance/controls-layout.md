@@ -968,3 +968,15 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a shared-size scope holding a header grid ("Party", "Seats", "Vote") and an items control bound to the model's parties, each item a grid of a star column and the `Auto` columns `Seats` and `Vote` sharing the header's groups
 - **When** the page is compiled for two parties and rendered, also from the plans file, for three others whose numbers are wider, and laid out in Chromium with the share module
 - **Then** the plan is reusable and writes what Avalonia renders for each model; the scope is marked `data-aioros-share`, its member grids name their groups, and each group's texts start where the desktop puts them, within 2 px, from the header down to the last row.
+
+## Lab audit plans
+
+### LAYOUT-207: A layout transform a converter gives from the model is laid out as Avalonia lays it out
+
+*Precedent: Avalonia's `LayoutTransformControl` sizes its box to the bounds of the child's size under the transform's matrix (`Rect.TransformToAABB`) and arranges the child at its own size, transformed about its corner and moved by those bounds' corner, whatever transform it holds (LAYOUT-109 for a bound scale); a converter named by a static member is run by the plan as Avalonia's binding runs it (`BoundConverters`), as a bound `RenderTransform` is. Found in the lab's Kinship, whose zoom (`LayoutTransform="{Binding Zoom, Converter={x:Static v:ZoomTransform.Scale}}"`, a `FuncValueConverter<double, ITransform>`) was a plan miss.*
+
+- **Given** a `LayoutTransformControl` whose `LayoutTransform` is the model's zoom through a static converter to a `ScaleTransform`, around a 200 × 100 child and followed by a box, and one whose `LayoutTransform` is the model's angle through a static converter to a `RotateTransform`, around a 120 × 40 child
+- **When** the page is compiled for a zoom of 1 and an angle of 0 and written from its plan for a zoom of 0.75 and an angle of 90, also from the plans file
+- **Then** the plan is reusable, writes the same HTML as a page compiled with that model, the scaled box `width:150px;height:75px` and the turned box `width:40px;height:120px` as slots, and the second model's page matches its desktop render within 3% of its pixels
+- **Given** the same converter around a child with no fixed size
+- **Then** the plan is not reusable, and its failure says the child has no fixed Width and Height.

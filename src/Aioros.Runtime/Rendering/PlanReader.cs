@@ -47,7 +47,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             : new CurrentNode(null, resolver.Getter(Spec(element, "s")!)) { Source = Spec(element, "s") }) with { Exact = element.TryGetProperty("x", out _), ExactQuery = element.TryGetProperty("xq", out _) },
         "if" => new ConditionNode(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b"))) { Source = Spec(element, "s") },
         "type" => new TypeSwitchNode([.. element.GetProperty("c").EnumerateArray().Select(item =>
-            new TypeCase(resolver.TypeOf(item.GetProperty("n").GetString()!), Nodes(item.GetProperty("b"))))]),
+            new TypeCase(resolver.TypeOf(item.GetProperty("n").GetString()!), Nodes(item.GetProperty("b"))))]) { Exact = element.TryGetProperty("x", out _), None = element.TryGetProperty("e", out var none) ? Nodes(none) : [] },
         "each" => Repeat(element),
         "scope" => new ScopeNode(element.GetProperty("m").GetInt32(), Nodes(element.GetProperty("b"))),
         "view" => new ViewNode(element.GetProperty("m").GetInt32(), element.GetProperty("k").GetString() ?? string.Empty, Nodes(element.GetProperty("b")), Nodes(element.GetProperty("e")))
@@ -137,6 +137,8 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Index = index is null ? null : resolver.Getter(index),
             IndexSource = index,
             Placeholder = element.TryGetProperty("p", out var placeholder) ? placeholder.GetString() : null,
+            PlaceholderText = Spec(element, "ps") is { } shown ? resolver.Getter(shown) : null,
+            PlaceholderSource = Spec(element, "ps"),
             Labels = Strings("l"),
             Kinds = Strings("kd"),
         };

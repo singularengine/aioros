@@ -2747,3 +2747,79 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** texts bound to `Calls[0]` with a `FallbackValue` and, through a compiled binding, to `Feed^.Calls[0]` (a completed task's list) with one, to `Winner` with a `TargetNullValue`, to `Lead.Name` with a `FallbackValue`, to `Count` with a `StringFormat` and both a `FallbackValue` and a `TargetNullValue`, and to a completed task's `Note^` with a `TargetNullValue`
 - **When** the page is compiled for a model whose calls are empty, whose winner, lead and count are null and whose note is null, and rendered for one where each has a value, and the reverse, also from the plans file
 - **Then** each plan is reusable and writes what Avalonia renders for each model: the fallback where the path reaches no value, the null text where it reaches null, both unformatted, and the formatted value otherwise; the compiled binding's index after the stream is read as the list's index (`Feed^.Calls[0]`), not as a member `Item`.
+
+## Lab audit plans
+
+### ENGINE-860: A content an app's view locator builds takes the view of its value's type
+
+*Precedent: Avalonia's `ContentPresenter` looks for a data template up the logical tree and in the application's `DataTemplates`, the first whose `Match` takes the value, and builds its view with `Build`; the MVVM template's `ViewLocator` there builds a view by its view model's type name, so the view depends on the value's type alone, as ENGINE-26's typed templates do. A locator's code cannot be listed for every type, so the plan learns the types the page's data holds, as `LearnedValues` learns values, and leaves any other type to the engine. Found in the lab's Forge, whose field cards (`ContentControl Content="{Binding}"` in a list's item template) and settings panel (`Content="{Binding Selected.Settings}"`, typed `object`) are built by its `ViewLocator`, which sent the page to the engine.*
+
+- **Given** a panel whose `DataTemplates` hold an app's `IDataTemplate` that builds a view by the type name of its value, a `ContentControl` bound to the selected part's `Settings`, typed `object` (none for a text part, a choice part's options), and a list of parts of two types whose item template is a `ContentControl Content="{Binding}"`
+- **When** the page is compiled with a text part selected and a list holding two text parts and a choice part, and written from its plan with a choice part selected and a list of choice and text parts, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders: each content with the view of its own type, its members as slots (`Meal`, `Fish, Pasta`), the selected part's settings (`Window, Aisle`) with the view the choice part's settings took in the list's data
+- **Given** the same page with a part of a type the page's data never held (a number part, whose settings are of another type) selected
+- **Then** the plan does not write it, and the engine answers the page.
+
+### ENGINE-861: A layout that shows its page through a library's host writes the page in its model's scope
+
+*Precedent: ReactiveUI's `RoutedViewHost`, a `TransitioningContentControl` whose code sets its content to the view its view locator builds for its `Router`'s current view model, which shows a layout's page where an `a:Outlet` would (DESKTOP-157); Aioros.ReactiveUI makes the page's view model the current one of every routing state the page watches (REACTIVE-05), so the route decides what the host shows, and a view model no route maps leaves the page as it was (REACTIVE-03). The outlet writes the page in its model's scope (`ScopeNode`); a host does the same. Found in the lab's Chorus, whose five pages were answered by the engine: the page's texts were "not the current scope" and the host's `Router` was "bound, and the plan does not follow it".*
+
+- **Given** a layout without an `a:Outlet` holding a library's `TransitioningContentControl` whose bound `Stage` (a model object with no key) makes its code show a view of the stage's current model, the page's model, built in code with bindings to its title and its list of pieces, or its default content when the stage holds none
+- **When** the page is compiled for one concert and written from its plan for another, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders, the other concert's title and pieces in the host's box
+- **Given** the same layout for a page with no model (`/_not-found`), its stage empty
+- **Then** the plan is reusable and writes the host's default content
+- **Given** the host showing a view of a model that is none of the page's
+- **Then** the plan is not reusable, its failure saying that the view's data context is not the current scope.
+
+### ENGINE-862: A brush a converter keeps for a value is learned per value
+
+*Precedent: Avalonia's objects answer only the thread that created them (`AvaloniaObject.VerifyAccess`), so a brush an app's converter keeps in a static table, created on the engine's thread when the page was compiled, cannot be read where a plan writes a request; `LearnedValues` already learns a converted geometry per value for the same reason, and `ItemValues.KeyOf` leaves a brush another thread owns to the engine. A converter that gives the same brush again for a value keeps it; one that creates a brush per call is run by the plan (RANGES-171). Found in the lab's Chorus, whose section bars (`Foreground="{Binding Name, Converter={x:Static v:Looks.Section}}"`, four brushes in a static dictionary) answered `500` once its page was planned.*
+
+- **Given** a list of sections, each a `ProgressBar` whose `Foreground` is its name through a static converter that gives one brush it keeps per name
+- **When** the page is compiled for Soprano and Alto, and written from its plan on another thread for Alto, Soprano and Alto, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders, each bar with the class of its section's color, without reading a brush on that thread
+- **Given** the same page written for a section the compiled page did not hold (Tenor)
+- **Then** the plan does not write it, and the engine answers the page.
+
+## Lab plans, Helpdesk
+
+### ENGINE-870: An app's attached property is named by the class that declares it
+
+*Precedent: XAML names an attached property by the class that declares its static field and accessors (`b:Sla.Minutes`), whatever owner type its registration gives Avalonia (`AvaloniaProperty.RegisterAttached<Control, Control, int?>`). Found in the lab's Helpdesk, whose warm-up named its `Sla.Minutes` "Control.Minutes on a Border".*
+
+- **Given** a static class `Sla` that registers an attached `Note` of type `object` with `Control` as its owner type, bound on a border to a model object, which has no key the plan can learn it by
+- **When** the page is compiled
+- **Then** the plan is not reusable and its reason names the property by its class and the control it is set on: `Sla.Note on a Border is bound`, never `Control.Note`.
+
+### ENGINE-871: An app's attached property in a list's items is learned by the values the items take
+
+*Precedent: Avalonia runs an attached property's changed handlers (`MinutesProperty.Changed.AddClassHandler`) as its binding sets each item's value, so what they change (classes) is the app's code, as an app control's own values are (ITEMS-330): the plan learns it per value the compiled page's items hold, and a value none held is answered by the engine. Found in the lab's Helpdesk, whose ticket stripes take `overdue`, `soon` or `calm` from `Sla.Minutes`.*
+
+- **Given** a list whose item template holds a border with `m:Sla.Minutes="{Binding Minutes}"`, whose changed handler sets the class `overdue` below 0, `soon` below 30 and `calm` otherwise, each class a color of the page's styles
+- **When** the page is compiled for items of -5, 10 and 45 minutes and written from its plan for items of 45 and -5 minutes
+- **Then** the plan is reusable, also read back from a plans file, writes what Avalonia renders for both, and a model with an item of 12 minutes, which no item held, is answered by the engine (`PlanMissException`).
+
+### ENGINE-872: Data triggers are written for each of their conditions
+
+*Precedent: a `DataTriggerBehavior` of Avalonia's XAML behaviors compares its bound value with its `Value` by its `ComparisonCondition` and runs its actions when the comparison holds; a `ChangePropertyAction` sets its target's property and nothing sets it back, so each render is what its triggers' conditions make of the control as it was before them, in their order. The plan writes the control holding them once per combination of their conditions, each from the control as it was before them, and each render picks the one its values give, as a style's classes are learned (BoundClasses); a value whose condition the plan did not learn is answered by the engine. Found in the lab's Helpdesk, whose SLA badge turns red when a ticket is overdue and green when it is resolved, and whose focus mode hides the rail and the ticket list.*
+
+- **Given** a list whose item template holds a border with two data triggers, one setting its `Background` red when `Minutes` is less than 0, the other green when `IsResolved` is `True`; and the page's root holding two triggers on the model's `IsFocused`, the first hiding the elements named `Rail` and `List` when it is `True`, the second showing them when it is `False`
+- **When** the page is compiled for an unfocused model whose items are (-5, unresolved), (10, resolved), (45, unresolved) and (-5, resolved), and written from its plan for a focused model with items (45, resolved) and (-5, unresolved), and for the compiled model
+- **Then** the plan is reusable, also read back from a plans file, and writes byte for byte what Avalonia renders for each: no badge keeps a color its conditions did not give it, and the focused page writes neither `Rail` nor `List`; a model with an item of 12 minutes is answered by the engine.
+
+### ENGINE-873: A data trigger the plan cannot replay keeps the page on the engine
+
+*Precedent: ENGINE-872; a trigger whose action changes an element outside the control that holds it would change what the plan wrote before the trigger's control, and an action other than `ChangePropertyAction` runs code the plan cannot replay.*
+
+- **Given** a border holding a data trigger on the model's `IsFocused` whose `ChangePropertyAction` hides a sibling named `Side`, and another holding one whose action is an `InvokeCommandAction`
+- **When** each page is compiled
+- **Then** neither plan is reusable, the first reason saying that the trigger's action changes `Side`, outside the `Border` that holds it, the second naming `InvokeCommandAction` as an action the plan cannot replay.
+
+### ENGINE-874: A command an app's behavior holds is followed when it changes nothing the page shows
+
+*Precedent: an app's `Behavior<T>` is not drawn; its bound `Command` reaches the page only through what the behavior's code does with it on its associated control, so the plan sets another command above the binding, as a tracing JIT's guard checks that a trace holds for another value (LibraryValues), and follows the binding when the control is left as it was. Found in the lab's Helpdesk, whose `SendOnCtrlEnterBehavior.Command` sent its page to the engine; its `KeyDown` handler is `AIOROS066` at build (GENERATOR-624).*
+
+- **Given** a text box holding an app's behavior whose bound `Command` it only executes, and another holding one that sets its text box's `IsEnabled` from the command's `CanExecute`, bound to a command that cannot execute
+- **When** each page is compiled
+- **Then** the first plan is reusable and writes what Avalonia renders; the second is not, its reason naming the behavior's `Command` as bound and not followed.

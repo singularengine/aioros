@@ -18,16 +18,41 @@ namespace Aioros.Avalonia.Html.Variants;
 /// of the binding's source the compiled page holds with the geometry Avalonia's binding gave the control that shows it; an
 /// image's source that is not a bitmap bound the same way (a dish's name turned into a <c>DrawingImage</c> or a crop into a
 /// <c>CroppedBitmap</c>), written with the image Avalonia's binding gave each control (<see cref="Vectors.ImageSources"/>); and
-/// a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares; through a
+/// a brush a converter keeps for its value, which only the thread that made it can read (<see cref="Kept"/>), written the
+/// same way; a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares; through a
 /// converter from a value that is not a <c>bool</c> or an enum (Docket's theme name), each render picks the body of the
 /// variant the converter gives for the model's value, which the plan runs as Avalonia's binding does.
 /// </summary>
 internal static class LearnedValues
 {
-    /// <summary>Whether the property is a geometry bound through a converter, which the plan learns per value.</summary>
+    /// <summary>Whether the property is a geometry bound through a converter, a bound theme variant or a brush a converter keeps, which the plan learns per value.</summary>
     public static bool Learns(AvaloniaObject control, AvaloniaProperty property) =>
         LocalBindings.Of(control, property) is { } binding
-        && (typeof(Geometry).IsAssignableFrom(property.PropertyType) || Drawn(control, property) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant));
+        && ((typeof(Geometry).IsAssignableFrom(property.PropertyType) || Drawn(control, property) ? BindingFormats.Converter(binding) is not null : property.PropertyType == typeof(ThemeVariant)) || Kept(control, property, binding));
+
+    /// <summary>
+    /// Whether the property is a brush its binding's converter keeps for the value (Chorus's static table of section
+    /// colors): the converter gives the very same brush again for the value, a brush made on the thread that first asked for
+    /// it, which no other thread can read, so a plan writing a request could not; a converter that makes a brush per call
+    /// is run by the plan instead (RANGES-171).
+    /// </summary>
+    private static bool Kept(AvaloniaObject control, AvaloniaProperty property, BindingExpressionBase binding) =>
+        typeof(IBrush).IsAssignableFrom(property.PropertyType) && BindingFormats.Converter(binding) is { } converter
+        && control is StyledElement { DataContext: { } scope } && binding is IDescription { Description: { } path } && path.All(static letter => char.IsLetterOrDigit(letter) || letter is '.' or '_')
+        && PropertyPaths.Getter(path)(scope) is var value && Again(converter, value, BindingFormats.Parameter(binding), property.PropertyType) is AvaloniaObject kept
+        && ReferenceEquals(Again(converter, value, BindingFormats.Parameter(binding), property.PropertyType), kept);
+
+    private static object? Again(global::Avalonia.Data.Converters.IValueConverter converter, object? value, object? parameter, Type target)
+    {
+        try
+        {
+            return converter.Convert(value, target, parameter, System.Globalization.CultureInfo.CurrentCulture);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Whether the property is an image's source that is not a bitmap (a drawing, a cropped bitmap), which only Avalonia's objects describe.</summary>
     private static bool Drawn(AvaloniaObject control, AvaloniaProperty property) =>

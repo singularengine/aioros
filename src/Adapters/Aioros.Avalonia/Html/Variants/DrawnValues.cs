@@ -23,7 +23,7 @@ internal static class DrawnValues
     /// <summary>The control's bound properties of its own type, which its drawing may read, or none.</summary>
     public static ImmutableArray<AvaloniaProperty> Next(Control control, HashSet<(Control, AvaloniaProperty)> expanding) =>
         Drawings.IsSelfDrawn(control) && !expanding.Any(entry => ReferenceEquals(entry.Item1, control))
-            ? [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => LibraryValues.FromLibrary(property.OwnerType) && LocalBindings.IsBound(control, property))]
+            ? [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => LibraryValues.FromLibrary(property) && LocalBindings.IsBound(control, property))]
             : [];
 
     public static void Write(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> properties, HashSet<(Control, AvaloniaProperty)> expanding, Action write)

@@ -8,7 +8,7 @@ public static class ControlHarness
 {
     public static string Xaml(string body, string? dataType = null) => $"""
         <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                     xmlns:a="https://aioros.dev" xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia" xmlns:l="using:Aioros.Markup.Library" xmlns:m="using:Aioros.Avalonia.Tests.Models" xmlns:s="using:Avalonia.Platform.Storage" xmlns:sys="clr-namespace:System;assembly=System.Runtime"{(dataType is null ? string.Empty : $" x:DataType=\"m:{dataType}\"")}>
+                     xmlns:a="https://aioros.dev" xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia" xmlns:l="using:Aioros.Markup.Library" xmlns:m="using:Aioros.Avalonia.Tests.Models" xmlns:s="using:Avalonia.Platform.Storage" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:i="using:Avalonia.Xaml.Interactivity" xmlns:ia="using:Avalonia.Xaml.Interactions.Core"{(dataType is null ? string.Empty : $" x:DataType=\"m:{dataType}\"")}>
           {body}
         </UserControl>
         """;

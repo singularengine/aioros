@@ -115,11 +115,11 @@ internal static class SelectLooks
     private static IBrush? Faded(IBrush? brush, double opacity) =>
         opacity < 1 && brush is ISolidColorBrush solid ? new global::Avalonia.Media.Immutable.ImmutableSolidColorBrush(solid.Color, solid.Opacity * opacity) : brush;
 
-    /// <summary>The placeholder's color while the placeholder option is the selected one.</summary>
+    /// <summary>The placeholder's color while the placeholder option is the selected one, for a placeholder the model may give too.</summary>
     private static string? Placeholder(HtmlContext context, ComboBox combo)
     {
         var part = combo.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "PlaceholderTextBlock");
-        if (string.IsNullOrEmpty(combo.PlaceholderText) || CssValues.Brush(Faded(part?.GetValue(TextElement.ForegroundProperty) ?? combo.PlaceholderForeground, part?.Opacity ?? 1)) is not { } color)
+        if ((string.IsNullOrEmpty(combo.PlaceholderText) && !Plans.LocalBindings.IsBound(combo, ComboBox.PlaceholderTextProperty)) || CssValues.Brush(Faded(part?.GetValue(TextElement.ForegroundProperty) ?? combo.PlaceholderForeground, part?.Opacity ?? 1)) is not { } color)
         {
             return null;
         }

@@ -115,6 +115,7 @@ internal static partial class InputWriters
     {
         var path = context.Plan.Planning ? context.Plan.BoundPath(combo, SelectingItemsControl.SelectedItemProperty) : null;
         var index = context.Plan.Planning ? context.Plan.BoundPath(combo, SelectingItemsControl.SelectedIndexProperty) : null;
+        var placeholder = context.Plan.Planning ? context.Plan.BoundPath(combo, ComboBox.PlaceholderTextProperty) : null;
         var options = items is null ? (Slot?)null : Slots.Path(items);
         var shown = OptionMember(combo);
         var text = options is null || shown is null ? (Slot?)null : Slots.Path(shown);
@@ -127,7 +128,9 @@ internal static partial class InputWriters
             TextSource = text?.Spec,
             Index = index is null ? null : PropertyPaths.Getter(index),
             IndexSource = index is null ? null : SlotSpec.Bound(index),
-            Placeholder = string.IsNullOrEmpty(combo.PlaceholderText) ? null : combo.PlaceholderText,
+            Placeholder = placeholder is not null || string.IsNullOrEmpty(combo.PlaceholderText) ? null : combo.PlaceholderText,
+            PlaceholderText = placeholder is null ? null : PropertyPaths.Getter(placeholder),
+            PlaceholderSource = placeholder is null ? null : SlotSpec.Bound(placeholder),
             Labels = [.. combo.Items.Select(item => OptionLabel(item, shown))],
             Kinds = [.. combo.Items.Select(OptionKind)],
         };

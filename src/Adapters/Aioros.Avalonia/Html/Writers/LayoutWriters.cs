@@ -108,6 +108,12 @@ internal static class LayoutWriters
             return;
         }
 
+        if (LocalBindings.IsBound(control, LayoutTransformControl.LayoutTransformProperty))
+        {
+            WriteBound(context, control, child, parent);
+            return;
+        }
+
         var scaled = control.LayoutTransform is ScaleTransform scale && (LocalBindings.IsBound(scale, ScaleTransform.ScaleXProperty) || LocalBindings.IsBound(scale, ScaleTransform.ScaleYProperty)) ? scale : null;
         if (scaled is null && control.LayoutTransform is not { Value: { IsIdentity: false } })
         {
@@ -137,6 +143,58 @@ internal static class LayoutWriters
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, transform)}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
+    }
+
+    /// <summary>
+    /// A whole layout transform the model gives (through a converter, as Kinship's zoom), around a child of a fixed size:
+    /// the box's size and the child's placed matrix are slots of the transform, each computed from the child's size as
+    /// <see cref="WriteLayoutTransform"/> computes them for a constant transform.
+    /// </summary>
+    private static void WriteBound(HtmlContext context, LayoutTransformControl control, Control child, ParentKind parent)
+    {
+        if (double.IsNaN(child.Width) || double.IsNaN(child.Height))
+        {
+            context.Plan.Fail("LayoutTransformControl's LayoutTransform is bound around a child without a fixed Width and Height, whose laid out size the plan cannot compute");
+        }
+
+        if (!control.IsMeasureValid)
+        {
+            control.Measure(Size.Infinity);
+        }
+
+        var inner = child.DesiredSize;
+        var size = string.Create(CultureInfo.InvariantCulture, $"{inner.Width},{inner.Height}");
+        var style = context.Box(control, parent, size: false);
+        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;");
+        context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"");
+        context.Plan.Value(control, LayoutTransformControl.LayoutTransformProperty, ValueFormat.LayoutBox, size);
+        context.Plan.Literal($"\"><div class=\"{context.Sheet.Class(null, transform)}\" style=\"");
+        context.Plan.Value(control, LayoutTransformControl.LayoutTransformProperty, ValueFormat.LayoutPlacement, size);
+        context.Plan.Literal("\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div>");
+    }
+
+    /// <summary>The box of a child of this size (<c>width,height</c>) under a bound layout transform: the bounds of its transformed rectangle.</summary>
+    public static ValueFormatter Box(string? size) => value =>
+    {
+        var (bounds, _) = Bounds(size, value);
+        return $"width:{CssValues.Px(bounds.Width)};height:{CssValues.Px(bounds.Height)}";
+    };
+
+    /// <summary>The child's matrix under a bound layout transform, moved by the corner of its transformed bounds as Avalonia's arrange moves it.</summary>
+    public static ValueFormatter Placement(string? size) => value =>
+    {
+        var (bounds, matrix) = Bounds(size, value);
+        return $"transform:{CssValues.Matrix(matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y))}";
+    };
+
+    private static (Rect Bounds, Matrix Matrix) Bounds(string? size, object? value)
+    {
+        var parts = (size ?? "0,0").Split(',');
+        var inner = new Size(double.Parse(parts[0], CultureInfo.InvariantCulture), double.Parse(parts[1], CultureInfo.InvariantCulture));
+        var matrix = value is ITransform transform ? transform.Value : Matrix.Identity;
+        return (new Rect(inner).TransformToAABB(matrix), matrix);
     }
 
     private static void WriteScaled(HtmlContext context, LayoutTransformControl control, Control child, ScaleTransform scale, System.Text.StringBuilder style)

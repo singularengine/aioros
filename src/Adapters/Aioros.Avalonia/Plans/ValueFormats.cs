@@ -39,6 +39,8 @@ internal static class ValueFormats
         ValueFormat.ClipPath => Slots.FormatOf("clip-path"),
         ValueFormat.ArcElement => Slots.FormatOf("arc-element", argument),
         ValueFormat.ArcDefinitions => Slots.FormatOf("arc-definitions", argument),
+        ValueFormat.LayoutBox => Slots.FormatOf("layout-box", argument),
+        ValueFormat.LayoutPlacement => Slots.FormatOf("layout-placement", argument),
         _ => Format.Text,
     };
 

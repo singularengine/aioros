@@ -685,3 +685,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** an items control of names whose item template holds a `RadioButton`, a `CheckBox` and a `ToggleSwitch`, each with `Content="{Binding}"` and no template of the app's
 - **When** the page is compiled for three names and written from its plan for two others
 - **Then** the page keeps its plan, also read back from a plans file, and each toggle shows its own item's name (`>Saver<`), none of the compiled page's.
+
+## Lab audit plans
+
+### BUTTONS-331: A split or drop-down button's bound text follows the model
+
+*Precedent: Avalonia's `SplitButton` and `DropDownButton` show their content through the `ContentPresenter` of their primary part, which shows a text content as a `TextBlock`, as a `Button`'s does (TEXT-01). Found in the lab's Wavelength, whose download `SplitButton Content="{Binding DownloadText}"` sent its page to the engine.*
+
+- **Given** a `SplitButton` with a command, a flyout and `Content="{Binding Label}"`, and a `DropDownButton` with a flyout and `Content="{Binding Label}"`
+- **When** the page is compiled for "Download" and written from its plan for "Downloaded · 42 MB"
+- **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for both, and both buttons show `Downloaded · 42 MB`, none of them `Download`.

@@ -1002,3 +1002,23 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a data grid over the model's collection view grouped by day and filtered by two texts bound to the model, its selected item bound to the model, its selected row's details 90 px tall
 - **When** the page is posted with a search that keeps one message of one day, selected
 - **Then** the engine renders it and writes the one group's header (`aria-label="Today"`), as Avalonia shows it above the row.
+
+## Lab audit plans
+
+### ITEMS-346: A select's placeholder the model gives follows the model
+
+*Precedent: Avalonia's `ComboBox` shows its `PlaceholderText` while nothing is selected, whatever value its binding gives it, and shows none for an empty one; the plan writes the placeholder option as ITEMS-94 does, its text read from the binding. Found in the lab's Forge, whose dropdown preview (`ComboBox PlaceholderText="{Binding First}"`, in the view its view locator builds) sent the page to the engine.*
+
+- **Given** a `ComboBox` with no selection whose `PlaceholderText` is bound to the model's first choice
+- **When** the page is compiled for "Bread and grains" and written from its plan for "Fish & chips" and for an empty text, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders: the placeholder option holding `Fish &amp; chips` and selected, and no placeholder option for the empty text.
+
+## Lab plans, Helpdesk
+
+### ITEMS-345: A list whose items a planned post replaces clears its selection as Avalonia does
+
+*Precedent: Avalonia's `SelectingItemsControl` follows its `ItemsSource`: when the collection is reset, or the selected item is removed or replaced, its selection model clears the selection and the two-way `SelectedItem` binding writes `null` back to the model at once, inside the code that changed the collection, as WPF's `Selector` does. A post the plan binds runs that code with no list bound, so the plan follows each selection it wrote through its items while the post is bound and run. Found in the lab's Helpdesk, whose queue change refilled the tickets and kept a ticket of the old list selected on the web, with no ticket highlighted, where the desktop selected the new list's first ticket.*
+
+- **Given** a list of queues and a list of tickets, both selections bound two-way to the model, whose queue change clears and refills the tickets with new rows and selects the first one only when no ticket is selected or the selected one's id is not among the new rows, ticket `3` selected
+- **When** the page posts the second queue, whose rows are `4` then `3`, through the plan and through the engine
+- **Then** both select the new row `4`, one of the new rows; and a post that leaves the tickets as they are keeps ticket `3`.

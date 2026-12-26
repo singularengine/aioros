@@ -339,6 +339,19 @@ public sealed class HandedOffCallGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-688")]
+    public void ACommandThatHandlesAnInteractionOfReactiveUIsBindingPackageIsNotListed()
+    {
+        var page = Assert.Single(new GeneratorHarness()
+            .Library("ReactiveUI.Binding", BindingInteractions, Libraries.Framework)
+            .Source(Rehearsal)
+            .Xaml("Pages/plan/Page.axaml", Buttons(["Clear", "Cleared", "Rename"]), "PlanModel")
+            .Run().Pages(out _));
+
+        Assert.Equal(["Rename()"], page.AnywhereCommands);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-432")]
     public void ACommandWithADynamicOperationIsNotListed()
     {
@@ -346,6 +359,41 @@ public sealed class HandedOffCallGeneratorTests
 
         Assert.Equal(["Typed()"], page.AnywhereCommands);
     }
+
+    private const string BindingInteractions = """
+        namespace ReactiveUI.Binding
+        {
+            public interface IInteraction<TInput, TOutput>
+            {
+                System.IObservable<TOutput> Handle(TInput input);
+            }
+
+            public class Interaction<TInput, TOutput> : IInteraction<TInput, TOutput>
+            {
+                public virtual System.IObservable<TOutput> Handle(TInput input) => null!;
+            }
+        }
+        """;
+
+    private const string Rehearsal = """
+        using ReactiveUI.Binding;
+
+        namespace App.Models
+        {
+            public sealed class PlanModel
+            {
+                public Interaction<string, bool> ConfirmClear { get; } = new();
+
+                public string Title { get; set; } = "";
+
+                public void Clear() => ConfirmClear.Handle("Clear the plan?");
+
+                public void Cleared() => ((IInteraction<string, bool>)ConfirmClear).Handle("Clear the plan?");
+
+                public void Rename() => Title = "Tonight";
+            }
+        }
+        """;
 
     private const string Attached = """
         namespace App.Models

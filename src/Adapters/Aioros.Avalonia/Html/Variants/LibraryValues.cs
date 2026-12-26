@@ -6,6 +6,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
@@ -29,11 +30,21 @@ internal static partial class LibraryValues
 {
     public static ImmutableArray<AvaloniaProperty> Candidates(Control control, HashSet<(Control, AvaloniaProperty)> expanding) =>
         Eligible(control)
-            ? [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => !expanding.Contains((control, property)) && Learnable(control, property) && (control is TemplatedControl || FromLibrary(property.OwnerType)) && (FromLibrary(property.OwnerType) || !InBoundList(control)))]
-            : [];
+            ? [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => !expanding.Contains((control, property)) && Learnable(control, property) && (control is TemplatedControl || FromLibrary(property)) && (FromLibrary(property) || !InBoundList(control)))]
+            : [.. AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(control.GetType()).Where(property => !expanding.Contains((control, property)) && AppAttached(control, property))];
 
     /// <summary>Whether the plan may learn this bound property of the control by value, so no check fails on it before it is written.</summary>
-    public static bool MayLearn(Control control, AvaloniaProperty property) => Eligible(control) && Learnable(control, property) && (control is TemplatedControl || FromLibrary(property.OwnerType)) && (FromLibrary(property.OwnerType) || !InBoundList(control));
+    public static bool MayLearn(Control control, AvaloniaProperty property) =>
+        (Eligible(control) && Learnable(control, property) && (control is TemplatedControl || FromLibrary(property)) && (FromLibrary(property) || !InBoundList(control))) || AppAttached(control, property);
+
+    /// <summary>
+    /// Whether the property is an attached property of a library or the app bound one way on one of Avalonia's controls that
+    /// has no template (the lab's Helpdesk <c>Sla.Minutes</c> on a border, whose changed handler sets its classes): what its
+    /// handlers change is the app's code, so it is learned by value as a library control's own values are.
+    /// </summary>
+    private static bool AppAttached(Control control, AvaloniaProperty property) =>
+        property.IsAttached && control is not TemplatedControl && !FromLibrary(control.GetType()) && FromLibrary(property) && !UnseenProperties.Owned(PropertyOwners.Declaring(property).Assembly)
+        && BindingOperations.GetBindingExpressionBase(control, property) is { } expression && !BindingModes.WritesToSource(expression) && Learnable(control, property);
 
     private static bool Eligible(Control control) =>
         control is TemplatedControl or Decorator or Panel && FromLibrary(control.GetType()) && (control.TemplatedParent is null || Presented(control)) && (control is not ItemsControl || !InBoundList(control)) && (ControlWriters.For(control) is null || (control is Button && InBoundList(control)))
@@ -43,7 +54,7 @@ internal static partial class LibraryValues
     {
         if (InBoundList(control))
         {
-            List<AvaloniaProperty> shown = [.. candidates.Where(property => (FromLibrary(property.OwnerType) || property == ContentControl.ContentProperty) && property.PropertyType != typeof(bool) && Probe(control, property) is not null)];
+            List<AvaloniaProperty> shown = [.. candidates.Where(property => (FromLibrary(property) || property == ContentControl.ContentProperty) && property.PropertyType != typeof(bool) && Probe(control, property) is not null)];
             foreach (var property in candidates)
             {
                 expanding.Add((control, property));
@@ -116,7 +127,7 @@ internal static partial class LibraryValues
     private static ImmutableArray<IPlanNode>? Slotted(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, HashSet<(Control, AvaloniaProperty)> expanding, Action write, bool partial = false)
     {
         var shown = Shown(control, candidates);
-        if (shown.Count == 0 || (!partial && shown.Count(property => FromLibrary(property.OwnerType)) < candidates.Count(property => FromLibrary(property.OwnerType))))
+        if (shown.Count == 0 || (!partial && shown.Count(property => FromLibrary(property)) < candidates.Count(property => FromLibrary(property))))
         {
             return null;
         }
@@ -205,7 +216,7 @@ internal static partial class LibraryValues
 
     /// <summary>The candidates the control's template shows, which a slot may write for any value: a text, or a number.</summary>
     private static List<AvaloniaProperty> Shown(Control control, ImmutableArray<AvaloniaProperty> candidates) =>
-        [.. candidates.Where(property => (FromLibrary(property.OwnerType) || property == ContentControl.ContentProperty) && TemplateBindings.ShownByTemplate(control, property) && Probe(control, property) is not null)];
+        [.. candidates.Where(property => (FromLibrary(property) || property == ContentControl.ContentProperty) && TemplateBindings.ShownByTemplate(control, property) && Probe(control, property) is not null)];
 
     /// <summary>A trace as the plans file writes it, its popovers named by their order (a tooltip's), since each write numbers them anew.</summary>
     private static string? Traced(ImmutableArray<IPlanNode> body) =>
@@ -216,7 +227,7 @@ internal static partial class LibraryValues
 
     /// <summary>The values of the control's other properties of its library's own, which change when its code reads the probed ones (Aioros.Cosmo's <c>InputOtp.Slots</c>, built from its <c>Text</c>).</summary>
     private static List<object?> Own(Control control, List<AvaloniaProperty> probed) =>
-        [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => FromLibrary(property.OwnerType) && !probed.Contains(property)).Select(control.GetValue)];
+        [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => FromLibrary(property) && !probed.Contains(property)).Select(control.GetValue)];
 
     private static (ImmutableArray<IPlanNode> Body, string? Failure) Record(PlanRecorder plan, Action write)
     {
@@ -252,7 +263,7 @@ internal static partial class LibraryValues
     /// </summary>
     private static bool Learns(PlanRecorder plan, Control control, AvaloniaProperty property)
     {
-        if (FromLibrary(property.OwnerType))
+        if (FromLibrary(property))
         {
             return true;
         }
@@ -317,6 +328,9 @@ internal static partial class LibraryValues
             ? [new LearnedNode(Slots.Getter(source), [key, before], [body, body]) { Source = source }]
             : [new LearnedNode(Slots.Getter(source), [key], [body]) { Source = source }];
     }
+
+    /// <summary>Whether a property is declared by a library or the app (<see cref="PropertyOwners.Declaring"/>), not by Avalonia or Aioros.</summary>
+    public static bool FromLibrary(AvaloniaProperty property) => FromLibrary(PropertyOwners.Declaring(property));
 
     /// <summary>Whether a type comes from a library or the app, not from Avalonia or Aioros.</summary>
     public static bool FromLibrary(Type type) =>

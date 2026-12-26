@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:StageShell">
+  <StackPanel>
+    <TextBlock Text="{Binding Choir}" />
+    <m:StageHost Stage="{Binding Stage}">
+      <m:StageHost.DefaultContent><TextBlock Text="Nothing to show" /></m:StageHost.DefaultContent>
+    </m:StageHost>
+  </StackPanel>
+</UserControl>

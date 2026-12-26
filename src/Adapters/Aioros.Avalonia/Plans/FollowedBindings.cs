@@ -95,21 +95,21 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
     /// control: such a value would be frozen at the compiled model's.
     /// </summary>
     public IEnumerable<(string Reason, Control Control)> Unfollowed() =>
-        _written.Distinct().SelectMany(control => Unfollowed(control, 0).Select(reason => (reason, control)));
+        _written.Distinct().SelectMany(control => Unfollowed(control, control, 0).Select(reason => (reason, control)));
 
-    private IEnumerable<string> Unfollowed(AvaloniaObject target, int depth)
+    private IEnumerable<string> Unfollowed(AvaloniaObject target, Control written, int depth)
     {
         bool? constant = null;
         foreach (var property in RegisteredProperties.Of(target.GetType()))
         {
-            if (LocalBindings.Of(target, property) is { } binding && !_followed.Contains((target, property)) && !ElementBindings.IsElementReference(binding) && !FollowsConstantElement(target, property) && !UnseenProperties.Unseen(target, property))
+            if (LocalBindings.Of(target, property) is { } binding && !_followed.Contains((target, property)) && !ElementBindings.IsElementReference(binding) && !FollowsConstantElement(target, property) && !UnseenProperties.Unseen(target, property) && !HeldCommands.Inert(written, target, property))
             {
                 yield return $"{Named(target, property)} is bound, and the plan does not follow it";
             }
 
             if (depth < 3 && !property.IsDirect && !(constant ??= target is StyledElement holder && ConstantBindings.ConstantItem(holder)))
             {
-                foreach (var inner in Held(target.GetValue(property)).SelectMany(held => Unfollowed(held, depth + 1)))
+                foreach (var inner in Held(target.GetValue(property)).SelectMany(held => Unfollowed(held, written, depth + 1)))
                 {
                     yield return inner;
                 }
@@ -117,9 +117,9 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
         }
     }
 
-    /// <summary>The property as XAML names it on the object: <c>Border.Opacity</c>, an attached one by its owner (<c>Canvas.Left on a Line</c>).</summary>
+    /// <summary>The property as XAML names it on the object: <c>Border.Opacity</c>, an attached one by the class that declares it (<c>Canvas.Left on a Line</c>, <c>Sla.Minutes on a Border</c>).</summary>
     public static string Named(AvaloniaObject target, AvaloniaProperty property) =>
-        property.IsAttached ? $"{property.OwnerType.Name}.{property.Name} on a {target.GetType().Name}" : $"{target.GetType().Name}.{property.Name}";
+        property.IsAttached ? $"{PropertyOwners.Declaring(property).Name}.{property.Name} on a {target.GetType().Name}" : $"{target.GetType().Name}.{property.Name}";
 
     private static IEnumerable<AvaloniaObject> Held(object? value) => value switch
     {

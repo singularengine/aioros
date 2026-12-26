@@ -25,7 +25,7 @@ internal static class ShapeWriters
 
     public static void WriteGeometry(HtmlContext context, Shape shape, ParentKind parent)
     {
-        if (BoundGeometry.Writes(context, shape, parent))
+        if (BoundGeometry.Writes(context, shape, parent) || BoundEllipses.Writes(context, shape, parent) || BoundFigures.Writes(context, shape, parent))
         {
             return;
         }
@@ -33,6 +33,7 @@ internal static class ShapeWriters
         var paints = new SvgPaints { Follows = true };
         var angle = BoundArcs.Angle(context.Plan, shape);
         FailWhenBound(context, shape, anglesFollow: angle is not null, paints: paints);
+        FailWhenPlaced(context, shape);
         var laidOut = shape is Arc or Sector or Rectangle or Ellipse ? LayOut(shape) : (Rect?)null;
         if (ShapeElements.Of(shape is Path path ? path.Data : shape.DefiningGeometry, shape.Fill is not null) is not { } element)
         {
@@ -75,9 +76,9 @@ internal static class ShapeWriters
     /// <summary>
     /// An unstretched shape's drawing kept at its own scale: Avalonia draws a shape with <c>Stretch="None"</c> at its
     /// geometry's coordinates whatever slot it is arranged in (<c>Shape.CalculateSizeAndTransform</c> leaves its transform
-    /// the identity), so the SVG, whose view box would scale the drawing to a box its panel grows, does not grow.
+    /// the identity), so the SVG, whose view box would scale the drawing to a box its panel grows, does not grow and keeps its own size as its basis: a basis of 0% that does not grow lays it out 0 px tall in a column.
     /// </summary>
-    public static string Unscaled(StringBuilder style) => style.ToString().Contains(BoxStyles.Fills, StringComparison.Ordinal) ? "flex-grow:0;" : string.Empty;
+    public static string Unscaled(StringBuilder style) => style.ToString().Contains(BoxStyles.Fills, StringComparison.Ordinal) ? "flex:0 0 auto;" : string.Empty;
 
     /// <summary>The class of a shape drawn as SVG, hit on its painted geometry alone as Avalonia hits a shape (<see cref="Panels.EmptyBoxes"/>), and its place in a canvas that the model binds as its inline style (<see cref="Panels.CanvasPlacement.Slots"/>), closing its opening tag.</summary>
     public static void Classed(HtmlContext context, Shape shape, StringBuilder style)
@@ -201,6 +202,22 @@ internal static class ShapeWriters
                 : $"{control.GetType().Name}.{bound.Name} is bound");
         }
     }
+
+    /// <summary>Fails the plan for a path whose geometry the model places in a way no slot follows (an ellipse's bound <c>Rect</c>), which the constant geometry would freeze at the compiled model's.</summary>
+    private static void FailWhenPlaced(HtmlContext context, Shape shape)
+    {
+        if (context.Plan.Planning && shape is Path { Data: { } geometry }
+            && Parts(geometry).SelectMany(static part => RegisteredProperties.Of(part.GetType()).Select(property => (part, property)))
+                .FirstOrDefault(member => context.Plan.ReadsModel(member.part, member.property) && !context.Plan.IsFollowed(member.part, member.property)) is ({ } owner, { } placed))
+        {
+            context.Plan.Fail($"{FollowedBindings.Named(owner, placed)} is bound, and the plan does not follow it");
+        }
+    }
+
+    /// <summary>A geometry and the figures and segments it is built of, each of which the model may bind.</summary>
+    private static IEnumerable<AvaloniaObject> Parts(Geometry geometry) => geometry is PathGeometry { Figures: { } figures }
+        ? [geometry, .. figures.SelectMany(static figure => (IEnumerable<AvaloniaObject>)[figure, .. figure.Segments ?? []])]
+        : [geometry];
 
     private static bool Drawn(AvaloniaProperty property, bool pointsFollow, bool anglesFollow) =>
         (anglesFollow && (property == Arc.StartAngleProperty || property == Arc.SweepAngleProperty))

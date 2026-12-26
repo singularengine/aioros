@@ -557,9 +557,10 @@ internal static class BoxStyles
     /// <summary>
     /// Whether a child of a panel that overlaps its children has siblings, so it paints in its own layer, in the order of
     /// the children as Avalonia draws them: what it positions inside (a sticky pane, a raised item) stays under the
-    /// children after it, as a scrim after the shell covers the shell's pane.
+    /// children after it, as a scrim after the shell covers the shell's pane. An item of an items panel may have siblings
+    /// for another model, so it always paints in its own layer and the plan writes every item alike.
     /// </summary>
-    private static bool Overlapped(Control control) => control.GetVisualParent() is Panel { Children.Count: > 1 };
+    private static bool Overlapped(Control control) => control.GetVisualParent() is Panel { Children.Count: > 1 } or Panel { IsItemsHost: true };
 
     private static void InCell(StringBuilder style, Control control)
     {

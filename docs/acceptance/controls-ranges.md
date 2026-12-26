@@ -354,3 +354,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a 300 px wide `ProgressBar` with the class `episode`, `Value` `30` of `0` to `100`, a style setting its `Template` to a `#2C2535` border around a panel of a border named `PART_Indicator` aligned left with a gradient fill and a uniform grid of six 2 px ticks
 - **When** the page is rendered and laid out in Chromium, and rendered again for `Value` `75`
 - **Then** no `<progress>` is written; the bar is a `role="progressbar"` element with `aria-valuenow="30"` holding the template's parts, its indicator 90 px wide, and the six ticks; at `75` the indicator is 225 px wide and the parts' classes are the same.
+
+## Ranges the model colors
+
+### RANGES-170: A progress bar's color the model gives follows the model
+
+*Precedent: Avalonia's Fluent `ProgressBar` template paints `PART_Indicator` with the bar's `Foreground` (`{TemplateBinding Foreground}`); a CSS custom property inherits to the `<progress>` element's value pseudo-elements, so every bar shares one class and its inline style carries its color, as RANGES-156's bars carry their value in `--v`. Found in the lab's Waypoint, whose vessels' legs each take their vessel's color (`Foreground="{Binding Color}"`), which sent the page to the engine.*
+
+- **Given** an items control of legs, each a `ProgressBar` whose `Value` and `Foreground` are bound to the item
+- **When** the page is compiled for two legs and rendered for three others, also from the plans file
+- **Then** the plan is reusable, every bar has the same class, each carries its color in its inline style (`--pf:#ffc914`), and the page matches its desktop render within 3% of its pixels.

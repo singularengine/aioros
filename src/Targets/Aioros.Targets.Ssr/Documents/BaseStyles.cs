@@ -4,7 +4,8 @@ internal static class BaseStyles
 {
     public const string Css = """
         *,*::before,*::after{box-sizing:border-box}
-        body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+        body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+        input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
         h1,h2{margin:0;font-size:inherit;font-weight:inherit}
         button,input,textarea,select{font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;margin:0;border-style:solid}
         button{cursor:pointer;background:none;color:inherit}

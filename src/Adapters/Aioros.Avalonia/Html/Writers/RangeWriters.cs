@@ -197,8 +197,9 @@ internal static class RangeWriters
     {
         var vertical = bar.Orientation == Orientation.Vertical;
         var (track, value) = (RangeParts.Color(bar.Background), RangeParts.Color(bar.Foreground));
-        var gradient = CssGradients.Of(bar.Foreground);
-        value = CssGradients.Parts(bar.Foreground) is { Stops: [var first, ..] } ? CssValues.Color(first.Color) : value;
+        var followed = BoundStyles.Progress(bar);
+        var gradient = followed ? null : CssGradients.Of(bar.Foreground);
+        value = followed ? "var(--pf)" : CssGradients.Parts(bar.Foreground) is { Stops: [var first, ..] } ? CssValues.Color(first.Color) : value;
         var fill = gradient ?? value;
         var radius = CssValues.Px(bar.CornerRadius.TopLeft);
         sheet.AddRule("pbi", Indeterminate);

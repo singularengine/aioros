@@ -48,10 +48,14 @@ internal static class ListWriters
         }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed, () => learned);
         context.Plan.Literal(sized is null ? "</div>" : "</div></div>");
     }
-    /// <summary>The list element's layout class: none for a uniform grid that lays its items out itself, a kept stack for a panel stacking them down (their height kept as a stack panel keeps its children's), a column otherwise.</summary>
+    /// <summary>
+    /// The list element's layout class: none for a uniform grid that lays its items out itself, a kept stack for a panel
+    /// stacking them down (their height kept as a stack panel keeps its children's), the window a long list is realized in
+    /// included, so a list that scrolls in the room it is given keeps its rows at their height; a column otherwise.
+    /// </summary>
     private static string? ListClass(HtmlContext context, Panel? panel, bool sized) => sized ? "c"
         : panel is global::Avalonia.Controls.Primitives.UniformGrid ? null
-        : panel is StackPanel { Orientation: Orientation.Vertical } or VirtualizingStackPanel { Orientation: Orientation.Vertical } ? Panels.PanelLayouts.KeepsRows(context.Sheet)
+        : panel is StackPanel { Orientation: Orientation.Vertical } or VirtualizingStackPanel { Orientation: Orientation.Vertical } or Panels.WindowedPanel { Orientation: Orientation.Vertical } ? Panels.PanelLayouts.KeepsRows(context.Sheet)
         : "c";
 
     /// <summary>

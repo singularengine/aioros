@@ -120,7 +120,7 @@ internal static class BoundGeometry
         $"{CssValues.Num(rect.X)} {CssValues.Num(rect.Y)} {CssValues.Num(rect.Width)} {CssValues.Num(rect.Height)}";
 
     private static Rect Bounds(string kind, object? value) => kind == "path"
-        ? Geometry(value)?.Bounds ?? default
+        ? value is Rect bounds ? bounds : Geometry(value)?.Bounds ?? default
         : value is IEnumerable<Point> points && points.Any()
             ? new Rect(new Point(points.Min(static point => point.X), points.Min(static point => point.Y)), new Point(points.Max(static point => point.X), points.Max(static point => point.Y)))
             : default;

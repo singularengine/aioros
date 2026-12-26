@@ -37,7 +37,7 @@ internal static class TextWriters
             context.Sheet.AddRule(selection, $".{selection}::selection{{background:{background}{foreground}}}\n");
         }
 
-        WriteText(context, text, parent, selection, "user-select:text;cursor:text;", null);
+        WriteText(context, text, parent, selection, "-webkit-user-select:text;user-select:text;cursor:text;", null);
     }
 
     public static void WriteAccessText(HtmlContext context, AccessText text, ParentKind parent) =>

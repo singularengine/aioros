@@ -20,6 +20,9 @@ internal sealed class WindowedPanel(Orientation orientation, int window) : Virtu
 
     private int _window = window;
 
+    /// <summary>The direction the panel stacks its items in, as the <c>VirtualizingStackPanel</c> it stands for.</summary>
+    public Orientation Orientation => orientation;
+
     protected override Size MeasureOverride(Size availableSize)
     {
         Realize();

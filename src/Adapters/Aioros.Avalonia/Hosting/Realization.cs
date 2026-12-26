@@ -15,6 +15,7 @@ internal static class Realization
     {
         if (window.Content is Control page)
         {
+            Remeasured(page);
             var size = new Size(window.Width, window.Height);
             page.Measure(size);
             page.Arrange(new Rect(size));
@@ -35,10 +36,28 @@ internal static class Realization
         }
 
         window.Show();
+        if (window.Content is Control page)
+        {
+            Remeasured(page);
+        }
+
         for (var pass = 0; pass < 2; pass++)
         {
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
+        }
+    }
+
+    /// <summary>
+    /// Measures again every grid without rows or columns: reading a grid's definitions, as the writers do of a child's
+    /// grid, gives it definitions its last measure did not see, and Avalonia's <c>Grid.ArrangeOverride</c> then arranges
+    /// cells it never built and throws.
+    /// </summary>
+    private static void Remeasured(Control page)
+    {
+        foreach (var grid in page.GetSelfAndVisualDescendants().OfType<Grid>().Where(static grid => grid.ColumnDefinitions.Count == 0 && grid.RowDefinitions.Count == 0))
+        {
+            grid.InvalidateMeasure();
         }
     }
 

@@ -2,6 +2,10 @@ const fitAttribute = "data-aioros-fit",
   watched = new WeakSet(),
   sized = new WeakMap(),
   observer = new ResizeObserver(entries => entries.forEach(e => fit(e.target.closest(`[${fitAttribute}]`))));
+function laid(e, axis) {
+  const length = parseFloat(getComputedStyle(e)[axis]);
+  return length > 0 ? length : 0;
+}
 function scaling(stretch, direction, width, height, natural, tall) {
   let x = 1,
     y = 1;
@@ -28,11 +32,10 @@ function room(box, mode, axis, natural, down) {
     box.style.width = natural + "px";
     box.style.maxWidth = "100%";
     mode === "r" && (getComputedStyle(box.parentElement).display.includes("flex") ? box.style.alignSelf = "center" : box.style.justifySelf = "center");
-    return box.getBoundingClientRect().width;
+    return laid(box, "width");
   }
   if (mode === "a") box.style[axis] = "100%";
-  const length = box.getBoundingClientRect()[axis];
-  return length;
+  return laid(box, axis);
 }
 function fit(box) {
   const content = box && box.firstElementChild;
@@ -42,9 +45,8 @@ function fit(box) {
     down = below && matchMedia(`(max-width:${below - 0.02}px)`).matches ? stacked : unstacked;
   const own = sized.get(box);
   if ((down === "g" || down === "r") && own && box.style.height === own.set) box.style.height = own.was;
-  const measured = content.getBoundingClientRect(),
-    natural = Math.ceil(measured.width - 0.001),
-    tall = Math.ceil(measured.height - 0.001),
+  const natural = Math.ceil(laid(content, "width") - 0.001),
+    tall = Math.ceil(laid(content, "height") - 0.001),
     width = room(box, across, "width", natural, direction === "d"),
     height = room(box, down, "height", tall, false),
     [x, y] = scaling(stretch, direction, width, height, natural, tall),

@@ -61,7 +61,15 @@ internal static class BoundStyles
 
     /// <summary>Whether a bound brush on the control is written in its inline style, so the plan follows it.</summary>
     public static bool Paints(Control control, AvaloniaProperty property) =>
-        (property == TextElement.ForegroundProperty && Foreground(control)) || (Background(control) is { } background && background == property) || (property == Border.BorderBrushProperty && control is Border);
+        (property == TextElement.ForegroundProperty && (Foreground(control) || Progress(control))) || (Background(control) is { } background && background == property) || (property == Border.BorderBrushProperty && control is Border);
+
+    /// <summary>
+    /// Whether the control is a progress bar written as a <c>&lt;progress&gt;</c> whose color the model gives (Waypoint's legs,
+    /// each in its vessel's color): its class paints the value with the <c>--pf</c> its inline style holds, so every bar
+    /// shares the class, as Avalonia's Fluent template paints <c>PART_Indicator</c> with the bar's <c>Foreground</c>.
+    /// </summary>
+    public static bool Progress(Control control) =>
+        control is ProgressBar bar && Bound(bar, TextElement.ForegroundProperty) && !ThemeLooks.StyledTemplate(bar, typeof(ProgressBar));
 
     /// <summary>The size of the box a bound background paints, which a gradient the model gives is laid over (its relative points in pixels), as <c>width,height</c>; nothing for a box of no known size.</summary>
     private static string? Painted(Control control) =>
@@ -97,6 +105,7 @@ internal static class BoundStyles
         }
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
+        Add(Progress(control), "--pf", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(control is Border && LocalBindings.IsBound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);

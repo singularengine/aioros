@@ -67,3 +67,52 @@ public sealed partial class KeptTally(int generation, Action<string>? heard = nu
         Picked = [.. Enumerable.Range(0, KeptValues.MaxItems + 1)];
     }
 }
+
+/// <summary>An option of a dish, created with its name, as the lab's Tally builds them for the dish being customized.</summary>
+public sealed partial class DishOption(string name) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public string Name { get; } = name;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool IsOn { get; set; }
+}
+
+/// <summary>A register whose chosen dish's hook builds the dish's options, as the lab's Tally does, counting the hook's runs.</summary>
+public sealed partial class DishCustomizer : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    private string _customizingId = string.Empty;
+
+    public string CustomizingId
+    {
+        get => _customizingId;
+        set
+        {
+            if (SetProperty(ref _customizingId, value))
+            {
+                Hooks++;
+                Options.Clear();
+                foreach (var name in value.Length == 0 ? [] : (string[])["Spicy", "Extra"])
+                {
+                    Options.Add(new DishOption(name));
+                }
+            }
+        }
+    }
+
+    public System.Collections.ObjectModel.ObservableCollection<DishOption> Options { get; } = [];
+
+    public int Hooks { get; private set; }
+
+    public int Count { get; set; }
+
+    public void Hold(string id) => _customizingId = id;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Customize() => CustomizingId = "soup";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Turn() => Options[1].IsOn = true;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Add() => Count++;
+}

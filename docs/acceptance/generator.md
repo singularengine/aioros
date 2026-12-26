@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-131 criteria. Each has an identifier and exactly one test.
+132 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -931,6 +931,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a model whose constructor observes `Query` (`x => x.Query`) and `Band` (`x => x.Band.Length`) through ReactiveUI's `this.WhenAnyValue` and keeps the observables, observes `Hint` through an app's own method named `WhenAnyValue`, and has a settable `Plain` nothing observes
 - **When** the page registry is generated
 - **Then** `Query` and `Band` carry a replay writer they always use, and `Query`'s raises its `PropertyChanged` where its quiet writer does not; `Hint` and `Plain` carry none.
+
+### GENERATOR-683: A member whose hooks build a list of view models it cannot create is always replayed
+
+*Precedent: Web Forms requires a page to create its dynamic controls again (in `Page_Init`) before it loads their view state into them; a list of view models without a public parameterless constructor can only be restored into the items its builder makes, so the builder's hook runs first, as on the desktop it ran before the visitor changed them. Found in the lab's Tally, where holding a tile set `CustomizingId`, whose hook builds the tile's `Options`, and the next post was refused as stale, which closed the sheet.*
+
+- **Given** a model whose `CustomizingId` hook fills an `ObservableCollection` of `OptionToggle` view models that take their name in their constructor and carry `IsOn`, and whose `Size` hook fills a list of `Pick` view models with a public parameterless constructor
+- **When** the page registry is generated
+- **Then** `CustomizingId` carries a replay writer it always uses and still names `Options` among the members it builds; `Size` carries one it uses only when a post leaves `Picks` out, naming it.
 
 ## Kept page state
 

@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:DishCustomizer">
+  <StackPanel>
+    <TextBlock Text="{Binding Count, StringFormat='Count {0}'}" />
+    <TextBlock Text="{Binding Hooks, StringFormat='Hooks {0}'}" />
+    <ItemsControl ItemsSource="{Binding Options}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="m:DishOption">
+          <TextBlock>
+            <Run Text="{Binding Name}" />
+            <Run Text="{Binding IsOn}" />
+          </TextBlock>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Content="Customize" Command="{Binding CustomizeCommand}" />
+    <Button Content="Turn" Command="{Binding TurnCommand}" />
+    <Button Content="Add" Command="{Binding AddCommand}" />
+  </StackPanel>
+</UserControl>

@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-367 criteria. Each has an identifier and exactly one test.
+368 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2879,6 +2879,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** the page of SSR-681, whose carried `Count` names `Note` among the members its hooks build and has a replay writer that records it ran
 - **When** a visitor presses Add, then has the note filled past 4,096 characters, then presses Add again
 - **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, on Avalonia's thread, where the page's models are created (a hook may build an Avalonia object), and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
+
+### SSR-942: A list a replayed member builds is restored after that member
+
+*Found in the lab's Tally: holding a tile opened its options, and the next post of any kind was refused as stale, which closed them; the options travelled, but were restored into the empty list before the member whose hook builds them.*
+
+- **Given** a page whose model carries `Options`, a list of view models restored into the items it holds, and `CustomizingId`, always restored through its setter, whose hook fills `Options` with the chosen dish's options
+- **When** a visitor presses Customize, then turns the second option on, then presses Add
+- **Then** each post is answered `200`; the last one restores `CustomizingId` through its setter before `Options`, so the page still shows the dish's options with the second one on and `Count 1`, and the model's hook ran once in that post.
 
 ## Prefetch
 

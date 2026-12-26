@@ -1,0 +1,197 @@
+using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
+
+namespace Aioros.Avalonia.Tests.Controls;
+
+/// <summary>The plans the lab's control batch 1 found answered by the engine: Cellar, Shelf, Roster, Rota, Kiln, Trailhead.</summary>
+public sealed class BatchOnePlanTests(EngineFixture fixture)
+{
+    [Fact]
+    [Trait("AC", "ENGINE-875")]
+    public async Task ABrushAConverterGivesIsKeptForEveryValueItGivesOnThePageAsync()
+    {
+        const string Body = """
+            <StackPanel Width="300">
+              <ContentControl Content="{Binding Selected}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="m:Bottle">
+                    <Border Width="40" Height="40" Background="{Binding Style, Converter={x:Static m:BottleLooks.Brush}}"><TextBlock Text="{Binding Name}" /></Border>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+              <ItemsControl ItemsSource="{Binding All}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:Bottle">
+                    <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{Binding Style, Converter={x:Static m:BottleLooks.Brush}}" /><TextBlock Text="{Binding Name}" /></StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        var planned = await fixture.CompileAsync(Body, Rack.Red);
+        Assert.True(planned.Reusable, planned.Failure);
+
+        var red = await Task.Run(() => EngineFixture.Body(planned, Rack.Red), TestContext.Current.CancellationToken);
+        var white = await Task.Run(() => EngineFixture.Body(planned, Rack.White), TestContext.Current.CancellationToken);
+
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, Rack.Red), Rack.Red), red);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, Rack.White), Rack.White), white);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-876")]
+    public async Task AContextMenuItemWhoseCommandResolvesToNothingIsPlannedAsAvaloniaRendersItAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LoanRow">
+                  <Border Padding="4">
+                    <Border.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="Renew" IsEnabled="{Binding IsOut}" Command="{Binding $parent[ItemsControl].((m:Loans)DataContext).RenewCommand}" CommandParameter="{Binding}" />
+                      </ContextMenu>
+                    </Border.ContextMenu>
+                    <TextBlock Text="{Binding Title}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        await fixture.PlansLikeAvaloniaAsync(Body, Loans.First, Loans.Other);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-877")]
+    public async Task AMultiBindingReadingAMemberOnlyAnInterfaceDeclaresNamesItAsync()
+    {
+        const string Body = """
+            <TextBlock x:CompileBindings="True">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="{}{0} of {1} available">
+                  <Binding Path="AvailableCount" />
+                  <Binding Path="Players.Count" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            """;
+        var page = await fixture.CompileAsync(Body, Squad.First);
+
+        Assert.False(page.Reusable);
+        Assert.Equal("TextBlock.Text is bound with a MultiBinding that reads Players.Count, a member <>z__ReadOnlyArray`1 implements only through an interface, which a compiled binding reads through the type it declares and the plan's paths do not", page.Failure);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-878")]
+    public async Task ATreeWithAPlainDataTemplateForItsLeavesWritesEveryNodeAsync()
+    {
+        const string Body = """
+            <TreeView ItemsSource="{Binding Spaces}" Width="300">
+              <TreeView.Styles>
+                <Style Selector="TreeViewItem"><Setter Property="IsExpanded" Value="True" /></Style>
+              </TreeView.Styles>
+              <TreeView.DataTemplates>
+                <TreeDataTemplate DataType="m:Space" ItemsSource="{Binding Children}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Title}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Count}" />
+                  </Grid>
+                </TreeDataTemplate>
+                <DataTemplate DataType="m:Duty">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </TreeView.DataTemplates>
+            </TreeView>
+            """;
+        await fixture.PlansLikeAvaloniaAsync(Body, House.First, House.Other);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-879")]
+    public async Task ADatePickersErrorLookLeavesItWithoutErrorAsync()
+    {
+        const string Body = """
+            <StackPanel Classes="page" Container.Name="page" Container.Sizing="Width">
+              <StackPanel.Styles>
+                <ContainerQuery Name="page" Query="max-width:760">
+                  <Style Selector="StackPanel.page"><Setter Property="Margin" Value="16,20" /></Style>
+                </ContainerQuery>
+              </StackPanel.Styles>
+              <Label Content="_Due back" Target="{Binding #DuePicker}" />
+              <CalendarDatePicker Name="DuePicker" SelectedDate="{Binding Due}" DisplayDateStart="{Binding DueStart}" DisplayDateEnd="{Binding DueEnd}" Width="200" />
+            </StackPanel>
+            """;
+        await fixture.PlansLikeAvaloniaAsync(Body, new Lending(), new Lending { IsOut = true });
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-880")]
+    public void TheSelfCheckLeavesOutARuleNoElementOfTheRenderNames()
+    {
+        var plan = new RenderPlan([], [new LiteralNode("<p class=\"a\">x</p>")], []);
+        var literal = new CompiledPage(plan, ".a{color:red}\n.b{color:blue}", "#fff", "#000", Reusable: true);
+
+        var unused = global::Aioros.Avalonia.Hosting.VerifiedPlans.Verified(literal, literal with { Css = ".a{color:red}" }, []);
+        var used = global::Aioros.Avalonia.Hosting.VerifiedPlans.Verified(literal, literal with { Css = ".b{color:blue}" }, []);
+
+        Assert.Null(unused);
+        Assert.Equal("the plan's style sheet lacks \".a{color:red}\"", used?.Text);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-273")]
+    public async Task APathWhoseDataTheModelGivesKeepsThePlanInACanvasOfShapesAsync()
+    {
+        const string Body = """
+            <Viewbox Width="320" Height="140" Stretch="Uniform">
+              <Canvas Width="400" Height="190">
+                <Path Stroke="Gray" StrokeThickness="12" StrokeLineCap="Round" Data="{Binding Route}" />
+                <Path Stroke="Red" StrokeThickness="4" StrokeDashArray="2,1.5" Data="{Binding Route}" />
+              </Canvas>
+            </Viewbox>
+            """;
+        await fixture.PlansLikeAvaloniaAsync(Body, TrailMap.First, TrailMap.Other);
+    }
+
+    [Fact]
+    [Trait("AC", "MEDIA-274")]
+    public async Task AStrokesRelativeGradientFollowsTheGeometryTheModelGivesAsync()
+    {
+        const string Shapes = """
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+              <Canvas Width="620" Height="230">
+                <Polyline Points="{Binding Curve}" StrokeThickness="3">
+                  <Polyline.Stroke>
+                    <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+                      <GradientStop Offset="0" Color="#F2B04A" />
+                      <GradientStop Offset="1" Color="#E8422A" />
+                    </LinearGradientBrush>
+                  </Polyline.Stroke>
+                </Polyline>
+              </Canvas>
+            </Viewbox>
+            """;
+        const string Placed = """
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+              <Canvas Width="620" Height="230">
+                <Line Stroke="Gray" StrokeThickness="1" StartPoint="0,57.5" EndPoint="620,57.5" />
+                <TextBlock Canvas.Left="4" Canvas.Top="40" Text="1000" />
+                <Polyline Points="{Binding Curve}" StrokeThickness="3" StrokeLineCap="Round" StrokeJoin="Round">
+                  <Polyline.Stroke>
+                    <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+                      <GradientStop Offset="0" Color="#F2B04A" />
+                      <GradientStop Offset="1" Color="#E8422A" />
+                    </LinearGradientBrush>
+                  </Polyline.Stroke>
+                </Polyline>
+              </Canvas>
+            </Viewbox>
+            """;
+
+        await fixture.PlansLikeAvaloniaAsync(Shapes, TrailMap.First, TrailMap.Other);
+        var placed = await fixture.PlansLikeAvaloniaAsync(Placed, TrailMap.First, TrailMap.Other);
+
+        Assert.Contains("gradientUnits=\"userSpaceOnUse\" x1=\"-1.5\" y1=\"211.5\" x2=\"-1.5\" y2=\"8.5\"", EngineFixture.Body(placed, TrailMap.Other), StringComparison.Ordinal);
+    }
+}

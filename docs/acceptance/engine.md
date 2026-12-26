@@ -2823,3 +2823,61 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a text box holding an app's behavior whose bound `Command` it only executes, and another holding one that sets its text box's `IsEnabled` from the command's `CanExecute`, bound to a command that cannot execute
 - **When** each page is compiled
 - **Then** the first plan is reusable and writes what Avalonia renders; the second is not, its reason naming the behavior's `Command` as bound and not followed.
+
+## Lab plans, control batch 1
+
+### ENGINE-875: A brush a converter gives is kept for every value it gives on the page
+
+*Precedent: Avalonia's objects are thread-affine (`AvaloniaObject.VerifyAccess`), so a brush the engine's thread made cannot be read while a request writes the plan on another thread. Found in the lab's Cellar, whose bottle's colour the same converter gives in the selected bottle and in the rack's items: after a filter change the plan met a style it had not learned (`'White'`), and the learned brush, a slot inside its variant, was read on the request's thread.*
+
+- **Given** a content control whose bottle's background a converter gives from its style, and a list whose items' dots the same converter instance gives, the page compiled with a red bottle selected
+- **When** the plan writes the page on another thread for the red bottle and for a white one, a style the selected bottle did not have but an item did
+- **Then** the plan is reusable and both bodies are what Avalonia renders for each model: the plan learned every value the converter gives for the page's brushes, and a learned brush is written as a constant of its variant, not read from the control.
+
+### ENGINE-876: A context menu item whose command resolves to nothing is planned as Avalonia renders it
+
+*Precedent: `ContextMenu.Open` (Avalonia's `ContextMenu.cs`) sets the menu's parent only as it opens, and `$parent[ItemsControl]` from one of its items finds the menu itself (`MenuBase` is an `ItemsControl`), so the lab's Shelf binds its Renew command to nothing on the desktop too. The plan's enabled-state stand-in gave the item a command Avalonia never had.*
+
+- **Given** a list whose items hold a context menu with a `MenuItem` whose `IsEnabled` the item binds and whose `Command` reads `$parent[ItemsControl]`'s data context, which resolves to nothing
+- **When** the page is compiled and its plan written for two lists
+- **Then** the plan is reusable and writes, for each, what Avalonia renders: the item without a command.
+
+### ENGINE-877: A MultiBinding reading a member only an interface declares names it
+
+*Precedent: Avalonia's compiled binding reads `Squad.Count` through the declared `IReadOnlyList<T>`, while its reflection binding (`InpcPropertyAccessorPlugin.GetFirstPropertyWithName`) finds no `Count` on the list a collection expression builds, which implements it only explicitly; the plan's paths read the value's own type. Found in the lab's Roster, whose plan wrote the count empty and failed its self-check.*
+
+- **Given** a text whose `MultiBinding` reads `AvailableCount` and `Players.Count`, `Players` an `IReadOnlyList<T>` built by a collection expression, with compiled bindings
+- **When** the page is compiled
+- **Then** the plan is not reusable and its reason is `TextBlock.Text is bound with a MultiBinding that reads Players.Count, a member <>z__ReadOnlyArray`1 implements only through an interface, which a compiled binding reads through the type it declares and the plan's paths do not`.
+
+### ENGINE-878: A tree with a plain DataTemplate for its leaves writes every node
+
+*Precedent: Avalonia's `TreeView` picks each item's template among `DataTemplates` by its type, a `TreeDataTemplate` for a branch and a plain `DataTemplate` for a leaf. Found in the lab's Rota, whose chores, leaves of a plain template, the plan wrote with no children.*
+
+- **Given** an expanded tree view whose rooms use a `TreeDataTemplate` with their chores as children and whose chores use a plain `DataTemplate`
+- **When** the page is compiled and its plan written for two houses
+- **Then** the plan is reusable and writes, for each, what Avalonia renders: every room with its chores.
+
+### ENGINE-879: A date picker's error look leaves it without error
+
+*Precedent: Avalonia's `DataValidationErrors.OnErrorsOrConverterChanged` keeps the converted errors as the control's current value, so taking back the probe the plan sets to learn the error message's look left the picker in `:error`. Found in the lab's Shelf, whose loan page's date picker the plan wrote with a red border at the container query's wide width.*
+
+- **Given** a labelled `CalendarDatePicker` without errors inside a panel a container query restyles
+- **When** the page is compiled and its plan written for two loans
+- **Then** the plan is reusable and writes, for each, what Avalonia renders, the picker without its error class.
+
+### ENGINE-880: The self-check leaves out a rule no element of the render names
+
+*Precedent: a class rule whose class no element carries styles nothing, as a browser matches selectors against the elements it has. Found in the lab's Shelf, whose search box's literal render computed a rule for a part it then wrote otherwise.*
+
+- **Given** Avalonia's render of a page whose sheet holds `.a{color:red}`, which its body's paragraph uses, and `.b{color:blue}`, which no element names
+- **When** the plan's render is checked against it, once with a sheet lacking `.b{…}` and once with one lacking `.a{…}`
+- **Then** the first is verified; the second fails with `the plan's style sheet lacks ".a{color:red}"`.
+
+### ENGINE-881: A value a learned slot did not learn names its place in the XAML
+
+*Precedent: ENGINE-306 names the place that kept a plan from being kept; a miss at request time is the same question asked later. Found in the lab's Cellar, whose `'White'` miss said which value but not which element.*
+
+- **Given** a page compiled with a red bottle whose border's background a converter gives, and its plans file written and read back
+- **When** either plan writes a white bottle, a value it did not learn
+- **Then** both throw a `PlanMissException` whose `At` is the border's place in the page's XAML, and its `Located`, that place followed by `: `, leads the `PlanMissed` warning (SSR-445).

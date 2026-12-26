@@ -81,6 +81,9 @@ public static class StateSeals
 /// </summary>
 public sealed record StateValueNode(string Name, ImmutableArray<IPlanNode> Body) : IPlanNode
 {
+    /// <summary>Where in the app's XAML the control whose state this is, which a post the plan cannot restore names.</summary>
+    public SourcePosition? At { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         if (StateSeals.Current is null)

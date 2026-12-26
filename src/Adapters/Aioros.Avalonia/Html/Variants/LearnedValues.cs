@@ -207,7 +207,8 @@ internal static class LearnedValues
         var found = new List<(string Key, object? Value)>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var root = (Visual?)TopLevel.GetTopLevel(control) ?? control;
-        foreach (var instance in root.GetVisualDescendants().OfType<Control>().Prepend(control).Where(candidate => candidate.GetType() == control.GetType()))
+        var controls = root.GetVisualDescendants().OfType<Control>().Prepend(control).ToList();
+        foreach (var instance in controls.Where(candidate => candidate.GetType() == control.GetType()))
         {
             if (LocalBindings.Of(instance, property) is { } other && BindingFormats.Converter(other)?.GetType() == converter
                 && (other as IDescription)?.Description == description && LearnedNode.KeyOf(read(instance.DataContext)) is var key && keys.Add(key))
@@ -216,6 +217,34 @@ internal static class LearnedValues
             }
         }
 
+        if (Kept(control, property, binding))
+        {
+            found.AddRange(Shared(controls, binding, description, read, keys, property.PropertyType));
+        }
+
         return found;
+    }
+
+    /// <summary>
+    /// The values a kept brush's converter gives for the values of its source that other controls of the page bind through
+    /// the very same converter, whatever their type and property (Cellar's selected wine's label and the list's dots, both
+    /// colored by <c>WineStyle.Brush</c> from the wine's style), each converted as Avalonia's binding converts it.
+    /// </summary>
+    private static IEnumerable<(string Key, object? Value)> Shared(List<Control> controls, BindingExpressionBase binding, string? description, ValueGetter read, HashSet<string> keys, Type target)
+    {
+        var converter = BindingFormats.Converter(binding)!;
+        var parameter = BindingFormats.Parameter(binding);
+        foreach (var instance in controls)
+        {
+            foreach (var property in AvaloniaPropertyRegistry.Instance.GetRegistered(instance).Where(static property => typeof(IBrush).IsAssignableFrom(property.PropertyType)))
+            {
+                if (LocalBindings.Of(instance, property) is { } other && ReferenceEquals(BindingFormats.Converter(other), converter) && Equals(BindingFormats.Parameter(other), parameter)
+                    && (other as IDescription)?.Description == description && read(instance.DataContext) is var value && keys.Add(LearnedNode.KeyOf(value))
+                    && Again(converter, value, parameter, target) is AvaloniaObject kept)
+                {
+                    yield return (LearnedNode.KeyOf(value), kept);
+                }
+            }
+        }
     }
 }

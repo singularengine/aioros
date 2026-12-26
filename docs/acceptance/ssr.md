@@ -1417,7 +1417,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a page whose cached plan throws a `PlanMissException` for a request's models (SSR-152), and a host with logging and metrics
 - **When** the page is requested with models its plan writes, then with models it cannot write, then with models it writes again
-- **Then** only the request the engine answers because the plan missed is recorded as a miss: a warning `PlanMissed` (category `Aioros.Pages.PlanMisses`) names the route and the plan's reason, and the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter (`PlanMisses.MeterName`, `PlanMisses.CounterName`) is incremented once with the reason `plan-miss` (`aioros.reason`), tagged with the route (`aioros.route`) and the answer (`aioros.answer`: `page`, `post` or `live`), so a test reads it with a `MeterListener` and a dashboard follows it, as Next.js names a page that bails out of static rendering.
+- **Then** only the request the engine answers because the plan missed is recorded as a miss: a warning `PlanMissed` (category `Aioros.Pages.PlanMisses`) names the route and the plan's reason, led by the place in the XAML of the slot that missed when the plan knows it (`Pages/inbox/Page.axaml(4,8): /inbox is answered by the engine (page): an unknown title`, ENGINE-881), and the `aioros.page.plan_miss` counter of the `Aioros.Pages` meter (`PlanMisses.MeterName`, `PlanMisses.CounterName`) is incremented once with the reason `plan-miss` (`aioros.reason`), tagged with the route (`aioros.route`) and the answer (`aioros.answer`: `page`, `post` or `live`), so a test reads it with a `MeterListener` and a dashboard follows it, as Next.js names a page that bails out of static rendering.
 
 ### SSR-480: Every request the engine answers records why it left the plan
 
@@ -3161,3 +3161,27 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** an app whose XAML uses `OnFormFactor`, and one whose XAML does not
 - **When** the warm-up runs
 - **Then** each page of the first has plans for the light and the dark theme on a desktop, a phone and a TV, six in all; each page of the second has the light and the dark plan only.
+
+### SSR-945: A post whose state the plan cannot restore is a warning naming the control
+
+*Precedent: a code-behind handler that changes a control's travelling state sends every such post to the engine (the lab's Harvest), which was logged only at debug level; SSR-513 names the place that keeps a plan from being kept.*
+
+- **Given** a page whose plan writes a travelling state `_s0` for a control at `Pages/inbox/Page.axaml(35,8)`, and a host with logging
+- **When** a post carries a value of `_s0` the plan cannot restore
+- **Then** one warning `PlanUnrestored` (category `Aioros.Pages.PlanMisses`) says `/inbox is answered by the engine (post, unrestored-state): travelling states it cannot restore: _s0 (Pages/inbox/Page.axaml(35,8))`.
+
+### SSR-946: The warm-up does not count a page its plan cannot write
+
+*Precedent: the warm-up's count is what a host, a probe or a bench reads (SSR-244); a page whose plan misses on the warm-up's own request is answered by the engine on every request, as the lab's Cellar was while the count called it compiled.*
+
+- **Given** a page whose compiled plan throws a `PlanMissException` at `Pages/cellar/Page.axaml(9,4)` when it writes the warm-up's request
+- **When** the warm-up runs and is reported
+- **Then** the page's outcome is unplanned, a warning says `Pages/cellar/Page.axaml(9,4): /cellar is answered by the engine: its plan cannot write a request of it: a value the compiled page did not hold: White`, and `Warm-up finished: 0 of 1 pages compiled in 7 ms`.
+
+### SSR-947: The warm-up samples a route with parameters from the links of its pages
+
+*Precedent: Next.js prerenders the dynamic routes `generateStaticParams` names and renders the others on their first request; a crawler finds a route's URLs in the links of the pages it reached. Found in the lab's Shelf (`/book/[id]`) and Parcel (`/parcel/[id]`), which the warm-up skipped and counted as not compiled.*
+
+- **Given** an app whose `/` links `/book/bread` and `/about`, a page `/book/{id}` listed before it, and a page `/tags/{tag}` no link, precompile source or sitemap names
+- **When** the warm-up runs and is reported
+- **Then** the outcomes keep the pages' order, `/book/{id}` is compiled for `/book/bread` (`id` is `bread`), `/tags/{tag}` is deferred with the information `/tags/{tag} is skipped, a route with parameters: no link of the app's pages, precompile source or sitemap gives a URL for it, so its first request compiles its plan`, and the warm-up finishes with `Warm-up finished: 2 of 3 pages compiled in 3 ms, 1 with route parameters left to their first request`.

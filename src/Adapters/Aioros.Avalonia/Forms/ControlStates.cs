@@ -136,7 +136,7 @@ internal static class ControlStates
             plan.Value(control, property);
         }
 
-        plan.Add(new StateValueNode(Prefix + index.ToString(CultureInfo.InvariantCulture), plan.End()));
+        plan.Add(new StateValueNode(Prefix + index.ToString(CultureInfo.InvariantCulture), plan.End()) { At = Plans.SourcePositions.Of(control, []) });
     }
 
     /// <summary>The state node of a travelling property bound two way to a model path, of a type a post's text parses to without Avalonia; a flag's path with its negations (ENGINE-550).</summary>

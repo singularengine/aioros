@@ -110,7 +110,12 @@ internal sealed class PlanRecorder
 
     public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0, int? fixedId = null, bool optional = false, bool reserved = false) => _builder.Add(field is null && key is null && !button && fixedId is null && !optional && !reserved ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional, Reserved = reserved });
 
-    public void Add(IPlanNode node) => _builder.Add(node);
+    public void Add(IPlanNode node) => _builder.Add(node switch
+    {
+        LearnedNode { At: null } learned => learned with { At = SourcePositions.Of(null, _writing) },
+        TypeSwitchNode { Exact: true, At: null } types => types with { At = SourcePositions.Of(null, _writing) },
+        _ => node,
+    });
 
     public void Value(AvaloniaObject target, AvaloniaProperty property, ValueFormat format = ValueFormat.Text, string? argument = null)
     {
@@ -120,7 +125,7 @@ internal sealed class PlanRecorder
         }
 
         var text = ValueFormats.Apply(format, target.GetValue(property), argument);
-        if (format is ValueFormat.Icon or ValueFormat.SvgPaintDefs)
+        if (format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.SpannedGradient)
         {
             Literal(text);
         }

@@ -152,6 +152,12 @@ function morphNodes(current, next) {
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
 let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
+let earlyMenu = 0;
+document.addEventListener("contextmenu", e => {
+  if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;
+  e.preventDefault();
+  earlyMenu = [e.target, e.clientX, e.clientY];
+}, true);
 let retiredStyles = [];
 const retireStyles = styles => {
     styles.forEach(o => o.remove());
@@ -197,7 +203,12 @@ const retireStyles = styles => {
     });
     pointerModule || importWhenPresent("[data-aioros-pointer]", "/_aioros/pointer.js", x => pointerModule = x);
     morphModule || importWhenPresent("[data-aioros-morph]", "/_aioros/morph.js", x => morphModule = x);
-    overlayModule || importWhenPresent("[data-aioros-overlay]", "/_aioros/overlay.js", x => overlayModule = x);
+    overlayModule || importWhenPresent("[data-aioros-overlay]", "/_aioros/overlay.js", x => {
+      overlayModule = x;
+      const [t, cx, cy] = earlyMenu || [];
+      earlyMenu = 0;
+      t?.isConnected && t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy }));
+    });
     keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar]", "/_aioros/keys.js", x => keysModule = x);
     splitModule ? splitModule.i() : importWhenPresent("[data-aioros-split]", "/_aioros/split.js", x => splitModule = x);
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);

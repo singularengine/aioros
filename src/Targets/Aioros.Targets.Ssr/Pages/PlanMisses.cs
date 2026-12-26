@@ -12,7 +12,9 @@ namespace Aioros.Targets.Ssr.Pages;
 /// <see cref="MeterName"/> meter, tagged with the page's route, the answer and the reason it left the plan
 /// (<see cref="ReasonTag"/>), so a dashboard sees which cause sends a route to the engine. A plan that cannot write a
 /// request's models (<see cref="PlanMissException"/>) is also logged as a warning (<c>PlanMissed</c>, category
-/// <c>Aioros.Pages.PlanMisses</c>), as Next.js names a page that bails out of static rendering.
+/// <c>Aioros.Pages.PlanMisses</c>), led by the place in the XAML of the slot that missed when the plan knows it, as Next.js
+/// names a page that bails out of static rendering; a post whose travelling state the plan cannot restore is a warning
+/// too (<c>PlanUnrestored</c>), naming the control's place, and the other reasons are logged at debug level.
 /// </summary>
 public static class PlanMisses
 {
@@ -88,11 +90,14 @@ public static class PlanMisses
     /// <summary>A post the plan declined for another reason, such as a button it did not write.</summary>
     public const string Declined = "declined";
 
-    private static readonly Action<ILogger, string, string, string, Exception?> Missed =
-        LoggerMessage.Define<string, string, string>(LogLevel.Warning, new EventId(1, "PlanMissed"), "{Route} is answered by the engine ({Answer}): {Reason}");
+    private static readonly Action<ILogger, string, string, string, string, Exception?> Missed =
+        LoggerMessage.Define<string, string, string, string>(LogLevel.Warning, new EventId(1, "PlanMissed"), "{At}{Route} is answered by the engine ({Answer}): {Reason}");
 
     private static readonly Action<ILogger, string, string, string, string, Exception?> Left =
         LoggerMessage.Define<string, string, string, string>(LogLevel.Debug, new EventId(2, "LeftThePlan"), "{Route} is answered by the engine ({Answer}, {Reason}): {Detail}");
+
+    private static readonly Action<ILogger, string, string, string, string, Exception?> Unrestored =
+        LoggerMessage.Define<string, string, string, string>(LogLevel.Warning, new EventId(4, "PlanUnrestored"), "{Route} is answered by the engine ({Answer}, {Reason}): {Detail}");
 
     private static readonly Action<ILogger, string, string, string?, Exception?> Unkeeping =
         LoggerMessage.Define<string, string, string?>(LogLevel.Warning, new EventId(3, "PlanUnkept"), "{At}{Route} cannot keep a plan, so the engine renders every request of it: {Reason}");
@@ -122,7 +127,7 @@ public static class PlanMisses
     {
         if (http.RequestServices.GetService<ILoggerFactory>() is { } logs)
         {
-            Missed(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, miss.Message, null);
+            Missed(logs.CreateLogger("Aioros.Pages.PlanMisses"), miss.Located, page.Route, answer, miss.Message, null);
         }
 
         Record(http, page, answer, PlanMiss, miss.Message);
@@ -133,7 +138,7 @@ public static class PlanMisses
         OffPlanLog.Note(http, reason);
         if (detail is not null && reason != PlanMiss && http.RequestServices.GetService<ILoggerFactory>() is { } logs)
         {
-            Left(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, reason, detail, null);
+            (reason == UnrestoredState ? Unrestored : Left)(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, reason, detail, null);
         }
 
         http.RequestServices.GetService<PlanMissCounter>()?.Add(page.Route, answer, reason, detail ?? reason);

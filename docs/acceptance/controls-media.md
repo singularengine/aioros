@@ -651,3 +651,19 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Then** the plan is reusable, the first link is `<path d="M20 80C60 80 60 20 100 20"`, and the page matches its desktop render within 3% of its pixels.
 - **Given** the same connector drawn with an `ArcSegment` whose `Point` the item binds, which the plan does not follow
 - **Then** the plan is not reusable and its failure names the first point it does not follow, `PathFigure.StartPoint is bound, and the plan does not follow it`.
+
+### MEDIA-273: A path whose data the model gives keeps the plan in a canvas of shapes
+
+*Precedent: Avalonia's `Shape.CalculateSizeAndTransform` (`Shapes/Shape.cs`) draws an unstretched path at its geometry's own coordinates, so the data is the only thing that changes per value, as BoundGeometry writes a bound geometry outside a canvas (MEDIA-133). Found in the lab's Trailhead, whose route is two `Path`s bound to the trail's `Route` in a `Canvas` inside a `Viewbox`.*
+
+- **Given** a `Viewbox` around a sized `Canvas` holding two `Path`s whose `Data` the model gives as path markup, one dashed
+- **When** the page is compiled and its plan written for two trails
+- **Then** the plan is reusable and writes, for each, what Avalonia renders, the canvas's drawing over its own area with the paths' data as slots.
+
+### MEDIA-274: A stroke's relative gradient follows the geometry the model gives
+
+*Precedent: a stroke's relative brush spans the geometry's bounds widened by half the stroke (`ShapePaint`, as Skia paints a pen over the pen's bounds), a box that moves with each geometry. Found in the lab's Kiln, whose firing curve is a `Polyline` with bound points and a vertical gradient stroke.*
+
+- **Given** a polyline whose points the model gives and whose stroke is a vertical `LinearGradientBrush` in relative units, alone in a canvas of shapes, and again beside a `TextBlock` and a `Line` in a canvas of controls
+- **When** each page is compiled and its plan written for two curves
+- **Then** both plans are reusable and write what Avalonia renders, the gradient in `userSpaceOnUse` at each curve's widened bounds (`x1="-1.5" y1="211.5" x2="-1.5" y2="8.5"` for points from `0,210` to `620,10` stroked 3 px).

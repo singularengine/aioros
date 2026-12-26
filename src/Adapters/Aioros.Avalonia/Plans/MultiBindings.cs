@@ -95,6 +95,11 @@ internal static class MultiBindings
         {
             plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding the plan cannot follow");
         }
+        else if (paths.FirstOrDefault(path => path is not null && Implicit((target as StyledElement)?.DataContext, path) is not null) is { } hidden)
+        {
+            plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding that reads {hidden}, a member {Implicit((target as StyledElement)?.DataContext, hidden)} implements only through an interface, which a compiled binding reads through the type it declares and the plan's paths do not");
+            return null;
+        }
 
         return paths;
     }
@@ -114,6 +119,36 @@ internal static class MultiBindings
 
         value = string.IsNullOrEmpty(description) ? source : PropertyPaths.Getter(description)(source);
         return true;
+    }
+
+    /// <summary>
+    /// The type along a simple path from the scope that has the next member only as an interface's (Roster's
+    /// <c>Squad.Count</c> on the list a collection expression builds for an <c>IReadOnlyList&lt;T&gt;</c>), or nothing.
+    /// </summary>
+    private static string? Implicit(object? scope, string path)
+    {
+        if (!ElementBindings.IsSimplePath(path))
+        {
+            return null;
+        }
+
+        foreach (var member in path.TrimStart('!').Split('.'))
+        {
+            if (scope is null)
+            {
+                return null;
+            }
+
+            var type = scope.GetType();
+            if (type.GetProperty(member, BindingFlags.Public | BindingFlags.Instance) is not { } read)
+            {
+                return type.GetInterfaces().Any(face => face.GetProperty(member) is not null) ? type.Name : null;
+            }
+
+            scope = read.GetIndexParameters().Length == 0 ? read.GetValue(scope) : null;
+        }
+
+        return null;
     }
 
     private static string Kept(List<object?> constants, object? value)

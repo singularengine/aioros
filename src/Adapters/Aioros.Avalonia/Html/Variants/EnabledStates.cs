@@ -105,7 +105,7 @@ internal static class EnabledStates
             leases.ForEach(lease => lease?.Dispose());
             leases.Clear();
             leases.Add(LocalBindings.Override(control, InputElement.IsEnabledProperty, enabled));
-            if (enabled && !control.IsEffectivelyEnabled && Command(control) is { } command)
+            if (enabled && !control.IsEffectivelyEnabled && Command(control) is { } command && control.GetValue(command) is not null)
             {
                 leases.Add(LocalBindings.Override(control, command, Always.Instance));
             }

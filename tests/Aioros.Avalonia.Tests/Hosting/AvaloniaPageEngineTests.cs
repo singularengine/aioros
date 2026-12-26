@@ -488,9 +488,9 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
             """;
         var models = new[] { Tile.On, Tile.Off, new Tile(false, "none", 0, [], "#000000", "true", new Circle(1), 0, 9, "Left") };
         var planned = await fixture.CompileAsync(Xaml, Tile.Off);
+        Assert.True(planned.Reusable, planned.Failure);
         var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
 
-        Assert.True(planned.Reusable, planned.Failure);
         foreach (var model in models)
         {
             var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, model), model);

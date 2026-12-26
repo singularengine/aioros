@@ -229,6 +229,38 @@ public sealed class OverlayScriptTests
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-22")]
+    public async Task AContextMenuOpenedBeforeTheOverlayModuleLoadsOpensOnceItHasAsync()
+    {
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode(Styles + """
+            <span class="ctx" data-aioros-overlay data-aioros-context="m1"><div id="area" style="position:absolute;left:100px;top:100px;width:200px;height:100px;background:#eee">Area</div>
+              <div popover id="m1" role="menu" data-aioros-overlay class="menu cm" style="width:150px;height:80px;padding:0;border:0"><button type="button" role="menuitem" tabindex="-1" id="c1">Copy</button></div></span>
+            """)], []);
+        await using var app = await HostAsync(site, [new PageDefinition("/overlays", "Pages/overlays/Page.axaml", _ => new Overlaid(), [])]);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchAsync(playwright);
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+        var held = new TaskCompletionSource<IRoute>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await page.RouteAsync($"**{OverlayScript.Prefix}**", route =>
+        {
+            held.TrySetResult(route);
+            return Task.CompletedTask;
+        });
+        await page.GotoAsync(Address(app) + "/overlays");
+        var module = await held.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        await page.Mouse.ClickAsync(160, 140, new() { Button = MouseButton.Right });
+        var before = await page.EvaluateAsync<bool>("() => document.getElementById('m1').matches(':popover-open')");
+        await module.ContinueAsync();
+        await page.Locator("#m1:popover-open").WaitForAsync();
+        var box = await page.EvaluateAsync<string>("() => { const r = document.getElementById('m1').getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }");
+
+        Assert.False(before);
+        Assert.Equal("160,140", box);
+    }
+
+    [Fact]
     [Trait("AC", "OVERLAY-06")]
     public async Task HoverCardsOpenAndCloseAfterTheirDelaysAsync()
     {

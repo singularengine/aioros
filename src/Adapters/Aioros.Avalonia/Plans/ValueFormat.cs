@@ -35,4 +35,6 @@ internal enum ValueFormat
     ArcDefinitions,
     LayoutBox,
     LayoutPlacement,
+    SpannedGradient,
+    SpannedGradientId,
 }

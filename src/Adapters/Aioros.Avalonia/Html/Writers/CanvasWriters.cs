@@ -15,7 +15,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// <summary>
 /// A <see cref="Canvas"/> of shapes as a drawing: a box at the size Avalonia arranges it at, none on a side it gives no
 /// size, holding one <c>&lt;svg&gt;</c> over what its shapes draw, the canvas's own area and every shape's painted bounds
-/// (outside the canvas too, as Avalonia draws them), whose view box starts where that area does so user units are the
+/// (outside the canvas too, as Avalonia draws them; only the canvas's own area when the model gives a shape's geometry,
+/// what it paints outside shown by the drawing's visible overflow), whose view box starts where that area does so user units are the
 /// canvas's CSS pixels as in Avalonia: each shape is the element of its rendered geometry (its stretch and its size
 /// applied), placed where the canvas arranges it (<c>Canvas.Left</c>/<c>Top</c>, else <c>Right</c>/<c>Bottom</c>, else 0),
 /// in <c>ZIndex</c> order, with its opacity and render transform. A canvas holding controls, or shapes placed by a binding,
@@ -54,6 +55,12 @@ internal static class CanvasWriters
 
         var size = LayOut(canvas, filled);
         var children = canvas.Children.OfType<Shape>().Where(child => child.IsVisible).OrderBy(child => child.ZIndex).ToList();
+        var given = children.Any(child => Vectors.BoundGeometry.Property(context, child) is not null);
+        if (context.Plan.Planning && given && !(size.Width > 0 && size.Height > 0))
+        {
+            context.Plan.Fail("a canvas with no size of its own draws a geometry the model gives, and its drawing's area is what that geometry paints");
+        }
+
         var background = CssValues.Paint(canvas.Background, size);
         var style = context.Box(canvas, parent);
         style.Append("display:flow-root;contain:size;");
@@ -63,7 +70,7 @@ internal static class CanvasWriters
         context.Plan.Literal("<div");
         context.Root(canvas, null, style);
         context.Plan.Literal(">");
-        if (children.Count > 0 && Drawn(size, children) is { } area)
+        if (children.Count > 0 && (given && size.Width > 0 && size.Height > 0 ? new Rect(size) : Drawn(size, children)) is { } area)
         {
             WriteDrawing(context, children, area, hidden);
         }
@@ -102,6 +109,14 @@ internal static class CanvasWriters
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }
+
+    /// <summary>
+    /// Whether the shape is an unstretched path whose data the model gives and whose paint does not depend on its bounds
+    /// (Trailhead's route), written as the slots of each geometry (<see cref="Vectors.BoundGeometry"/>) at the place the
+    /// canvas arranges it.
+    /// </summary>
+    private static bool Traced(HtmlContext context, Shape shape) =>
+        shape is global::Avalonia.Controls.Shapes.Path { Stretch: Stretch.None } && Vectors.BoundGeometry.Property(context, shape) is not null && Vectors.BoundGeometry.Paintable(shape);
 
     /// <summary>
     /// Whether a shape's points or data come from a binding that does not read the model, the bounds of other controls
@@ -175,7 +190,14 @@ internal static class CanvasWriters
     private static void WriteShape(HtmlContext context, Shape shape, SvgPaints paints, Rect area)
     {
         var pointed = shape is Polyline or Polygon && shape.Stretch == Stretch.None;
-        ShapeWriters.FailWhenBound(context, shape, pointsFollow: pointed, paints: paints);
+        var traced = Traced(context, shape);
+        var given = pointed && Vectors.BoundGeometry.Property(context, shape) is not null;
+        if (context.Plan.Planning && given && !Vectors.BoundGeometry.Paintable(shape))
+        {
+            context.Plan.Fail($"{shape.GetType().Name}.Points is bound, and its paint depends on the shape's geometry: {BoxedGradients.Unboxed}");
+        }
+
+        ShapeWriters.FailWhenBound(context, shape, pointsFollow: pointed || traced, paints: paints);
         var motion = new StringBuilder();
         var animated = MotionStyles.Append(shape, motion, context.Sheet);
         var moving = motion.Length > 0;
@@ -183,20 +205,37 @@ internal static class CanvasWriters
         filter += paints.Mask(shape.OpacityMask, new Rect(shape.Bounds.Size)) is { } mask ? $" mask=\"{mask}\"" : string.Empty;
         var placement = (moving ? Moving(context, shape, motion, animated) : Placement(shape)) + filter;
         context.Plan.Literal(moving ? $"<g{Position(shape.Bounds)}>" : string.Empty);
+        WriteElement(context, shape, paints, placement, (pointed, traced, given));
+        context.Plan.Literal(moving ? "</g>" : string.Empty);
+    }
+
+    /// <summary>The shape's element: its points or its path data as slots when the model gives them, its rendered geometry otherwise.</summary>
+    private static void WriteElement(HtmlContext context, Shape shape, SvgPaints paints, string placement, (bool Pointed, bool Traced, bool Given) drawn)
+    {
+        var (pointed, traced, given) = drawn;
         if (pointed)
         {
             var (tag, points, rule) = shape is Polyline polyline ? ("polyline", Polyline.PointsProperty, polyline.FillRule) : ("polygon", Polygon.PointsProperty, ((Polygon)shape).FillRule);
             context.Plan.Literal($"<{tag}{placement} points=\"");
             context.Plan.Value(shape, points, ValueFormat.Points);
             context.Plan.Literal("\"");
-            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd) + "/>" + paints.Beside());
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, given ? default : shape.DefiningGeometry?.Bounds ?? default, Matrix.Identity, rule == FillRule.EvenOdd) + "/>" + paints.Beside());
+        }
+        else if (traced)
+        {
+            var argument = $"path|0|NaN|NaN|{(shape.Fill is null ? 0 : 1)}";
+            context.Plan.Literal($"<path{placement} d=\"");
+            context.Plan.ModelValue(shape, global::Avalonia.Controls.Shapes.Path.DataProperty, ValueFormat.ShapeData, argument);
+            context.Plan.Literal("\"");
+            paints.Write(context.Plan, ShapePaint.Attributes(shape, paints, default, Matrix.Identity, evenOdd: false));
+            context.Plan.Literal(" fill-rule=\"");
+            context.Plan.ModelValue(shape, global::Avalonia.Controls.Shapes.Path.DataProperty, ValueFormat.ShapeRule, argument);
+            paints.Write(context.Plan, "\"/>" + paints.Beside());
         }
         else if (ShapeElements.Of(shape.RenderedGeometry, shape.Fill is not null) is { } element)
         {
             paints.Write(context.Plan, ShapePaint.Markup(shape, element, paints, placement, element.Bounds, Matrix.Identity));
         }
-
-        context.Plan.Literal(moving ? "</g>" : string.Empty);
     }
 
     /// <summary>

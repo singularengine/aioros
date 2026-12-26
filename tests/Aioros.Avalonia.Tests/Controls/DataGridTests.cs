@@ -234,7 +234,7 @@ public sealed partial class DataGridTests(EngineFixture fixture)
         var editor = await tab.EvaluateAsync<string>("""
             () => {
               const box = document.querySelector('td[data-editing]>.aioros-edited'), input = box.matches('input') ? box : box.querySelector('input'), td = box.parentElement;
-              const [b, c, s] = [box.getBoundingClientRect(), td.getBoundingClientRect(), getComputedStyle(input)];
+              const [b, c, s] = [box.getBoundingClientRect(), td.getBoundingClientRect(), getComputedStyle(box)];
               return [input.value, input.selectionStart + '-' + input.selectionEnd, s.fontSize, s.padding, input.hasAttribute('name') || input.hasAttribute('data-change'), Math.abs(b.width - c.width) < 1 && Math.abs(b.height - c.height) < 1].join('|');
             }
             """);

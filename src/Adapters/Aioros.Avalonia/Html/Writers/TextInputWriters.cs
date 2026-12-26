@@ -8,6 +8,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -66,9 +67,13 @@ internal static class TextInputWriters
     /// </summary>
     private const double MostOff = 1;
 
+    /// <summary>What decides whether a box is taller than its line: bound to the model, it could decide differently for another value than the compiled page's, so the box stays a plain <c>&lt;input&gt;</c>.</summary>
+    private static readonly AvaloniaProperty[] Sizing =
+        [Layoutable.HeightProperty, Layoutable.MinHeightProperty, TemplatedControl.PaddingProperty, TemplatedControl.BorderThicknessProperty, TextBox.LineHeightProperty, TemplatedControl.FontSizeProperty, TextBox.VerticalContentAlignmentProperty];
+
     private static string? Placed(TextBox box)
     {
-        if (box.VerticalContentAlignment == VerticalAlignment.Center
+        if (box.VerticalContentAlignment == VerticalAlignment.Center || Sizing.Any(property => LocalBindings.IsBound(box, property))
             || (!double.IsNaN(box.LineHeight) && box.LineHeight > 0 ? box.LineHeight : LineSpacing.Line(box, box.FontSize)) is not { } text)
         {
             return null;

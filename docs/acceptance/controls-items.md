@@ -930,8 +930,8 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 *Precedent: a plan writes a bound list's item template once (RepeatNode), and learns per value what it cannot compute (LearnedNode), as the lab's converted geometries are learned from the page's instances (LearnedValues); a tracing JIT keeps a trace for each guard value it meets, and WPF and Avalonia apply a templated control's own values per item through its template and its styles. Found in the lab's Nimbus, whose `SeatTile.Letter`, `IsOccupied` and `IsExitRow`, bound in a seat map's item template, sent every request to the engine.*
 
 - **Given** an items control of berths whose item template is an app's templated control with its `Letter` shown by its template, its `IsTaken` flag setting a `:taken` pseudo-class that styles its background and replaces the shown letter, its `Tone` enum selected by a style, and a bound tooltip
-- **When** the page is compiled for three berths and written from its plan for four others
-- **Then** the page keeps its plan, also read back from a plans file, and writes each berth as Avalonia renders it: the letter as a slot of the item (`>E<`), each flag value from the body learned for it (`>x<` for a taken berth), whatever the items hold.
+- **When** the page is compiled for three berths, the first of them taken, and written from its plan for four others
+- **Then** the page keeps its plan, also read back from a plans file, and writes each berth as Avalonia renders it: the letter as a slot of the item where the template shows it (`>E<`), and not learned where the taken style hides it under its cross (`>x<`), each flag value from the body learned for it, whatever letters the items hold.
 
 ### ITEMS-331: An app's button in a bound list follows each item's brush and geometry
 
@@ -968,3 +968,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a tree view of relatives bound to the model through a `TreeDataTemplate` of their children, its `SelectedItem` bound two way to the model
 - **When** the page is compiled for a model whose selection is a child and written from its plan for one whose selection is the second root
 - **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and the selected item's radio is the third written (`value="2" checked`, after the first root and its child) beside that item's name (`June`).
+
+### ITEMS-335: A button in a planned grid's rows is numbered as the engine numbers it
+
+*Precedent: a field in a bound list's item is numbered in the order the page writes it, never by its place in the tree, since every item holds the same place (FieldIdentity, as React keys a list's children apart from `useId`); a data grid's rows are such items though `DataGrid` is no `ItemsControl`. Found in the lab's Relay, whose flag button in a template column (`CommandParameter="{Binding}"`) made the plan write another button id than the engine and the warm-up drop the plan.*
+
+- **Given** a data grid of messages bound to the model, its first column a template column holding a button bound to the page's command with the row as its parameter
+- **When** the page is compiled and written from its plan for another list of messages
+- **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and the first row's button is numbered as the engine numbers it (`name="_btn" value="0|…"`).

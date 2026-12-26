@@ -219,4 +219,30 @@ public sealed class LimitPlanTests(EngineFixture fixture)
 
         Assert.Matches("value=\"2\" checked>.*June", EngineFixture.Body(planned, Pedigree.Other()));
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-335")]
+    public async Task AButtonInAPlannedGridsRowsIsNumberedAsTheEngineNumbersItAsync()
+    {
+        const string Body = """
+            <DataGrid Name="Grid" ItemsSource="{Binding Messages}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="400" Width="500">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Width="44">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="m:MailRow">
+                      <Button Content="F" Command="{Binding #Grid.((m:MailGrid)DataContext).FlagCommand}" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+            """;
+        var (a, b) = (MailGrid.First(), MailGrid.Other());
+        a.Messages.GroupDescriptions.Clear();
+        b.Messages.GroupDescriptions.Clear();
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, a, b);
+
+        Assert.Contains("name=\"_btn\" value=\"0|", EngineFixture.Body(planned, b), StringComparison.Ordinal);
+    }
 }

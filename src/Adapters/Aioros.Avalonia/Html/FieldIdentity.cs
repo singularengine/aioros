@@ -18,14 +18,14 @@ internal static class FieldIdentity
     private const uint Offset = 2166136261;
     private const uint Prime = 16777619;
 
-    /// <summary>The control's structural id, or none inside a bound list's item or a calendar, whose fields the plan numbers as it writes them.</summary>
+    /// <summary>The control's structural id, or none inside a bound list's item, a data grid's row or a calendar, whose fields the plan numbers as it writes them.</summary>
     public static int? Of(Control control, Control? root) => Generated(control, root) ? null : Hash(control, root);
 
     private static bool Generated(Control control, Control? root)
     {
         for (var ancestor = Parent(control).Parent; ancestor is not null and not TopLevel && !ReferenceEquals(ancestor, root); ancestor = Parent(ancestor).Parent)
         {
-            if (ancestor is ItemsControl { ItemsSource: not null } or Calendar or CalendarItem)
+            if (ancestor is ItemsControl { ItemsSource: not null } or DataGrid { ItemsSource: not null } or Calendar or CalendarItem)
             {
                 return true;
             }

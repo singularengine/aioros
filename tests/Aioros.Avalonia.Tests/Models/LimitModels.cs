@@ -105,7 +105,7 @@ public sealed class Cabin(params BerthChoice[] berths)
 {
     public IReadOnlyList<BerthChoice> Berths { get; } = berths;
 
-    public static Cabin First { get; } = new(new("A", false, Tone.Calm, "window"), new("B", true, Tone.Warn, "middle"), new("C", false, Tone.Alert, "aisle"));
+    public static Cabin First { get; } = new(new("A", true, Tone.Calm, "window"), new("B", false, Tone.Warn, "middle"), new("C", false, Tone.Alert, "aisle"));
 
     public static Cabin Other { get; } = new(new("D", true, Tone.Alert, "aisle"), new("E", false, Tone.Calm, "middle"), new("F", true, Tone.Calm, "window"), new("G", false, Tone.Warn, "exit"));
 }
@@ -263,6 +263,10 @@ public sealed class MailGrid
     public global::Avalonia.Collections.DataGridCollectionView Messages { get; }
 
     public MailRow? Selected { get; set; }
+
+    public string Flagged { get; private set; } = string.Empty;
+
+    public System.Windows.Input.ICommand FlagCommand => new CommunityToolkit.Mvvm.Input.RelayCommand<MailRow>(row => Flagged = row?.Subject ?? string.Empty);
 
     public static MailGrid First() => new(2, new("Today", "Standup notes"), new("Today", "Lunch"), new("Yesterday", "Invoice <42>"));
 

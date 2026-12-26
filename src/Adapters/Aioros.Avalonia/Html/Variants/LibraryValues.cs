@@ -43,7 +43,7 @@ internal static partial class LibraryValues
     {
         if (InBoundList(control))
         {
-            var shown = Slotted(plan, control, candidates, expanding, write, partial: true) is null ? [] : Shown(control, candidates);
+            List<AvaloniaProperty> shown = [.. candidates.Where(property => (FromLibrary(property.OwnerType) || property == ContentControl.ContentProperty) && property.PropertyType != typeof(bool) && Probe(control, property) is not null)];
             foreach (var property in candidates)
             {
                 expanding.Add((control, property));
@@ -51,7 +51,7 @@ internal static partial class LibraryValues
 
             try
             {
-                ItemValues.Write(plan, control, [.. candidates.Except(shown)], write);
+                ItemValues.Write(plan, control, candidates, shown, () => Shown(control, candidates), write, () => Reslotted(plan, control, candidates, expanding, write), property => Unread(plan, control, property, write));
             }
             finally
             {
@@ -161,6 +161,46 @@ internal static partial class LibraryValues
                 expanding.Remove((control, property));
             }
         }
+    }
+
+    /// <summary>The control written with the texts its template shows as slots for the values set above its other bindings, or nothing; the candidates stay expanding.</summary>
+    private static ImmutableArray<IPlanNode>? Reslotted(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
+    {
+        var body = Slotted(plan, control, candidates, expanding, write, partial: true);
+        foreach (var property in candidates)
+        {
+            expanding.Add((control, property));
+        }
+
+        return body;
+    }
+
+    /// <summary>
+    /// Whether the control writes the same trace for another text in the property, none of its other own properties
+    /// changing with it: what its template shows for the values set above its other bindings hides it. A number is
+    /// always learned, since a nearby value may lay the control out the same.
+    /// </summary>
+    private static bool Unread(PlanRecorder plan, Control control, AvaloniaProperty property, Action write)
+    {
+        if (control.GetValue(property) is not string || Probe(control, property) is not { } probe)
+        {
+            return false;
+        }
+
+        var first = Record(plan, write);
+        var own = Own(control, [property]);
+        var same = false;
+        using (LocalBindings.Probe(control, property, probe))
+        {
+            Settled.Rebuilt(control);
+            if (Own(control, [property]).SequenceEqual(own) && Record(plan, write) is { Failure: null } second && first.Failure is null)
+            {
+                same = Traced(first.Body) is { } json && Traced(second.Body) == json;
+            }
+        }
+
+        Settled.Rebuilt(control);
+        return same;
     }
 
     /// <summary>The candidates the control's template shows, which a slot may write for any value: a text, or a number.</summary>

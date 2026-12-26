@@ -23,7 +23,15 @@ internal static class ItemValues
 {
     private const int MostBodies = 64;
 
-    public static void Write(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, Action write)
+    public static void Write(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, Action write) =>
+        Write(plan, control, candidates, [], static () => [], write, static () => null, static _ => false);
+
+    /// <summary>
+    /// Learns the candidates by the values the items take, those the template may show (<paramref name="showable"/>) as
+    /// slots wherever the values learned before them let the template show them (<paramref name="shown"/>,
+    /// <paramref name="slotted"/>: a seat's letter, which a taken seat's style replaces with a cross), else by value too.
+    /// </summary>
+    public static void Write(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, IReadOnlyCollection<AvaloniaProperty> showable, Func<IReadOnlyCollection<AvaloniaProperty>> shown, Action write, Func<ImmutableArray<IPlanNode>?> slotted, Func<AvaloniaProperty, bool> unread)
     {
         if (candidates.Length > 0 && Unlearnable(control) is { } reason)
         {
@@ -32,26 +40,26 @@ internal static class ItemValues
             return;
         }
 
-        var learned = new List<(AvaloniaProperty Property, string Path, List<object?> Values)>();
+        var learned = new List<Entry>();
         foreach (var property in candidates)
         {
             if (plan.PathOf(control, property) is { } path && !path.StartsWith('^'))
             {
-                learned.Add((property, path, Values(control, property)));
+                learned.Add(new Entry(property, path, Values(control, property)));
             }
         }
 
-        if (learned.Aggregate(1L, static (product, entry) => product * Math.Max(1, entry.Values.Count)) > MostBodies)
+        if (learned.Aggregate(1L, static (product, entry) => product * Math.Max(1, entry.Taken.Count)) > MostBodies)
         {
             plan.Fail($"{control.GetType().Name} takes more than {MostBodies} combinations of its bound values ({string.Join(", ", learned.Select(entry => entry.Property.Name))}) in the items of its list, which the plan does not learn one by one");
             write();
             return;
         }
 
-        var held = candidates.Select(property => ConstantBindings.LearnedConstant(control, property)).ToList();
+        var held = candidates.Where(property => !showable.Contains(property)).Select(property => ConstantBindings.LearnedConstant(control, property)).ToList();
         try
         {
-            foreach (var node in Bodies(plan, control, learned, 0, write))
+            foreach (var node in Bodies(new Learning(plan, control, showable, shown, write, slotted) { Unread = unread }, learned, tried: false))
             {
                 plan.Add(node);
             }
@@ -63,16 +71,69 @@ internal static class ItemValues
         }
     }
 
-    private static ImmutableArray<IPlanNode> Bodies(PlanRecorder plan, Control control, List<(AvaloniaProperty Property, string Path, List<object?> Values)> learned, int index, Action write)
+    private sealed record Learning(PlanRecorder Plan, Control Control, IReadOnlyCollection<AvaloniaProperty> Showable, Func<IReadOnlyCollection<AvaloniaProperty>> Shown, Action WriteControl, Func<ImmutableArray<IPlanNode>?> Slotted)
     {
-        if (index == learned.Count)
+        /// <summary>Whether the control writes the same for another value of a property its template does not show for the values set so far (a taken seat's letter, under its cross), so it is not learned there.</summary>
+        public required Func<AvaloniaProperty, bool> Unread { get; init; }
+    }
+
+    /// <summary>
+    /// The bodies for the values still to learn: those the template does not show for the values set so far first, then
+    /// the shown ones as slots when the control traces the same for another value of them (<see cref="Learning.Slotted"/>),
+    /// else by value too.
+    /// </summary>
+    private static ImmutableArray<IPlanNode> Bodies(Learning learning, List<Entry> remaining, bool tried)
+    {
+        if (remaining.Count == 0)
         {
-            plan.Begin(plan.Scope);
-            write();
-            return plan.End();
+            learning.Plan.Begin(learning.Plan.Scope);
+            learning.WriteControl();
+            return learning.Plan.End();
         }
 
-        var (property, path, values) = learned[index];
+        if (tried || !remaining.TrueForAll(entry => learning.Showable.Contains(entry.Property)))
+        {
+            var next = remaining.Find(entry => !learning.Showable.Contains(entry.Property)) ?? remaining[0];
+            return Learned(learning, next, [.. remaining.Where(entry => entry != next)], tried);
+        }
+
+        var shown = learning.Shown();
+        if (remaining.Find(entry => !shown.Contains(entry.Property)) is { } unshown)
+        {
+            List<Entry> rest = [.. remaining.Where(entry => entry != unshown)];
+            if (!learning.Unread(unshown.Property))
+            {
+                return Learned(learning, unshown, rest, tried: false);
+            }
+
+            using (ConstantBindings.LearnedConstant(learning.Control, unshown.Property))
+            {
+                return Bodies(learning, rest, tried: false);
+            }
+        }
+
+        if (learning.Slotted() is { } body)
+        {
+            return body;
+        }
+
+        var held = remaining.ConvertAll(entry => ConstantBindings.LearnedConstant(learning.Control, entry.Property));
+        try
+        {
+            return Bodies(learning, remaining, tried: true);
+        }
+        finally
+        {
+            held.ForEach(lease => lease?.Dispose());
+        }
+    }
+
+    private sealed record Entry(AvaloniaProperty Property, string Path, List<object?> Taken);
+
+    private static ImmutableArray<IPlanNode> Learned(Learning learning, Entry entry, List<Entry> rest, bool tried)
+    {
+        var (plan, control, _, _, _, _) = learning;
+        var (property, path, values) = entry;
         var keys = ImmutableArray.CreateBuilder<string>();
         var bodies = ImmutableArray.CreateBuilder<ImmutableArray<IPlanNode>>();
         using (plan.Learning(control, property))
@@ -83,7 +144,7 @@ internal static class ItemValues
                 {
                     Settled.Rebuilt(control);
                     keys.Add(LearnedNode.KeyOf(KeyOf(value) ?? value));
-                    bodies.Add(Bodies(plan, control, learned, index + 1, write));
+                    bodies.Add(Bodies(learning, rest, tried));
                 }
             }
         }

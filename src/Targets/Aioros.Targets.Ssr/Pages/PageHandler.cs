@@ -23,6 +23,9 @@ public sealed class PageHandler
     private readonly PageAnswerWriter _writer;
     private readonly PostAnswers _posts;
 
+    /// <summary>The options the handler answers with.</summary>
+    internal SsrOptions Options => _options;
+
     public PageHandler(IPageEngine engine, PlanCache cache, SsrOptions options, IFieldResolver? fields = null, CrossSite.CrossOriginProtection? protection = null, Caching.PageCache? pages = null)
     {
         _engine = engine;

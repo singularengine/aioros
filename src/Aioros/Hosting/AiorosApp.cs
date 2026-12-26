@@ -69,6 +69,12 @@ public sealed record AiorosApp(ImmutableArray<PageDefinition> Pages, Func<Type>?
     /// </summary>
     public string? RequestedTheme { get; init; }
 
+    /// <summary>
+    /// Whether a page of the app's the web renders uses Avalonia's <c>OnFormFactor</c>, read when it is built: the web then renders each
+    /// page for the visitor's form factor, with a plan for each (GENERATOR-682).
+    /// </summary>
+    public bool FormFactors { get; init; }
+
     /// <summary>The app's stand-in for native-only pages on the web (<c>Pages/NativeOnly.axaml</c>), when it has one.</summary>
     public PageDefinition? NativeOnly { get; init; }
 

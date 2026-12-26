@@ -39,7 +39,7 @@ public sealed partial class KeptStates : IDisposable
     private readonly string _purpose;
     private readonly KeptScope _scope;
     private readonly string?[] _loaded;
-    private readonly List<(KeptMember Member, string? Text)> _replays = [];
+    private readonly List<(KeptMember Member, string? Text, bool Quiet)> _replays = [];
     private (string Plain, string Sealed)? _written;
 
     private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal)
@@ -112,20 +112,11 @@ public sealed partial class KeptStates : IDisposable
                 return false;
             }
 
-            var replayed = new List<JsonProperty>();
-            foreach (var kept in document.RootElement.EnumerateObject().Where(static kept => kept.Name != LeftOutEntry))
-            {
-                if (Replayed(kept.Name, left))
-                {
-                    replayed.Add(kept);
-                }
-                else if (!Restored(kept, models, replay: false))
-                {
-                    return false;
-                }
-            }
-
-            return replayed.TrueForAll(kept => Restored(kept, models, replay: true));
+            var entries = document.RootElement.EnumerateObject().Where(static kept => kept.Name != LeftOutEntry).ToList();
+            var replayed = entries.Where(kept => Replayed(kept.Name, left)).ToList();
+            var builders = replayed.Select(static kept => int.Parse(kept.Name, NumberStyles.None, CultureInfo.InvariantCulture)).ToList();
+            return entries.Where(kept => !Replayed(kept.Name, left)).All(kept => Restored(kept, models, replay: false, after: Index(kept.Name) is { } index && Built(index, builders)))
+                && replayed.TrueForAll(kept => Restored(kept, models, replay: true));
         }
         catch (JsonException)
         {
@@ -174,12 +165,17 @@ public sealed partial class KeptStates : IDisposable
             }
         }
 
+        var builders = carried.Where(kept => Replays(kept.Index, left) && _members[kept.Index].Replay is not null).Select(static kept => kept.Index).ToList();
         foreach (var (index, value) in carried)
         {
             var member = _members[index];
-            if (Replays(index, left) && member.Replay is not null)
+            if (builders.Contains(index))
             {
-                _replays.Add((member, value));
+                _replays.Add((member, value, false));
+            }
+            else if (Built(index, builders))
+            {
+                _replays.Add((member, value, true));
             }
             else
             {
@@ -250,18 +246,18 @@ public sealed partial class KeptStates : IDisposable
 
     /// <summary>
     /// Restores, through their setters, the members <see cref="Restore"/> or <see cref="Carry"/> left for it, after every
-    /// other: called where the page's models are created (<see cref="IModelThread"/>), as their change hooks may build
+    /// other, then the members their hooks build, into what the hooks built (SSR-942): called where the page's models are created (<see cref="IModelThread"/>), as their change hooks may build
     /// Avalonia objects. Returns <see langword="false"/> when one refuses its value or throws.
     /// </summary>
     public bool Replay(ImmutableArray<object?> models)
     {
-        var replays = _replays.ToList();
+        var replays = _replays.OrderBy(static replay => replay.Quiet).ToList();
         _replays.Clear();
-        foreach (var (member, text) in replays)
+        foreach (var (member, text, quiet) in replays)
         {
             try
             {
-                if (member.Slot < models.Length && models[member.Slot] is { } model && !member.Replay!(model, text))
+                if (member.Slot < models.Length && models[member.Slot] is { } model && !(quiet ? member.Write(model, text) : member.Replay!(model, text)))
                 {
                     return false;
                 }
@@ -358,6 +354,12 @@ public sealed partial class KeptStates : IDisposable
     private bool Replayed(string name, HashSet<int> left) =>
         int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < _members.Length && _members[index].Replay is not null && Replays(index, left);
 
+    private static int? Index(string name) => int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : null;
+
+    /// <summary>Whether a member replayed through its setter builds the member at <paramref name="index"/>, which is then written after it, into what its hooks built.</summary>
+    private bool Built(int index, List<int> builders) =>
+        index < _members.Length && builders.Exists(builder => _members[builder].Slot == _members[index].Slot && !_members[builder].Builds.IsDefaultOrEmpty && _members[builder].Builds.Contains(_members[index].Path));
+
     private bool Replays(int index, IReadOnlySet<int> left)
     {
         var member = _members[index];
@@ -370,7 +372,7 @@ public sealed partial class KeptStates : IDisposable
         LeftOut(index);
     }
 
-    private bool Restored(JsonProperty kept, ImmutableArray<object?> models, bool replay)
+    private bool Restored(JsonProperty kept, ImmutableArray<object?> models, bool replay, bool after = false)
     {
         if (kept.Name == CultureEntry)
         {
@@ -387,9 +389,9 @@ public sealed partial class KeptStates : IDisposable
         {
             var member = _members[index];
             var text = kept.Value.GetString();
-            if (replay && member.Replay is not null)
+            if ((replay && member.Replay is not null) || after)
             {
-                _replays.Add((member, text));
+                _replays.Add((member, text, after));
                 return true;
             }
 

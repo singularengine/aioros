@@ -84,6 +84,7 @@ function dropOn(target, x, y) {
 const target = (x, y) => marked(document.elementFromPoint(x, y), "o");
 function bind(el) {
   bound.add(el);
+  if (handles(el, "f")) bindPull(el);
   el.addEventListener("pointerenter", e => post(el, "e", pointer(el, e)));
   el.addEventListener("pointerleave", e => post(el, "x", pointer(el, e)));
   el.addEventListener("dragstart", e => {
@@ -97,6 +98,199 @@ function bind(el) {
     drag = { token: tokenOf(el), at: pointer(el, e), touch: e.pointerId, over: null };
   });
 }
+const holdAfter = 300,
+  holdSlop = 4,
+  mostSteps = 64,
+  busy = form => !form || form.getAttribute("aria-busy") === "true";
+let held = null,
+  swiping = null,
+  pulling = null,
+  repeating = null,
+  queued = null,
+  swallow = 0;
+function press(e) {
+  swallow = 0;
+  if (e.button !== 0) return;
+  const h = marked(e.target, "n");
+  if (h) {
+    const args = pointer(h, e);
+    held = { el: h, id: e.pointerId, x: e.clientX, y: e.clientY, args, on: false };
+    held.timer = setTimeout(() => {
+      if (!held || held.el !== h || held.dead) return;
+      held.on = true;
+      post(h, "n", "s|" + args);
+    }, holdAfter);
+  }
+  const s = marked(e.target, "s"),
+    [axes, mouse, by] = (s && s.getAttribute("data-aioros-swiper") || "").split(" ");
+  if (s && axes && (e.pointerType !== "mouse" || mouse === "m"))
+    swiping = { el: s, id: e.pointerId, x: e.clientX, y: e.clientY, h: axes.includes("x"), v: axes.includes("y"), by: +by, on: false, steps: [], vx: 0, vy: 0, t: 0 };
+  const r = e.target instanceof Element && e.target.closest("[data-aioros-repeat]");
+  if (r && !r.disabled) repeat(r);
+}
+function moveHold(e) {
+  const h = held;
+  if (!h || h.dead || h.id !== e.pointerId || Math.abs(e.clientX - h.x) < holdSlop && Math.abs(e.clientY - h.y) < holdSlop) return;
+  clearTimeout(h.timer);
+  h.dead = true;
+  if (h.on) post(h.el, "n", "c|" + h.args, 2);
+}
+function releaseHold(e) {
+  const h = held;
+  if (!h || h.id !== e.pointerId) return;
+  clearTimeout(h.timer);
+  held = null;
+  const tap = e.pointerType === "mouse" ? 4 : 10;
+  if (h.dead && (Math.abs(e.clientX - h.x) > tap || Math.abs(e.clientY - h.y) > tap) || h.on) swallow = 1;
+  if (h.on && !h.dead) post(h.el, "n", "e|" + h.args, 2);
+}
+function moveSwipe(e) {
+  const s = swiping;
+  if (!s || s.id !== e.pointerId) return;
+  if (!s.on) {
+    const h = s.h && Math.abs(s.x - e.clientX) > s.by,
+      v = s.v && Math.abs(s.y - e.clientY) > s.by;
+    if (!h && !v) return;
+    s.on = true;
+    s.x = h ? s.x - (s.x >= e.clientX ? s.by : -s.by) : e.clientX;
+    s.y = v ? s.y - (s.y >= e.clientY ? s.by : -s.by) : e.clientY;
+    try {
+      s.el.setPointerCapture(e.pointerId);
+    } catch {}
+  }
+  const dx = s.x - e.clientX,
+    dy = s.y - e.clientY,
+    t = e.timeStamp / 1000;
+  if (s.t && t > s.t) {
+    s.vx = s.vx * 0.5 + dx / (t - s.t) * 0.5;
+    s.vy = s.vy * 0.5 + dy / (t - s.t) * 0.5;
+  }
+  s.t = t;
+  const last = s.steps.length === mostSteps && s.steps[mostSteps - 1];
+  if (last) {
+    last[0] += dx;
+    last[1] += dy;
+    last[2] = s.vx;
+    last[3] = s.vy;
+  } else s.steps.push([dx, dy, s.vx, s.vy]);
+  s.x = e.clientX;
+  s.y = e.clientY;
+}
+function endSwipe(e) {
+  const s = swiping;
+  if (!s || s.id !== e.pointerId) return;
+  swiping = null;
+  if (!s.on) return;
+  swallow = 1;
+  post(s.el, "s", s.steps.map(step => step.map(num).join(",")).join(";") + "|" + num(s.vx) + "," + num(s.vy), 2);
+}
+const pullAxis = d => d === "down" ? [0, 1] : d === "up" ? [0, -1] : d === "right" ? [1, 0] : [-1, 0],
+  scrolls = n => {
+    const c = getComputedStyle(n);
+    return /auto|scroll/.test(c.overflowY + c.overflowX) && (n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth);
+  },
+  scrollerIn = (el, t) => {
+    for (let n = t instanceof Element ? t : null; n && el.contains(n); n = n.parentElement) if (scrolls(n)) return n;
+    return null;
+  },
+  atEdge = (n, [ax, ay]) => !n || (ay > 0 ? n.scrollTop <= 0 : ay < 0 ? n.scrollTop + n.clientHeight >= n.scrollHeight - 1 : ax > 0 ? n.scrollLeft <= 0 : n.scrollLeft + n.clientWidth >= n.scrollWidth - 1);
+function pullFrom(el, id, x, y, target) {
+  const [d, by] = el.getAttribute("data-aioros-pull").split(" "),
+    axis = pullAxis(d),
+    scroller = scrollerIn(el, target);
+  pulling = atEdge(scroller, axis) ? { el, id, x, y, axis, by: +by, scroller, far: 0 } : null;
+}
+function pullTo(id, x, y, e) {
+  const p = pulling;
+  if (!p || p.id !== id) return;
+  p.far = (x - p.x) * p.axis[0] + (y - p.y) * p.axis[1];
+  if (p.far > 0 && atEdge(p.scroller, p.axis) && e.cancelable) e.preventDefault();
+}
+function pullEnd(id) {
+  const p = pulling;
+  if (!p || p.id !== id) return;
+  pulling = null;
+  if (p.far >= p.by) post(p.el, "f", "", 2);
+}
+function bindPull(el) {
+  const touch = e => e.changedTouches[0];
+  el.addEventListener("touchstart", e => e.touches.length === 1 && pullFrom(el, "t" + touch(e).identifier, touch(e).clientX, touch(e).clientY, e.target), { passive: true });
+  el.addEventListener("touchmove", e => pullTo("t" + touch(e).identifier, touch(e).clientX, touch(e).clientY, e), { passive: false });
+  el.addEventListener("touchend", e => pullEnd("t" + touch(e).identifier));
+  el.addEventListener("touchcancel", () => pulling = null);
+  el.addEventListener("pointerdown", e => e.pointerType === "mouse" && e.button === 0 && el.getAttribute("data-aioros-pull").endsWith(" m") && pullFrom(el, e.pointerId, e.clientX, e.clientY, e.target));
+  el.addEventListener("pointermove", e => e.pointerType === "mouse" && pullTo(e.pointerId, e.clientX, e.clientY, e));
+  el.addEventListener("pointerup", e => e.pointerType === "mouse" && pullEnd(e.pointerId));
+}
+function repeat(b) {
+  stopRepeat();
+  const [delay, every] = b.getAttribute("data-aioros-repeat").split(" ").map(Number),
+    r = repeating = { b };
+  const tick = () => {
+    if (repeating !== r) return;
+    enqueue(b);
+    flushRepeat();
+    r.timer = setTimeout(tick, every);
+  };
+  r.timer = setTimeout(tick, delay);
+}
+function stopRepeat() {
+  if (repeating) clearTimeout(repeating.timer);
+  repeating = null;
+}
+function enqueue(b) {
+  queued = queued && queued.n === b.name && queued.v === b.value ? queued : { n: b.name, v: b.value, count: 0, form: b.closest("form") };
+  queued.count++;
+}
+function flushRepeat() {
+  const q = queued;
+  if (!q || !q.count) return;
+  const form = q.form && q.form.isConnected ? q.form : document.querySelector("form");
+  if (busy(form)) return;
+  const b = [...form.elements].find(x => x.name === q.n && x.value === q.v && !x.disabled);
+  q.count--;
+  if (!q.count) queued = null;
+  b && form.requestSubmit(b);
+}
+new MutationObserver(() => queued && flushRepeat()).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["aria-busy"] });
+addEventListener("click", e => {
+  const b = e.target instanceof Element && e.target.closest("[data-aioros-repeat]");
+  if (b && (queued || busy(b.closest("form")))) {
+    e.preventDefault();
+    enqueue(b);
+    return;
+  }
+  if (!swallow) return;
+  swallow = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+document.addEventListener("pointerdown", press);
+document.addEventListener("pointermove", e => {
+  moveHold(e);
+  moveSwipe(e);
+});
+document.addEventListener("pointerup", e => {
+  releaseHold(e);
+  endSwipe(e);
+  stopRepeat();
+});
+document.addEventListener("pointercancel", e => {
+  if (held && held.id === e.pointerId) {
+    clearTimeout(held.timer);
+    held.on && !held.dead && post(held.el, "n", "c|" + held.args, 2);
+    held = null;
+  }
+  endSwipe(e);
+  stopRepeat();
+});
+document.addEventListener("contextmenu", e => held && held.on && !held.dead && e.preventDefault(), true);
+document.addEventListener("keydown", e => {
+  swallow = 0;
+  const r = e.key === " " && !e.repeat && e.target instanceof Element && e.target.closest("[data-aioros-repeat]");
+  r && !r.disabled && repeat(r);
+});
+document.addEventListener("keyup", e => e.key === " " && stopRepeat());
 function gesture(kind, e) {
   const el = marked(e.target, kind);
   if (!el) return false;

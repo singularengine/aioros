@@ -109,13 +109,17 @@ internal static class ButtonWriters
         context.Button(button);
         context.Plan.Literal("|");
         context.Plan.Value(button, Button.CommandParameterProperty, ValueFormat.Parameter);
-        context.Plan.Literal("\"" + HotKeys.Attributes(button) + (button.IsDefault ? " data-aioros-default" : string.Empty));
+        context.Plan.Literal("\"" + HotKeys.Attributes(button) + Repeats(button) + (button.IsDefault ? " data-aioros-default" : string.Empty));
         Unfocusable(context, button);
         context.Root(button, context.Sheet.States(look), style);
         context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
         WriteInside(context, button, parts, option);
         context.Plan.Literal("</button>");
     }
+
+    /// <summary>A repeat button's <c>Delay</c> and <c>Interval</c>, after which the browser clicks it again while it is held, as Avalonia's timer does (BUTTONS-330).</summary>
+    private static string Repeats(Button button) =>
+        button is RepeatButton repeat ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-repeat=\"{Math.Max(0, repeat.Delay)} {Math.Max(1, repeat.Interval)}\"") : string.Empty;
 
     /// <summary>
     /// Takes a button the page makes unfocusable (<c>Focusable="False"</c> on it, or bound to a model that says so) out of

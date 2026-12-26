@@ -22,7 +22,7 @@ public static class LocalProofs
         var walk = new Walk(page, request, services, handler, engine, resolver, cancellationToken);
         var walked = new HashSet<string>(StringComparer.Ordinal);
         var failures = new List<LocalDisproof>();
-        foreach (var theme in (string[])[ThemeSwitch.Light, ThemeSwitch.Dark])
+        foreach (var theme in ThemeSwitch.Rendered(handler.Options))
         {
             await walk.ThemeAsync(theme, walked, failures);
         }

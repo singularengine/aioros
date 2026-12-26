@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-365 criteria. Each has an identifier and exactly one test.
+368 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -2880,6 +2880,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a visitor presses Add, then has the note filled past 4,096 characters, then presses Add again
 - **Then** the second answer's sealed state holds the count (2, the command adds one too) and names the note's index as left out (`"o":"2"`), the third post restores the count through the replay writer, once, on Avalonia's thread, where the page's models are created (a hook may build an Avalonia object), and shows `Count 3`; the first two posts, whose states left nothing out, never replay it.
 
+### SSR-942: A list a replayed member builds is restored after that member
+
+*Found in the lab's Tally: holding a tile opened its options, and the next post of any kind was refused as stale, which closed them; the options travelled, but were restored into the empty list before the member whose hook builds them.*
+
+- **Given** a page whose model carries `Options`, a list of view models restored into the items it holds, and `CustomizingId`, always restored through its setter, whose hook fills `Options` with the chosen dish's options
+- **When** a visitor presses Customize, then turns the second option on, then presses Add
+- **Then** each post is answered `200`; the last one restores `CustomizingId` through its setter before `Options`, so the page still shows the dish's options with the second one on and `Count 1`, and the model's hook ran once in that post.
+
 ## Prefetch
 
 ### SSR-511: A prefetch of a page without a plan is not rendered by the engine
@@ -3095,3 +3103,21 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the answer is a `303` to `/home`
 - **When** the visitor follows the link in a browser and clicks the command's button
 - **Then** the browser shows `/home` by going back in its history (its length stays what it was on `/place` and the entry is `/home`'s), as its back button would, instead of adding a third entry.
+
+## Form factor
+
+An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the visitor's device, as Avalonia's own browser target answers it, so a phone gets the page's `Mobile` values.
+
+*Precedent: Avalonia.Browser's `BrowserRuntimePlatform.GetRuntimeInfo()`, which reads `navigator.userAgentData.mobile`, else the user agent, and `SmartTV` for a TV; Next.js's `userAgent()` and its `device.type`; ASP.NET MVC's display modes, which choose a view per device; HTTP's `Vary`, which keeps a shared cache from mixing them. Found in the lab's Lexicon, whose 68 px word stayed 68 px on a 390 px phone.*
+
+### SSR-940: A page is rendered for the visitor's form factor
+
+- **Given** an app whose XAML uses `OnFormFactor` (`SsrOptions.FormFactors`)
+- **When** a page is requested with `Sec-CH-UA-Mobile: ?1`; with `?0` from a desktop browser; without the hint from an iPhone's Safari and from an Android tablet; from a smart TV's user agent; and, in an app whose XAML does not use it, with `?1`
+- **Then** the phone and the tablets are rendered with the mobile plan (`light.mobile`), the TV with its own (`light.tv`) and the desktop with the light plan, each cached apart; their answers vary by `Sec-CH-UA-Mobile` and `User-Agent`; the other app renders the phone with the light plan and varies by neither.
+
+### SSR-941: The warm-up compiles a plan for each form factor
+
+- **Given** an app whose XAML uses `OnFormFactor`, and one whose XAML does not
+- **When** the warm-up runs
+- **Then** each page of the first has plans for the light and the dark theme on a desktop, a phone and a TV, six in all; each page of the second has the light and the dark plan only.

@@ -23,16 +23,10 @@ internal sealed class XamlPage
         _root = root;
         Class = root?.Attribute(XName.Get("Class", XamlNamespace))?.Value.Trim();
         Platforms = root?.Attribute(XName.Get("Page.Platforms", AiorosNamespace))?.Value;
-        UsesAvaloniaOnPlatform = root is not null && root.DescendantsAndSelf().Any(element =>
-            (element.Name.LocalName == "OnPlatform" && element.Name.NamespaceName == AvaloniaNamespace)
-            || element.Attributes().Any(attribute => NamesOnPlatform(attribute.Value)));
     }
 
     /// <summary>The platforms the page's root declares (<c>a:Page.Platforms</c>), as written.</summary>
     public string? Platforms { get; }
-
-    /// <summary>The file uses Avalonia's own <c>OnPlatform</c>, which the web would evaluate on the server's operating system.</summary>
-    public bool UsesAvaloniaOnPlatform { get; }
 
     private readonly XElement? _root;
 
@@ -332,7 +326,8 @@ internal sealed class XamlPage
         return new XamlList(list.Ordinal, list.Position, Path(binding), nested: false, contextChanged: context.ContextChanged, binding: binding);
     }
 
-    private static bool NamesOnPlatform(string value)
+    /// <summary>Whether a value names Avalonia's own <c>OnPlatform</c> markup extension, which the web would evaluate on the server's operating system.</summary>
+    internal static bool NamesOnPlatform(string value)
     {
         for (var at = value.IndexOf(OnPlatformMarkup, StringComparison.Ordinal); at >= 0; at = value.IndexOf(OnPlatformMarkup, at + 1, StringComparison.Ordinal))
         {

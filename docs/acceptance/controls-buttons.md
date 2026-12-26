@@ -2,7 +2,7 @@
 
 Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsFamily.cs`).
 
-80 criteria. Each has an identifier and exactly one test.
+81 criteria. Each has an identifier and exactly one test.
 
 ## Button controls
 
@@ -48,9 +48,17 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 - **Given** a `RepeatButton` with a command
 - **When** it is rendered
-- **Then** it is a `<button type="submit" name="_btn">` like a `Button`
+- **Then** it is a `<button type="submit" name="_btn">` like a `Button`, carrying its `Delay` and `Interval` in `data-aioros-repeat` (`300 100` by default)
 - **When** a post presses it
 - **Then** its command runs once.
+
+### BUTTONS-330: A repeat button held in the browser repeats its command as Avalonia does
+
+*Precedent: Avalonia's `RepeatButton` starts a timer of `Delay` as it is pressed, clicks at each tick, then every `Interval`, and clicks once more on release, as a `Button` does; a key's Space starts the same timer. Found in the lab's Tally, whose tip and backspace buttons ran once per press on the web.*
+
+- **Given** a `RepeatButton` with `Delay` 400 and `Interval` 100 and a command that counts, in Chromium with its clock installed
+- **When** the mouse presses it, the clock runs 700 ms and the mouse is released; then it presses it and is released after 200 ms
+- **Then** the command runs 5 times for the first press, as Avalonia's timer clicks at 400, 500, 600 and 700 ms and on release, never two posts in flight at once, and once for the second.
 
 ### BUTTONS-07: Toggle buttons are hidden checkboxes in labels
 

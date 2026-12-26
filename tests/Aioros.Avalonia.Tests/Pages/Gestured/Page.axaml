@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Gesturing"
+             x:Class="Aioros.Avalonia.Tests.Pages.GesturedPage">
+  <StackPanel>
+    <Border Name="Tile" Width="200" Height="80" Background="Gray" HorizontalAlignment="Left" Holding="OnHolding" Tapped="OnTapped" InputElement.IsHoldWithMouseEnabled="True">
+      <Border Name="Inner" Width="100" Height="80" Background="Blue" HorizontalAlignment="Left" />
+    </Border>
+    <Border Name="Line" Width="300" Height="40" Background="Wheat" HorizontalAlignment="Left" IsVisible="{Binding !Removed}" SwipeGestureEnded="OnSwiped">
+      <Border.GestureRecognizers>
+        <SwipeGestureRecognizer CanHorizontallySwipe="True" IsMouseEnabled="True" />
+      </Border.GestureRecognizers>
+      <TextBlock Text="Soup" />
+    </Border>
+    <Border Name="Bare" Width="300" Height="20" Background="Silver" HorizontalAlignment="Left" />
+    <RefreshContainer Name="Refresher" Height="150" Width="300" HorizontalAlignment="Left" RefreshRequested="OnRefresh">
+      <ScrollViewer Name="Scroller">
+        <StackPanel>
+          <TextBlock Text="{Binding Synced}" />
+          <Border Height="400" Background="Lavender" />
+        </StackPanel>
+      </ScrollViewer>
+    </RefreshContainer>
+    <TextBlock Text="{Binding Repeats, StringFormat='Repeats {0}'}" />
+    <RepeatButton Content="More" Command="{Binding RepeatCommand}" Delay="400" Interval="100" />
+  </StackPanel>
+</UserControl>

@@ -183,6 +183,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         {
             Events.WebDrags.Register();
             Events.WebClipboard.Register();
+            VisitorPlatforms.Register();
             Events.WebViewports.Register();
             Html.Panels.IntoView.Register();
         }

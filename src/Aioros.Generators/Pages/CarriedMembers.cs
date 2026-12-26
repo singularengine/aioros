@@ -89,7 +89,15 @@ internal sealed class CarriedMembers
         {
             Code.Add("internal static bool L" + id + "(object m, string s) { if (!(m is " + CarriedCode.Name(model) + " o0)) return true; " + reach.Replace("{NONE}", "true") + "{ " + loud + " } return true; }");
             set.Add("Replay = static (m, s) => " + CarriedCode.Class + ".L" + id + "(m, s)");
-            set.Add(replay.Always ? "Replays = true" : "Builds = [" + string.Join(", ", replay.Builds.Select(static built => SymbolDisplay.FormatLiteral(built, true))) + "]");
+            if (replay.Always)
+            {
+                set.Add("Replays = true");
+            }
+
+            if (replay.Builds.Count > 0)
+            {
+                set.Add("Builds = [" + string.Join(", ", replay.Builds.Select(static built => SymbolDisplay.FormatLiteral(built, true))) + "]");
+            }
         }
 
         return "new global::Aioros.Pages.KeptMember({SLOT}, " + SymbolDisplay.FormatLiteral(path, true) + ", static m => " + CarriedCode.Class + ".M" + id + "(m), static (m, s) => " + CarriedCode.Class + ".N" + id + "(m, s))"
@@ -116,10 +124,14 @@ internal sealed class CarriedMembers
         }
 
         bool Built(CarriedEntry other) => other.Name != entry.Name && (builds.Contains(other.Name) || (other.Storage.Field is { } field && builds.Contains(field.Name)));
-        var always = _state.Of(owner).Any(other => Built(other) && (forgotten(prefix + other.Name) || !carried.Exists(kept => kept.Name == other.Name)));
+        var always = _state.Of(owner).Any(other => Built(other) && (forgotten(prefix + other.Name) || !carried.Exists(kept => kept.Name == other.Name)))
+            || carried.Exists(other => Built(other) && InPlace(other));
         var paths = carried.Where(Built).Select(other => prefix + other.Name).ToList();
         return always || paths.Count > 0 ? new CarriedReplay(always, paths) : null;
     }
+
+    /// <summary>Whether a list's items are restored only into the instances it holds, so it travels only into what its builder's hooks made.</summary>
+    private bool InPlace(CarriedEntry entry) => CarriedLeaf.Codec(Code, entry, out _) is { Objects: true, Item.Create: false };
 
     private void Walk(INamedTypeSymbol model, INamedTypeSymbol owner, List<CarriedEntry> chain, string prefix, Func<string, bool> forgotten, Location at, List<(string Path, string Code)> found, HashSet<string> seen)
     {

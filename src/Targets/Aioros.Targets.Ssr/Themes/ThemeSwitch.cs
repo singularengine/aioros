@@ -28,7 +28,8 @@ public static class ThemeSwitch
 
     /// <summary>
     /// The theme a request is rendered with: the chosen one, or the device's for <see cref="SystemPreference"/>, read from
-    /// the hint, else from <see cref="SystemCookie"/>.
+    /// the hint, else from <see cref="SystemCookie"/>; in an app that renders per form factor, followed by the visitor's
+    /// (<see cref="VisitorFormFactors"/>).
     /// </summary>
     public static string Of(HttpContext http)
     {
@@ -38,12 +39,24 @@ public static class ThemeSwitch
             return designed;
         }
 
-        return Preference(http) switch
+        var theme = Preference(http) switch
         {
             Dark => Dark,
             SystemPreference => Device(http),
             _ => Light,
         };
+        return Runtime.Rendering.FormFactorKeys.With(theme, VisitorFormFactors.Of(http));
+    }
+
+    /// <summary>
+    /// The keys a page is rendered under, each compiled at warm-up: the light and the dark theme, and in an app whose XAML
+    /// uses <c>OnFormFactor</c> each again for a phone and for a TV (SSR-941).
+    /// </summary>
+    public static IReadOnlyList<string> Rendered(Hosting.SsrOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        string?[] factors = options.FormFactors ? [null, Runtime.Rendering.FormFactorKeys.Mobile, Runtime.Rendering.FormFactorKeys.TV] : [null];
+        return [.. factors.SelectMany(static factor => ((string[])[Light, Dark]).Select(theme => Runtime.Rendering.FormFactorKeys.With(theme, factor)))];
     }
 
     /// <summary>
@@ -106,7 +119,7 @@ public static class ThemeSwitch
         ArgumentNullException.ThrowIfNull(http);
         var next = chosen is Dark or SystemPreference ? chosen : Light;
         Remember(http, next);
-        return next == SystemPreference ? Device(http) : next;
+        return Runtime.Rendering.FormFactorKeys.With(next == SystemPreference ? Device(http) : next, VisitorFormFactors.Of(http));
     }
 
     /// <summary>The device's color scheme, from the hint, else from <see cref="SystemCookie"/>; light when the browser tells neither.</summary>

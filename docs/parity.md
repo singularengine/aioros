@@ -55,10 +55,10 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 
 | Kind | Constructs | equal | different | unmeasured | not supported | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
-| Controls | 136 | 16 | 3 | 94 | 0 | 23 |
+| Controls | 139 | 16 | 3 | 98 | 0 | 22 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
-| Panels and layout properties | 112 | 20 | 0 | 53 | 30 | 9 |
-| Text | 38 | 4 | 0 | 22 | 12 | 0 |
+| Panels and layout properties | 112 | 20 | 0 | 61 | 22 | 9 |
+| Text | 38 | 4 | 0 | 24 | 10 | 0 |
 | Selectors | 13 | 0 | 0 | 13 | 0 | 0 |
 | Styles, themes and resources | 11 | 0 | 1 | 10 | 0 | 0 |
 | Bindings | 14 | 8 | 0 | 6 | 0 | 0 |
@@ -66,8 +66,8 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 | Transitions and animations | 63 | 0 | 0 | 54 | 9 | 0 |
 | Markup extensions | 8 | 1 | 0 | 5 | 2 | 0 |
 | Brushes, effects and transforms | 29 | 16 | 0 | 6 | 2 | 5 |
-| Events | 38 | 0 | 0 | 12 | 25 | 1 |
-| **Total** | **547** | **71** | **8** | **310** | **95** | **63** |
+| Events | 38 | 0 | 1 | 14 | 22 | 1 |
+| **Total** | **550** | **72** | **9** | **327** | **81** | **61** |
 
 ## Controls (`control`)
 
@@ -168,10 +168,10 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Primitives.VisualLayerManager` | n/a | Internal layer manager |  |
 | `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text | RANGES-04, RANGES-05, RANGES-40, RANGES-41 |
 | `Avalonia.Controls.RadioButton` | unmeasured | `<input type=radio>` in a `<label>`, one name per group; a text content bound to an item (`Content="{Binding}"`) is a slot, as for a check box and a switch | BUTTONS-08, BUTTONS-09, BUTTONS-320 |
-| `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only, in a box that takes the container's place: pull to refresh is the browser's reload, which renders the page again | NAVIGATION-14 |
+| `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only, in a box that takes the container's place: pull to refresh is the browser's reload, which renders the page again, unless the page's code handles `RefreshRequested`: then a finger's pull from the content's edge (a mouse's where `IsMouseEnabled`) past 80 px, 0.8 of the visualizer's 100, posts it and the server raises it with its deferral, as `RequestRefresh` does from code; the browser's own pull is kept off the content, and the visualizer is not drawn | NAVIGATION-14, POINTER-15, POINTER-16 |
 | `Avalonia.Controls.RefreshVisualizer` | n/a | Pull-to-refresh indicator: the browser draws its own when the page is pulled to reload |  |
 | `Avalonia.Controls.RelativePanel` | different | Absolute positioning with CSS anchors, centered with auto margins; on ControlCatalog's RelativePanel page every box now sits where its references sit (chained `Below`, `Above` and `AlignRightWith` included), but the whole panel is 57.5 px higher than in Avalonia, whose `ScrollViewer` centers the fixed-height panel in its viewport (see `ScrollViewer`) | LAYOUT-09, bench:/relativepanel |
-| `Avalonia.Controls.RepeatButton` | unmeasured | `<button type=submit>` running the command once per press | BUTTONS-06 |
+| `Avalonia.Controls.RepeatButton` | unmeasured | `<button type=submit>` the browser presses again after `Delay` and then every `Interval` while the pointer or Space holds it, and once more on release, as Avalonia's timer clicks, one post at a time with the presses made meanwhile sent in turn | BUTTONS-06, BUTTONS-330 |
 | `Avalonia.Controls.ReversibleStackPanel` | unmeasured | Flex with a reversed direction | LAYOUT-10 |
 | `Avalonia.Controls.ScrollViewer` | different | Flex and CSS grid, borders, scrolling (a `Hidden` bar's axis scrolls with no bar, `scrollbar-width:none`); a child smaller than the viewport is arranged in the viewport by Avalonia (a fixed-height child is centered vertically), while the web keeps it at the top | LAYOUT-05, LAYOUT-80, bench:/relativepanel |
 | `Avalonia.Controls.SelectableTextBlock` | unmeasured | Text element; `Label` is a `<label>` for its target; `Inlines` a converter builds from the model are a slot, rebuilt by the converter for each render, as for a `TextBlock` | TEXT-05, TEXT-200 |
@@ -335,8 +335,8 @@ Settable styled and attached properties of the layout types.
 | `InputElement.Focusable` | not supported | What takes focus is the element written (a native input, a button, a link); `Focusable` is not written (would be `tabindex`) |  |
 | `InputElement.IsEnabled` | equal | `disabled` on the native element with the `:disabled` look Avalonia computes, bound to the model plain, negated (`!Path`) or doubly negated (`!!Path`), and a disabled press refused | ENGINE-28, ENGINE-505, ENGINE-545 |
 | `InputElement.IsHitTestVisible` | equal | `pointer-events:none` on the element and, with `!important`, on its descendants, as Avalonia's hit test skips the whole subtree; static or bound to the model, plain or negated | ENGINE-543, ENGINE-544 |
-| `InputElement.IsHoldWithMouseEnabled` | not supported | Avalonia's hold gesture is not raised on the web |  |
-| `InputElement.IsHoldingEnabled` | not supported | Avalonia's hold gesture is not raised on the web; a long press does what the browser does |  |
+| `InputElement.IsHoldWithMouseEnabled` | unmeasured | Read on the element under the pointer as a posted hold is raised: a mouse holds only where it is set, and its press is a tap elsewhere | POINTER-11 |
+| `InputElement.IsHoldingEnabled` | unmeasured | Read on the element under the pointer as a posted hold is raised: where it is off the press is a tap; a long press on a control whose code handles no `Holding` does what the browser does | POINTER-11 |
 | `InputElement.IsTabStop` | not supported | The tab order is the document's; `IsTabStop` is not written (would be `tabindex="-1"`), but on a data grid |  |
 | `InputElement.TabIndex` | unmeasured | `tabindex` one higher than the `TabIndex` a page sets on a focusable control, so those come first in its order as Avalonia orders them; in a `KeyboardNavigation.TabNavigation="Once"` container only the first tab stop is one, in a `None` one none is; the other modes are the document's order | FOCUS-54 |
 | `LayoutTransformControl.LayoutTransform` | unmeasured |  | LAYOUT-13 |
@@ -619,8 +619,8 @@ Avalonia's markup extensions. XAML intrinsics (`x:Static`, `x:Type`, `x:Null`) a
 | --- | --- | --- | --- |
 | `Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindingExtension` | equal | See `CompiledBinding` | ENGINE-01, ENGINE-30 |
 | `Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension` | unmeasured | Resolved by Avalonia per theme; one plan per theme | LAYOUT-17, CHARTS-06 |
-| `Avalonia.Markup.Xaml.MarkupExtensions.OnFormFactorExtension` | not supported | Resolved for the server's form factor, not the visitor's; warning `AIOROS092`, with a `ContainerQuery` to size for the visitor's width | GENERATOR-653 |
-| `Avalonia.Markup.Xaml.MarkupExtensions.OnPlatformExtension` | not supported | Resolved for the server's platform, not the visitor's |  |
+| `Avalonia.Markup.Xaml.MarkupExtensions.OnFormFactorExtension` | unmeasured | Answered for the visitor's form factor, read from `Sec-CH-UA-Mobile` or the user agent as Avalonia's browser target reads it, each page rendered and cached per form factor; information `AIOROS092`, with a `ContainerQuery` to size for the visitor's width | GENERATOR-653, GENERATOR-682, ENGINE-840, SSR-940, SSR-941 |
+| `Avalonia.Markup.Xaml.MarkupExtensions.OnPlatformExtension` | not supported | Avalonia's XAML compiler turns each option into a direct call of `OperatingSystem.IsWindows()` and its siblings, which the server answers for its own system and nothing can answer for a visitor; Avalonia's own browser target gives every visitor its `Browser` option for the same reason. Warning `AIOROS030` at each use; `a:OnPlatform` has the same options and a `Web` value | NATIVE-06 |
 | `Avalonia.Markup.Xaml.MarkupExtensions.ReflectionBindingExtension` | unmeasured | See `ReflectionBinding` | ENGINE-01 |
 | `Avalonia.Markup.Xaml.MarkupExtensions.RelativeSourceExtension` | unmeasured |  | ENGINE-30 |
 | `Avalonia.Markup.Xaml.MarkupExtensions.ResolveByNameExtension` | unmeasured | `#name` references: a property bound to the model is followed, one of an element that reads no model data is written as rendered | ENGINE-34, ENGINE-96 |
@@ -677,7 +677,7 @@ Input events a page's own code handles (code-behind, a control of the app's, an 
 | `InputElement.DoubleTapped` | unmeasured | The browser's dblclick raises it with the position, the modifiers and the pointer's type | HANDLERS-04 |
 | `InputElement.GettingFocus` | not supported | Focus stays in the browser, which does not send it |  |
 | `InputElement.GotFocus` | not supported | Focus stays in the browser, which does not send it |  |
-| `InputElement.Holding` | not supported | Not sent to the server |  |
+| `InputElement.Holding` | unmeasured | A press the browser holds 300 ms without leaving 4 px posts `Started` and, on release, `Completed` followed by `RightTapped` and no `Tapped`; a move past 4 px posts `Canceled`; raised on the element under the pointer with its position and pointer type, only on controls the app's code handles it on | POINTER-11, POINTER-12, GENERATOR-680 |
 | `InputElement.KeyDown` | not supported | Key bindings run on the web (a KeyBinding's command); a handler of KeyDown does not, KeyUp is sent instead; the build reports one in a page's code or an app's own XAML behavior (`AIOROS066`) | GENERATOR-442, GENERATOR-624 |
 | `InputElement.KeyUp` | unmeasured | The browser's keyup raises it on the focused control, bubbling, with Avalonia's key, physical key, symbol and modifiers | HANDLERS-05, HANDLERS-15 |
 | `InputElement.LosingFocus` | not supported | Focus stays in the browser, which does not send it |  |
@@ -696,12 +696,12 @@ Input events a page's own code handles (code-behind, a control of the app's, an 
 | `InputElement.PointerWheelChanged` | not supported | Continuous: one server round trip per wheel step |  |
 | `InputElement.PullGesture` | not supported | Continuous: one server round trip per step |  |
 | `InputElement.PullGestureEnded` | not supported | Not sent to the server |  |
-| `InputElement.RightTapped` | not supported | Not sent; the context request a right click raises is |  |
+| `InputElement.RightTapped` | not supported | Not sent; the context request a right click raises is, and a posted hold raises it as it completes, as Avalonia does |  |
 | `InputElement.ScrollGesture` | not supported | Continuous: one server round trip per step |  |
 | `InputElement.ScrollGestureEnded` | not supported | Not sent to the server |  |
 | `InputElement.ScrollGestureInertiaStarting` | not supported | Not sent to the server |  |
-| `InputElement.SwipeGesture` | not supported | Not sent to the server |  |
-| `InputElement.SwipeGestureEnded` | not supported | Not sent to the server |  |
+| `InputElement.SwipeGesture` | different | Recognized in the browser past the recognizer's threshold on its axes and posted once as the swipe is let go: its handler runs for each step the browser saw, before `SwipeGestureEnded`, so the page ends as on the desktop, but what it moves does not follow the pointer during the swipe, as that would cost one round trip per move; warning `AIOROS105` | POINTER-13, POINTER-14, GENERATOR-681 |
+| `InputElement.SwipeGestureEnded` | unmeasured | Posted as a swipe of an element with a `SwipeGestureRecognizer` is let go, after its steps, with its velocity and the steps' gesture id; a mouse swipes only where the recognizer's `IsMouseEnabled` | POINTER-13, POINTER-14, GENERATOR-680 |
 | `InputElement.Tapped` | unmeasured | The browser's click raises it on the element under the pointer (its `Source`), bubbling to the parents' handlers, with the position, the modifiers and the pointer's type; only on controls the app's code handles it on (an `AddHandler` on an element's name, an `EventTriggerBehavior` of Avalonia's XAML behaviors among them), a text box included | HANDLERS-04, HANDLERS-14, HANDLERS-16, GENERATOR-622, GENERATOR-623 |
 | `InputElement.TextInput` | not supported | Text fields bind their posted value; typing stays in the browser |  |
 | `InputElement.TextInputMethodClientRequested` | n/a | The platform's input method; the browser's own input method runs |  |

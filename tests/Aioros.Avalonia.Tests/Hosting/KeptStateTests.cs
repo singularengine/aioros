@@ -28,6 +28,18 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         new(0, "Picked", static model => KeptValues.Join(((KeptTally)model).Picked.Select(static item => (string?)KeptValues.Format(item))), static (model, text) => KeptValues.TrySplit(text, out var items) && Set(() => ((KeptTally)model).Picked = [.. items.Select(static item => int.Parse(item!, System.Globalization.CultureInfo.InvariantCulture))])) { Collection = true },
     ];
 
+    private static readonly ImmutableArray<KeptMember> Customizing =
+    [
+        new(0, "Count", static model => KeptValues.Format(((DishCustomizer)model).Count), static (model, text) => KeptValues.TryValue<int>(text, out var count) && Set(() => ((DishCustomizer)model).Count = count)),
+        new(0, "Options", static model => KeptItems.Join(((DishCustomizer)model).Options, static option => option.Name, static option => KeptValues.Format(option.IsOn)), static (model, text) => Refilled(((DishCustomizer)model).Options, text)) { Collection = true },
+        new(0, "CustomizingId", static model => ((DishCustomizer)model).CustomizingId, static (model, text) => Set(() => ((DishCustomizer)model).Hold(text ?? string.Empty)))
+        {
+            Replay = static (model, text) => Set(() => ((DishCustomizer)model).CustomizingId = text ?? string.Empty),
+            Replays = true,
+            Builds = ["Options"],
+        },
+    ];
+
     private int _loads;
     private bool _createdOnAvalonia;
     private int _shelves = 10;
@@ -268,6 +280,36 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Contains("Count 3", next, StringComparison.Ordinal);
         Assert.Equal(["replay 2" + (Volatile.Read(ref _createdOnAvalonia) ? " on Avalonia's thread" : " elsewhere")], _heard.Where(static said => said.StartsWith("replay", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    [Trait("AC", "SSR-942")]
+    public async Task AListAReplayedMemberBuildsIsRestoredAfterThatMemberAsync()
+    {
+        await using var app = await PageServer.StartWithAsync(fixture, static _ => { }, static _ => { }, new PageDefinition("/customized", "Pages/Customized/Page.axaml", static _ => new DishCustomizer(), []) { Kept = Customizing });
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/customized");
+
+        var customized = await visitor.PostAsync("/customized", PressedForms.Press(first, "Customize"));
+        var turned = await visitor.PostAsync("/customized", PressedForms.Press(customized.Html, "Turn"));
+        var added = await visitor.PostAsync("/customized", PressedForms.Press(turned.Html, "Add"));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK], [customized.Status, turned.Status, added.Status]);
+        Assert.Equal(["Count 1", "Hooks 1", "Spicy False", "Extra True"], Texts(added.Html));
+    }
+
+    private static bool Refilled(System.Collections.ObjectModel.ObservableCollection<DishOption> options, string? text)
+    {
+        if (!KeptItems.TryRead(options, text, static option => option.Name, static (option, state) => KeptValues.TryBool(state, out var on) && Set(() => option.IsOn = on), null, out var items))
+        {
+            return false;
+        }
+
+        KeptItems.Refill(options, items);
+        return true;
+    }
+
+    private static List<string> Texts(string html) =>
+        [.. Regex.Matches(html, ">(Count [0-9]+|Hooks [0-9]+|(?:Spicy|Extra)[^<]*)<").Select(static match => WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     private KeptTally? Created(bool onAvalonia)
     {

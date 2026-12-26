@@ -269,6 +269,49 @@ public sealed class PageRegistryGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-682")]
+    public void TheAppKnowsItsXamlUsesOnFormFactor()
+    {
+        const string Host = """
+            namespace Aioros.Hosting
+            {
+                public sealed record AiorosApp(
+                    System.Collections.Immutable.ImmutableArray<Aioros.Pages.PageDefinition> Pages,
+                    System.Func<System.Type>? ApplicationType,
+                    System.Reflection.Assembly Assembly,
+                    string ProjectDirectory,
+                    Aioros.Pages.PageDefinition? NotFound = null,
+                    Aioros.Pages.PageDefinition? Error = null)
+                {
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Functions.ServerFunctionGroup> Functions { get; init; }
+
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Pages.NavigationInterface> Navigators { get; init; }
+
+                    public System.Collections.Immutable.ImmutableArray<Aioros.Runtime.Rendering.MemberAccessor> Accessors { get; init; }
+
+                    public bool FormFactors { get; init; }
+                }
+
+                public static class AiorosHost
+                {
+                    public static AiorosApp CreateBuilder(string[] args, AiorosApp app) => app;
+                }
+            }
+            """;
+
+        static bool FormFactors(string xaml, string extra)
+        {
+            var harness = new GeneratorHarness().Source(Host).Xaml("Pages/Page.axaml", xaml, extra: extra);
+            var app = harness.Run().Load().GetType("AiorosApplication")!.GetMethod("CreateBuilder")!.Invoke(null, [Array.Empty<string>()])!;
+            return (bool)app.GetType().GetProperty("FormFactors")!.GetValue(app)!;
+        }
+
+        const string Sized = "<TextBlock FontSize=\"{OnFormFactor Default=68, Mobile=44}\" />";
+
+        Assert.Equal([true, false, false], new[] { FormFactors(Sized, string.Empty), FormFactors(Sized, " a:Page.Platforms=\"Desktop\""), FormFactors("<TextBlock Text=\"OnFormFactor\" />", string.Empty) });
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-09")]
     public void DuplicatedFilesAreListedOnce()
     {

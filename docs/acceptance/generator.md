@@ -2,7 +2,7 @@
 
 The page registry generator (`src/Aioros.Generators/Pages`): it reads the project's `.axaml` files and emits, at build time, every route with its page, layouts and view-model factories, so the app discovers nothing at runtime.
 
-128 criteria. Each has an identifier and exactly one test.
+132 criteria. Each has an identifier and exactly one test.
 
 ## Shell model
 
@@ -932,6 +932,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `Query` and `Band` carry a replay writer they always use, and `Query`'s raises its `PropertyChanged` where its quiet writer does not; `Hint` and `Plain` carry none.
 
+### GENERATOR-683: A member whose hooks build a list of view models it cannot create is always replayed
+
+*Precedent: Web Forms requires a page to create its dynamic controls again (in `Page_Init`) before it loads their view state into them; a list of view models without a public parameterless constructor can only be restored into the items its builder makes, so the builder's hook runs first, as on the desktop it ran before the visitor changed them. Found in the lab's Tally, where holding a tile set `CustomizingId`, whose hook builds the tile's `Options`, and the next post was refused as stale, which closed the sheet.*
+
+- **Given** a model whose `CustomizingId` hook fills an `ObservableCollection` of `OptionToggle` view models that take their name in their constructor and carry `IsOn`, and whose `Size` hook fills a list of `Pick` view models with a public parameterless constructor
+- **When** the page registry is generated
+- **Then** `CustomizingId` carries a replay writer it always uses and still names `Options` among the members it builds; `Size` carries one it uses only when a post leaves `Picks` out, naming it.
+
 ## Kept page state
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*
@@ -1043,6 +1051,20 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** an app page whose XAML names handlers of `PointerMoved`, `PointerPressed` (twice: one whose method starts `DragDrop.DoDragDropAsync`, one that does not), `DragDrop.Drop`, `Tapped` and `Click`, whose code-behind subscribes `PointerWheelChanged`, `KeyDown`, `EffectiveViewportChanged` and `PointerEntered` with `+=`, `AddHandler(DragDrop.DragOverEvent, …)` and `AddHandler(InputElement.GotFocusEvent, …)`, and a desktop window whose code-behind subscribes `PointerMoved`
 - **When** the page registry is generated
 - **Then** `PointerMoved`, the press that starts no drag, `PointerWheelChanged`, `KeyDown` and `GotFocus` are each one `warning AIOROS066` at the attribute or the subscription, naming the event and saying that its handler does not run on the web and Aioros does not translate it: the continuous ones because they would cost one round trip per pointer move or wheel step, with styles and `a:Web` motion as the alternative; the press because only a press starting a drag is sent; `KeyDown` pointing to a `KeyBinding` or `KeyUp`; each message lists the events Aioros sends; the drop, the tap, the click, the dragging press, the viewport, the entering pointer, the drag over and the window report nothing.
+
+### GENERATOR-680: Handlers of a hold, a swipe and a pull to refresh are named at build time
+
+*Precedent: the gestures the web recognizes and posts (POINTER-10 to POINTER-16), as the taps of GENERATOR-444. Found in the lab's Tally, whose hold, swipe and pull handlers built with a warning that they would never run.*
+
+- **Given** an app page whose XAML names handlers of `Holding`, `SwipeGestureEnded` and `RefreshRequested` (on a `RefreshContainer`), and whose code-behind subscribes `SwipeGesture` with `+=` on a named border
+- **When** the page registry is generated
+- **Then** `AiorosHandlers.All` holds a site of kind `'n'` for the hold, `'s'` for each swipe handler and `'f'` for the refresh, each at its element's file, line and column, and none of them is `warning AIOROS066`, whose list of the events Aioros sends names them.
+
+### GENERATOR-681: A swipe's step handler is reported as running once the swipe ends
+
+- **Given** that page
+- **When** the page registry is generated
+- **Then** the `SwipeGesture` subscription, and no other, is one `warning AIOROS105` saying that on the web its handler runs when the swipe is let go, once for each step the browser saw, so what it moves does not follow the pointer while the swipe goes on.
 
 ### GENERATOR-444: The controls the app's code handles events of are named at build time
 
@@ -1180,11 +1202,19 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-653: Avalonia's OnFormFactor is reported where the web renders it
 
-*Precedent: NATIVE-06 reports Avalonia's `OnPlatform`; `OnFormFactor` reads the form factor of the process's runtime platform (`IRuntimePlatform.GetRuntimeInfo().FormFactor`) as the XAML loads, so a page the server writes for every visitor gives a phone the server's desktop value; a `ContainerQuery`, which the web writes as a CSS container query, sizes for the visitor's width. Found in the lab's Lexicon, whose 68 px word stays 68 px on a 390 px phone without a word from the build.*
+*Precedent: NATIVE-06 reports Avalonia's `OnPlatform`; `OnFormFactor` reads the form factor of the process's runtime platform (`IRuntimePlatform.GetRuntimeInfo().FormFactor`) as the XAML loads, which the engine answers for the visitor (ENGINE-840, SSR-940); a `ContainerQuery`, which the web writes as a CSS container query, sizes for the visitor's width. Found in the lab's Lexicon, whose 68 px word stayed 68 px on a 390 px phone without a word from the build; amended once the web answered it per visitor.*
 
 - **Given** pages using `{OnFormFactor Default=68, Mobile=44}` in an attribute, `<OnFormFactor>` as an element, the text `OnFormFactor` in a plain value, and a desktop-only page using the markup
 - **When** the page registry is generated
-- **Then** the attribute and the element are each one `warning AIOROS092` at their place, naming `ContainerQuery`; the plain text and the desktop-only page report nothing.
+- **Then** the attribute and the element are each one `info AIOROS092` at their place, saying the web renders the page for each visitor's form factor, read from the browser as Avalonia's browser target reads it, and naming `ContainerQuery` for the visitor's width; the plain text and the desktop-only page report nothing.
+
+### GENERATOR-682: The app knows its XAML uses OnFormFactor
+
+*Precedent: the generator already emits what the app's XAML asks of the host, such as its `RequestedTheme`; an app that never uses `OnFormFactor` keeps one plan per theme.*
+
+- **Given** an app with an `Application` whose page uses `{OnFormFactor Default=68, Mobile=44}`, one whose only use is in a desktop-only page, and one with none
+- **When** the application entry point is generated
+- **Then** the first sets `FormFactors = true` on its `AiorosApp`; the others do not set it.
 
 ### GENERATOR-654: A stream binding is reported where the web renders it
 

@@ -72,7 +72,7 @@ public sealed class LabNavigationTests(EngineFixture fixture)
             </Grid>
             """;
         var open = await fixture.CompileAsync(Body, new Models.Pinned { Open = true });
-        var html = EngineFixture.Body(open);
+        var html = EngineFixture.Body(open, new Models.Pinned { Open = true });
         var placed = await BrowserLayout.EvaluateAsync(open, 600, 400, """
             () => {
               const pop = document.querySelector('[popover]'); pop.showPopover();

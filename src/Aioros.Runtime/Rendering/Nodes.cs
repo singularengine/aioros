@@ -343,6 +343,8 @@ public sealed record IdNode : IPlanNode
     /// render names after its first member, with that member's item key, wherever the others stand.
     /// </summary>
     public bool Shared { get; init; }
+    /// <summary>Whether the id is reserved and remembered under its key without being written, for the elements a list writes per item (a planned tree's radios, <see cref="SameIdNode"/>).</summary>
+    public bool Reserved { get; init; }
 
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
@@ -358,7 +360,10 @@ public sealed record IdNode : IPlanNode
             output.Remember(Key, id);
         }
 
-        output.WriteFieldId(id);
+        if (!Reserved)
+        {
+            output.WriteFieldId(id);
+        }
     }
 }
 

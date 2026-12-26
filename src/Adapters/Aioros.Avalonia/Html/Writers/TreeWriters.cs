@@ -45,9 +45,10 @@ internal static class TreeWriters
 
     private static void Plan(HtmlContext context, TreeView tree, string path)
     {
-        if (tree.SelectedItem is not null || LocalBindings.HasBinding(tree, TreeView.SelectedItemProperty))
+        var selected = LocalBindings.IsBound(tree, TreeView.SelectedItemProperty) ? context.Plan.BoundPath(tree, TreeView.SelectedItemProperty) : null;
+        if (selected is null && (tree.SelectedItem is not null || LocalBindings.HasBinding(tree, TreeView.SelectedItemProperty)))
         {
-            context.Plan.Fail("a TreeView with a bound ItemsSource and a selected item: the selection is not planned");
+            context.Plan.Fail("a TreeView with a bound ItemsSource and a selected item that is not bound to the model, which the plan cannot follow");
             return;
         }
 
@@ -56,6 +57,8 @@ internal static class TreeWriters
             context.Plan.Fail("a TreeView whose items' IsExpanded is bound two way: each toggle is posted to the engine, which loads what the model loads as it expands");
             return;
         }
+
+        var field = Selects(tree) ? Reserved(context, tree) : null;
 
         var types = tree.ItemTemplate is null ? tree.DataTemplates.OfType<TreeDataTemplate>().Select(template => template.DataType).OfType<Type>().ToList() : [];
         using var standIn = All(tree).Any() ? null : StandIn(tree, types);
@@ -76,7 +79,9 @@ internal static class TreeWriters
         }
 
         var source = SlotSpec.Bound(path);
-        context.Plan.Add(ItemIdentity.Keyed(context.Plan, new TreeNode(Slots.Getter(source), body) { Source = source }, ItemIdentity.Path(tree, All(tree).FirstOrDefault()?.DataContext)));
+        var selection = selected is null ? null : SlotSpec.Bound(selected);
+        var node = new TreeNode(Slots.Getter(source), body) { Source = source, Selection = selection, Selected = selection is null ? null : Slots.Getter(selection), Field = field };
+        context.Plan.Add(ItemIdentity.Keyed(context.Plan, node, ItemIdentity.Path(tree, All(tree).FirstOrDefault()?.DataContext)));
     }
 
     /// <summary>
@@ -187,14 +192,15 @@ internal static class TreeWriters
             context.Plan.Fail("TreeViewItem.IsSelected is bound");
         }
 
-        var classes = item.IsSelected ? CssValues.Join(row, "sel") : row;
         var children = planned is null ? ItemParts.Containers(item) : [];
         if (planned is Leaf || (planned is null && children.Count == 0))
         {
-            context.Plan.Literal($"<li><div class=\"{classes}\" style=\"padding-left:");
+            context.Plan.Literal("<li><div class=\"");
+            Classes(context, item, row, planned is not null);
+            context.Plan.Literal("\" style=\"padding-left:");
             Indent(context, item, planned is not null);
             context.Plan.Literal("\"><span class=\"tvs\"></span>");
-            WriteSelectable(context, item, header);
+            WriteSelectable(context, item, header, planned is not null);
             context.Plan.Literal("</div></li>");
             return;
         }
@@ -202,10 +208,12 @@ internal static class TreeWriters
         context.Plan.Literal(Expands(item) ? "<li><details data-change" : "<li><details");
         WhileExpanded(context, item, " open");
 
-        context.Plan.Literal($"><summary class=\"{classes}\" style=\"padding-left:");
+        context.Plan.Literal("><summary class=\"");
+        Classes(context, item, row, planned is not null);
+        context.Plan.Literal("\" style=\"padding-left:");
         Indent(context, item, planned is not null);
         context.Plan.Literal($"\">{InputWriters.IconSvg("chevron-right", 12, 2, "chev")}");
-        WriteSelectable(context, item, header);
+        WriteSelectable(context, item, header, planned is not null);
         context.Plan.Literal("</summary>");
         WriteExpanded(context, item);
         context.Plan.Literal("<ul class=\"tv\">");
@@ -227,7 +235,32 @@ internal static class TreeWriters
     /// <c>SelectedItem</c> bound two way, or its <c>SelectionChanged</c> handled), as a press on an Avalonia tree item's
     /// header selects it: the radio carries the item's place among the written items (<see cref="Bind"/>).
     /// </summary>
-    private static void WriteSelectable(HtmlContext context, TreeViewItem item, ContentPresenter? header)
+    /// <summary>The field of a planned tree's radios, reserved as an item of its list as the engine's tree reserves it at its first item, which each item's radio names (<see cref="SameIdNode"/>).</summary>
+    private static IdNode? Reserved(HtmlContext context, TreeView tree)
+    {
+        var mark = context.Fields.EnterList();
+        context.Plan.Begin(context.Plan.Scope);
+        context.ReserveField(tree, Key(tree));
+        var reserved = context.Plan.End();
+        context.Fields.LeaveList(mark);
+        return reserved.OfType<IdNode>().FirstOrDefault();
+    }
+
+    private static string Key(TreeView tree) => "tree" + RuntimeHelpers.GetHashCode(tree).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>A row's classes: selected while it is the tree's selected item, the model's as a planned tree writes it (<see cref="TreeSelectedNode"/>).</summary>
+    private static void Classes(HtmlContext context, TreeViewItem item, string row, bool planned)
+    {
+        if (planned)
+        {
+            context.Plan.Add(new TreeSelectedNode(CssValues.Join(row, "sel"), row));
+            return;
+        }
+
+        context.Plan.Literal(item.IsSelected ? CssValues.Join(row, "sel") : row);
+    }
+
+    private static void WriteSelectable(HtmlContext context, TreeViewItem item, ContentPresenter? header, bool planned)
     {
         if (item.FindLogicalAncestorOfType<TreeView>() is not { } tree || !Selects(tree))
         {
@@ -235,7 +268,7 @@ internal static class TreeWriters
             return;
         }
 
-        var key = "tree" + RuntimeHelpers.GetHashCode(tree).ToString(CultureInfo.InvariantCulture);
+        var key = Key(tree);
         context.Plan.Literal("<label class=\"tvl\"><input type=\"radio\" hidden name=\"f");
         if (context.Fields.Contains(tree))
         {
@@ -246,7 +279,17 @@ internal static class TreeWriters
             context.Field(tree, key);
         }
 
-        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"\" value=\"{Written(tree).IndexOf(item)}\"{(item.IsSelected ? " checked" : string.Empty)}>"));
+        if (planned)
+        {
+            context.Plan.Literal("\" value=\"");
+            context.Plan.Add(TreeIndexNode.Instance);
+            context.Plan.Add(new TreeSelectedNode("\" checked>", "\">"));
+        }
+        else
+        {
+            context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"\" value=\"{Written(tree).IndexOf(item)}\"{(item.IsSelected ? " checked" : string.Empty)}>"));
+        }
+
         context.Sheet.AddRule("tvl", "label.tvl{display:contents;cursor:inherit}\n");
         ItemParts.Content(context, header, ParentKind.Row);
         context.Plan.Literal("</label>");

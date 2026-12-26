@@ -124,6 +124,10 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             case "item-path":
                 var selectedItem = Paths.Getter(spec.Path!);
                 return (scope, _, item) => Equals(selectedItem(scope), item);
+            case "value-path":
+                var selectedValue = Paths.Getter(spec.Path!);
+                var valueOf = Paths.Getter(spec.Values[0]);
+                return (scope, _, item) => Equals(selectedValue(scope), valueOf(item));
             case "items-path":
                 var selectedItems = Paths.Getter(spec.Path!);
                 return (scope, _, item) => selectedItems(scope) is System.Collections.IEnumerable chosen && chosen.Cast<object?>().Contains(item);

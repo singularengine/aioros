@@ -258,6 +258,11 @@ internal static class FieldSpecs
             return new SlotSpec("choice-index", index, items) { Values = [list.ItemCount.ToString(CultureInfo.InvariantCulture)] };
         }
 
+        if (items is not null && Written(plan, list, SelectingItemsControl.SelectedValueProperty) is { } value && Html.Writers.ItemParts.ValueMember(list) is { } member)
+        {
+            return new SlotSpec("choice-value", value, items) { Values = [member] };
+        }
+
         return items is not null && Written(plan, list, SelectingItemsControl.SelectedItemProperty) is { } item ? new SlotSpec("choice-item", item, items) : null;
     }
 

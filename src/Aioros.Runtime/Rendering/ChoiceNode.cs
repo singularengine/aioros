@@ -74,6 +74,19 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
     /// <summary>The description of <see cref="IsDisabled"/>, which a stored plan reads it back from.</summary>
     public SlotSpec? Disabled { get; init; }
 
+    /// <summary>The groups of a grouped list's items (<see cref="ItemGroup"/>), read from the scope, whose header is written before each group's first item.</summary>
+    public ValueGetter? Groups { get; init; }
+
+    /// <summary>The description of <see cref="Groups"/>, which a stored plan reads it back from.</summary>
+    public SlotSpec? GroupsSource { get; init; }
+
+    /// <summary>A group's header, with <see cref="GroupKey"/> where its key's text goes and <see cref="GroupCount"/> where its count goes.</summary>
+    public string? GroupHeader { get; init; }
+
+    public const char GroupKey = '\u0001';
+
+    public const char GroupCount = '\u0002';
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var group = Markup.InputUtf8 is null ? -1 : output.ReserveField(Field, scope.Current, fixedId: Fixed);
@@ -137,8 +150,16 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
     private void WriteAll(ref HtmlOutput output, RenderScope scope, int group, IList all)
     {
         var written = !Windowed ? all.Count : Grows ? ListWindows.Reaching(all.Count, LastSelected(scope, all)) : ListWindows.Written(all.Count);
+        var groups = GroupHeader is null ? null : Groups?.Invoke(scope.Current) as IReadOnlyList<ItemGroup>;
+        var (shown, next) = (0, 0);
         for (var index = 0; index < written; index++)
         {
+            for (; groups is not null && index == next && shown < groups.Count; shown++)
+            {
+                WriteHeader(ref output, groups[shown]);
+                next += groups[shown].Count;
+            }
+
             WriteItem(ref output, scope, scope.With(all[index]), group, (index, all.Count), all[index], Bodies[0]);
         }
 
@@ -147,6 +168,27 @@ public sealed record ChoiceNode(ValueGetter? Items, ChoicePredicate IsSelected, 
             WriteAfterItems(ref output);
             output.WriteRaw(ListWindows.Tail(all.Count, written));
         }
+    }
+
+    private void WriteHeader(ref HtmlOutput output, ItemGroup group)
+    {
+        var header = GroupHeader.AsSpan();
+        while (header.IndexOfAny(GroupKey, GroupCount) is var at and >= 0)
+        {
+            output.WriteRaw(header[..at]);
+            if (header[at] == GroupKey)
+            {
+                output.WriteText(PlanValues.Format(group.Key));
+            }
+            else
+            {
+                output.WriteNumber(group.Count);
+            }
+
+            header = header[(at + 1)..];
+        }
+
+        output.WriteRaw(header);
     }
 
     private int LastSelected(RenderScope scope, IList all)

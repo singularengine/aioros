@@ -104,22 +104,73 @@ internal static class DataGridParts
             return headers;
         }
 
-        foreach (var header in grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Where(header => header.IsVisible))
+        foreach (var (header, group) in Headers(grid))
         {
-            if (header.DataContext is not DataGridCollectionViewGroup group || First(group) is not { } item || rows.Find(row => ReferenceEquals(row.DataContext, item)) is not { } row)
+            if (First(group) is not { } item || rows.Find(row => ReferenceEquals(row.DataContext, item)) is not { } row)
             {
                 continue;
             }
 
-            var texts = header.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsVisible && !string.IsNullOrEmpty(text.Text)).Select(text => CssValues.Encode(text.Text)).DefaultIfEmpty(CssValues.Encode(PlanValues.Format(group.Key)));
-            var html = new StringBuilder(headers.GetValueOrDefault(row));
-            html.Append(CultureInfo.InvariantCulture, $"</tbody><tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group style=\"background:{CssValues.Brush(header.Background) ?? "transparent"};color:{CssValues.Brush(header.Foreground) ?? "inherit"};font-size:{CssValues.Px(header.FontSize)};height:{CssValues.Px(Math.Max(header.MinHeight, header.Bounds.Height))}\">")
-                .Append(CultureInfo.InvariantCulture, $"<th colspan=\"{columns}\"><label><input type=\"checkbox\" checked hidden aria-label=\"{CssValues.Encode(PlanValues.Format(group.Key))}\"></label><span>{string.Join(" ", texts)}</span></th></tr>");
-            headers[row] = html.ToString();
+            headers[row] = headers.GetValueOrDefault(row) + Header(header, group, columns, CssValues.Encode(PlanValues.Format(group.Key)), Count(group));
         }
 
         return headers;
     }
+
+    /// <summary>
+    /// The header of a grouped grid's groups as a plan writes it for each group (<see cref="ChoiceNode.GroupHeader"/>),
+    /// learned from the first group's header, its key's and its count's texts marked where they go, and checked against
+    /// the next group's when there is one; nothing when the grid's view groups by more than one level, or when a text of
+    /// the header shows its key or count in a way the plan cannot rebuild.
+    /// </summary>
+    public static string? GroupHeader(DataGrid grid, int columns)
+    {
+        if (grid.ItemsSource is not DataGridCollectionView { GroupDescriptions.Count: 1 } || Headers(grid).Take(2).ToList() is not [var (header, group), ..] realized)
+        {
+            return null;
+        }
+
+        var template = Header(header, group, columns, ChoiceNode.GroupKey.ToString(), ChoiceNode.GroupCount.ToString());
+        return realized is [_, var (other, next)]
+            && Header(other, next, columns, CssValues.Encode(PlanValues.Format(next.Key)), Count(next)) != Filled(template, next)
+            ? null
+            : template;
+    }
+
+    private static string Filled(string template, DataGridCollectionViewGroup group) =>
+        template.Replace(ChoiceNode.GroupKey.ToString(), CssValues.Encode(PlanValues.Format(group.Key)), StringComparison.Ordinal)
+            .Replace(ChoiceNode.GroupCount.ToString(), Count(group), StringComparison.Ordinal);
+
+    private static string Count(DataGridCollectionViewGroup group) => group.ItemCount.ToString(CultureInfo.InvariantCulture);
+
+    private static IEnumerable<(DataGridRowGroupHeader Header, DataGridCollectionViewGroup Group)> Headers(DataGrid grid) =>
+        grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Where(header => header.IsVisible && header.DataContext is DataGridCollectionViewGroup)
+            .Select(header => (header, (DataGridCollectionViewGroup)header.DataContext!));
+
+    /// <summary>A group's header, its key's text written as <paramref name="key"/> and its count's digits as <paramref name="count"/>.</summary>
+    private static string Header(DataGridRowGroupHeader header, DataGridCollectionViewGroup group, int columns, string key, string count)
+    {
+        var shown = CssValues.Encode(PlanValues.Format(group.Key));
+        var number = Count(group);
+        var texts = header.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsVisible && !string.IsNullOrEmpty(text.Text))
+            .Select(text => CssValues.Encode(text.Text) is var encoded && encoded == shown ? key : text.Name == "PART_ItemCountElement" ? encoded.Replace(number, count, StringComparison.Ordinal) : encoded)
+            .DefaultIfEmpty(key);
+        return new StringBuilder()
+            .Append(CultureInfo.InvariantCulture, $"</tbody><tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group style=\"background:{CssValues.Brush(header.Background) ?? "transparent"};color:{CssValues.Brush(header.Foreground) ?? "inherit"};font-size:{CssValues.Px(header.FontSize)};height:{CssValues.Px(Math.Max(header.MinHeight, header.Bounds.Height))}\">")
+            .Append(CultureInfo.InvariantCulture, $"<th colspan=\"{columns}\"><label><input type=\"checkbox\" checked hidden aria-label=\"{key}\"></label><span>{string.Join(" ", texts)}</span></th></tr>")
+            .ToString();
+    }
+
+    /// <summary>The groups of a grid's view, each with its count of items, in the view's order (<see cref="ChoiceNode.Groups"/>); nothing for a view that is not grouped.</summary>
+    public static ValueGetter GroupsGetter(SlotSpec spec, Runtime.Slots.MemberPaths paths)
+    {
+        var get = paths.Getter(spec.Path!);
+        return scope => get(scope) is DataGridCollectionView { Groups: { } groups }
+            ? groups.OfType<DataGridCollectionViewGroup>().Select(static group => new ItemGroup(group.Key, group.ItemCount)).ToList()
+            : null;
+    }
+
+    public const string GroupsKind = "grid-groups";
 
     private static object? First(DataGridCollectionViewGroup group) =>
         group.Items.Cast<object?>().FirstOrDefault() switch

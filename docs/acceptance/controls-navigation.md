@@ -586,3 +586,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Then** both answers write the popover open on the box, and neither writes it as a notice (`class="notice`)
 - **When** the flag is clear
 - **Then** the popover is written without `data-aioros-open`, its text inside it.
+
+## Lab web limits
+
+### NAVIGATION-140: A popup the model opens follows the model
+
+*Precedent: Avalonia's `Popup.IsOpen` shows or hides its child in its own host; a plan writes a flag that only changes how Avalonia shows a control once per value (`ValueVariants`), and the HTML `popover` attribute shows a surface the framework's script opens (`data-aioros-open`). Found in the lab's Waypoint, whose callout `Popup IsOpen="{Binding HasSelection}"` sent its map to the engine.*
+
+- **Given** a page `Popup` placed on a named border with `IsOpen` bound to the model, light dismiss off, holding a text bound to the model
+- **When** the page is compiled with the popup closed and written from its plan with it open, and the other way round
+- **Then** the page keeps its plan, also read back from a plans file, and writes what Avalonia renders for each: the popover marked `data-aioros-open` with the model's text while the model opens it, and without the mark while it does not.

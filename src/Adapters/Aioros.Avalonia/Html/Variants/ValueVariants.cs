@@ -96,11 +96,17 @@ internal static class ValueVariants
             return ([.. values.Cast<object>().Distinct()], string.Empty, string.Empty);
         }
 
-        if (type == typeof(bool) && LibraryFlag(control, property))
+        if (type == typeof(bool) && (LibraryFlag(control, property) || PageFlag(control, property)))
         {
             return ([false, true], string.Empty, string.Empty);
         }
 
+        return Cells(control, property);
+    }
+
+    /// <summary>The rows or columns a grid cell can take, from the grid the control stands in.</summary>
+    private static (IReadOnlyList<object> Values, string Low, string High)? Cells(Control control, AvaloniaProperty property)
+    {
         if (BoxStyles.GridOf(control) is not { } grid)
         {
             return null;
@@ -129,6 +135,13 @@ internal static class ValueVariants
         LibraryValues.FromLibrary(property.OwnerType) && BrowserFlags.Property(control) != property
         && (control is Panel || (!property.IsAttached && control is Button && LibraryValues.FromLibrary(control.GetType()))
             || (property.IsAttached && ((control as Button)?.Flyout is not null || global::Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(control) is not null)));
+
+    /// <summary>
+    /// Whether a flag is the open state of a popup the page declares (<see cref="Writers.PopupWriters"/>), written open and
+    /// closed as Avalonia shows it, its content laid out in its host or lent to the page while it is closed.
+    /// </summary>
+    private static bool PageFlag(Control control, AvaloniaProperty property) =>
+        property == global::Avalonia.Controls.Primitives.Popup.IsOpenProperty && control is global::Avalonia.Controls.Primitives.Popup popup && Writers.PopupWriters.Writes(popup);
 
     /// <summary>The value as Avalonia converts a bound value to an enum property, or nothing when it cannot.</summary>
     private static object? Coerce(Type type, object? value) => value switch

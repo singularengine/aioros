@@ -99,6 +99,7 @@ internal sealed class AdapterFallback : ISlotFallback
         ["ellipse"] = static spec => Html.Vectors.BoundEllipses.Formatter(spec.Argument),
         ["arc-element"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: false),
         ["arc-definitions"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: true),
+        ["inlines"] = static spec => Html.Writers.BoundInlines.Formatter(spec.Argument),
         ["chart"] = static spec => Charts.ChartSvg.Formatter(Charts.ChartDefinition.Parse(spec.Argument!)),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -119,6 +120,8 @@ internal sealed class AdapterFallback : ISlotFallback
             "tag" => SelectedTags.Getter(spec, paths),
             "static" => Held(BoundConverters.Rebuild(spec.Argument!)),
             "selector" => TemplateSelectors.Getter(spec),
+            Html.Variants.ItemValues.KeyKind => Html.Variants.ItemValues.Getter(spec, paths),
+            Html.Writers.DataGridParts.GroupsKind => Html.Writers.DataGridParts.GroupsGetter(spec, paths),
             var kind => throw new InvalidOperationException($"Unknown slot kind '{kind}'."),
         };
     }

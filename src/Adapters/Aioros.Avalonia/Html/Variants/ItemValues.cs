@@ -1,0 +1,160 @@
+using System.Collections.Immutable;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.VisualTree;
+
+namespace Aioros.Avalonia.Html.Variants;
+
+/// <summary>
+/// A library's control in the items of a bound list whose own bound values its template or its code reads (the lab's
+/// Nimbus <c>SeatTile.IsOccupied</c>, which sets a pseudo-class, Conductor's <c>StatusPill.Tone</c>): the plan writes the
+/// list's item once, so each such value is learned per value the item can take, as <see cref="LearnedValues"/> learns a
+/// converted geometry from the page's instances: a flag for both its values, any other keyed value for each value an
+/// item of the compiled page holds, the control written with that value set above its binding as Avalonia renders it;
+/// each item's render picks the body of its own values (<see cref="LearnedNode"/>), and a value no item of the compiled
+/// page held is answered by the engine. Those its template only shows are slots, as outside a list
+/// (<see cref="LibraryValues"/>), and those bound outside the item's scope (an ancestor's) are left to what follows them. The bodies are the product of the values' sets, at most <see cref="MostBodies"/>.
+/// </summary>
+internal static class ItemValues
+{
+    private const int MostBodies = 64;
+
+    public static void Write(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, Action write)
+    {
+        if (candidates.Length > 0 && Unlearnable(control) is { } reason)
+        {
+            plan.Fail($"{control.GetType().Name}.{candidates[0].Name} is bound {reason}, which the plan cannot learn per item");
+            write();
+            return;
+        }
+
+        var learned = new List<(AvaloniaProperty Property, string Path, List<object?> Values)>();
+        foreach (var property in candidates)
+        {
+            if (plan.PathOf(control, property) is { } path && !path.StartsWith('^'))
+            {
+                learned.Add((property, path, Values(control, property)));
+            }
+        }
+
+        if (learned.Aggregate(1L, static (product, entry) => product * Math.Max(1, entry.Values.Count)) > MostBodies)
+        {
+            plan.Fail($"{control.GetType().Name} takes more than {MostBodies} combinations of its bound values ({string.Join(", ", learned.Select(entry => entry.Property.Name))}) in the items of its list, which the plan does not learn one by one");
+            write();
+            return;
+        }
+
+        var held = candidates.Select(property => ConstantBindings.LearnedConstant(control, property)).ToList();
+        try
+        {
+            foreach (var node in Bodies(plan, control, learned, 0, write))
+            {
+                plan.Add(node);
+            }
+        }
+        finally
+        {
+            held.ForEach(lease => lease.Dispose());
+            Settled.Rebuilt(control);
+        }
+    }
+
+    private static ImmutableArray<IPlanNode> Bodies(PlanRecorder plan, Control control, List<(AvaloniaProperty Property, string Path, List<object?> Values)> learned, int index, Action write)
+    {
+        if (index == learned.Count)
+        {
+            plan.Begin(plan.Scope);
+            write();
+            return plan.End();
+        }
+
+        var (property, path, values) = learned[index];
+        var keys = ImmutableArray.CreateBuilder<string>();
+        var bodies = ImmutableArray.CreateBuilder<ImmutableArray<IPlanNode>>();
+        using (plan.Learning(control, property))
+        {
+            foreach (var value in values)
+            {
+                using (LocalBindings.Override(control, property, value))
+                {
+                    Settled.Rebuilt(control);
+                    keys.Add(LearnedNode.KeyOf(KeyOf(value) ?? value));
+                    bodies.Add(Bodies(plan, control, learned, index + 1, write));
+                }
+            }
+        }
+
+        var source = values.All(value => KeyOf(value) is null) ? SlotSpec.Bound(path) : new SlotSpec(KeyKind, path);
+        return [new LearnedNode(Slots.Getter(source), keys.ToImmutable(), bodies.ToImmutable()) { Source = source }];
+    }
+
+    /// <summary>
+    /// Why the values of a control cannot be learned from its list's items: it stands in an overlay a list's item opens,
+    /// outside the item, or in a stand-in item an empty list is filled with (<see cref="Templating.StandIns"/>), whose
+    /// values no item takes; or nothing.
+    /// </summary>
+    private static string? Unlearnable(Control control) =>
+        control.GetVisualAncestors().OfType<Control>().Select(ItemsControl.ItemsControlFromItemContainer).OfType<ItemsControl>()
+            .FirstOrDefault(owner => LocalBindings.HasBinding(owner, ItemsControl.ItemsSourceProperty) || LocalBindings.IsBound(owner, ItemsControl.ItemsSourceProperty)) switch
+        {
+            null => "in an overlay of a list's item",
+            var owner when LocalBindings.IsHeld(owner, ItemsControl.ItemsSourceProperty) => "in the item of a list empty as the page is compiled",
+            _ => null,
+        };
+
+    /// <summary>The slot that names an item's value with no key of its own by what the page writes of it (<see cref="KeyOf"/>).</summary>
+    public const string KeyKind = "item-key";
+
+    /// <summary>Whether a value with no key of its own can be named by what the page writes of it: a solid brush, or a geometry.</summary>
+    public static bool Keyable(object? value) => KeyOf(value) is not null;
+
+    /// <summary>
+    /// The key of a value with no key of its own, by what the page writes of it: a solid brush's color, a geometry's path as
+    /// Skia draws it; nothing for any other value, or for one another thread owns (a brush of the app's resources), which
+    /// the item's render then misses.
+    /// </summary>
+    public static string? KeyOf(object? value) => value switch
+    {
+        AvaloniaObject owned when !owned.CheckAccess() => null,
+        global::Avalonia.Media.ISolidColorBrush brush => "brush:" + (CssValues.Brush(brush) ?? "none"),
+        global::Avalonia.Media.Geometry geometry => Vectors.SkiaGeometry.Path(geometry) is { } svg ? "geometry:" + svg.Data + (svg.EvenOdd ? "|evenodd" : string.Empty) : null,
+        _ => null,
+    };
+
+    /// <summary>The getter of an <see cref="KeyKind"/> slot: the key of the value at its path, nothing for none, or a key no item holds when it has no key.</summary>
+    public static ValueGetter Getter(SlotSpec spec, Runtime.Slots.MemberPaths paths)
+    {
+        var get = paths.Getter(spec.Path!);
+        return scope => get(scope) is { } value ? KeyOf(value) ?? "\u0000" : null;
+    }
+
+    /// <summary>
+    /// The values a property takes in the list's items: both of a flag's, else the distinct values the compiled page's
+    /// controls of the same type hold where they bind the property the same way, the item's own first.
+    /// </summary>
+    private static List<object?> Values(Control control, AvaloniaProperty property)
+    {
+        if (property.PropertyType == typeof(bool))
+        {
+            return [false, true];
+        }
+
+        var description = (LocalBindings.Of(control, property) as IDescription)?.Description;
+        var root = (Visual?)TopLevel.GetTopLevel(control) ?? control;
+        var found = new List<object?>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var instance in root.GetVisualDescendants().OfType<Control>().Prepend(control).Where(candidate => candidate.GetType() == control.GetType()))
+        {
+            if ((LocalBindings.Of(instance, property) as IDescription)?.Description == description && instance.GetValue(property) is var value && keys.Add(LearnedNode.KeyOf(KeyOf(value) ?? value)))
+            {
+                found.Add(value);
+            }
+        }
+
+        return found;
+    }
+}

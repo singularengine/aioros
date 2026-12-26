@@ -509,3 +509,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a page with a `TextBlock` "Plain words", a `SelectableTextBlock` "Copy me" and a `TextBox` holding "typed"
 - **When** it is shown in Chromium, Ctrl+A is pressed on the page, the selectable text is dragged over, and Ctrl+A is pressed in the text box
 - **Then** the page's selection holds no plain text, the drag selects "Copy me", and the text box selects "typed".
+
+### TEXT-200: Inlines a converter builds follow the model
+
+*Precedent: Avalonia's `TextBlock.Inlines` takes the `InlineCollection` a binding's converter returns and styles each inline by its classes as a logical child of the text; a plan learns per value what it cannot compute (LearnedNode), and React writes a list of elements a function returns from its props. Found in the lab's Docket, whose `SelectableTextBlock.Inlines` bound through a converter turning a diff into runs and `added`/`removed` spans sent its review page to the engine.*
+
+- **Given** a `SelectableTextBlock` with the class `body` whose `Inlines` are bound to a list of pieces through a converter that builds a `Run` for an unchanged piece and a `Span` with the class of its change (`added`, `removed`, the removed one struck through) holding a `Run`, and styles `SelectableTextBlock.body Span.added` and `Span.removed` setting their backgrounds and color
+- **When** the page is compiled for one diff and written from its plan for another
+- **Then** the page keeps its plan and writes each piece as Avalonia renders it: an unchanged piece as its encoded text (`Rent &lt;due&gt; `), a changed one as a `span` with the class of its look (`>in advance</span>`); the same holds for the plan read back from a plans file
+- **When** the plan is written for a diff holding a span of a kind the compiled page never showed (`moved`)
+- **Then** the plan misses (`PlanMissException`), so the engine answers it.

@@ -66,6 +66,7 @@ internal static class FieldSlots
             "combo" => Combo(field, set, slots),
             "choice-index" => Choice(field, set, paths, (_, index) => index),
             "choice-item" => Choice(field, set, paths, (items, index) => items[index]),
+            "choice-value" => Choice(field with { Values = [] }, set, paths, ValueOf(paths.Getter(field.Values[0]))),
             "choice-indexes" => Chosen(field, set),
             "page" => Page(field, set, slots),
             "page-step" => PageStep(field, get, set, slots),
@@ -160,7 +161,7 @@ internal static class FieldSlots
     {
         { Kind: "check" or "toggle", Argument: not "on" } => null,
         { Kind: "check" or "toggle" or "flip" or "state", Path: { } path } => NegatedFlags.Source(path),
-        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
+        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-value" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
         _ => null,
     };
 
@@ -376,6 +377,9 @@ internal static class FieldSlots
             }
         };
     }
+
+    /// <summary>The value of the picked item a list selected by value writes (its <c>SelectedValueBinding</c>'s member), as Avalonia's <c>SelectedValue</c> follows its selection.</summary>
+    private static Func<IList<object?>, int, object?> ValueOf(ValueGetter member) => (items, index) => member(items[index]);
 
     /// <summary>
     /// A multiple selection's posted indexes, as the engine's binder selects them: the selection cleared, then each index

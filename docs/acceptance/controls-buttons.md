@@ -667,3 +667,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** an `ItemsControl` of sheet names whose item template is a `RadioButton` of the class `tab`, which a style templates as a tab, with `GroupName="sheets"`, checked for the name `Plan` through `ObjectConverters.Equal` once, in a panel Tab enters once (`KeyboardNavigation.TabNavigation="Once"`)
 - **When** the page is planned and written for `Plan`, `Suppliers`, `Rota` and for `Rota`, `Plan`
 - **Then** the plan is reusable, also read back from a plans file, and writes byte for byte what Avalonia renders: the three radios share one name and carry the values `0`, `1` and `2`, and only the first is a tab stop, the others written `tabindex="-1"` (FOCUS-54).
+
+## Lab web limits
+
+### BUTTONS-320: A toggle showing its item follows the items
+
+*Precedent: Avalonia's `ContentPresenter` shows a text content as a `TextBlock`, which the plan writes as the slot of its binding (TEXT-01); the same holds for a toggle's own content. Found in the lab's fourth batch, where a plain `RadioButton Content="{Binding}"` in an item template was not followed by the plan.*
+
+- **Given** an items control of names whose item template holds a `RadioButton`, a `CheckBox` and a `ToggleSwitch`, each with `Content="{Binding}"` and no template of the app's
+- **When** the page is compiled for three names and written from its plan for two others
+- **Then** the page keeps its plan, also read back from a plans file, and each toggle shows its own item's name (`>Saver<`), none of the compiled page's.

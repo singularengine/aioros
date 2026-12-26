@@ -3162,7 +3162,7 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **When** the warm-up runs
 - **Then** each page of the first has plans for the light and the dark theme on a desktop, a phone and a TV, six in all; each page of the second has the light and the dark plan only.
 
-### SSR-945: A post whose state the plan cannot restore is a warning naming the control
+### SSR-948: A post whose state the plan cannot restore is a warning naming the control
 
 *Precedent: a code-behind handler that changes a control's travelling state sends every such post to the engine (the lab's Harvest), which was logged only at debug level; SSR-513 names the place that keeps a plan from being kept.*
 
@@ -3170,7 +3170,7 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **When** a post carries a value of `_s0` the plan cannot restore
 - **Then** one warning `PlanUnrestored` (category `Aioros.Pages.PlanMisses`) says `/inbox is answered by the engine (post, unrestored-state): travelling states it cannot restore: _s0 (Pages/inbox/Page.axaml(35,8))`.
 
-### SSR-946: The warm-up does not count a page its plan cannot write
+### SSR-949: The warm-up does not count a page its plan cannot write
 
 *Precedent: the warm-up's count is what a host, a probe or a bench reads (SSR-244); a page whose plan misses on the warm-up's own request is answered by the engine on every request, as the lab's Cellar was while the count called it compiled.*
 
@@ -3178,7 +3178,7 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **When** the warm-up runs and is reported
 - **Then** the page's outcome is unplanned, a warning says `Pages/cellar/Page.axaml(9,4): /cellar is answered by the engine: its plan cannot write a request of it: a value the compiled page did not hold: White`, and `Warm-up finished: 0 of 1 pages compiled in 7 ms`.
 
-### SSR-947: The warm-up samples a route with parameters from the links of its pages
+### SSR-950: The warm-up samples a route with parameters from the links of its pages
 
 *Precedent: Next.js prerenders the dynamic routes `generateStaticParams` names and renders the others on their first request; a crawler finds a route's URLs in the links of the pages it reached. Found in the lab's Shelf (`/book/[id]`) and Parcel (`/parcel/[id]`), which the warm-up skipped and counted as not compiled.*
 

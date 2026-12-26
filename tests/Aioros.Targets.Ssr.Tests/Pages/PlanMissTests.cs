@@ -90,7 +90,7 @@ public sealed class PlanMissTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-945")]
+    [Trait("AC", "SSR-948")]
     public async Task APostWhoseStateThePlanCannotRestoreIsAWarningNamingTheControlAsync()
     {
         var logs = new RecordedLogs();

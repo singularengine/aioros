@@ -630,7 +630,7 @@ public sealed class PageHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-946")]
+    [Trait("AC", "SSR-949")]
     public async Task TheWarmupDoesNotCountAPageItsPlanCannotWriteAsync()
     {
         var site = new Site();
@@ -647,7 +647,7 @@ public sealed class PageHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "SSR-947")]
+    [Trait("AC", "SSR-950")]
     public async Task TheWarmupSamplesARouteWithParametersFromTheLinksOfItsPagesAsync()
     {
         var site = new Site();

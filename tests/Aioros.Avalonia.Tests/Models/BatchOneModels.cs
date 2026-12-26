@@ -59,23 +59,23 @@ public sealed class Squad(params Player[] players)
     public static Squad Other { get; } = new(new("Maya", true), new("Rui", true), new("Ana", true));
 }
 
-public abstract class ChoreNode
+public abstract class HouseNode
 {
     public abstract string Title { get; }
 
-    public virtual IReadOnlyList<ChoreNode> Children => [];
+    public virtual IReadOnlyList<HouseNode> Children => [];
 }
 
-public sealed class Duty(string title) : ChoreNode
+public sealed class Duty(string title) : HouseNode
 {
     public override string Title => title;
 }
 
-public sealed class Space(string title, params Duty[] tasks) : ChoreNode
+public sealed class Space(string title, params Duty[] tasks) : HouseNode
 {
     public override string Title => title;
 
-    public override IReadOnlyList<ChoreNode> Children => tasks;
+    public override IReadOnlyList<HouseNode> Children => tasks;
 
     public string Count => $"{tasks.Length} chores";
 }

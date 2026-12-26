@@ -194,4 +194,32 @@ public sealed class BatchOnePlanTests(EngineFixture fixture)
 
         Assert.Contains("gradientUnits=\"userSpaceOnUse\" x1=\"-1.5\" y1=\"211.5\" x2=\"-1.5\" y2=\"8.5\"", EngineFixture.Body(placed, TrailMap.Other), StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-882")]
+    public async Task AGradientStopBoundToTextIsWrittenAsAvaloniaLeavesItAsync()
+    {
+        const string Body = """
+            <Carousel ItemsSource="{Binding Cards}" SelectedIndex="{Binding Index}" Height="100" Width="200">
+              <Carousel.ItemTemplate>
+                <DataTemplate x:DataType="m:Card">
+                  <Border Padding="8">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="{Binding From}" />
+                        <GradientStop Offset="1" Color="{Binding To}" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <TextBlock Text="{Binding Caption}" />
+                  </Border>
+                </DataTemplate>
+              </Carousel.ItemTemplate>
+            </Carousel>
+            """;
+        CardDeck[] models = [new(new Card("Dawn", "#f4a261", "#264653")), new(new Card("Dusk", "#e76f51", "#2a9d8f"))];
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
+
+        Assert.Contains("background:linear-gradient(135deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 100%)", EngineFixture.Body(planned, models[1]), StringComparison.Ordinal);
+    }
 }

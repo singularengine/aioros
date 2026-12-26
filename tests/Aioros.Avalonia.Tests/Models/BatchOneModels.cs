@@ -115,3 +115,12 @@ public sealed class TrailMap(string route, params global::Avalonia.Point[] curve
 
     public static TrailMap Other { get; } = new("M20,170 L120,90 L240,120 L380,20", new(0, 210), new(150, 60), new(600, 10), new(620, 10));
 }
+
+public sealed record Card(string Caption, string From, string To);
+
+public sealed class CardDeck(params Card[] cards)
+{
+    public IReadOnlyList<Card> Cards { get; } = cards;
+
+    public int Index { get; set; }
+}

@@ -2881,3 +2881,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page compiled with a red bottle whose border's background a converter gives, and its plans file written and read back
 - **When** either plan writes a white bottle, a value it did not learn
 - **Then** both throw a `PlanMissException` whose `At` is the border's place in the page's XAML, and its `Located`, that place followed by `: `, leads the `PlanMissed` warning (SSR-445).
+
+### ENGINE-882: A gradient stop bound to text is written as Avalonia leaves it
+
+*Precedent: Avalonia's binding converts a value to its target type through `DefaultValueConverter`, which does not turn a string into a `Color` (unlike a brush, which `BrushConverter` parses), so a stop bound to text with no converter keeps its default color, transparent, and the desktop draws the brush empty. Found in the lab's Trailhead, whose postcards bind their gradient stops to hex strings: blank on the desktop, and the plan, which parsed the strings, failed the self-check.*
+
+- **Given** a carousel whose item template paints a border with a two-stop gradient whose stops' `Color` are bound to the item's hex strings
+- **When** the page is compiled and its plan written for two decks of cards
+- **Then** the plan is reusable and writes what Avalonia renders, the gradient with both stops `rgba(0,0,0,0)`.

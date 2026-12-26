@@ -648,6 +648,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 *Precedent: Avalonia's `StreamNode` and its `ObservableStreamPlugin` and `TaskStreamPlugin`.*
 
+### ENGINE-850: A text bound to a stream that gave nothing yet shows its fallback from the plan
+
+- **Given** texts bound to `ExitPoll^` with a `FallbackValue` ("Waiting for the exit poll…") and to `Pending^` with none, both tasks still running when the page is compiled, and a third bound to `Pending^` through a `StringFormat`
+- **When** the first two are planned and rendered for a model whose tasks still run and for one whose tasks completed, and the third is compiled
+- **Then** the plan is reusable and writes what Avalonia shows: the fallback and nothing while the tasks run, each task's result once it completed, also after the plans file; the formatted text sends the page to the engine, its reason naming `Pending^`, since a format would show a silence a text cannot stand for.
+
+*Precedent: Avalonia leaves a binding at its `FallbackValue` (or the property's default) until its `TaskStreamPlugin` gives the task's result; found in the lab's Quorum, whose `{Binding ExitPoll^, FallbackValue='Waiting for the exit poll…'}` sent its page to the engine.*
+
 ## Template selector
 
 ### ENGINE-131: Selectors that build in code are learned for each value

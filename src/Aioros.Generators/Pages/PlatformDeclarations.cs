@@ -63,12 +63,13 @@ internal static class PlatformDeclarations
                 continue;
             }
 
-            if (XamlPage.Parse(source.Value.Text).UsesAvaloniaOnPlatform)
+            var parsed = XamlPage.Parse(source.Value.Text);
+            if (parsed.UsesAvaloniaOnPlatform)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerPlatform, At(source.Value.Path), source.Value.Path));
             }
 
-            ServerValues.Report(output, source.Value.Path, source.Value.Text);
+            ServerValues.Report(output, source.Value.Path, source.Value.Text, parsed.Live);
         }
     }
 

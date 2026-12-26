@@ -51,6 +51,35 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     public LiveSignals Signals { get; } = Watched(loaded, page);
 
+    private LiveStreams? _streams;
+
+    /// <summary>The streams the page's renders on this connection read, followed while it is open (<see cref="LiveStreams"/>).</summary>
+    public LiveStreams Streams => _streams ??= new LiveStreams(Signals.Change);
+
+    /// <summary>
+    /// Renders the page once, writing nothing, so the streams its bindings read (<c>{Binding Feed^}</c>) are followed from
+    /// the moment the stream opens: each value they give later is pushed (<see cref="Streams"/>). A page the plan cannot write
+    /// is left to the engine, whose render follows no stream past its answer.
+    /// </summary>
+    public async ValueTask FollowStreamsAsync()
+    {
+        var entry = await handler.EntryAsync(http, page, _loaded.Models, ThemeSwitch.Of(http));
+        if (!entry.Page.Reusable)
+        {
+            return;
+        }
+
+        using var body = new PooledBuffer();
+        using var reading = Streams.Use();
+        try
+        {
+            entry.Page.Plan.RenderBody(body, _loaded.Models, _path, styles: new PageStyles());
+        }
+        catch (PlanMissException)
+        {
+        }
+    }
+
     /// <summary>
     /// How many events this connection's stream has pushed, which a post's answer carries (<see cref="LiveStates.KeptHeader"/>)
     /// so the script leaves an answer older than the pushes it has shown, as Blazor Server numbers its render batches.
@@ -138,7 +167,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         {
             try
             {
-                var (answered, whole) = await post.Answer(_loaded);
+                var (answered, whole) = await AnswerAsync(post);
                 _loaded = answered;
                 _pushed = null;
                 Signals.Observe(_loaded.Models[page.Layouts.Length]);
@@ -173,6 +202,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         _thread ??= handler.ModelThread(page, theme);
         var entry = await handler.EntryAsync(http, page, _loaded.Models, theme);
         using var body = new PooledBuffer();
+        using var reading = Streams.Use();
         try
         {
             Message(body, message, entry, changed);
@@ -280,6 +310,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         }
 
         Signals.Dispose();
+        _streams?.Dispose();
     }
 
     private static LiveSignals Watched(LoadedPage loaded, PageDefinition page)
@@ -329,6 +360,13 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         }
 
         json.WriteEndObject();
+    }
+
+    /// <summary>Runs a post on the connection's models, its answer reading the streams the connection follows.</summary>
+    private async Task<(LoadedPage Loaded, bool Whole)> AnswerAsync(LivePost post)
+    {
+        using var reading = Streams.Use();
+        return await post.Answer(_loaded);
     }
 
     private sealed record LivePost(Func<LoadedPage, Task<(LoadedPage Loaded, bool Whole)>> Answer, TaskCompletionSource<bool> Answered);

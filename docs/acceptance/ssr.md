@@ -3002,6 +3002,22 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 *Precedent: React 18's automatic batching, which renders once for every update queued within the same task, and its lanes, which run a passive update after input; Blazor Server's renderer, which processes its render queue once the work in progress on the circuit's synchronization context has run; found in the lab's Pulse, where messages sent together by several visitors reached each other visitor as one push each.*
 
+### SSR-920: A live page pushes each value its stream bindings give
+
+- **Given** a live page whose plan writes `Feed^` (an observable that gives "polls open" as it is subscribed and nothing more until it is told) and `ExitPoll^` (a task still running, whose silence the plan writes as its fallback "waiting")
+- **When** the browser opens the page's stream, the observable gives "4 of 12 counted", the task completes with "Harbour ahead", and the browser then leaves
+- **Then** the stream pushes the body with "4 of 12 counted" and "waiting", then the body with "4 of 12 counted" and "Harbour ahead", one push each; the observable is subscribed once for the connection, nothing is pushed for the value it gave as it was subscribed, and its subscription is disposed once the stream ends.
+
+*Precedent: Avalonia's binding holds its stream's subscription for the control's life and shows each value; a Phoenix LiveView process subscribes to its topics in `mount` for its socket's life and a Blazor Server circuit's component holds its subscription until the circuit disposes it, so a stream's values reach the one connection that follows them without an engine session per visitor. Found in the lab's Quorum, whose results feed (an `Observable.Interval`) stayed at its first snapshot and whose exit poll (a `Task<string>`) at its fallback on the web.*
+
+### SSR-921: A post on a live connection writes the values the connection's streams gave
+
+- **Given** a live page streamed to a browser, whose `Feed^` observable has given "4 of 12 counted" since it was subscribed for the connection, and a fresh subscription would give "polls open" first
+- **When** the visitor posts on that connection
+- **Then** the answer writes "4 of 12 counted", the value the connection's subscription holds, and the stream subscribed to the observable only once.
+
+*Precedent: a LiveView's event is answered by its socket's own process with the assigns it holds; found in the lab's Quorum, whose district filter's answers would have shown the feed's first snapshot.*
+
 ### SSR-611: Navigating plays the outlet's page transition through the View Transitions API
 
 - **Given** a page in a layout whose outlet asks for a horizontal slide of 400 ms (`data-aioros-outlet="slide-x 400 linear linear 1"`, ENGINE-573), in a browser with the View Transitions API

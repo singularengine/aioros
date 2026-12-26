@@ -42,6 +42,17 @@ internal static class StreamValues
         return null;
     }
 
+    /// <summary>
+    /// The text a property shows while the stream its binding ends on gives no value: the binding's <c>FallbackValue</c>, or
+    /// nothing when it has none, as Avalonia leaves such a binding at its fallback; nothing for a property that is not a
+    /// text, or a binding that converts or formats its value, whose silence a text cannot stand for.
+    /// </summary>
+    public static string? Unset(global::Avalonia.AvaloniaObject target, global::Avalonia.AvaloniaProperty property) =>
+        property.PropertyType == typeof(string) && LocalBindings.Of(target, property) is { } binding && BindingFormats.Converter(binding) is null && BindingFormats.StringFormat(binding) is null
+        && BindingFormats.FallbackValue(binding) is var fallback && fallback is null or string
+            ? (string?)fallback ?? string.Empty
+            : null;
+
     private static bool Gives(object stream)
     {
         if (stream is Task task)

@@ -38,4 +38,33 @@ public sealed class StreamBindingTests(EngineFixture fixture)
         Assert.False(quiet.Reusable);
         Assert.Contains("'Title^'", quiet.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-850")]
+    public async Task ATextBoundToAStreamThatGaveNothingYetShowsItsFallbackFromThePlanAsync()
+    {
+        const string Xaml = """
+            <StackPanel>
+              <TextBlock Text="{Binding ExitPoll^, FallbackValue='Waiting for the exit poll…'}" />
+              <TextBlock Text="{Binding Pending^}" />
+            </StackPanel>
+            """;
+        var planned = await fixture.CompileAsync(Xaml, ExitPolls.Running);
+        var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+        var formatted = await fixture.CompileAsync(Xaml.Replace("{Binding Pending^}", "{Binding Pending^, StringFormat='Count: {0}'}", StringComparison.Ordinal), ExitPolls.Running);
+
+        Assert.True(planned.Reusable, planned.Failure);
+        foreach (var model in new Func<ExitPolls>[] { () => ExitPolls.Running, () => ExitPolls.Done })
+        {
+            var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, model()), model());
+            Assert.Equal(expected, EngineFixture.Body(planned, model()));
+            Assert.Equal(expected, EngineFixture.Body(saved, model()));
+        }
+
+        Assert.Contains(">Waiting for the exit poll…<", EngineFixture.Body(planned, ExitPolls.Running), StringComparison.Ordinal);
+        Assert.Contains(">Harbour Party ahead<", EngineFixture.Body(planned, ExitPolls.Done), StringComparison.Ordinal);
+        Assert.Contains(">counted<", EngineFixture.Body(planned, ExitPolls.Done), StringComparison.Ordinal);
+        Assert.False(formatted.Reusable);
+        Assert.Contains("'Pending^'", formatted.Failure, StringComparison.Ordinal);
+    }
 }

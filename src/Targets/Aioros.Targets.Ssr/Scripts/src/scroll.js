@@ -8,7 +8,15 @@ const doc = document,
     }
     return null;
   },
+  follow = () => doc.querySelectorAll("[data-aioros-follows]").forEach(f => {
+    const l = doc.querySelector(`[data-aioros-leads="${CSS.escape(f.dataset.aiorosFollows)}"]`),
+      a = f.dataset.aiorosFollowsAxes || "";
+    if (!l) return;
+    a.includes("y") && f.scrollTop !== l.scrollTop && (f.scrollTop = l.scrollTop);
+    a.includes("x") && f.scrollLeft !== l.scrollLeft && (f.scrollLeft = l.scrollLeft);
+  }),
   update = () => {
+    follow();
     doc.querySelectorAll("[data-aioros-scroll-name]").forEach(s => followed.set(s, atEnd(s)));
     doc.querySelectorAll("[data-aioros-scrolls]").forEach(b => {
       const s = scrolledBy(b);

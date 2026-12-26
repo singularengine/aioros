@@ -379,7 +379,7 @@ Settable styled and attached properties of the layout types.
 | `ScrollViewer.IsDeferredScrollingEnabled` | n/a | Scrolling behavior of the browser |  |
 | `ScrollViewer.IsScrollChainingEnabled` | n/a | Scrolling behavior of the browser (`overscroll-behavior`) |  |
 | `ScrollViewer.IsScrollInertiaEnabled` | n/a | Scrolling behavior of the browser |  |
-| `ScrollViewer.Offset` | not supported | The initial scroll offset is not written |  |
+| `ScrollViewer.Offset` | unmeasured | A bound offset, or one the page's code sets as the page loads, is the viewer's first position (`data-aioros-offset`); an offset a `ScrollChanged` handler keeps at another viewer's is followed in the browser (`data-aioros-follows`) | LAYOUT-120, GENERATOR-687, HANDLERS-23 |
 | `ScrollViewer.VerticalScrollBarVisibility` | unmeasured | `overflow-y:auto`, or `hidden` for `Disabled`; a viewer given the window's height (a page whose root is a `ScrollViewer`, or one at the end of a chain of stretched parents) is the scroll container itself (`div.vf.vs`, `overflow:hidden auto`, the form as high as the viewport), not the document | LAYOUT-05, LAYOUT-54 |
 | `ScrollViewer.VerticalSnapPointsAlignment` | unmeasured | `scroll-snap-align` on the children of the stack panel the viewer holds | LAYOUT-132 |
 | `ScrollViewer.VerticalSnapPointsType` | unmeasured | `scroll-snap-type:y mandatory` on the viewer; `MandatorySingle` adds `scroll-snap-stop:always` | LAYOUT-132 |

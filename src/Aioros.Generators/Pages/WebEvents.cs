@@ -59,7 +59,9 @@ internal static class WebEvents
         if (compilation.GetTypeByMetadataName("Avalonia.Interactivity.Interactive") is { } interactive)
         {
             var classes = Classes(files);
-            foreach (var found in InXaml(compilation, classes).Concat(InBehaviors(compilation, classes)).Concat(InCode(compilation, interactive, classes, output.CancellationToken)))
+            var calls = ViewCalls.Find(compilation, interactive, classes, output.CancellationToken).ToList();
+            var quiet = new HashSet<string>(calls.Select(static call => call.Quiets).OfType<Location>().Select(Place), StringComparer.Ordinal);
+            foreach (var found in InXaml(compilation, classes).Concat(InBehaviors(compilation, classes)).Concat(InCode(compilation, interactive, classes, output.CancellationToken)).Where(found => !Quiet(found, quiet)))
             {
                 if (found.Kind == "SwipeGesture" && found.Target is not null)
                 {
@@ -84,7 +86,7 @@ internal static class WebEvents
                 }
             }
 
-            Follow(output, sites, ViewCalls.Find(compilation, interactive, classes, output.CancellationToken));
+            Follow(output, sites, calls);
             DesktopCalls.Report(output, compilation, interactive, files, [.. classes.Where(static file => System.IO.Path.GetFileName(file.Path) is "Page.axaml" or "Layout.axaml").Select(static file => file.Class)]);
             WebOverrides.Report(output, compilation, interactive);
         }
@@ -111,6 +113,12 @@ internal static class WebEvents
         }
     }
 
+    /// <summary>Whether the handler of a found event is followed in the browser, all it does being what the web follows (<see cref="ScrollFollows"/>).</summary>
+    private static bool Quiet(Found found, HashSet<string> quiet) => found.Kind == "ScrollChanged" && quiet.Contains(Place(found.Location));
+
+    private static string Place(Location location) =>
+        location.GetLineSpan() is var span ? span.Path + ":" + span.StartLinePosition.Line.ToString(CultureInfo.InvariantCulture) + ":" + span.StartLinePosition.Character.ToString(CultureInfo.InvariantCulture) : string.Empty;
+
     /// <summary>The generated sites, one per control and event: <c>Aioros.Generated.AiorosHandlers.All</c>.</summary>
     private static string Emit(IEnumerable<HandlerTarget> sites)
     {
@@ -134,6 +142,11 @@ internal static class WebEvents
             if (site.Class is { } name)
             {
                 members.Add("Class = \"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
+            }
+
+            if (site.Leader is { File: { } led } leader)
+            {
+                members.Add("Leader = new(typeof(" + leader.Owner + "), ' ') { File = @\"" + led.Replace("\"", "\"\"") + "\", Line = " + leader.Line.ToString(CultureInfo.InvariantCulture) + ", Column = " + leader.Column.ToString(CultureInfo.InvariantCulture) + " }");
             }
 
             code.Append("            new(typeof(").Append(site.Owner).Append("), '").Append(site.Kind).Append("')")

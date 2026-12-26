@@ -68,7 +68,7 @@ function morphNode(current, next) {
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
       prior = current.tagName === "TEXTAREA" ? current.defaultValue : current.getAttribute("value"),
-      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name),
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name),
       o = morphModule && morphModule.o(current, next);
     tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next, retiredStyles) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
@@ -132,7 +132,7 @@ let livePush = false;
 const morphChildren = (current, next) => holdingFocus(() => morphNodes(current, next));
 function morphNodes(current, next) {
   const isDeck = n => n.nodeType === 1 && n.matches(".notice[data-aioros-deck]"),
-    isKept = n => isDeck(n) || livePush && n.nodeType === 1 && n.matches(".notice"),
+    isKept = n => isDeck(n) || n.nodeType === 1 && (n.matches(".aioros-editor,.aioros-edited") || livePush && n.matches(".notice")),
     currentNodes = [...current.childNodes].filter(n => !isKept(n) && !(transitionModule && transitionModule.l(n))),
     nextNodes = [...next.childNodes].filter(n => !isKept(n)),
     cl = currentNodes.length,
@@ -203,7 +203,7 @@ const retireStyles = styles => {
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);
     flagsModule ? flagsModule.i() : importWhenPresent("[data-aioros-flips]", "/_aioros/flags.js", x => flagsModule = x);
-    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset],[data-aioros-into-view],[data-aioros-autoscroll],.vo", "/_aioros/scroll.js", x => scrollModule = x);
+    scrollModule ? scrollModule.i() : importWhenPresent("[data-aioros-scrolls],[data-aioros-offset],[data-aioros-into-view],[data-aioros-autoscroll],[data-aioros-follows],.vo", "/_aioros/scroll.js", x => scrollModule = x);
     copyModule || importWhenPresent("[data-aioros-copies]", "/_aioros/copy.js", x => copyModule = x);
     choiceModule || importWhenPresent("[data-aioros-chooses]", "/_aioros/choice.js", x => choiceModule = x);
     modalModule ? modalModule.i() : importWhenPresent("[data-aioros-modal]", "/_aioros/modal.js", x => modalModule = x);

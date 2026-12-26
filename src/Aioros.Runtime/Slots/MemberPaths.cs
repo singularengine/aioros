@@ -51,23 +51,37 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
             return Local(local);
         }
 
-        var members = Steps(path).Select(name => new Member(this, name)).ToArray();
-        return scope =>
+        if (StreamedPaths.TryRead(path, out var streamed, out var unset))
         {
-            var current = scope;
-            foreach (var member in members)
-            {
-                if (current is null)
-                {
-                    return null;
-                }
+            return Silenced(streamed, unset);
+        }
 
-                current = member.Read(current);
+        return Walk([.. Steps(path).Select(name => new Member(this, name))]);
+    }
+
+    /// <summary>A path that ends on a stream (<see cref="StreamedPaths"/>), read as its stream's value, or the text for its silence while it gives none.</summary>
+    private ValueGetter Silenced(string streamed, string unset)
+    {
+        var stream = Getter(streamed[..^1]);
+        var current = new Member(this, Stream);
+        return scope => StreamReads.Read(stream(scope), current.Read) is (true, var value) ? value : unset;
+    }
+
+    private static ValueGetter Walk(Member[] members) => scope =>
+    {
+        var current = scope;
+        foreach (var member in members)
+        {
+            if (current is null)
+            {
+                return null;
             }
 
-            return current;
-        };
-    }
+            current = member.IsStream ? StreamReads.Read(current, member.Read).Value : member.Read(current);
+        }
+
+        return current;
+    };
 
     private static ValueGetter Local(LocalPath local) => _ => LocalValues.TryGet(local.Key, out var value) ? value : local.Initial;
 
@@ -79,7 +93,7 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
     public static IEnumerable<string> Steps(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return StepsOf(ConvertedPaths.Inner(path));
+        return StepsOf(ConvertedPaths.Inner(StreamedPaths.Inner(path)));
     }
 
     private static IEnumerable<string> StepsOf(string path)
@@ -246,6 +260,9 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
         private readonly int _index = IsIndex(name, out var index) ? index : -1;
 
         private Known? _first;
+
+        /// <summary>Whether the step reads a stream's current value (<see cref="Stream"/>), which <see cref="StreamReads"/> reads.</summary>
+        public bool IsStream { get; } = name == Stream;
 
         public object? Read(object target)
         {

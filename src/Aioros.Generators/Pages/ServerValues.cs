@@ -11,7 +11,8 @@ namespace Aioros.Generators.Pages;
 /// <summary>
 /// The XAML a page writes once for every visitor that the desktop evaluates for its own user: Avalonia's
 /// <c>OnFormFactor</c>, resolved for the server's form factor (<c>AIOROS092</c>), and a binding through Avalonia's stream
-/// operator (<c>{Binding Feed^}</c>), which the web writes with the value the stream holds then (<c>AIOROS093</c>).
+/// operator (<c>{Binding Feed^}</c>), which the web writes with the value the stream holds then (<c>AIOROS093</c>),
+/// unless the page is marked <c>a:Web.Live</c>, whose stream follows the streams its plan reads and pushes their values.
 /// </summary>
 internal static class ServerValues
 {
@@ -20,7 +21,7 @@ internal static class ServerValues
     private static readonly string[] Bindings = ["{Binding", "{CompiledBinding", "{ReflectionBinding"];
 
     /// <summary>Reports each use in a file the web renders.</summary>
-    public static void Report(GeneratorOutput output, string path, string text)
+    public static void Report(GeneratorOutput output, string path, string text, bool live)
     {
         if (text.IndexOf("OnFormFactor", StringComparison.Ordinal) < 0 && text.IndexOf('^') < 0)
         {
@@ -39,18 +40,18 @@ internal static class ServerValues
 
         foreach (var element in root?.DescendantsAndSelf() ?? [])
         {
-            Report(output, path, element);
+            Report(output, path, element, live);
         }
     }
 
-    private static void Report(GeneratorOutput output, string path, XElement element)
+    private static void Report(GeneratorOutput output, string path, XElement element, bool live)
     {
         if (element.Name.LocalName == "OnFormFactor" && element.Name.NamespaceName == AvaloniaNamespace)
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, element), path));
         }
 
-        if (element.Name.LocalName == "Binding" && element.Name.NamespaceName == AvaloniaNamespace && element.Attribute("Path")?.Value is { } bound && bound.IndexOf('^') >= 0)
+        if (element.Name.LocalName == "Binding" && element.Name.NamespaceName == AvaloniaNamespace && !live && element.Attribute("Path")?.Value is { } bound && bound.IndexOf('^') >= 0)
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.StreamBinding, At(path, element), bound.Trim()));
         }
@@ -62,7 +63,7 @@ internal static class ServerValues
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, attribute), path));
             }
-            else if (Streamed(value) is { } streamed)
+            else if (!live && Streamed(value) is { } streamed)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.StreamBinding, At(path, attribute), streamed));
             }

@@ -59,12 +59,15 @@ internal sealed class LiveSignals : IDisposable
     /// <summary>Whether the page's model changed since the last call.</summary>
     public bool TakeChange() => Interlocked.Exchange(ref _changed, 0) == 1;
 
+    /// <summary>Notes that what the page shows changed outside its model's own notifications (a stream it binds gave a value) and wakes the connection.</summary>
+    public void Change() => Changed(null, null!);
+
     /// <summary>Wakes the connection for work handed to it.</summary>
     public void Wake() => _signals.Writer.TryWrite(true);
 
     public void Dispose() => Observe(null);
 
-    private void Changed(object? sender, PropertyChangedEventArgs args)
+    private void Changed(object? sender, PropertyChangedEventArgs? args)
     {
         Volatile.Write(ref _changed, 1);
         _signals.Writer.TryWrite(true);

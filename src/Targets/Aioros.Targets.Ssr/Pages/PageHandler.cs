@@ -316,6 +316,9 @@ public sealed class PageHandler
     public bool PostsThroughPlan(PageDefinition page, string theme, ImmutableArray<object?> models) =>
         _fields is not null && !_engine.OwnsCommands && _cache.TryGet(page.Route, theme, out var cached) && PlanForms.Binds(cached.Page.Plan, models, _fields);
 
+    /// <summary>The page's cached plan in this theme, rendering nothing: none for a page the plan cannot write or not yet compiled.</summary>
+    internal RenderPlan? CachedPlan(PageDefinition page, string theme) => _cache.TryGet(page.Route, theme, out var cached) && cached.Page.Reusable ? cached.Page.Plan : null;
+
     public string? CachedCss(PageDefinition page, string theme) => _cache.TryGet(page.Route, theme, out var cached) ? cached.Page.Css : null;
 
     /// <summary>

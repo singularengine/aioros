@@ -359,7 +359,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor StreamBinding = new(
         "AIOROS093",
         "A stream binding renders once on the web",
-        "'{0}' reads a stream: the web writes the value the stream holds as the page is written (an observable's latest value given as it is subscribed, a task's result once it has completed, the fallback otherwise), and nothing the stream gives later reaches the visitor; expose the value as a property of the page's model that raises PropertyChanged, on a page marked a:Web.Live, whose changes are pushed to the visitor",
+        "'{0}' reads a stream: the web writes the value the stream holds as the page is written (an observable's latest value given as it is subscribed, a task's result once it has completed, the fallback otherwise), and nothing the stream gives later reaches the visitor of this page; the same page marked a:Web.Live pushes each value the stream gives to each open page, whose live connection follows the stream while it is open",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

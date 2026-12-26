@@ -132,6 +132,7 @@ public sealed class PagePlatformGeneratorTests
                 </StackPanel>
                 """)
             .Xaml("Pages/native/Page.axaml", "<TextBlock Text=\"{Binding Feed^}\" />", extra: " a:Page.Platforms=\"Desktop\"")
+            .Xaml("Pages/live/Page.axaml", "<TextBlock Text=\"{Binding Feed^}\" />", extra: " a:Web.Live=\"True\"")
             .Run();
 
         var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS093").OrderBy(warning => warning.Location.GetLineSpan().StartLinePosition.Line).ToList();
@@ -141,6 +142,7 @@ public sealed class PagePlatformGeneratorTests
         Assert.StartsWith("'Feed^.Counted' reads a stream", messages[0], StringComparison.Ordinal);
         Assert.StartsWith("'ExitPoll^' reads a stream", messages[1], StringComparison.Ordinal);
         Assert.StartsWith("'Feed^.Declared' reads a stream", messages[2], StringComparison.Ordinal);
-        Assert.All(messages, message => Assert.Contains("a:Web.Live", message, StringComparison.Ordinal));
+        Assert.Equal(14, warnings[0].Location.GetLineSpan().StartLinePosition.Character + 1);
+        Assert.All(messages, message => Assert.Contains("marked a:Web.Live pushes each value the stream gives", message, StringComparison.Ordinal));
     }
 }

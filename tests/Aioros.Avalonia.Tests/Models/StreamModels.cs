@@ -46,3 +46,14 @@ public sealed class Loud : global::Avalonia.Data.Converters.IValueConverter
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }
+
+public sealed class ExitPolls(string? poll, string? pending)
+{
+    public static ExitPolls Running => new(null, null);
+
+    public static ExitPolls Done => new("Harbour Party ahead", "counted");
+
+    public Task<string> ExitPoll { get; } = poll is null ? new TaskCompletionSource<string>().Task : Task.FromResult(poll);
+
+    public Task<string> Pending { get; } = pending is null ? new TaskCompletionSource<string>().Task : Task.FromResult(pending);
+}

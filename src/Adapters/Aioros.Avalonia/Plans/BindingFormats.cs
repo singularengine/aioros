@@ -53,6 +53,16 @@ internal static class BindingFormats
         return value == global::Avalonia.AvaloniaProperty.UnsetValue ? null : value;
     }
 
+    private static ImmutableDictionary<Type, PropertyInfo?> _fallbacks = ImmutableDictionary<Type, PropertyInfo?>.Empty;
+
+    /// <summary>The binding's <c>FallbackValue</c>, what the target gets while the binding produces no value, or nothing when it has none.</summary>
+    public static object? FallbackValue(BindingExpressionBase expression)
+    {
+        var property = ImmutableInterlocked.GetOrAdd(ref _fallbacks, expression.GetType(), static type => type.GetRuntimeProperties().FirstOrDefault(item => item.Name == "FallbackValue"));
+        var value = property?.GetValue(expression);
+        return value == global::Avalonia.AvaloniaProperty.UnsetValue ? null : value;
+    }
+
     public static string? StringFormat(BindingExpressionBase expression)
     {
         var property = ImmutableInterlocked.GetOrAdd(ref _formats, expression.GetType(), static type => type.GetProperty("StringFormat", BindingFlags.Instance | BindingFlags.Public));

@@ -72,6 +72,7 @@ public static class LiveUpdates
             }
 
             await SendAsync(output, Opening(name), ended.Token);
+            connection.FollowStreams();
             var drain = http.RequestServices.GetService<IEngineDrain>();
             while (await SignaledAsync(connection.Signals.Reader, output, heartbeat, ended.Token))
             {

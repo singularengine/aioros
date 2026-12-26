@@ -213,6 +213,12 @@ internal sealed class BindingPaths
     {
         if (path.Contains('^', StringComparison.Ordinal) && StreamValues.Silent(path, _scopes.Current) is { } silent)
         {
+            if (silent == path && StreamValues.Unset(target, property) is { } unset)
+            {
+                _followed.Follow(target, property);
+                return Aioros.Runtime.Slots.StreamedPaths.Of(path, unset);
+            }
+
             _fail($"{target.GetType().Name}.{property.Name} is bound to '{silent}', a stream that gives no value when subscribed, which the plan cannot follow");
             return null;
         }

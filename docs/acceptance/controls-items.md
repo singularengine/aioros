@@ -157,8 +157,8 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **Given** `TreeView`s whose `ItemsSource` is bound, one with a `TreeDataTemplate` whose children are items of the same type (as Semi's demo nests `TreeViewItemVm.Items`) and one with a typed `TreeDataTemplate` per level (regions, their cities, their streets)
 - **When** the page is compiled and rendered for other trees (deeper than the compiled one, with a branch left without children, a former leaf given children, empty)
 - **Then** the plan is reusable and each render, also after the plans file, writes the trees as Avalonia's render does: each item a leaf row or a `<details>` branch with its children in a nested list, to any depth, each row indented by its level
-- **When** a bound tree whose item is selected
-- **Then** the plan is not reusable and the reason names the selection.
+- **When** a bound tree whose selected item is bound to the model
+- **Then** the page keeps its plan, the selection followed (ITEMS-334).
 
 *Precedent: Avalonia's `TreeDataTemplate`, which gives each item its children's binding, and `TreeViewItem.Level`.*
 
@@ -806,7 +806,7 @@ Avalonia's `DataGrid` realizes only the rows its viewport shows, selects a row a
 
 - **Given** a `DataGrid` over a `DataGridCollectionView` grouped by a property, two groups of two and one items, in Chromium
 - **When** the page is written, and the visitor clicks the first group's chevron
-- **Then** each group starts a `<tbody>` with a header row spanning the columns showing its key (and its property name and count of items when the header shows them) as Avalonia's `DataGridRowGroupHeader` shows them, the header matches the desktop render within 3% of its pixels; the click hides the group's rows and turns the chevron, a second click shows them; the plan reports the grouped view as not planned.
+- **Then** each group starts a `<tbody>` with a header row spanning the columns showing its key (and its property name and count of items when the header shows them) as Avalonia's `DataGridRowGroupHeader` shows them, the header matches the desktop render within 3% of its pixels; the click hides the group's rows and turns the chevron, a second click shows them; the page keeps its plan (ITEMS-333).
 
 ### ITEMS-202: A data grid writes its rows' details
 
@@ -922,3 +922,75 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a `ListBox` with the class `tickets` of two strings, a style on its items' content presenter setting `BorderBrush` `#E0E0E0`, `BorderThickness` `1`, `Background` `White` and `BrushTransition`s on both brushes, `:pointerover` setting `#AAAAAA` and `#FFFDFA`, and `:selected` setting `#B87333` and `#FFF8F1`
 - **When** the page is rendered
 - **Then** the items' look holds `background:#ffffff` and `border-color:#e0e0e0` at rest, `background:#fffdfa` and `border-color:#aaaaaa` under `:hover`, and `background:#fff8f1` and `border-color:#b87333` under `:has(>input:checked)`.
+
+## Lab web limits
+
+### ITEMS-330: An app's control in a bound list follows each item
+
+*Precedent: a plan writes a bound list's item template once (RepeatNode), and learns per value what it cannot compute (LearnedNode), as the lab's converted geometries are learned from the page's instances (LearnedValues); a tracing JIT keeps a trace for each guard value it meets, and WPF and Avalonia apply a templated control's own values per item through its template and its styles. Found in the lab's Nimbus, whose `SeatTile.Letter`, `IsOccupied` and `IsExitRow`, bound in a seat map's item template, sent every request to the engine.*
+
+- **Given** an items control of berths whose item template is an app's templated control with its `Letter` shown by its template, its `IsTaken` flag setting a `:taken` pseudo-class that styles its background and replaces the shown letter, its `Tone` enum selected by a style, and a bound tooltip
+- **When** the page is compiled for three berths, the first of them taken, and written from its plan for four others
+- **Then** the page keeps its plan, also read back from a plans file, and writes each berth as Avalonia renders it: the letter as a slot of the item where the template shows it (`>E<`), and not learned where the taken style hides it under its cross (`>x<`), each flag value from the body learned for it, whatever letters the items hold.
+
+### ITEMS-331: An app's button in a bound list follows each item's brush and geometry
+
+*Precedent: as ITEMS-330; a brush and a geometry have no key of their own, so each is named by what the page writes of it (its color, its path as Skia draws it), as a content hash names an asset. Found in the lab's Conductor, whose `NodeCard.Accent`, `NodeCard.Icon` and `StatusPill.Tone`, styled properties of a `Button` and a templated control from the app's own library, sent its board to the engine.*
+
+- **Given** an items control of stages whose item template is an app's `Button` with a title its template shows, an accent brush and an icon geometry its template's `Path` draws, a flag setting a pseudo-class, and inside it an app's templated control whose `Tone` text sets pseudo-classes from its code
+- **When** the page is compiled for three stages and written from its plan for two others, whose brushes and geometries the model makes anew on each read
+- **Then** the page keeps its plan, also read back from a plans file, and writes each stage as Avalonia renders it (`>Package<`)
+- **When** the plan is written for a stage whose `Tone` no item of the compiled page held (`failed`)
+- **Then** the plan misses (`PlanMissException`), so the engine answers it.
+
+### ITEMS-332: A list selected by value follows the model
+
+*Precedent: Avalonia's `SelectedValue` is the selected item's member its `SelectedValueBinding` reads, as a `<select>`'s value is its chosen option's `value` and React Select's `getOptionValue` names it; the plan checks the item whose member equals the model's value, and a post writes the picked item's member, as the engine's binder does. Found in the lab's Relay, whose folder list `SelectedValueBinding="{Binding Id}" SelectedValue="{Binding SelectedFolder}"` sent its mailbox to the engine.*
+
+- **Given** a list box of folders bound to the model, its `SelectedValueBinding` reading each folder's `Id` and its `SelectedValue` bound two way to the model's current folder
+- **When** the page is compiled for the inbox and written from its plan for a model whose current folder is the second one
+- **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and checks the second folder's radio (`value="1" … checked`)
+- **When** the third folder's index is posted to the plan
+- **Then** the post is applied by the plan (`PostStatus.Rendered`) and the model's current folder is that folder's `Id` (`drafts`).
+
+### ITEMS-333: A grouped grid follows its groups
+
+*Precedent: Avalonia's `DataGridCollectionView` lists a grouped view's items in its groups' order and its `DataGridRowGroupHeader` shows each group's key and count of items before the group's first row; a plan writes one header learned from the first group's, its key's and count's texts marked where each group's go, as a template engine's `{{#each groups}}` writes one header per group (Handlebars, React's grouped lists), checked against the second group's. Found in the lab's Relay, whose inbox `DataGrid` over a view grouped by day sent its mailbox to the engine.*
+
+- **Given** a data grid over the model's collection view grouped by one member (`Day`), its selected item bound to the model, its messages' subjects in a text column, one subject holding markup characters (`Invoice <42>`)
+- **When** the page is compiled for three messages in two days and written from its plan for four messages in two other days
+- **Then** the page keeps its plan, also read back from a plans file, and writes what Avalonia renders for each model: a header before each group's first row (two headers, one labelled `Monday`), the selected row, and each subject encoded (`Invoice &lt;42&gt;`)
+- **When** the plan is written for the four messages filtered to one subject (`Offsite`), and a post picks the grid's first row
+- **Then** it writes the one group's header (`Monday`), the plan describes the grid's field (a `choice-item` of its view), so it binds the post without the engine, and the model's selected message is `Offsite`.
+
+### ITEMS-334: A tree selected by the model follows the model
+
+*Precedent: Avalonia's `TreeView.SelectedItem` selects the item it equals wherever it stands in the tree; a plan writes each item's row selected while the item is the model's selected one, as a template engine compares each node with the selection (React's `aria-selected={node === selected}`), and numbers the tree's radios in the order it writes the items, as the engine's tree does, so a post names the same item. Found in the lab's Kinship, whose people tree `SelectedItem="{Binding SelectedNode, Mode=TwoWay}"` sent the page to the engine ("the selection is not planned").*
+
+- **Given** a tree view of relatives bound to the model through a `TreeDataTemplate` of their children, its `SelectedItem` bound two way to the model
+- **When** the page is compiled for a model whose selection is a child and written from its plan for one whose selection is the second root
+- **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and the selected item's radio is the third written (`value="2" checked`, after the first root and its child) beside that item's name (`June`).
+
+### ITEMS-335: A button in a planned grid's rows is numbered as the engine numbers it
+
+*Precedent: a field in a bound list's item is numbered in the order the page writes it, never by its place in the tree, since every item holds the same place (FieldIdentity, as React keys a list's children apart from `useId`); a data grid's rows are such items though `DataGrid` is no `ItemsControl`. Found in the lab's Relay, whose flag button in a template column (`CommandParameter="{Binding}"`) made the plan write another button id than the engine and the warm-up drop the plan.*
+
+- **Given** a data grid of messages bound to the model, its first column a template column holding a button bound to the page's command with the row as its parameter
+- **When** the page is compiled and written from its plan for another list of messages
+- **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for each model, and the first row's button is numbered as the engine numbers it (`name="_btn" value="0|…"`).
+
+### ITEMS-336: An app control in every tab's list learns the values of every tab's items
+
+*Precedent: a tab control's content template is written once, from its first tab, for every tab (as a list's item template from its first item), so what a control in it learns per item must come from every tab's items, which the model holds though only the shown tab is realized; Avalonia binds each tab's content to its own item. Found in the lab's Conductor, whose stage pills in each pipeline tab learned only the statuses of the shown pipeline, and whose page was dropped from its plan for a `failed` stage in another tab.*
+
+- **Given** a tab control bound to pipelines, its content template a list of the pipeline's stages each written as an app control whose string `Tone`, bound to the stage's status without a converter, sets its pseudo-classes in the control's code, the shown pipeline's stages only `done` and `running` and another tab's `failed` and `queued`
+- **When** the page is compiled and written from its plan for other pipelines whose statuses are among those the compiled tabs held
+- **Then** the page keeps its plan, also read back from a plans file, and writes each tab as Avalonia renders it (`>Audit<` for a failed stage).
+
+### ITEMS-337: A grouped grid with tall details writes its groups' headers after a post
+
+*Precedent: Avalonia's `DataGrid` writes a group's `DataGridRowGroupHeader` before the group's first row and hides the headers it scrolls past or recycles, though the group is still its view's (`DataGridCollectionView.Groups`); the web has no viewport to scroll the header out of, so a page writes the header of every group of the view whose rows it writes, the one shown, or the one realized for the group when the grid laid its rows out in a shorter window than they need. Found in the lab's Relay, whose inbox lost its "Today" header on the web after a search and a change of folder, the selected row's details taller than the rows the engine had laid out.*
+
+- **Given** a data grid over the model's collection view grouped by day and filtered by two texts bound to the model, its selected item bound to the model, its selected row's details 90 px tall
+- **When** the page is posted with a search that keeps one message of one day, selected
+- **Then** the engine renders it and writes the one group's header (`aria-label="Today"`), as Avalonia shows it above the row.

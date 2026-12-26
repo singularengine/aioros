@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Aioros.Runtime.Rendering;
 
-public static class PlanSerializer
+public static partial class PlanSerializer
 {
     public static PlanWrite TryWrite(ImmutableArray<IPlanNode> nodes)
     {
@@ -62,6 +62,8 @@ public static class PlanSerializer
             KeepNode => Keep(writer),
             BranchNode branch => Branch(writer, branch),
             DepthNode depth => Depth(writer, depth),
+            TreeSelectedNode selected => TreeSelected(writer, selected),
+            TreeIndexNode => TreeIndex(writer),
             LevelNode levels => Levels(writer, levels),
             LearnedNode learned => Learned(writer, learned),
             CurrentNode current => Current(writer, current),
@@ -90,7 +92,14 @@ public static class PlanSerializer
     {
         var failure = Bodied(writer, "tree", tree.Source, tree.Body);
         Identity(writer, tree.ItemKey, tree.Listed);
-        return failure;
+        Spec(writer, "p", tree.Selection);
+        if (failure is null && tree.Field is { } field)
+        {
+            writer.WritePropertyName("f");
+            failure = WriteNodes(writer, [field]);
+        }
+
+        return failure ?? (tree.Selected is not null && tree.Selection is null ? "a tree selection without a description" : null);
     }
 
     private static string? Shape(Utf8JsonWriter writer, ShapeNode shape)
@@ -248,6 +257,7 @@ public static class PlanSerializer
         Flag(writer, "b", id.Button);
         Flag(writer, "op", id.Optional);
         Flag(writer, "sh", id.Shared);
+        Flag(writer, "rs", id.Reserved);
         if (id.Command != 0)
         {
             writer.WriteNumber("c", id.Command);
@@ -488,76 +498,6 @@ public static class PlanSerializer
         }
 
         return null;
-    }
-
-    private static string? Choice(Utf8JsonWriter writer, ChoiceNode choice)
-    {
-        if (choice.Selection is null || (choice.Items is not null && choice.ItemsSource is null) || (choice.IsDisabled is not null && choice.Disabled is null))
-        {
-            return "a choice slot without a description";
-        }
-
-        writer.WriteString("t", "choice");
-        Identity(writer, choice.ItemKey, choice.Listed);
-        Flag(writer, "w", choice.Windowed);
-        Flag(writer, "gw", choice.Grows);
-        Spec(writer, "s", choice.ItemsSource);
-        Spec(writer, "p", choice.Selection);
-        Spec(writer, "dp", choice.Disabled);
-        Spec(writer, "fd", choice.Field);
-        if (choice.Fixed is { } fixedId)
-        {
-            writer.WriteNumber("x", fixedId);
-        }
-
-        writer.WritePropertyName("m");
-        Markup(writer, choice.Markup);
-        Markups(writer, "pm", choice.Positions);
-        Markups(writer, "im", choice.Each);
-        if (choice.AfterItems is { } after)
-        {
-            writer.WriteString("ai", after);
-        }
-
-        writer.WriteStartArray("bs");
-        foreach (var body in choice.Bodies)
-        {
-            if (WriteNodes(writer, body) is { } failure)
-            {
-                return failure;
-            }
-        }
-
-        writer.WriteEndArray();
-        return null;
-    }
-
-    private static void Markups(Utf8JsonWriter writer, string name, ImmutableArray<ChoiceMarkup> markups)
-    {
-        if (markups.IsDefaultOrEmpty)
-        {
-            return;
-        }
-
-        writer.WriteStartArray(name);
-        foreach (var markup in markups)
-        {
-            Markup(writer, markup);
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void Markup(Utf8JsonWriter writer, ChoiceMarkup markup)
-    {
-        writer.WriteStartObject();
-        writer.WriteString("o", markup.Open);
-        writer.WriteString("so", markup.SelectedOpen);
-        writer.WriteString("i", markup.Input);
-        writer.WriteString("c", markup.Close);
-        Flag(writer, "os", markup.InputOnSelected);
-
-        writer.WriteEndObject();
     }
 
     private static string? Selector(Utf8JsonWriter writer, SelectorNode selector)

@@ -141,7 +141,7 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "ENGINE-436")]
-    public async Task ALibraryValueInAnEmptyListsTemplateIsNotReadFromTheStandInAsync()
+    public async Task ALibraryValueInAListsTemplateIsLearnedFromItsItemsNotFromTheStandInAsync()
     {
         const string Body = """
             <ItemsControl ItemsSource="{Binding Items}">
@@ -158,8 +158,9 @@ public sealed class LibraryPropertyTests(EngineFixture fixture)
 
         Assert.False(empty.Reusable);
         Assert.Contains("Proportion.Value", empty.Failure, StringComparison.Ordinal);
-        Assert.False(held.Reusable);
-        Assert.Contains("Proportion.Value", held.Failure, StringComparison.Ordinal);
+        Assert.True(held.Reusable, held.Failure);
+        Assert.Contains(">cd<", EngineFixture.Body(held, new Measures([new Measured("cd")])), StringComparison.Ordinal);
+        Assert.Throws<PlanMissException>(() => EngineFixture.Body(held, new Measures([new Measured("abc")])));
     }
 
     [Fact]

@@ -43,6 +43,9 @@ internal static class LocalBindings
 
     public static bool IsBound(AvaloniaObject target, AvaloniaProperty property) => Of(target, property) is not null;
 
+    /// <summary>Whether a value is set above the property's binding while a variant is written (<see cref="Override"/>), as a stand-in fills an empty list.</summary>
+    public static bool IsHeld(AvaloniaObject target, AvaloniaProperty property) => _held?.ContainsKey((target, property)) == true;
+
     /// <summary>Whether the property has a binding at all, including one that has not produced a value.</summary>
     public static bool HasBinding(AvaloniaObject target, AvaloniaProperty property) => BindingOperations.GetBindingExpressionBase(target, property) is not null;
 

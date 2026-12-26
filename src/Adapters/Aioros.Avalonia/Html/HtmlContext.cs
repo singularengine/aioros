@@ -148,6 +148,10 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         && TemplateBindings.Property(expression, parent) == TextElement.ForegroundProperty;
 
     /// <summary>Writes a field's id inside its <c>name="f…"</c>, closed by the writer, and marks a field whose value goes nowhere <c>data-aioros-local</c> right after it (SSR-292).</summary>
+    /// <summary>Reserves a field's id under its key without writing it, for the elements of the field a list writes per item (<see cref="IdNode.Reserved"/>).</summary>
+    public void ReserveField(Control control, string key) =>
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, fixedId: Fields.Add(control), optional: Forms.FieldSpecs.Optional(control), reserved: true);
+
     public void Field(Control control, string? key = null)
     {
         var fixedId = Fields.Add(control);

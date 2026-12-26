@@ -67,6 +67,7 @@ internal static class FieldSpecs
         SplitView split when SplitViewWriters.Posted(split) => WrittenFlag(plan, split, SplitView.IsPaneOpenProperty) is { } open ? new SlotSpec("toggle", open, "on") : null,
         TabbedPage tabbed => Tabs(plan, tabbed),
         SelectingItemsControl list => Choice(plan, list),
+        DataGrid grid => Rows(plan, grid),
         Button { TemplatedParent: PipsPager pager } button when PagerWriters.IsStep(button) => Step(plan, pager, button),
         Button button when !PagerWriters.IsStep(button) => ActionFieldSpecs.Command(plan, button),
         _ => null,
@@ -258,7 +259,24 @@ internal static class FieldSpecs
             return new SlotSpec("choice-index", index, items) { Values = [list.ItemCount.ToString(CultureInfo.InvariantCulture)] };
         }
 
+        if (items is not null && Written(plan, list, SelectingItemsControl.SelectedValueProperty) is { } value && Html.Writers.ItemParts.ValueMember(list) is { } member)
+        {
+            return new SlotSpec("choice-value", value, items) { Values = [member] };
+        }
+
         return items is not null && Written(plan, list, SelectingItemsControl.SelectedItemProperty) is { } item ? new SlotSpec("choice-item", item, items) : null;
+    }
+
+    /// <summary>A data grid's selected row, posted as its index in the grid's view, written back to its bound index or item as the engine's binder selects it.</summary>
+    private static SlotSpec? Rows(PlanRecorder plan, DataGrid grid)
+    {
+        var items = plan.PathOf(grid, DataGrid.ItemsSourceProperty);
+        if (Written(plan, grid, DataGrid.SelectedIndexProperty) is { } index)
+        {
+            return new SlotSpec("choice-index", index, items);
+        }
+
+        return items is not null && Written(plan, grid, DataGrid.SelectedItemProperty) is { } item ? new SlotSpec("choice-item", item, items) : null;
     }
 
     /// <summary>

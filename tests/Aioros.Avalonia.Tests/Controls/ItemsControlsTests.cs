@@ -251,8 +251,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         Assert.Contains(">Live<", html, StringComparison.Ordinal);
         Assert.Contains("padding-left:60px", html, StringComparison.Ordinal);
         Assert.Contains(">Torget<", html, StringComparison.Ordinal);
-        Assert.False(selected.Reusable);
-        Assert.Contains("selected", selected.Failure, StringComparison.Ordinal);
+        Assert.True(selected.Reusable, selected.Failure);
     }
 
     [Fact]

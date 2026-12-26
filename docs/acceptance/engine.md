@@ -1108,13 +1108,15 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a bound list whose item template holds a button whose `Flyout` holds a library decorator with its own value bound to the item (`Proportion.Value`, as ENGINE-220's), and items whose values differ (2 and 3)
 - **When** the page is compiled
-- **Then** the compile returns a page that is not reusable, its failure naming `Proportion.Value` as the same control outside the flyout fails (nothing is learned in a bound list's items, its flyouts' content included, though a flyout's content sits in a popup outside the list's visual tree), and no `PlanMissException` escapes the compile: a verification render that throws makes the plan fail with its message.
+- **Then** the compile returns a page that is not reusable, its failure naming `Proportion.Value` (a value in a bound list's items is learned from the values its items take, ITEMS-330, but not in a flyout's content, which sits in a popup outside the item and is realized from one item only), and no `PlanMissException` escapes the compile: a verification render that throws makes the plan fail with its message.
 
-### ENGINE-436: A library value in an empty list's template is not read from the stand-in
+### ENGINE-436: A library value in a list's template is learned from its items, never from the stand-in
 
 - **Given** a bound list whose item template sets a library decorator's own value from a computed member of the item that dereferences one of its fields (`Proportion.Value="{Binding Ratio}"`, `Ratio => Name.Length`)
-- **When** the page is compiled with the list empty, and with it holding items
-- **Then** both compiles return a page that is not reusable, its failure naming `Proportion.Value`, as nothing is learned in a bound list's items: the stand-in item the empty list's template is learned from (ENGINE-19) has its getters run by no one, so the failure is never a bare `Object reference not set to an instance of an object.`
+- **When** the page is compiled with the list empty
+- **Then** the compile returns a page that is not reusable, its failure naming `Proportion.Value`: the stand-in item the empty list's template is learned from (ENGINE-19) holds no value an item takes, so the failure is never a bare `Object reference not set to an instance of an object.` nor the decorator's refusal of the stand-in's value
+- **When** the page is compiled with the list holding an item (`ab`, a ratio of 2)
+- **Then** the page keeps its plan, the value learned from the values its items take (ITEMS-330): an item of the same ratio (`cd`) is written from the plan, and one of another ratio (`abc`) misses (`PlanMissException`), so the engine answers it.
 
 ### ENGINE-437: Library content in a list empty at compile is a slot
 
@@ -2699,3 +2701,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the page's fields, to which a write adds a button bound to a command and then drops it again
 - **When** a button with no command, then one with another command, are written after it
 - **Then** the first runs no command and the second its own (`FormFields.Command`).
+
+## Lab web limits
+
+### ENGINE-820: A page whose code watches its model through a lambda is rendered by the engine
+
+*Precedent: ENGINE-660; C#'s compiler keeps a lambda's captured `this` and locals as fields of a class of its own, so the handler's target is that closure, not the control. Found in the lab's Waypoint, whose code-behind subscribes a lambda to its model's `PropertyChanged` that moves its callout popup to the picked marker: once the popup's open state was planned (NAVIGATION-140), a plan would keep the popup on the compiled page's target.*
+
+- **Given** a page holding an app's control whose code, when its data context changes, subscribes a lambda to the model's `PropertyChanged` that captures the model and the control
+- **When** the page is compiled with its model
+- **Then** the page keeps no plan, and its failure names the control (`TrackerView's lambda handles the model's PropertyChanged in the app's code`), which the warm-up reports.

@@ -32,7 +32,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "pop" => new PopoverNode(element.GetProperty("k").GetString()!, element.GetProperty("r").GetBoolean()),
         "shape" or "item-key" => ListMark(element.GetProperty("t").GetString()),
         "keep" => KeepNode.Instance,
-        "tree" => new TreeNode(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b"))) { ItemKey = Spec(element, "k"), ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null, Listed = Listed(element), Source = Spec(element, "s") },
+        "tree" or "tree-sel" or "tree-index" => Tree(element),
         "branch" => new BranchNode(resolver.Getter(Spec(element, "s")!)) { Source = Spec(element, "s") },
         "learn" => new LearnedNode(
             resolver.Getter(Spec(element, "s")!),
@@ -76,6 +76,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         Fixed = element.TryGetProperty("x", out var fixedId) ? fixedId.GetInt32() : null,
         Optional = element.TryGetProperty("op", out var optional) && optional.GetBoolean(),
         Shared = element.TryGetProperty("sh", out var shared) && shared.GetBoolean(),
+        Reserved = element.TryGetProperty("rs", out var reserved) && reserved.GetBoolean(),
     };
 
     private WriterNode Written(JsonElement element)
@@ -161,6 +162,18 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Cycle = element.TryGetProperty("cy", out var cycle) ? cycle.GetInt32() : 0,
         };
 
+    private IPlanNode Tree(JsonElement element) => element.GetProperty("t").GetString() switch
+    {
+        "tree-sel" => new TreeSelectedNode(element.GetProperty("x").GetString()!, element.GetProperty("o").GetString()!),
+        "tree-index" => TreeIndexNode.Instance,
+        _ => new TreeNode(resolver.Getter(Spec(element, "s")!), Nodes(element.GetProperty("b")))
+        {
+            ItemKey = Spec(element, "k"), ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null, Listed = Listed(element), Source = Spec(element, "s"),
+            Selection = Spec(element, "p"), Selected = Spec(element, "p") is { } selected ? resolver.Getter(selected) : null,
+            Field = element.TryGetProperty("f", out var field) ? Nodes(field).OfType<IdNode>().FirstOrDefault() : null,
+        },
+    };
+
     private ChoiceNode Choice(JsonElement element)
     {
         var source = Spec(element, "s");
@@ -187,6 +200,9 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Grows = element.TryGetProperty("gw", out var grows) && grows.GetBoolean(),
             Disabled = Spec(element, "dp"),
             IsDisabled = Spec(element, "dp") is { } disabled ? resolver.Predicate(disabled) : null,
+            GroupsSource = Spec(element, "gs"),
+            Groups = Spec(element, "gs") is { } groups ? resolver.Getter(groups) : null,
+            GroupHeader = element.TryGetProperty("gh", out var header) ? header.GetString() : null,
         };
     }
 

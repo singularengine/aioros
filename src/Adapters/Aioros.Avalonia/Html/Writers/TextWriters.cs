@@ -151,7 +151,18 @@ internal static class TextWriters
         context.Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, text, tag)}");
         context.Root(text, Shimmers.Mark(text, context.Sheet, baseClass), style);
         context.Plan.Literal(">");
-        if (text.Inlines is { Count: > 0 } inlines)
+        WriteContent(context, text, format);
+        context.Plan.Literal($"</{tag}>");
+    }
+
+    /// <summary>The text's inlines, bound ones as the slot of their converter (<see cref="BoundInlines"/>), or its text.</summary>
+    private static void WriteContent(HtmlContext context, TextBlock text, Format? format)
+    {
+        if (context.Plan.Planning && BoundInlines.Bound(text))
+        {
+            BoundInlines.Write(context, text, inline => Look(context, inline));
+        }
+        else if (text.Inlines is { Count: > 0 } inlines)
         {
             WriteInlines(context, inlines);
         }
@@ -163,8 +174,6 @@ internal static class TextWriters
         {
             WriteValue(context, text, TextBlock.TextProperty, format.Value);
         }
-
-        context.Plan.Literal($"</{tag}>");
     }
 
     /// <summary>The text's alignment, Avalonia's <c>Justify</c> as CSS's, whose last line is aligned to the start as Avalonia aligns it.</summary>
@@ -291,15 +300,29 @@ internal static class TextWriters
         context.Plan.Literal(classes.Length == 0 ? string.Empty : "</span>");
     }
 
+    /// <summary>The element and the class a run or a span is written with: none for a run without a style of its own.</summary>
+    private static (string Tag, string Class) Look(HtmlContext context, Inline inline)
+    {
+        if (inline is not Span span)
+        {
+            return (string.Empty, context.Sheet.Class(null, InlineStyle(inline, null, context.Sheet)));
+        }
+
+        var (tag, implied) = Element(span);
+        return (tag, context.Sheet.Class(null, InlineStyle(span, implied, context.Sheet)));
+    }
+
+    private static (string Tag, AvaloniaProperty? Implied) Element(Span span) => span switch
+    {
+        Bold => ("b", TextElement.FontWeightProperty),
+        Italic => ("i", TextElement.FontStyleProperty),
+        Underline => ("u", Inline.TextDecorationsProperty),
+        _ => ("span", null),
+    };
+
     private static void WriteSpan(HtmlContext context, Span span)
     {
-        var (tag, implied) = span switch
-        {
-            Bold => ("b", TextElement.FontWeightProperty),
-            Italic => ("i", TextElement.FontStyleProperty),
-            Underline => ("u", Inline.TextDecorationsProperty),
-            _ => ("span", (AvaloniaProperty?)null),
-        };
+        var (tag, implied) = Element(span);
         var classes = context.Sheet.Class(null, InlineStyle(span, implied, context.Sheet));
         context.Plan.Literal(classes.Length == 0 ? $"<{tag}>" : $"<{tag} class=\"{classes}\">");
         WriteInlines(context, span.Inlines);

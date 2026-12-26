@@ -351,8 +351,7 @@ public sealed partial class DataGridTests(EngineFixture fixture)
         await tab.Locator("tr[data-aioros-group] label").First.ClickAsync();
         var unfolded = await tab.EvaluateAsync<string>(Shown);
 
-        Assert.False(page.Reusable);
-        Assert.Contains("grouped", page.Failure, StringComparison.Ordinal);
+        Assert.True(page.Reusable, page.Failure);
         Assert.Equal(2, Regex.Count(html, "<tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group"));
         Assert.Matches("<th colspan=\"1\"><label><input type=\"checkbox\" checked hidden aria-label=\"Desk\"></label><span>Desk</span>", html);
         Assert.Equal("Pens,Ink,Clips,Paper,Glue", all);

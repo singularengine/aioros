@@ -52,7 +52,7 @@ internal static class ItemParts
     /// answer shows what depends on it, such as a command it enables or a text bound to the selected item.
     /// </summary>
     public static string PostsChange(SelectingItemsControl list) =>
-        new global::Avalonia.AvaloniaProperty[] { SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty }
+        new global::Avalonia.AvaloniaProperty[] { SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty }
             .Any(property => (LocalBindings.Of(list, property) ?? (list.TemplatedParent is null ? null : BindingOperations.GetBindingExpressionBase(list, property))) is { } binding && BindingModes.WritesToSource(binding))
             || ChangedFields.Handled(list)
             || (list is ListBox { SelectionMode: var mode } && mode.HasFlag(SelectionMode.Multiple) && SelectsModels(list))
@@ -127,22 +127,10 @@ internal static class ItemParts
 
         if (context.Plan.Planning && context.Plan.BoundPath(list, SelectingItemsControl.SelectedItemProperty) is { } path)
         {
-            if (repeat)
-            {
-                return Described(new SlotSpec("item-path", path));
-            }
-
-            var items = list.Items.ToArray();
-            if (items.All(item => item is string))
-            {
-                return Described(new SlotSpec("item-text", path) { Values = [.. items.Cast<string>()] });
-            }
-
-            var selectedItem = PropertyPaths.Getter(path);
-            return ((scope, position, _) => position < items.Length && Equals(selectedItem(scope), items[position]), null);
+            return ByItem(list, repeat, path);
         }
 
-        if (context.Plan.Planning && list is ListBox && LocalBindings.IsBound(list, ListBox.SelectedItemsProperty) && ChosenItems(context, list, repeat) is { } chosen)
+        if (context.Plan.Planning && (ByValue(context, list, repeat) ?? (list is ListBox && LocalBindings.IsBound(list, ListBox.SelectedItemsProperty) ? ChosenItems(context, list, repeat) : null)) is { } chosen)
         {
             return chosen;
         }
@@ -251,6 +239,41 @@ internal static class ItemParts
     }
 
     public static IReadOnlyList<int> Indices(string? value) => Runtime.Slots.FieldValues.Indices(value);
+
+    private static (ChoicePredicate Predicate, SlotSpec? Spec) ByItem(SelectingItemsControl list, bool repeat, string path)
+    {
+        if (repeat)
+        {
+            return Described(new SlotSpec("item-path", path));
+        }
+
+        var items = list.Items.ToArray();
+        if (items.All(item => item is string))
+        {
+            return Described(new SlotSpec("item-text", path) { Values = [.. items.Cast<string>()] });
+        }
+
+        var selectedItem = PropertyPaths.Getter(path);
+        return ((scope, position, _) => position < items.Length && Equals(selectedItem(scope), items[position]), null);
+    }
+
+    /// <summary>The selection of a bound list selected by value: an item is selected while its value is the model's.</summary>
+    private static (ChoicePredicate Predicate, SlotSpec? Spec)? ByValue(HtmlContext context, SelectingItemsControl list, bool repeat) =>
+        repeat && context.Plan.BoundPath(list, SelectingItemsControl.SelectedValueProperty) is { } value && ValueMember(list) is { } member
+            ? Described(new SlotSpec("value-path", value) { Values = [member] })
+            : null;
+
+    /// <summary>
+    /// The member of each item a list selected by value reads (its <c>SelectedValueBinding</c>'s path, as React Select's
+    /// <c>getOptionValue</c> and a <c>&lt;select&gt;</c>'s option values name it), or nothing when it is not a plain path of the
+    /// item.
+    /// </summary>
+    public static string? ValueMember(SelectingItemsControl list) => (list.SelectedValueBinding switch
+    {
+        global::Avalonia.Data.ReflectionBinding { Converter: null, StringFormat: null } reflected => reflected.Path,
+        global::Avalonia.Data.CompiledBinding { Converter: null, StringFormat: null } compiled => compiled.Path?.ToString(),
+        _ => null,
+    }) is { } path && Plans.ElementBindings.IsSimplePath(path) ? path : null;
 
     private static (ChoicePredicate Predicate, SlotSpec? Spec) Described(SlotSpec spec) => (Slots.Predicate(spec), spec);
 

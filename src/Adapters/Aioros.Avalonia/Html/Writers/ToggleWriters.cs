@@ -84,6 +84,21 @@ internal static class ToggleWriters
     /// A toggle's content, written in its presenter as an item's (<see cref="HtmlContext.WriteInItem"/>): a text that sets
     /// no foreground of its own takes the toggle's color, so its checked look colors it as Avalonia's inherited foreground does.
     /// </summary>
+    /// <summary>
+    /// A toggle's content its own presenter shows: a text bound to the model (<c>Content="{Binding}"</c> in an item
+    /// template) as the slot of its binding, as Avalonia's presenter shows the text; any other content as it is.
+    /// </summary>
+    private static void BoundContent(HtmlContext context, ContentControl owner)
+    {
+        if (context.Plan.Planning && owner.Content is null or string && owner.ContentTemplate is null && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
+        {
+            context.Plan.Value(owner, ContentControl.ContentProperty);
+            return;
+        }
+
+        context.Content(owner.Content);
+    }
+
     public static void WriteContent(HtmlContext context, Control owner, object? content)
     {
         if (content is Control control && ItemParts.Presenter(owner, "PART_ContentPresenter") is { } presenter)
@@ -235,7 +250,7 @@ internal static class ToggleWriters
         context.Root(radio, mark, style, attributes: false);
         context.Plan.Literal(">");
         WriteRadioInput(context, radio, mark is null ? $" class=\"{RadioLook(context, radio)}\"" : string.Empty);
-        context.Content(radio.Content);
+        BoundContent(context, radio);
         context.Plan.Literal("</label>");
     }
 
@@ -339,7 +354,7 @@ internal static class ToggleWriters
         if (toggle.Content is not null && (mark is null || MarkLooks.ContentFirst(toggle)))
         {
             context.Plan.Literal("<span>");
-            context.Content(toggle.Content);
+            BoundContent(context, toggle);
             context.Plan.Literal("</span>");
         }
 
@@ -366,7 +381,7 @@ internal static class ToggleWriters
         if (toggle.Content is not null && mark is not null && !MarkLooks.ContentFirst(toggle))
         {
             context.Plan.Literal("<span>");
-            context.Content(toggle.Content);
+            BoundContent(context, toggle);
             context.Plan.Literal("</span>");
         }
 
@@ -417,7 +432,7 @@ internal static class ToggleWriters
             context.Plan.Literal($"\" value=\"{value}\"{ChangedFields.Checked(check)}");
             Condition(context, check, ToggleButton.IsCheckedProperty, current, " checked");
             context.Plan.Literal($" class=\"vh\"{disabled}><span class=\"box\">{glyph}</span>");
-            context.Content(check.Content);
+            BoundContent(context, check);
             context.Plan.Literal("</label>");
         }
 

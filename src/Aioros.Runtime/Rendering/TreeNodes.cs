@@ -14,6 +14,23 @@ public sealed record TreeFrame(ImmutableArray<IPlanNode> Body, RenderScope Host,
 
     /// <summary>Whether the tree's items count in its region's shape.</summary>
     public bool Listed { get; init; }
+
+    /// <summary>The tree's selected item and the count of the items written, whose place names an item's radio.</summary>
+    public TreeSelection? Selection { get; init; }
+
+    /// <summary>The field of the tree's radios, reserved at its first item as the engine's tree reserves it (<see cref="IdNode.Reserved"/>).</summary>
+    public IdNode? Field { get; init; }
+}
+
+/// <summary>
+/// A tree's selected item, read from the tree's scope, and the count of its items written so far, in the order the
+/// tree writes them, which a post's radio value names, as the engine's tree names its written items.
+/// </summary>
+public sealed class TreeSelection(ValueGetter? selected)
+{
+    public ValueGetter? Selected { get; } = selected;
+
+    public int Written { get; set; }
 }
 
 /// <summary>
@@ -31,6 +48,14 @@ public sealed record TreeNode(ValueGetter Get, ImmutableArray<IPlanNode> Body) :
 
     public bool Listed { get; init; }
 
+    /// <summary>The tree's bound selected item, whose row is written selected (<see cref="TreeSelectedNode"/>).</summary>
+    public SlotSpec? Selection { get; init; }
+
+    public ValueGetter? Selected { get; init; }
+
+    /// <inheritdoc cref="TreeFrame.Field"/>
+    public IdNode? Field { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         if (Get(scope.Current) is not IEnumerable items)
@@ -39,7 +64,7 @@ public sealed record TreeNode(ValueGetter Get, ImmutableArray<IPlanNode> Body) :
         }
 
         var outer = output.Tree;
-        var frame = new TreeFrame(Body, scope, scope.Around()) { ItemKey = ItemKeyGetter, Listed = Listed };
+        var frame = new TreeFrame(Body, scope, scope.Around()) { ItemKey = ItemKeyGetter, Listed = Listed, Selection = new TreeSelection(Selected), Field = Field };
         var mark = Listed ? output.EnterList() : default;
         output.Tree = frame;
         BranchNode.WriteItems(ref output, frame, items);
@@ -79,7 +104,13 @@ public sealed record BranchNode(ValueGetter Get) : IPlanNode
                 output.ListItem(frame.ItemKey is null ? null : output.ItemKey);
             }
 
-            PlanValues.WriteAll(ref output, frame.Body.AsSpan(), frame.Around.Item(frame.Host, item));
+            var scope = frame.Around.Item(frame.Host, item);
+            if (frame is { Depth: 0, Field: { } field, Selection.Written: 0 })
+            {
+                field.Write(ref output, scope);
+            }
+
+            PlanValues.WriteAll(ref output, frame.Body.AsSpan(), scope);
         }
 
         output.ItemKey = around;
@@ -111,5 +142,26 @@ public sealed record LevelNode(ImmutableArray<ImmutableArray<IPlanNode>> Levels)
         }
 
         PlanValues.WriteAll(ref output, Levels[depth].AsSpan(), scope);
+    }
+}
+
+/// <summary>Writes <see cref="Text"/> while the item being written is its tree's selected item, and <see cref="Otherwise"/> while it is not.</summary>
+public sealed record TreeSelectedNode(string Text, string Otherwise) : IPlanNode
+{
+    public void Write(ref HtmlOutput output, RenderScope scope) =>
+        output.WriteRaw(output.Tree is { Selection.Selected: { } selected } frame && scope.Current is { } item && Equals(selected(frame.Host.Current), item) ? Text : Otherwise);
+}
+
+/// <summary>The place of the item being written among its tree's written items, which its radio's value names.</summary>
+public sealed record TreeIndexNode : IPlanNode
+{
+    public static TreeIndexNode Instance { get; } = new();
+
+    public void Write(ref HtmlOutput output, RenderScope scope)
+    {
+        if (output.Tree?.Selection is { } selection)
+        {
+            output.WriteNumber(selection.Written++);
+        }
     }
 }

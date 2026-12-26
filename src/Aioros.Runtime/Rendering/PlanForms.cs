@@ -29,6 +29,13 @@ public interface IFieldResolver
     /// so a post bound only to look for its button can be undone when the button is not there; none when it cannot.
     /// </summary>
     Action? Kept(SlotSpec field, object? scope) => null;
+
+    /// <summary>
+    /// Follows, while a post is bound and run, what the field's control does on its own when the model changes under it, as
+    /// a list clears its selection when its items are reset or lose the selected one (ITEMS-345); none for a field whose
+    /// control does nothing of the kind.
+    /// </summary>
+    IDisposable? Follow(SlotSpec field, object? scope) => null;
 }
 
 /// <summary>A travelling state a render wrote (<see cref="StateNode"/>): its index, its binding and the scopes it was written in.</summary>
@@ -510,6 +517,7 @@ public static class PlanForms
             return PostStatus.Stale;
         }
 
+        using var followed = FollowedFields.Of(held.Fields, resolver);
         if (held.ChangedOnly)
         {
             Bind(bindings, target, form, field => field.Named(form[ChangeField]));

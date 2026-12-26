@@ -180,6 +180,12 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         return () => kept.ForEach(value => value.Set(scope, value.Value));
     }
 
+    public IDisposable? Follow(SlotSpec field, object? scope)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return FollowedSelections.Of(field, scope, Paths);
+    }
+
     /// <summary>A template selector's chooser: the app's generated code, or the fallback's, which rebuilds the selector by reflection.</summary>
     public Func<object?, int> Chooser(SlotSpec spec)
     {

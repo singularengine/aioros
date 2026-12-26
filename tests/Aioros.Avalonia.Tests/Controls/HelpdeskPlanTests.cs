@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Aioros.Avalonia.Plans;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
@@ -136,5 +139,34 @@ public sealed class HelpdeskPlanTests(EngineFixture fixture)
 
         Assert.False(enabling.Reusable);
         Assert.Contains("EnableFromCommand.Command is bound, and the plan does not follow it", enabling.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-345")]
+    public async Task AListWhoseItemsAPlannedPostReplacesClearsItsSelectionAsync()
+    {
+        const string Body = """
+            <StackPanel Width="300">
+              <ListBox ItemsSource="{Binding Queues}" SelectedItem="{Binding SelectedQueue}" />
+              <ListBox ItemsSource="{Binding Tickets}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="m:QueueRow"><TextBlock Text="{Binding Id}" /></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new QueueBoard());
+        var html = EngineFixture.Body(page, new QueueBoard());
+        var queues = Regex.Match(html, "name=\"(?<name>f[0-9]+)\"").Groups["name"].Value;
+        var form = ImmutableDictionary<string, string>.Empty.Add(queues, "1").Add("_chg", queues[1..]);
+        var (planned, kept) = (new QueueBoard(), new QueueBoard());
+        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], form, new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [kept], ImmutableDictionary<string, string>.Empty.Add(queues, "0").Add("_chg", queues[1..]), new AdapterSlotResolver());
+        var engine = new QueueBoard();
+        await fixture.PostAsync(Body, engine, (queues, "1"), ("_chg", queues[1..]));
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal(PostStatus.Rendered, applied);
+        Assert.Equal(("4", true), (engine.Selected?.Id, engine.Tickets.Contains(engine.Selected!)));
+        Assert.Equal(("4", true), (planned.Selected?.Id, planned.Tickets.Contains(planned.Selected!)));
+        Assert.Equal("3", kept.Selected?.Id);
     }
 }

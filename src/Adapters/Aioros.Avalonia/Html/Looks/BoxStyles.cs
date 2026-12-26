@@ -438,11 +438,11 @@ internal static class BoxStyles
         {
             case ParentKind.Overlay:
                 style.Append(Overlapped(control) ? "grid-area:1/1;isolation:isolate;" : "grid-area:1/1;");
-                InCell(style, control);
+                SelfAlignment.InCell(style, control);
                 break;
             case ParentKind.Dock:
                 style.Append(DockAreas.Area(control));
-                InCell(style, control);
+                SelfAlignment.InCell(style, control);
                 break;
             case ParentKind.Relative:
                 style.Append(RelativePlacement.Of(control));
@@ -457,7 +457,7 @@ internal static class BoxStyles
                 InRow(style, control, parent);
                 break;
             case ParentKind.Uniform:
-                InCell(style, control);
+                SelfAlignment.InCell(style, control);
                 break;
             case ParentKind.Canvas:
                 style.Append(Panels.CanvasPlacement.Of(control));
@@ -472,7 +472,7 @@ internal static class BoxStyles
                 var row = Math.Clamp(Grid.GetRow(control), 0, rows - 1);
                 style.Append(CultureInfo.InvariantCulture, $"grid-column:{column + 1} / span {Math.Clamp(Grid.GetColumnSpan(control), 1, columns - column)};");
                 style.Append(CultureInfo.InvariantCulture, $"grid-row:{row + 1} / span {Math.Clamp(Grid.GetRowSpan(control), 1, rows - row)};");
-                InCell(style, control);
+                SelfAlignment.InCell(style, control);
                 break;
         }
     }
@@ -507,7 +507,7 @@ internal static class BoxStyles
     /// </summary>
     private static void InColumn(StringBuilder style, Control control, ParentKind parent)
     {
-        if (!CentersByMaxWidth(control) && HorizontalSelf(control) is { } align)
+        if (!CentersByMaxWidth(control) && SelfAlignment.Horizontal(control) is { } align)
         {
             style.Append(CultureInfo.InvariantCulture, $"align-self:{(align != "flex-start" && Scrolled(control) ? "safe " : string.Empty)}{align};");
         }
@@ -539,7 +539,7 @@ internal static class BoxStyles
 
     private static void InRow(StringBuilder style, Control control, ParentKind parent)
     {
-        if (VerticalSelf(control) is { } align)
+        if (SelfAlignment.Vertical(control) is { } align)
         {
             style.Append(CultureInfo.InvariantCulture, $"align-self:{align};");
         }
@@ -561,39 +561,4 @@ internal static class BoxStyles
     /// for another model, so it always paints in its own layer and the plan writes every item alike.
     /// </summary>
     private static bool Overlapped(Control control) => control.GetVisualParent() is Panel { Children.Count: > 1 } or Panel { IsItemsHost: true };
-
-    private static void InCell(StringBuilder style, Control control)
-    {
-        if (HorizontalSelf(control) is { } justify)
-        {
-            style.Append(CultureInfo.InvariantCulture, $"justify-self:{justify.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
-        }
-
-        if (VerticalSelf(control) is { } align)
-        {
-            style.Append(CultureInfo.InvariantCulture, $"align-self:{align.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
-        }
-    }
-
-    private static string? HorizontalSelf(Control control) =>
-        control.HorizontalAlignment == HorizontalAlignment.Stretch && !double.IsNaN(control.Width) ? "center" : Horizontal(control.HorizontalAlignment);
-
-    private static string? VerticalSelf(Control control) =>
-        control.VerticalAlignment == VerticalAlignment.Stretch && !double.IsNaN(control.Height) ? "center" : Vertical(control.VerticalAlignment);
-
-    private static string? Horizontal(HorizontalAlignment alignment) => alignment switch
-    {
-        HorizontalAlignment.Left => "flex-start",
-        HorizontalAlignment.Center => "center",
-        HorizontalAlignment.Right => "flex-end",
-        _ => null,
-    };
-
-    private static string? Vertical(VerticalAlignment alignment) => alignment switch
-    {
-        VerticalAlignment.Top => "flex-start",
-        VerticalAlignment.Center => "center",
-        VerticalAlignment.Bottom => "flex-end",
-        _ => null,
-    };
 }

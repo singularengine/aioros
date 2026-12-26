@@ -54,8 +54,8 @@ internal static class CarriedLeaf
 
         if (entry.Kind == CarriedKind.Reference)
         {
-            return Read(code, entry.List!, owner) is { } list && code.KeyOf?.Invoke(entry.List!) is var key
-                ? Items + ".Refer<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry.List!, list) + ", " + read + ", " + Key(key) + ")"
+            return Read(code, entry.List!, owner) is { } list && ItemKey(code, entry) is var key
+                ? Items + ".Refer<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry, list) + ", " + read + ", " + Key(key) + ")"
                 : null;
         }
 
@@ -76,7 +76,7 @@ internal static class CarriedLeaf
         if (entry.Kind == CarriedKind.Reference)
         {
             return Read(code, entry.List!, owner) is { } list && Assign(code, entry, owner, "v") is { } set
-                ? "if (!" + Items + ".TryFind<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry.List!, list) + ", " + text + ", " + Key(code.KeyOf?.Invoke(entry.List!)) + ", out var v)) return false; " + set
+                ? "if (!" + Items + ".TryFind<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry, list) + ", " + text + ", " + Key(ItemKey(code, entry)) + ", out var v)) return false; " + set
                 : null;
         }
 
@@ -131,7 +131,7 @@ internal static class CarriedLeaf
     /// <summary>The member written through its public setter, so its change hooks run, or the member itself when it has none.</summary>
     public static CarriedEntry Loud(CarriedEntry entry) =>
         entry.Kind is CarriedKind.Value or CarriedKind.Reference && Setter(entry) is { } property
-            ? new CarriedEntry(entry.Name, entry.Type, new CarriedSlot(property, true, null), entry.Kind, entry.Symbol) { List = entry.List, Static = entry.Static, Written = entry.Written }
+            ? new CarriedEntry(entry.Name, entry.Type, new CarriedSlot(property, true, null), entry.Kind, entry.Symbol) { List = entry.List, Within = entry.Within, Static = entry.Static, Written = entry.Written }
             : entry;
 
     /// <summary>The public property a member is set through: its own, or the one a toolkit generates from its field.</summary>
@@ -144,8 +144,19 @@ internal static class CarriedLeaf
 
     private static string Key(string? key) => key is null ? "null" : "static i => " + key;
 
-    private static string Sequence(CarriedEntry list, string read) =>
-        CarriedTypes.Shape(list.Type) == CarriedShape.ImmutableArray ? "(" + read + ".IsDefault ? null : (global::System.Collections.Generic.IEnumerable<" + CarriedCode.Name(CarriedTypes.Item(list.Type)!) + ">)" + read + ")" : read;
+    private static string? ItemKey(CarriedCode code, CarriedEntry reference) => reference.Within is null ? code.KeyOf?.Invoke(reference.List!) : null;
+
+    private static string Sequence(CarriedEntry reference, string read)
+    {
+        var list = reference.List!;
+        if (reference.Within is { } within)
+        {
+            var items = "global::System.Collections.Generic.IEnumerable<" + CarriedCode.Name(reference.Type) + ">";
+            return "(" + read + " == null ? null : global::System.Linq.Enumerable.SelectMany(" + read + ", static i => (" + items + ")i?." + within + " ?? global::System.Linq.Enumerable.Empty<" + CarriedCode.Name(reference.Type) + ">()))";
+        }
+
+        return CarriedTypes.Shape(list.Type) == CarriedShape.ImmutableArray ? "(" + read + ".IsDefault ? null : (global::System.Collections.Generic.IEnumerable<" + CarriedCode.Name(CarriedTypes.Item(list.Type)!) + ">)" + read + ")" : read;
+    }
 
     private static string? Accessor(CarriedCode code, CarriedEntry entry) =>
         entry.Storage.Field is { } field ? code.Accessor(field.ContainingType, field.Name, field.Type)

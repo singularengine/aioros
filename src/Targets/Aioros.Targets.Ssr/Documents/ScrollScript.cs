@@ -14,7 +14,9 @@ namespace Aioros.Targets.Ssr.Documents;
 /// an answer changes it, as Avalonia's bound <c>ScrollViewer.Offset</c> scrolls only when its value changes. An element
 /// the page's code brought into view (<c>data-aioros-into-view</c>), and the checked item of a list that scrolls to its
 /// selection (<c>data-aioros-autoscroll</c>) as the page loads and as it changes, is brought into view by Avalonia's least
-/// scroll in the nearest viewer that has to move (LAYOUT-130, LAYOUT-131). The thumb
+/// scroll in the nearest viewer that has to move (LAYOUT-130, LAYOUT-131). A viewer the page's code keeps at another's
+/// offset (<c>data-aioros-follows</c>) stands at the scroll of the one it names (<c>data-aioros-leads</c>) on its axes, on
+/// load and as that one scrolls (HANDLERS-23). The thumb
 /// a shell's viewer overlays (<c>vo</c>) drags it and its track pages it by its height, as Fluent's scroll bar does.
 /// </summary>
 public static class ScrollScript

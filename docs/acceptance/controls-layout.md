@@ -882,6 +882,14 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** it is written, and laid out in Chromium 600 px wide
 - **Then** under the 700 px query its tracks element has the tracks of the list docked at the top (`auto` and `minmax(0,1fr)` rows, `auto` and `minmax(0,1fr)` columns), and both texts start where the desktop puts them.
 
+### LAYOUT-206: A stretched control no taller than its MaxHeight is centered in its cell
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` gives a vertically stretched control its slot less its margins, clamps it to its `MaxHeight` and centers it in that slot (the `Stretch` case falls through to `Center`), as LAYOUT-58 does across; a CSS grid item stretched under a `max-height` stays at the start of its area. Found in the lab's Helpdesk, whose ticket list, given `MaxHeight="420"` by its 700 px container query and docked left, stood in the middle of the desktop's 844 px window and at the top of the browser's.*
+
+- **Given** a dock panel 700 px tall holding a left-docked border with `MaxHeight="200"` and a `0,10,0,30` margin, a second left-docked border with `MaxHeight="900"`, a third with `MaxHeight="200"` aligned `Top`, and, under a container query of the panel at `max-width:700`, a fourth whose style gives it `MaxHeight="300"` there
+- **When** it is laid out in Chromium 600 and 900 px wide
+- **Then** each border's text starts where the desktop puts it: the first at 240 px from the top, the second and third at the top, the fourth at 200 px at 600 px and at the top at 900 px.
+
 ### LAYOUT-142: A repeater with a layout of its own is written where the layout places its items
 
 *Precedent: LAYOUT-121 writes a panel of the app's that arranges its children where Avalonia arranged them; a repeater laid out by the app's own `VirtualizingLayout` is the same. Found in the lab's Patchwork, whose 10-column quilt became a single column of 100 patches.*

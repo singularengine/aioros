@@ -12,7 +12,7 @@ namespace Aioros.Generators.Pages;
 /// <summary>
 /// The calls of a page's or a control's code that move the focus or the scroll (<c>Focus</c>, <c>ScrollToEnd</c>,
 /// <c>ScrollIntoView</c>, <c>BringIntoView</c>, <c>ScrollToHome</c>, a scroll viewer's <c>Offset</c> set), which run on the server and never reach the
-/// browser by themselves, unless the web follows them: <c>BringIntoView</c> and a list's <c>ScrollIntoView</c> raise
+/// browser by themselves, unless the web follows them: a viewer a <c>ScrollChanged</c> handler keeps at another's offset (<see cref="ScrollFollows"/>); <c>BringIntoView</c> and a list's <c>ScrollIntoView</c> raise
 /// Avalonia's request to bring an element into view, which the web engine marks for the browser to follow (LAYOUT-130),
 /// so the page or control calling one is a <c>HandlerSite</c> of kind <c>B</c>, whose posts the engine answers
 /// (ENGINE-600), through a conditional access (<c>x?.BringIntoView()</c>) as well (GENERATOR-500).
@@ -37,7 +37,7 @@ internal static class ViewCalls
 
     private static readonly string[] LoadOverrides = ["OnLoaded", "OnAttachedToVisualTree"];
 
-    private const string Followed = "Aioros follows a focus a named control, or the page itself, gets as the page loads (in a Loaded or AttachedToVisualTree handler), written as the element's autofocus, ScrollToEnd on a named ScrollViewer, which then follows its end as a:Web.FollowsEnd does, and a ScrollViewer's Offset set as the page loads";
+    private const string Followed = "Aioros follows a focus a named control, or the page itself, gets as the page loads (in a Loaded or AttachedToVisualTree handler), written as the element's autofocus, ScrollToEnd on a named ScrollViewer, which then follows its end as a:Web.FollowsEnd does, a ScrollViewer's Offset set as the page loads, and a named ScrollViewer's Offset that a ScrollChanged handler of another only keeps at that one's offset, which the browser follows";
 
     public static IEnumerable<ViewCall> Find(Compilation compilation, INamedTypeSymbol interactive, ImmutableArray<XamlClass> classes, CancellationToken cancellationToken)
     {
@@ -60,11 +60,17 @@ internal static class ViewCalls
 
                 foreach (var assignment in type.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment => Scrolls(compilation, model, targets, assignment) && !OnLoad(model, type, assignment, targets)))
                 {
-                    yield return new ViewCall(assignment.GetLocation(), assignment.Left + " = …", null, $"the browser keeps its own scroll; bind the viewer's Offset to the model, which the web follows; {Followed}");
+                    yield return Assigned(type, targets, assignment);
                 }
             }
         }
     }
+
+    /// <summary>A scroll viewer's <c>Offset</c> set after the page loads: followed when it keeps the viewer at another's offset (<see cref="ScrollFollows"/>), reported otherwise.</summary>
+    private static ViewCall Assigned(ClassDeclarationSyntax type, HandlerTargets targets, AssignmentExpressionSyntax assignment) =>
+        ScrollFollows.Of(type, targets, assignment) is { } follows
+            ? new ViewCall(assignment.GetLocation(), assignment.Left + " = …", follows.Site, null) { Quiets = follows.Subscription }
+            : new ViewCall(assignment.GetLocation(), assignment.Left + " = …", null, $"the browser keeps its own scroll; bind the viewer's Offset to the model, which the web follows; {Followed}");
 
     private static ViewCall Judge(SemanticModel model, ClassDeclarationSyntax type, HandlerTargets targets, InvocationExpressionSyntax invocation, Move method)
     {
@@ -239,4 +245,7 @@ internal sealed class ViewCall(Location location, string call, HandlerTarget? si
     public HandlerTarget? Site { get; } = site;
 
     public string? Reason { get; } = reason;
+
+    /// <summary>The subscription of a handler whose event the web no longer needs to send, the call being all it does (<see cref="ScrollFollows"/>).</summary>
+    public Location? Quiets { get; set; }
 }

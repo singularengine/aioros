@@ -343,6 +343,76 @@ public sealed class CarriedStateGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-686")]
+    public void AMemberHoldingAnItemOfAListInsideAListsItemsRefersToThatItem()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using System.Linq;
+                public sealed class Cell(int row, int column)
+                {
+                    public int Row { get; } = row;
+                    public int Column { get; } = column;
+                    public string Raw { get; set; } = "";
+                }
+                public sealed class Row
+                {
+                    public Row(int row) { Cells = [.. Enumerable.Range(0, 4).Select(c => new Cell(row, c))]; }
+                    public Cell[] Cells { get; }
+                }
+                public sealed class SheetModel
+                {
+                    public SheetModel()
+                    {
+                        Rows = [.. Enumerable.Range(0, 3).Select(r => new Row(r))];
+                        Rows[0].Cells[0].Raw = "4200";
+                        Current = Rows[0].Cells[0];
+                    }
+                    public IReadOnlyList<Row> Rows { get; }
+                    public Cell? Current { get; set; }
+                    public void Pick(int row, int column) { Current = Rows[row].Cells[column]; Current.Raw = "2650"; }
+                }
+                public sealed class TwoModel
+                {
+                    public TwoModel() { Current = Left[0].Cells[0]; }
+                    public IReadOnlyList<Row> Left { get; } = [new Row(0)];
+                    public IReadOnlyList<Row> Right { get; } = [new Row(0)];
+                    public Cell? Current { get; set; }
+                    public void Pick() => Current = Right[0].Cells[1];
+                }
+                """)
+            .Xaml("Pages/Page.axaml", """
+                <ItemsControl ItemsSource="{Binding Rows}" />
+                """, "SheetModel")
+            .Xaml("Pages/two/Page.axaml", """
+                <StackPanel><ItemsControl ItemsSource="{Binding Left}" /><ItemsControl ItemsSource="{Binding Right}" /></StackPanel>
+                """, "TwoModel")
+            .Run();
+        var pages = result.Pages(out var assembly);
+        var page = pages.Single(page => page.Route == "/");
+        var model = assembly.GetType("App.Models.SheetModel")!;
+        var source = (dynamic)Activator.CreateInstance(model)!;
+        source.Pick(1, 2);
+        var target = (dynamic)Activator.CreateInstance(model)!;
+        var current = page.Kept.Single(member => member.Path == "Current");
+        var text = current.Read((object)source);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["Rows", "Current"], page.Kept.Select(static member => member.Path));
+        Assert.All(page.Kept, member => Assert.True(member.Write((object)target, member.Read((object)source)), member.Path));
+        Assert.Same(Cell(target, 1, 2), (object)target.Current);
+        Assert.Equal("2650", (string)target.Current.Raw);
+        Assert.Equal("4200", (string)Cell(target, 0, 0).Raw);
+        Assert.False(current.Write(Activator.CreateInstance(model)!, "99"));
+        Assert.Contains(pages.Single(page => page.Route == "/two").Kept, member => member.Path == "Current");
+        Assert.NotNull(text);
+        static dynamic Cell(dynamic sheet, int row, int column) =>
+            ((IEnumerable<object>)((dynamic)((IEnumerable<object>)sheet.Rows).ElementAt(row)).Cells).ElementAt(column);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-468")]
     public void TheViewModelsInsideWhatAModelBuildsKeepTheirStateInPlace()
     {

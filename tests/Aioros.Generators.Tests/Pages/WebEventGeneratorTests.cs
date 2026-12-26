@@ -95,6 +95,7 @@ public sealed class WebEventGeneratorTests
             }
             public class ScrollViewer : Control
             {
+                public event System.EventHandler<System.EventArgs>? ScrollChanged;
                 public double Offset { get; set; }
                 public void ScrollToEnd() { }
                 public void ScrollToHome() { }
@@ -380,6 +381,79 @@ public sealed class WebEventGeneratorTests
             ],
             sites);
         Assert.Empty(result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS067" or "AIOROS069"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-687")]
+    public void AViewerAScrollChangedHandlerKeepsAtAnothersOffsetIsNamedWithTheViewerItFollows()
+    {
+        var result = new GeneratorHarness()
+            .Source(Avalonia)
+            .Source("""
+                using Avalonia;
+                using Avalonia.Controls;
+
+                namespace App.Pages;
+
+                public partial class StrandPage : UserControl
+                {
+                    private void OnStrandScrolled(object? sender, System.EventArgs e)
+                    {
+                        Gutter.Offset = new Vector(0, Strand.Offset.Y);
+                        Ruler.Offset = Ruler.Offset.WithX(Strand.Offset.X);
+                    }
+                }
+
+                public partial class MirrorPage : UserControl
+                {
+                    public MirrorPage() => Strand.ScrollChanged += (_, _) => Gutter.Offset = Strand.Offset;
+                }
+
+                public partial class CountedPage : UserControl
+                {
+                    private int _scrolls;
+
+                    private void OnStrandScrolled(object? sender, System.EventArgs e)
+                    {
+                        _scrolls++;
+                        Gutter.Offset = new Vector(0, Strand.Offset.Y);
+                    }
+                }
+                """, "Pages/Page.axaml.cs")
+            .Xaml("Pages/Page.axaml", """
+                <Grid>
+                  <ScrollViewer Name="Gutter" />
+                  <ScrollViewer Name="Ruler" />
+                  <ScrollViewer Name="Strand" ScrollChanged="OnStrandScrolled" />
+                </Grid>
+                """, extra: " x:Class=\"App.Pages.StrandPage\"")
+            .Xaml("Pages/mirror/Page.axaml", """
+                <Grid>
+                  <ScrollViewer Name="Gutter" />
+                  <ScrollViewer Name="Strand" />
+                </Grid>
+                """, extra: " x:Class=\"App.Pages.MirrorPage\"")
+            .Xaml("Pages/counted/Page.axaml", """
+                <Grid>
+                  <ScrollViewer Name="Gutter" />
+                  <ScrollViewer Name="Strand" ScrollChanged="OnStrandScrolled" />
+                </Grid>
+                """, extra: " x:Class=\"App.Pages.CountedPage\"")
+            .Run();
+        var generated = result.Sources.Single(source => source.Contains("class AiorosHandlers", StringComparison.Ordinal));
+        var sites = generated.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("new(typeof(", StringComparison.Ordinal)).ToList();
+        var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS069").Select(static diagnostic => diagnostic.Id + ":" + diagnostic.Location.GetLineSpan().Path).ToList();
+        const string page = "/app/Pages/Page.axaml";
+        const string mirror = "/app/Pages/mirror/Page.axaml";
+
+        Assert.Equal(
+            [
+                $"new(typeof(global::App.Pages.StrandPage), 'V') {{ File = @\"{page}\", Line = 4, Column = 4, Leader = new(typeof(global::App.Pages.StrandPage), ' ') {{ File = @\"{page}\", Line = 6, Column = 4 }} }},",
+                $"new(typeof(global::App.Pages.StrandPage), 'H') {{ File = @\"{page}\", Line = 5, Column = 4, Leader = new(typeof(global::App.Pages.StrandPage), ' ') {{ File = @\"{page}\", Line = 6, Column = 4 }} }},",
+                $"new(typeof(global::App.Pages.MirrorPage), 'S') {{ File = @\"{mirror}\", Line = 4, Column = 4, Leader = new(typeof(global::App.Pages.MirrorPage), ' ') {{ File = @\"{mirror}\", Line = 5, Column = 4 }} }},",
+            ],
+            sites);
+        Assert.Equal(["AIOROS066:/app/Pages/counted/Page.axaml", "AIOROS069:/app/Pages/Page.axaml.cs"], warnings.Order(StringComparer.Ordinal));
     }
 
     [Fact]

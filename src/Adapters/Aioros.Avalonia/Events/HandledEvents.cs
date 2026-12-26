@@ -53,6 +53,13 @@ internal static class HandledEvents
     /// <summary>The site of a scroll viewer the app's code scrolls to its end, which follows its end on the web.</summary>
     public const char FollowsEnd = 'E';
 
+    /// <summary>The sites of a scroll viewer the app's code keeps at another's vertical, horizontal or whole offset, which the browser follows (GENERATOR-687).</summary>
+    public const char FollowsY = 'V';
+
+    public const char FollowsX = 'H';
+
+    public const char FollowsBoth = 'S';
+
     /// <summary>The site of a page or control whose code brings an element into view, whose posts the engine answers so the code runs on the page it marks (ENGINE-600).</summary>
     public const char IntoView = 'B';
 
@@ -125,6 +132,19 @@ internal static class HandledEvents
     public static string Focus(Control control) =>
         !Calls(control, Focused) ? string.Empty
         : control is UserControl or Panel or Decorator or global::Avalonia.Controls.Presenters.ContentPresenter ? " tabindex=\"-1\" autofocus" : " autofocus";
+
+    /// <summary>The key of the viewer a scroll viewer follows and the axes it follows it on (<c>y</c>, <c>x</c>, <c>xy</c>), as the app's code keeps it at that viewer's offset; nothing for any other control.</summary>
+    public static (string Key, string Axes)? Follows(Control control) =>
+        control.TemplatedParent is null && HandlerSites.All.FirstOrDefault(site => site.Kind is FollowsY or FollowsX or FollowsBoth && site.Leader is not null && Matches(site, control)) is { Leader: { } leader } site
+            ? (Key(leader), site.Kind switch { FollowsY => "y", FollowsX => "x", _ => "xy" })
+            : null;
+
+    /// <summary>The key a scroll viewer other viewers follow is named by, or nothing when none follows it.</summary>
+    public static string? Leads(Control control) =>
+        control.TemplatedParent is null && HandlerSites.All.FirstOrDefault(site => site.Leader is { } leader && Matches(leader, control)) is { Leader: { } led } ? Key(led) : null;
+
+    private static string Key(HandlerSite leader) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(leader.File)}-{leader.Line}-{leader.Column}");
 
     /// <summary>Whether the app's code handles the viewport of the control.</summary>
     public static bool WatchesViewport(Control control) =>

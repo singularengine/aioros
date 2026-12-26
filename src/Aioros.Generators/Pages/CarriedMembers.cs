@@ -194,9 +194,9 @@ internal sealed class CarriedMembers
         var references = new List<CarriedEntry>();
         foreach (var entry in entries)
         {
-            if (entry.Kind == CarriedKind.Value && List(type, entries, entry) is { } list)
+            if (entry.Kind == CarriedKind.Value && List(type, entries, entry, out var within) is { } list)
             {
-                references.Add(new CarriedEntry(entry.Name, entry.Type, entry.Storage, CarriedKind.Reference, entry.Symbol) { List = list });
+                references.Add(new CarriedEntry(entry.Name, entry.Type, entry.Storage, CarriedKind.Reference, entry.Symbol) { List = list, Within = within });
                 continue;
             }
 
@@ -241,11 +241,14 @@ internal sealed class CarriedMembers
 
     /// <summary>
     /// The list of the same owner whose item a member of a class type refers to (<c>Selected</c> among <c>Tabs</c>): the
-    /// one a list in the XAML shows with its <c>SelectedItem</c> bound to the member, or the only one of its type. A record
-    /// is a reference only when a list's selection binds it and it cannot travel as a value (it holds a geometry, an image).
+    /// one a list in the XAML shows with its <c>SelectedItem</c> bound to the member, or the only one of its type; else the
+    /// only list whose items each hold a list of its type (<c>Current</c> among <c>Rows</c>' <c>Cells</c>), that inner
+    /// list's member in <paramref name="within"/>. A record is a reference only when a list's selection binds it and it
+    /// cannot travel as a value (it holds a geometry, an image).
     /// </summary>
-    private CarriedEntry? List(INamedTypeSymbol owner, List<CarriedEntry> entries, CarriedEntry entry)
+    private CarriedEntry? List(INamedTypeSymbol owner, List<CarriedEntry> entries, CarriedEntry entry, out string? within)
     {
+        within = null;
         if (entry.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } named || entry.Type.SpecialType == SpecialType.System_String || CarriedTypes.Collection(entry.Type)
             || (named.IsRecord && (!_selected.ContainsKey(entry.Name) || Code.Of(entry.Type, null, out _) is not null)))
         {
@@ -264,7 +267,33 @@ internal sealed class CarriedMembers
             return chosen;
         }
 
+        if (lists.Count == 0 && !named.IsRecord && Nested(owner, item) is { } nested)
+        {
+            within = nested.Within;
+            return nested.List;
+        }
+
         return lists.Count == 1 ? lists[0] : null;
+    }
+
+    /// <summary>The only list of the owner whose items, view models, each hold a list of <paramref name="item"/>, and that inner list's member.</summary>
+    private static (CarriedEntry List, string Within)? Nested(INamedTypeSymbol owner, string item)
+    {
+        var found = new List<(CarriedEntry, string)>();
+        foreach (var property in Readable(owner))
+        {
+            if (CarriedTypes.Item(property.Type) is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsRecord: false } held || held.SpecialType == SpecialType.System_String)
+            {
+                continue;
+            }
+
+            foreach (var inner in Readable(held).Where(inner => CarriedTypes.Shape(inner.Type) != CarriedShape.ImmutableArray && CarriedTypes.Item(inner.Type) is { } cell && CarriedCode.Name(cell) == item))
+            {
+                found.Add((new CarriedEntry(property.Name, property.Type, new CarriedSlot(property.Name, false, null), CarriedKind.Value, property), inner.Name));
+            }
+        }
+
+        return found.Count == 1 ? found[0] : null;
     }
 
     /// <summary>A static list of the items, as an <c>{x:Static}</c> names it (<c>global::App.Sort.All</c>), or nothing when it names none.</summary>

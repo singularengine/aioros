@@ -189,6 +189,30 @@ public sealed class LabPlacementTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-206")]
+    public async Task AStretchedControlNoTallerThanItsMaxHeightIsCenteredInItsCellAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="cells" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <ContainerQuery Name="cells" Query="max-width:700">
+                  <Style Selector="Border.queried"><Setter Property="MaxHeight" Value="300" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <Border DockPanel.Dock="Left" Width="100" MaxHeight="200" Margin="0,10,0,30" Background="Gray"><TextBlock Text="Clamped" VerticalAlignment="Top" /></Border>
+              <Border DockPanel.Dock="Left" Width="100" MaxHeight="900"><TextBlock Text="Roomy" VerticalAlignment="Top" /></Border>
+              <Border DockPanel.Dock="Left" Width="100" MaxHeight="200" VerticalAlignment="Top"><TextBlock Text="Topped" /></Border>
+              <Border Classes="queried" DockPanel.Dock="Left" Width="100"><TextBlock Text="Queried" VerticalAlignment="Top" /></Border>
+              <Border />
+            </DockPanel>
+            """;
+        foreach (var width in new[] { 600, 900 })
+        {
+            await SamePlacesAsync(Body, width, 700, "Clamped", "Roomy", "Topped", "Queried");
+        }
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-142")]
     public async Task ARepeaterWithItsOwnLayoutIsWrittenWhereTheLayoutPlacesItsItemsAsync()
     {

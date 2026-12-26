@@ -176,6 +176,47 @@ public sealed partial class DataGridTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-338")]
+    public async Task ACellsEditorStaysOpenWhenAPostsAnswerArrivesAsync()
+    {
+        var model = new GridShelf();
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/grid", "Gridded", _ => model));
+        await using var browser = await LaunchAsync();
+        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 900 } });
+        var errors = new List<string>();
+        tab.PageError += (_, error) => errors.Add(error);
+        var posted = Posted(tab);
+        await tab.GotoAsync(PageServer.Address(app) + "/grid");
+        var held = new TaskCompletionSource<IRoute>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await tab.RouteAsync("**/grid", route =>
+        {
+            if (route.Request.Method == "POST" && !held.Task.IsCompleted)
+            {
+                held.SetResult(route);
+                return Task.CompletedTask;
+            }
+
+            return route.ContinueAsync();
+        });
+
+        await Cell(tab, 0, 0, 1).ClickAsync();
+        var route = await held.Task;
+        await Cell(tab, 0, 0, 1).ClickAsync();
+        await tab.WaitForFunctionAsync("() => !!document.querySelector('td[data-editing] .aioros-edited, td[data-editing]>.aioros-edited')");
+        await route.ContinueAsync();
+        await tab.WaitForFunctionAsync(Idle);
+        var editor = await tab.EvaluateAsync<string>("() => { const box = document.querySelector('td[data-editing]>.aioros-edited'), input = box && (box.matches('input') ? box : box.querySelector('input')); return input ? input.value + '|' + (document.activeElement === input) : 'none' }");
+        await tab.Keyboard.TypeAsync("2500");
+        await tab.Keyboard.PressAsync("Enter");
+        await tab.WaitForFunctionAsync("() => document.body.textContent.includes('2,500')");
+
+        Assert.Equal("1200|true", editor);
+        Assert.Empty(errors);
+        Assert.Equal("2500", model.Items[0].Raw);
+        Assert.Contains(posted, field => field.EndsWith("=0,1,d,2500", StringComparison.Ordinal));
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-306")]
     public async Task ATemplateColumnsCellIsEditedThroughItsEditingTemplateAsync()
     {

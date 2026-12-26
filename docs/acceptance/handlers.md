@@ -112,6 +112,14 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **When** each page is written
 - **Then** `Composer`'s input carries `autofocus` and the other input does not, `Scroller`'s element follows its end as `a:Web.FollowsEnd` writes it (`data-aioros-follow` and its `column-reverse` class), with no `data-aioros-events` on either; the second page's border, a box the browser does not focus by itself, carries `tabindex="-1" autofocus`.
 
+### HANDLERS-23: A viewer the page's code keeps at another's offset follows it in the browser
+
+*Precedent: GENERATOR-687; the desktop runs the leader's `ScrollChanged` as its bound `Offset` scrolls it on load and on every scroll after, so both stand at the same offset.*
+
+- **Given** a served page with a 120 px gutter viewer and a 120 px strand viewer of 40 lines each, the strand's `Offset` bound two way to the model at `0,200`, the gutter kept at the strand's vertical offset by its `ScrollChanged` handler, with the sites the build names for them (GENERATOR-687)
+- **When** the page loads in Chromium, and then the visitor scrolls the strand to 400 px
+- **Then** the strand and the gutter stand at 200 px on load and both at 400 px after the scroll, the gutter's horizontal offset untouched.
+
 ### HANDLERS-22: What a handler changed stays with the control it changed when the page's tree moves
 
 *Precedent: React keeps a component's state with the component the element at a place renders and moves it with its key, never with an index alone ("Preserving and Resetting State"; an index as a key gives an inserted row the state of the row it pushed down). Found in the lab's Forge, whose drop handler added a field to the sheet and whose next Undo took one away: the travelling changes were named by place only, so the sheet's controls took each other's local values (a card the `Remove` button's name, a panel another's spacing).*

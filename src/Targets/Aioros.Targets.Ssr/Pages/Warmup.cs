@@ -120,7 +120,7 @@ public static class Warmup
         foreach (var (page, at) in list.Select(static (page, at) => (page, at)).OrderBy(static warmed => warmed.page.Route.Contains('{', StringComparison.Ordinal)))
         {
             var request = page.Route.Contains('{', StringComparison.Ordinal)
-                ? samples.GetValueOrDefault(page.Route) ?? WarmupRequests.Linked(list, page, outcomes, handler)
+                ? samples.GetValueOrDefault(page.Route) ?? (handler.Plans.Preloaded ? null : WarmupRequests.Linked(list, page, outcomes, handler))
                 : new PageRequest(page.Route, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty);
             if (request is null)
             {
@@ -304,7 +304,7 @@ public static class Warmup
         }
 
         var fresh = await handler.LoadAsync(services, page, request, ThemeSwitch.Light, cancellationToken);
-        if (Missed(entries[^1].Entry.Page, fresh.Models, request.Path) is { } miss)
+        if (!handler.Plans.Preloaded && Missed(entries[^1].Entry.Page, fresh.Models, request.Path) is { } miss)
         {
             return (default, default, new WarmupOutcome(page.Route, [], Unwritten + miss.Message) { Unplanned = true, At = miss.At, Failures = [new PlanFailure(Unwritten + miss.Message, miss.At)] });
         }
@@ -317,7 +317,8 @@ public static class Warmup
     /// <summary>
     /// What stops the page's plan writing a request's models, written as a request writes them, on a thread of the pool
     /// rather than Avalonia's (a brush the engine's thread made, a value the compiled page did not hold), or nothing: so the
-    /// warm-up does not count as compiled a page whose every request the engine answers.
+    /// warm-up does not count as compiled a page whose every request the engine answers. A production host's plans, which
+    /// the precompile verified, are not written: its warm-up renders no page, so it loads none of Avalonia's assemblies.
     /// </summary>
     private static PlanMissException? Missed(CompiledPage page, ImmutableArray<object?> models, string path)
     {

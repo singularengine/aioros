@@ -132,7 +132,7 @@ internal static class ValueVariants
     /// flyout, which holds its open state (Aioros.Cosmo's <c>c:Popover.IsOpen</c>).
     /// </summary>
     private static bool LibraryFlag(Control control, AvaloniaProperty property) =>
-        LibraryValues.FromLibrary(property.OwnerType) && BrowserFlags.Property(control) != property
+        LibraryValues.FromLibrary(property) && BrowserFlags.Property(control) != property
         && (control is Panel || (!property.IsAttached && control is Button && LibraryValues.FromLibrary(control.GetType()))
             || (property.IsAttached && ((control as Button)?.Flyout is not null || global::Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(control) is not null)));
 

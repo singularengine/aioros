@@ -2781,3 +2781,45 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is reusable and writes what Avalonia renders, each bar with the class of its section's color, without reading a brush on that thread
 - **Given** the same page written for a section the compiled page did not hold (Tenor)
 - **Then** the plan does not write it, and the engine answers the page.
+
+## Lab plans, Helpdesk
+
+### ENGINE-870: An app's attached property is named by the class that declares it
+
+*Precedent: XAML names an attached property by the class that declares its static field and accessors (`b:Sla.Minutes`), whatever owner type its registration gives Avalonia (`AvaloniaProperty.RegisterAttached<Control, Control, int?>`). Found in the lab's Helpdesk, whose warm-up named its `Sla.Minutes` "Control.Minutes on a Border".*
+
+- **Given** a static class `Sla` that registers an attached `Note` of type `object` with `Control` as its owner type, bound on a border to a model object, which has no key the plan can learn it by
+- **When** the page is compiled
+- **Then** the plan is not reusable and its reason names the property by its class and the control it is set on: `Sla.Note on a Border is bound`, never `Control.Note`.
+
+### ENGINE-871: An app's attached property in a list's items is learned by the values the items take
+
+*Precedent: Avalonia runs an attached property's changed handlers (`MinutesProperty.Changed.AddClassHandler`) as its binding sets each item's value, so what they change (classes) is the app's code, as an app control's own values are (ITEMS-330): the plan learns it per value the compiled page's items hold, and a value none held is answered by the engine. Found in the lab's Helpdesk, whose ticket stripes take `overdue`, `soon` or `calm` from `Sla.Minutes`.*
+
+- **Given** a list whose item template holds a border with `m:Sla.Minutes="{Binding Minutes}"`, whose changed handler sets the class `overdue` below 0, `soon` below 30 and `calm` otherwise, each class a color of the page's styles
+- **When** the page is compiled for items of -5, 10 and 45 minutes and written from its plan for items of 45 and -5 minutes
+- **Then** the plan is reusable, also read back from a plans file, writes what Avalonia renders for both, and a model with an item of 12 minutes, which no item held, is answered by the engine (`PlanMissException`).
+
+### ENGINE-872: Data triggers are written for each of their conditions
+
+*Precedent: a `DataTriggerBehavior` of Avalonia's XAML behaviors compares its bound value with its `Value` by its `ComparisonCondition` and runs its actions when the comparison holds; a `ChangePropertyAction` sets its target's property and nothing sets it back, so each render is what its triggers' conditions make of the control as it was before them, in their order. The plan writes the control holding them once per combination of their conditions, each from the control as it was before them, and each render picks the one its values give, as a style's classes are learned (BoundClasses); a value whose condition the plan did not learn is answered by the engine. Found in the lab's Helpdesk, whose SLA badge turns red when a ticket is overdue and green when it is resolved, and whose focus mode hides the rail and the ticket list.*
+
+- **Given** a list whose item template holds a border with two data triggers, one setting its `Background` red when `Minutes` is less than 0, the other green when `IsResolved` is `True`; and the page's root holding two triggers on the model's `IsFocused`, the first hiding the elements named `Rail` and `List` when it is `True`, the second showing them when it is `False`
+- **When** the page is compiled for an unfocused model whose items are (-5, unresolved), (10, resolved), (45, unresolved) and (-5, resolved), and written from its plan for a focused model with items (45, resolved) and (-5, unresolved), and for the compiled model
+- **Then** the plan is reusable, also read back from a plans file, and writes byte for byte what Avalonia renders for each: no badge keeps a color its conditions did not give it, and the focused page writes neither `Rail` nor `List`; a model with an item of 12 minutes is answered by the engine.
+
+### ENGINE-873: A data trigger the plan cannot replay keeps the page on the engine
+
+*Precedent: ENGINE-872; a trigger whose action changes an element outside the control that holds it would change what the plan wrote before the trigger's control, and an action other than `ChangePropertyAction` runs code the plan cannot replay.*
+
+- **Given** a border holding a data trigger on the model's `IsFocused` whose `ChangePropertyAction` hides a sibling named `Side`, and another holding one whose action is an `InvokeCommandAction`
+- **When** each page is compiled
+- **Then** neither plan is reusable, the first reason saying that the trigger's action changes `Side`, outside the `Border` that holds it, the second naming `InvokeCommandAction` as an action the plan cannot replay.
+
+### ENGINE-874: A command an app's behavior holds is followed when it changes nothing the page shows
+
+*Precedent: an app's `Behavior<T>` is not drawn; its bound `Command` reaches the page only through what the behavior's code does with it on its associated control, so the plan sets another command above the binding, as a tracing JIT's guard checks that a trace holds for another value (LibraryValues), and follows the binding when the control is left as it was. Found in the lab's Helpdesk, whose `SendOnCtrlEnterBehavior.Command` sent its page to the engine; its `KeyDown` handler is `AIOROS066` at build (GENERATOR-624).*
+
+- **Given** a text box holding an app's behavior whose bound `Command` it only executes, and another holding one that sets its text box's `IsEnabled` from the command's `CanExecute`, bound to a command that cannot execute
+- **When** each page is compiled
+- **Then** the first plan is reusable and writes what Avalonia renders; the second is not, its reason naming the behavior's `Command` as bound and not followed.

@@ -23,7 +23,7 @@ internal static class LibraryCommands
 
     /// <summary>Whether the property is a command of a library's own, bound on the control.</summary>
     public static bool Is(Control control, AvaloniaProperty property) =>
-        LibraryValues.FromLibrary(property.OwnerType) && typeof(ICommand).IsAssignableFrom(property.PropertyType) && LocalBindings.Of(control, property) is not null;
+        LibraryValues.FromLibrary(property) && typeof(ICommand).IsAssignableFrom(property.PropertyType) && LocalBindings.Of(control, property) is not null;
 
     /// <summary>Whether the property is the parameter of a bound library command, which the command's state is learned with.</summary>
     public static bool IsParameter(Control control, AvaloniaProperty property) =>

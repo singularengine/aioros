@@ -10,7 +10,7 @@ namespace Aioros.Avalonia.Html.Variants;
 
 /// <summary>
 /// The ways a plan writes a control more than once, or in another scope, because a binding changes how Avalonia renders
-/// it: content an app's template selector picks for, typed content, a library control's text shown or null, a bound data context, bound classes, bound values with a few possibilities, a bound tag that selectors read, enabled states, hit test states and a library control's own values.
+/// it: content an app's template selector picks for, typed content, a library control's text shown or null, a bound data context, data triggers of Avalonia's XAML behaviors, bound classes, bound values with a few possibilities, a bound tag that selectors read, enabled states, hit test states and a library control's own values.
 /// Each writes the control through <c>write</c> with the binding's value set, and the plan picks a case on each render.
 /// </summary>
 internal static class PlanExpansions
@@ -30,6 +30,12 @@ internal static class PlanExpansions
             var source = new SlotSpec("one", context);
             plan.Add(new RepeatNode(Slots.Getter(source), plan.End()) { Source = source });
             expanding.Remove((control, StyledElement.DataContextProperty));
+            return true;
+        }
+
+        if (BehaviorTriggers.Next(control, expanding) is { } behaviors)
+        {
+            BehaviorTriggers.WriteVariants(plan, control, behaviors, expanding, write);
             return true;
         }
 

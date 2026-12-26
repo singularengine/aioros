@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:SectionLine">
+  <StackPanel>
+    <TextBlock Text="{Binding Offset, StringFormat='Offset {0}'}" />
+    <Path Data="{Binding Line}" Stroke="Black" StrokeThickness="1" />
+    <Button Content="Nudge" Command="{Binding NudgeCommand}" />
+    <Button Content="Step" Command="{Binding StepCommand}" />
+  </StackPanel>
+</UserControl>

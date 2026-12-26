@@ -2888,6 +2888,22 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a visitor presses Customize, then turns the second option on, then presses Add
 - **Then** each post is answered `200`; the last one restores `CustomizingId` through its setter before `Options`, so the page still shows the dish's options with the second one on and `Count 1`, and the model's hook ran once in that post.
 
+### SSR-943: A replayed member's hooks build on the thread that runs the post
+
+*Precedent: Avalonia 12 ties every `AvaloniaObject` to the dispatcher of the thread that created it (`AvaloniaObject.Dispatcher`), and a geometry's `Bounds` reads its `Transform` through `VerifyAccess` (SSR-760). Found in the lab's Strata, whose section's `SectionY` hook builds the profile's `StreamGeometry`: every post after the first answered `500` ("The calling thread cannot access this object") from `BoundGeometry.Bounds`, because the post's models were created on the request's thread for the cached plan while the kept `SectionY` was replayed on Avalonia's.*
+
+- **Given** a page whose plan is cached, whose model carries `Offset`, always restored through its setter, whose hook builds the `StreamGeometry` a `Path.Data` binds, and a button whose command adds one to it and that the plan runs
+- **When** a visitor presses the button twice, so the second post restores `Offset` through its setter before the plan writes the page
+- **Then** both posts are answered `200`, the second shows `Offset 2` and draws the line at that offset (`M0 2L40 2`): the plan applies the post to models created on the request's thread, so the setter replays there, while a post the engine runs still replays on Avalonia's thread (SSR-683).
+
+### SSR-944: A post on a page whose models use Avalonia runs on Avalonia's thread
+
+*Precedent: Avalonia 12's thread affinity (SSR-760), and the desktop, where a view model and what it builds live on the UI thread that runs every click; Blazor Server runs a circuit's events on its synchronization context. Found in the lab's Strata, whose page is planned and whose `Nudge` command, which builds a `StreamGeometry`, runs on the engine: the post's models were created on the request's thread for the cached plan, and the engine refused them, answering 500 ("Path.Data holds a StreamGeometry created on another thread").*
+
+- **Given** a page whose plan is cached, marked `ModelsUseAvalonia`, whose model's constructor builds the `StreamGeometry` a `Path.Data` binds and whose `Offset` hook builds it again, carried and always restored through its setter, a button whose command adds one to it and that only the engine runs, and a button whose command the plan runs
+- **When** a visitor presses the engine's button, then the plan's, then the engine's again
+- **Then** each post is answered `200` and the last shows `Offset 3` and draws `M0 3L40 3`: the post's models are created on Avalonia's thread, the plan binds and runs its post there, and the engine runs its own on the same models.
+
 ## Prefetch
 
 ### SSR-511: A prefetch of a page without a plan is not rendered by the engine

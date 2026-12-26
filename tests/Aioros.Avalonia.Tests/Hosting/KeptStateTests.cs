@@ -40,6 +40,15 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         },
     ];
 
+    private static readonly ImmutableArray<KeptMember> Offset =
+    [
+        new(0, "Offset", static model => KeptValues.Format(((SectionLine)model).Offset), static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset))
+        {
+            Replay = static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset),
+            Replays = true,
+        },
+    ];
+
     private int _loads;
     private bool _createdOnAvalonia;
     private int _shelves = 10;
@@ -295,6 +304,39 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK], [customized.Status, turned.Status, added.Status]);
         Assert.Equal(["Count 1", "Hooks 1", "Spicy False", "Extra True"], Texts(added.Html));
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-943")]
+    public async Task AReplayedMembersHooksBuildOnTheThreadThatRunsThePostAsync()
+    {
+        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Kept = Offset, AnywhereCommands = ["NudgeCommand"] });
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/section");
+
+        var once = await visitor.PostAsync("/section", PressedForms.Press(first, "Nudge"));
+        var twice = await visitor.PostAsync("/section", PressedForms.Press(once.Html, "Nudge"));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], [once.Status, twice.Status]);
+        Assert.Contains("Offset 2", twice.Html, StringComparison.Ordinal);
+        Assert.Contains("d=\"M0 2L40 2\"", twice.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-944")]
+    public async Task APostOnAPageWhoseModelsUseAvaloniaRunsOnAvaloniasThreadAsync()
+    {
+        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Kept = Offset, AnywhereCommands = ["StepCommand"], ModelsUseAvalonia = true });
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/section");
+
+        var nudged = await visitor.PostAsync("/section", PressedForms.Press(first, "Nudge"));
+        var stepped = await visitor.PostAsync("/section", PressedForms.Press(nudged.Html, "Step"));
+        var again = await visitor.PostAsync("/section", PressedForms.Press(stepped.Html, "Nudge"));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK], [nudged.Status, stepped.Status, again.Status]);
+        Assert.Contains("Offset 3", again.Html, StringComparison.Ordinal);
+        Assert.Contains("d=\"M0 3L40 3\"", again.Html, StringComparison.Ordinal);
     }
 
     private static bool Refilled(System.Collections.ObjectModel.ObservableCollection<DishOption> options, string? text)

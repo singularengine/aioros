@@ -1671,7 +1671,7 @@ Given the composite of ENGINE-202 over a window from 1 to 3, when a post's `_chg
 
 - **Given** a production app's engine that starts on demand and has not started
 - **When** a page whose definition carries `ModelsUseAvalonia` is loaded
-- **Then** the engine starts (Avalonia's platform, with its UI dispatcher on the engine's thread) before the page's models are created, and they are created where the page is rendered, as for any page: on the request's thread when its plan renders it, on the engine's thread when the engine does; when a page without it is loaded from its plan, its models are created on the request's thread and the engine does not start.
+- **Then** the engine starts (Avalonia's platform, with its UI dispatcher on the engine's thread) before the page's models are created, and they are created where the page is rendered, as for any page: on the request's thread when its plan renders it, on the engine's thread when the engine does (a post's on the engine's thread, SSR-944); when a page without it is loaded from its plan, its models are created on the request's thread and the engine does not start.
 
 ## Taken dispatcher
 

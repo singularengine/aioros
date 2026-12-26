@@ -298,6 +298,27 @@ public sealed class PageHandler
         return await PageModels.LoadAsync(services, page, request, _cache.TryGet(page.Route, theme, out _) ? null : _engine, cancellationToken);
     }
 
+    /// <summary>
+    /// Loads a post's models: on the engine's thread for a page whose models use Avalonia
+    /// (<see cref="PageDefinition.ModelsUseAvalonia"/>), where the engine binds them for a post it runs and the plan binds
+    /// and runs its own, since what their code creates as the post sets their members answers only the thread that made it
+    /// (SSR-944); as any load otherwise.
+    /// </summary>
+    internal async ValueTask<LoadedPage> LoadPostAsync(IServiceProvider services, PageDefinition page, PageRequest request, string theme, CancellationToken cancellationToken)
+    {
+        if (!page.ModelsUseAvalonia || Engine is null)
+        {
+            return await LoadAsync(services, page, request, theme, cancellationToken);
+        }
+
+        if (_engine is IEngineStart start)
+        {
+            await start.StartAsync(cancellationToken);
+        }
+
+        return await PageModels.LoadAsync(services, page, request, _engine, cancellationToken);
+    }
+
     internal ValueTask<LoadedPage> LoadAsync(HttpContext http, PageDefinition page, string theme) =>
         LoadAsync(http.RequestServices, page, PageModels.Request(http), theme, http.RequestAborted);
 

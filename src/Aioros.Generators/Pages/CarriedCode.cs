@@ -46,6 +46,9 @@ internal sealed class CarriedCode(Compilation compilation)
     /// <summary>Whether a member of a class is written through its setter, after the others, because its change hooks build state the web does not carry.</summary>
     public Func<INamedTypeSymbol, CarriedEntry, bool>? Replays { get; set; }
 
+    /// <summary>The names of the members of a class that a member's change hooks write (<see cref="ChangeHooks.Builds"/>), written after the members replayed through their setters.</summary>
+    public Func<INamedTypeSymbol, CarriedEntry, IReadOnlyCollection<string>>? Builds { get; set; }
+
     /// <summary>Whether a value of the type holds view models whose state is carried in place (<see cref="CarriedState.Holds"/>).</summary>
     public Func<ITypeSymbol, bool>? Holds { get; set; }
 
@@ -500,24 +503,33 @@ internal sealed class CarriedCode(Compilation compilation)
         return codec;
     }
 
-    /// <summary>The texts of a class's members and the statements that write them back, those its change hooks need written through their setters last.</summary>
+    /// <summary>
+    /// The texts of a class's members and the statements that write them back: those its change hooks need written through
+    /// their setters after the others, and what those hooks write after them, into what the hooks built.
+    /// </summary>
     private (List<string> Texts, string Writes) Written(INamedTypeSymbol named, IReadOnlyList<CarriedEntry> members)
     {
         var texts = new List<string>();
         var writes = new StringBuilder();
         var replayed = new StringBuilder();
+        var after = new StringBuilder();
+        var replays = members.Where(member => Replays?.Invoke(named, member) == true).ToList();
+        var built = new HashSet<string>(replays.SelectMany(member => Builds?.Invoke(named, member) ?? []), StringComparer.Ordinal);
         foreach (var member in members)
         {
-            var replays = Replays?.Invoke(named, member) == true;
-            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, _loud || replays ? CarriedLeaf.Loud(member) : member, "o", "p[" + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
+            var replay = replays.Contains(member);
+            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, _loud || replay ? CarriedLeaf.Loud(member) : member, "o", "p[" + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
             {
                 texts.Add(text);
-                (replays ? replayed : writes).Append("{ ").Append(write).Append(" } ");
+                (replay ? replayed : HookBuilt(member, built) ? after : writes).Append("{ ").Append(write).Append(" } ");
             }
         }
 
-        return (texts, writes.Append(replayed).ToString());
+        return (texts, writes.Append(replayed).Append(after).ToString());
     }
+
+    private static bool HookBuilt(CarriedEntry member, HashSet<string> built) =>
+        built.Contains(member.Name) || (member.Storage.Field is { } field && built.Contains(field.Name));
 
     private static bool Required(INamedTypeSymbol type)
     {

@@ -48,7 +48,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var models = loaded.Models;
         using var kept = held is null ? Keep(http, page, models) : null;
-        if (Restored(kept, values, models) is not { } restored || !await ReplayedAsync(kept, page, models, handler.Engine, http.RequestAborted))
+        if (Restored(kept, values, models) is not { } restored || !await ReplayedAsync(kept, page, models, ReplayThread(page, values, posted.Files, theme, loaded), http.RequestAborted))
         {
             PageHandler.Stale(http);
             return loaded;
@@ -58,7 +58,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var view = ViewRegions.Commanded(page, values);
         var changes = view is not null ? DataKeys.Begin() : null;
-        var (status, entry, shows, ran, thread, answered) = await ApplyAsync(http, page, models, values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
+        var (status, entry, shows, ran, thread, answered) = await ApplyAsync(http, page, (models, loaded.Thread), values, posted.Files, theme, () => PageModels.RedirectTo(modelsScope, models) is not null);
         var restyled = answered != theme;
         theme = answered;
         await PostClock.SettledAsync();
@@ -188,7 +188,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     {
         var fresh = await OnModelThreadAsync(page, thread, () => PageLoader.RevalidateAsync(http.RequestServices, page, PageModels.Request(http), loaded, http.RequestAborted), http.RequestAborted);
         KeptStates.Current?.Carry(loaded.Models, fresh.Models);
-        await ReplayedAsync(KeptStates.Current, page, fresh.Models, handler.Engine, http.RequestAborted);
+        await ReplayedAsync(KeptStates.Current, page, fresh.Models, thread, http.RequestAborted);
         if (await handler.AnsweredAsync(http, PageLoader.Answer(http.RequestServices, fresh), StatusCodes.Status303SeeOther))
         {
             return fresh;
@@ -242,16 +242,25 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     }
 
     /// <summary>
-    /// Runs a refresh of the post's models on the thread they belong to: the engine's once the engine loaded or ran them,
-    /// since what the controls bound to them subscribed through belongs to Avalonia's one UI thread (SSR-600).
+    /// Restores the kept members left to their setters (<see cref="KeptStates.Replay"/>) on <paramref name="thread"/>, the
+    /// thread of whatever runs the post, where its hooks may build Avalonia objects that answer only that thread: the
+    /// engine's, Avalonia's, unless the cached plan may apply the post to models created on the request's thread (SSR-943);
+    /// whether they took their values.
     /// </summary>
-    /// <summary>Restores the kept members left to their setters (<see cref="KeptStates.Replay"/>) on the engine's thread, Avalonia's, where the hooks may build Avalonia objects; whether they took their values.</summary>
     private static async ValueTask<bool> ReplayedAsync(KeptStates? kept, PageDefinition page, ImmutableArray<object?> models, IModelThread? thread, CancellationToken cancellationToken) =>
         kept is not { Replaying: true }
         || (thread is null ? kept.Replay(models) : await thread.LoadAsync(page, () => ValueTask.FromResult(kept.Replay(models)), cancellationToken));
 
+    /// <summary>
+    /// Runs a refresh of the post's models on the thread they belong to: the engine's once the engine loaded or ran them,
+    /// since what the controls bound to them subscribed through belongs to Avalonia's one UI thread (SSR-600).
+    /// </summary>
     private static ValueTask<LoadedPage> OnModelThreadAsync(PageDefinition page, IModelThread? thread, Func<ValueTask<LoadedPage>> refresh, CancellationToken cancellationToken) =>
         thread is null ? refresh() : PageModels.OnThreadAsync(thread, page, refresh, cancellationToken);
+
+    /// <summary>Runs what reads or writes the post's models on the thread they were created on, the engine's for a page whose models use Avalonia (SSR-944), or on the caller's.</summary>
+    private static ValueTask<T> OnThreadAsync<T>(PageDefinition page, IModelThread? thread, Func<ValueTask<T>> run, CancellationToken cancellationToken) =>
+        thread is null ? run() : thread.LoadAsync(page, run, cancellationToken);
 
     /// <summary>
     /// Applies a post through the page's plan when it can, otherwise through the engine, which also answers every post
@@ -260,21 +269,22 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     /// runs on any thread (<see cref="PageDefinition.AnywhereCommands"/>), so the command runs on Avalonia's thread. The
     /// engine writes nothing for a post whose command asked for another page (<paramref name="leaves"/>): it is redirected.
     /// </summary>
-    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models, IModelThread? Thread, string Theme)> ApplyAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
+    private async ValueTask<(PostStatus Status, CachedPage? Entry, bool Shows, ImmutableArray<object?> Models, IModelThread? Thread, string Theme)> ApplyAsync(HttpContext http, PageDefinition page, (ImmutableArray<object?> Models, IModelThread? Thread) loaded, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, Func<bool> leaves)
     {
         var cancellationToken = http.RequestAborted;
-        var (status, cached) = await PlanAsync(http, page, models, form, files, theme);
+        var models = loaded.Models;
+        var (status, cached) = await OnThreadAsync(page, loaded.Thread, () => PlanAsync(http, page, models, form, files, theme), cancellationToken);
         if (status is { } done)
         {
-            return (done, cached, false, default, handler.ModelThread(page, theme), theme);
+            return (done, cached, false, default, loaded.Thread ?? handler.ModelThread(page, theme), theme);
         }
 
-        var planned = !HandlerForms.RunsCodeBehind(form) && cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null;
+        var planned = await OnThreadAsync(page, loaded.Thread, () => ValueTask.FromResult(!HandlerForms.RunsCodeBehind(form) && cache.TryGet(page.Route, theme, out var entry) && entry.Page.Reusable && files.IsDefaultOrEmpty && Proven(page, entry, models) && Describes(http, page, entry.Page.Plan, models, form) ? entry : null), cancellationToken);
         var outcome = await engine.PostAsync(page, models, form, files, theme, planAnswers: planned is not null, leaves, cancellationToken);
         CopiedTexts.Hand(http, outcome.Copied);
         var ran = outcome.Models.IsDefault ? models : outcome.Models;
         theme = outcome.Theme is { } chosen ? ThemeSwitch.Choose(http, chosen) : theme;
-        if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !PlanForms.BindLocals(planned.Page.Plan, ran, form, fields))
+        if (planned is not null && outcome.Page is null && fields is not null && !leaves() && !await OnThreadAsync(page, loaded.Thread, () => ValueTask.FromResult(PlanForms.BindLocals(planned.Page.Plan, ran, form, fields)), cancellationToken))
         {
             var answered = await engine.AnswerAsync(page, ran, theme, cancellationToken);
             return (outcome.Status, new CachedPage(answered, DocumentParts.For(WithPlanCss(answered, page, theme), options, page.Live)), outcome.Shows, outcome.Models, handler.Engine, theme);
@@ -336,6 +346,13 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         : null;
 
     /// <summary>
+    /// The thread that runs the post, where its kept members are replayed: the one its models were created on when the
+    /// page's cached plan may bind and run it (<see cref="PlanAsync"/>), otherwise the engine's.
+    /// </summary>
+    private IModelThread? ReplayThread(PageDefinition page, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, LoadedPage loaded) =>
+        Declined(page, form, files) is null && cache.TryGet(page.Route, theme, out var cached) && Proven(page, cached, loaded.Models) ? loaded.Thread : handler.Engine;
+
+    /// <summary>
     /// Why the plan may not answer the post at all, or nothing when it may: not carrying a file (SSR-474), not from an open
     /// prompt, or on a field left to the engine. A pressed command is the plan's when the generator proved it runs on any
     /// thread, whether or not the page's models use Avalonia (SSR-265).
@@ -377,7 +394,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         ran.IsDefault ? (models, loaded) : (ran, loaded with { Models = ran });
 
     private ValueTask<LoadedPage> LoadAsync(HttpContext http, PageDefinition page, string theme, PostScope? own) =>
-        own is null ? handler.LoadAsync(http, page, theme) : handler.LoadAsync(own.Services, page, PageModels.Request(http), theme, http.RequestAborted);
+        handler.LoadPostAsync(own?.Services ?? http.RequestServices, page, PageModels.Request(http), theme, http.RequestAborted);
 
     /// <summary>
     /// Whether the page's verification proved every local input of the plan the guarantee does not cover

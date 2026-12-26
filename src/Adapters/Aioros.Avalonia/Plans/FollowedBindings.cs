@@ -37,6 +37,9 @@ internal sealed class FollowedBindings(Func<AvaloniaObject, AvaloniaProperty, st
         return new Unlearn(_learning, (target, property));
     }
 
+    /// <summary>Whether the plan is learning the property's values (<see cref="Learning"/>), so its value is a constant of the case being written.</summary>
+    public bool IsLearning(AvaloniaObject target, AvaloniaProperty property) => _learning.Contains((target, property));
+
     private sealed class Unlearn(HashSet<(AvaloniaObject, AvaloniaProperty)> learning, (AvaloniaObject, AvaloniaProperty) entry) : IDisposable
     {
         public void Dispose() => learning.Remove(entry);

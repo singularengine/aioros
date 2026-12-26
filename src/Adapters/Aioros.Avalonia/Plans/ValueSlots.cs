@@ -20,6 +20,11 @@ internal static class ValueSlots
             return true;
         }
 
+        if (plan.IsLearning(target, property))
+        {
+            return false;
+        }
+
         if ((MultiBindings.Of(plan, target, property) ?? BoundConverters.Of(plan, target, property)) is { } converted)
         {
             plan.Follow(target, property);

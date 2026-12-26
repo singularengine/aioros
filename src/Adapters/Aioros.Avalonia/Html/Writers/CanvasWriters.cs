@@ -15,8 +15,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// <summary>
 /// A <see cref="Canvas"/> of shapes as a drawing: a box at the size Avalonia arranges it at, none on a side it gives no
 /// size, holding one <c>&lt;svg&gt;</c> over what its shapes draw, the canvas's own area and every shape's painted bounds
-/// (outside the canvas too, as Avalonia draws them; only the canvas's own area when the model gives a shape's geometry,
-/// what it paints outside shown by the drawing's visible overflow), whose view box starts where that area does so user units are the
+/// (outside the canvas too, as Avalonia draws them; only the canvas's own area when the canvas has a size and the model
+/// gives a shape's geometry, what it paints outside shown by the drawing's visible overflow), whose view box starts where that area does so user units are the
 /// canvas's CSS pixels as in Avalonia: each shape is the element of its rendered geometry (its stretch and its size
 /// applied), placed where the canvas arranges it (<c>Canvas.Left</c>/<c>Top</c>, else <c>Right</c>/<c>Bottom</c>, else 0),
 /// in <c>ZIndex</c> order, with its opacity and render transform. A canvas holding controls, or shapes placed by a binding,
@@ -56,11 +56,6 @@ internal static class CanvasWriters
         var size = LayOut(canvas, filled);
         var children = canvas.Children.OfType<Shape>().Where(child => child.IsVisible).OrderBy(child => child.ZIndex).ToList();
         var given = children.Any(child => Vectors.BoundGeometry.Property(context, child) is not null);
-        if (context.Plan.Planning && given && !(size.Width > 0 && size.Height > 0))
-        {
-            context.Plan.Fail("a canvas with no size of its own draws a geometry the model gives, and its drawing's area is what that geometry paints");
-        }
-
         var background = CssValues.Paint(canvas.Background, size);
         var style = context.Box(canvas, parent);
         style.Append("display:flow-root;contain:size;");
@@ -111,12 +106,13 @@ internal static class CanvasWriters
     }
 
     /// <summary>
-    /// Whether the shape is an unstretched path whose data the model gives and whose paint does not depend on its bounds
-    /// (Trailhead's route), written as the slots of each geometry (<see cref="Vectors.BoundGeometry"/>) at the place the
+    /// Whether the shape is an unstretched path whose data the model gives, read without a converter, and whose paint does
+    /// not depend on its bounds (Trailhead's route), written as the slots of each geometry (<see cref="Vectors.BoundGeometry"/>) at the place the
     /// canvas arranges it.
     /// </summary>
     private static bool Traced(HtmlContext context, Shape shape) =>
-        shape is global::Avalonia.Controls.Shapes.Path { Stretch: Stretch.None } && Vectors.BoundGeometry.Property(context, shape) is not null && Vectors.BoundGeometry.Paintable(shape);
+        shape is global::Avalonia.Controls.Shapes.Path { Stretch: Stretch.None } && Vectors.BoundGeometry.Property(context, shape) is not null && Vectors.BoundGeometry.Paintable(shape)
+        && LocalBindings.Of(shape, global::Avalonia.Controls.Shapes.Path.DataProperty) is { } binding && BindingFormats.Converter(binding) is null;
 
     /// <summary>
     /// Whether a shape's points or data come from a binding that does not read the model, the bounds of other controls

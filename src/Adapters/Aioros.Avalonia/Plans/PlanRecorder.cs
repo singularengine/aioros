@@ -236,6 +236,9 @@ internal sealed class PlanRecorder
     /// <inheritdoc cref="FollowedBindings.Learning"/>
     public IDisposable Learning(AvaloniaObject target, AvaloniaProperty property) => _followed.Learning(target, property);
 
+    /// <summary>Whether the plan is learning the property's values, each case written with the value Avalonia's binding gave as a constant.</summary>
+    public bool IsLearning(AvaloniaObject target, AvaloniaProperty property) => _followed.IsLearning(target, property);
+
     /// <inheritdoc cref="FollowedBindings.ReadsModel"/>
     public bool ReadsModel(AvaloniaObject target, AvaloniaProperty property) => _followed.ReadsModel(target, property);
 

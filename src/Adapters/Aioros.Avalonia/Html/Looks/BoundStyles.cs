@@ -26,8 +26,7 @@ internal static class BoundStyles
     public static bool Inline(Control control) => ControlWriters.For(control) is not { Rooted: false };
 
     /// <summary>Whether a brush is bound to the model, or shown by a template part from its control's binding (<c>{TemplateBinding Background}</c>).</summary>
-    public static bool Bound(Control control, AvaloniaProperty property) =>
-        (LocalBindings.IsBound(control, property) && !Variants.LearnedValues.Learns(control, property)) || TemplateBindings.Bound(control, property) is not null;
+    public static bool Bound(Control control, AvaloniaProperty property) => LocalBindings.IsBound(control, property) || TemplateBindings.Bound(control, property) is not null;
 
     /// <summary>Whether the brush is written in the element's inline style: bound, or an image brush whose source is bound, so the element's class leaves it out.</summary>
     public static bool Inlined(Control control, AvaloniaProperty property) =>

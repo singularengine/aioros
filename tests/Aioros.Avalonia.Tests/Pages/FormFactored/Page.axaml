@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aioros.Avalonia.Tests.Pages.FormFactoredPage">
+  <StackPanel>
+    <TextBlock Text="Word" FontSize="{OnFormFactor Default=68, Mobile=44, TV=90}" />
+    <TextBlock Text="Meaning">
+      <TextBlock.FontSize>
+        <OnFormFactor x:TypeArguments="x:Double" Default="40" Mobile="28" />
+      </TextBlock.FontSize>
+    </TextBlock>
+  </StackPanel>
+</UserControl>

@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-339 criteria. Each has an identifier and exactly one test.
+340 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -2719,3 +2719,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page holding an app's control whose code, when its data context changes, subscribes a lambda to the model's `PropertyChanged` that captures the model and the control
 - **When** the page is compiled with its model
 - **Then** the page keeps no plan, and its failure names the control (`TrackerView's lambda handles the model's PropertyChanged in the app's code`), which the warm-up reports.
+
+## Form factors
+
+### ENGINE-840: OnFormFactor is answered for the visitor's form factor
+
+*Precedent: Avalonia.Browser answers `IRuntimePlatform.GetRuntimeInfo()` for the browser it runs in, and `OnFormFactor`'s `ShouldProvideOption` reads it from the XAML loader's services, which fall back to Avalonia's locator.*
+
+- **Given** a page whose text's size is `{OnFormFactor Default=68, Mobile=44, TV=90}` in an attribute and whose second text's is `<OnFormFactor Default="40" Mobile="28" />` as an element
+- **When** it is rendered for the light theme on a desktop, on a phone (`light.mobile`), on a TV (`light.tv`), then on a desktop again, and for the dark theme on a phone
+- **Then** the sizes are 68 and 40 on the desktop, 44 and 28 on the phone, 90 and 40 on the TV, 68 and 40 again on the desktop, and 44 and 28 in the dark page on the phone, its colors dark.

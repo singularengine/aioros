@@ -217,7 +217,7 @@ const retireStyles = styles => {
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);
     gridModule ? gridModule.i() : importWhenPresent("[data-aioros-grid]", "/_aioros/grid.js", x => gridModule = x);
-    eventsModule ? eventsModule.i() : importWhenPresent("[data-aioros-events]", "/_aioros/events.js", x => eventsModule = x);
+    eventsModule ? eventsModule.i() : importWhenPresent("[data-aioros-events],[data-aioros-repeat]", "/_aioros/events.js", x => eventsModule = x);
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
 const currentForm = () => document.querySelector("form");

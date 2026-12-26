@@ -16,6 +16,7 @@ namespace Aioros.Generators.Pages;
 /// The input events the app's own code handles, in a XAML event attribute or in a control's C# (<c>+=</c>,
 /// <c>AddHandler</c>, <c>DragDrop.AddDropHandler</c>). The web sends the server the discrete ones only (taps, a context
 /// request, a key's release, the pointer entering and leaving, drag and drop and the viewport an element scrolls into),
+/// a hold, a swipe and a pull to refresh, which the browser recognizes as Avalonia's gestures do (GENERATOR-680),
 /// where the page's own handler runs, as Blazor Server sends its events and Phoenix LiveView its <c>phx-</c> events: each
 /// is emitted as a <c>HandlerSite</c> naming the control it is subscribed on (its place in the XAML, the control itself,
 /// or its descendants of a type and a class), which the web marks. Any other handler is reported (<c>AIOROS066</c>), as is
@@ -30,13 +31,13 @@ internal static class WebEvents
     public const string SiteType = "Aioros.Runtime.Handlers.HandlerSite";
 
     private static readonly string[] Translated =
-        ["DragEnter", "DragOver", "DragLeave", "Drop", "EffectiveViewportChanged", "ContextRequested", "Tapped", "DoubleTapped", "KeyUp", "PointerEntered", "PointerExited"];
+        ["DragEnter", "DragOver", "DragLeave", "Drop", "EffectiveViewportChanged", "ContextRequested", "Tapped", "DoubleTapped", "KeyUp", "PointerEntered", "PointerExited", "Holding", "SwipeGesture", "SwipeGestureEnded", "RefreshRequested"];
 
     private static readonly string[] Continuous =
         ["PointerMoved", "PointerWheelChanged", "ScrollChanged", "PointerTouchPadGestureMagnify", "PointerTouchPadGestureRotate", "PointerTouchPadGestureSwipe", "Pinch", "PinchEnded", "PullGesture", "PullGestureEnded", "ScrollGesture", "ScrollGestureEnded", "ScrollGestureInertiaStarting"];
 
     private static readonly string[] Discrete =
-        ["PointerPressed", "PointerReleased", "PointerCaptureLost", "KeyDown", "TextInput", "GotFocus", "LostFocus", "GettingFocus", "LosingFocus", "Holding", "RightTapped", "ContextCanceled", "SwipeGesture", "SwipeGestureEnded"];
+        ["PointerPressed", "PointerReleased", "PointerCaptureLost", "KeyDown", "TextInput", "GotFocus", "LostFocus", "GettingFocus", "LosingFocus", "RightTapped", "ContextCanceled"];
 
     /// <summary>The events a control raises as its value changes, which the post's binding raises on the server (GENERATOR-455).</summary>
     private static readonly string[] Changes =
@@ -48,7 +49,7 @@ internal static class WebEvents
 
     private static readonly string[] Shells = ["Application", "Styles", "ResourceDictionary", "Window"];
 
-    private const string Sent = "Aioros sends only Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, drag and drop and EffectiveViewportChanged to the server, where the page's handler runs";
+    private const string Sent = "Aioros sends only Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, Holding, a SwipeGestureRecognizer's SwipeGesture and SwipeGestureEnded, a RefreshContainer's RefreshRequested, drag and drop and EffectiveViewportChanged to the server, where the page's handler runs";
 
     public static bool Emits(Compilation compilation) => compilation.GetTypeByMetadataName(SiteType) is not null;
 
@@ -60,6 +61,11 @@ internal static class WebEvents
             var classes = Classes(files);
             foreach (var found in InXaml(compilation, classes).Concat(InBehaviors(compilation, classes)).Concat(InCode(compilation, interactive, classes, output.CancellationToken)))
             {
+                if (found.Kind == "SwipeGesture" && found.Target is not null)
+                {
+                    output.ReportDiagnostic(Diagnostic.Create(Diagnostics.SwipeSteps, found.Location));
+                }
+
                 if (Reason(found.Kind, found.Dragging) is { } reason)
                 {
                     output.ReportDiagnostic(Diagnostic.Create(Diagnostics.WebEvent, found.Location, found.Kind, reason));
@@ -146,6 +152,9 @@ internal static class WebEvents
         "DoubleTapped" => 'd',
         "ContextRequested" => 'c',
         "KeyUp" => 'k',
+        "Holding" => 'n',
+        "SwipeGesture" or "SwipeGestureEnded" => 's',
+        "RefreshRequested" => 'f',
         "PointerPressed" => 'g',
         "DragEnter" or "DragOver" or "DragLeave" => 'h',
         "Drop" => 'r',

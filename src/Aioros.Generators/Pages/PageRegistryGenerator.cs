@@ -31,14 +31,14 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         var onlyReferences = AppProjects.OnlyReferencesAnApp(context);
         var serverSources = ClientBuild.ServerSources.Provider(context);
         var input = files.Combine(directory).Combine(context.CompilationProvider).Combine(onlyReferences).Combine(DesignInputs(context)).Combine(ReferencedProjects.Provider(context)).Combine(serverSources);
-        var requestedTheme = files.Select(static (texts, _) => RequestedTheme(texts));
+        var requestedTheme = files.Select(static (texts, _) => (Theme: RequestedTheme(texts), FormFactors: ServerValues.FormFactored(texts)));
         var clientBuild = serverSources.Select(static (sources, _) => sources.ClientBuild);
         context.RegisterSourceOutput(context.CompilationProvider.Combine(server).Combine(onlyReferences).Combine(requestedTheme).Combine(clientBuild), (output, source) =>
         {
-            var ((((compilation, baked), only), theme), client) = source;
+            var ((((compilation, baked), only), read), client) = source;
             if (!only)
             {
-                EmitApplication(output, compilation, baked.Server, baked.Scheme, theme, client);
+                EmitApplication(output, compilation, baked.Server, baked.Scheme, read, client);
             }
         });
         context.RegisterSourceOutput(input, (context, source) =>
@@ -248,7 +248,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
     internal static string? RequestedTheme(ImmutableArray<(string Path, string Text)> files) =>
         files.Select(static file => XamlPage.RequestedTheme(file.Text)).FirstOrDefault(static theme => theme is not null);
 
-    private static void EmitApplication(GeneratorOutput output, Compilation compilation, string? server, string? scheme, string? theme, bool clientBuild)
+    private static void EmitApplication(GeneratorOutput output, Compilation compilation, string? server, string? scheme, (string? Theme, bool FormFactors) read, bool clientBuild)
     {
         var host = compilation.GetTypeByMetadataName("Aioros.Hosting.AiorosHost");
         var create = host?.GetMembers("CreateBuilder").OfType<IMethodSymbol>().FirstOrDefault();
@@ -270,20 +270,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 ("Contracts", "AiorosPages.Contracts", true),
             }.Where(entry => entry.Item3 && app?.GetMembers(entry.Item1).Any() == true)
                 .Aggregate(string.Empty, (code, entry) => code + "\n                        " + entry.Item1 + " = global::Aioros.Generated." + entry.Item2 + ",");
-            if (scheme is not null && app?.GetMembers("Scheme").Any() == true)
-            {
-                generated += "\n                        Scheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(scheme, true) + ",";
-            }
-
-            if (theme is not null && app?.GetMembers("RequestedTheme").Any() == true)
-            {
-                generated += "\n                        RequestedTheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(theme, true) + ",";
-            }
-
-            if (clientBuild && app?.GetMembers("ClientBuild").Any() == true)
-            {
-                generated += "\n                        ClientBuild = true,";
-            }
+            generated += Settings(app, scheme, read, clientBuild);
 
             var builder = add?.Parameters[0].Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             var application = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Builder.WebApplication") is not null && app?.GetMembers("ServerServices").Any() == true
@@ -291,6 +278,34 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
                 : null;
             output.AddSource("AiorosApplication.g.cs", RegistryEmitter.EntryPoint(create.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), server, generated, builder, application));
         }
+    }
+
+    /// <summary>What the app's build and XAML tell the host: its URL scheme, its requested theme, whether its XAML uses <c>OnFormFactor</c> and whether it is a client build.</summary>
+    private static string Settings(INamedTypeSymbol? app, string? scheme, (string? Theme, bool FormFactors) read, bool clientBuild)
+    {
+        bool Has(string member) => app?.GetMembers(member).Any() == true;
+        var generated = string.Empty;
+        if (scheme is not null && Has("Scheme"))
+        {
+            generated += "\n                        Scheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(scheme, true) + ",";
+        }
+
+        if (read.Theme is not null && Has("RequestedTheme"))
+        {
+            generated += "\n                        RequestedTheme = " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(read.Theme, true) + ",";
+        }
+
+        if (read.FormFactors && Has("FormFactors"))
+        {
+            generated += "\n                        FormFactors = true,";
+        }
+
+        if (clientBuild && Has("ClientBuild"))
+        {
+            generated += "\n                        ClientBuild = true,";
+        }
+
+        return generated;
     }
 
     /// <summary>The pages and layouts of the app, by their path relative to the project, with the view model each names in <c>x:DataType</c>.</summary>

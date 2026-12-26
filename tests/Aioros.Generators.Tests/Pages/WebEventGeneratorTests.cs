@@ -59,6 +59,9 @@ public sealed class WebEventGeneratorTests
                 public event System.EventHandler<PointerWheelEventArgs>? PointerWheelChanged;
                 public event System.EventHandler<TappedEventArgs>? Tapped;
                 public event System.EventHandler<KeyEventArgs>? KeyDown;
+                public event System.EventHandler<RoutedEventArgs>? Holding;
+                public event System.EventHandler<RoutedEventArgs>? SwipeGesture;
+                public event System.EventHandler<RoutedEventArgs>? SwipeGestureEnded;
                 public bool Focus() => true;
                 protected virtual void OnPointerPressed(PointerPressedEventArgs e) { }
             }
@@ -246,7 +249,7 @@ public sealed class WebEventGeneratorTests
         Assert.Equal([("Page.axaml", 4), ("Page.axaml", 6), ("Page.axaml.cs", 11), ("Page.axaml.cs", 12), ("Page.axaml.cs", 16)], warnings.Select(warning => (warning.File, warning.Line)));
         Assert.All(warnings, warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
         Assert.All(warnings, warning => Assert.Contains("but its handler does not run on the web and Aioros does not translate it", warning.Message, StringComparison.Ordinal));
-        Assert.All(warnings, warning => Assert.Contains("Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, drag and drop and EffectiveViewportChanged", warning.Message, StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("Tapped, DoubleTapped, ContextRequested, KeyUp, PointerEntered, PointerExited, Holding, a SwipeGestureRecognizer's SwipeGesture and SwipeGestureEnded, a RefreshContainer's RefreshRequested, drag and drop and EffectiveViewportChanged", warning.Message, StringComparison.Ordinal));
         Assert.StartsWith("'PointerMoved' is handled here", warnings[0].Message, StringComparison.Ordinal);
         Assert.Contains("one round trip per pointer move or wheel step", warnings[0].Message, StringComparison.Ordinal);
         Assert.Contains("a:Web motion", warnings[0].Message, StringComparison.Ordinal);

@@ -16,9 +16,12 @@ public sealed class PagePlatformGeneratorTests
             .Run();
 
         var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS030").ToList();
-        Assert.Equal(["/app/Pages/element/Page.axaml", "/app/Pages/markup/Page.axaml"], warnings.Select(warning => warning.Location.GetLineSpan().Path).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["/app/Pages/element/Page.axaml(3,31)", "/app/Pages/markup/Page.axaml(3,14)"],
+            warnings.Select(static warning => warning.Location.GetLineSpan()).Select(static span => $"{span.Path}({span.StartLinePosition.Line + 1},{span.StartLinePosition.Character + 1})").Order(StringComparer.Ordinal));
         Assert.All(warnings, warning => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, warning.Severity));
         Assert.All(warnings, warning => Assert.Contains("a:OnPlatform", warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("the server's operating system, never the visitor's, so every visitor gets the server's option or Default", warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -114,8 +117,9 @@ public sealed class PagePlatformGeneratorTests
         var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS092").OrderBy(warning => warning.Location.GetLineSpan().Path, StringComparer.Ordinal).ToList();
         Assert.Equal(["/app/Pages/element/Page.axaml", "/app/Pages/markup/Page.axaml"], warnings.Select(warning => warning.Location.GetLineSpan().Path));
         Assert.Equal(4, warnings[1].Location.GetLineSpan().StartLinePosition.Line + 1);
-        Assert.All(warnings, warning => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, warning.Severity));
+        Assert.All(warnings, warning => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Info, warning.Severity));
         Assert.All(warnings, warning => Assert.Contains("ContainerQuery", warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.All(warnings, warning => Assert.Contains("the web renders the page for each visitor's form factor, read from the browser", warning.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     }
 
     [Fact]

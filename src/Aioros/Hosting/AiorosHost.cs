@@ -147,6 +147,7 @@ public static partial class AiorosHost
         options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "light" or "dark" or "system" ? theme : app.RequestedTheme ?? "light";
+        options.FormFactors = app.FormFactors;
         options.LivePrompts = string.Equals(builder.Configuration[LivePromptsSetting], "true", StringComparison.OrdinalIgnoreCase);
         options.DevelopmentToken = development ? builder.Configuration[DevelopmentTokenSetting] : null;
         options.ProjectDirectory = development ? app.ProjectDirectory : null;

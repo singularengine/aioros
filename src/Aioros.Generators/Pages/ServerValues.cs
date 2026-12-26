@@ -10,7 +10,7 @@ namespace Aioros.Generators.Pages;
 
 /// <summary>
 /// The XAML a page writes once for every visitor that the desktop evaluates for its own user: Avalonia's
-/// <c>OnFormFactor</c>, resolved for the server's form factor (<c>AIOROS092</c>), and a binding through Avalonia's stream
+/// <c>OnPlatform</c>, chosen by the server's operating system (<c>AIOROS030</c>), Avalonia's <c>OnFormFactor</c>, resolved for the server's form factor (<c>AIOROS092</c>), and a binding through Avalonia's stream
 /// operator (<c>{Binding Feed^}</c>), which the web writes with the value the stream holds then (<c>AIOROS093</c>),
 /// unless the page is marked <c>a:Web.Live</c>, whose stream follows the streams its plan reads and pushes their values.
 /// </summary>
@@ -20,10 +20,29 @@ internal static class ServerValues
 
     private static readonly string[] Bindings = ["{Binding", "{CompiledBinding", "{ReflectionBinding"];
 
+    /// <summary>Whether a file the web renders uses Avalonia's <c>OnFormFactor</c>, so the app renders its pages per visitor's form factor (GENERATOR-682).</summary>
+    public static bool FormFactored(System.Collections.Immutable.ImmutableArray<(string Path, string Text)> files) =>
+        files.Any(static file => file.Text.IndexOf("OnFormFactor", StringComparison.Ordinal) >= 0 && Root(file.Text) is { } root
+            && (XamlPage.Parse(file.Text).Platforms is not { } platforms || platforms.IndexOf("Web", StringComparison.OrdinalIgnoreCase) >= 0)
+            && root.DescendantsAndSelf().Any(static element => (element.Name.LocalName == "OnFormFactor" && element.Name.NamespaceName == AvaloniaNamespace)
+                || element.Attributes().Any(static attribute => attribute.Value.TrimStart().StartsWith("{OnFormFactor", StringComparison.Ordinal))));
+
+    private static XElement? Root(string text)
+    {
+        try
+        {
+            return XDocument.Parse(text).Root;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Reports each use in a file the web renders.</summary>
     public static void Report(GeneratorOutput output, string path, string text, bool live)
     {
-        if (text.IndexOf("OnFormFactor", StringComparison.Ordinal) < 0 && text.IndexOf('^') < 0)
+        if (text.IndexOf("OnFormFactor", StringComparison.Ordinal) < 0 && text.IndexOf("OnPlatform", StringComparison.Ordinal) < 0 && text.IndexOf('^') < 0)
         {
             return;
         }
@@ -48,7 +67,12 @@ internal static class ServerValues
     {
         if (element.Name.LocalName == "OnFormFactor" && element.Name.NamespaceName == AvaloniaNamespace)
         {
-            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, element), path));
+            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, element)));
+        }
+
+        if (element.Name.LocalName == "OnPlatform" && element.Name.NamespaceName == AvaloniaNamespace)
+        {
+            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerPlatform, At(path, element)));
         }
 
         if (element.Name.LocalName == "Binding" && element.Name.NamespaceName == AvaloniaNamespace && !live && element.Attribute("Path")?.Value is { } bound && bound.IndexOf('^') >= 0)
@@ -61,7 +85,11 @@ internal static class ServerValues
             var value = attribute.Value.TrimStart();
             if (value.StartsWith("{OnFormFactor", StringComparison.Ordinal))
             {
-                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, attribute), path));
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerFormFactor, At(path, attribute)));
+            }
+            else if (XamlPage.NamesOnPlatform(attribute.Value))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ServerPlatform, At(path, attribute)));
             }
             else if (!live && Streamed(value) is { } streamed)
             {

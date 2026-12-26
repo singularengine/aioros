@@ -52,6 +52,7 @@ internal sealed class KeptPages(XamlSources sources, int limit)
 
     public CompiledPage Answer(PageDefinition page, ImmutableArray<object?> models, string theme, bool design)
     {
+        VisitorPlatforms.Use(theme);
         if (!_keeps || !page.Views.IsEmpty || limit < 1)
         {
             return PageWindows.With(() => PageComposer.Compose(sources, page, models), theme, (window, root) => HtmlCompiler.Compile(window, root, models, planning: false, design: design));

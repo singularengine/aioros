@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Html;
 using Aioros.Runtime.Rendering;
@@ -46,6 +47,9 @@ internal static class EventPosts
             HandledEvents.KeyUp => KeyUp(control, posted.Split('|', 6)),
             HandledEvents.Dragged => parts.Length == 5 && Target(fields, parts[3]) is { } target && Drop(window, control, parts[2], target, parts[4]),
             HandledEvents.Hovered => parts.Length == 7 && Hover(window, control, parts[2], (Target(fields, parts[3]), parts[4]), (Target(fields, parts[5]), parts[6])),
+            HandledEvents.Held => posted.Split('|', 4) is [_, _, var state, var at] && Hold(window, control, state, at),
+            HandledEvents.Swiped => posted.Split('|', 4) is [_, _, var steps, var end] && Swipe(control, steps, end),
+            HandledEvents.Pulled => control is RefreshContainer container && Raised(container.RequestRefresh),
             var kind => Pointer(window, control, kind, parts[2]),
         };
         running?.Dispose();
@@ -106,6 +110,74 @@ internal static class EventPosts
         HandledEvents.Context => new ContextRequestedEventArgs(PointerArgs(window, element, InputElement.PointerReleasedEvent, press, released)),
         _ => null,
     };
+
+    /// <summary>
+    /// A press held on the control, its state <c>s</c>, <c>e</c> or <c>c</c> at <c>x,y,modifiers,pointer,width,height</c>,
+    /// raised on the element under the pointer as Avalonia's <c>Gestures</c> raises it there: where that element allows a
+    /// hold (<c>IsHoldingEnabled</c>, and <c>IsHoldWithMouseEnabled</c> for a mouse), <c>Holding</c> started, then
+    /// completed with <c>RightTapped</c>, or cancelled by a move; where it does not, its release is the tap the browser
+    /// did not send, since it waited to know whether the press would hold.
+    /// </summary>
+    private static bool Hold(Window window, Control control, string state, string text)
+    {
+        if (state is not ("s" or "e" or "c") || Press(text) is not { } press)
+        {
+            return false;
+        }
+
+        var (element, at) = HitTargets.At(control, press.At, press.Size);
+        var holds = element is InputElement input && InputElement.GetIsHoldingEnabled(input) && (press.Type != PointerType.Mouse || InputElement.GetIsHoldWithMouseEnabled(input));
+        var pointer = PointerArgs(window, element, InputElement.PointerReleasedEvent, press with { At = at }, PointerUpdateKind.LeftButtonReleased);
+        if (!holds)
+        {
+            if (state == "e")
+            {
+                element.RaiseEvent(new TappedEventArgs(InputElement.TappedEvent, pointer));
+            }
+
+            return true;
+        }
+
+        element.RaiseEvent(Holding(state switch { "s" => HoldingState.Started, "e" => HoldingState.Completed, _ => HoldingState.Canceled }, at, press.Type, pointer));
+        if (state == "e")
+        {
+            element.RaiseEvent(new TappedEventArgs(InputElement.RightTappedEvent, pointer));
+        }
+
+        return true;
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+    private static extern HoldingRoutedEventArgs Holding(HoldingState state, Point position, PointerType type, PointerEventArgs pointer);
+
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "GetNextFreeId")]
+    private static extern int NextSwipe(SwipeGestureEventArgs? owner);
+
+    /// <summary>
+    /// A swipe let go on the control, which holds the recognizer: its steps <c>dx,dy,vx,vy;…</c> as the recognizer measures
+    /// them (the delta from the last point to the new one, the velocity it averages), then <c>vx,vy</c>, its velocity as it
+    /// was let go, raised as Avalonia's <c>SwipeGestureRecognizer</c> raises them on its element, with one gesture's id.
+    /// </summary>
+    private static bool Swipe(Control control, string steps, string end)
+    {
+        var moves = steps.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        if (moves.Length is 0 or > MostSteps || Numbers(end, 2) is not [var vx, var vy] || moves.Select(move => Numbers(move, 4)).ToList() is var read && read.Contains(null))
+        {
+            return false;
+        }
+
+        var id = NextSwipe(null);
+        foreach (var step in read)
+        {
+            control.RaiseEvent(new SwipeGestureEventArgs(id, new Vector(step![0], step[1]), new Vector(step[2], step[3])));
+        }
+
+        control.RaiseEvent(new SwipeGestureEndedEventArgs(id, new Vector(vx, vy)));
+        return true;
+    }
+
+    /// <summary>The most steps a swipe's post carries: the browser merges the later ones into its last.</summary>
+    private const int MostSteps = 64;
 
     /// <summary>
     /// A key released in the control: <c>modifiers|code|key|x,y,width,height</c>, the key's W3C code, the text the browser

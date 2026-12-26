@@ -7,6 +7,7 @@ namespace Aioros.Avalonia.Hosting;
 
 /// <summary>
 /// The headless window a page is realized in on the engine's thread: mounted at the desktop size in the request's theme,
+/// its XAML loaded for the request's form factor,
 /// settled (styled, realized and laid out), and released with its page after use.
 /// </summary>
 internal static class PageWindows
@@ -28,12 +29,13 @@ internal static class PageWindows
     /// <summary>Mounts the page in a new window, which <paramref name="prepare"/> sets up before the page joins it (a capture's clock).</summary>
     public static (Window Window, Control Root) Mount(Func<Control> compose, string theme, Action<Window>? prepare = null)
     {
+        VisitorPlatforms.Use(theme);
         var root = compose();
         var window = new Window
         {
             Width = 1280,
             Height = 800,
-            RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
+            RequestedThemeVariant = Runtime.Rendering.FormFactorKeys.Theme(theme) == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
         };
         PageClock.Still(window);
         Web.SetIsWritten(window, true);

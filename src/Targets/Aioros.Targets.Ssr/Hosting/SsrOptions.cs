@@ -30,6 +30,12 @@ public sealed class SsrOptions
     /// </summary>
     public string Theme { get; set; } = Themes.ThemeSwitch.Light;
 
+    /// <summary>
+    /// Whether the app's XAML uses Avalonia's <c>OnFormFactor</c>, so each page is rendered and cached for the visitor's form
+    /// factor (<see cref="Themes.VisitorFormFactors"/>) as well as its theme.
+    /// </summary>
+    public bool FormFactors { get; set; }
+
     public bool ExternalCss { get; set; }
 
     /// <summary>

@@ -107,6 +107,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
     {
         http.Response.Headers.Vary = vary;
         Themes.ThemeSwitch.AskForHint(http);
+        Themes.VisitorFormFactors.Vary(http);
         LocalizedRequests.Answer(http);
     }
 

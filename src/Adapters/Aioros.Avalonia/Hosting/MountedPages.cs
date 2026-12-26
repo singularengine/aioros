@@ -68,6 +68,7 @@ internal sealed class MountedPages(PremountOptions options)
     /// <summary>A mounted page for this key and theme, now no longer kept, or nothing when none is ready.</summary>
     public MountedPage? Take(string key, string theme)
     {
+        VisitorPlatforms.Use(theme);
         if (!_pages.TryGetValue((key, theme), out var ready) || !ready.TryDequeue(out var page))
         {
             return null;
@@ -91,6 +92,7 @@ internal sealed class MountedPages(PremountOptions options)
 
         while (ready.Count < wanted && Room())
         {
+            VisitorPlatforms.Use(theme);
             var chain = compose();
             var (window, _) = PageWindows.Mount(() => chain[0], theme);
             PageWindows.Settle(window);

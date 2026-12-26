@@ -40,6 +40,10 @@ internal static class TestSites
         new(typeof(OutlinePage), 'B'),
         .. At<CopyingPage>("Copying", "Copy", 'l'),
         .. At<CopyingPage>("Copying", "Note", 'l'),
+        .. At<GesturedPage>("Gestured", "Tile", 't', 'n'),
+        .. At<GesturedPage>("Gestured", "Line", 's'),
+        .. At<GesturedPage>("Gestured", "Bare", 's'),
+        .. At<GesturedPage>("Gestured", "Refresher", 'f'),
     ]);
 
     private static IEnumerable<HandlerSite> At<T>(string page, string name, params char[] kinds) =>

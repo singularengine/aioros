@@ -1,4 +1,5 @@
 using Aioros.Avalonia.Html;
+using Aioros.Avalonia.Html.Looks;
 using Aioros.Runtime.Handlers;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -31,6 +32,15 @@ internal static class HandledEvents
     public const char Dropped = 'o';
     public const char Hovered = 'h';
 
+    /// <summary>A press held as Avalonia's <c>Gestures</c> holds it, its start, end or cancel posted as the browser recognizes them.</summary>
+    public const char Held = 'n';
+
+    /// <summary>A swipe of an element with a <c>SwipeGestureRecognizer</c>, posted once with its steps as it is let go.</summary>
+    public const char Swiped = 's';
+
+    /// <summary>A pull of a <c>RefreshContainer</c>'s content past Avalonia's refresh point, posted as it is let go.</summary>
+    public const char Pulled = 'f';
+
     /// <summary>The site of a control whose <c>Click</c> the app's code handles: a menu item without a command then posts its press, as a button does.</summary>
     public const char Clicked = 'l';
 
@@ -57,7 +67,7 @@ internal static class HandledEvents
 
     private const char DropHandled = 'r';
 
-    private const string Order = "vextdckgohw";
+    private const string Order = "vextdckgohnsfw";
 
     /// <summary>The letters of the events the app's code handles on the control, in a fixed order; empty when it handles none.</summary>
     public static string Of(Control control) =>
@@ -74,7 +84,7 @@ internal static class HandledEvents
         var kinds = new HashSet<char>();
         foreach (var site in sites)
         {
-            if (site.Kind is not (DropHandled or Hovered) && Order.Contains(site.Kind) && !kinds.Contains(site.Kind) && Matches(site, control) && (site.Kind != Viewport || WebViewports.Listens(control)))
+            if (site.Kind is not (DropHandled or Hovered) && Order.Contains(site.Kind) && !kinds.Contains(site.Kind) && Matches(site, control) && (site.Kind != Viewport || WebViewports.Listens(control)) && Recognized(control, site.Kind))
             {
                 kinds.Add(site.Kind);
             }
@@ -91,6 +101,17 @@ internal static class HandledEvents
 
         return kinds.Count == 0 ? string.Empty : string.Concat(Order.Where(kinds.Contains));
     }
+
+    /// <summary>Whether Avalonia raises the gesture of the kind on the control: a swipe only from a recognizer of its own, a pull only on a refresh container.</summary>
+    private static bool Recognized(Control control, char kind) => kind switch
+    {
+        Swiped => Swiper(control) is not null,
+        Pulled => control is RefreshContainer,
+        _ => true,
+    };
+
+    private static global::Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer? Swiper(Control control) =>
+        control.GestureRecognizers.OfType<global::Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer>().FirstOrDefault(static recognizer => recognizer.IsEnabled);
 
     /// <summary>Whether the app's code makes the call of the site's kind on the control (<see cref="Focused"/>, <see cref="FollowsEnd"/>).</summary>
     public static bool Calls(Control control, char kind) =>
@@ -120,7 +141,44 @@ internal static class HandledEvents
         context.Plan.Literal($" data-aioros-events=\"{kinds}\" data-aioros-event=\"");
         var fixedId = context.Fields.Add(control, button: true);
         context.Plan.Id(button: true, fixedId: fixedId);
-        context.Plan.Literal("\"");
+        context.Plan.Literal("\"" + Gestures(context, control, kinds));
+    }
+
+    /// <summary>
+    /// What the browser needs to recognize a gesture as Avalonia does: a swipe's axes, whether a mouse swipes and the
+    /// distance it waits (the recognizer's <c>Threshold</c>, else half the touch tap size, 5 px), the browser's own pan
+    /// kept on the other axis; a pull's direction and the distance that refreshes (0.8 of the 100 px visualizer), the
+    /// browser's own overscroll (its pull to reload) kept off the content.
+    /// </summary>
+    private static string Gestures(HtmlContext context, Control control, string kinds)
+    {
+        if (kinds.Contains(Held, StringComparison.Ordinal))
+        {
+            context.Sheet.AddRule("held", "[data-aioros-events*=\"n\"]{-webkit-touch-callout:none}\n");
+        }
+
+        return (kinds.Contains(Swiped, StringComparison.Ordinal) && Swiper(control) is { } swiper ? Swipes(context, swiper) : string.Empty)
+            + (kinds.Contains(Pulled, StringComparison.Ordinal) && control is RefreshContainer container ? Pulls(context, container) : string.Empty);
+    }
+
+    private static string Swipes(HtmlContext context, global::Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer swiper)
+    {
+        var axes = (swiper.CanHorizontallySwipe ? "x" : string.Empty) + (swiper.CanVerticallySwipe ? "y" : string.Empty);
+        context.Sheet.AddRule("swiper", "[data-aioros-swiper]{user-select:none;-webkit-user-select:none}[data-aioros-swiper^=\"x \"]{touch-action:pan-y}[data-aioros-swiper^=\"y \"]{touch-action:pan-x}[data-aioros-swiper^=\"xy \"]{touch-action:none}\n");
+        return $" data-aioros-swiper=\"{(axes.Length == 0 ? "-" : axes)} {(swiper.IsMouseEnabled ? "m" : "-")} {CssValues.Num(swiper.Threshold > 0 ? swiper.Threshold : 5)}\"";
+    }
+
+    private static string Pulls(HtmlContext context, RefreshContainer container)
+    {
+        context.Sheet.AddRule("pull", "[data-aioros-pull],[data-aioros-pull] *{overscroll-behavior:contain}\n");
+        var direction = container.PullDirection switch
+        {
+            global::Avalonia.Input.PullDirection.BottomToTop => "up",
+            global::Avalonia.Input.PullDirection.LeftToRight => "right",
+            global::Avalonia.Input.PullDirection.RightToLeft => "left",
+            _ => "down",
+        };
+        return $" data-aioros-pull=\"{direction} 80{(container.IsMouseEnabled ? " m" : string.Empty)}\"";
     }
 
     /// <summary>

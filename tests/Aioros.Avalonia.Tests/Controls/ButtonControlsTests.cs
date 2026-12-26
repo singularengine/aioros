@@ -191,7 +191,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, toggles);
         await fixture.PostInOrderAsync(Body, toggles, ("_btn", "0|"));
 
-        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" class=\"[^\"]+\">More</button>", html);
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" data-aioros-repeat=\"300 100\" class=\"[^\"]+\">More</button>", html);
         Assert.Equal(1, toggles.Repeats);
     }
 

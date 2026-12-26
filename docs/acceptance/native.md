@@ -50,9 +50,11 @@ Precedents: Avalonia's `OnPlatform` and `OnFormFactor`, which its XAML compiler 
 
 ### NATIVE-06: Avalonias on platform is reported where the web renders it
 
+*Precedent: amended for the lab's Lexicon, whose warning named its file and no line. Avalonia's XAML compiler turns each option into a direct call of `OperatingSystem.IsWindows()` and its siblings, which the server answers for its own system; Avalonia's own browser target answers `Browser` for every visitor, never the visitor's system.*
+
 - **Given** an `.axaml` file that uses Avalonia's own `OnPlatform` (as a markup extension or an element)
 - **When** the app is built
-- **Then** `AIOROS030` warns at that file that the web would render the server's operating system's value and names `a:OnPlatform`, which has the same options and a `Web` value; a file using `a:OnPlatform`, and a page that is native-only, get no warning.
+- **Then** `AIOROS030` warns at the line and column of each use that its options are chosen by the server's operating system, never the visitor's, so every visitor gets the server's option or `Default`, and names `a:OnPlatform`, which has the same options and a `Web` value the web renders; a file using `a:OnPlatform`, and a page that is native-only, get no warning.
 
 ### NATIVE-07: Platforms are read from the page root
 

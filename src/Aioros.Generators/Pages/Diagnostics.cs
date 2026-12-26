@@ -159,7 +159,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ServerPlatform = new(
         "AIOROS030",
         "Avalonia's OnPlatform renders the server's value on the web",
-        "{0}: Avalonia's OnPlatform is evaluated on the operating system that loads the XAML, so the web would render the server's value; use a:OnPlatform, which has the same options and a Web value",
+        "Avalonia's OnPlatform is compiled to OperatingSystem.IsWindows() and its siblings, so its option is chosen by the server's operating system, never the visitor's, so every visitor gets the server's option or Default, as Avalonia's own browser target gives every visitor its Browser option; use a:OnPlatform, which has the same options and a Web value the web renders",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -350,16 +350,24 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor ServerFormFactor = new(
         "AIOROS092",
-        "Avalonia's OnFormFactor renders the server's value on the web",
-        "{0}: Avalonia's OnFormFactor is evaluated once for the server, a desktop, so every web visitor, on a phone too, gets its Desktop or Default value; size the page for the visitor's width with a ContainerQuery, which the web writes as a CSS container query",
+        "Avalonia's OnFormFactor is answered for each visitor on the web",
+        "Avalonia's OnFormFactor: the web renders the page for each visitor's form factor, read from the browser's Sec-CH-UA-Mobile hint or its user agent as Avalonia's browser target reads it (Mobile for phones and tablets, TV for smart TVs, Desktop otherwise), with a plan for each; it does not follow the visitor's width, for which a ContainerQuery, written as a CSS container query, sizes the page",
         "Aioros",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Info,
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor StreamBinding = new(
         "AIOROS093",
         "A stream binding renders once on the web",
         "'{0}' reads a stream: the web writes the value the stream holds as the page is written (an observable's latest value given as it is subscribed, a task's result once it has completed, the fallback otherwise), and nothing the stream gives later reaches the visitor of this page; the same page marked a:Web.Live pushes each value the stream gives to each open page, whose live connection follows the stream while it is open",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor SwipeSteps = new(
+        "AIOROS105",
+        "A swipe's steps run once the swipe ends on the web",
+        "SwipeGesture is handled here: on the web its handler runs when the swipe is let go, once for each step the browser saw and before SwipeGestureEnded, so the page ends as on the desktop, but what the handler moves does not follow the pointer while the swipe goes on, as that would cost one round trip per pointer move",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

@@ -270,7 +270,7 @@ public static class Warmup
             return (default, default, new WarmupOutcome(page.Route, [], answer.RedirectTo is { } location ? "its model redirects to " + location : "its model is not found") { Skipped = true, At = new SourcePosition(page.Source, 1, 1) });
         }
 
-        foreach (var theme in (string[])[ThemeSwitch.Light, ThemeSwitch.Dark])
+        foreach (var theme in ThemeSwitch.Rendered(handler.Options))
         {
             var models = theme == ThemeSwitch.Light ? loaded.Models : (await handler.LoadAsync(services, page, request, theme, cancellationToken)).Models;
             var entry = await handler.EntryAsync(page, models, theme, cancellationToken);

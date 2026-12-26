@@ -171,3 +171,28 @@ public sealed class StageHost : TransitioningContentControl
         },
     };
 }
+
+public sealed record Voice(string Name, double Share);
+
+public sealed class Voices(params Voice[] all)
+{
+    public IReadOnlyList<Voice> All { get; } = all;
+
+    public static Voices First { get; } = new(new("Soprano", 0.8), new("Alto", 0.4));
+
+    public static Voices Other { get; } = new(new("Alto", 0.5), new("Soprano", 0.2), new("Alto", 0.9));
+
+    public static Voices Unheld { get; } = new(new Voice("Tenor", 0.3));
+}
+
+public static class SectionLooks
+{
+    private static readonly Dictionary<string, IBrush> Colors = new()
+    {
+        ["Soprano"] = new SolidColorBrush(Color.Parse("#EC7F92")),
+        ["Alto"] = new SolidColorBrush(Color.Parse("#E9BC6E")),
+        ["Tenor"] = new SolidColorBrush(Color.Parse("#7FCBB9")),
+    };
+
+    public static IValueConverter Section { get; } = new FuncValueConverter<string, IBrush>(name => name is not null && Colors.TryGetValue(name, out var brush) ? brush : Brushes.Gray);
+}

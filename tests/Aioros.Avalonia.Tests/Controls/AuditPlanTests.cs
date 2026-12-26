@@ -110,4 +110,26 @@ public sealed class AuditPlanTests(EngineFixture fixture)
         Assert.False(other.Reusable);
         Assert.Contains("the data context is not the current scope", other.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-862")]
+    public async Task ABrushAConverterKeepsForAValueIsLearnedPerValueAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding All}" Width="240">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Voice">
+                  <ProgressBar Maximum="1" Value="{Binding Share}" Foreground="{Binding Name, Converter={x:Static m:SectionLooks.Section}}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, Voices.First);
+        var expected = EngineFixture.Body(await fixture.CompileAsync(Body, Voices.Other), Voices.Other);
+        var other = await Task.Run(() => EngineFixture.Body(planned, Voices.Other), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, other);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(other, "class=\"(pb[0-9a-f]+) ").Select(match => match.Groups[1].Value).Distinct().Count());
+        await Assert.ThrowsAsync<PlanMissException>(() => Task.Run(() => EngineFixture.Body(planned, Voices.Unheld), TestContext.Current.CancellationToken));
+    }
 }

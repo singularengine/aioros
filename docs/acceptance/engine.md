@@ -2771,3 +2771,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is reusable and writes the host's default content
 - **Given** the host showing a view of a model that is none of the page's
 - **Then** the plan is not reusable, its failure saying that the view's data context is not the current scope.
+
+### ENGINE-862: A brush a converter keeps for a value is learned per value
+
+*Precedent: Avalonia's objects answer only the thread that created them (`AvaloniaObject.VerifyAccess`), so a brush an app's converter keeps in a static table, created on the engine's thread when the page was compiled, cannot be read where a plan writes a request; `LearnedValues` already learns a converted geometry per value for the same reason, and `ItemValues.KeyOf` leaves a brush another thread owns to the engine. A converter that gives the same brush again for a value keeps it; one that creates a brush per call is run by the plan (RANGES-171). Found in the lab's Chorus, whose section bars (`Foreground="{Binding Name, Converter={x:Static v:Looks.Section}}"`, four brushes in a static dictionary) answered `500` once its page was planned.*
+
+- **Given** a list of sections, each a `ProgressBar` whose `Foreground` is its name through a static converter that gives one brush it keeps per name
+- **When** the page is compiled for Soprano and Alto, and written from its plan on another thread for Alto, Soprano and Alto, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders, each bar with the class of its section's color, without reading a brush on that thread
+- **Given** the same page written for a section the compiled page did not hold (Tenor)
+- **Then** the plan does not write it, and the engine answers the page.

@@ -241,6 +241,7 @@ internal sealed class AdapterFallback : ISlotFallback
 
     private static string ColorOf(object? value, Size box) => value switch
     {
+        AvaloniaObject owned when !owned.CheckAccess() => throw new PlanMissException("a brush another thread made, which only Avalonia's thread can read"),
         IBrush brush => CssValues.Paint(brush, box) ?? "transparent",
         Color color => CssValues.Color(color),
         string text when Color.TryParse(text, out var parsed) => CssValues.Color(parsed),

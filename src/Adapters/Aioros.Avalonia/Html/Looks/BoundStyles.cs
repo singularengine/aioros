@@ -69,7 +69,7 @@ internal static class BoundStyles
     /// shares the class, as Avalonia's Fluent template paints <c>PART_Indicator</c> with the bar's <c>Foreground</c>.
     /// </summary>
     public static bool Progress(Control control) =>
-        control is ProgressBar bar && Bound(bar, TextElement.ForegroundProperty) && !ThemeLooks.StyledTemplate(bar, typeof(ProgressBar));
+        control is ProgressBar bar && Bound(bar, TextElement.ForegroundProperty) && !ThemeLooks.StyledTemplate(bar, typeof(ProgressBar)) && !Variants.LearnedValues.Learns(bar, TextElement.ForegroundProperty);
 
     /// <summary>The size of the box a bound background paints, which a gradient the model gives is laid over (its relative points in pixels), as <c>width,height</c>; nothing for a box of no known size.</summary>
     private static string? Painted(Control control) =>

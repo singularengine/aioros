@@ -49,9 +49,8 @@ internal static class ItemValues
             }
         }
 
-        if (learned.Aggregate(1L, static (product, entry) => product * Math.Max(1, entry.Taken.Count)) > MostBodies)
+        if (TooMany(plan, control, [.. learned.Where(entry => !showable.Contains(entry.Property))]))
         {
-            plan.Fail($"{control.GetType().Name} takes more than {MostBodies} combinations of its bound values ({string.Join(", ", learned.Select(entry => entry.Property.Name))}) in the items of its list, which the plan does not learn one by one");
             write();
             return;
         }
@@ -117,6 +116,13 @@ internal static class ItemValues
             return body;
         }
 
+        if (TooMany(learning.Plan, learning.Control, remaining))
+        {
+            learning.Plan.Begin(learning.Plan.Scope);
+            learning.WriteControl();
+            return learning.Plan.End();
+        }
+
         var held = remaining.ConvertAll(entry => ConstantBindings.LearnedConstant(learning.Control, entry.Property));
         try
         {
@@ -126,6 +132,18 @@ internal static class ItemValues
         {
             held.ForEach(lease => lease?.Dispose());
         }
+    }
+
+    /// <summary>Whether the values take more than <see cref="MostBodies"/> combinations, which fails the plan.</summary>
+    private static bool TooMany(PlanRecorder plan, Control control, List<Entry> entries)
+    {
+        if (entries.Aggregate(1L, static (product, entry) => product * Math.Max(1, entry.Taken.Count)) <= MostBodies)
+        {
+            return false;
+        }
+
+        plan.Fail($"{control.GetType().Name} takes more than {MostBodies} combinations of its bound values ({string.Join(", ", entries.Select(entry => entry.Property.Name))}) in the items of its list, which the plan does not learn one by one");
+        return true;
     }
 
     private sealed record Entry(AvaloniaProperty Property, string Path, List<object?> Taken);

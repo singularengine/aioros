@@ -75,6 +75,26 @@ The desktop slides from the page it leaves to the new one, and back the other wa
 
 A page names its view model with `x:DataType`. A source generator builds it, with its services from dependency injection. The view model is ordinary MVVM and has no web code in it, which is what lets the same class run on the desktop.
 
+### ReactiveUI
+
+An app on ReactiveUI references `Aioros.ReactiveUI` next to `ReactiveUI.Avalonia`. An Aioros app has no `AppBuilder`, so `UseReactiveUI()` has nowhere to go: set ReactiveUI up in the application's `Initialize`, before its XAML loads, and declare where each routable view model is shown in `Program.cs`:
+
+```csharp
+public override void Initialize()
+{
+    RxAppBuilder.CreateReactiveUIBuilder().WithAvalonia().BuildApp();
+    AvaloniaXamlLoader.Load(this);
+}
+```
+
+```csharp
+builder.Services.AddReactiveRoutes(routes => routes
+    .Map<SeasonViewModel>("/")
+    .Map<PieceViewModel>(piece => $"/pieces/{piece.Id}"));
+```
+
+`Router.Navigate` then goes to the mapped path, on the web as on the desktop. A layout can show its page in a `RoutedViewHost` bound to the screen's `Router` instead of an `a:Outlet`, and pages can be `ReactiveUserControl<T>`.
+
 ## Loaders
 
 When a page needs data, add a loader beside it: `Page.Loader.cs` next to `Page.axaml`. It runs on the server; a page only the desktop shows can read the user's machine instead, through `Page.Client.Loader.cs` (see [desktop-only pages](#desktop-only-pages)). A loader is a class whose services come through its constructor. Its route parameters arrive as arguments:

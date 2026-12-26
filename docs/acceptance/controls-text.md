@@ -555,3 +555,11 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a grid of two `Auto` rows, the first a text bound to an empty name, the second "after"
 - **When** the page is written from its plan and laid out in Chromium
 - **Then** both texts are 17 px tall, the empty one by its `min-height:1lh`.
+
+### TEXT-205: A text box taller than its line places the text as its content alignment says
+
+*Precedent: Fluent's `TextBox` template lays its `TextPresenter` inside the border with `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`, whose default, `Stretch`, draws the line at the top of a box given more height (`MinHeight`, `Height`) than the line needs, and `Bottom` at the bottom; Chromium always centres an `<input>`'s line in its box. The field is written as that template is: a box with the border, the padding and the height, holding the `<input>` placed at the top or the bottom; a box centred, or whose centred line is at most a pixel from Avalonia's (Fluent's own 32 px box is 2 px taller than its line, its padding and its border), stays a plain `<input>`. Found in the lab's Cellar, whose 38 px search box shows its placeholder 3 px lower on the web.*
+
+- **Given** three single-line text boxes 60 px tall reading "Hg", the first with the default content alignment, the second `Center`, the third `Bottom`
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** the first and third are an `<input>` inside a `<label>` box and the second a plain `<input>`, and each line's ink starts within 2 px of the row where Avalonia's starts.

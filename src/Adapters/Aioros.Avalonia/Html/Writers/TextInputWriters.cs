@@ -9,6 +9,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -33,8 +34,14 @@ internal static class TextInputWriters
     {
         var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}\n")
             : Sized(context, box);
-        var classes = FieldLooks.Classes(context, box, parent, box, null, area);
         var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
+        if (!box.AcceptsReturn && Placed(box) is { } placed)
+        {
+            WriteFramed(context, box, parent, type, placed);
+            return;
+        }
+
+        var classes = FieldLooks.Classes(context, box, parent, box, null, area);
         Open(context, box, box.AcceptsReturn ? "<textarea" : $"<input type=\"{type}\"", classes);
         Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
         context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
@@ -49,6 +56,54 @@ internal static class TextInputWriters
         context.Plan.Literal(box.TextWrapping == TextWrapping.NoWrap ? " wrap=\"off\">" : ">");
         context.Plan.Value(box, TextBox.TextProperty);
         context.Plan.Literal("</textarea>");
+    }
+
+    /// <summary>
+    /// Where a single-line box taller than its line places it, as Fluent's template places its <c>TextPresenter</c> by the
+    /// box's <c>VerticalContentAlignment</c> (<c>Stretch</c> and <c>Top</c> at the top, <c>Bottom</c> at the bottom), or
+    /// nothing for a centred box or one whose line, centred as Chromium centres an <c>&lt;input&gt;</c>'s, is at most
+    /// <see cref="MostOff"/> pixel from where Avalonia draws it (Fluent's own 32 px box, 2 px taller than its line).
+    /// </summary>
+    private const double MostOff = 1;
+
+    private static string? Placed(TextBox box)
+    {
+        if (box.VerticalContentAlignment == VerticalAlignment.Center
+            || (!double.IsNaN(box.LineHeight) && box.LineHeight > 0 ? box.LineHeight : LineSpacing.Line(box, box.FontSize)) is not { } text)
+        {
+            return null;
+        }
+
+        var line = text + box.Padding.Top + box.Padding.Bottom + box.BorderThickness.Top + box.BorderThickness.Bottom;
+        var height = Math.Max(box.MinHeight, double.IsNaN(box.Height) ? 0 : box.Height);
+        return height <= line + MostOff * 2 ? null : box.VerticalContentAlignment == VerticalAlignment.Bottom ? "tbe" : "tbw";
+    }
+
+    /// <summary>
+    /// A text box taller than its line written as Fluent's template draws it (TEXT-205): a <c>&lt;label&gt;</c> with its
+    /// border, padding, height and states, holding the <c>&lt;input&gt;</c> at the top or the bottom, as its
+    /// <c>TextPresenter</c> sits in the border by the box's <c>VerticalContentAlignment</c>.
+    /// </summary>
+    private static void WriteFramed(HtmlContext context, TextBox box, ParentKind parent, string type, string placed)
+    {
+        var look = FieldLooks.Classes(context, box, parent, box, null, null, framed: true);
+        context.Sheet.AddRule("tbw", ":where(.tbw){display:flex;flex-direction:column;justify-content:flex-start;cursor:text;line-height:normal}:where(.tbw)>input{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit}\n");
+        var end = placed == "tbe" ? Rule(context, "tbe", ".tbe{justify-content:flex-end}\n") : null;
+        context.Plan.Literal("<label");
+        context.Root(box, CssValues.Join("tbw", CssValues.Join(end, look.Classes)), look.Style, attributes: false);
+        context.Plan.Literal($"><input type=\"{type}\"");
+        context.Attributes(box);
+        context.Plan.Literal(" name=\"f");
+        context.Field(box);
+        context.Plan.Literal("\"" + ChangedFields.Delayed(box, TextBox.TextProperty));
+        context.Invalid(box);
+        var text = CssValues.Join(Sized(context, box), FieldLooks.Text(context, box));
+        context.Plan.Literal(string.IsNullOrEmpty(text) ? string.Empty : $" class=\"{text}\"");
+        Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
+        context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
+        context.Plan.Literal(" value=\"");
+        context.Plan.Value(box, TextBox.TextProperty);
+        context.Plan.Literal("\"></label>");
     }
 
     public static void WriteMaskedTextBox(HtmlContext context, MaskedTextBox box, ParentKind parent)

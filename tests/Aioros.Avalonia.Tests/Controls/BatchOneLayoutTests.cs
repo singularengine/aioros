@@ -307,4 +307,33 @@ public sealed class BatchOneLayoutTests(EngineFixture fixture)
         Assert.True(model.Done);
         Assert.Equal("true matrix(-1, 0, 0, -1, 0, 0), false none", await BrowserLayout.EvaluateAsync(outcome.Page!, EngineFixture.Body(outcome.Page!, model), 900, 400, Chevrons));
     }
+
+    [Fact]
+    [Trait("AC", "TEXT-205")]
+    public async Task ATextBoxTallerThanItsLinePlacesTheTextAsItsContentAlignmentSaysAsync()
+    {
+        const string Body = """
+            <StackPanel Orientation="Horizontal" Spacing="20" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <StackPanel.Styles><Style Selector="TextBox"><Setter Property="Width" Value="100" /><Setter Property="Height" Value="60" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="White" /><Setter Property="Foreground" Value="Black" /></Style></StackPanel.Styles>
+              <TextBox Text="Hg" />
+              <TextBox Text="Hg" VerticalContentAlignment="Center" />
+              <TextBox Text="Hg" VerticalContentAlignment="Bottom" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new Crew());
+        var html = EngineFixture.Body(page, new Crew());
+
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, 400, 100));
+        var desktop = SkiaSharp.SKBitmap.Decode(await fixture.CaptureAsync(Body, new Crew(), 400, 100));
+
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(html, "<label class=\"[^\"]*\"[^>]*><input"));
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<input"));
+        foreach (var left in (int[])[10, 130, 250])
+        {
+            Assert.InRange(InkTop(web, left) - InkTop(desktop, left), -2, 2);
+        }
+    }
+
+    private static int InkTop(SkiaSharp.SKBitmap bitmap, int left) =>
+        Enumerable.Range(0, bitmap.Height).First(y => Enumerable.Range(left, 100).Any(x => bitmap.GetPixel(x, y) is var pixel && pixel.Red + pixel.Green + pixel.Blue < 300));
 }

@@ -50,7 +50,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         using var kept = held is null ? Keep(http, page, models) : null;
         if (Restored(kept, values, models) is not { } restored || !await ReplayedAsync(kept, page, models, ReplayThread(page, values, posted.Files, theme, loaded), http.RequestAborted))
         {
-            PageHandler.Stale(http);
+            PageHandler.Stale(http, KeptStates.RefusalOf(kept));
             return loaded;
         }
 
@@ -123,7 +123,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         if (status == PostStatus.Stale)
         {
-            PageHandler.Stale(http);
+            PageHandler.Stale(http, "it names a list item or a control's travelling state the page no longer holds where it wrote them");
             return true;
         }
 

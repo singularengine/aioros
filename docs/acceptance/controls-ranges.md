@@ -388,3 +388,11 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** an items control of legs, each a `ProgressBar` whose `Value` is bound to the item and whose `Foreground` is bound to the item's hex color through a `FuncValueConverter` from text to brush, referenced through `x:Static`
 - **When** the page is compiled for two legs and rendered for three others, also from the plans file
 - **Then** the plan is reusable, every bar has the same class, each carries its converted color in its inline style (`--pf:#ffc914`), and the page matches its desktop render within 3% of its pixels.
+
+### RANGES-174: A slider carries the steps of its arrow and page keys
+
+*Precedent: Avalonia's `Slider` moves by `SmallChange` on an arrow key and by `LargeChange` on Page Up and Page Down, and only snaps a drag to its ticks with `IsSnapToTickEnabled`; a range input's `step` sets both how far its keys move and how a drag snaps, so the steps travel apart from it for the framework's script (SSR-946). Found in the lab's Trailhead, whose distance slider moved by 1 on the web and by 5 on the desktop.*
+
+- **Given** a `Slider` from 0 to 100 with `SmallChange="5"` and `LargeChange="20"`, one with the default changes (1 and 10), and one snapping to ticks every 10
+- **When** they are rendered
+- **Then** the first keeps `step="any"` and carries `data-aioros-small="5"` and `data-aioros-large="20"`; the others carry neither, the snapping one stepping by its ticks (`step="10"`), as its keys do on the desktop.

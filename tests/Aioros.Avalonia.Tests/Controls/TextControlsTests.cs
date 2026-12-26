@@ -326,7 +326,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Order { Quantity = 7.25m });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"number\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" min=\"0\" max=\"10\" step=\"any\" data-change value=\"7.25\">", html);
+        Assert.Matches("<input type=\"number\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" min=\"0\" max=\"10\" step=\"0.5\" data-change value=\"7.25\">", html);
         Assert.Matches("<input type=\"number\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"nsp [^\"]+\" step=\"any\" readonly value=\"3\">", html);
         Assert.Contains("border-radius:3px 3px 3px 3px;padding:6px 6px 5px 10px;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".nsp::-webkit-inner-spin-button", page.Css, StringComparison.Ordinal);
@@ -397,7 +397,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Order { Fruit = "Pear" });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"(dl[0-9a-f]+)\" placeholder=\"Fruit\" value=\"Pear\"><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
+        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"(dl[0-9a-f]+)\" data-change data-delay=\"300\" placeholder=\"Fruit\" value=\"Pear\"><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
         Assert.Matches("<input type=\"text\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"dl[0-9a-f]+\" value=\"\">(?!<datalist)", html);
     }
 

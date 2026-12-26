@@ -78,7 +78,7 @@ internal static class TextInputWriters
         Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
         context.Plan.Literal(!text && number.Minimum != decimal.MinValue ? $" min=\"{Invariant(number.Minimum)}\"" : string.Empty);
         context.Plan.Literal(!text && number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
-        context.Plan.Literal(text ? string.Empty : " step=\"any\"");
+        context.Plan.Literal(text ? string.Empty : number.Increment is > 0 and not 1 ? $" step=\"{Invariant(number.Increment)}\"" : " step=\"any\"");
         Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
         context.Plan.Literal(ChangedFields.Checked(number, NumericUpDown.ValueProperty));
         context.Plan.Literal(" value=\"");
@@ -95,15 +95,18 @@ internal static class TextInputWriters
         var list = "dl" + CssValues.Hash(path ?? string.Join('\n', items));
         Open(context, box, "<input type=\"text\"", FieldLooks.Classes(context, box, parent, field, null, null));
         context.Plan.Literal($" list=\"{list}\"");
+        context.Plan.Literal(ChangedFields.Delayed(box, AutoCompleteBox.TextProperty));
         Flags(context, box, box.PlaceholderText, box.MaxLength, null);
         context.Plan.Literal(" value=\"");
         context.Plan.Value(box, AutoCompleteBox.TextProperty);
         context.Plan.Literal("\">");
         context.Sheet.AddRule("acb", "input[list]::-webkit-calendar-picker-indicator{display:none!important}\n");
-        if (!context.Sheet.AddRule(list, string.Empty))
+        if (context.Suggestions.TryGetValue(list, out var owner) && owner != box)
         {
             return;
         }
+
+        context.Suggestions[list] = box;
 
         context.Plan.Literal($"<datalist id=\"{list}\">");
         WriteOptions(context, box, items);

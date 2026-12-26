@@ -101,9 +101,17 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a `NumericUpDown`
 - **When** it is rendered
 - **Then**
-  - It is an `<input type="number">` with `min` and `max` from `Minimum` and `Maximum` (omitted at the decimal limits) and `step="any"`, because Avalonia accepts any value between the limits (`Increment` only steps the spin buttons, and an HTML `step` would block the form on a value off its grid) and its value in invariant culture, with the Fluent text box look
+  - It is an `<input type="number">` with `min` and `max` from `Minimum` and `Maximum` (omitted at the decimal limits) and `step="any"` for the default `Increment` of 1, because Avalonia accepts any value between the limits (another `Increment` is the input's `step`, TEXT-201) and its value in invariant culture, with the Fluent text box look
   - `IsReadOnly` is `readonly` and `ShowButtonSpinner="False"` hides the spin buttons.
 
+
+### TEXT-201: A numeric up down steps by its increment
+
+*Precedent: Avalonia's `NumericUpDown` spin buttons and arrow keys add or take its `Increment`; the browser's number input steps by its `step`. The page's form is `novalidate`, so a typed value off the step's grid still posts, as Avalonia accepts it; from such a value the browser steps onto the grid (7.25 by 0.5 goes to 7.5) where Avalonia adds the increment (7.75), the one difference left. Found in the lab's Kiln, whose peak temperature stepped by 1 on the web and by 5 on the desktop.*
+
+- **Given** a `NumericUpDown` with `Minimum="900"`, `Maximum="1300"`, `Increment="5"` and `Value="1220"`, and one with the default `Increment`
+- **When** they are rendered and, in Chromium, the first input is stepped up
+- **Then** the first is written with `step="5"` and becomes 1225; the second keeps `step="any"`.
 ### TEXT-105: A numeric box shows its value in its format string
 
 - **Given** `NumericUpDown`s bound to `68` with `FormatString="0.0"`, `"F2"`, `"N0"` and `"{0:N0} kg"` (Avalonia formats with `Value.ToString(FormatString, NumberFormat)`, or `string.Format` when the format holds `{0`)
@@ -178,6 +186,22 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** it is rendered
 - **Then** the page's style sheet hides the indicator Chromium draws in an `<input list>` on hover and focus (`input[list]::-webkit-calendar-picker-indicator{display:none!important}`), as Avalonia's `AutoCompleteBox` has no drop-down button; the suggestions still open as the user types.
 
+
+### TEXT-202: An auto complete box inside a sized container keeps its suggestions
+
+*Precedent: a container query traces its panel at another width first and drops that write (BrowserFlags), so a list written once per page has to be written by the box that keeps it, not by the first write that met it. Found in the lab's Shelf, whose search box, inside a page sized as a container, named a `<datalist>` the page never wrote, so it suggested nothing.*
+
+- **Given** a `Border` with `Container.Sizing="Width"` and a `ContainerQuery` holding an `AutoCompleteBox` bound to the model's fruits, and a second box bound to the same items
+- **When** the page is rendered
+- **Then** the first box's `list` names a `<datalist>` written after it with the model's fruits as its options, and the second box names the same list without writing another.
+
+### TEXT-203: An auto complete box's text posts as it is typed
+
+*Precedent: Avalonia's `AutoCompleteBox` writes its `Text` to a two way binding as it is typed, which filters what the model shows from it; a text box bound two way posts after a typing pause (`data-delay`, LiveView's `phx-debounce`). Found in the lab's Shelf, whose catalogue never filtered as a title was typed.*
+
+- **Given** an `AutoCompleteBox` whose `Text` is bound two way, and one with no binding on its text
+- **When** they are rendered
+- **Then** the first carries `data-change data-delay="300"` and the second neither.
 ### TEXT-33: Label line height of the template is written
 
 - **Given** a `Label` whose template sets `TextBlock.LineHeight="14"` on its content presenter (Aioros.Cosmo's), and a Fluent `Label`

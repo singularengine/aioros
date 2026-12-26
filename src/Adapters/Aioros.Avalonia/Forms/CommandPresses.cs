@@ -31,7 +31,11 @@ internal static class CommandPresses
     private static Task ButtonAsync(ICommandSource button, ICommand? command)
     {
         var click = new RoutedEventArgs(Button.ClickEvent);
-        if (button is global::Avalonia.Controls.Primitives.ToggleButton toggle)
+        if (button is RadioButton radio)
+        {
+            radio.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+        }
+        else if (button is global::Avalonia.Controls.Primitives.ToggleButton toggle)
         {
             toggle.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, toggle.IsChecked switch { true => toggle.IsThreeState ? null : false, null => false, false => true });
         }

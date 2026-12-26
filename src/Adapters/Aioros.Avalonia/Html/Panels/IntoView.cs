@@ -99,6 +99,33 @@ internal static class IntoView
         }
     }
 
+    /// <summary>
+    /// Runs a step of the writer that moves the focus to read a look (a slider's keyboard focus), which a scroll viewer
+    /// answers by bringing the focused control into view (<c>BringIntoViewOnFocusChange</c>), leaving no request behind:
+    /// the page's code asked for none, so the browser opens the page where the desktop does (LAYOUT-208).
+    /// </summary>
+    public static T Unrequested<T>(Control control, Func<T> step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var top = TopLevel.GetTopLevel(control);
+        var root = (Visual?)top ?? control;
+        var marked = root.GetSelfAndVisualDescendants().Where(static part => part.GetValue(RequestedProperty)).ToHashSet();
+        var requested = top?.GetValue(RequestedProperty) ?? false;
+        try
+        {
+            return step();
+        }
+        finally
+        {
+            foreach (var part in root.GetSelfAndVisualDescendants().Where(part => part != top && !marked.Contains(part)))
+            {
+                part.ClearValue(RequestedProperty);
+            }
+
+            top?.SetValue(RequestedProperty, requested);
+        }
+    }
+
     private static bool Marked(Control control) =>
         control.GetValue(RequestedProperty) || (control.GetVisualParent() is ContentPresenter presenter && ReferenceEquals(presenter.Child, control) && presenter.GetValue(RequestedProperty));
 

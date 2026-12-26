@@ -872,6 +872,14 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **When** the visitor opens the root and clicks "Clara"
 - **Then** the tree carries `data-change`, each item's header is inside a label holding the tree's radio for it, the post selects Clara in the model, and the answer shows "picked Clara" with Clara's radio checked.
 
+### ITEMS-347: A tree's posted selection replaces the one its model holds
+
+*Found in the lab's Rota, whose model selects its first chore as it is built: a click on another chore left the detail, "Mark done" and "Pass it on" on the first one. Avalonia's tree adds an item whose own `IsSelected` turns on to the items selected already and keeps its `SelectedItem`; a press selects the pressed item alone.*
+
+- **Given** a `TreeView` over rooms and their chores (one `TreeDataTemplate` per node type in `TreeView.DataTemplates`, every item expanded by a style), its `SelectedItem` bound two way to a member of their abstract base type, which the model sets to the first chore
+- **When** a post names the second chore's radio as the field that changed
+- **Then** the model's selection is the second chore and the post renders; a model that selects nothing gets the same chore.
+
 ## List box scrolling
 
 ### ITEMS-210: A list box in the remaining height of a dock panel scrolls its items

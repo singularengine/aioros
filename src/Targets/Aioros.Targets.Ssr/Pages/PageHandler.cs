@@ -10,6 +10,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Live;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -25,6 +26,9 @@ public sealed class PageHandler
 
     /// <summary>The options the handler answers with.</summary>
     internal SsrOptions Options => _options;
+
+    private static readonly Action<ILogger, string, string, Exception?> Refused =
+        LoggerMessage.Define<string, string>(LogLevel.Information, new EventId(1, "StalePost"), "A post to {Path} is stale and sent back to its page: {Reason}");
 
     public PageHandler(IPageEngine engine, PlanCache cache, SsrOptions options, IFieldResolver? fields = null, CrossSite.CrossOriginProtection? protection = null, Caching.PageCache? pages = null)
     {
@@ -235,7 +239,7 @@ public sealed class PageHandler
 
         if (StateSeals.Open(posted.Values) is not { } opened)
         {
-            Stale(http);
+            Stale(http, "a travelling state it carries was not sealed by this server, or has expired");
             return;
         }
 
@@ -251,8 +255,17 @@ public sealed class PageHandler
         await _posts.AnswerAsync(http, page, posted, opened);
     }
 
-    internal static void Stale(HttpContext http)
+    /// <summary>
+    /// Sends a stale post back to its page, a 409 naming the page for the script and a 303 to it for a plain form, and
+    /// logs why at Information (category <c>Aioros.Pages.StalePosts</c>), as the visitor's page loads anew.
+    /// </summary>
+    internal static void Stale(HttpContext http, string reason)
     {
+        if (http.RequestServices.GetService<ILoggerFactory>() is { } logs)
+        {
+            Refused(logs.CreateLogger("Aioros.Pages.StalePosts"), http.Request.Path.Value ?? "/", reason, null);
+        }
+
         var written = http.Request.PathBase + http.Request.Path + http.Request.QueryString;
         var self = PageRedirects.IsLocal(written) ? written : "/";
         if (http.Request.Headers[DocumentParts.NavigationHeader] == "1")

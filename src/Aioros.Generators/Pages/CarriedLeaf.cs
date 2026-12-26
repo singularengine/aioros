@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Pages;
@@ -59,7 +61,33 @@ internal static class CarriedLeaf
                 : null;
         }
 
+        if (entry.Sources is { } sources)
+        {
+            return HeldText(code, entry, sources, owner, read);
+        }
+
         return Codec(code, entry, out _) is { } codec ? "C" + codec.Id + "(" + read + ")" : null;
+    }
+
+    private static string? HeldText(CarriedCode code, CarriedEntry entry, IReadOnlyList<CarriedEntry> sources, string owner, string read) =>
+        Codec(code, entry, out _) is { Item: { } item } codec && Sources(code, entry, sources, owner) is { } held
+            ? Items + ".JoinHeld<" + codec.ItemType + ">(" + read + ", " + held + ", " + Key(code.KeyOf?.Invoke(entry)) + ", C" + item.Id + ")"
+            : null;
+
+    private static string? HeldWrite(CarriedCode code, CarriedEntry entry, IReadOnlyList<CarriedEntry> sources, string owner, string text, string read, CarriedCodec codec) =>
+        codec.Item is { } item && Sources(code, entry, sources, owner) is { } held
+            ? "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + Items + ".TryReadHeld<" + codec.ItemType + ">(c, " + text + ", " + held + ", " + Key(code.KeyOf?.Invoke(entry)) + ", F" + item.Id + ", "
+                + (item.Create ? "static () => new " + codec.ItemType + "()" : "null") + ", out var items)) return false; " + Items + ".Refill(c, items); }"
+            : null;
+
+    /// <summary>The array of the lists that hold a list's items, as the code of <paramref name="owner"/>'s members.</summary>
+    private static string? Sources(CarriedCode code, CarriedEntry entry, IReadOnlyList<CarriedEntry> sources, string owner)
+    {
+        var item = CarriedCode.Name(CarriedTypes.Item(entry.Type)!);
+        var reads = sources.Select(source => Read(code, source, owner)).ToList();
+        return reads.Exists(static read => read is null)
+            ? null
+            : "new global::System.Collections.Generic.IEnumerable<" + item + ">[] { " + string.Join(", ", reads) + " }";
     }
 
     /// <summary>
@@ -92,6 +120,11 @@ internal static class CarriedLeaf
 
         if (entry.Kind is CarriedKind.Items)
         {
+            if (entry.Sources is { } sources)
+            {
+                return HeldWrite(code, entry, sources, owner, text, read, codec);
+            }
+
             var items = codec.Objects ? "R" + codec.Id + "(c, " + text + ", out var items)" : "R" + codec.Id + "(" + text + ", out var items)";
             return "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + items + ") return false; " + Items + ".Refill(c, items); }";
         }
@@ -144,11 +177,19 @@ internal static class CarriedLeaf
 
     private static string Key(string? key) => key is null ? "null" : "static i => " + key;
 
-    private static string? ItemKey(CarriedCode code, CarriedEntry reference) => reference.Within is null ? code.KeyOf?.Invoke(reference.List!) : null;
+    private static string? ItemKey(CarriedCode code, CarriedEntry reference) =>
+        reference.Within is null && reference.List!.Children is null && CarriedTypes.Item(reference.List.Type) is { } item && CarriedCode.Name(item) == CarriedCode.Name(reference.Type)
+            ? code.KeyOf?.Invoke(reference.List)
+            : null;
 
     private static string Sequence(CarriedEntry reference, string read)
     {
         var list = reference.List!;
+        if (list.Children is { } children)
+        {
+            return Items + ".Walk<" + CarriedCode.Name(reference.Type) + ">(" + read + ", static i => " + children + ")";
+        }
+
         if (reference.Within is { } within)
         {
             var items = "global::System.Collections.Generic.IEnumerable<" + CarriedCode.Name(reference.Type) + ">";

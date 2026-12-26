@@ -64,7 +64,7 @@ internal static class SliderLooks
         var top = TopLevel.GetTopLevel(slider);
         var previous = top?.FocusManager?.GetFocusedElement();
         var focusing = slider.Classes.Contains(":focus-visible") && !slider.IsKeyboardFocusWithin;
-        var focused = focusing && slider.Focus(NavigationMethod.Tab);
+        var focused = focusing && Html.Panels.IntoView.Unrequested(slider, () => slider.Focus(NavigationMethod.Tab));
         var classes = focusing && !focused && thumb is not null ? FocusClasses(thumb).Where(name => !thumb.Classes.Contains(name)).ToList() : [];
         classes.ForEach(name => thumb!.Classes.Add(name));
         try
@@ -73,7 +73,7 @@ internal static class SliderLooks
         }
         finally
         {
-            if (focused && !(previous is InputElement element && element.Focus()))
+            if (focused && !Html.Panels.IntoView.Unrequested(slider, () => previous is InputElement element && element.Focus()))
             {
                 top?.Focus();
             }

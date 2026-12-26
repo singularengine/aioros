@@ -32,6 +32,7 @@ public sealed class DesktopNavigator
     private readonly Stack<string> _history = new();
     private ImmutableArray<object?> _models = [];
     private ImmutableArray<ImmutableArray<string>> _keys = [];
+    private readonly CommandStates _states = new();
     private readonly MountedViews _mounted;
     private IServiceScope? _scope;
     private ImmutableArray<IServiceScope?> _owners = [];
@@ -304,6 +305,7 @@ public sealed class DesktopNavigator
             return false;
         }
 
+        _states.Carry(_models, fresh.Models);
         _mounted.Rebind(_models, fresh.Models);
         _mounted.BindViews(_page, fresh.Models);
         var owners = Owners(_scope, fresh.Models);
@@ -424,6 +426,7 @@ public sealed class DesktopNavigator
     {
         var models = loaded.Models.IsDefault ? [] : loaded.Models;
         (_models, _keys) = (models, loaded.Keys);
+        _states.Follow(page, models);
         _mounted.Show(page, models, back);
         _window.Title = PageLoader.Title(loaded) is { Length: > 0 } title ? title : _window.Title;
     }
@@ -600,6 +603,7 @@ public sealed class DesktopNavigator
         _window.Content = content;
         _mounted.Clear();
         (_models, _keys) = ([], []);
+        _states.Follow(null, []);
         await KeepAsync(null, null, []);
         (_page, _request) = (null, null);
     }

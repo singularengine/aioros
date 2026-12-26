@@ -206,13 +206,14 @@ internal sealed class CarriedMembers
                 continue;
             }
 
-            if (CarriedLeaf.Codec(Code, entry, out var why) is null)
+            var held = Held(entries, entry);
+            if (held is null && CarriedLeaf.Codec(Code, entry, out var why) is null)
             {
                 Uncarried(entry, why, uncarried);
                 continue;
             }
 
-            found.Add(entry);
+            found.Add(held ?? entry);
         }
 
         found.AddRange(references);
@@ -224,6 +225,28 @@ internal sealed class CarriedMembers
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// A get-only list of view models the owner's code fills after it is built whose items its other lists hold, those
+    /// being lists of the same items it builds once and never changes (a box among a shop's produce, the starters among a
+    /// squad): carried as which items it holds, by their places in those lists, so a post puts back the very instances,
+    /// as the desktop's list holds them, and their state travels once, with the list that owns them.
+    /// </summary>
+    private CarriedEntry? Held(List<CarriedEntry> entries, CarriedEntry entry)
+    {
+        if (entry is not { Kind: CarriedKind.Items, Written: true } || CarriedTypes.Item(entry.Type) is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsRecord: false } item
+            || CarriedLeaf.Codec(Code, entry, out _) is not { Objects: true, Item.Fill: true })
+        {
+            return null;
+        }
+
+        var name = CarriedCode.Name(item);
+        var sources = entries.Where(other => other != entry && other is { Kind: CarriedKind.Items or CarriedKind.Contents, Written: false } && CarriedTypes.Shape(other.Type) != CarriedShape.ImmutableArray
+            && CarriedTypes.Item(other.Type) is { } held && CarriedCode.Name(held) == name).ToList();
+        return sources.Count == 0
+            ? null
+            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol) { Written = entry.Written, Sources = sources };
     }
 
     /// <summary>
@@ -262,7 +285,7 @@ internal sealed class CarriedMembers
             lists.Add(new CarriedEntry(property.Name, property.Type, new CarriedSlot(property.Name, false, null), CarriedKind.Value, property));
         }
 
-        if (_selected.TryGetValue(entry.Name, out var shown) && (lists.FirstOrDefault(list => list.Name == shown) ?? Shared(shown, item)) is { } chosen)
+        if (_selected.TryGetValue(entry.Name, out var shown) && (Tree(owner, shown, named) ?? lists.FirstOrDefault(list => list.Name == shown) ?? Shared(shown, item)) is { } chosen)
         {
             return chosen;
         }
@@ -275,6 +298,34 @@ internal sealed class CarriedMembers
 
         return lists.Count == 1 ? lists[0] : null;
     }
+
+    /// <summary>
+    /// The list a selection over a tree's nodes refers to (a <c>TreeView</c> of rooms and their chores, its
+    /// <c>SelectedItem</c> of their common base type): the list the XAML shows, whose items are of the selection's type or
+    /// derive from it, with their children, a list of nodes the selection's type, or else the items' type, holds. Nothing
+    /// when the items hold no children and are of the selection's own type, a plain list.
+    /// </summary>
+    private CarriedEntry? Tree(INamedTypeSymbol owner, string shown, INamedTypeSymbol selection)
+    {
+        if (Readable(owner).FirstOrDefault(property => property.Name == shown) is not { } list || CarriedTypes.Shape(list.Type) is null or CarriedShape.ImmutableArray
+            || CarriedTypes.Item(list.Type) is not INamedTypeSymbol { TypeKind: TypeKind.Class } node || !_compilation.HasImplicitConversion(node, selection))
+        {
+            return null;
+        }
+
+        var children = Children(selection, selection) is { } shared ? "i." + shared
+            : Children(node, selection) is { } own ? "(i as " + CarriedCode.Name(node) + ")?." + own
+            : null;
+        var same = CarriedCode.Name(node) == CarriedCode.Name(selection);
+        return children is null && same
+            ? null
+            : new CarriedEntry(list.Name, list.Type, new CarriedSlot(list.Name, false, null), CarriedKind.Value, list) { Children = children };
+    }
+
+    /// <summary>The public list of <paramref name="type"/> whose items are nodes of the tree, of <paramref name="selection"/>'s type or derived from it.</summary>
+    private string? Children(INamedTypeSymbol type, INamedTypeSymbol selection) =>
+        Readable(type).FirstOrDefault(property => CarriedTypes.Shape(property.Type) is { } shape && shape != CarriedShape.ImmutableArray
+            && CarriedTypes.Item(property.Type) is INamedTypeSymbol held && _compilation.HasImplicitConversion(held, selection))?.Name;
 
     /// <summary>The only list of the owner whose items, view models, each hold a list of <paramref name="item"/>, and that inner list's member.</summary>
     private static (CarriedEntry List, string Within)? Nested(INamedTypeSymbol owner, string item)

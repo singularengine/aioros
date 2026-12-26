@@ -1,5 +1,6 @@
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -55,6 +56,33 @@ public sealed class TreeAndListPostTests(EngineFixture fixture)
 
         Assert.Equal("true,true", shown);
         Assert.Equal("Clara", model.Selected?.Name);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-347")]
+    public async Task ATreesPostedSelectionReplacesTheOneItsModelHoldsAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TreeView ItemsSource="{Binding Rooms}" SelectedItem="{Binding Selected}">
+                <TreeView.Styles><Style Selector="TreeViewItem"><Setter Property="IsExpanded" Value="True" /></Style></TreeView.Styles>
+                <TreeView.DataTemplates>
+                  <TreeDataTemplate DataType="m:ChoreRoom" ItemsSource="{Binding Children}"><TextBlock Text="{Binding Title}" /></TreeDataTemplate>
+                  <DataTemplate DataType="m:ChoreLeaf"><TextBlock Text="{Binding Title}" /></DataTemplate>
+                </TreeView.DataTemplates>
+              </TreeView>
+              <TextBlock Text="{Binding Selected.Title}" />
+            </StackPanel>
+            """;
+        var model = new ChoreRota();
+        var empty = new ChoreRota { Selected = null };
+
+        var outcome = await fixture.PostInOrderAsync(Body, model, ("f0", "2"), ("_chg", "0"));
+        await fixture.PostInOrderAsync(Body, empty, ("f0", "2"), ("_chg", "0"));
+
+        Assert.Equal(PostStatus.Rendered, outcome.Status);
+        Assert.Equal("Recycle", model.Selected?.Title);
+        Assert.Equal("Recycle", empty.Selected?.Title);
     }
 
     [Fact]

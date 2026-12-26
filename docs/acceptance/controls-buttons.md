@@ -668,6 +668,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 ## Lab plan reach, fourth batch
 
+
+### BUTTONS-332: A radio button with a command runs it when it is pressed
+
+*Precedent: Avalonia's `RadioButton` is a `ToggleButton` whose `Toggle` only checks it, then raises `Click` and runs its `Command` with its `CommandParameter`, so a group whose `IsChecked` is bound one way follows the model the command changes, as a toggle does (BUTTONS-303). Found in the lab's Kiln, whose kiln picker checked "Test kiln" in the browser and never switched kilns.*
+
+- **Given** two `RadioButton`s of one group, `Light` and `Dark`, each with `IsChecked` bound one way to the model's `IsLight` and `IsDark`, `Command` bound to the model's `UseThemeCommand` and `CommandParameter` `light` and `dark`, the model's theme light
+- **When** the page is rendered, and the press of `Dark` is posted, then the press of `Light` while it is checked
+- **Then** each radio is written with a submit button (`name="_btn"`, `role="radio"`) over it and its checked state on a radio the visitor does not reach (`tabindex="-1"`), `Light`'s checked (`aria-checked="true"`); the first post runs the command once with `dark` and the answer shows `Dark` checked and `Light` not; pressing the checked `Light` keeps it checked and runs the command with `light`.
 ### BUTTONS-304: Radios of one group across a list's items keep the plan
 
 *Precedent: Avalonia groups radio buttons by `GroupName` across the whole visual root (`RadioButton`'s group manager), so the radios of an items control's items, one per item, are one group, which its render names after its first member and numbers in order; the HTML radio group is the set of inputs of one `name` in a form. Found in the lab's Gridlock, whose sheet tabs sent its page to the engine: the plan, which writes an item template once, gave each item's radio a field of its own and its stand-in's position.*

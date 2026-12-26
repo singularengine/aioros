@@ -786,6 +786,14 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the visitor picks the last work, then the first, then the third
 - **Then** the viewer scrolls to 1800 px (the last work flush with its right edge), back to 0, then to 300 px (the third work's end at the viewer's right edge), the browser's 600 px viewport rather than the engine's.
 
+
+### LAYOUT-208: A slider whose focused look is read is not brought into view
+
+*Precedent: Avalonia's `ScrollViewer` brings a control into view when it takes the focus (`BringIntoViewOnFocusChange`); the writer focuses a slider for a moment to read its keyboard-focused look, which no code of the page asked for, and the desktop opens the page at its top. Found in the lab's Trailhead, which opened 183 px down at 390 px, scrolled to its progress slider.*
+
+- **Given** a panel sized as a container (`Container.Sizing="Width"`, which lays the window out so a control can take the focus) holding a scroll viewer with a 900 px tall border, then a `Slider`
+- **When** the page is rendered
+- **Then** the slider is written and no element carries `data-aioros-into-view`.
 ### LAYOUT-204: What the page's code brings into view in a snapping viewer stays where Avalonia's least scroll puts it
 
 *Precedent: Avalonia's `ScrollContentPresenter` snaps only the offsets of the visitor's own scrolls, the wheel and a scroll gesture (`SnapOffset` in `OnPointerWheelChanged`, `OnScrollGestureEnded`, `OnScrollGestureInertiaStarting`); `BringDescendantIntoView` and an offset set by code stand where they are put. A wheel snaps only along an axis it moves (`SnapOffset` with `snapToNext` skips an axis whose delta is zero). A browser snaps a programmatic scroll of a mandatory snap container too (CSS Scroll Snap, "re-snapping"), and again when its snapping comes back, so the scroll module lifts the viewer's snapping (`data-aioros-unsnapped`) for its own scroll, keeps it lifted across answers, and gives it back when the visitor touches or keys the viewer or wheels it along its snapping axis. Found in the lab's Atrium, whose hall, snapping to the centered painting, pulled the picked work back out of view.*

@@ -201,6 +201,14 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 *Precedent: React Router revalidates the active loaders after an action and keeps the route components mounted; SvelteKit updates `data` in place.*
 
+### DESKTOP-158: A command's state survives the revalidation of a view model created again
+
+*Precedent: a desktop Avalonia app keeps its one view model, so what a command set stays; the web target carries the page's kept state (`PageDefinition.Kept`) onto the models created again after a command (`KeptStates.Carry`, decision "The framework carries a page's view-model state"), as Livewire keeps a component's properties across its actions. Found in the lab's Shelf and Parcel, whose view models were asked for an Aioros-only `Receive` (`AIOROS017`) to keep what their commands set.*
+
+- **Given** a page whose loader gives `item 1`, then `item 2`, and whose view model takes it in its constructor, has no `Receive`, and keeps its `Label` (from the data) and `Saved` (set by its `Save` command)
+- **When** the page is shown and `Save` is clicked
+- **Then** the navigator raises `CommandSettled` with `true`, the page's `DataContext` is a new view model whose `Saved` is `Saved`, carried from the one the command ran on, and whose `Label` is the loader's fresh `item 2`; the kept members of a model the revalidation keeps (one with `Receive`, or without a loader) are never read (DESKTOP-110).
+
 ### DESKTOP-24: Failed or navigating commands revalidate nothing
 
 - **Given** a page with a loader

@@ -34,6 +34,7 @@ public sealed partial class KeptStates : IDisposable
     private static readonly AsyncLocal<KeptStates?> Ambient = new();
 
     private readonly KeptStates? _outer;
+    private readonly bool _ambient;
     private readonly ImmutableArray<KeptMember> _members;
     private readonly IStateSeal? _seal;
     private readonly string _purpose;
@@ -42,20 +43,30 @@ public sealed partial class KeptStates : IDisposable
     private readonly List<(KeptMember Member, string? Text, bool Quiet)> _replays = [];
     private (string Plain, string Sealed)? _written;
 
-    private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal)
+    private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal, bool ambient = true)
     {
-        _outer = Ambient.Value;
+        _ambient = ambient;
+        _outer = ambient ? Ambient.Value : null;
         _members = page.Kept;
         _scope = scope;
         var purpose = Purpose(scope.Path, scope.Visitor, page.Kept);
         _purpose = Digest(purpose) + "\n";
         _seal = seal?.For(purpose, scope.Lifetime);
         _loaded = [.. page.Kept.Select(member => Read(member, models))];
-        Ambient.Value = this;
+        if (ambient)
+        {
+            Ambient.Value = this;
+        }
     }
 
     /// <summary>The kept members of the post being answered, or nothing outside one or for a page that keeps none.</summary>
     public static KeptStates? Current => Ambient.Value;
+
+    /// <summary>Why <see cref="Restore"/> or <see cref="Replay"/> refused the post's kept values, or nothing while none was refused.</summary>
+    public string? Refusal { get; private set; }
+
+    /// <summary>Why the kept values of a post were refused, for the log of its stale answer.</summary>
+    public static string RefusalOf(KeptStates? kept) => kept?.Refusal ?? "its kept state was refused";
 
     /// <summary>
     /// Starts keeping the members of <paramref name="page"/> for a post on <see cref="KeptScope.Path"/> by
@@ -67,6 +78,18 @@ public sealed partial class KeptStates : IDisposable
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(scope);
         return page.Kept.IsDefaultOrEmpty || models.IsDefault ? null : new KeptStates(page, models, scope, StateSeals.Current);
+    }
+
+    /// <summary>
+    /// Follows the members of <paramref name="page"/> shown on the desktop at <paramref name="path"/>, with the values the
+    /// loaders gave <paramref name="models"/>, so a command's revalidation carries what the command set onto the models
+    /// created again (<see cref="Carry"/>, then <see cref="Replay"/>), as a post carries it on the web and as a desktop
+    /// Avalonia app keeps its one view model (DESKTOP-158); never the ambient post's, and nothing for a page that keeps none.
+    /// </summary>
+    public static KeptStates? Follow(PageDefinition page, ImmutableArray<object?> models, string path)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page.Kept.IsDefaultOrEmpty || models.IsDefault ? null : new KeptStates(page, models, new KeptScope(path, string.Empty, TimeSpan.Zero) { MaxLength = int.MaxValue }, null, ambient: false);
     }
 
     /// <summary>The purpose a page's kept values are sealed for: the path they were written on, the visitor they were written for and the page's members.</summary>
@@ -98,9 +121,14 @@ public sealed partial class KeptStates : IDisposable
             return true;
         }
 
-        if (posted.Length > _scope.MaxLength || Opened(posted) is not { } plain)
+        if (posted.Length > _scope.MaxLength)
         {
-            return false;
+            return Refuse($"its kept state ({Field}) is longer than {_scope.MaxLength} characters (SsrOptions.KeptStateMaxLength)");
+        }
+
+        if (Opened(posted) is not { } plain)
+        {
+            return Refuse($"its kept state ({Field}) was not sealed by this server for this path, visitor and page, or has expired");
         }
 
         var culture = PageCultures.Mark();
@@ -109,7 +137,7 @@ public sealed partial class KeptStates : IDisposable
             using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 2 });
             if (document.RootElement.ValueKind != JsonValueKind.Object || Left(document.RootElement) is not { } left)
             {
-                return false;
+                return Refuse($"its kept state ({Field}) does not name the page's members");
             }
 
             var entries = document.RootElement.EnumerateObject().Where(static kept => kept.Name != LeftOutEntry).ToList();
@@ -120,7 +148,7 @@ public sealed partial class KeptStates : IDisposable
         }
         catch (JsonException)
         {
-            return false;
+            return Refuse($"its kept state ({Field}) does not parse");
         }
         finally
         {
@@ -259,7 +287,7 @@ public sealed partial class KeptStates : IDisposable
             {
                 if (member.Slot < models.Length && models[member.Slot] is { } model && !(quiet ? member.Write(model, text) : member.Replay!(model, text)))
                 {
-                    return false;
+                    return Refuse($"the kept member {member.Path} refused its value");
                 }
             }
             catch (Exception error) when (error is not OutOfMemoryException)
@@ -269,14 +297,20 @@ public sealed partial class KeptStates : IDisposable
                     NotRestored(log, error, member.Path, _scope.Path);
                 }
 
-                return false;
+                return Refuse($"the kept member {member.Path} threw when its value was restored");
             }
         }
 
         return true;
     }
 
-    public void Dispose() => Ambient.Value = _outer;
+    public void Dispose()
+    {
+        if (_ambient)
+        {
+            Ambient.Value = _outer;
+        }
+    }
 
     /// <summary>The plain text sealed, the same text sealed once for every part of one answer that writes it.</summary>
     private string Sealed(string plain)
@@ -376,13 +410,13 @@ public sealed partial class KeptStates : IDisposable
     {
         if (kept.Name == CultureEntry)
         {
-            return kept.Value.ValueKind == JsonValueKind.String && Chose(kept.Value.GetString()!);
+            return (kept.Value.ValueKind == JsonValueKind.String && Chose(kept.Value.GetString()!)) || Refuse($"its kept state ({Field}) names a culture this server does not have");
         }
 
         if (!int.TryParse(kept.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= _members.Length
             || kept.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
         {
-            return false;
+            return Refuse($"its kept state ({Field}) names a member the page does not keep");
         }
 
         try
@@ -395,7 +429,7 @@ public sealed partial class KeptStates : IDisposable
                 return true;
             }
 
-            return Write(member, models, text);
+            return Write(member, models, text) || Refuse($"the kept value of {member.Path} does not parse");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -404,8 +438,14 @@ public sealed partial class KeptStates : IDisposable
                 NotRestored(log, error, _members[index].Path, _scope.Path);
             }
 
-            return false;
+            return Refuse($"the kept member {_members[index].Path} threw when its value was restored");
         }
+    }
+
+    private bool Refuse(string reason)
+    {
+        Refusal = reason;
+        return false;
     }
 
     /// <summary>Puts the post in the culture and the UI culture its view models chose before, as the desktop's thread kept them.</summary>

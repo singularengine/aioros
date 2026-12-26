@@ -31,7 +31,7 @@ internal static class SplitWriters
             context.Plan.Literal("<button type=\"button\"");
             context.Root(button, states, style);
             context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
-            context.Content(button.Content);
+            ToggleWriters.BoundContent(context, button);
             context.Plan.Literal($"{Chevron}</button>");
             return;
         }
@@ -40,7 +40,7 @@ internal static class SplitWriters
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"");
         context.Root(button, states, style, $"anchor-name:--{target}");
         context.Plan.Literal(">");
-        context.Content(button.Content);
+        ToggleWriters.BoundContent(context, button);
         context.Plan.Literal($"{Chevron}</button>");
         WriteFlyout(context, target, button.Flyout, button);
     }
@@ -97,7 +97,7 @@ internal static class SplitWriters
             context.Plan.Literal("\"");
             context.Attributes(split);
             context.Plan.Literal($" class=\"{part}\"{(enabled ? string.Empty : " disabled")}>");
-            context.Content(split.Content);
+            ToggleWriters.BoundContent(context, split);
             context.Plan.Literal("</button>");
         }
 

@@ -74,4 +74,45 @@ public sealed class DrawnRangeTests(EngineFixture fixture)
         Assert.Matches(">TEMPO<(?:(?!</div>).)*</div>(?:(?!<input).)*<input type=\"range\"", html);
         Assert.Equal((150d, (PostStatus?)PostStatus.Rendered, 150d), (engine.Tempo, status, planned.Tempo));
     }
+
+    [Fact]
+    [Trait("AC", "RANGES-173")]
+    public async Task AnAppsOwnRangeControlPlacesItsTemplatesRootAsAvaloniaPlacesItAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel HorizontalAlignment="Left" Spacing="20">
+              <StackPanel.Resources>
+                <ControlTheme x:Key="Disc" TargetType="m:Knob">
+                  <Setter Property="Template">
+                    <ControlTemplate>
+                      <Border Background="#202030" CornerRadius="20">
+                        <TextBlock Text="TEMPO" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                    </ControlTemplate>
+                  </Setter>
+                </ControlTheme>
+                <ControlTheme x:Key="Line" TargetType="m:Knob">
+                  <Setter Property="Template">
+                    <ControlTemplate>
+                      <Border Height="10" VerticalAlignment="Center" Background="#202030" />
+                    </ControlTemplate>
+                  </Setter>
+                </ControlTheme>
+              </StackPanel.Resources>
+              <m:Knob Theme="{StaticResource Disc}" Width="120" Height="40" Minimum="0" Maximum="100" Value="40" />
+              <m:Knob Theme="{StaticResource Line}" Width="120" Height="40" Minimum="0" Maximum="100" Value="40" />
+            </StackPanel>
+            """);
+        const string Boxes = """
+            [...document.querySelectorAll('input.rgo')].map(input => {
+              const box = input.parentElement;
+              const top = box.getBoundingClientRect().top;
+              const size = element => { const rect = element.getBoundingClientRect(); return Math.round(rect.width) + 'x' + Math.round(rect.height) + '@' + Math.round(rect.top - top); };
+              return size(box.firstElementChild) + ' ' + size(input);
+            }).join(' | ')
+            """;
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal("120x40@0 120x40@0 | 120x10@15 120x40@0", await BrowserLayout.EvaluateAsync(page, 400, 200, Boxes));
+    }
 }

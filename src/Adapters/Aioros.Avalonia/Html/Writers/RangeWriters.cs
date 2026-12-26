@@ -46,14 +46,15 @@ internal static class RangeWriters
     /// <summary>
     /// An app's own range control as its template's parts with a transparent range input over them, posting its value as
     /// it changes, so the browser gives it the pointer and the keyboard a range input has; its own input overrides run on
-    /// the desktop only, as the build reports (RANGES-65).
+    /// the desktop only, as the build reports (RANGES-65); its column box places the template's root as Avalonia arranges it
+    /// in the control's whole box (RANGES-173).
     /// </summary>
     public static void WriteDrawnRange(HtmlContext context, RangeBase range, ParentKind parent)
     {
         var style = context.Box(range, parent);
         style.Append("position:relative;");
         context.Plan.Literal("<div");
-        context.Root(range, null, style);
+        context.Root(range, "c", style);
         context.Plan.Literal(">");
         ThemeLooks.ExpandTemplates(range);
         foreach (var part in range.GetVisualChildren().OfType<Control>())
@@ -150,8 +151,9 @@ internal static class RangeWriters
 
     /// <summary>
     /// A progress bar whose template a style sets (a gradient fill over a track with tick marks) as its template's parts
-    /// inside a <c>progressbar</c> box, its indicator as wide as its value's share of the bar, as Avalonia sizes
-    /// <c>PART_Indicator</c>, from the value written in the box's style, so every value writes the same parts (RANGES-156).
+    /// inside a <c>progressbar</c> column box that places the template's root as Avalonia arranges it in the bar's whole box
+    /// (RANGES-172), its indicator as wide as its value's share of the bar, as Avalonia sizes <c>PART_Indicator</c>, from the
+    /// value written in the box's style, so every value writes the same parts (RANGES-156).
     /// </summary>
     private static void WriteTemplatedProgress(HtmlContext context, ProgressBar bar, ParentKind parent, Control indicator)
     {
@@ -163,7 +165,7 @@ internal static class RangeWriters
         context.Plan.Literal($"<div role=\"progressbar\" aria-valuemin=\"{CssValues.Num(bar.Minimum)}\" aria-valuemax=\"{CssValues.Num(bar.Maximum)}\" aria-valuenow=\"");
         context.Plan.Value(bar, RangeBase.ValueProperty, ValueFormat.CssNumber);
         context.Plan.Literal("\"");
-        context.Root(bar, "pbx", style);
+        context.Root(bar, "c pbx", style);
         if (BoundStyles.Slots(bar).Count == 0)
         {
             context.Plan.Literal(" style=\"--v:");

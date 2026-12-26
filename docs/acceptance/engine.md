@@ -2823,3 +2823,77 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a text box holding an app's behavior whose bound `Command` it only executes, and another holding one that sets its text box's `IsEnabled` from the command's `CanExecute`, bound to a command that cannot execute
 - **When** each page is compiled
 - **Then** the first plan is reusable and writes what Avalonia renders; the second is not, its reason naming the behavior's `Command` as bound and not followed.
+
+## Lab plans, control batch 1
+
+### ENGINE-875: A brush a converter gives is kept for every value it gives on the page
+
+*Precedent: Avalonia's objects are thread-affine (`AvaloniaObject.VerifyAccess`), so a brush the engine's thread made cannot be read while a request writes the plan on another thread. Found in the lab's Cellar, whose bottle's colour the same converter gives in the selected bottle and in the rack's items: after a filter change the plan met a style it had not learned (`'White'`), and the learned brush, a slot inside its variant, was read on the request's thread.*
+
+- **Given** a content control whose bottle's background a converter gives from its style, and a list whose items' dots the same converter instance gives, the page compiled with a red bottle selected
+- **When** the plan writes the page on another thread for the red bottle and for a white one, a style the selected bottle did not have but an item did
+- **Then** the plan is reusable and both bodies are what Avalonia renders for each model: the plan learned every value the converter gives for the page's brushes, and a learned brush is written as a constant of its variant, not read from the control.
+
+### ENGINE-876: A context menu item whose command resolves to nothing is planned as Avalonia renders it
+
+*Precedent: `ContextMenu.Open` (Avalonia's `ContextMenu.cs`) sets the menu's parent only as it opens, and `$parent[ItemsControl]` from one of its items finds the menu itself (`MenuBase` is an `ItemsControl`), so the lab's Shelf binds its Renew command to nothing on the desktop too. The plan's enabled-state stand-in gave the item a command Avalonia never had.*
+
+- **Given** a list whose items hold a context menu with a `MenuItem` whose `IsEnabled` the item binds and whose `Command` reads `$parent[ItemsControl]`'s data context, which resolves to nothing
+- **When** the page is compiled and its plan written for two lists
+- **Then** the plan is reusable and writes, for each, what Avalonia renders: the item without a command.
+
+### ENGINE-877: A member only an interface declares is read through it
+
+*Precedent: Avalonia's compiled binding reads `Squad.Count` through the declared `IReadOnlyList<T>` (`CompiledBindingPathBuilder.Property` takes the `IPropertyInfo` the XAML compiler found on the declared type), so the list a collection expression builds, which implements `Count` only explicitly, still gives its count; the plan's paths read the value's own type, which has no public `Count`, so on a type the compiler made, which no XAML can name, they read it through the one interface member of that name. A reflection binding finds no `Count` on an array (ENGINE-33), which stays so. Found in the lab's Roster, whose plan wrote the count empty and failed its self-check.*
+
+- **Given** a text whose `MultiBinding` reads `AvailableCount` and `Players.Count`, and a text bound to `Players.Count`, `Players` an `IReadOnlyList<T>` built by a collection expression, with compiled bindings
+- **When** the page is compiled for a squad of two and rendered for a squad of three
+- **Then** the plan is reusable and writes the counts Avalonia writes, `3 of 3 available` and `3`, and a production host's paths, with no fallback, read the count as well.
+
+### ENGINE-878: A tree with a plain DataTemplate for its leaves writes every node
+
+*Precedent: Avalonia's `TreeView` picks each item's template among `DataTemplates` by its type, a `TreeDataTemplate` for a branch and a plain `DataTemplate` for a leaf. Found in the lab's Rota, whose chores, leaves of a plain template, the plan wrote with no children.*
+
+- **Given** an expanded tree view whose rooms use a `TreeDataTemplate` with their chores as children and whose chores use a plain `DataTemplate`
+- **When** the page is compiled and its plan written for two houses
+- **Then** the plan is reusable and writes, for each, what Avalonia renders: every room with its chores.
+
+### ENGINE-879: A date picker's error look leaves it without error
+
+*Precedent: Avalonia's `DataValidationErrors.OnErrorsOrConverterChanged` keeps the converted errors as the control's current value, so taking back the probe the plan sets to learn the error message's look left the picker in `:error`. Found in the lab's Shelf, whose loan page's date picker the plan wrote with a red border at the container query's wide width.*
+
+- **Given** a labelled `CalendarDatePicker` without errors inside a panel a container query restyles
+- **When** the page is compiled and its plan written for two loans
+- **Then** the plan is reusable and writes, for each, what Avalonia renders, the picker without its error class.
+
+### ENGINE-880: The self-check leaves out a rule no element of the render names
+
+*Precedent: a class rule whose class no element carries styles nothing, as a browser matches selectors against the elements it has. Found in the lab's Shelf, whose search box's literal render computed a rule for a part it then wrote otherwise.*
+
+- **Given** Avalonia's render of a page whose sheet holds `.a{color:red}`, which its body's paragraph uses, and `.b{color:blue}`, which no element names
+- **When** the plan's render is checked against it, once with a sheet lacking `.b{…}` and once with one lacking `.a{…}`
+- **Then** the first is verified; the second fails with `the plan's style sheet lacks ".a{color:red}"`.
+
+### ENGINE-881: A value a learned slot did not learn names its place in the XAML
+
+*Precedent: ENGINE-306 names the place that kept a plan from being kept; a miss at request time is the same question asked later. Found in the lab's Cellar, whose `'White'` miss said which value but not which element.*
+
+- **Given** a page compiled with a red bottle whose border's background a converter gives, and its plans file written and read back
+- **When** either plan writes a white bottle, a value it did not learn
+- **Then** both throw a `PlanMissException` whose `At` is the border's place in the page's XAML, and its `Located`, that place followed by `: `, leads the `PlanMissed` warning (SSR-445).
+
+### ENGINE-882: A gradient stop bound to text is written as Avalonia leaves it
+
+*Precedent: Avalonia's binding converts a value to its target type through `DefaultValueConverter`, which does not turn a string into a `Color` (unlike a brush, which `BrushConverter` parses), so a stop bound to text with no converter keeps its default color, transparent, and the desktop draws the brush empty. Found in the lab's Trailhead, whose postcards bind their gradient stops to hex strings: blank on the desktop, and the plan, which parsed the strings, failed the self-check.*
+
+- **Given** a carousel whose item template paints a border with a two-stop gradient whose stops' `Color` are bound to the item's hex strings
+- **When** the page is compiled and its plan written for two decks of cards
+- **Then** the plan is reusable and writes what Avalonia renders, the gradient with both stops `rgba(0,0,0,0)`.
+
+### ENGINE-883: A self-drawn control bound through a list's selection is learned for each item
+
+*Precedent: Avalonia's `SelectingItemsControl` takes `SelectedItem` from its items only (`SelectionModel` selects an index of `ItemsSource`; a value it does not hold clears the selection), so a path through the selection (`Selected.Profile`) holds one of the items' values and nothing else; the plan records the drawing for each item's value as ENGINE-584 records it for each instance's, at most 64 of them. Found in the lab's Trailhead, whose elevation chart is drawn from `Selected.Profile`: every post that picked another trail went to the engine.*
+
+- **Given** a list box of meters whose `SelectedItem` is bound to the model's selected meter, and a self-drawn bar whose `Portions` is bound to the selected meter's portions
+- **When** the page is compiled with the first meter selected and rendered with the second selected, and with a list whose meter the plan never met
+- **Then** the plan is reusable and writes the second meter's bar as Avalonia draws it, and the unmet meter's portions are a plan miss the engine answers.

@@ -14,7 +14,7 @@ public sealed class PlanMissTests
 {
     private static RenderPlan Learned { get; } = new(
         [],
-        [new LiteralNode("<p>"), new ValueNode(model => (model as Model)?.Title is "Known" or "Saved" ? "learned" : throw new PlanMissException("an unknown title")), new LiteralNode("</p>"), new IdNode { Field = new SlotSpec("text") }],
+        [new LiteralNode("<p>"), new ValueNode(model => (model as Model)?.Title is "Known" or "Saved" ? "learned" : throw new PlanMissException("an unknown title") { At = new SourcePosition("Pages/inbox/Page.axaml", 4, 8) }), new LiteralNode("</p>"), new IdNode { Field = new SlotSpec("text") }],
         []);
 
     private static RenderPlan Engine { get; } = new([], [new LiteralNode("<p>engine "), new ValueNode(model => (model as Model)?.Title), new LiteralNode("</p>")], []);
@@ -86,8 +86,23 @@ public sealed class PlanMissTests
         Assert.Equal("page", tags[PlanMisses.AnswerTag]);
         var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses");
         Assert.Equal(LogLevel.Warning, warning.Level);
-        Assert.Contains("/inbox", warning.Message, StringComparison.Ordinal);
-        Assert.Contains("an unknown title", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("Pages/inbox/Page.axaml(4,8): /inbox is answered by the engine (page): an unknown title", warning.Message);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-948")]
+    public async Task APostWhoseStateThePlanCannotRestoreIsAWarningNamingTheControlAsync()
+    {
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode("<p>"), new StateValueNode("_s0", [new LiteralNode("open")]) { At = new SourcePosition("Pages/inbox/Page.axaml", 35, 8) }, new LiteralNode("</p>")], []);
+
+        await site.Handler.GetAsync(With(Site.Http(), services), Site.Page(() => new Model()));
+        await site.Handler.PostAsync(With(Posted("_s0=closed"), services), Site.Page(() => new Model()));
+
+        var warning = Assert.Single(logs.Entries, entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+        Assert.Equal((LogLevel.Warning, "/inbox is answered by the engine (post, unrestored-state): travelling states it cannot restore: _s0 (Pages/inbox/Page.axaml(35,8))"), (warning.Level, warning.Message));
     }
 
     [Fact]

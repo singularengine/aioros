@@ -23,6 +23,28 @@ public static class PlanScan
     public static bool HasSlotRegions(ImmutableArray<IPlanNode> nodes) =>
         Any(nodes, static node => node is SlotRegionNode);
 
+    /// <summary>Where in the app's XAML the control whose travelling state the plan writes under this name is, when the plan knows it.</summary>
+    public static SourcePosition? StateAt(ImmutableArray<IPlanNode> nodes, string name)
+    {
+        var found = new List<SourcePosition>(1);
+        Any(nodes, node => node is StateValueNode { At: { } place } state && state.Name == name && Found(found, place));
+        return found.FirstOrDefault();
+    }
+
+    /// <summary>A travelling state's name, followed by the place in the app's XAML of the control it belongs to when the plan knows it (<c>_s0 (Pages/Page.axaml(35,8))</c>).</summary>
+    public static string Placed(RenderPlan plan, string name)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(name);
+        return StateAt(plan.Body, name[..(2 + ItemKeys.Bare(name.AsSpan(2)).Length)]) is { } at ? $"{name} ({at})" : name;
+    }
+
+    private static bool Found(List<SourcePosition> found, SourcePosition place)
+    {
+        found.Add(place);
+        return true;
+    }
+
     private static bool Any(ImmutableArray<IPlanNode> nodes, Func<IPlanNode, bool> found) => !nodes.IsDefault && nodes.Any(node => Any(node, found));
 
     private static bool Any(IPlanNode node, Func<IPlanNode, bool> found) => found(node) || node switch

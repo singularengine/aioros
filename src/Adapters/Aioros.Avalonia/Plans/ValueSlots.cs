@@ -20,11 +20,16 @@ internal static class ValueSlots
             return true;
         }
 
+        if (plan.IsLearning(target, property))
+        {
+            return false;
+        }
+
         if ((MultiBindings.Of(plan, target, property) ?? BoundConverters.Of(plan, target, property)) is { } converted)
         {
             plan.Follow(target, property);
             var output = ValueFormats.Of(format, argument);
-            plan.Add(new ValueNode(converted.Getter, output.Formatter, Raw: format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.ArcElement or ValueFormat.ArcDefinitions) { Source = converted.Spec, FormatSpec = output.Spec });
+            plan.Add(new ValueNode(converted.Getter, output.Formatter, Raw: format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.ArcElement or ValueFormat.ArcDefinitions or ValueFormat.SpannedGradient) { Source = converted.Spec, FormatSpec = output.Spec });
             return true;
         }
 
@@ -35,7 +40,7 @@ internal static class ValueSlots
             var formatted = instead is null && format == ValueFormat.Text && LocalBindings.Of(target, property) is { } binding && BindingFormats.StringFormat(binding) is { } pattern
                 ? Slots.FormatOf("string-format", pattern)
                 : ValueFormats.Of(format, argument);
-            plan.Add(new ValueNode(slot.Getter, formatted.Formatter, Raw: format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.ArcElement or ValueFormat.ArcDefinitions) { Source = slot.Spec, FormatSpec = formatted.Spec });
+            plan.Add(new ValueNode(slot.Getter, formatted.Formatter, Raw: format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.ArcElement or ValueFormat.ArcDefinitions or ValueFormat.SpannedGradient) { Source = slot.Spec, FormatSpec = formatted.Spec });
             return true;
         }
 

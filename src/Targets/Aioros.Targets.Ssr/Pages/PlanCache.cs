@@ -16,6 +16,11 @@ public sealed class PlanCache
 
     private ImmutableDictionary<string, ImmutableHashSet<string>> _provenFields = ImmutableDictionary<string, ImmutableHashSet<string>>.Empty;
 
+    private bool _preloaded;
+
+    /// <summary>Whether the cache holds the plans file's plans (<see cref="Preload"/>): a production host, whose plans the precompile verified and whose engine starts only on demand.</summary>
+    public bool Preloaded => Volatile.Read(ref _preloaded);
+
     private ImmutableDictionary<string, WarmupOutcome> _checked = ImmutableDictionary<string, WarmupOutcome>.Empty.WithComparers(StringComparer.Ordinal);
 
     public int Count => _pages.Count;
@@ -89,6 +94,7 @@ public sealed class PlanCache
     {
         ArgumentNullException.ThrowIfNull(pages);
         var routes = definitions.ToDictionary(definition => definition.Route, StringComparer.Ordinal);
+        Volatile.Write(ref _preloaded, true);
         var loaded = 0;
         foreach (var page in pages)
         {

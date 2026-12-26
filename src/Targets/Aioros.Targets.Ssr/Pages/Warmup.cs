@@ -30,6 +30,15 @@ public static class Warmup
     private static readonly Action<ILogger, int, int, long, Exception?> Finished =
         LoggerMessage.Define<int, int, long>(LogLevel.Information, new EventId(2, "WarmupFinished"), "Warm-up finished: {Compiled} of {Total} pages compiled in {Elapsed} ms");
 
+    private static readonly Action<ILogger, int, int, long, int, Exception?> FinishedDeferring =
+        LoggerMessage.Define<int, int, long, int>(LogLevel.Information, new EventId(2, "WarmupFinished"), "Warm-up finished: {Compiled} of {Total} pages compiled in {Elapsed} ms, {Deferred} with route parameters left to their first request");
+
+    private static readonly Action<ILogger, string, Exception?> PageDeferred =
+        LoggerMessage.Define<string>(LogLevel.Information, new EventId(7, "WarmupPageDeferred"), "{Route} is skipped, a route with parameters: no link of the app's pages, precompile source or sitemap gives a URL for it, so its first request compiles its plan");
+
+    /// <summary>The reason of a route with parameters the warm-up has no URL for.</summary>
+    internal const string NoSample = "route parameters without a sample URL";
+
     /// <summary>
     /// Logs each page the warm-up could not compile and each it could not keep a plan for, then, once, that it finished: the signal a host, a startup probe or a
     /// test waits for before sending traffic, rather than racing the warm-up's own compilations.
@@ -64,7 +73,19 @@ public static class Warmup
             }
         }
 
-        Finished(log, outcomes.Count(static outcome => !outcome.Skipped && outcome.Error is null && outcome.Reason is null), outcomes.Count, (long)elapsed.TotalMilliseconds, null);
+        foreach (var outcome in outcomes.Where(static outcome => outcome.Deferred))
+        {
+            PageDeferred(log, outcome.Route, null);
+        }
+
+        var compiled = outcomes.Count(static outcome => !outcome.Skipped && outcome.Error is null && outcome.Reason is null);
+        if (outcomes.Count(static outcome => outcome.Deferred) is var deferred and > 0)
+        {
+            FinishedDeferring(log, compiled, outcomes.Count, (long)elapsed.TotalMilliseconds, deferred, null);
+            return;
+        }
+
+        Finished(log, compiled, outcomes.Count, (long)elapsed.TotalMilliseconds, null);
     }
 
     /// <summary>The pages the web renders, to precompile and warm: the app's pages but the native-only ones, then the special pages it has.</summary>
@@ -94,28 +115,28 @@ public static class Warmup
         ArgumentNullException.ThrowIfNull(handler);
         var list = pages.ToList();
         var samples = await WarmupRequests.SamplesAsync(list, services, cancellationToken);
-        var outcomes = new List<WarmupOutcome>();
+        var outcomes = new List<WarmupOutcome>(list.Select(static page => new WarmupOutcome(page.Route, [], null)));
         var requests = new List<(PageDefinition Page, PageRequest Request, int Outcome)>();
-        foreach (var page in list)
+        foreach (var (page, at) in list.Select(static (page, at) => (page, at)).OrderBy(static warmed => warmed.page.Route.Contains('{', StringComparison.Ordinal)))
         {
             var request = page.Route.Contains('{', StringComparison.Ordinal)
-                ? samples.GetValueOrDefault(page.Route)
+                ? samples.GetValueOrDefault(page.Route) ?? (handler.Plans.Preloaded ? null : WarmupRequests.Linked(list, page, outcomes, handler))
                 : new PageRequest(page.Route, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty);
             if (request is null)
             {
-                outcomes.Add(new WarmupOutcome(page.Route, [], "route parameters without a sample URL"));
+                outcomes[at] = new WarmupOutcome(page.Route, [], NoSample) { Deferred = true };
                 continue;
             }
 
             try
             {
                 var outcome = await WarmAsync(page, request, services, handler, cancellationToken);
-                outcomes.Add(verify && !outcome.Entries.IsDefaultOrEmpty ? Measured(await VerifyAsync(outcome, page, request, services, handler, cancellationToken), request) : outcome);
-                requests.Add((page, request, outcomes.Count - 1));
+                outcomes[at] = verify && !outcome.Entries.IsDefaultOrEmpty ? Measured(await VerifyAsync(outcome, page, request, services, handler, cancellationToken), request) : outcome;
+                requests.Add((page, request, at));
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                outcomes.Add(new WarmupOutcome(page.Route, [], error.Message, error));
+                outcomes[at] = new WarmupOutcome(page.Route, [], error.Message, error);
             }
         }
 
@@ -283,7 +304,37 @@ public static class Warmup
         }
 
         var fresh = await handler.LoadAsync(services, page, request, ThemeSwitch.Light, cancellationToken);
+        if (!handler.Plans.Preloaded && Missed(entries[^1].Entry.Page, fresh.Models, request.Path) is { } miss)
+        {
+            return (default, default, new WarmupOutcome(page.Route, [], Unwritten + miss.Message) { Unplanned = true, At = miss.At, Failures = [new PlanFailure(Unwritten + miss.Message, miss.At)] });
+        }
+
         return (loaded.Models, fresh.Models, null);
+    }
+
+    internal const string Unwritten = "its plan cannot write a request of it: ";
+
+    /// <summary>
+    /// What stops the page's plan writing a request's models, written as a request writes them, on a thread of the pool
+    /// rather than Avalonia's (a brush the engine's thread made, a value the compiled page did not hold), or nothing: so the
+    /// warm-up does not count as compiled a page whose every request the engine answers. A production host's plans, which
+    /// the precompile verified, are not written: its warm-up renders no page, so it loads none of Avalonia's assemblies.
+    /// </summary>
+    private static PlanMissException? Missed(CompiledPage page, ImmutableArray<object?> models, string path)
+    {
+        try
+        {
+            using (StateSeals.Use(null))
+            {
+                page.Plan.RenderBody(new System.Buffers.ArrayBufferWriter<byte>(), models.IsDefault ? [] : models, path);
+            }
+
+            return null;
+        }
+        catch (PlanMissException miss)
+        {
+            return miss;
+        }
     }
 }
 
@@ -297,6 +348,9 @@ public sealed record WarmupOutcome(string Route, ImmutableArray<WarmedPage> Entr
 {
     /// <summary>The page has nothing to precompile: its model only redirects or is not found.</summary>
     public bool Skipped { get; init; }
+
+    /// <summary>A route with parameters the warm-up has no URL for (<see cref="Warmup.NoSample"/>), whose first request compiles its plan.</summary>
+    public bool Deferred { get; init; }
 
     /// <summary>What the author of the page should know about its plan, though it works (<c>AIOROS033</c>).</summary>
     public ImmutableArray<string> Warnings { get; init; } = [];

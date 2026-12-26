@@ -1,5 +1,6 @@
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Avalonia.Hosting;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 
@@ -49,6 +50,26 @@ public sealed class FailurePositionTests(EngineFixture fixture)
         Assert.StartsWith("the compiled plan does not reproduce the Avalonia render: the content of a <", page.Failure, StringComparison.Ordinal);
         Assert.Contains(" differs from Avalonia's at byte ", page.Failure, StringComparison.Ordinal);
         Assert.Equal(expected, page.FailureAt);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-881")]
+    public async Task AValueALearnedSlotDidNotLearnNamesItsPlaceInTheXamlAsync()
+    {
+        var (page, expected) = await CompileAsync("unheld", """
+            <StackPanel>
+                <TextBlock Text="Rack" />
+                <Border Width="4" Height="4" Background="{Binding Selected.Style, Converter={x:Static m:BottleLooks.Brush}}" />
+              </StackPanel>
+            """, "<Border", Rack.Red);
+        var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+
+        var miss = Assert.Throws<PlanMissException>(() => EngineFixture.Body(page, Rack.White));
+        var kept = Assert.Throws<PlanMissException>(() => EngineFixture.Body(saved, Rack.White));
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal((expected, expected), (miss.At, kept.At));
+        Assert.Equal($"{expected}: ", miss.Located);
     }
 
     private Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element) => CompileAsync(name, body, element, new Greeter());

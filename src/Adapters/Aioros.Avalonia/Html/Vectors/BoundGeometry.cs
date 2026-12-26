@@ -19,6 +19,7 @@ namespace Aioros.Avalonia.Html.Vectors;
 /// (<see cref="PathMarkupParser"/>) and keeps its fill rule. Its paint must not depend on the bounds, so a gradient or
 /// image fill or stroke leaves the geometry to the engine. A geometry a converter gives is not one: the plan learns it per
 /// value (<see cref="Variants.LearnedValues"/>), so the page's own render writes it as a constant geometry, as the plan does.
+/// A stroke's linear gradient relative to the shape's box is a slot of each geometry too (<see cref="SpannedGradients"/>).
 /// </summary>
 internal static class BoundGeometry
 {
@@ -32,7 +33,24 @@ internal static class BoundGeometry
     };
 
     /// <summary>Whether the shape's paint is the same whatever its bounds: no paint, or solid colors.</summary>
-    public static bool Paintable(Shape shape) => (shape.Fill is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.FillProperty)) && (shape.Stroke is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.StrokeProperty));
+    public static bool Paintable(Shape shape) => (shape.Fill is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.FillProperty))
+        && (shape.Stroke is null or ISolidColorBrush || BoxedGradients.Boxed(shape, Shape.StrokeProperty) || SpannedGradients.Argument(shape) is not null);
+
+    /// <summary>The kind of geometry the model gives the shape, as the formatters of its slots name it.</summary>
+    internal static string Kind(Shape shape) => shape switch
+    {
+        Path => "path",
+        Polygon => "polygon",
+        _ => "polyline",
+    };
+
+    /// <summary>The property of the shape's geometry, which a slot of a paint that depends on it reads.</summary>
+    internal static AvaloniaProperty Geometric(Shape shape) => shape switch
+    {
+        Path => Path.DataProperty,
+        Polygon => Polygon.PointsProperty,
+        _ => Polyline.PointsProperty,
+    };
 
     /// <summary>Writes the shape when the model gives its geometry and its paint does not depend on its bounds, and says whether it did.</summary>
     public static bool Writes(HtmlContext context, Shape shape, ParentKind parent)
@@ -119,7 +137,7 @@ internal static class BoundGeometry
     private static string ViewBox(Rect rect) =>
         $"{CssValues.Num(rect.X)} {CssValues.Num(rect.Y)} {CssValues.Num(rect.Width)} {CssValues.Num(rect.Height)}";
 
-    private static Rect Bounds(string kind, object? value) => kind == "path"
+    internal static Rect Bounds(string kind, object? value) => kind == "path"
         ? value is Rect bounds ? bounds : Geometry(value)?.Bounds ?? default
         : value is IEnumerable<Point> points && points.Any()
             ? new Rect(new Point(points.Min(static point => point.X), points.Min(static point => point.Y)), new Point(points.Max(static point => point.X), points.Max(static point => point.Y)))

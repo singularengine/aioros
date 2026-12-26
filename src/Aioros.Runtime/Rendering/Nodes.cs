@@ -514,6 +514,9 @@ public sealed record TypeSwitchNode(ImmutableArray<TypeCase> Cases) : IPlanNode
     /// <summary>What an exact switch writes for no value: the presenter Avalonia shows empty.</summary>
     public ImmutableArray<IPlanNode> None { get; init; } = [];
 
+    /// <summary>Where in the app's XAML the control showing the value is, which a miss names.</summary>
+    public SourcePosition? At { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         if (Exact && scope.Current is null)
@@ -533,7 +536,7 @@ public sealed record TypeSwitchNode(ImmutableArray<TypeCase> Cases) : IPlanNode
 
         if (Exact)
         {
-            throw new PlanMissException($"a value of type '{scope.Current?.GetType().FullName}', whose view the compiled page did not hold");
+            throw new PlanMissException($"a value of type '{scope.Current?.GetType().FullName}', whose view the compiled page did not hold") { At = At };
         }
     }
 }

@@ -41,6 +41,8 @@ internal static class ValueFormats
         ValueFormat.ArcDefinitions => Slots.FormatOf("arc-definitions", argument),
         ValueFormat.LayoutBox => Slots.FormatOf("layout-box", argument),
         ValueFormat.LayoutPlacement => Slots.FormatOf("layout-placement", argument),
+        ValueFormat.SpannedGradient => Slots.FormatOf("spanned-gradient", argument),
+        ValueFormat.SpannedGradientId => Slots.FormatOf("spanned-gradient-id", argument),
         _ => Format.Text,
     };
 

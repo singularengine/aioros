@@ -82,14 +82,14 @@ internal static class BoxedGradients
         ? string.Empty
         : $" fx=\"{CssValues.Num(radial.GradientOrigin.Point.X)}\" fy=\"{CssValues.Num(radial.GradientOrigin.Point.Y)}\"";
 
-    private static string Spread(IGradientBrush brush) => brush.SpreadMethod switch
+    internal static string Spread(IGradientBrush brush) => brush.SpreadMethod switch
     {
         GradientSpreadMethod.Reflect => " spreadMethod=\"reflect\"",
         GradientSpreadMethod.Repeat => " spreadMethod=\"repeat\"",
         _ => string.Empty,
     };
 
-    private static string Stops(IGradientBrush brush)
+    internal static string Stops(IGradientBrush brush)
     {
         var stops = new StringBuilder();
         foreach (var stop in brush.GradientStops)

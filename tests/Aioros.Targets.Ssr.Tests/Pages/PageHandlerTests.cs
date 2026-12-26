@@ -630,6 +630,55 @@ public sealed class PageHandlerTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-949")]
+    public async Task TheWarmupDoesNotCountAPageItsPlanCannotWriteAsync()
+    {
+        var site = new Site();
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode("<p>"), new Unheld(), new LiteralNode("</p>")], []);
+        using var logs = new RecordedLogs();
+
+        var outcome = Assert.Single(await Warmup.RunAsync([new("/cellar", "Pages/cellar/Page.axaml", _ => new Model(), [])], new ServiceCollection().BuildServiceProvider(), site.Handler, TestContext.Current.CancellationToken));
+        Warmup.Report(logs.CreateLogger("Aioros.Warmup"), [outcome], TimeSpan.FromMilliseconds(7));
+        var finished = await logs.WaitForAsync(static entry => entry.Message.StartsWith("Warm-up finished", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Unplanned);
+        Assert.Equal("Pages/cellar/Page.axaml(9,4): /cellar is answered by the engine: its plan cannot write a request of it: a value the compiled page did not hold: White", Assert.Single(logs.Entries, static entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning).Message);
+        Assert.Equal("Warm-up finished: 0 of 1 pages compiled in 7 ms", finished.Message);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-950")]
+    public async Task TheWarmupSamplesARouteWithParametersFromTheLinksOfItsPagesAsync()
+    {
+        var site = new Site();
+        site.Engine.PlanFor = page => new RenderPlan([], [new LiteralNode(page.Route == "/" ? "<a href=\"/book/bread\">Bread</a><a href=\"/about\">About</a>" : "<p>book</p>")], []);
+        var book = new Model();
+        PageDefinition[] pages =
+        [
+            new("/book/{id}", "Pages/book/[id]/Page.axaml", _ => book, []),
+            new("/", "Pages/Page.axaml", _ => new Model(), []),
+            new("/tags/{tag}", "Pages/tags/[tag]/Page.axaml", _ => new Model(), []),
+        ];
+        using var logs = new RecordedLogs();
+
+        var outcomes = await Warmup.RunAsync(pages, new ServiceCollection().BuildServiceProvider(), site.Handler, TestContext.Current.CancellationToken);
+        Warmup.Report(logs.CreateLogger("Aioros.Warmup"), outcomes, TimeSpan.FromMilliseconds(3));
+        var finished = await logs.WaitForAsync(static entry => entry.Message.StartsWith("Warm-up finished", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["/book/{id}", "/", "/tags/{tag}"], outcomes.Select(static outcome => outcome.Route));
+        Assert.Equal(("/book/bread", "bread", false), (book.Request?.Path, book.Request?.RouteValues["id"], outcomes[0].Deferred));
+        Assert.True(outcomes[2].Deferred);
+        Assert.Equal("/tags/{tag} is skipped, a route with parameters: no link of the app's pages, precompile source or sitemap gives a URL for it, so its first request compiles its plan", Assert.Single(logs.Entries, static entry => entry.Message.StartsWith("/tags", StringComparison.Ordinal)).Message);
+        Assert.Equal("Warm-up finished: 2 of 3 pages compiled in 3 ms, 1 with route parameters left to their first request", finished.Message);
+    }
+
+    private sealed class Unheld : IPlanNode
+    {
+        public void Write(ref HtmlOutput output, RenderScope scope) =>
+            throw new PlanMissException("a value the compiled page did not hold: White") { At = new SourcePosition("Pages/cellar/Page.axaml", 9, 4) };
+    }
+
+    [Fact]
     [Trait("AC", "SSR-19")]
     public async Task StaticPagesAreCompiledAtStartupAsync()
     {

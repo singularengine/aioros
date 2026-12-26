@@ -206,7 +206,28 @@ internal static class OverlayWriters
         }
 
         var probed = !DataValidationErrors.GetHasErrors(control);
-        using var probe = probed ? control.SetValue(DataValidationErrors.ErrorsProperty, Probe, BindingPriority.Animation) : null;
+        var probe = probed ? control.SetValue(DataValidationErrors.ErrorsProperty, Probe, BindingPriority.Animation) : null;
+        try
+        {
+            return ProbedLook(context, control, errors, probed);
+        }
+        finally
+        {
+            probe?.Dispose();
+            if (probed && DataValidationErrors.GetHasErrors(control))
+            {
+                control.SetCurrentValue(DataValidationErrors.ErrorsProperty, null);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The look of the message the control shows, the probe's when it had none: Avalonia's <c>DataValidationErrors</c> keeps
+    /// the errors it converted as their current value (<c>OnErrorsOrConverterChanged</c>'s <c>SetCurrentValue</c>), so taking
+    /// the probe back leaves the control in error until its current errors are set back to none, which the caller does.
+    /// </summary>
+    private static (string? Css, ImmutableArray<IPlanNode> Item, string Shown) ProbedLook(HtmlContext context, Control control, DataValidationErrors errors, bool probed)
+    {
         ThemeLooks.ExpandTemplates(errors);
         var shown = DataValidationErrors.GetErrors(control)?.Select(error => error is Exception exception ? exception.Message : error?.ToString()).ToHashSet(StringComparer.Ordinal) ?? [];
         if (errors.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Text is { } message && shown.Contains(message)) is not { } text)

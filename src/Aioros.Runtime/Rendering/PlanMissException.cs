@@ -20,4 +20,10 @@ public sealed class PlanMissException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>Where in the app's XAML the element the plan could not write is, when the plan knows it.</summary>
+    public SourcePosition? At { get; init; }
+
+    /// <summary>The position as a diagnostic leads with it (<c>Pages/Page.axaml(58,20): </c>), or nothing.</summary>
+    public string Located => At is null ? string.Empty : At + ": ";
 }

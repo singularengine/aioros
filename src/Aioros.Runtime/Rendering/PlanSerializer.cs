@@ -156,6 +156,7 @@ public static partial class PlanSerializer
 
         writer.WriteString("t", "learn");
         Spec(writer, "s", learned.Source);
+        Position(writer, learned.At);
         writer.WriteStartArray("ks");
         foreach (var key in learned.Keys)
         {
@@ -231,6 +232,7 @@ public static partial class PlanSerializer
     {
         writer.WriteString("t", "state-value");
         writer.WriteString("n", value.Name);
+        Position(writer, value.At);
         writer.WritePropertyName("b");
         return WriteNodes(writer, value.Body);
     }
@@ -293,12 +295,28 @@ public static partial class PlanSerializer
         return null;
     }
 
+    /// <summary>Writes a node's place in the app's XAML as its source, line and column, when it has one.</summary>
+    private static void Position(Utf8JsonWriter writer, SourcePosition? at)
+    {
+        if (at is null)
+        {
+            return;
+        }
+
+        writer.WriteStartArray("at");
+        writer.WriteStringValue(at.Source);
+        writer.WriteNumberValue(at.Line);
+        writer.WriteNumberValue(at.Column);
+        writer.WriteEndArray();
+    }
+
     private static string? Types(Utf8JsonWriter writer, TypeSwitchNode types)
     {
         writer.WriteString("t", "type");
         if (types.Exact)
         {
             writer.WriteBoolean("x", true);
+            Position(writer, types.At);
             writer.WritePropertyName("e");
             if (WriteNodes(writer, types.None) is { } none)
             {

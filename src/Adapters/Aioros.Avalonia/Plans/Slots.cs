@@ -96,6 +96,8 @@ internal sealed class AdapterFallback : ISlotFallback
         ["shape-view"] = static spec => Html.Vectors.BoundGeometry.Formatter("view", spec.Argument),
         ["shape-data"] = static spec => Html.Vectors.BoundGeometry.Formatter("data", spec.Argument),
         ["shape-rule"] = static spec => Html.Vectors.BoundGeometry.Formatter("rule", spec.Argument),
+        ["spanned-gradient"] = static spec => Html.Vectors.SpannedGradients.Formatter(spec.Argument, id: false),
+        ["spanned-gradient-id"] = static spec => Html.Vectors.SpannedGradients.Formatter(spec.Argument, id: true),
         ["ellipse"] = static spec => Html.Vectors.BoundEllipses.Formatter(spec.Argument),
         ["arc-element"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: false),
         ["arc-definitions"] = static spec => Html.Vectors.BoundArcs.Formatter(spec.Argument, definitions: true),

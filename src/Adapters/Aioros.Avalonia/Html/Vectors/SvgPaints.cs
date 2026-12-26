@@ -75,7 +75,14 @@ internal sealed class SvgPaints
         var argument = BoxedGradients.Argument(shape, property);
         if (BoxedGradients.Paint(shape.GetValue(property), argument) is not { } paint)
         {
-            return null;
+            if (property != global::Avalonia.Controls.Shapes.Shape.StrokeProperty || SpannedGradients.Argument(shape) is not { } spanned)
+            {
+                return null;
+            }
+
+            var geometric = BoundGeometry.Geometric(shape);
+            _pending.Add(Slot(shape, geometric, Plans.ValueFormat.SpannedGradient, spanned));
+            return $"url(#{Slot(shape, geometric, Plans.ValueFormat.SpannedGradientId, spanned)})";
         }
 
         _pending.Add(BoxedGradients.Defs(shape.GetValue(property), argument));

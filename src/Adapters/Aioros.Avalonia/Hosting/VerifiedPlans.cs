@@ -65,7 +65,7 @@ internal static class VerifiedPlans
         return DesignMarks.At(System.Text.Encoding.UTF8.GetString(body.WrittenSpan), at);
     }
 
-    private static (string Text, int? At)? Verified(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
+    internal static (string Text, int? At)? Verified(CompiledPage literal, CompiledPage planned, ImmutableArray<object?> models)
     {
         try
         {
@@ -102,8 +102,16 @@ internal static class VerifiedPlans
         }
 
         var rules = planned.Css.Split('\n').ToHashSet(StringComparer.Ordinal);
-        return literal.Css.Split('\n').FirstOrDefault(rule => !rules.Contains(rule)) is { } missing ? ($"the plan's style sheet lacks \"{missing}\"", Named(System.Text.Encoding.UTF8.GetString(expected.WrittenSpan), missing)) : null;
+        var body = System.Text.Encoding.UTF8.GetString(expected.WrittenSpan);
+        return literal.Css.Split('\n').FirstOrDefault(rule => !rules.Contains(rule) && !Unused(body, rule)) is { } missing ? ($"the plan's style sheet lacks \"{missing}\"", Named(body, missing)) : null;
     }
+
+    /// <summary>
+    /// Whether a rule of Avalonia's sheet styles no element of its render: a class rule whose class the body never names (a
+    /// look a writer computed for a part it then wrote otherwise), which the plan's sheet may leave out with the same page.
+    /// </summary>
+    private static bool Unused(string body, string rule) =>
+        rule.StartsWith('.') && rule.Skip(1).TakeWhile(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Any() && Named(body, rule) is null;
 
     /// <summary>Where Avalonia's render first names the class a rule of its sheet is for, or nothing when no element names it.</summary>
     private static int? Named(string body, string rule)

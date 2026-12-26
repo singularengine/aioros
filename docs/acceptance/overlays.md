@@ -48,6 +48,14 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
   - The browser's own menu is prevented and the popover opens at the pointer (its `--aioros-x` and `--aioros-y`), moved left or up to stay in the view near the right or bottom edge, with the focus on its first item
   - Shift+F10 on the focused area opens it at the area's bottom-left corner; a right click inside the open menu opens nothing else.
 
+### OVERLAY-22: A context menu opened before the overlay module loads opens once it has
+
+- **Given** an area marked `data-aioros-context` with its context menu popover, on a page whose overlay module (loaded on demand after the page) has not arrived yet
+- **When** the area is right-clicked, then the module arrives
+- **Then**
+  - The browser's own menu is prevented and nothing opens while the module is missing
+  - Once the module has loaded, the right click is replayed and the menu opens at the pointer where the click was.
+
 ### OVERLAY-06: Hover cards open and close after their delays
 
 - **Given** a control wrapped in `data-aioros-hover` with `data-open="700"` and `data-close="300"` and its `popover="hint"` card

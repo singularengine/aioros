@@ -106,7 +106,7 @@ internal static class BoundStyles
 
         Add(Bound(control, TextElement.ForegroundProperty) && Foreground(control), "color", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(Progress(control), "--pf", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
-        Add(control is Border && LocalBindings.IsBound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
+        Add(control is Border && Bound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);
         Add(Layer(control), "z-index", Visual.ZIndexProperty, ValueFormat.CssNumber, string.Empty);
@@ -218,7 +218,7 @@ internal static class BoundStyles
         for (var index = 0; index < stops.Count; index++)
         {
             context.Plan.Literal(index == 0 ? string.Empty : ",");
-            if (LocalBindings.IsBound(stops[index], GradientStop.ColorProperty))
+            if (LocalBindings.IsBound(stops[index], GradientStop.ColorProperty) && !Unconverted(control, stops[index]))
             {
                 context.Plan.Value(stops[index], GradientStop.ColorProperty, ValueFormat.Color);
             }
@@ -232,6 +232,16 @@ internal static class BoundStyles
 
         context.Plan.Literal(")");
     }
+
+    /// <summary>
+    /// Whether the stop's color is bound, with no converter, to text (a postcard's <c>From="#f4a261"</c>), which Avalonia's
+    /// binding does not turn into a <c>Color</c>: the stop keeps its default, transparent, whatever the model holds, as the
+    /// desktop draws it, so the plan writes it as a constant.
+    /// </summary>
+    private static bool Unconverted(Control control, GradientStop stop) =>
+        LocalBindings.Of(stop, GradientStop.ColorProperty) is { } binding && BindingFormats.Converter(binding) is null
+        && binding is IDescription { Description: { } path } && path.All(static letter => char.IsLetterOrDigit(letter) || letter is '.' or '_')
+        && PropertyPaths.Getter(path)(control.DataContext) is string;
 
     private static void WriteTransform(HtmlContext context, Control control, string separator)
     {

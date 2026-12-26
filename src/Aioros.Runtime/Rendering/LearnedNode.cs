@@ -14,12 +14,15 @@ public sealed record LearnedNode(ValueGetter Get, ImmutableArray<string> Keys, I
 
     public SlotSpec? Source { get; init; }
 
+    /// <summary>Where in the app's XAML the learned control is, which a miss names.</summary>
+    public SourcePosition? At { get; init; }
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var value = Get(scope.Current);
         if (!_index.TryGetValue(KeyOf(value), out var index))
         {
-            throw new PlanMissException($"the value '{PlanValues.Format(value)}' of '{Source?.Path}', which the compiled page did not hold");
+            throw new PlanMissException($"the value '{PlanValues.Format(value)}' of '{Source?.Path}', which the compiled page did not hold") { At = At };
         }
 
         PlanValues.WriteAll(ref output, Bodies[index].AsSpan(), scope);

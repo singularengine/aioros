@@ -60,7 +60,7 @@ internal static class TreeWriters
 
         var field = Selects(tree) ? Reserved(context, tree) : null;
 
-        var types = tree.ItemTemplate is null ? tree.DataTemplates.OfType<TreeDataTemplate>().Select(template => template.DataType).OfType<Type>().ToList() : [];
+        var types = tree.ItemTemplate is null ? tree.DataTemplates.Select(Declared).OfType<Type>().ToList() : [];
         using var standIn = All(tree).Any() ? null : StandIn(tree, types);
         ImmutableArray<IPlanNode> body;
         if (types.Count == 0)
@@ -83,6 +83,18 @@ internal static class TreeWriters
         var node = new TreeNode(Slots.Getter(source), body) { Source = source, Selection = selection, Selected = selection is null ? null : Slots.Getter(selection), Field = field };
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, node, ItemIdentity.Path(tree, All(tree).FirstOrDefault()?.DataContext)));
     }
+
+    /// <summary>
+    /// The data type a template of the tree declares, a <c>TreeDataTemplate</c>'s or a <c>DataTemplate</c>'s, which Avalonia
+    /// picks for each item by its type in the order the tree holds them (Rota's rooms, each a branch, and their chores, each
+    /// a leaf of a plain <c>DataTemplate</c>); nothing for a template that declares none.
+    /// </summary>
+    private static Type? Declared(global::Avalonia.Controls.Templates.IDataTemplate template) => template switch
+    {
+        TreeDataTemplate tree => tree.DataType,
+        global::Avalonia.Markup.Xaml.Templates.DataTemplate plain => plain.DataType,
+        _ => null,
+    };
 
     /// <summary>
     /// A stand-in item of each template's declared data type in a tree that is empty as the page is compiled, so the

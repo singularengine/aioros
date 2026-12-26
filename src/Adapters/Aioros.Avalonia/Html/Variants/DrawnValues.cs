@@ -13,8 +13,8 @@ namespace Aioros.Avalonia.Html.Variants;
 /// <summary>
 /// The bound properties of a control that draws itself (an activity ring's <c>Move</c>, a chart's <c>Candles</c>), whose
 /// drawing only its <c>Render</c> knows: the drawing is recorded for each combination of the values the page's controls of
-/// its type bound the same way hold (each item of a bound list included), and each render writes the drawing recorded for
-/// its values (<see cref="LearnedNode"/>, nested one property per level), so other values are rendered by the engine.
+/// its type bound the same way hold (each item of a bound list included), and each item a list's selection can give a path
+/// through it, and each render writes the drawing recorded for its values (<see cref="LearnedNode"/>, nested one property per level), so other values are rendered by the engine.
 /// A value has a key when it is a text, a number, a date, an enum, a record of those or a list of any of them. Each value
 /// is drawn with the control's transitions held, as the page draws a value its binding gives it first, never eased in.
 /// </summary>
@@ -125,8 +125,46 @@ internal static class DrawnValues
             }
         }
 
+        foreach (var sources in Selectable(control, root, properties, paths))
+        {
+            var keys = sources.Select(LearnedNode.KeyOf).ToArray();
+            if (found.Count < MostSelected && seen.Add(string.Join('\u001E', keys)))
+            {
+                found.Add((keys, sources));
+            }
+        }
+
         return found;
     }
+
+    private const int MostSelected = 64;
+
+    /// <summary>
+    /// The paths' values for each item a list's selection can take, when the paths go through a selection (<c>Selected.Profile</c>
+    /// where a list's <c>SelectedItem</c> is bound to <c>Selected</c> in the same scope): Avalonia's selection holds one of the
+    /// list's items only, so those are the values the paths can hold. Nothing when a property converts its value, or a value has no key.
+    /// </summary>
+    private static IEnumerable<object?[]> Selectable(Control control, Visual root, ImmutableArray<AvaloniaProperty> properties, string[] paths)
+    {
+        if (control.DataContext is not { } scope || properties.Any(property => LocalBindings.Of(control, property) is not { } binding || BindingFormats.Converter(binding) is not null))
+        {
+            return [];
+        }
+
+        return root.GetVisualDescendants().OfType<global::Avalonia.Controls.Primitives.SelectingItemsControl>()
+            .Where(list => ReferenceEquals(list.DataContext, scope))
+            .SelectMany(list => Selected(list) is { } selected && paths.Any(path => path.StartsWith(selected + ".", StringComparison.Ordinal)) && list.ItemsSource is IEnumerable items
+                ? items.Cast<object?>().Take(MostSelected).Select(item => Through(paths, selected, item, scope))
+                : [])
+            .Where(sources => sources.All(Keyed) && sources.Select((source, index) => source is null || properties[index].PropertyType.IsInstanceOfType(source)).All(static fits => fits));
+    }
+
+    private static string? Selected(global::Avalonia.Controls.Primitives.SelectingItemsControl list) =>
+        (LocalBindings.Of(list, global::Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty) as IDescription)?.Description;
+
+    /// <summary>The paths' values with the selection holding the item: a path through it read from the item, any other from the scope.</summary>
+    private static object?[] Through(string[] paths, string selected, object? item, object scope) =>
+        [.. paths.Select(path => path.StartsWith(selected + ".", StringComparison.Ordinal) ? PropertyPaths.Getter(path[(selected.Length + 1)..])(item) : PropertyPaths.Getter(path)(scope))];
 
     /// <summary>Whether a value's key names it alone: nothing, a text, a number, a date or time, an enum, a record of those, or a list of any of them.</summary>
     public static bool Keyed(object? value) => value switch

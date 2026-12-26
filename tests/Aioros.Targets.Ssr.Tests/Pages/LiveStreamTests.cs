@@ -13,14 +13,15 @@ public sealed partial class LiveStateTests
     {
         var token = TestContext.Current.CancellationToken;
         var (site, page, polls) = Polled();
+        await site.Handler.GetAsync(Site.Http(), page);
         var (stream, _) = await OpenAsync(site, page);
-        var feed = polls[0].Feed;
+        var feed = polls[^1].Feed;
         await feed.Subscribed.WaitAsync(token);
         var writes = new List<string>();
 
         feed.Give("4 of 12 counted");
         writes.Add(await stream.Body.Writes.ReadAsync(token));
-        polls[0].Answer("Harbour ahead");
+        polls[^1].Answer("Harbour ahead");
         writes.Add(await stream.Body.Writes.ReadAsync(token));
         await stream.DisposeAsync();
 
@@ -35,9 +36,10 @@ public sealed partial class LiveStateTests
     {
         var token = TestContext.Current.CancellationToken;
         var (site, page, polls) = Polled();
+        await site.Handler.GetAsync(Site.Http(), page);
         var (stream, name) = await OpenAsync(site, page);
         await using var open = stream;
-        var feed = polls[0].Feed;
+        var feed = polls[^1].Feed;
         await feed.Subscribed.WaitAsync(token);
         feed.Give("4 of 12 counted");
         await stream.Body.Writes.ReadAsync(token);

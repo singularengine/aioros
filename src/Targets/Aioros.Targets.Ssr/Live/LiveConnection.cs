@@ -61,10 +61,9 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     /// the moment the stream opens: each value they give later is pushed (<see cref="Streams"/>). A page the plan cannot write
     /// is left to the engine, whose render follows no stream past its answer.
     /// </summary>
-    public async ValueTask FollowStreamsAsync()
+    public void FollowStreams()
     {
-        var entry = await handler.EntryAsync(http, page, _loaded.Models, ThemeSwitch.Of(http));
-        if (!entry.Page.Reusable)
+        if (handler.CachedPlan(page, ThemeSwitch.Of(http)) is not { } plan)
         {
             return;
         }
@@ -73,7 +72,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         using var reading = Streams.Use();
         try
         {
-            entry.Page.Plan.RenderBody(body, _loaded.Models, _path, styles: new PageStyles());
+            plan.RenderBody(body, _loaded.Models, _path, styles: new PageStyles());
         }
         catch (PlanMissException)
         {

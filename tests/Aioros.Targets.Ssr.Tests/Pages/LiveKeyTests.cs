@@ -419,6 +419,63 @@ public sealed class LiveKeyTests
         Assert.Equal(["data: <p>sold</p>\n\n", ": keep-alive\n\n", "data: <p>restocked</p>\n\n"], writes);
     }
 
+    [Fact]
+    [Trait("AC", "SSR-947")]
+    public async Task AStreamWhoseVisitorLeavesDuringARefreshEndsQuietlyAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var lifetime = new LeavingLifetime();
+        var runs = 0;
+        var page = new PageDefinition("/inbox", "Pages/inbox/Page.axaml", static _ => throw new InvalidOperationException("A model with a loader is created from its data."), [], Live: true)
+        {
+            Loader = new LoaderDefinition(
+                (services, _, _) =>
+                {
+                    services.GetRequiredService<IDataKeys>().Read("sales");
+                    runs++;
+                    return ValueTask.FromResult(new LoaderOutcome("sold"));
+                },
+                static (_, data) => new Model((string)data!))
+            {
+                Receive = static (model, data) => ((Model)model).Title = (string)data!,
+            },
+        };
+        await using var services = Services();
+        var stream = new SignalStream();
+        var http = Site.Http(body: stream);
+        http.Features.Set<Microsoft.AspNetCore.Http.Features.IHttpRequestLifetimeFeature>(lifetime);
+        http.RequestServices = services.CreateScope().ServiceProvider;
+        http.Request.Path = "/inbox/live";
+        var live = LiveUpdates.StreamAsync(http, page, site.Handler);
+        await stream.Writes.ReadAsync(token);
+
+        lifetime.Leave();
+        services.GetRequiredService<DataVersions>().Invalidate("sales");
+        var ended = await Record.ExceptionAsync(() => live);
+
+        Assert.Equal(2, runs);
+        Assert.Null(ended);
+    }
+
+    private sealed class LeavingLifetime : Microsoft.AspNetCore.Http.Features.IHttpRequestLifetimeFeature
+    {
+        private bool _leaving;
+
+        public CancellationToken RequestAborted
+        {
+            get => new(_leaving);
+            set => throw new NotSupportedException();
+        }
+
+        public void Leave()
+        {
+            _leaving = true;
+        }
+
+        public void Abort() => Leave();
+    }
+
     private static ServiceProvider Services(IUiThread? ui = null, TimeProvider? clock = null, TimeSpan? heartbeat = null) => (ui is null ? new ServiceCollection() : new ServiceCollection().AddSingleton(ui))
         .AddSingleton(clock ?? TimeProvider.System)
         .AddSingleton(new Aioros.Targets.Ssr.Hosting.SsrOptions { LiveHeartbeat = heartbeat ?? Aioros.Targets.Ssr.Hosting.SsrOptions.DefaultLiveHeartbeat })

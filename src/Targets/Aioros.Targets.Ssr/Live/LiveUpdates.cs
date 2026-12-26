@@ -87,7 +87,7 @@ public static class LiveUpdates
                 }
             }
         }
-        catch (OperationCanceledException) when (ended.IsCancellationRequested)
+        catch (OperationCanceledException) when (ended.IsCancellationRequested || http.RequestAborted.IsCancellationRequested)
         {
             await stop.CancelAsync();
         }

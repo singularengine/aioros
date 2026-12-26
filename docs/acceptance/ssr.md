@@ -3010,6 +3010,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 *Precedent: React and Blazor skip a render whose output did not change (React's bail-out on an equal state, Blazor's diff of render trees that sends no batch for an empty diff); found in the lab's Pulse and Ledger, whose pushes repeated the page.*
 
+
+### SSR-947: A live stream whose visitor leaves during a refresh ends quietly
+
+*Precedent: ASP.NET Core treats a cancelled `RequestAborted` as the visitor leaving, not as a failure, and its server-sent events result ends without an error when it is cancelled; .NET runs a linked token's cancellation as a callback, so the request's token can read cancelled before the stream's own linked token does. Found by #304's CI, where `ALivePushIdenticalToTheLastOneIsNotSentAsync` failed with the refresh's `OperationCanceledException`.*
+
+- **Given** a live page whose loader reads a data key, streamed to a connection
+- **When** the key is invalidated and the visitor leaves while its loader reruns (`RequestAborted` cancelled), before the stream's own end has heard it
+- **Then** the stream ends without an exception, as it does when the visitor leaves between two pushes.
 ### SSR-607: A post answered with the whole page is not pushed back to its connection
 
 - **Given** a live page streamed to a browser, whose post on that connection changes its model and is answered with the whole page

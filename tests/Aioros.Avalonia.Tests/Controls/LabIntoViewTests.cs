@@ -34,6 +34,39 @@ public sealed class LabIntoViewTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-204")]
+    public async Task WhatThePagesCodeBringsIntoViewInASnappingViewerStaysWhereAvaloniasLeastScrollPutsItAsync()
+    {
+        var hall = new Hall();
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/hall", "SnappedIntoView", _ => hall));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 600, Height = 700 } });
+        await page.GotoAsync(PageServer.Address(app) + "/hall");
+        const string Viewer = "() => [...document.querySelectorAll('*')].find(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX == 'auto')";
+        const string Frames = "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))";
+        var snapping = await page.EvaluateAsync<string>("() => getComputedStyle((" + Viewer + ")()).scrollSnapType");
+        var offsets = new List<double>();
+        foreach (var pick in new[] { 7, 0, 2 })
+        {
+            await page.Locator("[role=radiogroup] label").Nth(pick).ClickAsync();
+            await page.WaitForFunctionAsync($"() => !document.querySelector('form[aria-busy=\"true\"]') && document.querySelector('[aria-label=\"w{pick}\"]')?.closest('[data-aioros-into-view]')");
+            await page.EvaluateAsync(Frames);
+            offsets.Add(await page.EvaluateAsync<double>("() => (" + Viewer + ")().scrollLeft"));
+        }
+
+        Assert.Equal("x mandatory", snapping);
+        Assert.Equal([1800d, 0d, 300d], offsets);
+        var box = await page.EvaluateAsync<double[]>("() => { const r = (" + Viewer + ")().getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }");
+        await page.Mouse.MoveAsync((float)box[0], (float)box[1]);
+        await page.Mouse.WheelAsync(0, 100);
+        await page.EvaluateAsync(Frames);
+        Assert.Equal(300d, await page.EvaluateAsync<double>("() => (" + Viewer + ")().scrollLeft"));
+        await page.Mouse.WheelAsync(100, 0);
+        await page.WaitForFunctionAsync("() => { const s = (" + Viewer + ")(); return !s.hasAttribute('data-aioros-unsnapped') && (s.scrollLeft + 150) % 300 === 0 && s.scrollLeft > 300; }");
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-600")]
     public async Task APostWhoseHandlersBringAnElementIntoViewIsAnsweredWithItMarkedAsync()
     {

@@ -1633,6 +1633,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: LiveView, which ignores the server's value for an input changed since the event was pushed and sends the next change once the previous one is acknowledged (`phx-change` with its pending-ack refs).*
 
+### SSR-902: A choice a page's script gives a value while a post is in flight is posted with that value
+
+*Precedent: a radio's or a check box's value is its `value` attribute, so a morph that writes the answer's attributes overwrites what the page's script gave it, where Idiomorph's `ignoreActiveValue` and LiveView's pending-ack refs leave a field the visitor changed since the event was sent as it is (SSR-191 keeps the checked state). Found in the lab's Gridlock, whose grid posts the current cell as its row radio's value (`row,column`): a Down pressed while the click's post was answered was posted as the bare row the answer wrote, so the name box stayed on C2.*
+
+- **Given** a page with a radio group marked `data-change` whose values the server writes as `a`, `b` and `c`, whose post the server is still answering, in a browser
+- **When** the page's script checks the second radio with the value `b,1` and raises its change, then, while that post is in flight, checks the third with the value `c,2` and raises its change
+- **Then** the posts carry `b,1` and then `c,2`, and once no post is pending the radios hold the values the last answer wrote.
+
 ## Page style
 
 ### SSR-193: Keyed styles are written once in the head

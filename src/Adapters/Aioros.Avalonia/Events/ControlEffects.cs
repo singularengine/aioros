@@ -15,7 +15,9 @@ namespace Aioros.Avalonia.Events;
 /// state: every post builds the page anew, so the classes a handler added or removed, the plain values it set (a number, a
 /// flag, a text, an enum; never a bound one) and the viewport handlers it released travel sealed in <c>_se</c> and are put
 /// back on the next post's page before anything else, as Blazor Server keeps a component's state and Web Forms its view
-/// state. Controls are named by their place in the logical tree, inside their keyed list item when they stand in one.
+/// state. Controls are named by their place in the logical tree, inside their keyed list item when they stand in one; what
+/// a post changed and put back stays with the control it was put on, named by the place it has when the answer is written,
+/// as React keeps a component's state with its fiber and not with an index (HANDLERS-22).
 /// </summary>
 internal static class ControlEffects
 {
@@ -27,22 +29,22 @@ internal static class ControlEffects
 
     private static readonly AttachedProperty<Recorded?> RecordedProperty = AvaloniaProperty.RegisterAttached<Recorded, Control, Recorded?>("AiorosEffects");
 
-    /// <summary>The controls' state as it stands, before a handler runs.</summary>
-    public static Dictionary<string, State> Snapshot(Control root) => Named(root).ToDictionary(static named => named.Key, static named => StateOf(named.Control), StringComparer.Ordinal);
+    /// <summary>The controls' state as it stands before a handler runs, on the page laid out as the handler finds it.</summary>
+    public static Dictionary<Control, State> Snapshot(Control root) => Named(root).ToDictionary(static named => named.Control, static named => StateOf(named.Control));
 
-    /// <summary>Records what changed since the snapshot with what earlier posts recorded.</summary>
-    public static void Record(Control root, Dictionary<string, State> before)
+    /// <summary>Records what changed on each control since the snapshot with what earlier posts recorded; a control the handler built has no change of its own.</summary>
+    public static void Record(Control root, Dictionary<Control, State> before)
     {
         var recorded = root.GetValue(RecordedProperty) ?? new Recorded();
-        foreach (var (key, control) in Named(root))
+        foreach (var (_, control) in Named(root))
         {
-            if (!before.TryGetValue(key, out var was))
+            if (!before.TryGetValue(control, out var was))
             {
                 continue;
             }
 
             var now = StateOf(control);
-            var entry = recorded.Entry(key);
+            var entry = recorded.Entry(control);
             foreach (var name in now.Classes.Except(was.Classes))
             {
                 entry.Classes[name] = true;
@@ -64,19 +66,22 @@ internal static class ControlEffects
         root.SetValue(RecordedProperty, recorded);
     }
 
-    /// <summary>Puts back on a fresh page what the handlers of earlier posts changed, when the post carries it; whether it carried any.</summary>
+    /// <summary>Puts back on a fresh page, laid out as the page that recorded it was, what the handlers of earlier posts changed, when the post carries it; whether it carried any.</summary>
     public static bool Restore(Window window, Control root, IReadOnlyDictionary<string, string> form)
     {
-        if (!form.TryGetValue(HandlerForms.EffectsField, out var text) || Parse(text) is not { Entries.Count: > 0 } recorded)
+        if (!form.TryGetValue(HandlerForms.EffectsField, out var text) || Parse(text) is not { Count: > 0 } parsed)
         {
             return false;
         }
 
+        Hosting.Realization.Measure(window);
+        var recorded = new Recorded();
         foreach (var (key, control) in Named(root))
         {
-            if (recorded.Entries.TryGetValue(key, out var entry))
+            if (parsed.TryGetValue(key, out var entry))
             {
                 Apply(control, entry);
+                recorded.Entries[control] = entry;
             }
         }
 
@@ -88,7 +93,7 @@ internal static class ControlEffects
     /// <summary>Writes what the handlers changed in its sealed hidden input, when they changed anything.</summary>
     public static void Write(HtmlContext context, Control root)
     {
-        if (root.GetValue(RecordedProperty) is not { } recorded || Text(recorded) is not { Length: > 0 } text)
+        if (root.GetValue(RecordedProperty) is not { } recorded || Text(root, recorded) is not { Length: > 0 } text)
         {
             return;
         }
@@ -129,7 +134,11 @@ internal static class ControlEffects
         }
     }
 
-    /// <summary>The page's controls, each by its number in the logical tree's order among those of its keyed list item (or outside any).</summary>
+    /// <summary>
+    /// The page's controls, each by its number in the logical tree's order among those of its keyed list item, or among
+    /// those outside any list; a control in an item of a list without keys has no name, so the items a list holds or
+    /// realizes never move the names of the controls around it.
+    /// </summary>
     private static IEnumerable<(string Key, Control Control)> Named(Control root)
     {
         var numbers = new Dictionary<UInt128, int>();
@@ -143,6 +152,10 @@ internal static class ControlEffects
                 number = numbers.GetValueOrDefault(key);
                 numbers[key] = number + 1;
             }
+            else if (Listed(control, root))
+            {
+                continue;
+            }
             else
             {
                 number = outside++;
@@ -150,6 +163,20 @@ internal static class ControlEffects
 
             yield return (number.ToString(CultureInfo.InvariantCulture) + ItemKeys.Suffix(item), control);
         }
+    }
+
+    /// <summary>Whether the control is an item a bound list generated, or stands in one.</summary>
+    private static bool Listed(Control control, Control root)
+    {
+        for (var current = control; current is not null && !ReferenceEquals(current, root); current = current.Parent as Control)
+        {
+            if (current.Parent is ItemsControl { ItemsSource: not null })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static State StateOf(Control control)
@@ -175,11 +202,16 @@ internal static class ControlEffects
         return new State([.. control.Classes.Where(name => !name.StartsWith(':') && !bound.Contains(name))], values, WebViewports.Listens(control));
     }
 
-    private static string Text(Recorded recorded)
+    private static string Text(Control root, Recorded recorded)
     {
         var text = new StringBuilder();
-        foreach (var (key, entry) in recorded.Entries)
+        foreach (var (key, control) in Named(root))
         {
+            if (!recorded.Entries.TryGetValue(control, out var entry))
+            {
+                continue;
+            }
+
             foreach (var (name, on) in entry.Classes)
             {
                 Line(text, key, ClassKind, name, on ? "1" : "0");
@@ -202,9 +234,9 @@ internal static class ControlEffects
     private static void Line(StringBuilder text, string key, char kind, string name, string value) =>
         text.Append(key).Append('\t').Append(kind).Append('\t').Append(Escape(name)).Append('\t').Append(Escape(value)).Append('\n');
 
-    private static Recorded? Parse(string text)
+    private static Dictionary<string, Entry>? Parse(string text)
     {
-        var recorded = new Recorded();
+        var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = line.Split('\t');
@@ -213,7 +245,12 @@ internal static class ControlEffects
                 return null;
             }
 
-            var entry = recorded.Entry(parts[0]);
+            if (!entries.TryGetValue(parts[0], out var entry))
+            {
+                entry = new Entry();
+                entries[parts[0]] = entry;
+            }
+
             switch (parts[1][0])
             {
                 case ClassKind when parts[3] is "1" or "0":
@@ -230,7 +267,7 @@ internal static class ControlEffects
             }
         }
 
-        return recorded;
+        return entries;
     }
 
     private static string Escape(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\t", "\\t", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
@@ -271,17 +308,17 @@ internal static class ControlEffects
         public bool Released { get; set; }
     }
 
-    /// <summary>What the handlers of a page's posts changed, by control.</summary>
+    /// <summary>What the handlers of a page's posts changed, by the control they changed.</summary>
     private sealed class Recorded
     {
-        public Dictionary<string, Entry> Entries { get; } = new(StringComparer.Ordinal);
+        public Dictionary<Control, Entry> Entries { get; } = [];
 
-        public Entry Entry(string key)
+        public Entry Entry(Control control)
         {
-            if (!Entries.TryGetValue(key, out var entry))
+            if (!Entries.TryGetValue(control, out var entry))
             {
                 entry = new Entry();
-                Entries[key] = entry;
+                Entries[control] = entry;
             }
 
             return entry;

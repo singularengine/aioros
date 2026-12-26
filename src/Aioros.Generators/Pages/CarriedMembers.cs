@@ -99,11 +99,17 @@ internal sealed class CarriedMembers
     /// <summary>
     /// What the change hooks of <paramref name="entry"/> build that may not travel: its siblings the page carries, which a
     /// post may leave out for their size, and whether they write state the page does not carry at all (forgotten, or of
-    /// a type the web cannot carry); nothing for a member whose hooks build neither.
+    /// a type the web cannot carry, or what a ReactiveUI pipeline observing it builds); nothing for a member whose hooks build neither.
     /// </summary>
     private CarriedReplay? Replay(INamedTypeSymbol owner, string prefix, CarriedEntry entry, List<CarriedEntry> carried, Func<string, bool> forgotten)
     {
-        var builds = _state.Hooks(owner).Builds(entry.Name, entry.Type);
+        var hooks = _state.Hooks(owner);
+        var builds = hooks.Builds(entry.Name, entry.Type);
+        if (hooks.Observed(entry.Name))
+        {
+            return new CarriedReplay(true, [.. carried.Where(other => other.Name != entry.Name && builds.Contains(other.Name)).Select(other => prefix + other.Name)]);
+        }
+
         if (builds.Count == 0)
         {
             return null;

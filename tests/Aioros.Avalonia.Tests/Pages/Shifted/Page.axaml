@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Shifting"
+             x:Class="Aioros.Avalonia.Tests.Pages.ShiftedPage">
+  <UserControl.Styles>
+    <Style Selector="Border.lit"><Setter Property="Opacity" Value="0.5" /></Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <ListBox ItemsSource="{Binding Notes}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Border Name="Tile" AutomationProperties.Name="tile" Width="100" Height="40" Background="Gray" Tapped="OnTapped" />
+    <TextBlock Name="Caption" Width="120" Text="Caption" />
+    <Button Content="Take" Command="{Binding TakeCommand}" />
+  </StackPanel>
+</UserControl>

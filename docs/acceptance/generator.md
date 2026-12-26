@@ -924,6 +924,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated, and the first model's text is written after the method and read back into a model created anew, then into one holding fewer records
 - **Then** the first model carries the list with no diagnostic; each restored record has the text's `IsWhite` and the command of the new model; the text naming more records than the model holds is refused; the other two lists are `warning AIOROS044`, naming the line that creates the record and the one whose copy sets its command.
 
+### GENERATOR-655: A member a ReactiveUI pipeline of its model observes is replayed through its setter
+
+*Precedent: ReactiveUI's `WhenAnyValue` (and `WhenAny`, `ObservableForProperty`) emits when the property raises `PropertyChanged`, and `ToProperty` keeps what the pipeline computed in an `ObservableAsPropertyHelper` the model builds in its constructor, as a `ReactiveCommand` keeps the can-execute it observes; on the desktop the model lives and its pipelines hold what they computed, while a model created anew for a post holds what they computed from its initial values, so a member restored quietly leaves them stale. Web Forms raised a control's change event on a postback for the same reason (GENERATOR-469). Found in the lab's Chorus, whose repertoire, filtered by `WhenAnyValue(x => x.Search)` into `ToProperty`, came back unfiltered once the carried search was restored, so "Add" on a filtered piece named an item the page did not write and did nothing.*
+
+- **Given** a model whose constructor observes `Query` (`x => x.Query`) and `Band` (`x => x.Band.Length`) through ReactiveUI's `this.WhenAnyValue` and keeps the observables, observes `Hint` through an app's own method named `WhenAnyValue`, and has a settable `Plain` nothing observes
+- **When** the page registry is generated
+- **Then** `Query` and `Band` carry a replay writer they always use, and `Query`'s raises its `PropertyChanged` where its quiet writer does not; `Hint` and `Plain` carry none.
+
 ## Kept page state
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*

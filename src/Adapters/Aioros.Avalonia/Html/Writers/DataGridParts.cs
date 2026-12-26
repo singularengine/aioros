@@ -143,9 +143,23 @@ internal static class DataGridParts
 
     private static string Count(DataGridCollectionViewGroup group) => group.ItemCount.ToString(CultureInfo.InvariantCulture);
 
-    private static IEnumerable<(DataGridRowGroupHeader Header, DataGridCollectionViewGroup Group)> Headers(DataGrid grid) =>
-        grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Where(header => header.IsVisible && header.DataContext is DataGridCollectionViewGroup)
-            .Select(header => (header, (DataGridCollectionViewGroup)header.DataContext!));
+    /// <summary>
+    /// The header of each group of the grid's view, in the view's order: the one it shows for the group, or one it realized
+    /// for the group and keeps hidden, as it does with the headers it recycles when a post refreshes its view into the
+    /// groups it had; a header it holds for a group the view no longer has is none.
+    /// </summary>
+    private static IEnumerable<(DataGridRowGroupHeader Header, DataGridCollectionViewGroup Group)> Headers(DataGrid grid)
+    {
+        var realized = grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().ToList();
+        foreach (var group in (grid.ItemsSource as DataGridCollectionView)?.Groups?.OfType<DataGridCollectionViewGroup>() ?? [])
+        {
+            var mine = realized.FindAll(header => ReferenceEquals(header.DataContext, group));
+            if ((mine.Find(header => header.IsVisible) ?? mine.FirstOrDefault()) is { } header)
+            {
+                yield return (header, group);
+            }
+        }
+    }
 
     /// <summary>A group's header, its key's text written as <paramref name="key"/> and its count's digits as <paramref name="count"/>.</summary>
     private static string Header(DataGridRowGroupHeader header, DataGridCollectionViewGroup group, int columns, string key, string count)

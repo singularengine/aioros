@@ -83,6 +83,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A grouped `DataGrid` writes the header of each group of its view whose rows it writes, also when the engine laid its rows out shorter than their details need and the grid hid the header, so a post no longer drops it; and a planned grid's bound selection is described, so a row picked on the web stays on the plan (Relay, ITEMS-333, ITEMS-337).
 - A member a ReactiveUI pipeline of its model observes (`this.WhenAnyValue(x => x.Search)` into `ToProperty`) is restored through its setter, so the pipeline's `ObservableAsPropertyHelper` holds what it computes from the carried value; "Add" on a filtered list did nothing since #285 (Chorus, GENERATOR-655).
 - What a code-behind handler changed (a class, a local value) is replayed on the control it changed even when the page's tree moved since (an item added above it, a list's containers realized), and a control inside an item of a list without keys travels no change; the effects were kept by place and landed on other controls after an Undo (Forge, HANDLERS-22).
 - A radio or check box whose value the page's script changed while a post was in flight keeps that value when the answer arrives, so the next post carries it; a data grid's Down after a click posted the bare row and the current cell stayed put (Gridlock, SSR-902).

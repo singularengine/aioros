@@ -312,3 +312,40 @@ public sealed class FamilyTree(Relative? selected, params Relative[] roots)
         return new(june, new Relative("Maya", new Relative("Peter")), june);
     }
 }
+
+public sealed class SearchedMail
+{
+    private readonly List<MailRow> _rows = [new("Today", "Release"), new("Today", "Lunch"), new("Monday", "Hiring plan"), new("Monday", "Offsite")];
+
+    public SearchedMail()
+    {
+        Messages = new global::Avalonia.Collections.DataGridCollectionView(_rows) { Filter = row => ((MailRow)row).Subject.Contains(Search, StringComparison.Ordinal) && ((MailRow)row).Day.Contains(Day, StringComparison.Ordinal) };
+        Messages.GroupDescriptions.Add(new global::Avalonia.Collections.DataGridPathGroupDescription(nameof(MailRow.Day)));
+    }
+
+    public global::Avalonia.Collections.DataGridCollectionView Messages { get; }
+
+    public MailRow? Selected { get; set; }
+
+    public string Day
+    {
+        get;
+        set
+        {
+            field = value;
+            Messages.Refresh();
+            Selected = Messages.Cast<MailRow>().FirstOrDefault();
+        }
+    } = string.Empty;
+
+    public string Search
+    {
+        get;
+        set
+        {
+            field = value;
+            Messages.Refresh();
+            Selected = Messages.Cast<MailRow>().FirstOrDefault();
+        }
+    } = string.Empty;
+}

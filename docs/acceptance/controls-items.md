@@ -986,3 +986,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a tab control bound to pipelines, its content template a list of the pipeline's stages each written as an app control whose string `Tone`, bound to the stage's status without a converter, sets its pseudo-classes in the control's code, the shown pipeline's stages only `done` and `running` and another tab's `failed` and `queued`
 - **When** the page is compiled and written from its plan for other pipelines whose statuses are among those the compiled tabs held
 - **Then** the page keeps its plan, also read back from a plans file, and writes each tab as Avalonia renders it (`>Audit<` for a failed stage).
+
+### ITEMS-337: A grouped grid with tall details writes its groups' headers after a post
+
+*Precedent: Avalonia's `DataGrid` writes a group's `DataGridRowGroupHeader` before the group's first row and hides the headers it scrolls past or recycles, though the group is still its view's (`DataGridCollectionView.Groups`); the web has no viewport to scroll the header out of, so a page writes the header of every group of the view whose rows it writes, the one shown, or the one realized for the group when the grid laid its rows out in a shorter window than they need. Found in the lab's Relay, whose inbox lost its "Today" header on the web after a search and a change of folder, the selected row's details taller than the rows the engine had laid out.*
+
+- **Given** a data grid over the model's collection view grouped by day and filtered by two texts bound to the model, its selected item bound to the model, its selected row's details 90 px tall
+- **When** the page is posted with a search that keeps one message of one day, selected
+- **Then** the engine renders it and writes the one group's header (`aria-label="Today"`), as Avalonia shows it above the row.

@@ -264,6 +264,30 @@ public sealed class LimitPlanTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-337")]
+    public async Task AGroupedGridWithTallDetailsWritesItsGroupsHeadersAfterAPostAsync()
+    {
+        const string Body = """
+            <DockPanel Height="500" Width="600">
+              <TextBox DockPanel.Dock="Top" Text="{Binding Search}" />
+              <TextBox DockPanel.Dock="Top" Text="{Binding Day}" />
+              <DataGrid ItemsSource="{Binding Messages}" SelectedItem="{Binding Selected}" RowDetailsVisibilityMode="VisibleWhenSelected" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" Width="*" />
+                </DataGrid.Columns>
+                <DataGrid.RowDetailsTemplate><DataTemplate x:DataType="m:MailRow"><TextBlock Text="{Binding Day}" Height="90" /></DataTemplate></DataGrid.RowDetailsTemplate>
+              </DataGrid>
+            </DockPanel>
+            """;
+        var posted = await fixture.PostInOrderAsync(Body, new SearchedMail { Day = "Today", Search = "Lunch" }, ("f0", "Lunc"), ("f1", ""), ("f2", "0"));
+        var html = EngineFixture.Body(posted.Page!, new SearchedMail { Day = "Today", Search = "Lunc" });
+
+        Assert.Equal(PostStatus.Rendered, posted.Status);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(html, "data-aioros-group"));
+        Assert.Contains("aria-label=\"Today\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-335")]
     public async Task AButtonInAPlannedGridsRowsIsNumberedAsTheEngineNumbersItAsync()
     {

@@ -51,6 +51,11 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
             return Local(local);
         }
 
+        if (ShownPaths.TryRead(path, out var inner, out var unreached, out var whenNull, out var format))
+        {
+            return Shown(Reaching(StreamedPaths.Inner(inner)), unreached, whenNull, format);
+        }
+
         if (StreamedPaths.TryRead(path, out var streamed, out var unset))
         {
             return Silenced(streamed, unset);
@@ -65,6 +70,54 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
         var stream = Getter(streamed[..^1]);
         var current = new Member(this, Stream);
         return scope => StreamReads.Read(stream(scope), current.Read) is (true, var value) ? value : unset;
+    }
+
+    /// <summary>A text's value as its binding shows it (<see cref="ShownPaths"/>): the fallback where the path reaches no value, the null text where it reaches null, the formatted value otherwise.</summary>
+    private static ValueGetter Shown(Func<object?, (bool Reached, object? Value)> read, string? unreached, string? whenNull, string? format) => scope =>
+        read(scope) is not (true, var value) ? unreached
+        : value is null && whenNull is not null ? whenNull
+        : format is null ? value
+        : string.Format(CultureInfo.CurrentCulture, format, value);
+
+    /// <summary>The value at a path and whether the path reaches it: no member on the way is null, no index is past its list's end, no stream is silent.</summary>
+    private Func<object?, (bool Reached, object? Value)> Reaching(string path)
+    {
+        if (path.StartsWith('^'))
+        {
+            var dot = path.IndexOf('.', StringComparison.Ordinal);
+            var depth = int.Parse(path.AsSpan(1, (dot < 0 ? path.Length : dot) - 1), CultureInfo.InvariantCulture);
+            var rest = dot < 0 ? static scope => (true, scope) : Reaching(path[(dot + 1)..]);
+            return _ => rest(OuterScopes.At(depth));
+        }
+
+        if (LocalPaths.TryRead(path, out var local))
+        {
+            var read = Local(local);
+            return scope => (true, read(scope));
+        }
+
+        Member[] members = path.Length == 0 ? [] : [.. Steps(path).Select(name => new Member(this, name))];
+        return scope => Reach(members, scope);
+    }
+
+    private static (bool Reached, object? Value) Reach(Member[] members, object? scope)
+    {
+        var current = scope;
+        foreach (var member in members)
+        {
+            if (current is null || !member.Reaches(current))
+            {
+                return (false, null);
+            }
+
+            (var given, current) = member.IsStream ? StreamReads.Read(current, member.Read) : (true, member.Read(current));
+            if (!given)
+            {
+                return (false, null);
+            }
+        }
+
+        return (true, current);
     }
 
     private static ValueGetter Walk(Member[] members) => scope =>
@@ -93,7 +146,7 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
     public static IEnumerable<string> Steps(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return StepsOf(ConvertedPaths.Inner(StreamedPaths.Inner(path)));
+        return StepsOf(ConvertedPaths.Inner(StreamedPaths.Inner(ShownPaths.Inner(path))));
     }
 
     private static IEnumerable<string> StepsOf(string path)
@@ -138,6 +191,7 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
     public Action<object?, object?> Setter(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        path = ShownPaths.Inner(path);
         if (ConvertedPaths.TryRead(path, out var convert))
         {
             return fallback?.Back(convert, this) ?? Ignored;
@@ -207,7 +261,7 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
             return;
         }
 
-        var (owner, member) = Last(ConvertedPaths.Inner(path));
+        var (owner, member) = Last(ConvertedPaths.Inner(ShownPaths.Inner(path)));
         if (generated && !member.StartsWith('^') && !member.StartsWith('[') && owner(scope) is { } target)
         {
             MemberAccessors.Setter(target.GetType(), member);
@@ -263,6 +317,9 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
 
         /// <summary>Whether the step reads a stream's current value (<see cref="Stream"/>), which <see cref="StreamReads"/> reads.</summary>
         public bool IsStream { get; } = name == Stream;
+
+        /// <summary>Whether the step reaches a value on the target: an index within its list, or any member.</summary>
+        public bool Reaches(object target) => _index < 0 || target is not IList list || _index < list.Count;
 
         public object? Read(object target)
         {

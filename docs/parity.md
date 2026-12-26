@@ -166,7 +166,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Primitives.Track` | unmeasured | Part of `Slider`: the range input's track and fill, styled in CSS | RANGES-03 |
 | `Avalonia.Controls.Primitives.UniformGrid` | unmeasured | Flex and CSS grid, borders, scrolling | LAYOUT-03 |
 | `Avalonia.Controls.Primitives.VisualLayerManager` | n/a | Internal layer manager |  |
-| `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text | RANGES-04, RANGES-05, RANGES-40, RANGES-41 |
+| `Avalonia.Controls.ProgressBar` | unmeasured | `<progress>`, determinate or indeterminate, with its text; a color the model gives, also through a converter, in its inline `--pf` | RANGES-04, RANGES-05, RANGES-40, RANGES-41, RANGES-170, RANGES-171 |
 | `Avalonia.Controls.RadioButton` | unmeasured | `<input type=radio>` in a `<label>`, one name per group; a text content bound to an item (`Content="{Binding}"`) is a slot, as for a check box and a switch | BUTTONS-08, BUTTONS-09, BUTTONS-320 |
 | `Avalonia.Controls.RefreshContainer` | unmeasured | Its content only, in a box that takes the container's place: pull to refresh is the browser's reload, which renders the page again, unless the page's code handles `RefreshRequested`: then a finger's pull from the content's edge (a mouse's where `IsMouseEnabled`) past 80 px, 0.8 of the visualizer's 100, posts it and the server raises it with its deferral, as `RequestRefresh` does from code; the browser's own pull is kept off the content, and the visualizer is not drawn | NAVIGATION-14, POINTER-15, POINTER-16 |
 | `Avalonia.Controls.RefreshVisualizer` | n/a | Pull-to-refresh indicator: the browser draws its own when the page is pulled to reload |  |
@@ -318,7 +318,7 @@ Settable styled and attached properties of the layout types.
 | `ColumnDefinition.Width` | unmeasured | Pixels, `Auto` as `max-content` (Avalonia measures an `Auto` column with an infinite width; a wrapping text keeps CSS's width of its unwrapped line, where Avalonia takes its widest wrapped line), stars as `minmax(0,Nfr)` | LAYOUT-02, LAYOUT-134 |
 | `Decorator.Child` | unmeasured |  | LAYOUT-06 |
 | `Decorator.Padding` | unmeasured | `padding` | LAYOUT-04, ENGINE-36, ENGINE-159 |
-| `DefinitionBase.SharedSizeGroup` | unmeasured | Each grid is its own CSS grid; a shared column is written at the width Avalonia lays its group out at, never narrower than its content (`minmax(max-content, …)`); in a bound list the page is the engine's | LAYOUT-135 |
+| `DefinitionBase.SharedSizeGroup` | unmeasured | Each grid is its own CSS grid; a shared column is written at the width Avalonia lays its group out at, never narrower than its content (`minmax(max-content, …)`); in a scope a bound list holds members in, the share module sets each group's widest track, as the browser lays the members out, on the scope (`--aioros-share-<group>`), and the page keeps its plan | LAYOUT-135, LAYOUT-205 |
 | `DockPanel.Dock` | unmeasured |  | LAYOUT-08 |
 | `DockPanel.HorizontalSpacing` | unmeasured |  | LAYOUT-08 |
 | `DockPanel.LastChildFill` | unmeasured |  | LAYOUT-08 |
@@ -326,7 +326,7 @@ Settable styled and attached properties of the layout types.
 | `Grid.Column` | unmeasured |  | LAYOUT-02, ENGINE-31 |
 | `Grid.ColumnSpacing` | unmeasured | Written as `column-gap`; no criterion yet |  |
 | `Grid.ColumnSpan` | unmeasured |  | LAYOUT-02, ENGINE-31 |
-| `Grid.IsSharedSizeScope` | unmeasured | The scope whose groups' widest members size their columns (see `DefinitionBase.SharedSizeGroup`) | LAYOUT-135 |
+| `Grid.IsSharedSizeScope` | unmeasured | The scope whose groups' widest members size their columns (see `DefinitionBase.SharedSizeGroup`) | LAYOUT-135, LAYOUT-205 |
 | `Grid.Row` | unmeasured |  | LAYOUT-02, ENGINE-31 |
 | `Grid.RowSpacing` | unmeasured | Written as `row-gap`; no criterion yet |  |
 | `Grid.RowSpan` | unmeasured |  | LAYOUT-02, ENGINE-31 |
@@ -505,9 +505,9 @@ Binding kinds, modes and relative sources.
 
 | Construct | Status | Reason | Criteria and evidence |
 | --- | --- | --- | --- |
-| `Avalonia.Data.Binding` | equal | The plan writes what Avalonia's binding writes for each model; an explicit `Source` that is not the page's data is written as rendered, as a resource is | ENGINE-01, ENGINE-20, ENGINE-25, ENGINE-60, ENGINE-61 |
+| `Avalonia.Data.Binding` | equal | The plan writes what Avalonia's binding writes for each model; an explicit `Source` that is not the page's data is written as rendered, as a resource is; a text's `FallbackValue` where its path reaches no value and its `TargetNullValue` where it reaches null, both unformatted | ENGINE-01, ENGINE-20, ENGINE-25, ENGINE-60, ENGINE-61, ENGINE-852 |
 | `Avalonia.Data.CompiledBinding` | equal | The plan writes what Avalonia's binding writes for each model; a `Command` bound to a method runs it as Avalonia's `MethodToCommandConverter` does, and one bound to a method of another element (`$parent[IClearControl].Clear`) posts through the Avalonia engine; the stream operator (`Title^`) shows an observable's latest value or a task's result as the page is written, and nothing it gives later (warning `AIOROS093`), unless the page is marked `a:Web.Live`, whose connection follows each stream its plan reads and pushes every value it gives; a text bound to a stream that has given nothing yet writes its `FallbackValue`, and a live page the engine answers pushes no stream's values | ENGINE-01, ENGINE-30, ENGINE-63, ENGINE-120, ENGINE-121, ENGINE-850, GENERATOR-654, SSR-920, SSR-921 |
-| `Avalonia.Data.MultiBinding` | equal |  | ENGINE-27 |
+| `Avalonia.Data.MultiBinding` | equal | A binding of it with an `x:Static` source is a constant argument, kept in the plans file when it is a number, a text or a flag | ENGINE-27, ENGINE-851 |
 | `Avalonia.Data.ReflectionBinding` | unmeasured | Read through the same binding expressions; reflection is not used on the request path once planned | ENGINE-01 |
 | `Avalonia.Data.TemplateBinding` | unmeasured | Resolved by Avalonia when the template is applied; a `MultiBinding` of `TemplateBinding`s of properties the page sets (an item declared in the XAML included) is written as rendered | LAYOUT-20, ENGINE-98 |
 | `BindingMode.Default` | equal |  | ENGINE-01 |

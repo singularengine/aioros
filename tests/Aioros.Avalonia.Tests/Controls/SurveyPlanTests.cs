@@ -194,6 +194,26 @@ public sealed class SurveyPlanTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RANGES-171")]
+    public async Task ProgressColorsAConverterGivesFromTheModelFollowTheModelAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Legs}" Margin="10" Width="220" HorizontalAlignment="Left">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Leg">
+                  <ProgressBar Value="{Binding Progress}" Maximum="100" Foreground="{Binding Color, Converter={x:Static m:Paints.Brush}}" Margin="0,0,0,8" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var planned = await FollowsAsync(Body, 260, 80);
+        var body = EngineFixture.Body(planned, Survey.Other);
+
+        Assert.Single(Regex.Matches(body, "<progress[^>]* class=\"(pb[0-9a-f]+)").Select(match => match.Groups[1].Value).Distinct());
+        Assert.Contains("--pf:#ffc914", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-320")]
     public async Task ScrollingListsKeepTheirRowsAtTheirHeightAsync()
     {

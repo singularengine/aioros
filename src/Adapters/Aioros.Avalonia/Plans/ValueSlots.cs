@@ -30,8 +30,9 @@ internal static class ValueSlots
 
         if (plan.BoundPath(target, property) is { } path)
         {
-            var slot = Slots.Path(path);
-            var formatted = format == ValueFormat.Text && LocalBindings.Of(target, property) is { } binding && BindingFormats.StringFormat(binding) is { } pattern
+            var instead = format == ValueFormat.Text ? Shown(target, property, path) : null;
+            var slot = Slots.Path(instead ?? path);
+            var formatted = instead is null && format == ValueFormat.Text && LocalBindings.Of(target, property) is { } binding && BindingFormats.StringFormat(binding) is { } pattern
                 ? Slots.FormatOf("string-format", pattern)
                 : ValueFormats.Of(format, argument);
             plan.Add(new ValueNode(slot.Getter, formatted.Formatter, Raw: format is ValueFormat.Icon or ValueFormat.SvgPaintDefs or ValueFormat.ArcElement or ValueFormat.ArcDefinitions) { Source = slot.Spec, FormatSpec = formatted.Spec });
@@ -51,6 +52,17 @@ internal static class ValueSlots
 
         return false;
     }
+
+    /// <summary>
+    /// The path of a text whose binding shows a <c>FallbackValue</c> or a <c>TargetNullValue</c> instead of its value, read
+    /// with them and its <c>StringFormat</c> (<see cref="Runtime.Slots.ShownPaths"/>, ENGINE-852); nothing for any other
+    /// binding, or one that converts its value.
+    /// </summary>
+    private static string? Shown(AvaloniaObject target, AvaloniaProperty property, string path) =>
+        property.PropertyType == typeof(string) && !Runtime.Slots.ConvertedPaths.TryRead(path, out _) && LocalBindings.Of(target, property) is { } binding && BindingFormats.Converter(binding) is null
+        && BindingFormats.FallbackValue(binding) is var fallback and (null or string) && BindingFormats.TargetNullValue(binding) is var whenNull and (null or string) && (fallback ?? whenNull) is not null
+            ? Runtime.Slots.ShownPaths.Of(path, (string?)fallback, (string?)whenNull, BindingFormats.StringFormat(binding))
+            : null;
 
     /// <summary>The flag a bound boolean property reads, negated for <c>{Binding !Path}</c> and converted by the logical not for <c>{Binding !!Path}</c>, or nothing when it is not bound.</summary>
     public static Slot? Flag(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property)

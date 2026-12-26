@@ -32,6 +32,7 @@ public static class Scripts
         .Replace("/_aioros/reveal.js", Beside(RevealScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/transition.js", Beside(TransitionScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/fit.js", Beside(FitScript.Path), StringComparison.Ordinal)
+        .Replace("/_aioros/share.js", Beside(ShareScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/tile.js", Beside(TileScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/sort.js", Beside(SortScript.Path), StringComparison.Ordinal)
         .Replace("/_aioros/grid.js", Beside(GridScript.Path), StringComparison.Ordinal)

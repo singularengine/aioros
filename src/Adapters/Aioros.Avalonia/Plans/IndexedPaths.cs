@@ -65,7 +65,7 @@ internal static partial class IndexedPaths
         else if (name.Length > 0)
         {
             written.Append(written.Length > 0 ? "." : string.Empty).Append(name);
-            type = MemberType(type, member);
+            type = Read(type, name);
         }
 
         for (var at = bracket; at >= 0; at = segment.IndexOf('[', at + 1))
@@ -87,14 +87,14 @@ internal static partial class IndexedPaths
     private static bool Reads(string path, Type? scope)
     {
         var type = scope;
-        foreach (var member in path.Split('.').Select(part => part.TrimEnd('^')))
+        foreach (var part in path.Split('.'))
         {
-            if (Indexer(type, member) is not null)
+            if (Indexer(type, part.TrimEnd('^')) is not null)
             {
                 return true;
             }
 
-            type = MemberType(type, member);
+            type = Read(type, part);
         }
 
         return false;
@@ -109,6 +109,12 @@ internal static partial class IndexedPaths
         type is null || member != "Item" || MemberType(type, member) is not null
             ? null
             : Properties(type).FirstOrDefault(property => property.Name == member && property.GetIndexParameters().Length == 1);
+
+    /// <summary>The type a segment reads: its member's, or through Avalonia's stream operator (<c>Feed^</c>) the type of the values its task or observable gives.</summary>
+    private static Type? Read(Type? type, string segment) =>
+        segment.EndsWith('^') && MemberType(type, segment.TrimEnd('^')) is { } stream
+            ? (Generic(stream, typeof(Task<>)) ?? Generic(stream, typeof(IObservable<>)))?.GenericTypeArguments[0]
+            : MemberType(type, segment);
 
     private static Type? MemberType(Type? type, string member) =>
         type is null ? null : Properties(type).FirstOrDefault(property => property.Name == member && property.GetIndexParameters().Length == 0)?.PropertyType ?? type.GetField(member)?.FieldType;

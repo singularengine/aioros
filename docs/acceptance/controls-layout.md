@@ -830,9 +830,9 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 *Precedent: WPF's and Avalonia's `Grid.IsSharedSizeScope` with `ColumnDefinition.SharedSizeGroup` sizes every column of a group in the scope to its widest member, across grids no CSS grid holds together (`subgrid` needs one parent grid); each shared column is written at the width Avalonia laid the group out at, never narrower than its own content. Found in the lab's Quorum, whose header's "Seats" and "Vote" sat 10 to 18 px off the numbers under them.*
 
-- **Given** a shared-size scope of three grids, a star column and two `Auto` columns in the groups `Seats` and `Vote`, holding texts of different widths; and a bound list whose item grids share a group
-- **When** they are laid out in Chromium, and the list is compiled
-- **Then** each group's texts start where the desktop puts them, lined up from row to row; the list's plan is not reusable, its reason that the shared columns take the width of the widest member of their group, which the rows of a bound list change with each render.
+- **Given** a shared-size scope of three grids, a star column and two `Auto` columns in the groups `Seats` and `Vote`, holding texts of different widths
+- **When** they are laid out in Chromium
+- **Then** each group's texts start where the desktop puts them, lined up from row to row.
 
 ### LAYOUT-136: A relative panel aligns with a placed sibling and its margin
 
@@ -950,3 +950,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the fitting script runs while the card is turned edge on (`rotateY(90deg)`) for two frames, and the card then turns back
 - **Then** the viewbox keeps the word's width as its own and a scale of 1 (`translate(0px, 0px) scale(1, 1)`), and the word is drawn at that width.
 
+
+## Lab plans, Quorum
+
+### LAYOUT-205: Columns that share a size group across a bound list keep the plan
+
+*Precedent: Avalonia's `DefinitionBase.SharedSizeState` sizes every column of a group to the widest of its members and lays the scope out again whenever a member's size changes, so a list's rows and the header above them stay lined up for any items; CSS's `subgrid` shares tracks only along one grid's descendants that are grids themselves, which a list's items and the header beside it are not, so the plan writes each shared column as `minmax(max-content, var(--aioros-share-<group>, 0px))` and the share module measures the members' tracks (`getComputedStyle(grid).gridTemplateColumns`, as the fit module measures used sizes) and sets each group's widest on its scope, again whenever a member changes size, as a resize observer reports. Found in the lab's Quorum, whose seats table sent its page to the engine.*
+
+- **Given** a shared-size scope holding a header grid ("Party", "Seats", "Vote") and an items control bound to the model's parties, each item a grid of a star column and the `Auto` columns `Seats` and `Vote` sharing the header's groups
+- **When** the page is compiled for two parties and rendered, also from the plans file, for three others whose numbers are wider, and laid out in Chromium with the share module
+- **Then** the plan is reusable and writes what Avalonia renders for each model; the scope is marked `data-aioros-share`, its member grids name their groups, and each group's texts start where the desktop puts them, within 2 px, from the header down to the last row.

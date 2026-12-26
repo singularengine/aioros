@@ -14,6 +14,13 @@ public sealed record PageRequest(string Path, ImmutableDictionary<string, string
     /// </summary>
     public ImmutableDictionary<string, string> Cookies { get; init; } = ImmutableDictionary<string, string>.Empty;
 
+    /// <summary>
+    /// The app's page the visitor came to this one from, when the target knows it: the desktop window's previous page in
+    /// its history, and on the web the page the browser's history entry was opened from (the framework's script sends it
+    /// with every post, a browser without it the same-site <c>Referer</c> of a navigation); <see langword="null"/> otherwise.
+    /// </summary>
+    public string? Referrer { get; init; }
+
     public static PageRequest For(string path) =>
         new(path, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, string>.Empty);
 

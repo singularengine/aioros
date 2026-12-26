@@ -23,7 +23,10 @@ internal sealed record Overlays(ImmutableArray<PromptLayer> Prompts, string? Rep
     /// <summary>The name of the live page the prompts stay on, which their dialog posts in <c>_live</c>.</summary>
     public string? Live { get; init; }
 
-    public bool IsEmpty => Prompts.IsEmpty && Notices.IsEmpty;
+    /// <summary>The parts of the page a waiting command revealed for its answer, which the page writes where they sit, their fields and buttons answering it.</summary>
+    public ImmutableArray<Control> Revealed { get; init; } = [];
+
+    public bool IsEmpty => Prompts.IsEmpty && Notices.IsEmpty && Revealed.IsEmpty;
 
     /// <summary>
     /// The prompts without the overlays a library marked for the browser (<c>a:Web.ModalOf</c>), which their owner's dialog

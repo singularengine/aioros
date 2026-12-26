@@ -2,7 +2,7 @@
 
 The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the page's models, asks the page engine for a plan once, and writes every later response from the cached plan. Tests run the handlers on an in-memory `HttpContext` with a fake engine.
 
-363 criteria. Each has an identifier and exactly one test.
+365 criteria. Each has an identifier and exactly one test.
 
 ## Page handler
 
@@ -3051,3 +3051,23 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Given** a page whose engine answers a post on its first button with `Copied` set to `relay-7@mail.test, «Ops» & co` and a post on its second with none, in a browser that lets the page read and write its clipboard, whose clipboard holds `before`
 - **When** the visitor clicks the second button, then the first
 - **Then** after the second click the clipboard still holds `before`; the first click's answer carries the escaped text in `X-Aioros-Copy`, and the clipboard then holds `relay-7@mail.test, «Ops» & co`.
+
+## Going back
+
+### SSR-900: A page request names the page the visitor came from
+
+*Precedent: the HTTP `Referer` header (RFC 9110 §10.1.3), which Rails's `redirect_back` and Laravel's `back()` read to send a visitor back; a post's own `Referer` is the page posting, so the framework's script names its history entry's origin instead, as it records it with `history.pushState`.*
+
+- **Given** a page at `/inbox` on `https://example.com`
+- **When** it is requested with `X-Aioros-From: https://example.com/store`, with only `Referer: https://example.com/store?tab=2`, with `Referer: https://elsewhere.example/store`, with `X-Aioros-From: /inbox`, and with nothing
+- **Then** the page's `PageRequest.Referrer` is `/store`, `/store?tab=2`, `null`, `null` (the page itself) and `null`.
+
+### SSR-901: A command that goes back answers the page to go back to
+
+*Precedent: a browser's back button, which returns to the entry the page was opened from instead of adding one; Rails's `redirect_back(fallback_location:)`, a `303` to the `Referer` for a client without script. Found in the lab's Chorus, whose piece page's Back (ReactiveUI's `NavigateBack`) was disabled on the web.*
+
+- **Given** a page `/home` that links to `/place`, whose command navigates back (`NavigationRequest.Back`) to its request's referrer
+- **When** the command is posted by a browser without the framework's script, with `Referer: http://host/home`
+- **Then** the answer is a `303` to `/home`
+- **When** the visitor follows the link in a browser and clicks the command's button
+- **Then** the browser shows `/home` by going back in its history (its length stays what it was on `/place` and the entry is `/home`'s), as its back button would, instead of adding a third entry.

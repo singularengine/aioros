@@ -295,8 +295,10 @@ function navigationHeaders(anew) {
   const headers = {
       "X-Aioros-Navigation": "1"
     },
+    from = stepFrom,
     fingerprint = planFingerprint(),
     layout = document.querySelector("meta[name=aioros-layout]");
+  if (from) headers["X-Aioros-From"] = from;
   if (!anew) {
     if (templates.has(fingerprint)) headers["X-Aioros-Plan"] = fingerprint;
     if (layout) headers["X-Aioros-Layout"] = layout.content;
@@ -413,7 +415,7 @@ async function showAnswer(r, push, keep) {
     j.s && parseFragment(j.s);
     await swapOutlets(keep, () => morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d))));
     if (push) {
-      history.pushState({ aiorosIndex: ++historyIndex }, "", r.url);
+      history.pushState({ aiorosIndex: ++historyIndex, aiorosFrom: location.href }, "", r.url);
       shownAddress = pageAddress();
     }
     if (!keep) showFromTop();
@@ -449,7 +451,7 @@ async function showAnswer(r, push, keep) {
   });
   if (push) {
     pendingFields.length = 0;
-    history.pushState({ aiorosIndex: ++historyIndex }, "", r.url);
+    history.pushState({ aiorosIndex: ++historyIndex, aiorosFrom: location.href }, "", r.url);
     shownAddress = pageAddress();
   }
   if (pg) markCurrentLinks();
@@ -461,7 +463,9 @@ async function showAnswer(r, push, keep) {
   loadModules();
 }
 let historyIndex = history.state?.aiorosIndex ?? 0,
-  goingBack = false;
+  goingBack = false,
+  stepFrom = null;
+if (history.state?.aiorosFrom === undefined && document.referrer && new URL(document.referrer).origin === location.origin && document.referrer !== location.href) history.replaceState({ ...history.state, aiorosIndex: historyIndex, aiorosFrom: document.referrer }, "");
 const reducedOutletMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function swapOutlets(keep, update) {
   const outlets = keep || reducedOutletMotion.matches || !document.startViewTransition ? [] : [...document.querySelectorAll("[data-aioros-outlet]")].map(o => [getComputedStyle(o).viewTransitionName, o.getAttribute("data-aioros-outlet"), o.getBoundingClientRect()]),
@@ -692,6 +696,7 @@ async function send(form, data) {
   const e = epoch;
   form.setAttribute("aria-busy", "true");
   let r = null;
+  stepFrom = history.state?.aiorosFrom || null;
   const h = navigationHeaders(),
     k = slotsMeta(),
     y = [...document.head.querySelectorAll(styleSelector)].map(e => e.dataset.aiorosStyle).join(" ");
@@ -699,6 +704,7 @@ async function send(form, data) {
   if (y) h["X-Aioros-Styles"] = y;
   const c = connection;
   if (c) h["X-Aioros-Live"] = c;
+  stepFrom = null;
   try {
     const x = await fetch(location.href, {
       method: "POST",
@@ -714,6 +720,7 @@ async function send(form, data) {
       redirected: x.redirected,
       part: x.headers.get("X-Aioros-Partial") === "1",
       to: x.headers.get("X-Aioros-Redirect"),
+      back: x.headers.get("X-Aioros-Back"),
       v: x.headers.get("X-Aioros-View"),
       s: x.headers.get("X-Aioros-Slot"),
       k: x.headers.get("X-Aioros-Slots"),
@@ -763,7 +770,7 @@ async function recoverTyped(to) {
   recovering++;
   pendingFields.length || typedFields(currentForm()).forEach(e => pendingFields.includes(e.name) || pendingFields.push(e.name));
 }
-const failed = r => !r || !r.to && (!r.ok || !isPageAnswer(r.ct));
+const failed = r => !r || !r.to && !r.back && (!r.ok || !isPageAnswer(r.ct));
 const keepState = v => {
   const f = currentForm();
   if (v === null || !f) return;
@@ -778,6 +785,12 @@ const keepState = v => {
 };
 async function applyAnswer(r) {
   if (r.lang && r.ok) document.documentElement.lang = r.lang;
+  if (r.back) {
+    const f = history.state?.aiorosFrom,
+      to = new URL(r.back, location).href;
+    f && new URL(f, location).href === to ? history.back() : go(to, true);
+    return;
+  }
   if (r.to) {
     if (!r.ok && recovering < 3 && sameAddress(r.to)) return recoverTyped(r.to);
     leaving = !r.ok;
@@ -1318,7 +1331,8 @@ addEventListener("popstate", () => {
   shownAddress = pageAddress();
   pendingFields.length = 0;
   leave();
-  go(location.href, false);
+  stepFrom = history.state?.aiorosFrom || null;
+  go(location.href, false).finally(() => stepFrom = null);
 });
 addEventListener("pagehide", () => {
   stream && stream.close();

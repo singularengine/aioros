@@ -18,7 +18,9 @@ internal sealed class MountedViews(Window window, XamlSources sources)
 
     /// <summary>
     /// Shows the page: the layouts it shares stay, with their models, and the rest is loaded below them; the outlet that
-    /// takes it plays its page transition (<see cref="Outlet.PageTransition"/>) reversed when the window goes back.
+    /// takes it plays its page transition (<see cref="Outlet.PageTransition"/>) reversed when the window goes back. A
+    /// shared layout without an outlet shows its pages itself (a <c>RoutedViewHost</c> over its router), so it stays the
+    /// window's content.
     /// </summary>
     public void Show(PageDefinition? page, ImmutableArray<object?> models, bool back = false)
     {
@@ -76,21 +78,26 @@ internal sealed class MountedViews(Window window, XamlSources sources)
     {
         var shown = page?.Sources ?? [];
         var outlet = from > 0 ? PageComposer.OutletOf(_mounted[from - 1].Control) : null;
+        var hosted = from > 0 && outlet is null;
         outlet?.SetCurrentValue(Outlet.IsTransitionReversedProperty, back);
-        PageMounts.Unmount(window, outlet);
+        if (!hosted)
+        {
+            PageMounts.Unmount(window, outlet);
+        }
+
         var chain = PageComposer.Chain([.. shown.Skip(from).Select(source => (Func<Control>)(() => sources.Load(source)))], models.IsDefaultOrEmpty ? [] : models[from..]);
         if (chain is [var top, ..])
         {
             DesktopRequests.KeepLinksInside(top);
         }
 
-        if (outlet is null)
-        {
-            window.Content = chain.FirstOrDefault();
-        }
-        else
+        if (outlet is not null)
         {
             outlet.Content = chain[0];
+        }
+        else if (!hosted)
+        {
+            window.Content = chain.FirstOrDefault();
         }
 
         _mounted = [.. _mounted.Take(from), .. shown.Skip(from).Zip(chain)];

@@ -26,7 +26,7 @@ internal static class GeneratorHarness
     public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {
         var (output, _) = Generate(source);
-        var analyzers = output.WithAnalyzers([new global::Aioros.ReactiveUI.Generators.NativeOnly.InteractionAnalyzer()]);
+        var analyzers = output.WithAnalyzers([new global::Aioros.ReactiveUI.Generators.NativeOnly.InteractionAnalyzer(), new global::Aioros.ReactiveUI.Generators.Navigation.UnmappedNavigationAnalyzer()]);
         return await analyzers.GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 

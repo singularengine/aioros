@@ -2,7 +2,7 @@
 
 The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and view models as the web, in a native Avalonia window. Routes become a navigation stack. Tests drive the navigator in a headless Avalonia window.
 
-98 criteria. Each has an identifier and exactly one test.
+99 criteria. Each has an identifier and exactly one test.
 
 ## Desktop navigator
 
@@ -771,3 +771,13 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Then** the window navigates to `/about`: Avalonia routes the events raised in a popup from its host to the popup and on along the popup's visual parents, and a flyout's popup has none, so the click never reached the window; the window now follows the links in its popups as it follows its own.
 
 *Precedent: Avalonia's `Popup.PlacementTarget`, which ties a popup to the window it opens from; a browser follows a link wherever it is drawn, a popover included. Found driving the lab's Atlas, whose pin summary's "Open the guide" never reached the window on the desktop.*
+
+## A layout that shows its pages itself
+
+### DESKTOP-157: A layout without an outlet stays when the window navigates
+
+*Precedent: ReactiveUI's `RoutedViewHost` shows the view of its router's current view model itself, so a ReactiveUI window keeps its shell around every page it routes to; Next.js keeps a layout shared by two routes mounted across the navigation. Found in the lab's Chorus, whose layout holds the `RoutedViewHost` and lost its header, breadcrumb and background after the first navigation, the page shown alone on a black window.*
+
+- **Given** two pages sharing a layout with no `a:Outlet` (a text "Hosting" above whatever the layout shows itself)
+- **When** the window shows the first page and then navigates to the second
+- **Then** the window still shows the layout, the same instance, with "Hosting", and its model is the second page's layout model, as on the first page; the page's own view is not put in the window's place.

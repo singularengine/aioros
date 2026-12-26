@@ -57,6 +57,19 @@ internal sealed class HtmlTreeWriter
             return;
         }
 
+        if (_context.Overlays.Revealed.Contains(control) && !_context.Plan.Planning)
+        {
+            var start = _context.Fields.Count;
+            WriteLogged(control, parent);
+            _context.Answers.AddRange(Enumerable.Range(start, _context.Fields.Count - start).Where(index => !_context.Fields.IsInert(index)));
+            return;
+        }
+
+        WriteLogged(control, parent);
+    }
+
+    private void WriteLogged(Control control, ParentKind parent)
+    {
         if (_context.Log is { } log)
         {
             log.Start(control, _context.Plan.Cut(), parent, _context.Plain);

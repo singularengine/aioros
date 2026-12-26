@@ -229,17 +229,16 @@ internal static class PageLoaders
         new(loaders.Where(loader => loader.Data is not null).Select(loader => loader.Data!), SymbolEqualityComparer.Default);
 
     /// <summary>Checks each page, layout and view against its loader and the data the project's loaders return.</summary>
-    public static void Check(GeneratorOutput output, Compilation compilation, IEnumerable<(Location At, string File, INamedTypeSymbol? Model, PageLoader? Loader)> files, IEnumerable<PageLoader> loaders)
+    public static void Check(GeneratorOutput output, IEnumerable<(Location At, string File, INamedTypeSymbol? Model, PageLoader? Loader)> files, IEnumerable<PageLoader> loaders)
     {
         var data = DataTypes(loaders);
-        var commands = new NavigatingCommands(compilation, output.CancellationToken);
         foreach (var (at, file, model, loader) in files)
         {
-            Check(output, at, file, model, loader, data, commands);
+            Check(output, at, file, model, loader, data);
         }
     }
 
-    private static void Check(GeneratorOutput output, Location at, string file, INamedTypeSymbol? model, PageLoader? loader, HashSet<ITypeSymbol> data, NavigatingCommands commands)
+    private static void Check(GeneratorOutput output, Location at, string file, INamedTypeSymbol? model, PageLoader? loader, HashSet<ITypeSymbol> data)
     {
         var parameters = Constructor(model)?.Parameters ?? [];
         foreach (var parameter in parameters.Where(parameter => data.Contains(parameter.Type) && !SymbolEqualityComparer.Default.Equals(parameter.Type, loader?.Data)))
@@ -259,59 +258,11 @@ internal static class PageLoaders
             return;
         }
 
-        var (receive, problem) = Receiver(model, loaded);
-        if (problem is not null)
+        if (Receiver(model, loaded).Problem is { } problem)
         {
             output.ReportDiagnostic(Diagnostic.Create(Diagnostics.AmbiguousReceive, at, file, model!.ToDisplayString(), loaded.ToDisplayString(), problem));
         }
-        else if (receive is null && Held(model!).Any(type => Members(type).Any(IsCommand) && Members(type).Any(IsState) && !commands.AllNavigate(Members(type).Where(IsCommand))))
-        {
-            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.LostAfterCommand, model!.Locations.FirstOrDefault(location => location.IsInSource) ?? at, file, model.ToDisplayString(), loaded.ToDisplayString()));
-        }
     }
-
-    /// <summary>
-    /// The view model and the app's view models it holds in its public properties, one or a list of them, two levels
-    /// down: created again with it after a command, they lose what their own commands set as it does.
-    /// </summary>
-    private static HashSet<INamedTypeSymbol> Held(INamedTypeSymbol model)
-    {
-        var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default) { model };
-        var level = new List<INamedTypeSymbol> { model };
-        for (var depth = 0; depth < 2; depth++)
-        {
-            level = [.. level.SelectMany(type => Members(type).OfType<IPropertySymbol>())
-                .Where(static property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false })
-                .Select(static property => Item(property.Type))
-                .OfType<INamedTypeSymbol>()
-                .Where(type => type.TypeKind == TypeKind.Class && type.Locations.Any(static location => location.IsInSource) && seen.Add(type))];
-        }
-
-        return seen;
-    }
-
-    private static ITypeSymbol? Item(ITypeSymbol type) =>
-        type.SpecialType == SpecialType.System_String ? null
-        : new[] { type }.Concat(type.AllInterfaces).OfType<INamedTypeSymbol>().FirstOrDefault(static candidate => candidate.IsGenericType && candidate.ConstructedFrom.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T) is { } list ? list.TypeArguments[0]
-        : type;
-
-    private static IEnumerable<ISymbol> Members(INamedTypeSymbol model) => Hierarchy(model).SelectMany(type => type.GetMembers());
-
-    private static bool IsCommand(ISymbol member) => member switch
-    {
-        IPropertySymbol property => property.DeclaredAccessibility == Accessibility.Public && IsCommandType(property.Type),
-        IMethodSymbol method => Marked(method, "CommunityToolkit.Mvvm.Input.RelayCommandAttribute"),
-        _ => false,
-    };
-
-    private static bool IsState(ISymbol member) =>
-        member is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, SetMethod.DeclaredAccessibility: Accessibility.Public, IsStatic: false }
-        || Marked(member, "CommunityToolkit.Mvvm.ComponentModel.ObservablePropertyAttribute");
-
-    private static bool Marked(ISymbol member, string attribute) => member.GetAttributes().Any(data => data.AttributeClass?.ToDisplayString() == attribute);
-
-    private static bool IsCommandType(ITypeSymbol type) =>
-        new[] { type }.Concat(type.AllInterfaces).Any(candidate => candidate.Name == "ICommand" && candidate.ContainingNamespace?.ToDisplayString() == "System.Windows.Input");
 
     public static (IMethodSymbol? Method, string? Problem) Receiver(INamedTypeSymbol? model, ITypeSymbol data)
     {

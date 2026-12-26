@@ -337,12 +337,17 @@ internal static class TreeWriters
     private static List<TreeViewItem> Written(ItemsControl owner) =>
         [.. ItemParts.Containers(owner).OfType<TreeViewItem>().Where(item => item.IsVisible).SelectMany(item => (IEnumerable<TreeViewItem>)[item, .. Written(item)])];
 
-    /// <summary>Gives a tree the item its posted radio names, selected as a press on its header selects it.</summary>
+    /// <summary>
+    /// Gives a tree the item its posted radio names, alone, as a press on its header selects it: Avalonia's tree adds an
+    /// item whose own <c>IsSelected</c> turns on to the items selected already and keeps its <c>SelectedItem</c>, so the
+    /// tree's selection is set to the item itself.
+    /// </summary>
     public static void Bind(TreeView tree, string? value)
     {
         if (Selects(tree) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && Written(tree) is var items && index < items.Count)
         {
-            items[index].SetCurrentValue(TreeViewItem.IsSelectedProperty, true);
+            var container = items[index];
+            tree.SetCurrentValue(TreeView.SelectedItemProperty, ItemsControl.ItemsControlFromItemContainer(container)?.ItemFromContainer(container) ?? container);
         }
     }
 

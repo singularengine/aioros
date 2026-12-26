@@ -550,17 +550,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ## Twice
 
-### GENERATOR-39: View models with commands that cannot receive their data are warned
+### GENERATOR-39: View models with commands that take their loader's data need no Receive
 
-- **Given** a page's or layout's view model that takes its loader's data in its constructor, exposes a command (a public `ICommand` property, or a method marked with CommunityToolkit's `[RelayCommand]`) and state a command can change (a public property with a public setter, or a member marked with CommunityToolkit's `[ObservableProperty]`), and has no `Receive` for that data
+*Precedent: a desktop Avalonia app keeps its one view model; both targets now carry a page's kept state onto the models created again after a command (the web across a post, `KeptStates.Carry`; the desktop across its revalidation, DESKTOP-158), as Livewire keeps a component's properties across its actions, so `AIOROS017`, which asked such a view model for an Aioros-only `Receive(TData)`, is retired. Found in the lab's Shelf and Parcel, whose plain view models were warned while their commands worked.*
+
+- **Given** a page's and a layout's view models that take their loader's data in their constructors, expose a command (a public `ICommand` property) and state the command can change (a public property with a public setter), and have no `Receive`, beside ones with `Receive`, without commands or without loader data
 - **When** the app is built
-- **Then** warning `AIOROS017` is reported at the view model's declaration, so `[SuppressMessage]` can silence it there with a justification; it names the view model and the data and explains that after a command the view model is created again from fresh data and loses what the command set, and that a public `void Receive(TData)` keeps it; a view model with `Receive`, without commands, without settable state, or without loader data gets no warning.
-
-### GENERATOR-403: View models whose items have commands that cannot receive their data are warned
-
-- **Given** a page's view model that takes its loader's data, has no `Receive`, no command and no state of its own, and holds in a public property app view models (a list of `RowModel`, or one `PanelModel`) each with a command and state the command can change (`[RelayCommand] Classify` flipping `IsFormOpen`), beside one whose items have only state and one whose items' every command navigates
-- **When** the app is built
-- **Then** warning `AIOROS017` is reported for the first at its declaration, as for a view model with its own commands (GENERATOR-39): after a command the loaders run again and the view model and its items are created again from the fresh data, so the items lose what their commands set; the other two get no warning.
+- **Then** no diagnostic is reported, and the state each command can change is among its page's kept members (`PageDefinition.Kept`: the page's `Note`, the layout's `Filter`), which the targets carry across the command.
 
 ## Recent loader
 
@@ -705,14 +701,6 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** data, a title and metadata
 - **When** a loader returns `LoaderResult.With(data, title, metadata)` (or `LoaderResult.With(data, title)`)
 - **Then** the result carries the data, the title and the metadata, is neither a not found nor a redirect, and its type is `LoaderResult<TData>`, so a conditional with `LoaderResult.NotFound` needs no type argument.
-
-## Form model
-
-### GENERATOR-65: View models whose commands navigate are not warned
-
-- **Given** view models with loader data, settable state and no `Receive` whose every command navigates (a `[RelayCommand]` method whose expression body or last statement calls, awaited or not, a method of `INavigator` or of an interface registered with `AddNavigation<T>`, both branches of an `if` doing so, other `return`s only as `if (HasErrors) return;` or as the last statement of a `catch` of `System.ComponentModel.DataAnnotations.ValidationException` that first calls an instance method of the view model, which implements `INotifyDataErrorInfo` (recording a server's refusal as field errors, as `ObservableValidator.ValidateAllProperties` does), and an `ICommand` property initialized with `new RelayCommand(Method)` or a lambda that navigates)
-- **When** the app is built
-- **Then** `AIOROS017` is not reported for them, since a command that navigates is not revalidated (SSR-55) and a command that leaves with field errors revalidates nothing (DESKTOP-24); a command that also returns early without errors, returns from a `catch` of `ValidationException` without calling the view model's validation, returns from a `catch` of another exception, navigates only in one branch, calls a navigation through a helper method, or an `ICommand` property whose command cannot be traced, still gets the warning.
 
 ## Secret
 
@@ -1057,6 +1045,24 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** the first two are `warning AIOROS033` at their `ItemsSource` attribute, naming the bound path and the item type and saying to give the type an `Id` or set `a:Web.ItemKey`; the others are not reported.
 
 *Precedent: React's warning for a list without keys (`Each child in a list should have a unique "key" prop`), here raised at build as concepts.md lists AIOROS033; the warm-up still reports it from the compiled plan.*
+
+## Items carried by identity
+
+### GENERATOR-689: A list whose items the model's other lists hold travels as which items they are
+
+*Precedent: a desktop app's lists hold the same instances, so a basket that holds some of a catalogue's items and a starting line that holds some of a squad's players change those very items; Livewire carries a model in a component's snapshot as its identifier and reads it back, never as a copy. Found in the lab's Harvest, whose box of items held by its catalogue lists could not be read back once it held an item the fresh box did not (a stale 409 after a spin), and Roster, whose captain moved to another player after the lists were reordered, as the starting line was restored by place onto other instances.*
+
+- **Given** a view model whose constructor builds its catalogue (`All`) and a list of some of the same items (`Fruit`), and whose own code fills a get-only `Box` with items of those lists, and one whose `Squad` gives players to a get-only `Starting` its code fills in another order, the players without an `Id`
+- **When** the page registry is generated, the box takes a leek (quantity 2) and a pear from `Fruit` and gives back its kale, the lineup drops a player and makes another captain, and each model's kept members are read and written into a new model
+- **Then** no diagnostic is reported; `Box` travels as places in `All` and `Fruit` (`@source.index`), without the items' texts, and the new box holds the new catalogue's leek and pear, the very instances, with the leek's quantity 2 and the kale's 0; the new `Starting` holds the new squad's players in the order written and the captain stays the player who was made captain; an item no list holds (a gift the code creates) travels as its own text, and a box that cannot create it, or a place no list has (`@0.7`), is refused.
+
+### GENERATOR-690: A selection among a tree's nodes travels as which node it is
+
+*Precedent: Avalonia's `TreeView` selects any node of its item tree (`TreeDataTemplate.ItemsSource`), whose nodes, as on the desktop, are the very instances the view model built; a selection travels as its place in the depth-first walk of the tree's items and children, as a list's selection travels as its place (GENERATOR-443's identity, React's keys). Found in the lab's Rota, whose selected chore was reported as state the web cannot carry (`AIOROS044` at an abstract node type) and lost on every post, so "Mark done" acted on the first chore.*
+
+- **Given** a view model with `Rooms`, each a node whose `Children` are chores (both derived from an abstract `Node`), and a `Node? Selected`, shown by a `TreeView` whose `ItemsSource` is `Rooms`, whose `TreeDataTemplate` takes `Children` and whose `SelectedItem` binds `Selected`
+- **When** the page registry is generated, and the selection is the second room's first chore, then the second room, each read and written into a new model
+- **Then** `AIOROS044` is not reported; the chore travels as `4` (its place in the walk: the first room, its two chores, the second room, its chore), and the new model's `Selected` is the new model's very chore, then its very room; a place the tree does not have (`9`) is refused.
 
 ## Gradient key frames
 

@@ -892,6 +892,32 @@ document.addEventListener("submit", async e => {
   markBusy(form);
 });
 let heldRange = null;
+document.addEventListener("keydown", e => {
+  const t = e.target,
+    c = t.dataset && t.type === "range" && t.dataset.aiorosSmall,
+    d = c && {
+      ArrowRight: 1,
+      ArrowUp: 1,
+      ArrowLeft: -1,
+      ArrowDown: -1
+    }[e.key],
+    p = c && {
+      PageUp: 1,
+      PageDown: -1
+    }[e.key],
+    by = d ? d * +c : p ? p * +t.dataset.aiorosLarge : 0;
+  if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const x = Math.min(+t.max, Math.max(+t.min, +t.value + by));
+  if (x === +t.value) return;
+  t.value = x;
+  t.dispatchEvent(new Event("input", {
+    bubbles: true
+  }));
+  t.dispatchEvent(new Event("change", {
+    bubbles: true
+  }));
+});
 document.addEventListener("pointerdown", e => {
   const t = e.target;
   if (t.type === "range") heldRange = t;

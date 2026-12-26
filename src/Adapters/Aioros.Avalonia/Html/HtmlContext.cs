@@ -308,6 +308,12 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>The classes an owner's writer gives some of its parts (the parts of a deck's card that fade behind the newest, <c>a:Web.DeckBehind</c>).</summary>
     public Dictionary<Control, string> PartClasses { get; } = [];
 
+    /// <summary>
+    /// The box that writes each suggestion list (<c>&lt;datalist&gt;</c>) of the answer, so boxes sharing their items write
+    /// their list once, and a box written again after a write that was dropped (a flag's other value) writes it again.
+    /// </summary>
+    public Dictionary<string, Control> Suggestions { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The texts a file picker's template shows its chosen file's name in, which the framework's script writes the name in once a file is chosen.</summary>
     public HashSet<Control> FileNames { get; } = [];
 

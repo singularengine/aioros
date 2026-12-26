@@ -41,6 +41,38 @@ public sealed class DesktopRevalidationTests(DesktopFixture fixture)
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-158")]
+    public async Task ACommandsStateSurvivesTheRevalidationOfAViewModelCreatedAgainAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        await using var services = Scoped();
+        var loads = new List<(string Name, Marker Scope)>();
+        var saving = SavingPage(loads);
+        var page = saving with
+        {
+            Loader = saving.Loader! with { Receive = null },
+            Kept = [new KeptMember(2, "Label", static model => ((Saving)model).Label, static (model, text) => { ((Saving)model).Label = text!; return true; }), new KeptMember(2, "Saved", static model => ((Saving)model).Saved, static (model, text) => { ((Saving)model).Saved = text!; return true; })],
+        };
+        var (revalidated, created, saved, label) = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: [page]);
+            await navigator.NavigateAsync("/saving/7");
+            var model = Saving.Last!;
+            var settled = DesktopViewCommandTests.NextSettledAsync(navigator, bound);
+            DesktopFixture.Click(window, "Save");
+            var result = await settled;
+            var shown = (Saving)Controls(window)[2].DataContext!;
+            window.Close();
+            return (result, !ReferenceEquals(model, shown), shown.Saved, shown.Label);
+        });
+
+        Assert.True(revalidated);
+        Assert.True(created);
+        Assert.Equal("Saved", saved);
+        Assert.Equal("item 2", label);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-24")]
     public async Task FailedOrNavigatingCommandsRevalidateNothingAsync()
     {

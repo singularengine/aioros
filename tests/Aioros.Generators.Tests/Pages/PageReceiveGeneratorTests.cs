@@ -106,23 +106,15 @@ public sealed class PageReceiveGeneratorTests
 
     [Fact]
     [Trait("AC", "GENERATOR-39")]
-    public void ViewModelsWithCommandsThatCannotReceiveTheirDataAreWarned()
+    public void ViewModelsWithCommandsThatTakeTheirLoadersDataNeedNoReceive()
     {
-        var diagnostics = new GeneratorHarness()
+        var result = new GeneratorHarness()
             .Source(Data)
-            .Source("""
-                namespace CommunityToolkit.Mvvm.Input;
-                [System.AttributeUsage(System.AttributeTargets.Method)] public sealed class RelayCommandAttribute : System.Attribute { }
-                """)
-            .Source("""
-                namespace CommunityToolkit.Mvvm.ComponentModel;
-                [System.AttributeUsage(System.AttributeTargets.Field | System.AttributeTargets.Property)] public sealed class ObservablePropertyAttribute : System.Attribute { }
-                """)
             .Source("""
                 using System.Windows.Input;
                 namespace App.Models;
                 public sealed class IssueModel(IssueData data) { public IssueData Data { get; } = data; public string Note { get; set; } = ""; public ICommand? Save { get; } }
-                public sealed partial class ShellModel(ShellData data) { public ShellData Data { get; } = data; [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _filter = ""; [CommunityToolkit.Mvvm.Input.RelayCommand] private void Refresh() { } }
+                public sealed class ShellModel(ShellData data) { public ShellData Data { get; } = data; public string Filter { get; set; } = ""; public ICommand? Refresh { get; } }
                 public sealed class KeptModel(IssueData data) { public IssueData Data { get; private set; } = data; public string Note { get; set; } = ""; public ICommand? Save { get; } public void Receive(IssueData data) => Data = data; }
                 public sealed class ReadModel(IssueData data) { public IssueData Data { get; } = data; public string Note { get; set; } = ""; }
                 public sealed class LeavingModel(IssueData data) { public IssueData Data { get; } = data; public ICommand? Leave { get; } }
@@ -139,161 +131,11 @@ public sealed class PageReceiveGeneratorTests
             .Xaml("Pages/read/Page.axaml", "<TextBlock />", "ReadModel")
             .Xaml("Pages/leaving/Page.axaml", "<TextBlock />", "LeavingModel")
             .Xaml("Pages/form/Page.axaml", "<TextBlock />", "FormModel")
-            .Run()
-            .Diagnostics;
-        var messages = diagnostics.Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).ToList();
+            .Run();
+        var pages = result.Pages(out _);
 
-        Assert.Equal(["AIOROS017", "AIOROS017"], diagnostics.Select(diagnostic => diagnostic.Id));
-        Assert.All(diagnostics, diagnostic => Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, diagnostic.Severity));
-        Assert.All(diagnostics, diagnostic => Assert.Equal("/app/Models/Models.cs", diagnostic.Location.GetLineSpan().Path));
-        Assert.Contains(messages, message => message.Contains("'App.Models.ShellModel'", StringComparison.Ordinal));
-        var issue = Assert.Single(messages, message => message.Contains("'App.Models.IssueModel'", StringComparison.Ordinal));
-        Assert.Contains("Pages/issues/Page.axaml", issue, StringComparison.Ordinal);
-        Assert.Contains("created again", issue, StringComparison.Ordinal);
-        Assert.Contains("public void Receive(App.Models.IssueData)", issue, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    [Trait("AC", "GENERATOR-403")]
-    public void ViewModelsWhoseItemsHaveCommandsThatCannotReceiveTheirDataAreWarned()
-    {
-        const string Toolkit = """
-            namespace CommunityToolkit.Mvvm.Input;
-            [System.AttributeUsage(System.AttributeTargets.Method)] public sealed class RelayCommandAttribute : System.Attribute { }
-            """;
-        const string Models = """
-            using System.Collections.Generic;
-            using System.Threading.Tasks;
-            using Aioros.Navigation;
-            using CommunityToolkit.Mvvm.Input;
-            namespace App.Models;
-            public sealed partial class RowModel { public bool IsFormOpen { get; set; } [RelayCommand] private void Classify() => IsFormOpen = true; }
-            public sealed partial class PanelModel { public bool IsOpen { get; set; } [RelayCommand] private void Open() => IsOpen = true; }
-            public sealed class PlainRow { public bool Picked { get; set; } }
-            public sealed partial class LeavingRow(INavigator navigator) { public bool Picked { get; set; } [RelayCommand] private async Task OpenAsync() => await navigator.NavigateAsync(new NavigationRequest("/row"), default); }
-            public sealed class RowsModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<RowModel> Rows { get; } = []; public PanelModel Panel { get; } = new(); }
-            public sealed class PlainModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<PlainRow> Rows { get; } = []; }
-            public sealed class LeavingModel(IssueData data) { public IssueData Data { get; } = data; public IReadOnlyList<LeavingRow> Rows { get; } = []; }
-            """;
-        var harness = new GeneratorHarness().Source(Data).Source(Toolkit).Source(Models, "Models/Models.cs");
-        foreach (var name in (string[])["Rows", "Plain", "Leaving"])
-        {
-            var folder = name.ToLowerInvariant();
-            harness.Source(Loader(name + "Loader", "IssueData", "\"7\""), $"Pages/{folder}/Page.Loader.cs").Xaml($"Pages/{folder}/Page.axaml", "<TextBlock />", name + "Model");
-        }
-
-        var diagnostics = harness.Run().Diagnostics;
-
-        var warned = Assert.Single(diagnostics);
-        Assert.Equal("AIOROS017", warned.Id);
-        Assert.Contains("'App.Models.RowsModel'", warned.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        Assert.Equal("/app/Models/Models.cs", warned.Location.GetLineSpan().Path);
-    }
-
-    [Fact]
-    [Trait("AC", "GENERATOR-65")]
-    public void ViewModelsWhoseCommandsNavigateAreNotWarned()
-    {
-        const string Toolkit = """
-            namespace CommunityToolkit.Mvvm.Input;
-            [System.AttributeUsage(System.AttributeTargets.Method)] public sealed class RelayCommandAttribute : System.Attribute { }
-            public sealed class RelayCommand(System.Action execute) : System.Windows.Input.ICommand
-            {
-                public event System.EventHandler? CanExecuteChanged { add { } remove { } }
-                public bool CanExecute(object? parameter) => true;
-                public void Execute(object? parameter) => execute();
-            }
-            """;
-        const string Models = """
-            using System.ComponentModel;
-            using System.Threading;
-            using System.Threading.Tasks;
-            using System.Windows.Input;
-            using Aioros.Navigation;
-            using CommunityToolkit.Mvvm.Input;
-            namespace App.Models;
-            public interface IShopNavigator { Task GoToAsync(string path); }
-            public static class Setup
-            {
-                public static Microsoft.Extensions.DependencyInjection.IServiceCollection Add(Microsoft.Extensions.DependencyInjection.IServiceCollection services) =>
-                    Aioros.Runtime.Pages.NavigationInterfaceRegistration.AddNavigation<IShopNavigator>(services, Aioros.Generated.AiorosNavigators.All);
-            }
-            public interface INotRegistered { Task GoToAsync(string path); }
-            public abstract class Validated : INotifyDataErrorInfo
-            {
-                public bool HasErrors { get; protected set; }
-                public event System.EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged { add { } remove { } }
-                public System.Collections.IEnumerable GetErrors(string? propertyName) => System.Array.Empty<string>();
-                protected void Validate() => HasErrors = true;
-            }
-            public interface ISaver { Task SaveAsync(string value); }
-            public sealed partial class FindModel(IssueData data, IShopNavigator navigator) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; [RelayCommand] private Task FindAsync() => navigator.GoToAsync("/find?q=" + Search); }
-            public sealed partial class PickModel(IssueData data, INavigator navigator) : Validated
-            {
-                public IssueData Data { get; } = data;
-                public string Choice { get; set; } = "";
-                public ICommand Clear { get; } = new RelayCommand(() => navigator.NavigateAsync(new NavigationRequest("/pick"), CancellationToken.None));
-                [RelayCommand]
-                private async Task SaveAsync()
-                {
-                    HasErrors = Choice.Length == 0;
-                    if (HasErrors)
-                    {
-                        return;
-                    }
-
-                    Choice = Choice.Trim();
-                    if (Choice == "a")
-                    {
-                        await navigator.NavigateAsync(new NavigationRequest("/a"), CancellationToken.None).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await navigator.NavigateAsync(new NavigationRequest("/b"), CancellationToken.None);
-                    }
-                }
-            }
-            public sealed partial class RefusedModel(IssueData data, IShopNavigator navigator, ISaver saver) : Validated
-            {
-                public IssueData Data { get; } = data;
-                public string Name { get; set; } = "";
-                [RelayCommand]
-                private async Task SaveAsync()
-                {
-                    try
-                    {
-                        await saver.SaveAsync(Name);
-                    }
-                    catch (System.ComponentModel.DataAnnotations.ValidationException)
-                    {
-                        Validate();
-                        return;
-                    }
-
-                    await navigator.GoToAsync("/saved");
-                }
-            }
-            public sealed partial class UncheckedModel(IssueData data, IShopNavigator navigator, ISaver saver) : Validated { public IssueData Data { get; } = data; public string Name { get; set; } = ""; [RelayCommand] private async Task SaveAsync() { try { await saver.SaveAsync(Name); } catch (System.ComponentModel.DataAnnotations.ValidationException) { return; } await navigator.GoToAsync("/saved"); } }
-            public sealed partial class FailedModel(IssueData data, IShopNavigator navigator, ISaver saver) : Validated { public IssueData Data { get; } = data; public string Name { get; set; } = ""; [RelayCommand] private async Task SaveAsync() { try { await saver.SaveAsync(Name); } catch (System.InvalidOperationException) { Validate(); return; } await navigator.GoToAsync("/saved"); } }
-            public sealed partial class EarlyModel(IssueData data, IShopNavigator navigator) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; [RelayCommand] private async Task FindAsync() { if (Search.Length == 0) { Search = "all"; return; } await navigator.GoToAsync("/find"); } }
-            public sealed partial class BranchModel(IssueData data, IShopNavigator navigator) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; [RelayCommand] private async Task FindAsync() { if (Search.Length > 0) { await navigator.GoToAsync("/find"); } } }
-            public sealed partial class HelperModel(IssueData data, IShopNavigator navigator) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; [RelayCommand] private Task FindAsync() => GoAsync(); private Task GoAsync() => navigator.GoToAsync("/find"); }
-            public sealed partial class OtherModel(IssueData data, INotRegistered navigator) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; [RelayCommand] private Task FindAsync() => navigator.GoToAsync("/find"); }
-            public sealed class UntracedModel(IssueData data, ICommand command) { public IssueData Data { get; } = data; public string Search { get; set; } = ""; public ICommand Find { get; } = command; }
-            """;
-        var harness = new GeneratorHarness().Source(Data).Source(Toolkit).Source(Models, "Models/Models.cs");
-        string[] names = ["Find", "Pick", "Refused", "Unchecked", "Failed", "Early", "Branch", "Helper", "Other", "Untraced"];
-        foreach (var name in names)
-        {
-            var folder = name.ToLowerInvariant();
-            harness.Source(Loader(name + "Loader", "IssueData", "\"7\""), $"Pages/{folder}/Page.Loader.cs").Xaml($"Pages/{folder}/Page.axaml", "<TextBlock />", name + "Model");
-        }
-
-        var diagnostics = harness.Run().Diagnostics;
-
-        Assert.All(diagnostics, diagnostic => Assert.Equal("AIOROS017", diagnostic.Id));
-        Assert.Equal(
-            ["App.Models.BranchModel", "App.Models.EarlyModel", "App.Models.FailedModel", "App.Models.HelperModel", "App.Models.OtherModel", "App.Models.UncheckedModel", "App.Models.UntracedModel"],
-            diagnostics.Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture).Split('\'')[1]).Order(StringComparer.Ordinal));
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains(pages.Single(static page => page.Route == "/issues").Kept, static member => member.Path == "Note");
+        Assert.Contains(pages.Single(static page => page.Route == "/issues").Kept, static member => member.Slot == 0 && member.Path == "Filter");
     }
 }

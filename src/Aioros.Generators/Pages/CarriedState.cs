@@ -286,6 +286,12 @@ internal sealed class CarriedEntry(string name, ITypeSymbol type, CarriedSlot st
     /// <summary>Whether the type's own code writes the member after the instance is built (a command, a handler), not only its constructor, its loader's <c>Receive</c> or a binding.</summary>
     public bool Written { get; set; }
 
+    /// <summary>For a list whose items the owner's other lists hold (a box of a shop's produce), those lists, which the owner builds once: its items travel as their places in them.</summary>
+    public IReadOnlyList<CarriedEntry>? Sources { get; set; }
+
+    /// <summary>For a reference to a node of a tree a list's items start, the code of a node <c>i</c>'s children, so the reference is its place among the tree's nodes.</summary>
+    public string? Children { get; set; }
+
     /// <summary>For a static list a reference's items come from (<c>{x:Static}</c>), the code of the member that holds it.</summary>
     public string? Static { get; set; }
 }

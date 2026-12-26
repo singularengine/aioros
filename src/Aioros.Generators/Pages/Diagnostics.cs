@@ -100,14 +100,6 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    public static readonly DiagnosticDescriptor LostAfterCommand = new(
-        "AIOROS017",
-        "A view model with commands cannot take new loader data",
-        "{0}: the view model '{1}' takes '{2}' from its loader and has commands but no 'Receive({2})'; after a command the loaders run again and the view model is created again from the fresh data, so it loses what the command set; add a 'public void Receive({2})' to keep it and take the new data",
-        "Aioros",
-        DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
     public static readonly DiagnosticDescriptor UnresolvedView = new(
         "AIOROS018",
         "A view cannot be placed",
@@ -271,7 +263,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UncarriedState = new(
         "AIOROS044",
         "A page's view model holds state the web cannot carry",
-        "'{0}' ({1}) is state of a page's view model that the web cannot carry across posts: {2}. The web creates the view model again for every post and restores its state, so this value is lost there while the desktop keeps it. Hold a string, a number, a bool, an enum, a date, a time, a Guid, a positional record or a class of those, or a list, a set or a dictionary of them; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{3}\").",
+        "'{0}' ({1}) is state of a page's view model that the web cannot carry across posts: {2}. The web creates the view model again for every post and restores its state, so this value is lost there while the desktop keeps it. Hold a string, a number, a bool, an enum, a date, a time, a Guid, a positional record or a class of those, or a list, a set or a dictionary of them; or, if it is one of the items of a list the view model builds, show that list with its SelectedItem bound to it (a ListBox, a ComboBox, a TreeView and its nodes' children), so it travels as which item it is; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{3}\").",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

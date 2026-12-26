@@ -11,6 +11,10 @@ namespace Aioros.Pages;
 /// </summary>
 public static class KeptItems
 {
+    private const char HeldMark = '@';
+
+    private const int Deepest = 64;
+
     /// <summary>The text of a list of items: a JSON array of their texts, each after its key when <paramref name="key"/> is given.</summary>
     /// <typeparam name="T">The items' type.</typeparam>
     /// <param name="items">The items, or nothing.</param>
@@ -39,6 +43,117 @@ public static class KeptItems
     /// <param name="items">The items in their order.</param>
     /// <returns>Whether the text is a list of at most <see cref="KeptValues.MaxItems"/> items whose every item could be restored.</returns>
     public static bool TryRead<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+        where T : class => Read(current, text, null, key, fill, create, out items);
+
+    /// <summary>
+    /// The text of a list whose items the model's other lists hold, such as a box of a shop's produce or a team's starters
+    /// among its squad: each item as its place in the first of <paramref name="sources"/> that holds that very instance,
+    /// or, for one none of them holds, its state as <see cref="Join{T}"/> writes it.
+    /// </summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="items">The items, or nothing.</param>
+    /// <param name="sources">The lists the model builds that hold the items, in a fixed order.</param>
+    /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
+    /// <param name="text">The text of an item's state.</param>
+    /// <returns>The list's text, or <see langword="null"/> for no list.</returns>
+    public static string? JoinHeld<T>(IEnumerable<T>? items, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?> text)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(text);
+        return items is null
+            ? null
+            : KeptValues.Join(items.Select(item => item is null ? null : Place(sources, item) ?? (key is null ? text(item) : KeptValues.Join([key(item), text(item)]))));
+    }
+
+    /// <summary>
+    /// Reads a list written by <see cref="JoinHeld{T}"/>: an item named by its place is that very instance of the source
+    /// list, whose state that list carries; any other is restored as <see cref="TryRead{T}"/> restores it.
+    /// </summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="current">The list the model holds now, or nothing.</param>
+    /// <param name="text">The list's text.</param>
+    /// <param name="sources">The lists the model builds that hold the items, in the order the text was written with.</param>
+    /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
+    /// <param name="fill">Writes an item's state from its text into an instance, or returns <see langword="false"/> when the text is not one.</param>
+    /// <param name="create">Creates an instance for an item no list holds, or nothing when the type cannot be created.</param>
+    /// <param name="items">The items in their order.</param>
+    /// <returns>Whether every item is one a source holds at its place or could be restored.</returns>
+    public static bool TryReadHeld<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        return Read(current, text, sources, key, fill, create, out items);
+    }
+
+    /// <summary>
+    /// The nodes of a tree in the order a tree view shows them expanded, each before its children: what a selection
+    /// among a tree's nodes refers to by place, as the nodes the model builds stand in that order on every post.
+    /// </summary>
+    /// <typeparam name="T">The nodes' type.</typeparam>
+    /// <param name="roots">The tree's top nodes, or nothing.</param>
+    /// <param name="children">A node's children, or nothing for a leaf.</param>
+    /// <returns>Every node once, depth first, never past 64 levels.</returns>
+    public static IEnumerable<T>? Walk<T>(IEnumerable<T>? roots, Func<T, IEnumerable<T>?> children)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(children);
+        return roots is null ? null : Nodes(roots, children);
+    }
+
+    private static IEnumerable<T> Nodes<T>(IEnumerable<T> roots, Func<T, IEnumerable<T>?> children)
+        where T : class
+    {
+        var seen = new HashSet<T>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<(IEnumerator<T> Nodes, int Depth)>();
+        stack.Push((roots.GetEnumerator(), 0));
+        while (stack.Count > 0)
+        {
+            var (nodes, depth) = stack.Peek();
+            if (!nodes.MoveNext())
+            {
+                nodes.Dispose();
+                stack.Pop();
+                continue;
+            }
+
+            if (nodes.Current is not { } node || !seen.Add(node))
+            {
+                continue;
+            }
+
+            yield return node;
+            if (depth < Deepest && children(node) is { } inner)
+            {
+                stack.Push((inner.GetEnumerator(), depth + 1));
+            }
+        }
+    }
+
+    private static string? Place<T>(IReadOnlyList<IEnumerable<T>?> sources, T item)
+        where T : class
+    {
+        for (var source = 0; source < sources.Count; source++)
+        {
+            if (Refer(sources[source], item, null) is { } place)
+            {
+                return HeldMark + KeptValues.Format(source) + "." + place;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Placed<T>(IReadOnlyList<IEnumerable<T>?> sources, string posted, out T? item)
+        where T : class
+    {
+        item = null;
+        var dot = posted.IndexOf('.', StringComparison.Ordinal);
+        return dot > 1 && KeptValues.TryValue<int>(posted[1..dot], out var source) && source >= 0 && source < sources.Count
+            && TryFind(sources[source], posted[(dot + 1)..], null, out item) && item is not null;
+    }
+
+    private static bool Read<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(fill);
@@ -52,27 +167,39 @@ public static class KeptItems
         var keyed = key is null ? null : Keyed(held, key);
         for (var index = 0; index < texts.Length; index++)
         {
-            if (texts[index] is not { } posted)
-            {
-                items.Add(null!);
-                continue;
-            }
-
-            if (!Held(held, keyed, index, posted, out var item, out var state))
+            if (!Item(texts[index], index, (held, keyed), sources, fill, create, out var item))
             {
                 return false;
             }
 
-            item ??= create?.Invoke();
-            if (item is null || !fill(item, state))
-            {
-                return false;
-            }
-
-            items.Add(item);
+            items.Add(item!);
         }
 
         return true;
+    }
+
+    /// <summary>The instance an item's text names: none for no item, the source's at its place, or one the list holds or creates, filled with its state.</summary>
+    private static bool Item<T>(string? posted, int index, (List<T> All, Dictionary<string, Queue<T>>? Keyed) held, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?, bool> fill, Func<T>? create, out T? item)
+        where T : class
+    {
+        item = null;
+        if (posted is null)
+        {
+            return true;
+        }
+
+        if (sources is not null && posted.StartsWith(HeldMark))
+        {
+            return Placed(sources, posted, out item);
+        }
+
+        if (!Held(held.All, held.Keyed, index, posted, out item, out var state))
+        {
+            return false;
+        }
+
+        item ??= create?.Invoke();
+        return item is not null && fill(item, state);
     }
 
     /// <summary>

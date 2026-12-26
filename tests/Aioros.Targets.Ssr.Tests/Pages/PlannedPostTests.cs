@@ -3,6 +3,8 @@ using System.Text;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
 
@@ -233,6 +235,29 @@ public sealed class PlannedPostTests
         Assert.Equal([(409, "/inbox?tab=2", ""), (409, "/inbox?tab=2", ""), (303, "", "/inbox?tab=2")], answers);
         Assert.Empty(forged.Bound);
         Assert.Null(forgedSite.Engine.Posted);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-945")]
+    public async Task AStalePostLogsWhyItWasSentBackAsync()
+    {
+        var plan = new RenderPlan([], [new LiteralNode("<input type=\"hidden\" name=\"_s0\" value=\""), new StateValueNode("_s0", [new ValueNode(scope => ((Model)scope!).Title)]), new LiteralNode("\">"), new StateNode(0, new SlotSpec("state", "Title", "string")), new IdNode { Field = new SlotSpec("text") }], []);
+        using var sealing = StateSeals.Use(new Aioros.Targets.Ssr.Hosting.DataProtectionStateSeal(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()));
+        var (site, model) = await OpenAsync(plan, new OrderedFields(), owns: true);
+        using var logs = new RecordedLogs();
+        var http = Site.Http();
+        http.RequestServices = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Information)).BuildServiceProvider();
+        http.Request.Method = "POST";
+        http.Request.Path = "/inbox";
+        http.Request.ContentType = "application/x-www-form-urlencoded";
+        http.Request.Headers["X-Aioros-Navigation"] = "1";
+        http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("_s0=forged&f0=Ada"));
+        await site.Handler.PostAsync(http, Site.Page(() => model));
+
+        var entry = Assert.Single(logs.Entries, static entry => entry.Category == "Aioros.Pages.StalePosts");
+        Assert.Equal(409, http.Response.StatusCode);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal("A post to /inbox is stale and sent back to its page: a travelling state it carries was not sealed by this server, or has expired", entry.Message);
     }
 
     [Fact]

@@ -247,12 +247,44 @@ internal static class ToggleWriters
         }
 
         style.Append(mark is not null ? string.Empty : context.MinHeight(radio) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(radio))};" : "min-height:32px;");
+        style.Append(radio.Command is null ? string.Empty : "position:relative;");
         context.Plan.Literal("<label");
         context.Root(radio, mark, style, attributes: false);
         context.Plan.Literal(">");
-        WriteRadioInput(context, radio, mark is null ? $" class=\"{RadioLook(context, radio)}\"" : string.Empty);
+        var look = mark is null ? $" class=\"{RadioLook(context, radio)}\"" : string.Empty;
+        if (radio.Command is null)
+        {
+            WriteRadioInput(context, radio, look);
+        }
+        else
+        {
+            WriteCommandRadio(context, radio, look);
+        }
+
         BoundContent(context, radio);
         context.Plan.Literal("</label>");
+    }
+
+    /// <summary>
+    /// A radio button with a command: its checked state on a radio the visitor does not reach, and a submit button over it
+    /// that posts its press, which checks it and runs its command as Avalonia's click does (<c>RadioButton.Toggle</c>
+    /// never unchecks it), so a state bound one way follows the model the command changes, as a toggle's (BUTTONS-303).
+    /// </summary>
+    private static void WriteCommandRadio(HtmlContext context, RadioButton radio, string look)
+    {
+        AddHidden(context);
+        context.Sheet.AddRule("vc", ".vh.vc{inset:0;width:100%;height:100%;pointer-events:auto;cursor:pointer}\n");
+        context.Plan.Literal("<input type=\"radio\" tabindex=\"-1\" aria-hidden=\"true\"");
+        Condition(context, radio, ToggleButton.IsCheckedProperty, "true", " checked");
+        context.Plan.Literal(look + "><button type=\"submit\" name=\"_btn\" role=\"radio\" value=\"");
+        context.Button(radio);
+        context.Plan.Literal("|");
+        context.Plan.Value(radio, Button.CommandParameterProperty, ValueFormat.Parameter);
+        context.Plan.Literal("\"");
+        Condition(context, radio, ToggleButton.IsCheckedProperty, "true", " aria-checked=\"true\"");
+        context.Attributes(radio);
+        context.Plan.Literal(HotKeys.Attributes(radio));
+        context.Plan.Literal(radio.IsEffectivelyEnabled ? " class=\"vh vc\"></button>" : " class=\"vh vc\" disabled></button>");
     }
 
     /// <summary>A radio button's native input: its group's field, its position as its value, its hot key as a page shortcut, then <paramref name="look"/>.</summary>

@@ -6,14 +6,14 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 
 | Control | Family | Web | Status | Criteria |
 | --- | --- | --- | --- | --- |
-| `Avalonia.Controls.AutoCompleteBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-14, TEXT-15, TEXT-32 |
+| `Avalonia.Controls.AutoCompleteBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-14, TEXT-15, TEXT-32, TEXT-202, TEXT-203 |
 | `Avalonia.Controls.ColorPicker` | Text | `<input type=color>` (`#rrggbb`, the alpha kept on post), sized as its button; two-way bound on post (from `Avalonia.Controls.ColorPicker`) | done | TEXT-18 |
 | `Avalonia.Controls.ColorView` | Text | Its template's tabs, the palette's hidden as the view hides it; a hue and saturation spectrum drawn by CSS gradients with its selection ring on the color, a click posting the point it picks; its sliders their component's gradient under a transparent range input (from `Avalonia.Controls.ColorPicker`) | done | ENGINE-178, ENGINE-179, TEXT-177 |
 | `Avalonia.Controls.FlexPanel` | Layout | A CSS flexbox: direction, wrapping, alignments, gaps, and each child's order, grow, shrink, basis and own alignment | done | LAYOUT-103 |
 | `Avalonia.Controls.InputPaneAwareDecorator` | Layout | Its child, as a `Decorator`; a page has no input pane | done | LAYOUT-06 |
 | `Avalonia.Controls.Label` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-07, TEXT-28, TEXT-33, TEXT-176 |
 | `Avalonia.Controls.MaskedTextBox` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-10, TEXT-11, TEXT-60 |
-| `Avalonia.Controls.NumericUpDown` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-12, TEXT-13 |
+| `Avalonia.Controls.NumericUpDown` | Text | `<input>` with pattern, `type=number` or a `<datalist>` | done | TEXT-12, TEXT-13, TEXT-201 |
 | `Avalonia.Controls.Primitives.AccessText` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-06, TEXT-175 |
 | `Avalonia.Controls.SelectableTextBlock` | Text | Text element; `Label` is a `<label>` for its target | done | TEXT-05 |
 | `Avalonia.Controls.TextBlock` | Text | Text element (`div`, `h1`, `h2` by class); inlines as spans, a run or a span with `a:Web.Href` as an `<a href>` in its text; `MaxLines` as a line clamp; its background over its box | done | TEXT-01, TEXT-39, TEXT-40, TEXT-42, TEXT-100 |
@@ -25,7 +25,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.DropDownButton` | Buttons | `<button type=button>` with a chevron opening its flyout popover | done | BUTTONS-11 |
 | `Avalonia.Controls.HyperlinkButton` | Buttons | `<a href>`, its control content written through its writers | done | BUTTONS-02, BUTTONS-20, BUTTONS-82, BUTTONS-112 |
 | `Avalonia.Controls.Primitives.ToggleButton` | Buttons | `<label>` with a hidden checkbox and its theme's looks per class, checked under `:has(:checked)`, the parts its states show and hide shown and hidden there; a template a style sets drawn as its template; with a command, a submit button over it posts its press | done | BUTTONS-07, BUTTONS-89, BUTTONS-130, BUTTONS-129, BUTTONS-135, BUTTONS-136, BUTTONS-142, BUTTONS-300, BUTTONS-302, BUTTONS-303 |
-| `Avalonia.Controls.RadioButton` | Buttons | `<input type=radio>` in a `<label>`, one name per group, drawn as its theme draws the circle and dot; a theme whose root is a named border is a card holding its parts, its indicator drawn by the input; a template a style sets drawn as its template; a style's frame (border, corners, fill, padding) drawn on its label; its hot key a page shortcut | done | BUTTONS-08, BUTTONS-09, BUTTONS-87, BUTTONS-114, BUTTONS-116, BUTTONS-129, BUTTONS-300, BUTTONS-301 |
+| `Avalonia.Controls.RadioButton` | Buttons | `<input type=radio>` in a `<label>`, one name per group, a submit button over it when it has a command, drawn as its theme draws the circle and dot; a theme whose root is a named border is a card holding its parts, its indicator drawn by the input; a template a style sets drawn as its template; a style's frame (border, corners, fill, padding) drawn on its label; its hot key a page shortcut | done | BUTTONS-08, BUTTONS-09, BUTTONS-87, BUTTONS-114, BUTTONS-116, BUTTONS-129, BUTTONS-300, BUTTONS-301, BUTTONS-332 |
 | `Avalonia.Controls.RepeatButton` | Buttons | `<button type=submit>` the browser presses again after `Delay` and every `Interval` while it is held, as Avalonia's timer clicks | done | BUTTONS-06, BUTTONS-330 |
 | `Avalonia.Controls.SplitButton` | Buttons | Submit button plus a chevron button opening its flyout popover | done | BUTTONS-12 |
 | `Avalonia.Controls.ToggleSplitButton` | Buttons | Toggle label plus a chevron button opening its flyout popover | done | BUTTONS-13, BUTTONS-130, BUTTONS-129 |
@@ -42,7 +42,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Primitives.Thumb` | Ranges | Part of `Slider`: the range input's thumb, styled in CSS | done | RANGES-03, RANGES-16 |
 | `Avalonia.Controls.Primitives.Track` | Ranges | Part of `Slider`: the range input's track and fill, styled in CSS | done | RANGES-03, RANGES-16 |
 | `Avalonia.Controls.ProgressBar` | Ranges | `<progress>`, determinate or indeterminate, with its text; a bound maximum followed; a template a style sets drawn as its parts in a `progressbar`, its indicator as wide as the value's share | done | RANGES-04, RANGES-05, RANGES-40, RANGES-41, RANGES-156 |
-| `Avalonia.Controls.Slider` | Ranges | `<input type=range>` bound to `Value` on post, as tall as Avalonia lays it out, with its theme's track and thumb | done | RANGES-01, RANGES-02, RANGES-03, RANGES-16 |
+| `Avalonia.Controls.Slider` | Ranges | `<input type=range>` bound to `Value` on post, as tall as Avalonia lays it out, with its theme's track and thumb | done | RANGES-01, RANGES-02, RANGES-03, RANGES-16, RANGES-174, LAYOUT-208 |
 | `Avalonia.Controls.TickBar` | Ranges | Part of `Slider`: ticks drawn as a CSS gradient across the track | done | RANGES-15 |
 | `Avalonia.Controls.TimePicker` | Ranges | `<input type=time>` bound to `SelectedTime` on post | done | RANGES-12, RANGES-13 |
 | `Avalonia.Controls.TimePickerPresenter` | Ranges | Flyout of `TimePicker`; the browser's native time picker replaces it | n/a |  |
@@ -69,7 +69,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.DataGridRow` | Items | `<tr>` holding the row's radio in a hidden cell, with the row's background, its hover and selected looks, its cells' laid-out height with the grid lines the grid draws (`GridLinesVisibility`, `RowHeight`), the cells' padding and a text column's font, and a context menu its style sets (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-149, ITEMS-195, ITEMS-196, ITEMS-204, ITEMS-206 |
 | `Avalonia.Controls.DataGridCell` | Items | `<td>`: a text column's text, a template column's content as its template writes it in a flex column that aligns and stretches it, the current cell's ring (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-149, ITEMS-197, ITEMS-205 |
 | `Avalonia.Controls.DataGridColumnHeader` | Items | `<th>` with the header's look and alignment, its separator and the line under the headers, kept on top as the grid scrolls, and for a sortable column a sort mark the browser's sort module follows on click (`aria-sort`, the theme's sort glyph) (from `Avalonia.Controls.DataGrid`) | done | ITEMS-91, ITEMS-151, ITEMS-152, ITEMS-203, ITEMS-204 |
-| `Avalonia.Controls.TreeView` | Items | Nested `<ul>` with `<details>`/`<summary>`; each header a hidden radio the tree posts when its `SelectedItem` is bound two way or handled | done | ITEMS-07, ITEMS-209 |
+| `Avalonia.Controls.TreeView` | Items | Nested `<ul>` with `<details>`/`<summary>`; each header a hidden radio the tree posts when its `SelectedItem` is bound two way or handled | done | ITEMS-07, ITEMS-209, ITEMS-347 |
 | `Avalonia.Controls.TreeViewItem` | Items | `<li>`: `<details open>` when expanded, a row for leaves; an item whose `IsExpanded` is bound two way posts each toggle, so the children its model loads as it expands arrive | done | ITEMS-07, ITEMS-208 |
 | `Avalonia.Controls.CarouselPage` | Navigation | A horizontal scroll-snap strip of pages starting at the selected one | done | NAVIGATION-19 |
 | `Avalonia.Controls.CommandBar` | Navigation | `<menu>` toolbar; secondary commands in a "more" popover menu | done | NAVIGATION-10 |

@@ -28,6 +28,7 @@ internal static class RangeWriters
         context.Plan.Value(slider, RangeBase.ValueProperty, ValueFormat.CssNumber);
         context.Plan.Literal("\"");
         context.Plan.Literal(ChangedFields.Dragged(slider, RangeBase.ValueProperty));
+        context.Plan.Literal(KeySteps(slider));
         context.Invalid(slider);
         context.Root(slider, classes, style);
         if (BoundStyles.Slots(slider).Count == 0)
@@ -39,6 +40,16 @@ internal static class RangeWriters
 
         context.Plan.Literal($"{RangeParts.Disabled(slider)}>");
     }
+
+    /// <summary>
+    /// The steps the arrow keys and the page keys take on a slider that does not snap to its ticks, when they are not
+    /// Avalonia's defaults (1 and 10): its <c>SmallChange</c> and <c>LargeChange</c>, which the framework's script applies,
+    /// as the range input's own step also sets how far a drag snaps (RANGES-174).
+    /// </summary>
+    private static string KeySteps(Slider slider) =>
+        (slider.IsSnapToTickEnabled && slider.TickFrequency > 0) || (CssValues.Num(slider.SmallChange) == "1" && CssValues.Num(slider.LargeChange) == "10") || slider.SmallChange <= 0
+            ? string.Empty
+            : $" data-aioros-small=\"{CssValues.Num(slider.SmallChange)}\" data-aioros-large=\"{CssValues.Num(slider.LargeChange > 0 ? slider.LargeChange : slider.SmallChange)}\"";
 
     /// <summary>Whether a range control is an app's or a library's own (a knob), which no writer of Avalonia's ranges draws (RANGES-65).</summary>
     public static bool Drawn(RangeBase range) => range.GetType().Assembly != typeof(RangeBase).Assembly;

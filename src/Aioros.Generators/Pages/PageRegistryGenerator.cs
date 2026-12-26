@@ -153,7 +153,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
     private static void CheckLoaders(GeneratorOutput output, Compilation compilation, Dictionary<string, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head)> models, IReadOnlyDictionary<string, PageLoader> loaders, Func<string, Location> at)
     {
-        PageLoaders.Check(output, compilation, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (at(model.Key), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
+        PageLoaders.Check(output, models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => (at(model.Key), model.Key, model.Value.Type, model.Value.Loader)), loaders.Values);
         var ordered = models.OrderBy(model => model.Key, StringComparer.Ordinal).Select(model => model.Value).ToList();
         Access.AccessAttributes.Report(output, compilation, ordered.SelectMany(model => new ISymbol?[] { model.Loader?.Type, model.Type }.Concat(model.Loader?.Entries ?? [])));
         Access.AccessAttributes.ReportStray(output, ordered.SelectMany(model => Access.AccessAttributes.Stray(model.Loader?.Type, model.Loader?.Entries ?? [], compilation).Concat(Access.AccessAttributes.Stray(model.Type, [], compilation))));

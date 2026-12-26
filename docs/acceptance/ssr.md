@@ -2290,6 +2290,22 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Phoenix LiveView reloading the page when its session token is stale; Turbo's `turbo-visit-control: reload`.*
 
+### SSR-945: A stale post logs why it was sent back
+
+*Precedent: a 409 that reloads the visitor's page loses what it showed (a tab, a share), and its cause is the server's to tell: Phoenix LiveView logs why it rejected a stale session before it reloads; ASP.NET Core logs a refused antiforgery token at Information. Found in the lab's Harvest, whose 409 after a spin logged nothing.*
+
+- **Given** a planned page whose plan writes a library's travelling state (`_s0`), and an app logging at Information
+- **When** a post carries `_s0` that this server did not seal
+- **Then** the answer is the stale `409` of SSR-275, and one entry is logged at Information in category `Aioros.Pages.StalePosts` naming the post's path and the reason: a travelling state it carries was not sealed by this server, or has expired.
+
+### SSR-946: A range input's arrow and page keys take the steps it carries
+
+*Precedent: Avalonia's `Slider` steps by `SmallChange` and `LargeChange` on its keys (RANGES-174), which a range input's `step` cannot give without also snapping a drag; the browser's own key step is otherwise kept, as `step` gives it.*
+
+- **Given** a page holding a range input from 0 to 100 at 35 carrying `data-aioros-small="5"` and `data-aioros-large="20"`, and one at 35 carrying neither
+- **When** the first is focused and the right arrow pressed three times, then Page Down once, and the second is focused and the right arrow pressed once
+- **Then** the first holds 40, 45, 50, then 30, each change raising `input` and `change` as the browser's own key does, and the second holds 36.
+
 ### SSR-400: A post of a list item no longer there sends the page anew
 
 - **Given** a planned page whose list's item is gone when a post from the page arrives

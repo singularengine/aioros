@@ -133,4 +133,33 @@ public sealed class StyledChoiceTests(EngineFixture fixture)
         Assert.Matches("<input type=\"checkbox\" tabindex=\"-1\" aria-hidden=\"true\" class=\"vh\"><button[^>]*></button>Light<", answer);
         Assert.Matches("<input type=\"checkbox\" tabindex=\"-1\" aria-hidden=\"true\" checked class=\"vh\"><button[^>]* aria-pressed=\"true\"[^>]*></button>Dark<", answer);
     }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-332")]
+    public async Task ARadioButtonWithACommandRunsItWhenItIsPressedAsync()
+    {
+        const string Body = """
+            <StackPanel Orientation="Horizontal">
+              <RadioButton GroupName="theme" Content="Light" IsChecked="{Binding IsLight, Mode=OneWay}" Command="{Binding UseThemeCommand}" CommandParameter="light" />
+              <RadioButton GroupName="theme" Content="Dark" IsChecked="{Binding IsDark, Mode=OneWay}" Command="{Binding UseThemeCommand}" CommandParameter="dark" />
+            </StackPanel>
+            """;
+        const string Radio = "<input type=\"radio\" tabindex=\"-1\" aria-hidden=\"true\"( checked)?[^>]*><button type=\"submit\" name=\"_btn\" role=\"radio\" value=\"([^\"]+)\"( aria-checked=\"true\")?[^>]*></button>";
+        var html = await fixture.HtmlAsync(Body, new ThemeChoice());
+        var radios = Regex.Matches(html, Radio);
+        var model = new ThemeChoice();
+        var outcome = await fixture.PostAsync(Body, model, ("_btn", radios[1].Groups[2].Value));
+        var answer = Regex.Matches(EngineFixture.Body(outcome.Page!, model), Radio);
+        var light = new ThemeChoice();
+        await fixture.PostAsync(Body, light, ("_btn", radios[0].Groups[2].Value));
+
+        Assert.Equal(2, radios.Count);
+        Assert.True(radios[0].Groups[1].Success && radios[0].Groups[3].Success);
+        Assert.False(radios[1].Groups[1].Success || radios[1].Groups[3].Success);
+        Assert.Equal(["dark"], model.Calls);
+        Assert.False(answer[0].Groups[1].Success);
+        Assert.True(answer[1].Groups[1].Success && answer[1].Groups[3].Success);
+        Assert.Equal(["light"], light.Calls);
+        Assert.True(light.IsLight);
+    }
 }

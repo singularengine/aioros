@@ -56,7 +56,7 @@ internal static class ReflectedMembers
 
         if ((key.Type.GetProperty(key.Member) is not { } named || named.GetIndexParameters().Length > 0) && key.Type.GetField(key.Member) is null)
         {
-            return static _ => null;
+            return Declared(key.Type, key.Member) is { } declared ? declared.GetValue : static _ => null;
         }
 
         if (!RuntimeFeature.IsDynamicCodeCompiled)
@@ -67,6 +67,24 @@ internal static class ReflectedMembers
         var parameter = Expression.Parameter(typeof(object));
         var body = Expression.Convert(Expression.PropertyOrField(Expression.Convert(parameter, key.Type), key.Member), typeof(object));
         return Expression.Lambda<Func<object, object?>>(body, parameter).Compile();
+    }
+
+    /// <summary>
+    /// The member of that name the interfaces of a type the compiler made declare, when they agree on its type (the
+    /// <c>Count</c> of the list a collection expression builds for an <c>IReadOnlyList&lt;T&gt;</c>, which implements it only
+    /// explicitly): no XAML can name such a type, so a compiled binding reaching it reads the member through an interface the
+    /// XAML declares. Nothing for any other type, whose member a reflection binding finds only when it is public (an array's
+    /// <c>Count</c> gives no value), or when no interface declares it or they disagree.
+    /// </summary>
+    private static PropertyInfo? Declared(Type type, string member)
+    {
+        if (!MemberPaths.Unspeakable(type))
+        {
+            return null;
+        }
+
+        var declared = type.GetInterfaces().Select(face => face.GetProperty(member)).OfType<PropertyInfo>().Where(property => property.GetIndexParameters().Length == 0).ToList();
+        return declared is [var first, ..] && declared.All(property => property.PropertyType == first.PropertyType) ? first : null;
     }
 
     /// <summary>

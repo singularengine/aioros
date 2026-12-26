@@ -124,3 +124,15 @@ public sealed class CardDeck(params Card[] cards)
 
     public int Index { get; set; }
 }
+
+public sealed class Gauges(int selected, params Meter[] meters)
+{
+    public Gauges()
+        : this(0, new Meter())
+    {
+    }
+
+    public IReadOnlyList<Meter> Meters { get; } = meters;
+
+    public Meter Selected { get; set; } = meters[selected];
+}

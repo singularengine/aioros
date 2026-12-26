@@ -2842,13 +2842,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is compiled and its plan written for two lists
 - **Then** the plan is reusable and writes, for each, what Avalonia renders: the item without a command.
 
-### ENGINE-877: A MultiBinding reading a member only an interface declares names it
+### ENGINE-877: A member only an interface declares is read through it
 
-*Precedent: Avalonia's compiled binding reads `Squad.Count` through the declared `IReadOnlyList<T>`, while its reflection binding (`InpcPropertyAccessorPlugin.GetFirstPropertyWithName`) finds no `Count` on the list a collection expression builds, which implements it only explicitly; the plan's paths read the value's own type. Found in the lab's Roster, whose plan wrote the count empty and failed its self-check.*
+*Precedent: Avalonia's compiled binding reads `Squad.Count` through the declared `IReadOnlyList<T>` (`CompiledBindingPathBuilder.Property` takes the `IPropertyInfo` the XAML compiler found on the declared type), so the list a collection expression builds, which implements `Count` only explicitly, still gives its count; the plan's paths read the value's own type, which has no public `Count`, so on a type the compiler made, which no XAML can name, they read it through the one interface member of that name. A reflection binding finds no `Count` on an array (ENGINE-33), which stays so. Found in the lab's Roster, whose plan wrote the count empty and failed its self-check.*
 
-- **Given** a text whose `MultiBinding` reads `AvailableCount` and `Players.Count`, `Players` an `IReadOnlyList<T>` built by a collection expression, with compiled bindings
-- **When** the page is compiled
-- **Then** the plan is not reusable and its reason is `TextBlock.Text is bound with a MultiBinding that reads Players.Count, a member <>z__ReadOnlyArray`1 implements only through an interface, which a compiled binding reads through the type it declares and the plan's paths do not`.
+- **Given** a text whose `MultiBinding` reads `AvailableCount` and `Players.Count`, and a text bound to `Players.Count`, `Players` an `IReadOnlyList<T>` built by a collection expression, with compiled bindings
+- **When** the page is compiled for a squad of two and rendered for a squad of three
+- **Then** the plan is reusable and writes the counts Avalonia writes, `3 of 3 available` and `3`, and a production host's paths, with no fallback, read the count as well.
 
 ### ENGINE-878: A tree with a plain DataTemplate for its leaves writes every node
 
@@ -2889,3 +2889,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a carousel whose item template paints a border with a two-stop gradient whose stops' `Color` are bound to the item's hex strings
 - **When** the page is compiled and its plan written for two decks of cards
 - **Then** the plan is reusable and writes what Avalonia renders, the gradient with both stops `rgba(0,0,0,0)`.
+
+### ENGINE-883: A self-drawn control bound through a list's selection is learned for each item
+
+*Precedent: Avalonia's `SelectingItemsControl` takes `SelectedItem` from its items only (`SelectionModel` selects an index of `ItemsSource`; a value it does not hold clears the selection), so a path through the selection (`Selected.Profile`) holds one of the items' values and nothing else; the plan records the drawing for each item's value as ENGINE-584 records it for each instance's, at most 64 of them. Found in the lab's Trailhead, whose elevation chart is drawn from `Selected.Profile`: every post that picked another trail went to the engine.*
+
+- **Given** a list box of meters whose `SelectedItem` is bound to the model's selected meter, and a self-drawn bar whose `Portions` is bound to the selected meter's portions
+- **When** the page is compiled with the first meter selected and rendered with the second selected, and with a list whose meter the plan never met
+- **Then** the plan is reusable and writes the second meter's bar as Avalonia draws it, and the unmet meter's portions are a plan miss the engine answers.

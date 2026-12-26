@@ -272,9 +272,24 @@ public sealed class MemberPaths(ISlotFallback? fallback, bool generated = true)
     public Func<object, object?> Lookup(Type type, string member) => ImmutableInterlocked.GetOrAdd(ref _getters, (type, member), FindGetter);
 
     private Func<object, object?> FindGetter((Type Type, string Member) key) =>
-        (generated ? MemberAccessors.Getter(key.Type, key.Member) : null)
+        (generated ? MemberAccessors.Getter(key.Type, key.Member) ?? Counted(key.Type, key.Member) : null)
         ?? fallback?.Getter(key.Type, key.Member)
         ?? throw new InvalidOperationException($"No generated getter for {key.Type.FullName}.{key.Member} and no fallback to read it.");
+
+    /// <summary>
+    /// The count of a collection the compiler made (the list a collection expression builds for an
+    /// <c>IReadOnlyList&lt;T&gt;</c>, whose <c>Count</c> only its interfaces declare), read through <see cref="ICollection"/>
+    /// as a compiled binding reads it through the interface the XAML declares, so no fallback is loaded for it.
+    /// </summary>
+    private static Func<object, object?>? Counted(Type type, string member) =>
+        member == "Count" && Unspeakable(type) && typeof(ICollection).IsAssignableFrom(type) ? static target => ((ICollection)target).Count : null;
+
+    /// <summary>Whether the compiler made the type (<c>&lt;&gt;z__ReadOnlyArray&lt;T&gt;</c>), which no source, XAML included, can name.</summary>
+    public static bool Unspeakable(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.Name.StartsWith("<>", StringComparison.Ordinal);
+    }
 
     private (Type Value, Action<object, object?> Set) FindSetter((Type Type, string Member) key) =>
         (generated ? MemberAccessors.Setter(key.Type, key.Member) : null)

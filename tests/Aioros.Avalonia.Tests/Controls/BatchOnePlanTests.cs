@@ -64,22 +64,26 @@ public sealed class BatchOnePlanTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "ENGINE-877")]
-    public async Task AMultiBindingReadingAMemberOnlyAnInterfaceDeclaresNamesItAsync()
+    public async Task AMemberOnlyAnInterfaceDeclaresIsReadThroughItAsync()
     {
         const string Body = """
-            <TextBlock x:CompileBindings="True">
-              <TextBlock.Text>
-                <MultiBinding StringFormat="{}{0} of {1} available">
-                  <Binding Path="AvailableCount" />
-                  <Binding Path="Players.Count" />
-                </MultiBinding>
-              </TextBlock.Text>
-            </TextBlock>
+            <StackPanel x:CompileBindings="True">
+              <TextBlock>
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}{0} of {1} available">
+                    <Binding Path="AvailableCount" />
+                    <Binding Path="Players.Count" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <TextBlock Text="{Binding Players.Count}" />
+            </StackPanel>
             """;
-        var page = await fixture.CompileAsync(Body, Squad.First);
 
-        Assert.False(page.Reusable);
-        Assert.Equal("TextBlock.Text is bound with a MultiBinding that reads Players.Count, a member <>z__ReadOnlyArray`1 implements only through an interface, which a compiled binding reads through the type it declares and the plan's paths do not", page.Failure);
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, Squad.First, Squad.Other);
+
+        Assert.Contains(">3 of 3 available<", EngineFixture.Body(planned, Squad.Other), StringComparison.Ordinal);
+        Assert.Equal(3, new Aioros.Runtime.Slots.MemberPaths(null).Lookup(Squad.Other.Players.GetType(), "Count")(Squad.Other.Players));
     }
 
     [Fact]
@@ -221,5 +225,25 @@ public sealed class BatchOnePlanTests(EngineFixture fixture)
         var planned = await fixture.PlansLikeAvaloniaAsync(Body, models);
 
         Assert.Contains("background:linear-gradient(135deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 100%)", EngineFixture.Body(planned, models[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-883")]
+    public async Task ASelfDrawnControlBoundThroughAListsSelectionIsLearnedForEachItemAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <ListBox ItemsSource="{Binding Meters}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="m:Meter"><TextBlock Text="{Binding Level}" /></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <m:LevelBar Width="100" Height="10" Portions="{Binding Selected.Portions}" />
+            </StackPanel>
+            """;
+        Meter[] meters = [new(0.2, new Portion(10, "a"), new Portion(40, "b")), new(0.7, new Portion(70, "c"))];
+
+        await fixture.PlansLikeAvaloniaAsync(Body, new Gauges(0, meters), new Gauges(1, meters));
+        var planned = await fixture.CompileAsync(Body, new Gauges(0, meters));
+
+        Assert.Throws<PlanMissException>(() => EngineFixture.Body(planned, new Gauges(0, new Meter(0.2, new Portion(90, "d")))));
     }
 }

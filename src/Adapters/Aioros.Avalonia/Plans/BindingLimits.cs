@@ -21,7 +21,7 @@ internal static class BindingLimits
                 return $"{control.GetType().Name}.{property.Name} is bound with a MultiBinding";
             }
 
-            if (BindingFormats.Converter(expression) is { } converter && (!BoundConverters.Plain(property.PropertyType) || BoundConverters.Spec(expression, string.Empty, property.PropertyType) is null) && !Converts(control, property) && !Html.Variants.LearnedValues.Learns(control, property))
+            if (BindingFormats.Converter(expression) is { } converter && (!(BoundConverters.Plain(property.PropertyType) || property == Visual.RenderTransformProperty) || BoundConverters.Spec(expression, string.Empty, property.PropertyType) is null) && !Converts(control, property) && !Html.Variants.LearnedValues.Learns(control, property))
             {
                 return $"{control.GetType().Name}.{property.Name} is bound through a converter ({converter.GetType().Name})";
             }

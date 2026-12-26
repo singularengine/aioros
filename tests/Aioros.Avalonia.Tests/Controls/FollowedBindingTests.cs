@@ -141,11 +141,14 @@ public sealed class FollowedBindingTests(EngineFixture fixture)
             </Panel>
             """;
         var planned = await FollowsAsync(Body, 200, 120);
-        var unlisted = await fixture.CompileAsync(Body.Replace("{Binding IsLight,", "{Binding Accent,", StringComparison.Ordinal), First);
+        var unlisted = await fixture.CompileAsync(
+            Body.Replace("<m:LightSwitch x:Key=\"Switch\" />", "<m:DimSwitch x:Key=\"Switch\" />", StringComparison.Ordinal).Replace("{Binding IsLight,", "{Binding Accent,", StringComparison.Ordinal),
+            First);
 
         Assert.Contains("color-scheme:light", planned.Css + EngineFixture.Body(planned, Telemetry.Other), StringComparison.Ordinal);
         Assert.False(unlisted.Reusable);
         Assert.Contains("not a bool or an enum", unlisted.Failure, StringComparison.Ordinal);
+        Assert.Contains("cannot rebuild its converter", unlisted.Failure, StringComparison.Ordinal);
     }
 
     [Fact]

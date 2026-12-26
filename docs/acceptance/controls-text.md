@@ -499,3 +499,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Then** its strip shows two tabs of equal width (the palette's written `hidden`), each tab's icon centred in it as Avalonia centres it in the header the tab stretches, the spectrum's selection ring stands where Avalonia's stands on the ring (within 1% of the ring's size), and the third component slider is a vertical gradient from black to the color's hue at full value filling the slider, its thumb where Avalonia's track puts it (within 2 px), under a transparent vertical range input
 - **When** the visitor clicks the spectrum halfway between its centre and the bottom of the ring (`_evt` with the press `p`)
 - **Then** the model's color is a quarter of the spectrum's hue range (`MaxHue` 359) at half saturation with the value it had, as Avalonia's spectrum picks there.
+
+## Text selection
+
+### TEXT-190: Plain text is not selectable, as on the desktop
+
+*Precedent: Avalonia's `TextBlock` has no selection; only a `TextBox` and a `SelectableTextBlock` select text (`SelectableTextBlock.SelectAll`), as WPF's `TextBlock` and `TextBox`. CSS UI 4's `user-select:none` on the page keeps the browser from selecting text, and the used value on an editable element is `contain`, so fields keep their own selection. Found in the lab's Catalog, where Ctrl+A outside a field painted the whole page blue.*
+
+- **Given** a page with a `TextBlock` "Plain words", a `SelectableTextBlock` "Copy me" and a `TextBox` holding "typed"
+- **When** it is shown in Chromium, Ctrl+A is pressed on the page, the selectable text is dragged over, and Ctrl+A is pressed in the text box
+- **Then** the page's selection holds no plain text, the drag selects "Copy me", and the text box selects "typed".

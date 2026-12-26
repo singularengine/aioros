@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Pedigree">
+  <Grid RowDefinitions="Auto,*">
+    <Button Content="+" Command="{Binding ZoomInCommand}" />
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto">
+      <LayoutTransformControl LayoutTransform="{Binding Zoom, Converter={x:Static m:Charts.Scale}}" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid Width="900" Height="640">
+          <Canvas>
+            <Polyline Stroke="#555" StrokeThickness="2">
+              <Polyline.Points>
+                <MultiBinding Converter="{x:Static m:Charts.Link}">
+                  <Binding Path="#Left.Bounds" />
+                  <Binding Path="#Right.Bounds" />
+                </MultiBinding>
+              </Polyline.Points>
+            </Polyline>
+          </Canvas>
+          <Grid ColumnDefinitions="*,*">
+            <Border x:Name="Left" Width="40" Height="30" Background="#d33" />
+            <Border x:Name="Right" Grid.Column="1" Width="40" Height="30" Background="#33d" />
+          </Grid>
+        </Grid>
+      </LayoutTransformControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

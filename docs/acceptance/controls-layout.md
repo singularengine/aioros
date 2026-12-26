@@ -578,8 +578,8 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the page is compiled for the dark model and rendered for the light one, also from the plans file
 - **Then**
   - The plan is reusable: it learns one body for each value of the binding's source (true, false and null for a `bool`, every value of an enum), each written with the variant the converter gives it, so each render writes the scope's variant, and the light page matches its desktop render within 3% of its pixels.
-- **Given** the same scope bound through a converter from a text
-- **Then** the plan is not reusable and its failure says its source is not a bool or an enum, whose values the plan cannot list.
+- **Given** the same scope bound from a text through a converter the plans file cannot rebuild (one with a setting)
+- **Then** the plan is not reusable and its failure says its source is not a bool or an enum, whose values the plan cannot list, and the plans file cannot rebuild its converter (a text whose converter can be rebuilt is LAYOUT-200).
 
 *Precedent: the learned variants of a bound `ThemeVariant` (LearnedValues), which take the app's declared variants; a converter's domain is its source's.*
 
@@ -905,4 +905,40 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a centered stack in a 580 × 300 border holding a text, a `DownOnly` viewbox of a 68 px word and a text
 - **When** it is laid out in Chromium
 - **Then** the three texts start where the desktop puts them, the word at its full size.
+
+## Lab plan misses
+
+### LAYOUT-200: Theme scopes switched from a text through a converter follow the model
+
+*Precedent: LAYOUT-108's learned variants, which take the variants the app declares; the plan's `convert` slot runs a binding's converter as Avalonia's binding does (`BoundConverters`), so the variant a render shows is the one the converter gives its model's value. Found in the lab's Docket, whose `ThemeVariantScope` takes `Themes.Variant`, a `FuncValueConverter<string, ThemeVariant>` turning `light`, `dark` or `contrast` into a variant, and sent the page to the engine.*
+
+- **Given** a `ThemeVariantScope` whose `RequestedThemeVariant` is bound to a text through a static `FuncValueConverter` giving the dark variant for `dark`, a `Sepia` variant the app does not declare for `sepia` and the light one otherwise, around a border painted by a theme resource, a text and a button
+- **When** the page is compiled for `dark` and rendered for `light`, also from the plans file
+- **Then**
+  - The plan is reusable: it learns one body for each variant the app declares, and each render writes the body of the variant the converter gives the model's text, so the light page writes the light scheme and matches its desktop render within 3% of its pixels, and the dark page does not.
+  - A model whose text the converter turns into a variant the app does not declare is a plan miss, so the engine renders it as Avalonia does.
+
+### LAYOUT-201: A viewbox whose size the model gives scales its child to that size
+
+*Precedent: Avalonia's `Viewbox` scales its child into its own `Width` and `Height` whatever sets them (`Viewbox.MeasureOverride`); the fit module scales a fitted viewbox into its own length (`g`) and cleared the inline height on every fit, which dropped a bound height and scaled the child by 0. Found in the lab's Waypoint, whose harbour map (a `Viewbox` with `Width` and `Height` bound to the zoom) vanished on the web.*
+
+- **Given** a viewbox with `Width` and `Height` bound to the model around a 120 × 80 canvas whose marker the model places, and a viewbox with only its `Width` bound around a 60 × 20 border
+- **When** the page is compiled for 120 × 80, rendered for 180 × 120, also from the plans file, and laid out in Chromium with the fit module
+- **Then** both boxes are written with the model's width (`width:180px`), the first with its height, the map is scaled to fill its box, and the page matches its desktop render within 3% of its pixels.
+
+### LAYOUT-202: A kept page the model zooms is answered again
+
+*Precedent: Avalonia's `Grid` creates its definitions when they are first read (`Grid.ColumnDefinitions`) and builds its cells in `MeasureOverride`; a grid whose definitions were read after its last measure, as the writers read a child's grid, throws in `ArrangeOverride` when it is arranged again without being measured, so every grid without rows or columns is measured again before the engine lays the page out. Found in the lab's Kinship, whose "+" (a zoom bound to a `LayoutTransformControl` holding a 900 × 640 grid) answered "Something went wrong" from the second answer on.*
+
+- **Given** a kept page whose `LayoutTransformControl` scales a grid without rows or columns by the model's zoom, holding a canvas whose `Polyline` joins two named boxes through their `Bounds`
+- **When** the engine answers the page, the zoom grows from 1 to 1.1, and the engine answers the page again
+- **Then** the second answer is written, its line `<polyline points="225,320 675,320"`, instead of throwing a `NullReferenceException` from `Grid.ArrangeOverride`.
+
+### LAYOUT-203: A viewbox fitted while its card turns keeps its laid out size
+
+*Precedent: Avalonia fits a `Viewbox`'s child from the layout's sizes, which a render transform on an ancestor (a card's flip) does not change; the browser's `getBoundingClientRect` reports the box as an ancestor's transform draws it, and a resize observer does not run when only a transform changes, so the fitting script measures the box and its content at their laid out sizes (`getComputedStyle`). Found in the lab's Lexicon, whose next card's word, fitted in the middle of the flip, stayed at a scale of 0.*
+
+- **Given** a viewbox with `StretchDirection="DownOnly"` over a 56 px word in a 300 × 160 card
+- **When** the fitting script runs while the card is turned edge on (`rotateY(90deg)`) for two frames, and the card then turns back
+- **Then** the viewbox keeps the word's width as its own and a scale of 1 (`translate(0px, 0px) scale(1, 1)`), and the word is drawn at that width.
 

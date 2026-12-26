@@ -873,6 +873,14 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a window-high `Grid` with an `Auto` row and a `*` row holding a `DockPanel` whose top is a header and whose rest is a `ListBox` of 40 items, and a `ListBox` of 40 items in a `StackPanel`, with `ScrollViewer.VerticalScrollBarVisibility="Disabled"` on a third
 - **When** the page is shown in Chromium at 800 × 600
 - **Then** the first list is a scroll container (`overflow-y:auto`) as tall as the rest of the dock panel, its items taller than it, and the page no taller than the window; the list in the stack panel grows with its items; the third list does not scroll.
+### ITEMS-320: A list that scrolls in the room it is given keeps its rows at their height
+
+*Precedent: Avalonia's `VirtualizingStackPanel` measures each item with unbounded height along its orientation, so a list scrolls its rows and never shrinks them; the web's flex items shrink by default (`flex-shrink:1`), and a row with `overflow:hidden` shrinks to nothing, so a kept stack keeps them (`ks`, as a stack panel's children). Found in the lab's Catalog, whose 10,000 products (a windowed list, realized in the framework's `WindowedPanel`) filled the dock panel's rest as 12 px stripes once ITEMS-210 made the list scroll.*
+
+- **Given** a 300 × 200 `DockPanel` with a header on top and a `ListBox` of 40 items in its rest, each a bordered grid of two texts
+- **When** the page is compiled for 30 items, rendered for 40, also from the plans file, and laid out in Chromium
+- **Then** the list is a kept stack (`c ks`), its rows are as tall as the desktop's, and the page matches its desktop render within 3% of its pixels.
+
 ## Item looks the app's styles give
 
 ### ITEMS-301: A part that two of its item's states restyle carries the rules of both

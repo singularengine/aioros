@@ -18,7 +18,9 @@ namespace Aioros.Avalonia.Html.Variants;
 /// of the binding's source the compiled page holds with the geometry Avalonia's binding gave the control that shows it; an
 /// image's source that is not a bitmap bound the same way (a dish's name turned into a <c>DrawingImage</c> or a crop into a
 /// <c>CroppedBitmap</c>), written with the image Avalonia's binding gave each control (<see cref="Vectors.ImageSources"/>); and
-/// a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares.
+/// a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares; through a
+/// converter from a value that is not a <c>bool</c> or an enum (Docket's theme name), each render picks the body of the
+/// variant the converter gives for the model's value, which the plan runs as Avalonia's binding does.
 /// </summary>
 internal static class LearnedValues
 {
@@ -46,9 +48,16 @@ internal static class LearnedValues
                 return;
             }
 
-            if ((converted ? Converted(control, property, path) : property.PropertyType == typeof(ThemeVariant) ? Variants() : Values(control, property, path)) is not { } cases)
+            var source = SlotSpec.Bound(path);
+            var cases = converted ? Converted(control, property, path) : property.PropertyType == typeof(ThemeVariant) ? Variants() : Values(control, property, path);
+            if (cases is null && converted && BoundConverters.Spec(LocalBindings.Of(control, property)!, path, typeof(ThemeVariant)) is { } variant)
             {
-                plan.Fail($"{control.GetType().Name}.{property.Name} is bound through a converter from a value that is not a bool or an enum, whose values the plan cannot list");
+                (cases, source) = (Variants(), variant);
+            }
+
+            if (cases is null)
+            {
+                plan.Fail($"{control.GetType().Name}.{property.Name} is bound through a converter from a value that is not a bool or an enum, whose values the plan cannot list, and the plans file cannot rebuild its converter");
                 return;
             }
 
@@ -70,7 +79,6 @@ internal static class LearnedValues
             }
 
             Settled.Rebuilt(control);
-            var source = SlotSpec.Bound(path);
             plan.Add(new LearnedNode(Slots.Getter(source), keys.ToImmutable(), bodies.ToImmutable()) { Source = source });
         }
         finally

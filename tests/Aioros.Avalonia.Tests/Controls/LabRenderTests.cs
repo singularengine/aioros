@@ -172,7 +172,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
         var svg = Regex.Match(html, "<svg [^>]*class=\"eb (k[0-9a-f]{8})\"");
 
         Assert.True(svg.Success, html);
-        Assert.Contains("flex-grow:0;", Rule(html, svg.Groups[1].Value), StringComparison.Ordinal);
+        Assert.Contains("flex:0 0 auto;", Rule(html, svg.Groups[1].Value), StringComparison.Ordinal);
     }
 
     [Fact]

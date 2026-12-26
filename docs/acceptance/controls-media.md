@@ -602,7 +602,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a 960 × 600 `Panel` holding an items control whose items panel is a `Panel` and whose item is a `Path` with no size filled by an `EllipseGeometry` whose centre and radii the item binds
 - **When** the page is rendered with its model
-- **Then** the path's `<svg>` has `flex-grow:0;` in its class, so its box keeps the geometry's size and the drawing stays at its coordinates.
+- **Then** the path's `<svg>` has `flex:0 0 auto;` in its class, so its box keeps the geometry's size and the drawing stays at its coordinates.
 
 ### MEDIA-136: A path of its own size views its own box
 
@@ -619,3 +619,35 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a `Viewbox` whose `Width` and `Height` are bound to the model's 300 and 200, holding a 1200 × 800 canvas with a text bound to the model at (600, 400), and a text below it
 - **When** the page is laid out in Chromium with the fit module, beside Avalonia's own layout of it
 - **Then** the bound text stands where Avalonia scales it to (150, 100) and the text below the viewbox 200 px down, within 2 px of the desktop's places.
+
+## Lab plan misses
+
+### MEDIA-270: An ellipse the model places is drawn from each model's center and radii
+
+*Precedent: Avalonia's `EllipseGeometry` builds its ellipse from `Center` less and plus `RadiusX` and `RadiusY` when it has no `Rect`, and `Shape.CalculateSizeAndTransform` sizes an unstretched path to its geometry's bounds from the origin; a bound path's data is already drawn from each model's value (`BoundGeometry`), and SVG's `<ellipse>` is what Skia draws for one. Found in the lab's Strata, whose summit tints (`<EllipseGeometry Center="{Binding Center}" RadiusX="{Binding Spread}" RadiusY="{Binding Spread}"/>` in an item template) sent the page to the engine: the plan wrote the compiled summit's `<svg>` size for every summit.*
+
+- **Given** an items control of summits in a `Panel`, each a `Path` with a relative radial gradient fill whose `Data` is an `EllipseGeometry` with its `Center` and both radii bound to the item
+- **When** the page is compiled for two summits and rendered for three others, also from the plans file
+- **Then** the plan is reusable; the summit at 50,50 with a radius of 30 is `<svg width="80" height="80" viewBox="0 0 80 80"` holding `<ellipse cx="50" cy="50" rx="30" ry="30"`, and the page matches its desktop render within 3% of its pixels.
+- **Given** the same ellipse with its `Rect` bound instead
+- **Then** the plan is not reusable and its failure names `EllipseGeometry.Rect`.
+
+### MEDIA-271: A render transform a converter gives follows the model
+
+*Precedent: Avalonia's binding runs its converter and sets the `RenderTransform` it returns, a `TransformOperations` or a `Transform`; the plan's `convert` slot runs a rebuildable converter for every render as it does for a plain value (`BoundConverters`), and a bound render transform is written as the matrix Avalonia renders. Found in the lab's Patchwork, whose patches turn by `RenderTransform="{Binding Turn, Converter={StaticResource Turn}}"`.*
+
+- **Given** an items control of patches, each a 40 × 20 panel whose `RenderTransform` is bound to its turn through a converter with no settings that returns `rotate(<turn>deg)` as `TransformOperations`
+- **When** the page is compiled for turns of 0 and 90 degrees and rendered for 180, 270 and 45, also from the plans file
+- **Then** the plan is reusable, the half-turned patch is written with `transform:matrix(-1,0,0,-1,0,0)`, and the page matches its desktop render within 3% of its pixels.
+- **Given** the same transform through a converter with a setting (`Step="2"`), which a plans file cannot rebuild
+- **Then** the plan is not reusable and its failure says `Panel.RenderTransform is bound through a converter (ScaledTurns)`.
+
+### MEDIA-272: Connectors overlaid in a panel keep their height
+
+*Precedent: Avalonia draws an unstretched `Path` at its geometry's coordinates whatever slot it is arranged in (`Shape.CalculateSizeAndTransform`, MEDIA-135); an `<svg>` whose flex basis is 0% and that does not grow is laid out 0 px tall in a column, and its view box then draws nothing. Found in the lab's Conductor, whose Bézier connectors (`PathFigure.StartPoint` and `BezierSegment` points bound) vanished from the web's graph.*
+
+- **Given** a 180 × 110 `Panel` holding an items control whose items panel is a `Panel` and whose item is a 4 px `Path` with a `PathGeometry` whose start and Bézier points the item binds
+- **When** the page is compiled and rendered for two links
+- **Then** the plan is reusable, the first link is `<path d="M20 80C60 80 60 20 100 20"`, and the page matches its desktop render within 3% of its pixels.
+- **Given** the same connector drawn with an `ArcSegment` whose `Point` the item binds, which the plan does not follow
+- **Then** the plan is not reusable and its failure names the first point it does not follow, `PathFigure.StartPoint is bound, and the plan does not follow it`.

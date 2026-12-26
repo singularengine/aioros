@@ -36,10 +36,10 @@ internal sealed class ReactiveSite : IAsyncDisposable
         where TLayout : class =>
         new(route, "Pages" + route + "/Page.axaml", Model<TModel>, [new LayoutDefinition("Pages/Layout.axaml", Model<TLayout>)]);
 
-    public async Task<(AsyncServiceScope Scope, ImmutableArray<object?> Models)> OpenAsync(PageDefinition page)
+    public async Task<(AsyncServiceScope Scope, ImmutableArray<object?> Models)> OpenAsync(PageDefinition page, string? referrer = null)
     {
         var scope = _root.CreateAsyncScope();
-        var loaded = await PageLoader.LoadAsync(scope.ServiceProvider, page, PageRequest.For(page.Route), TestContext.Current.CancellationToken);
+        var loaded = await PageLoader.LoadAsync(scope.ServiceProvider, page, PageRequest.For(page.Route) with { Referrer = referrer }, TestContext.Current.CancellationToken);
         return (scope, loaded.Models);
     }
 

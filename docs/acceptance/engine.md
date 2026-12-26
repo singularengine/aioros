@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-337 criteria. Each has an identifier and exactly one test.
+338 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -2677,3 +2677,17 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the repeater of ENGINE-751, each patch's button showing its turn
 - **When** the press of the second patch is posted
 - **Then** the answer's second patch shows `90` and posts the turned patch as its parameter, and the others show `0`.
+
+## Prompts a command reveals
+
+### ENGINE-800: A part of the page a waiting command reveals is answered as a prompt
+
+*Precedent: ENGINE-75 and ENGINE-144, the prompts a command adds over the page, answered by replaying the steps that opened them (stateless, as ASP.NET Web Forms rebuilds its page from the post before it raises the event); ReactiveUI's `Interaction`, whose handler in a view commonly shows a part of the page it already holds and awaits the user's click (`Interaction.Handle` resumes once the handler sets its output). Found in the lab's Chorus, whose rehearsal page's Clear showed its confirmation panel and awaited Keep or Discard: the post never answered, and every later click was dropped behind it.*
+
+- **Given** a page holding a hidden panel with a question and the buttons Keep and Discard, and a button whose command makes the panel visible and awaits which of the two is pressed
+- **When** the button is posted
+- **Then** the post answers `Rendered` with the command waiting, writes the panel in place, visible, and no `<dialog>`, and carries the step that revealed it in `_prompt` (`_btn=` the button) and the tokens of Keep and Discard in `_answers`
+- **When** that answer's Discard is posted with its `_prompt`
+- **Then** the step is replayed on a fresh page, Discard resumes the command, which ends, and the answer shows the cleared plan with the panel hidden and no `_prompt`
+- **When** a command makes a panel visible that holds no button, or makes a panel visible and ends
+- **Then** nothing is taken as a prompt: the post awaits the command to its end, as before.

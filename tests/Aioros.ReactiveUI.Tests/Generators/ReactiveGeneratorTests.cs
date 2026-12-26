@@ -81,7 +81,7 @@ public sealed class ReactiveGeneratorTests
 
     [Fact]
     [Trait("AC", "REACTIVE-08")]
-    public async Task InteractionsOnlyANativeViewHandlesAreReportedAsync()
+    public async Task InteractionsNoCodeOfTheAppHandlesAreReportedAsync()
     {
         var diagnostics = await GeneratorHarness.AnalyzeAsync("""
             using ReactiveUI;
@@ -94,6 +94,11 @@ public sealed class ReactiveGeneratorTests
                 public Interaction<string, string?> ShowDialog { get; } = new();
                 public Interaction<string, bool> Answered { get; } = new();
                 public Interaction<string, bool> Confirm => _confirm;
+                public Interaction<string, bool> Clear { get; } = new();
+            }
+            public sealed class StorePage
+            {
+                public StorePage(StoreViewModel model) => model.Clear.RegisterHandler(context => context.SetOutput(false));
             }
             """);
 
@@ -102,6 +107,50 @@ public sealed class ReactiveGeneratorTests
         Assert.Equal(["Confirm", "ShowDialog"], reported.Select(diagnostic => diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Split('\'')[1]).Order(StringComparer.Ordinal));
         Assert.All(reported, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
         Assert.All(reported, diagnostic => Assert.Contains("'StoreViewModel'", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "REACTIVE-11")]
+    public async Task NavigationsToViewModelsNoRouteMapsAreReportedAsync()
+    {
+        const string ViewModels = """
+            using Microsoft.Extensions.DependencyInjection;
+            using ReactiveUI;
+            namespace App;
+            public sealed class AlbumViewModel(IScreen screen) : ReactiveObject, IRoutableViewModel
+            {
+                public string UrlPathSegment => "album";
+                public IScreen HostScreen { get; } = screen;
+            }
+            public sealed class LostViewModel(IScreen screen) : ReactiveObject, IRoutableViewModel
+            {
+                public string UrlPathSegment => "lost";
+                public IScreen HostScreen { get; } = screen;
+            }
+            public sealed class StoreViewModel(IScreen screen)
+            {
+                public object Open() => screen.Router.Navigate.Execute(new AlbumViewModel(screen));
+                public object Lose() => screen.Router.Navigate.Execute(new LostViewModel(screen));
+                public object Reset() => screen.Router.NavigateAndReset.Execute(new LostViewModel(screen));
+            }
+            """;
+        const string Routes = """
+
+            public static class Composition
+            {
+                public static IServiceCollection Add(IServiceCollection services) => services.AddReactiveRoutes(routes => routes.Map<AlbumViewModel>("/album"));
+            }
+            """;
+
+        var mapped = (await GeneratorHarness.AnalyzeAsync(ViewModels + Routes)).Where(diagnostic => diagnostic.Id == "AIOROSRX002").ToList();
+        var unrouted = (await GeneratorHarness.AnalyzeAsync(ViewModels)).Where(diagnostic => diagnostic.Id == "AIOROSRX002");
+
+        Assert.Equal(2, mapped.Count);
+        Assert.All(mapped, diagnostic => Assert.StartsWith("new LostViewModel(", diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan), StringComparison.Ordinal));
+        Assert.All(mapped, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.All(mapped, diagnostic => Assert.Contains("'LostViewModel' has no route", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.All(mapped, diagnostic => Assert.Contains("Map<LostViewModel>(path)", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.Empty(unrouted);
     }
 
     private sealed class Recorder : INavigator

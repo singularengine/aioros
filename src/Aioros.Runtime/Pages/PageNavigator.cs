@@ -12,27 +12,31 @@ public sealed class PageNavigator : INavigator
 
     private string _page = "/";
     private Func<string, ValueTask>? _follow;
+    private Func<ValueTask>? _back;
 
     /// <summary>The last navigation asked for since the page opened, resolved to a path or to another site's URL.</summary>
     public string? Requested { get; private set; }
+
+    /// <summary>Whether the last navigation asked for goes back to the page the visitor came from (<see cref="NavigationRequest.Back"/>).</summary>
+    public bool RequestedBack { get; private set; }
 
     /// <summary>Starts a page: relative paths resolve against it and earlier navigations are forgotten.</summary>
     public void Open(string page)
     {
         _page = page;
-        _follow = null;
-        Requested = null;
+        (_follow, _back) = (null, null);
+        (Requested, RequestedBack) = (null, false);
     }
 
-    /// <summary>Follows every later navigation as soon as it is asked for, instead of only recording it.</summary>
-    public void Follow(Func<string, ValueTask> follow) => _follow = follow;
+    /// <summary>Follows every later navigation as soon as it is asked for, instead of only recording it; a navigation back through <paramref name="back"/> when given.</summary>
+    public void Follow(Func<string, ValueTask> follow, Func<ValueTask>? back = null) => (_follow, _back) = (follow, back);
 
     public ValueTask NavigateAsync(NavigationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var target = Resolve(_page, request.Path);
-        Requested = target;
-        return _follow?.Invoke(target) ?? ValueTask.CompletedTask;
+        (Requested, RequestedBack) = (target, request.Back);
+        return request.Back && _back is not null ? _back() : _follow?.Invoke(target) ?? ValueTask.CompletedTask;
     }
 
     /// <summary>

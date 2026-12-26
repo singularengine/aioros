@@ -185,3 +185,44 @@ public interface IPromptOwner
 {
     Panel? Host { get; set; }
 }
+
+public sealed partial class Clearing : ObservableObject
+{
+    private TaskCompletionSource<bool>? _discarding;
+
+    [ObservableProperty]
+    public partial bool Asking { get; set; }
+
+    [ObservableProperty]
+    public partial bool Noting { get; set; }
+
+    [ObservableProperty]
+    public partial string Plan { get; set; } = "Three pieces";
+
+    [RelayCommand]
+    private async Task ClearAsync()
+    {
+        _discarding = new TaskCompletionSource<bool>();
+        Asking = true;
+        var discard = await _discarding.Task;
+        Asking = false;
+        Plan = discard ? "Nothing planned" : Plan;
+    }
+
+    [RelayCommand]
+    private void Keep() => _discarding?.TrySetResult(false);
+
+    [RelayCommand]
+    private void Discard() => _discarding?.TrySetResult(true);
+
+    [RelayCommand]
+    private void Show() => Asking = true;
+
+    [RelayCommand]
+    private async Task NoteAsync()
+    {
+        Noting = true;
+        await Task.Run(static () => { });
+        Plan = "Noted";
+    }
+}

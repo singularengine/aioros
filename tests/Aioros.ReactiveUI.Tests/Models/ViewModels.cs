@@ -34,7 +34,9 @@ public sealed class StoreViewModel : ReactiveObject, IRoutableViewModel
         HostScreen = screen;
         OpenAlbum = ReactiveCommand.CreateFromObservable<int, IRoutableViewModel>(id => HostScreen.Router.Navigate.Execute(new AlbumViewModel(id, HostScreen)));
         Search = ReactiveCommand.CreateFromObservable(() => HostScreen.Router.NavigateAndReset.Execute(new SearchViewModel(HostScreen)));
+#pragma warning disable AIOROSRX002
         Lose = ReactiveCommand.CreateFromObservable(() => HostScreen.Router.Navigate.Execute(new LostViewModel(HostScreen)));
+#pragma warning restore AIOROSRX002
     }
 
     public string UrlPathSegment => "store";
@@ -95,6 +97,15 @@ public sealed class ShelfViewModel : ReactiveObject, IRoutableViewModel, IActiva
     public ViewModelActivator Activator { get; } = new();
 
     public ReactiveCommand<RxVoid, IRoutableViewModel> Open { get; }
+}
+
+public sealed class TrackViewModel(IScreen screen) : ReactiveObject, IRoutableViewModel
+{
+    public string UrlPathSegment => "track";
+
+    public IScreen HostScreen { get; } = screen;
+
+    public ReactiveCommand<RxVoid, IRoutableViewModel> Back => HostScreen.Router.NavigateBack;
 }
 
 public sealed class Activations

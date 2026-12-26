@@ -117,7 +117,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var status = answer.Status;
         if (status == PostStatus.Rendered && PageModels.RedirectTo(modelsScope, models) is { } location)
         {
-            PageRedirects.Redirect(http, StatusCodes.Status303SeeOther, location);
+            PageRedirects.Redirect(http, StatusCodes.Status303SeeOther, location, PageLoader.Navigator(modelsScope)?.RequestedBack == true);
             return true;
         }
 

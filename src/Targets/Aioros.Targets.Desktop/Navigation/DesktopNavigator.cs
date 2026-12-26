@@ -139,7 +139,7 @@ public sealed class DesktopNavigator
         var route = split < 0 ? path : path[..split];
         var match = _routes.Match(route);
         var page = match.IsMatch ? _pages.First(candidate => candidate.Route == match.Template) : _notFound;
-        var request = new PageRequest(route, match.Values.All, DesktopRequests.Query(split < 0 ? string.Empty : path[(split + 1)..])) { User = User };
+        var request = new PageRequest(route, match.Values.All, DesktopRequests.Query(split < 0 ? string.Empty : path[(split + 1)..])) { User = User, Referrer = _history.TryPeek(out var from) ? from : null };
         if (_signIn?.Handles(route) == true)
         {
             await SignInAsync(_signIn, request, cancellationToken);
@@ -409,7 +409,7 @@ public sealed class DesktopNavigator
         {
             _pageServices = services;
             _navigation = services is null ? null : PageLoader.Navigator(services);
-            _navigation?.Follow(path => new ValueTask(TryNavigateAsync(path)));
+            _navigation?.Follow(path => new ValueTask(TryNavigateAsync(path)), () => new ValueTask(TryBackAsync()));
         }
 
         foreach (var old in released)
@@ -506,6 +506,20 @@ public sealed class DesktopNavigator
     /// Navigates without letting a failure vanish: the error is raised through <see cref="Failed"/> and the app's error
     /// page is shown, as the website answers 500 with it.
     /// </summary>
+    private async Task TryBackAsync()
+    {
+        try
+        {
+            await BackAsync(CancellationToken.None);
+        }
+#pragma warning disable CA1031
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            await FailAsync(exception, Current ?? "/");
+        }
+    }
+
     public async Task TryNavigateAsync(string path)
     {
         try

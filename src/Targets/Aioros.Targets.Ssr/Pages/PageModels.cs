@@ -53,6 +53,7 @@ public static class PageModels
             : NoValues)
     {
         User = http.User,
+        Referrer = PageRedirects.Referrer(http.Request),
         Cookies = http.Request.Cookies.Count == 0 ? NoValues : http.Request.Cookies.ToImmutableDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal),
     };
 }

@@ -42,6 +42,8 @@ internal static class FormBinder
             return status;
         }
 
+        prompts.Waits(running);
+
         prompts.NoticeReplay = PromptSteps.Encode([Opening(posted.Values)]);
         if (prompts.Opened())
         {
@@ -62,6 +64,8 @@ internal static class FormBinder
         {
             return opened;
         }
+
+        prompts.Waits(running);
 
         if (running is null || !prompts.Opened())
         {
@@ -142,7 +146,7 @@ internal static class FormBinder
             PromptDismissals.Dismiss(window, prompts, dismissal);
         }
 
-        if (pressed is { IsCompleted: false } && !prompts.OpenedInStep())
+        if (pressed is { IsCompleted: false } && !prompts.OpenedInStep(pressed))
         {
             await pressed;
         }

@@ -53,6 +53,7 @@ public static class PlanSerializer
             StateNode state => State(writer, state),
             StateValueNode value => StateValue(writer, value),
             SameIdNode same => SameId(writer, same),
+            GroupPositionNode position => GroupPositionNode.Serialize(writer, position),
             PopoverNode popover => Popover(writer, popover),
             TreeNode tree => Tree(writer, tree),
             ShapeNode shape => Shape(writer, shape),
@@ -245,6 +246,7 @@ public static class PlanSerializer
 
         Flag(writer, "b", id.Button);
         Flag(writer, "op", id.Optional);
+        Flag(writer, "sh", id.Shared);
         if (id.Command != 0)
         {
             writer.WriteNumber("c", id.Command);

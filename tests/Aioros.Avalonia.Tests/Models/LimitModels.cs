@@ -275,19 +275,19 @@ public sealed class MailGrid
 
 public sealed record Relative(string Name, params Relative[] Children);
 
-public sealed class Pedigree(Relative? selected, params Relative[] roots)
+public sealed class FamilyTree(Relative? selected, params Relative[] roots)
 {
     public IReadOnlyList<Relative> Roots { get; } = roots;
 
     public Relative? Selected { get; set; } = selected;
 
-    public static Pedigree First()
+    public static FamilyTree First()
     {
         var thomas = new Relative("Thomas");
         return new(thomas, new Relative("Ezra", thomas, new Relative("Clara")));
     }
 
-    public static Pedigree Other()
+    public static FamilyTree Other()
     {
         var june = new Relative("June");
         return new(june, new Relative("Maya", new Relative("Peter")), june);

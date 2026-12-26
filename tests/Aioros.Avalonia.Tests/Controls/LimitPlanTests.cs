@@ -215,9 +215,9 @@ public sealed class LimitPlanTests(EngineFixture fixture)
               </TreeView.ItemTemplate>
             </TreeView>
             """;
-        var planned = await fixture.PlansLikeAvaloniaAsync(Body, Pedigree.First(), Pedigree.Other());
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, FamilyTree.First(), FamilyTree.Other());
 
-        Assert.Matches("value=\"2\" checked>.*June", EngineFixture.Body(planned, Pedigree.Other()));
+        Assert.Matches("value=\"2\" checked>.*June", EngineFixture.Body(planned, FamilyTree.Other()));
     }
 
     [Fact]

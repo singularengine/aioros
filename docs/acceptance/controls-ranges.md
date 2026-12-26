@@ -344,6 +344,14 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 *Precedent: `Slider` is written as a range input drawn as its template draws it (RANGES-01); HTML's `<input type="range">` is the native control for a value in a range, with the keyboard and the pointer it gives (MDN), and Avalonia's `RangeBase` is that value whatever a subclass draws.*
 
+### RANGES-173: An app's own range control places its template's root as Avalonia places it
+
+*Precedent: Avalonia arranges a templated control's template root in the control's whole box (`Layoutable.ArrangeOverride` gives each visual child the final size, and `Layoutable.ArrangeCore` applies the child's alignment), as RANGES-172 places a templated progress bar's root; a knob whose template is a disc that stretches to the size the page gives the knob is drawn at that size.*
+
+- **Given** two of an app's controls deriving from `RangeBase`, each 120 by 40 px: one templated by a `ControlTheme` whose root is a `#202030` border that stretches, around a centered label; the other by one whose root is a 10 px tall border centered vertically
+- **When** the page is rendered and laid out in Chromium
+- **Then** the first control's root is 120 by 40 px at its top, and the second's is 120 by 10 px, 15 px below its top; each control's transparent range input still covers its whole 120 by 40 px box.
+
 
 ## Ranges the app's templates draw
 

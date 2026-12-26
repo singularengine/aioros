@@ -46,14 +46,15 @@ internal static class RangeWriters
     /// <summary>
     /// An app's own range control as its template's parts with a transparent range input over them, posting its value as
     /// it changes, so the browser gives it the pointer and the keyboard a range input has; its own input overrides run on
-    /// the desktop only, as the build reports (RANGES-65).
+    /// the desktop only, as the build reports (RANGES-65); its column box places the template's root as Avalonia arranges it
+    /// in the control's whole box (RANGES-173).
     /// </summary>
     public static void WriteDrawnRange(HtmlContext context, RangeBase range, ParentKind parent)
     {
         var style = context.Box(range, parent);
         style.Append("position:relative;");
         context.Plan.Literal("<div");
-        context.Root(range, null, style);
+        context.Root(range, "c", style);
         context.Plan.Literal(">");
         ThemeLooks.ExpandTemplates(range);
         foreach (var part in range.GetVisualChildren().OfType<Control>())

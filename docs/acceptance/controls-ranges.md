@@ -353,7 +353,15 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 - **Given** a 300 px wide `ProgressBar` with the class `episode`, `Value` `30` of `0` to `100`, a style setting its `Template` to a `#2C2535` border around a panel of a border named `PART_Indicator` aligned left with a gradient fill and a uniform grid of six 2 px ticks
 - **When** the page is rendered and laid out in Chromium, and rendered again for `Value` `75`
-- **Then** no `<progress>` is written; the bar is a `role="progressbar"` element with `aria-valuenow="30"` holding the template's parts, its indicator 90 px wide, and the six ticks; at `75` the indicator is 225 px wide and the parts' classes are the same.
+- **Then** no `<progress>` is written; the bar is a `role="progressbar"` element with `aria-valuenow="30"` holding the template's parts, its indicator 90 px wide and 10 px tall, and the six ticks; at `75` the indicator is 225 px wide and 10 px tall and the parts' classes are the same.
+
+### RANGES-172: A templated progress bar places its template's root as Avalonia places it
+
+*Precedent: Avalonia arranges a templated control's template root in the control's whole box (`Layoutable.ArrangeOverride` gives each visual child the final size, and `Layoutable.ArrangeCore` applies the child's alignment), so a root that stretches is as tall as the bar and a root of its own height takes its vertical alignment; the writers of a themed date picker's and a carousel's template root write it in a `c` column box, where a stretching root is `flex:1 1 0%`. Found in the lab's Wavelength, whose episode bar was written with a block box, so its track, indicator and ticks were 0 px tall and the bar was not drawn at all on the web.*
+
+- **Given** two 300 px wide `ProgressBar`s whose style sets `Height` and `MinHeight` to `10` and their `Template`: one a `#2C2535` border that stretches, around a `PART_Indicator` and a uniform grid of six ticks that is not hit-test visible, `Value` `7.4` (Wavelength's episode bar); the other a 4 px tall border centered vertically around its `PART_Indicator`, `Value` `50`
+- **When** the page is rendered and laid out in Chromium
+- **Then** the first bar's track is 300 by 10 px, its indicator 22 px wide (7.4% of 300, rounded) and 10 px tall and each tick 10 px tall; the second bar's track is 4 px tall, 3 px below the bar's top, and its indicator 150 px wide and 4 px tall.
 
 ## Ranges the model colors
 

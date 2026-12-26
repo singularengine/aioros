@@ -60,8 +60,12 @@ internal sealed class PlanReader(ISlotResolver resolver)
         var kind => Other(element, kind),
     };
 
-    private static GroupPositionNode Other(JsonElement element, string? kind) =>
-        kind == "group-at" ? GroupPositionNode.Read(element) : throw new JsonException($"Unknown plan node '{kind}'.");
+    private static IPlanNode Other(JsonElement element, string? kind) => kind switch
+    {
+        "group-at" => GroupPositionNode.Read(element),
+        "after-first" => AfterFirstNode.Read(element),
+        _ => throw new JsonException($"Unknown plan node '{kind}'."),
+    };
 
     private static IdNode Id(JsonElement element) => new()
     {

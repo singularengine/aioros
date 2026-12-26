@@ -16,3 +16,28 @@ public sealed record GroupPositionNode(string Key) : IPlanNode
 
     internal static GroupPositionNode Read(JsonElement element) => new(element.GetProperty("k").GetString()!);
 }
+
+/// <summary>
+/// Text every member of a list's items writes but the first, counted under a key: <c>tabindex="-1"</c> on each item's
+/// tab stop after the first in a container Tab enters once (<c>KeyboardNavigation.TabNavigation="Once"</c>).
+/// </summary>
+public sealed record AfterFirstNode(string Key, string Text) : IPlanNode
+{
+    public void Write(ref HtmlOutput output, RenderScope scope)
+    {
+        if (output.NextMember(Key) > 0)
+        {
+            output.WriteRaw(Text);
+        }
+    }
+
+    internal static string? Serialize(Utf8JsonWriter writer, AfterFirstNode after)
+    {
+        writer.WriteString("t", "after-first");
+        writer.WriteString("k", after.Key);
+        writer.WriteString("x", after.Text);
+        return null;
+    }
+
+    internal static AfterFirstNode Read(JsonElement element) => new(element.GetProperty("k").GetString()!, element.GetProperty("x").GetString()!);
+}

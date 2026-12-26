@@ -54,6 +54,7 @@ public static class PlanSerializer
             StateValueNode value => StateValue(writer, value),
             SameIdNode same => SameId(writer, same),
             GroupPositionNode position => GroupPositionNode.Serialize(writer, position),
+            AfterFirstNode after => AfterFirstNode.Serialize(writer, after),
             PopoverNode popover => Popover(writer, popover),
             TreeNode tree => Tree(writer, tree),
             ShapeNode shape => Shape(writer, shape),

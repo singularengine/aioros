@@ -15,6 +15,33 @@ namespace Aioros.Avalonia.Html.Looks;
 /// </summary>
 internal static class TabOrder
 {
+    /// <summary>
+    /// Writes the control's <c>tabindex</c>; for the tab stop of a list's items in a container Tab enters once, whose first
+    /// tab stop is the first item's, a node that writes <c>-1</c> for every item but the first, since the plan writes the
+    /// items from one template.
+    /// </summary>
+    public static void Write(Plans.PlanRecorder plan, Control control)
+    {
+        if (ListedKey(control) is { } key)
+        {
+            plan.Add(new Runtime.Rendering.AfterFirstNode(key, " tabindex=\"-1\""));
+            return;
+        }
+
+        plan.Literal(Attribute(control));
+    }
+
+    private static string? ListedKey(Control control) =>
+        control.Focusable && control.IsTabStop && !control.IsSet(KeyboardNavigation.TabIndexProperty)
+        && Scope(control) is { } scope && KeyboardNavigation.GetTabNavigation(scope) == KeyboardNavigationMode.Once
+        && ItemOf(control) is { } item && ItemsControl.ItemsControlFromItemContainer(item) is { } list && list.GetVisualAncestors().Contains(scope)
+        && First(scope) is { } first && ItemOf(first) is { } firstItem && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(firstItem), list) && list.IndexFromContainer(firstItem) == 0
+            ? "tabs" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope).ToString(CultureInfo.InvariantCulture)
+            : null;
+
+    private static Control? ItemOf(Control control) =>
+        control.GetVisualAncestors().OfType<Control>().FirstOrDefault(static ancestor => ancestor.GetVisualParent() is Panel { IsItemsHost: true });
+
     public static string Attribute(Control control) => Index(control) is { } index ? string.Create(CultureInfo.InvariantCulture, $" tabindex=\"{index}\"") : string.Empty;
 
     /// <summary>The control's <c>tabindex</c>, or nothing when the document's order is Avalonia's.</summary>

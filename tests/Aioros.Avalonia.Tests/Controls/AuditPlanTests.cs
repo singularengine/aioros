@@ -78,4 +78,14 @@ public sealed class AuditPlanTests(EngineFixture fixture)
         Assert.Contains(">Fish, Pasta<", other, StringComparison.Ordinal);
         Assert.Throws<Aioros.Runtime.Rendering.PlanMissException>(() => EngineFixture.Body(planned, PartSheet.Unheld));
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-338")]
+    public async Task ASelectsPlaceholderTheModelGivesFollowsTheModelAsync()
+    {
+        var planned = await fixture.PlansLikeAvaloniaAsync("""<ComboBox Width="200" PlaceholderText="{Binding First}" />""", Stall.Bread, Stall.Fish, Stall.Empty);
+
+        Assert.Contains("selected>Fish &amp; chips</option>", EngineFixture.Body(planned, Stall.Fish), StringComparison.Ordinal);
+        Assert.DoesNotContain("<option", EngineFixture.Body(planned, Stall.Empty), StringComparison.Ordinal);
+    }
 }

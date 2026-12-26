@@ -137,6 +137,8 @@ internal sealed class PlanReader(ISlotResolver resolver)
             Index = index is null ? null : resolver.Getter(index),
             IndexSource = index,
             Placeholder = element.TryGetProperty("p", out var placeholder) ? placeholder.GetString() : null,
+            PlaceholderText = Spec(element, "ps") is { } shown ? resolver.Getter(shown) : null,
+            PlaceholderSource = Spec(element, "ps"),
             Labels = Strings("l"),
             Kinds = Strings("kd"),
         };

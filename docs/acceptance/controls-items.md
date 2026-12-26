@@ -1002,3 +1002,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a data grid over the model's collection view grouped by day and filtered by two texts bound to the model, its selected item bound to the model, its selected row's details 90 px tall
 - **When** the page is posted with a search that keeps one message of one day, selected
 - **Then** the engine renders it and writes the one group's header (`aria-label="Today"`), as Avalonia shows it above the row.
+
+## Lab audit plans
+
+### ITEMS-338: A select's placeholder the model gives follows the model
+
+*Precedent: Avalonia's `ComboBox` shows its `PlaceholderText` while nothing is selected, whatever value its binding gives it, and shows none for an empty one; the plan writes the placeholder option as ITEMS-94 does, its text read from the binding. Found in the lab's Forge, whose dropdown preview (`ComboBox PlaceholderText="{Binding First}"`, in the view its view locator builds) sent the page to the engine.*
+
+- **Given** a `ComboBox` with no selection whose `PlaceholderText` is bound to the model's first choice
+- **When** the page is compiled for "Bread and grains" and written from its plan for "Fish & chips" and for an empty text, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders: the placeholder option holding `Fish &amp; chips` and selected, and no placeholder option for the empty text.

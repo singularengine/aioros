@@ -246,6 +246,11 @@ public sealed record SelectNode(ValueGetter? Get, int Selected, ImmutableArray<s
 
     public string? Placeholder { get; init; }
 
+    /// <summary>The placeholder, when the control's <c>PlaceholderText</c> is bound: written while it is not empty, as Avalonia shows it.</summary>
+    public ValueGetter? PlaceholderText { get; init; }
+
+    public SlotSpec? PlaceholderSource { get; init; }
+
     /// <summary>What each fixed option shows, when it differs from its text (its item template's text).</summary>
     public ImmutableArray<string> Labels { get; init; } = [];
 
@@ -262,11 +267,11 @@ public sealed record SelectNode(ValueGetter? Get, int Selected, ImmutableArray<s
         var current = Index is null ? Get?.Invoke(scope.Current) : Index(scope.Current);
         var items = Items is null ? null : (Items(scope.Current) as System.Collections.IEnumerable)?.Cast<object?>().ToList();
         var count = items?.Count ?? Options.Length;
-        if (Placeholder is not null)
+        if ((PlaceholderText is null ? Placeholder : PlanValues.Format(PlaceholderText(scope.Current))) is { Length: > 0 } placeholder)
         {
             var chosen = Enumerable.Range(0, count).Any(index => Kind(index, items) != Separator && Chosen(index, items, current));
             output.WriteUtf8(chosen ? "<option value=\"\" disabled hidden>"u8 : "<option value=\"\" disabled hidden selected>"u8);
-            output.WriteText(Placeholder);
+            output.WriteText(placeholder);
             output.WriteUtf8("</option>"u8);
         }
 

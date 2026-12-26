@@ -480,7 +480,7 @@ public static partial class PlanSerializer
 
     private static string? Select(Utf8JsonWriter writer, SelectNode select)
     {
-        if ((select.Get is not null && select.Source is null) || (select.Items is not null && select.ItemsSource is null) || (select.Text is not null && select.TextSource is null) || (select.Index is not null && select.IndexSource is null))
+        if ((select.Get is not null && select.Source is null) || (select.Items is not null && select.ItemsSource is null) || (select.Text is not null && select.TextSource is null) || (select.Index is not null && select.IndexSource is null) || (select.PlaceholderText is not null && select.PlaceholderSource is null))
         {
             return "a select slot without a description";
         }
@@ -490,6 +490,7 @@ public static partial class PlanSerializer
         Spec(writer, "is", select.ItemsSource);
         Spec(writer, "ts", select.TextSource);
         Spec(writer, "x", select.IndexSource);
+        Spec(writer, "ps", select.PlaceholderSource);
         writer.WriteNumber("v", select.Selected);
         Strings(writer, "o", select.Options);
         if (select.Placeholder is not null)

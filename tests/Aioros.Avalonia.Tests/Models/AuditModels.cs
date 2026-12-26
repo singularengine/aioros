@@ -96,3 +96,14 @@ public sealed class PartSheet(FormPart selected, params FormPart[] parts)
 
     public static PartSheet Unheld { get; } = new(new NumberPartViewModel("Age"), new TextPartViewModel("Name", "As on your ticket"));
 }
+
+public sealed class Stall(string first)
+{
+    public string First { get; } = first;
+
+    public static Stall Bread { get; } = new("Bread and grains");
+
+    public static Stall Fish { get; } = new("Fish & chips");
+
+    public static Stall Empty { get; } = new(string.Empty);
+}

@@ -10,6 +10,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Page = Avalonia.Controls.Page;
 
@@ -197,7 +198,7 @@ internal static class PageWriters
             .FirstOrDefault(presenter => presenter.TemplatedParent == control && presenter.IsVisible && ReferenceEquals(presenter.Content, control.Content) && presenter.Name is "PART_ContentPresenter" or "PART_ContentPresenter2");
         if (control.Content is Control content)
         {
-            context.Write(content, ParentKind.Single);
+            WriteShown(context, control, content);
         }
         else
         {
@@ -205,6 +206,42 @@ internal static class PageWriters
         }
         context.Plan.Literal("</div>");
     }
+
+    /// <summary>
+    /// A transitioning control's content its own code set. In a layout without an <c>a:Outlet</c>, a library's host
+    /// (ReactiveUI's <c>RoutedViewHost</c>) shows the page there: the route decides what it shows, so its own bound
+    /// properties (a router) are followed, and a view of one of the page's models is written in that model's scope, as the
+    /// outlet writes its page (<see cref="OutletWriter"/>); a view of any other model leaves them unfollowed.
+    /// </summary>
+    private static void WriteShown(HtmlContext context, TransitioningContentControl control, Control content)
+    {
+        var plan = context.Plan;
+        var index = context.Models.IndexOf(content.DataContext, ReferenceEqualityComparer.Instance);
+        if (!plan.Planning || !HostsPage(context, control) || (index < 1 && !ReferenceEquals(content.DataContext, control.DataContext)))
+        {
+            context.Write(content, ParentKind.Single);
+            return;
+        }
+
+        foreach (var property in AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => Variants.LibraryValues.FromLibrary(property.OwnerType) && LocalBindings.IsBound(control, property)))
+        {
+            plan.Follow(control, property);
+        }
+
+        if (index < 1 || ReferenceEquals(content.DataContext, plan.Scope))
+        {
+            context.Write(content, ParentKind.Single);
+            return;
+        }
+
+        plan.Begin(content.DataContext);
+        context.Write(content, ParentKind.Single);
+        plan.Add(new ScopeNode(index, plan.End()));
+    }
+
+    private static bool HostsPage(HtmlContext context, TransitioningContentControl control) =>
+        context.Models.Length > 1 && Variants.LibraryValues.FromLibrary(control.GetType()) && !LocalBindings.IsBound(control, ContentControl.ContentProperty)
+        && control.GetLogicalAncestors().OfType<Control>().LastOrDefault() is { } root && !root.GetLogicalDescendants().OfType<Outlet>().Any();
 
     /// <summary>
     /// A page transition as the browser plays it: <c>fade</c>, <c>slide-x</c> and <c>slide-y</c>, or <c>turn-x</c> and

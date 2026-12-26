@@ -1,5 +1,6 @@
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -87,5 +88,26 @@ public sealed class AuditPlanTests(EngineFixture fixture)
 
         Assert.Contains("selected>Fish &amp; chips</option>", EngineFixture.Body(planned, Stall.Fish), StringComparison.Ordinal);
         Assert.DoesNotContain("<option", EngineFixture.Body(planned, Stall.Empty), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-861")]
+    public async Task ALayoutThatShowsItsPageThroughALibrarysHostWritesThePageInItsModelsScopeAsync()
+    {
+        var page = EngineFixture.Page("Staged", "Pages/StagedShell/Layout.axaml");
+        var planned = await fixture.RenderAsync(page, "light", new StageShell("Larkfield", Concert.Spring), Concert.Spring);
+        Assert.True(planned.Reusable, planned.Failure);
+        var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+        var expected = EngineFixture.Body(await fixture.RenderAsync(page, "light", new StageShell("Harbour", Concert.Winter), Concert.Winter), new StageShell("Harbour", Concert.Winter), Concert.Winter);
+        var missing = await fixture.RenderAsync(page, "light", new StageShell("Larkfield", null), null);
+        var other = await fixture.RenderAsync(page, "light", new StageShell("Larkfield", Concert.Winter), Concert.Spring);
+
+        Assert.Equal(expected, EngineFixture.Body(planned, new StageShell("Harbour", Concert.Winter), Concert.Winter));
+        Assert.Equal(expected, EngineFixture.Body(saved, new StageShell("Harbour", Concert.Winter), Concert.Winter));
+        Assert.Contains(">Snow on Thrale<", expected, StringComparison.Ordinal);
+        Assert.True(missing.Reusable, missing.Failure);
+        Assert.Contains(">Nothing to show<", EngineFixture.Body(missing, new StageShell("Larkfield", null), null), StringComparison.Ordinal);
+        Assert.False(other.Reusable);
+        Assert.Contains("the data context is not the current scope", other.Failure, StringComparison.Ordinal);
     }
 }

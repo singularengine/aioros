@@ -2759,3 +2759,15 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** the plan is reusable and writes what Avalonia renders: each content with the view of its own type, its members as slots (`Meal`, `Fish, Pasta`), the selected part's settings (`Window, Aisle`) with the view the choice part's settings took in the list's data
 - **Given** the same page with a part of a type the page's data never held (a number part, whose settings are of another type) selected
 - **Then** the plan does not write it, and the engine answers the page.
+
+### ENGINE-861: A layout that shows its page through a library's host writes the page in its model's scope
+
+*Precedent: ReactiveUI's `RoutedViewHost`, a `TransitioningContentControl` whose code sets its content to the view its view locator builds for its `Router`'s current view model, which shows a layout's page where an `a:Outlet` would (DESKTOP-157); Aioros.ReactiveUI makes the page's view model the current one of every routing state the page watches (REACTIVE-05), so the route decides what the host shows, and a view model no route maps leaves the page as it was (REACTIVE-03). The outlet writes the page in its model's scope (`ScopeNode`); a host does the same. Found in the lab's Chorus, whose five pages were answered by the engine: the page's texts were "not the current scope" and the host's `Router` was "bound, and the plan does not follow it".*
+
+- **Given** a layout without an `a:Outlet` holding a library's `TransitioningContentControl` whose bound `Stage` (a model object with no key) makes its code show a view of the stage's current model, the page's model, built in code with bindings to its title and its list of pieces, or its default content when the stage holds none
+- **When** the page is compiled for one concert and written from its plan for another, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders, the other concert's title and pieces in the host's box
+- **Given** the same layout for a page with no model (`/_not-found`), its stage empty
+- **Then** the plan is reusable and writes the host's default content
+- **Given** the host showing a view of a model that is none of the page's
+- **Then** the plan is not reusable, its failure saying that the view's data context is not the current scope.

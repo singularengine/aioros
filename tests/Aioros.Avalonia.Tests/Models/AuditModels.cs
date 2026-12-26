@@ -1,8 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
-using Avalonia.Layout;
 using Avalonia.Data.Converters;
+using Avalonia.Layout;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -75,7 +76,7 @@ public sealed class PartViews : IDataTemplate
     {
         TextPartViewModel => new StackPanel { Children = { Shown(nameof(FormPart.Label)), Shown(nameof(TextPartViewModel.Hint)) } },
         ChoicePartViewModel => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Shown(nameof(FormPart.Label)), Shown(nameof(ChoicePartViewModel.Options)) } },
-        ChoiceSettingsViewModel => new Border { Padding = new global::Avalonia.Thickness(6), Child = Shown(nameof(ChoiceSettingsViewModel.Options)) },
+        ChoiceSettingsViewModel => new Border { Padding = new Thickness(6), Child = Shown(nameof(ChoiceSettingsViewModel.Options)) },
         _ => new TextBlock { Text = param?.GetType().Name },
     };
 
@@ -106,4 +107,67 @@ public sealed class Stall(string first)
     public static Stall Fish { get; } = new("Fish & chips");
 
     public static Stall Empty { get; } = new(string.Empty);
+}
+
+public sealed class Stage(object? current)
+{
+    public object? Current { get; } = current;
+}
+
+public sealed class StageShell(string choir, object? current)
+{
+    public string Choir { get; } = choir;
+
+    public Stage Stage { get; } = new(current);
+}
+
+public sealed class Concert(string title, params string[] pieces)
+{
+    public string Title { get; } = title;
+
+    public IReadOnlyList<string> Pieces { get; } = pieces;
+
+    public static Concert Spring { get; } = new("Songs of the Estuary", "Heron at Dusk", "Kestrel Psalm");
+
+    public static Concert Winter { get; } = new("Lanterns", "Ice Hymn", "Snow on Thrale", "Long Night");
+}
+
+public sealed class StageHost : TransitioningContentControl
+{
+    public static readonly StyledProperty<Stage?> StageProperty = AvaloniaProperty.Register<StageHost, Stage?>(nameof(Stage));
+
+    public static readonly StyledProperty<object?> DefaultContentProperty = AvaloniaProperty.Register<StageHost, object?>(nameof(DefaultContent));
+
+    public Stage? Stage
+    {
+        get => GetValue(StageProperty);
+        set => SetValue(StageProperty, value);
+    }
+
+    public object? DefaultContent
+    {
+        get => GetValue(DefaultContentProperty);
+        set => SetValue(DefaultContentProperty, value);
+    }
+
+    protected override Type StyleKeyOverride => typeof(TransitioningContentControl);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == StageProperty || change.Property == DefaultContentProperty)
+        {
+            Content = Stage?.Current is { } current ? View(current) : DefaultContent;
+        }
+    }
+
+    private static StackPanel View(object current) => new()
+    {
+        DataContext = current,
+        Children =
+        {
+            new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(Concert.Title)) },
+            new ItemsControl { [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(Concert.Pieces)) },
+        },
+    };
 }

@@ -54,4 +54,28 @@ public sealed class AuditPlanTests(EngineFixture fixture)
         Assert.False(unsized.Reusable);
         Assert.Contains("without a fixed Width and Height", unsized.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-860")]
+    public async Task AContentAViewLocatorBuildsTakesTheViewOfItsTypeAsync()
+    {
+        const string Body = """
+            <StackPanel Spacing="8">
+              <StackPanel.DataTemplates><m:PartViews /></StackPanel.DataTemplates>
+              <ContentControl Content="{Binding Selected.Settings}" />
+              <ItemsControl ItemsSource="{Binding Parts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:FormPart"><Border Padding="4"><ContentControl Content="{Binding}" /></Border></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, PartSheet.First, PartSheet.Other);
+        var other = EngineFixture.Body(planned, PartSheet.Other);
+
+        Assert.Contains(">Meal<", other, StringComparison.Ordinal);
+        Assert.Contains(">Window, Aisle<", other, StringComparison.Ordinal);
+        Assert.Contains(">Fish, Pasta<", other, StringComparison.Ordinal);
+        Assert.Throws<Aioros.Runtime.Rendering.PlanMissException>(() => EngineFixture.Body(planned, PartSheet.Unheld));
+    }
 }

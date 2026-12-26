@@ -499,19 +499,36 @@ public sealed record TypeCase(Type Type, ImmutableArray<IPlanNode> Body);
 
 /// <summary>
 /// Writes the current item with the first case whose type it is, the way Avalonia picks a <c>DataTemplate</c> by its
-/// <c>DataType</c>.
+/// <c>DataType</c>; with <see cref="Exact"/>, the case of exactly its type, and a value of a type no case holds is a miss,
+/// as an app's view locator builds a view by the value's type the plan learned only for the types the page held, and no value writes <see cref="None"/>.
 /// </summary>
 public sealed record TypeSwitchNode(ImmutableArray<TypeCase> Cases) : IPlanNode
 {
+    public bool Exact { get; init; }
+
+    /// <summary>What an exact switch writes for no value: the presenter Avalonia shows empty.</summary>
+    public ImmutableArray<IPlanNode> None { get; init; } = [];
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
+        if (Exact && scope.Current is null)
+        {
+            PlanValues.WriteAll(ref output, None.AsSpan(), scope);
+            return;
+        }
+
         foreach (var item in Cases)
         {
-            if (item.Type.IsInstanceOfType(scope.Current))
+            if (Exact ? item.Type == scope.Current?.GetType() : item.Type.IsInstanceOfType(scope.Current))
             {
                 PlanValues.WriteAll(ref output, item.Body.AsSpan(), scope);
                 return;
             }
+        }
+
+        if (Exact)
+        {
+            throw new PlanMissException($"a value of type '{scope.Current?.GetType().FullName}', whose view the compiled page did not hold");
         }
     }
 }

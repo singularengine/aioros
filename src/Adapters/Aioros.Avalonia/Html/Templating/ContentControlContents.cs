@@ -22,9 +22,8 @@ internal static class ContentControlContents
         var built = Builds(owner) ? Templated(owner, shown) : null;
         if (owner.Content is not Control && LocalBindings.IsBound(owner, ContentControl.ContentProperty))
         {
-            if (plan.Planning && TypedContent.Applies(owner) && ItemParts.Presenter(owner, shown) is { } typed)
+            if (plan.Planning && Picked(context, owner, shown, parent))
             {
-                TypedContent.Write(plan, owner, typed, holding => WriteChild(context, holding, parent));
                 return;
             }
 
@@ -55,6 +54,24 @@ internal static class ContentControlContents
         }
 
         context.Content(owner.Content);
+    }
+
+    /// <summary>Writes a bound content whose view its value's type picks (<see cref="LocatedContent"/>, <see cref="TypedContent"/>), or nothing when no view is picked by type.</summary>
+    private static bool Picked(HtmlContext context, ContentControl owner, string shown, ParentKind parent)
+    {
+        if (shown == "PART_ContentPresenter" && LocatedContent.Applies(owner))
+        {
+            LocatedContent.Write(context.Plan, owner, holding => WriteChild(context, holding, parent));
+            return true;
+        }
+
+        if (TypedContent.Applies(owner) && ItemParts.Presenter(owner, shown) is { } typed)
+        {
+            TypedContent.Write(context.Plan, owner, typed, holding => WriteChild(context, holding, parent));
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether the owner's presenter shows its text content as an <c>AccessText</c>, the access key's marker hidden (Fluent's button and check box templates).</summary>

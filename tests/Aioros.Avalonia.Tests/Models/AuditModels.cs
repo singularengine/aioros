@@ -1,3 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,4 +39,60 @@ public static class Zooms
     public static FuncValueConverter<double, ITransform> Scale { get; } = new(zoom => new ScaleTransform(zoom, zoom));
 
     public static FuncValueConverter<double, ITransform> Turn { get; } = new(angle => new RotateTransform(angle));
+}
+
+public abstract class FormPart(string label)
+{
+    public string Label { get; } = label;
+
+    public virtual object? Settings => null;
+}
+
+public sealed class TextPartViewModel(string label, string hint) : FormPart(label)
+{
+    public string Hint { get; } = hint;
+}
+
+public sealed class ChoicePartViewModel(string label, string options) : FormPart(label)
+{
+    public string Options { get; } = options;
+
+    public override object? Settings { get; } = new ChoiceSettingsViewModel(options);
+}
+
+public sealed class NumberPartViewModel(string label) : FormPart(label)
+{
+    public override object? Settings { get; } = new RangeSettingsViewModel(0);
+}
+
+public sealed record ChoiceSettingsViewModel(string Options);
+
+public sealed record RangeSettingsViewModel(int Lowest);
+
+public sealed class PartViews : IDataTemplate
+{
+    public Control? Build(object? param) => param switch
+    {
+        TextPartViewModel => new StackPanel { Children = { Shown(nameof(FormPart.Label)), Shown(nameof(TextPartViewModel.Hint)) } },
+        ChoicePartViewModel => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Shown(nameof(FormPart.Label)), Shown(nameof(ChoicePartViewModel.Options)) } },
+        ChoiceSettingsViewModel => new Border { Padding = new global::Avalonia.Thickness(6), Child = Shown(nameof(ChoiceSettingsViewModel.Options)) },
+        _ => new TextBlock { Text = param?.GetType().Name },
+    };
+
+    public bool Match(object? data) => data?.GetType().Name.EndsWith("ViewModel", StringComparison.Ordinal) == true && data.GetType().Namespace == typeof(PartViews).Namespace;
+
+    private static TextBlock Shown(string path) => new() { [!TextBlock.TextProperty] = new Binding(path) };
+}
+
+public sealed class PartSheet(FormPart selected, params FormPart[] parts)
+{
+    public FormPart Selected { get; } = selected;
+
+    public IReadOnlyList<FormPart> Parts { get; } = parts;
+
+    public static PartSheet First { get; } = new(new TextPartViewModel("Name", "As on your ticket"), new TextPartViewModel("Email", "We send the receipt"), new ChoicePartViewModel("Deck", "Upper, Lower"));
+
+    public static PartSheet Other { get; } = new(new ChoicePartViewModel("Seats", "Window, Aisle"), new ChoicePartViewModel("Meal", "Fish, Pasta"), new TextPartViewModel("Notes", "Anything else"), new ChoicePartViewModel("Bags", "One, Two"));
+
+    public static PartSheet Unheld { get; } = new(new NumberPartViewModel("Age"), new TextPartViewModel("Name", "As on your ticket"));
 }

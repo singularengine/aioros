@@ -2747,3 +2747,15 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** texts bound to `Calls[0]` with a `FallbackValue` and, through a compiled binding, to `Feed^.Calls[0]` (a completed task's list) with one, to `Winner` with a `TargetNullValue`, to `Lead.Name` with a `FallbackValue`, to `Count` with a `StringFormat` and both a `FallbackValue` and a `TargetNullValue`, and to a completed task's `Note^` with a `TargetNullValue`
 - **When** the page is compiled for a model whose calls are empty, whose winner, lead and count are null and whose note is null, and rendered for one where each has a value, and the reverse, also from the plans file
 - **Then** each plan is reusable and writes what Avalonia renders for each model: the fallback where the path reaches no value, the null text where it reaches null, both unformatted, and the formatted value otherwise; the compiled binding's index after the stream is read as the list's index (`Feed^.Calls[0]`), not as a member `Item`.
+
+## Lab audit plans
+
+### ENGINE-860: A content an app's view locator builds takes the view of its value's type
+
+*Precedent: Avalonia's `ContentPresenter` looks for a data template up the logical tree and in the application's `DataTemplates`, the first whose `Match` takes the value, and builds its view with `Build`; the MVVM template's `ViewLocator` there builds a view by its view model's type name, so the view depends on the value's type alone, as ENGINE-26's typed templates do. A locator's code cannot be listed for every type, so the plan learns the types the page's data holds, as `LearnedValues` learns values, and leaves any other type to the engine. Found in the lab's Forge, whose field cards (`ContentControl Content="{Binding}"` in a list's item template) and settings panel (`Content="{Binding Selected.Settings}"`, typed `object`) are built by its `ViewLocator`, which sent the page to the engine.*
+
+- **Given** a panel whose `DataTemplates` hold an app's `IDataTemplate` that builds a view by the type name of its value, a `ContentControl` bound to the selected part's `Settings`, typed `object` (none for a text part, a choice part's options), and a list of parts of two types whose item template is a `ContentControl Content="{Binding}"`
+- **When** the page is compiled with a text part selected and a list holding two text parts and a choice part, and written from its plan with a choice part selected and a list of choice and text parts, also from the plans file
+- **Then** the plan is reusable and writes what Avalonia renders: each content with the view of its own type, its members as slots (`Meal`, `Fish, Pasta`), the selected part's settings (`Window, Aisle`) with the view the choice part's settings took in the list's data
+- **Given** the same page with a part of a type the page's data never held (a number part, whose settings are of another type) selected
+- **Then** the plan does not write it, and the engine answers the page.

@@ -296,6 +296,16 @@ public static partial class PlanSerializer
     private static string? Types(Utf8JsonWriter writer, TypeSwitchNode types)
     {
         writer.WriteString("t", "type");
+        if (types.Exact)
+        {
+            writer.WriteBoolean("x", true);
+            writer.WritePropertyName("e");
+            if (WriteNodes(writer, types.None) is { } none)
+            {
+                return none;
+            }
+        }
+
         writer.WriteStartArray("c");
         foreach (var item in types.Cases)
         {

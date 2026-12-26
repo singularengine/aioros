@@ -84,14 +84,35 @@ internal static class PlanExpansions
         return false;
     }
 
+    private static Action<Action>? Cases(PlanRecorder plan, ContentPresenter presenter)
+    {
+        if (ChosenContent.Owner(presenter) is { } selecting)
+        {
+            return inner => ChosenContent.Write(plan, selecting, presenter, inner);
+        }
+
+        if (LocatedContent.Owner(presenter) is { } located)
+        {
+            return inner => LocatedContent.Write(plan, located, _ => inner());
+        }
+
+        if (TypedContent.Owner(presenter) is { } owner)
+        {
+            return inner => TypedContent.Write(plan, owner, presenter, inner);
+        }
+
+        if (TemplatedContents.Path(plan, presenter) is { } path)
+        {
+            return inner => TemplatedContents.Write(plan, presenter, path, inner);
+        }
+
+        return PresentedTexts.Shown(plan, presenter) is { } shown ? inner => PresentedTexts.Write(plan, presenter, shown, inner) : null;
+    }
+
     /// <summary>A presenter whose content the plan writes in cases: content a template selector picks, typed content, a templated control's value with its data template, or its text.</summary>
     private static bool Presented(PlanRecorder plan, ContentPresenter presenter, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
     {
-        Action<Action>? cases = ChosenContent.Owner(presenter) is { } selecting ? inner => ChosenContent.Write(plan, selecting, presenter, inner)
-            : TypedContent.Owner(presenter) is { } owner ? inner => TypedContent.Write(plan, owner, presenter, inner)
-            : TemplatedContents.Path(plan, presenter) is { } path ? inner => TemplatedContents.Write(plan, presenter, path, inner)
-            : PresentedTexts.Shown(plan, presenter) is { } shown ? inner => PresentedTexts.Write(plan, presenter, shown, inner)
-            : null;
+        var cases = Cases(plan, presenter);
         if (cases is null)
         {
             return false;

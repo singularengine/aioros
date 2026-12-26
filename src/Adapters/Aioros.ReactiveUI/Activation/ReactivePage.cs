@@ -13,8 +13,8 @@ namespace Aioros.ReactiveUI.Activation;
 /// every <see cref="RoutingState"/> of the page so a navigation goes to the route of the view model navigated to through
 /// the page's navigator, and puts the page's routable view model on those routing states as their current one, above the
 /// page the visitor came from, so <c>NavigateBack</c> goes back to it as a ReactiveUI window's back stack does. A view model
-/// no route maps stays on its router, which ReactiveUI's <c>RoutedViewHost</c> shows in the page (AIOROSRX002 reports
-/// it at build time: the web shows it only in the answer to the post that navigated, since no address holds it).
+/// no route maps stays on the router it was pushed to and the page stays as it was, since no address holds it
+/// (AIOROSRX002 reports it at build time).
 /// </summary>
 public sealed class ReactivePage(INavigator navigator, ReactiveRoutes routes, ReactiveViewModels viewModels) : IModelLifecycle, IDisposable
 {

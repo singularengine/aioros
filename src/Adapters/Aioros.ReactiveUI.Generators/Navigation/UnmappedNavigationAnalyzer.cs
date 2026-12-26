@@ -9,8 +9,7 @@ namespace Aioros.ReactiveUI.Generators.Navigation;
 
 /// <summary>
 /// Reports, at build time, a <c>RoutingState</c> navigation to a view model whose type no <c>ReactiveRoutes.Map</c> of the
-/// project maps: it stays on its router, which a <c>RoutedViewHost</c> shows, so no address holds it and the web shows it
-/// only in the answer to the post that navigated. A project that maps no view model routes none, and is not reported.
+/// project maps: no address holds it, so it stays on its router and the page stays as it was. A project that maps no view model routes none, and is not reported.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UnmappedNavigationAnalyzer : DiagnosticAnalyzer
@@ -18,7 +17,7 @@ public sealed class UnmappedNavigationAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor Unmapped = new(
         "AIOROSRX002",
         "A navigation goes to a view model no route maps",
-        "'{0}' has no route, so no address shows it: it stays on the router, and the web shows it only in the answer to the post that navigated (a reload or a link loses it); map it to a page with Map<{0}>(path) in AddReactiveRoutes",
+        "'{0}' has no route, so no address shows it: the navigation stays on its router and the page stays as it was; map it to a page with Map<{0}>(path) in AddReactiveRoutes",
         "Aioros.ReactiveUI",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,

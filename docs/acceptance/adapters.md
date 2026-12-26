@@ -38,7 +38,7 @@ Optional packages that map an MVVM toolkit's navigation and lifecycle onto Aioro
 
 - **Given** the same routes
 - **When** a command navigates to a routable view model whose type is not mapped
-- **Then** the command completes, no navigation is recorded, and the router's current view model is that view model, as ReactiveUI's `RoutedViewHost` shows it in the page (the web shows it in the answer to that post).
+- **Then** the command completes, no navigation is recorded, and the router's current view model is that view model, as ReactiveUI's `RoutingState` keeps it; the page stays as it was on both targets, since no address holds it.
 
 ### REACTIVE-09: NavigateBack goes back to the page the visitor came from
 
@@ -106,4 +106,4 @@ Optional packages that map an MVVM toolkit's navigation and lifecycle onto Aioro
 
 - **Given** a project with `AddReactiveRoutes(routes => routes.Map<AlbumViewModel>(...))` and a class that executes `Router.Navigate` with `new AlbumViewModel(...)` and with `new LostViewModel(...)`, and `NavigateAndReset` with `new LostViewModel(...)`
 - **When** it is built with the adapter's generator
-- **Then** the warning `AIOROSRX002` is reported at each `new LostViewModel(...)`, naming `LostViewModel` and saying that no address shows it (it stays on the router, which the web shows only in the answer to the post that navigated) and to map it with `Map<LostViewModel>(path)`; the navigation to `AlbumViewModel` reports nothing, and a project that maps no view model at all reports nothing.
+- **Then** the warning `AIOROSRX002` is reported at each `new LostViewModel(...)`, naming `LostViewModel` and saying that no address shows it (the navigation stays on its router and the page stays as it was) and to map it with `Map<LostViewModel>(path)`; the navigation to `AlbumViewModel` reports nothing, and a project that maps no view model at all reports nothing.

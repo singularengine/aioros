@@ -112,6 +112,14 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **When** each page is written
 - **Then** `Composer`'s input carries `autofocus` and the other input does not, `Scroller`'s element follows its end as `a:Web.FollowsEnd` writes it (`data-aioros-follow` and its `column-reverse` class), with no `data-aioros-events` on either; the second page's border, a box the browser does not focus by itself, carries `tabindex="-1" autofocus`.
 
+### HANDLERS-22: What a handler changed stays with the control it changed when the page's tree moves
+
+*Precedent: React keeps a component's state with the component the element at a place renders and moves it with its key, never with an index alone ("Preserving and Resetting State"; an index as a key gives an inserted row the state of the row it pushed down). Found in the lab's Forge, whose drop handler added a field to the sheet and whose next Undo took one away: the travelling changes were named by place only, so the sheet's controls took each other's local values (a card the `Remove` button's name, a panel another's spacing).*
+
+- **Given** a page whose tile's tap handler lights the tile (adds the class `lit`) and adds a note to the list above it, and whose button's command takes a note away
+- **When** a tap is posted, then the button is pressed carrying the answer's `_se`, then pressed again carrying that answer's `_se`
+- **Then** each answer writes the tile lit and the button and the caption below it unchanged, and each `_se` names one change: the tile's class. The notes the list box holds do not move the tile's name, and a control in an item of a list without keys travels no change.
+
 ## Script
 
 ### HANDLERS-11: Sections a page's code reveals become visible as they scroll into view

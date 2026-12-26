@@ -35,8 +35,8 @@ internal static class EventPosts
             return false;
         }
 
-        var before = ControlEffects.Snapshot(root);
         Hosting.Realization.Measure(window);
+        var before = ControlEffects.Snapshot(root);
         WebViewports.Restore(root);
         var running = PageClock.Running(control);
         var raised = parts[1][0] switch

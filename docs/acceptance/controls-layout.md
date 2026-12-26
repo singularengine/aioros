@@ -786,6 +786,14 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the visitor picks the last work, then the first, then the third
 - **Then** the viewer scrolls to 1800 px (the last work flush with its right edge), back to 0, then to 300 px (the third work's end at the viewer's right edge), the browser's 600 px viewport rather than the engine's.
 
+### LAYOUT-204: What the page's code brings into view in a snapping viewer stays where Avalonia's least scroll puts it
+
+*Precedent: Avalonia's `ScrollContentPresenter` snaps only the offsets of the visitor's own scrolls, the wheel and a scroll gesture (`SnapOffset` in `OnPointerWheelChanged`, `OnScrollGestureEnded`, `OnScrollGestureInertiaStarting`); `BringDescendantIntoView` and an offset set by code stand where they are put. A wheel snaps only along an axis it moves (`SnapOffset` with `snapToNext` skips an axis whose delta is zero). A browser snaps a programmatic scroll of a mandatory snap container too (CSS Scroll Snap, "re-snapping"), and again when its snapping comes back, so the scroll module lifts the viewer's snapping (`data-aioros-unsnapped`) for its own scroll, keeps it lifted across answers, and gives it back when the visitor touches or keys the viewer or wheels it along its snapping axis. Found in the lab's Atrium, whose hall, snapping to the centered painting, pulled the picked work back out of view.*
+
+- **Given** the page of LAYOUT-130 with its viewer snapping to the centered work (`HorizontalSnapPointsType="MandatorySingle"`, `HorizontalSnapPointsAlignment="Center"`), in a 600 px wide browser
+- **When** the visitor picks the last work, then the first, then the third, then wheels down over the viewer, then wheels it 100 px to the right
+- **Then** the viewer stops at 1800, 0 and 300 px (the third work's end at its right edge, not the centered snap at 450 px) and stays at 300 px after the wheel down, and the wheel to the right snaps it again, to a work's center.
+
 ### LAYOUT-131: A list scrolls its selected item into view
 
 *Precedent: Avalonia's `SelectingItemsControl.AutoScrollToSelectedItem`, true by default, scrolls the selected container into view as the list is shown and whenever the selection moves (`ScrollIntoView`), by the same least scroll; found in the lab's Atrium, whose desktop window opened at its thumbnail strip while the web opened at the top.*

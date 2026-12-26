@@ -12,7 +12,10 @@ namespace Aioros.Generators.Pages;
 /// they make to the type's own methods. A hook is a toolkit's partial <c>On{Member}Changed</c> or
 /// <c>On{Member}Changing</c>, or a handler the type subscribes to the <c>PropertyChanged</c> of an object of another
 /// type, which hooks every member holding that type or a list of it. A member whose hooks build another one that the
-/// web cannot carry is restored through its setter, so the hooks build it again (<see cref="CarriedMembers"/>).
+/// web cannot carry is restored through its setter, so the hooks build it again (<see cref="CarriedMembers"/>); so is a
+/// member the type's own code observes through ReactiveUI (<c>this.WhenAnyValue(x => x.Member)</c>, <c>WhenAny</c>,
+/// <c>ObservableForProperty</c>), whose pipeline builds what never travels: an <c>ObservableAsPropertyHelper</c>, a
+/// command's can-execute, a subscription.
 /// </summary>
 internal sealed class ChangeHooks
 {
@@ -21,10 +24,13 @@ internal sealed class ChangeHooks
         "Add", "AddRange", "Insert", "InsertRange", "Remove", "RemoveAt", "RemoveAll", "RemoveRange", "Clear", "Move", "Sort", "Reverse",
     };
 
+    private static readonly HashSet<string> Observers = new(StringComparer.Ordinal) { "WhenAnyValue", "WhenAny", "ObservableForProperty" };
+
     private readonly Dictionary<string, HashSet<string>> _byMember = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _byType = new(StringComparer.Ordinal);
     private readonly Dictionary<IMethodSymbol, List<(SyntaxNode Body, SemanticModel Semantic)>> _methods = new(SymbolEqualityComparer.Default);
     private readonly HashSet<string> _received = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _observed = new(StringComparer.Ordinal);
     private readonly INamedTypeSymbol _type;
 
     private ChangeHooks(INamedTypeSymbol type) => _type = type;
@@ -93,6 +99,9 @@ internal sealed class ChangeHooks
     /// <summary>Whether the loader's <c>Receive(data)</c> writes the member, through the methods it calls: data every post gives again.</summary>
     public bool Received(string member) => _received.Contains(member);
 
+    /// <summary>Whether the type's own code observes the member through ReactiveUI, a pipeline that builds what never travels.</summary>
+    public bool Observed(string member) => _observed.Contains(member);
+
     private List<(SyntaxNode Body, SemanticModel Semantic)> Method(IMethodSymbol symbol)
     {
         if (!_methods.TryGetValue(symbol, out var bodies))
@@ -105,6 +114,16 @@ internal sealed class ChangeHooks
 
     private void Read(SyntaxNode declaration, SemanticModel semantic)
     {
+        foreach (var invocation in declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (invocation.Expression is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax, Name.Identifier.ValueText: var name } && Observers.Contains(name)
+                && (semantic.GetSymbolInfo(invocation).Symbol ?? semantic.GetSymbolInfo(invocation).CandidateSymbols.FirstOrDefault()) is IMethodSymbol { ContainingNamespace: { } space }
+                && space.ToDisplayString().StartsWith("ReactiveUI", StringComparison.Ordinal))
+            {
+                _observed.UnionWith(invocation.ArgumentList.Arguments.Select(static argument => argument.Expression).OfType<SimpleLambdaExpressionSyntax>().Select(Observed).OfType<string>());
+            }
+        }
+
         foreach (var subscription in declaration.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(static assignment => assignment.IsKind(SyntaxKind.AddAssignmentExpression)))
         {
             if (subscription.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "PropertyChanged" } access
@@ -113,6 +132,20 @@ internal sealed class ChangeHooks
                 Add(_byType, observed.OriginalDefinition.ToDisplayString(), Handler(subscription.Right, semantic));
             }
         }
+    }
+
+    /// <summary>The member a property selector <c>x => x.Member</c> (or <c>x => x.Member.Inner</c>) starts at, or nothing for another lambda.</summary>
+    private static string? Observed(SimpleLambdaExpressionSyntax selector)
+    {
+        var body = selector.ExpressionBody;
+        while (body is MemberAccessExpressionSyntax { Expression: MemberAccessExpressionSyntax inner })
+        {
+            body = inner;
+        }
+
+        return body is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax root, Name: var member } && root.Identifier.ValueText == selector.Parameter.Identifier.ValueText
+            ? member.Identifier.ValueText
+            : null;
     }
 
     private static string? Hooked(string method)

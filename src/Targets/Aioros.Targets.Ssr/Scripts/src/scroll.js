@@ -22,12 +22,29 @@ const doc = document,
     update();
   },
   resizes = new ResizeObserver(keepFollowing),
+  unsnappedAttribute = "data-aioros-unsnapped",
+  visitorScrolls = ["wheel", "touchstart", "keydown"],
+  unsnapped = (s, x, y) => {
+    const axis = getComputedStyle(s).scrollSnapType.split(" ")[0];
+    if (!s.hasAttribute(unsnappedAttribute) && axis !== "none") {
+      const across = /^(x|inline|both)$/.test(axis),
+        along = /^(y|block|both)$/.test(axis),
+        back = e => {
+          if (e.type === "wheel" && !(across && (e.deltaX || e.shiftKey && e.deltaY) || along && e.deltaY && !e.shiftKey)) return;
+          s.removeAttribute(unsnappedAttribute);
+          visitorScrolls.forEach(n => s.removeEventListener(n, back, true));
+        };
+      s.setAttribute(unsnappedAttribute, "");
+      visitorScrolls.forEach(n => s.addEventListener(n, back, { capture: true, passive: true }));
+    }
+    s.scrollTo(x, y);
+  },
   offsets = () => doc.querySelectorAll("[data-aioros-offset]").forEach(s => {
     const o = s.dataset.aiorosOffset;
     if (s._o === o) return;
     s._o = o;
     const [x, y] = o.split(",").map(Number);
-    s.scrollTo(x, y);
+    unsnapped(s, x, y);
   }),
   scrolls = (s, down) => {
     const o = getComputedStyle(s)[down ? "overflowY" : "overflowX"];
@@ -51,7 +68,7 @@ const doc = document,
         ny = y ? least(s.scrollTop, s.scrollTop + s.clientHeight, top, top + c.height) : s.scrollTop,
         before = s.scrollLeft + "," + s.scrollTop;
       if (Math.abs(nx - s.scrollLeft) < .5 && Math.abs(ny - s.scrollTop) < .5) continue;
-      s.scrollTo(nx, ny);
+      unsnapped(s, nx, ny);
       if (before != s.scrollLeft + "," + s.scrollTop) return;
     }
   },
@@ -76,6 +93,9 @@ const doc = document,
     });
     update();
   };
+doc.head.appendChild(Object.assign(doc.createElement("style"), {
+  textContent: "[data-aioros-unsnapped]{scroll-snap-type:none!important}"
+}));
 doc.addEventListener("scroll", update, true);
 doc.addEventListener("change", e => {
   const l = e.target.closest?.("[data-aioros-autoscroll]");

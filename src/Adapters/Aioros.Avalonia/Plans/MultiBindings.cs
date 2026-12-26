@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Data.Core;
+using Aioros.Runtime.Slots;
 
 namespace Aioros.Avalonia.Plans;
 
@@ -34,12 +35,6 @@ internal static class MultiBindings
             return null;
         }
 
-        if (BindingSources.Children(expression) is { } children && children.Any(child => BindingSources.Explicit(child, target, out _)))
-        {
-            plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding that reads some bindings through Source and others from the data context, which the plan cannot follow");
-            return null;
-        }
-
         var type = expression.GetType();
         var converter = Member(type, "Converter")?.GetValue(expression) as IMultiValueConverter;
         var parameter = Member(type, "ConverterParameter")?.GetValue(expression);
@@ -49,21 +44,85 @@ internal static class MultiBindings
             return null;
         }
 
-        var paths = descriptions?.Select(description => Path(plan, target, description)).ToList();
-        if (converter is null || paths is null || paths.Any(path => path is null) || !plan.InScope(target))
+        var constants = new List<object?>();
+        if (Arguments(plan, target, property, expression, descriptions, constants) is not { } paths)
+        {
+            return null;
+        }
+
+        if (converter is null || paths.Any(path => path is null) || !plan.InScope(target))
         {
             plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding the plan cannot follow");
             return null;
         }
 
         plan.Follow(target, property);
-        var getter = Getter([.. paths.Select(path => PropertyPaths.Getter(path!))], converter, parameter, property.PropertyType);
-        var reference = Reference(converter);
-        var spec = reference is null || parameter is not (null or string)
-            ? null
-            : new SlotSpec("multi", string.Join('|', paths), reference) { Values = [parameter as string ?? string.Empty, parameter is null ? "null" : "text", property.PropertyType.AssemblyQualifiedName!] };
-        return (getter, spec);
+        var getter = Getter([.. paths.Select(path => path!.StartsWith('=') ? Held(constants[int.Parse(path.AsSpan(1), CultureInfo.InvariantCulture)]) : PropertyPaths.Getter(path))], converter, parameter, property.PropertyType);
+        return (getter, Spec(converter, parameter, property, paths, constants));
     }
+
+    /// <summary>The slot the plans file keeps: the paths and constants' places, the converter's reference, its parameter, the target type and the constants; nothing for a converter or a parameter it cannot keep.</summary>
+    private static SlotSpec? Spec(IMultiValueConverter converter, object? parameter, AvaloniaProperty property, List<string?> paths, List<object?> constants) =>
+        Reference(converter) is not { } reference || parameter is not (null or string)
+            ? null
+            : new SlotSpec("multi", string.Join('|', paths), reference)
+            {
+                Values = [parameter as string ?? string.Empty, parameter is null ? "null" : "text", property.PropertyType.AssemblyQualifiedName!, .. constants.SelectMany(static value => MultiArguments.Kept(value) is var (kind, text) ? new[] { kind, text } : [])],
+            };
+
+    /// <summary>
+    /// The paths the multi-binding's bindings read, with each constant one's place (<see cref="MultiArguments.Constant"/>)
+    /// and its value added to <paramref name="constants"/>; nothing, with the plan failed, when a binding reads a source the
+    /// plan cannot follow or a constant the plans file cannot keep.
+    /// </summary>
+    private static List<string?>? Arguments(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property, BindingExpressionBase expression, List<string?>? descriptions, List<object?> constants)
+    {
+        var children = BindingSources.Children(expression) ?? [];
+        if (children.Any(child => BindingSources.Explicit(child, target, out _) && !BindingSources.IsConstant(child, target)))
+        {
+            plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding that reads some bindings through Source and others from the data context, which the plan cannot follow");
+            return null;
+        }
+
+        var paths = descriptions?.Select((description, index) => Static(target, children, index, description, out var value) ? Kept(constants, value) : Path(plan, target, description)).ToList();
+        if (constants.FindIndex(static value => MultiArguments.Kept(value) is null) is var unkept and >= 0)
+        {
+            plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding whose x:Static argument is {constants[unkept]?.GetType().Name ?? "null"}, a constant the plans file cannot keep (only a number, a text or a flag)");
+            return null;
+        }
+
+        if (paths is null)
+        {
+            plan.Fail($"{target.GetType().Name}.{property.Name} is bound with a MultiBinding the plan cannot follow");
+        }
+
+        return paths;
+    }
+
+    /// <summary>
+    /// Whether the binding at this index reads an explicit source that is app state (an <c>x:Static</c> member), which
+    /// Avalonia resolves once, when the binding is created (ENGINE-60), and its value: the source, or the member its path
+    /// names on it.
+    /// </summary>
+    private static bool Static(AvaloniaObject target, ImmutableArray<BindingExpressionBase> children, int index, string? description, out object? value)
+    {
+        value = null;
+        if (index >= children.Length || !BindingSources.Explicit(children[index], target, out var source) || !BindingSources.IsConstant(children[index], target))
+        {
+            return false;
+        }
+
+        value = string.IsNullOrEmpty(description) ? source : PropertyPaths.Getter(description)(source);
+        return true;
+    }
+
+    private static string Kept(List<object?> constants, object? value)
+    {
+        constants.Add(value);
+        return MultiArguments.Constant(constants.Count - 1);
+    }
+
+    private static ValueGetter Held(object? value) => _ => value;
 
     /// <summary>
     /// The path a binding of the multi-binding reads in the plan: its own simple path, or for one that reads an ancestor's
@@ -108,7 +167,7 @@ internal static class MultiBindings
     public static ValueGetter Getter(SlotSpec spec, Runtime.Slots.MemberPaths paths)
     {
         var converter = ImmutableInterlocked.GetOrAdd(ref _resolved, spec.Argument!, Resolve);
-        return Getter([.. spec.Path!.Split('|').Select(paths.Getter)], converter, spec.Values[1] == "null" ? null : spec.Values[0], Type.GetType(spec.Values[2], throwOnError: true)!);
+        return Getter(MultiArguments.Sources(spec, paths), converter, spec.Values[1] == "null" ? null : spec.Values[0], Type.GetType(spec.Values[2], throwOnError: true)!);
     }
 
     private static ValueGetter Getter(ValueGetter[] sources, IMultiValueConverter converter, object? parameter, Type target) => scope =>

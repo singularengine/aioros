@@ -151,7 +151,7 @@ function morphNodes(current, next) {
   for (let i = 0; i < s; i++) morph(currentNodes[cl - s + i], nextNodes[nl - s + i]);
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
-let sortModule, gridModule, tileModule, fitModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
+let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
 let retiredStyles = [];
 const retireStyles = styles => {
     styles.forEach(o => o.remove());
@@ -214,6 +214,7 @@ const retireStyles = styles => {
     answerModule ? answerModule.i() : importWhenPresent("[data-aioros-needs-answer]", "/_aioros/answer.js", x => answerModule = x);
     transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
     fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit]", "/_aioros/fit.js", x => fitModule = x);
+    shareModule ? shareModule.i() : importWhenPresent("[data-aioros-shares]", "/_aioros/share.js", x => shareModule = x);
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);
     gridModule ? gridModule.i() : importWhenPresent("[data-aioros-grid]", "/_aioros/grid.js", x => gridModule = x);

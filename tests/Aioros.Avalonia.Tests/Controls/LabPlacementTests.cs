@@ -104,16 +104,6 @@ public sealed class LabPlacementTests(EngineFixture fixture)
               {string.Format(System.Globalization.CultureInfo.InvariantCulture, Row, "Green", "3", "1%")}
             </StackPanel>
             """, 600, 200, "Seats", "123456", "3", "Vote", "38.25%", "1%");
-        var bound = await fixture.CompileAsync("""
-            <ItemsControl Grid.IsSharedSizeScope="True" ItemsSource="{Binding Items}">
-              <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Meter">
-                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="Level" /></Grid.ColumnDefinitions><TextBlock Grid.Column="1" Text="{Binding Level}" /></Grid>
-              </DataTemplate></ItemsControl.ItemTemplate>
-            </ItemsControl>
-            """, new Meters(0.25, 0.5));
-
-        Assert.False(bound.Reusable);
-        Assert.Contains("SharedSizeGroup columns take the width of the widest member of their group", bound.Failure, StringComparison.Ordinal);
     }
 
     [Fact]

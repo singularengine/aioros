@@ -468,7 +468,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 ### ENGINE-62: Sources the plan cannot follow are reported
 
-- **Given** a binding whose explicit `Source` the plan cannot follow (an element, such as the page's root returned by a markup extension), or a `MultiBinding` that mixes a binding with a `Source` of ENGINE-57 and a binding to the data context
+- **Given** a binding whose explicit `Source` the plan cannot follow (an element, such as the page's root returned by a markup extension)
 - **When** the page is compiled
 - **Then** the plan is not reusable and its failure names the property and says that it is bound through `Source` to what the plan cannot follow, instead of reading the path from the page's data.
 
@@ -2729,3 +2729,21 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose text's size is `{OnFormFactor Default=68, Mobile=44, TV=90}` in an attribute and whose second text's is `<OnFormFactor Default="40" Mobile="28" />` as an element
 - **When** it is rendered for the light theme on a desktop, on a phone (`light.mobile`), on a TV (`light.tv`), then on a desktop again, and for the dark theme on a phone
 - **Then** the sizes are 68 and 40 on the desktop, 44 and 28 on the phone, 90 and 40 on the TV, 68 and 40 again on the desktop, and 44 and 28 in the dark page on the phone, its colors dark.
+
+## Lab plans, Quorum
+
+### ENGINE-851: A MultiBinding with an x:Static argument reads it as a constant
+
+*Precedent: Avalonia's `MultiBindingExpression` passes each child's value to its converter, and a child with an explicit `Source` that is not the page's data (`{x:Static m:ElectionModel.Total}`) is resolved once, when the binding is created (ENGINE-60), so it is app state: the plan reads it as a constant beside the paths it follows from the model, and the plans file keeps its type and invariant text. Found in the lab's Quorum, whose "{0} of {1} seats declared · {2} needed to govern" mixed `Feed^.Declared` with two `x:Static` constants and sent its page to the engine.*
+
+- **Given** a text whose `MultiBinding` formats `"{0} of {1} seats declared · {2} needed to govern"` from a model path and two `x:Static` constants (an `int` and a `double`), and a text whose `MultiBinding` mixes a model path with an `x:Static` `Uri`, which is neither a number, a text nor a flag
+- **When** the first is compiled for one model and rendered for another, also from the plans file, and the second is compiled
+- **Then** the first plan is reusable and writes what Avalonia renders for each model ("51 of 61 seats declared · 31.5 needed to govern"); the second is not, its reason naming `TextBlock.Text` and saying that the plans file cannot keep a constant of its type (`Uri`).
+
+### ENGINE-852: A text's FallbackValue and TargetNullValue are written from the plan
+
+*Precedent: Avalonia's `BindingExpression.ConvertAndPublishValue` gives the target the binding's `TargetNullValue` when the value the path reads is null, without its `StringFormat`, and its `FallbackValue` when the path does not reach a value (a null member on the way, an index past a list's end, a stream that has given nothing), also without its format, leaving the property at its default when there is none. Found in the lab's Quorum, whose "No district called yet" (`Feed^.Calls[0]` on an empty list), "No majority yet" and "All 12 districts…" (null texts) sent its page to the engine.*
+
+- **Given** texts bound to `Calls[0]` with a `FallbackValue` and, through a compiled binding, to `Feed^.Calls[0]` (a completed task's list) with one, to `Winner` with a `TargetNullValue`, to `Lead.Name` with a `FallbackValue`, to `Count` with a `StringFormat` and both a `FallbackValue` and a `TargetNullValue`, and to a completed task's `Note^` with a `TargetNullValue`
+- **When** the page is compiled for a model whose calls are empty, whose winner, lead and count are null and whose note is null, and rendered for one where each has a value, and the reverse, also from the plans file
+- **Then** each plan is reusable and writes what Avalonia renders for each model: the fallback where the path reaches no value, the null text where it reaches null, both unformatted, and the formatted value otherwise; the compiled binding's index after the stream is read as the list's index (`Feed^.Calls[0]`), not as a member `Item`.

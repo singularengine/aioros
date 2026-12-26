@@ -364,3 +364,11 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** an items control of legs, each a `ProgressBar` whose `Value` and `Foreground` are bound to the item
 - **When** the page is compiled for two legs and rendered for three others, also from the plans file
 - **Then** the plan is reusable, every bar has the same class, each carries its color in its inline style (`--pf:#ffc914`), and the page matches its desktop render within 3% of its pixels.
+
+### RANGES-171: A progress bar's color a converter gives from the model follows the model
+
+*Precedent: Avalonia's Fluent `ProgressBar` paints `PART_Indicator` with the bar's `Foreground`, which a binding's converter gives from the model's value (`Foreground="{Binding Color, Converter={x:Static v:Paint.Brush}}"`); the plan rebuilds a converter referenced through `x:Static` as it does for a bound background (ENGINE-60) and writes its brush in the bar's `--pf`, as RANGES-170 writes a bound one. Found in the lab's Quorum, whose seat bars take their party's color through a converter, which sent its page to the engine.*
+
+- **Given** an items control of legs, each a `ProgressBar` whose `Value` is bound to the item and whose `Foreground` is bound to the item's hex color through a `FuncValueConverter` from text to brush, referenced through `x:Static`
+- **When** the page is compiled for two legs and rendered for three others, also from the plans file
+- **Then** the plan is reusable, every bar has the same class, each carries its converted color in its inline style (`--pf:#ffc914`), and the page matches its desktop render within 3% of its pixels.

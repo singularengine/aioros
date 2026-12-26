@@ -326,7 +326,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             return Fallback(spec).Getter(spec, Paths);
         }
 
-        var sources = spec.Path!.Split('|').Select(Paths.Getter).ToArray();
+        var sources = MultiArguments.Sources(spec, Paths);
         var parameter = spec.Values[1] == "null" ? null : spec.Values[0];
         return scope =>
         {

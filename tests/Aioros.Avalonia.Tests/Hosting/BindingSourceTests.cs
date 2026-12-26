@@ -85,26 +85,10 @@ public sealed class BindingSourceTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-62")]
     public async Task SourcesThePlanCannotFollowAreReportedAsync()
     {
-        foreach (var body in new[]
-        {
-            """<TextBlock Text="{m:Root DataContext.Text}" />""",
-            """
-            <TextBlock>
-              <TextBlock.Text>
-                <MultiBinding StringFormat="{}{0} {1}">
-                  <Binding Source="{x:Static m:Labels.Current}" Path="Title" />
-                  <Binding Path="Text" />
-                </MultiBinding>
-              </TextBlock.Text>
-            </TextBlock>
-            """,
-        })
-        {
-            var page = await fixture.CompileAsync(body, Tile.On);
+        var page = await fixture.CompileAsync("""<TextBlock Text="{m:Root DataContext.Text}" />""", Tile.On);
 
-            Assert.False(page.Reusable, body);
-            Assert.Contains("TextBlock.Text", page.Failure, StringComparison.Ordinal);
-            Assert.Contains("through Source", page.Failure, StringComparison.Ordinal);
-        }
+        Assert.False(page.Reusable);
+        Assert.Contains("TextBlock.Text", page.Failure, StringComparison.Ordinal);
+        Assert.Contains("through Source", page.Failure, StringComparison.Ordinal);
     }
 }

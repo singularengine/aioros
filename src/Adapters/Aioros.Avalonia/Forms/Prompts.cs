@@ -118,7 +118,7 @@ internal sealed class Prompts
     private IEnumerable<Control> Revealed(HashSet<Visual> before, HashSet<Visual> shown, Task? waiting) =>
         waiting is { IsCompleted: false } && _window.Content is Visual page
             ? page.GetVisualDescendants().OfType<Control>().Where(control =>
-                before.Contains(control) && Visible(control) && !shown.Contains(control) && control.GetVisualParent() is { } parent && shown.Contains(parent)
+                control.TemplatedParent is null && before.Contains(control) && Visible(control) && !shown.Contains(control) && control.GetVisualParent() is { } parent && shown.Contains(parent)
                 && Answerable(control) && control.GetVisualDescendants().OfType<Button>().Any(static button => Visible(button) && button.IsEffectivelyEnabled))
             : [];
 

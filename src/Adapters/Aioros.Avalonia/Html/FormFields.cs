@@ -109,6 +109,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
         _contexts.RemoveRange(mark.Count, dropped);
         _slots.RemoveRange(mark.Count, dropped);
         _keys.RemoveRange(mark.Count, dropped);
+        _commands.RemoveRange(mark.Count, dropped);
         _tokens.RemoveRange(mark.Count, dropped);
         _inert.RemoveRange(mark.Count, dropped);
         (_next, _buttons, _shape, _fixedCount) = (mark.Next, mark.Buttons, mark.Shape, mark.Fixed);

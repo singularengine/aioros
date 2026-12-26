@@ -1,8 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Aioros.Avalonia.Forms;
+using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -41,6 +45,7 @@ public sealed partial class RevealedPromptTests(EngineFixture fixture)
         var ended = await fixture.PostInOrderAsync(Body, shown, ("_btn", "1|")).WaitAsync(token);
         var noting = new Clearing();
         var noted = await fixture.PostInOrderAsync(Body, noting, ("_btn", "2|")).WaitAsync(token);
+        var revealed = await fixture.Engine.DispatchAsync(Scrolled, token);
 
         Assert.Equal(PostStatus.Rendered, asked.Status);
         Assert.Contains("Discard the plan?", html, StringComparison.Ordinal);
@@ -53,6 +58,23 @@ public sealed partial class RevealedPromptTests(EngineFixture fixture)
         Assert.True(shown.Asking);
         Assert.DoesNotContain("_prompt", ControlHarness.OrdinalBody(ended.Page!, shown), StringComparison.Ordinal);
         Assert.Equal(("Noted", false), (noting.Plan, noted.Page is { } page && ControlHarness.OrdinalBody(page, noting).Contains("_prompt", StringComparison.Ordinal)));
+        Assert.Equal(["Confirm", "1"], revealed);
+    }
+
+    private static List<string?> Scrolled()
+    {
+        var confirm = new Border { Name = "Confirm", IsVisible = false, Child = new StackPanel { Children = { new TextBlock { Text = "Discard the plan?" }, new Button { Content = "Discard" } } } };
+        var window = new Window { Width = 400, Height = 300, Content = new ScrollViewer { Height = 40, Content = new StackPanel { Children = { new TextBlock { Text = "Three pieces" }, confirm } } } };
+        window.ApplyStyling();
+        Realization.LayOut(window);
+        var prompts = Prompts.Watch(window);
+        prompts.Waits(new TaskCompletionSource().Task);
+        confirm.IsVisible = true;
+        Realization.LayOut(window);
+        var bars = window.GetVisualDescendants().OfType<global::Avalonia.Controls.Primitives.ScrollBar>().Count(static bar => bar.IsVisible);
+        var revealed = prompts.Shown().Revealed.Select(static control => control.Name).Append(bars.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        window.Close();
+        return revealed;
     }
 
     private static string Prompt(string html) => WebUtility.HtmlDecode(PromptPattern().Match(html).Groups[1].Value);

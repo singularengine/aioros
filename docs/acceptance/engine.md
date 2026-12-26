@@ -2,7 +2,7 @@
 
 The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a page with Avalonia headless, renders it once, and compiles it into a render plan that later requests fill without Avalonia. Its tests use real XAML pages.
 
-338 criteria. Each has an identifier and exactly one test.
+339 criteria. Each has an identifier and exactly one test.
 
 ## Avalonia page engine
 
@@ -2690,4 +2690,12 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** that answer's Discard is posted with its `_prompt`
 - **Then** the step is replayed on a fresh page, Discard resumes the command, which ends, and the answer shows the cleared plan with the panel hidden and no `_prompt`
 - **When** a command makes a panel visible that holds no button, or makes a panel visible and ends
-- **Then** nothing is taken as a prompt: the post awaits the command to its end, as before.
+- **Then** nothing is taken as a prompt: the post awaits the command to its end, as before; a part of a control's template that appears meanwhile (a scroll bar the content now needs) is not one either.
+
+### ENGINE-801: A button written after fields a write drops runs its own command
+
+*Precedent: Avalonia's button runs the command it holds and none when it holds none (`Button.OnClick`); a write that traces a part of the page again (a breakpoint's or a container query's other state, a choice list's templates) drops the fields it added (`FormFields.Rewind`), so the commands the page keeps for its fields must be dropped with them. Found in the lab's Chorus, whose confirmation's Clear, a button with only a `Click` handler, ran the layout's Season command after a container query traced the header again, and the page went home.*
+
+- **Given** the page's fields, to which a write adds a button bound to a command and then drops it again
+- **When** a button with no command, then one with another command, are written after it
+- **Then** the first runs no command and the second its own (`FormFields.Command`).

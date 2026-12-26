@@ -91,7 +91,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
-- A progress bar whose style sets its template is drawn on the web: since #289 its box laid the template's root out as a block, so a root that stretches, with the track, indicator and ticks inside it, was 0 px tall and the bar was not drawn at all on the web; the root now fills the bar's height, or takes its own height and vertical alignment, as Avalonia arranges it (Wavelength, RANGES-156, RANGES-172).
+- A progress bar whose style sets its template is drawn on the web: since #289 its box laid the template's root out as a block, so a root that stretches, with the track, indicator and ticks inside it, was 0 px tall and the bar was not drawn at all on the web; the root now fills the bar's height, or takes its own height and vertical alignment, as Avalonia arranges it (Wavelength, RANGES-156, RANGES-172, #303).
 - A view model member holding an item of a list inside another list's items (a sheet's current cell among its rows' cells) is carried as that item, so a post no longer copies its values into the item it held when the page was built: the lab's Gridlock no longer writes the formula bar's last value into B2 on every post (GENERATOR-686).
 - A data grid cell's editor stays open, with what the visitor typed, when a post's answer arrives while it is open; the answer used to remove it while its own focus-out handler removed it, which threw `NotFoundError` in the page's script and lost the edit (Gridlock, ITEMS-338).
 - A stretched control with a `MaxHeight` smaller than its slot is centered in it, as Avalonia's `ArrangeCore` centers it, instead of being placed at the slot's top (Helpdesk's list under its 700 px container query, LAYOUT-206).

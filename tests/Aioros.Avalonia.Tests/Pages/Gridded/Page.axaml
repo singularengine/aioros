@@ -6,6 +6,10 @@
       <Setter Property="BorderBrush" Value="#1F8A5B" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <Style Selector="TextBox.edit">
+      <Setter Property="Padding" Value="7,3" />
+      <Setter Property="FontSize" Value="12.5" />
+    </Style>
     <Style Selector="DataGrid#Editable DataGridRow">
       <Setter Property="ContextFlyout">
         <MenuFlyout>
@@ -27,7 +31,7 @@
             <DataTemplate x:DataType="m:GridItem"><TextBlock Text="{Binding Shown}" VerticalAlignment="Center" Margin="8,0" /></DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
           <DataGridTemplateColumn.CellEditingTemplate>
-            <DataTemplate x:DataType="m:GridItem"><TextBox Text="{Binding Raw}" /></DataTemplate>
+            <DataTemplate x:DataType="m:GridItem"><TextBox Classes="edit" Text="{Binding Raw}" /></DataTemplate>
           </DataGridTemplateColumn.CellEditingTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Group" Binding="{Binding Group}" IsReadOnly="True" Width="100" x:DataType="m:GridItem" />

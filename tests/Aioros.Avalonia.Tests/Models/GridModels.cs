@@ -66,3 +66,14 @@ public sealed class Heavy(int count)
 {
     public List<string> Lines { get; } = [.. Enumerable.Range(0, count).Select(static index => new string('x', 1000) + index.ToString(CultureInfo.InvariantCulture))];
 }
+
+/// <summary>A sheet's row whose cells its templates read by index, as the lab's Gridlock binds <c>Cells[0].Raw</c>.</summary>
+public sealed class GridLine(params GridItem[] cells)
+{
+    public IReadOnlyList<GridItem> Cells { get; } = cells;
+}
+
+public sealed class GridSheet
+{
+    public ObservableCollection<GridLine> Rows { get; } = [new(new GridItem("A1", "1200", "Desk")), new(new GridItem("A2", "3", "Desk"))];
+}

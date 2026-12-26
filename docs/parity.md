@@ -46,13 +46,12 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 - **Width rounding.** Avalonia rounds each control's width up to a whole pixel, while the browser keeps fractions. Items in a row can drift by up to 0.6 px each.
 - **Shrink-wrapped wrapping.** A centered `WrapPanel` with a `MaxWidth` is as wide as its widest row natively, but CSS cannot shrink-wrap wrapped content.
 - **Focus.** The browser draws an outline under `:focus-visible`, while Avalonia's focus adorner appears only with real keyboard focus.
-- **Data grid editing.** A cell edited in place shows a text input with the cell's font and the theme's text box border, not the column's `CellEditingTemplate` itself; what it posts goes through the template's text box binding, so the model sees what the desktop gives it. The desktop's template column selects its text on edit as the web does.
 
 ## Summary
 
 | Kind | Constructs | equal | different | unmeasured | not supported | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
-| Controls | 136 | 15 | 3 | 94 | 0 | 24 |
+| Controls | 136 | 16 | 3 | 94 | 0 | 23 |
 | States | 75 | 6 | 4 | 29 | 13 | 23 |
 | Panels and layout properties | 112 | 20 | 0 | 53 | 30 | 9 |
 | Text | 38 | 4 | 0 | 22 | 12 | 0 |
@@ -149,7 +148,7 @@ Every public control of `Avalonia.Controls`, with its states checked by the benc
 | `Avalonia.Controls.Primitives.HeaderedSelectingItemsControl` | unmeasured | No theme in Fluent: generic template path | ITEMS-11 |
 | `Avalonia.Controls.Primitives.OverlayLayer` | n/a | Internal overlay layer |  |
 | `Avalonia.Controls.Primitives.OverlayPopupHost` | n/a | Internal popup host |  |
-| `Avalonia.Controls.Primitives.Popup` | n/a | Rendered through the control that owns it (flyouts, menus, tool tips) |  |
+| `Avalonia.Controls.Primitives.Popup` | equal | A popup the page declares is an anchored popover on its `PlacementTarget` (else the control that holds it), placed as Avalonia places it, open in every answer while `IsOpen` and light dismissed only when the popup is; a template's popup is written by the control that owns it (flyouts, menus, tool tips, pickers) | NAVIGATION-130 |
 | `Avalonia.Controls.Primitives.PopupRoot` | n/a | Native popup window |  |
 | `Avalonia.Controls.Primitives.ScrollBar` | unmeasured | Nothing: the browser draws the scroll bars | RANGES-14 |
 | `Avalonia.Controls.Primitives.SelectingItemsControl` | unmeasured | No theme in Fluent: generic template path | ITEMS-11 |

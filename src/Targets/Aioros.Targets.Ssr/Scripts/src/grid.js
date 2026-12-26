@@ -19,7 +19,7 @@ const doc = document,
   interactive = "button,a[href],input,select,textarea,label,[contenteditable],[tabindex]:not(td)";
 let editing = null;
 doc.head.appendChild(Object.assign(doc.createElement("style"), {
-  textContent: "[data-aioros-grid] td[data-editing]{position:relative}[data-aioros-grid] td[data-editing]>:not(.aioros-editor){visibility:hidden}.aioros-editor{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;padding:0 8px;font:inherit;color:inherit;background:Canvas;outline:none}"
+  textContent: "[data-aioros-grid] td[data-editing]{position:relative}[data-aioros-grid] td[data-editing]>:not(.aioros-editor,.aioros-edited){visibility:hidden}.aioros-edited{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0}.aioros-editor{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;padding:0 8px;font:inherit;color:inherit;background:Canvas;outline:none}"
 }));
 function current(g) {
   const td = g.querySelector(`:scope>table>tbody>tr>td[${currentAttribute}]`);
@@ -76,11 +76,17 @@ function begin(g, at, caretAtEnd) {
   const td = cellOf(rowAt(g, at.r), at.c);
   if (!td || !editable(g, at.c) || editing) return;
   const text = td.getAttribute(editAttribute) ?? td.textContent.trim(),
-    input = Object.assign(doc.createElement("input"), { className: "aioros-editor", value: text, type: "text" });
+    made = g.querySelector(`:scope>template[data-aioros-editor="${at.c}"]`)?.content.firstElementChild?.cloneNode(true),
+    field = made && (made.matches("input,textarea") ? made : made.querySelector("input,textarea")),
+    input = field || Object.assign(doc.createElement("input"), { className: "aioros-editor", type: "text" }),
+    box = field ? made : input;
+  field && made.classList.add("aioros-edited");
+  [box, ...box.querySelectorAll("*")].forEach(e => ["name", "id", "data-change", "data-delay"].forEach(a => e.removeAttribute(a)));
+  input.value = text;
   input.setAttribute("aria-label", td.closest("table").querySelectorAll(":scope>thead>tr>th")[at.c]?.textContent ?? "");
-  editing = { g, at, td, input, text };
+  editing = { g, at, td, input, box, text };
   td.setAttribute("data-editing", "");
-  td.appendChild(input);
+  td.appendChild(box);
   input.focus({ preventScroll: true });
   caretAtEnd && td.hasAttribute(editAttribute) === false ? input.setSelectionRange(text.length, text.length) : input.select();
 }
@@ -88,7 +94,7 @@ function end(commit, key) {
   const e = editing;
   if (!e) return;
   editing = null;
-  e.input.remove();
+  e.box.remove();
   e.td.removeAttribute("data-editing");
   const { g, at } = e,
     columns = columnsOf(g).length;
@@ -171,7 +177,7 @@ doc.addEventListener("keydown", e => {
   }
 });
 doc.addEventListener("focusout", e => {
-  editing && e.target === editing.input && !editing.input.contains(e.relatedTarget) && end(true, "n");
+  editing && e.target === editing.input && !editing.box.contains(e.relatedTarget) && end(true, "n");
 });
 function init() {
   doc.querySelectorAll(gridSelector).forEach(g => {

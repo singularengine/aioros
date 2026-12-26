@@ -66,6 +66,12 @@ internal static class DataGridWriters
 
     private static void WriteRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, Cells cells, int count, int window)
     {
+        WriteBody(context, grid, rows, cells, count, window);
+        DataGridParts.WriteEditors(context, grid, cells.Columns);
+    }
+
+    private static void WriteBody(HtmlContext context, DataGrid grid, List<DataGridRow> rows, Cells cells, int count, int window)
+    {
         var columns = cells.Columns;
         var shown = context.Plan.Planning ? context.Plan.TemplateShown(grid, DataGrid.ItemsSourceProperty) : null;
         var markup = DataGridParts.Markup(context, DataGridLooks.Row(context, grid, rows.FirstOrDefault(), columns));

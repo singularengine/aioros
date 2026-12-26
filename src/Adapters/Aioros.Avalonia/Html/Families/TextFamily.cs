@@ -19,6 +19,8 @@ internal static class TextFamily
         new ControlWriter<NumericUpDown>(TextInputWriters.WriteNumericUpDown) { Rooted = true },
         new ControlWriter<AutoCompleteBox>(TextInputWriters.WriteAutoCompleteBox) { Rooted = true },
         new ControlWriter<ColorPicker>(ColorWriters.WriteColorPicker) { Rooted = true },
+        new ControlWriter<global::Avalonia.Controls.Primitives.ColorSpectrum>(ColorPartWriters.Write, ColorPartWriters.Writes) { Rooted = true },
+        new ControlWriter<global::Avalonia.Controls.Primitives.ColorSlider>(ColorPartWriters.WriteSlider) { Rooted = true },
     ];
 
     public static ImmutableArray<IFieldBinder> Binders { get; } =

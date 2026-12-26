@@ -106,7 +106,11 @@ internal sealed class HtmlTreeWriter
 
     private void WriteControlled(Control control, ParentKind parent)
     {
-        _root ??= control;
+        if (_root is null)
+        {
+            _root = control;
+            PopupWriters.Name(_context, control);
+        }
 
         if (_context.StandsIn(control, parent))
         {

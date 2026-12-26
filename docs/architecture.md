@@ -375,6 +375,12 @@ The choices that shape the system, and the reasons for them.
 
 **A container's own queries restyle what it holds.** CSS container queries style a container's descendants, never the container, so a dock panel whose own width queries move its children's docks writes its tracks on an element inside it, traced under each query; two queries on one container are traced each from the width the other's trace gives it. Precedent: the CSS Containment spec (a query container cannot query itself) and Avalonia's `ContainerQuery`, applied query by query (LAYOUT-140, LAYOUT-141).
 
+**A page's own popup is an anchored popover.** A `Popup` the page declares is written where it stands as a `popover` element placed by CSS anchor positioning on its `PlacementTarget` (else the control that holds it), the target named by `anchor-name` in every answer, so a target the code changes, a marker that moves, carries it; its child is lent to the target's panel to be laid out when closed. Radix's Popover and Floating UI anchor a floating element to a reference the same way, and the HTML popover with CSS anchor positioning is the web's own form of it; a notice, which the page's new controls outside it otherwise are, has no target.
+
+**An editing template is a skeleton the browser fills.** A template column's `CellEditingTemplate` is built once for no row and written after the grid's table as a `<template>`, its bindings reading nothing, so the plan writes it as constant markup; the browser copies it into the cell it edits and puts the cell's text in its field, as Avalonia's `DataGridTemplateColumn.GenerateEditingElement` swaps the cell's content for the template and the WAI-ARIA grid pattern edits a cell with a widget inside it.
+
+**A color spectrum is drawn by gradients.** Avalonia's `ColorSpectrum` and `ColorSlider` draw from bitmaps their code builds on a background thread, which a page may be written before, so their hue and saturation ring or box and their component tracks are written as CSS gradients, which give the same colors since HSV is linear in sRGB between the six hues; a click on the spectrum posts the point, and the server gives the spectrum the hue and saturation there, as `ColorSpectrum.UpdateColorFromPoint` does.
+
 **A clear guarantee.** What is guaranteed on the web is the base controls under the Fluent theme, Aioros.Cosmo and Aioros.Pictor, each checked by a test that walks every value an input can take. Third-party themes and libraries work on a best-effort basis, and the build reports what it cannot prove.
 
 ## Security

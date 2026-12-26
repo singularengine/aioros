@@ -14,6 +14,7 @@ internal static class NavigationFamily
         new ControlWriter<Expander>(CompositeWriters.WriteExpander),
         new ControlWriter<Menu>(MenuWriters.WriteMenu),
         new ControlWriter<FlyoutPresenter>(FlyoutWriters.WritePresenter),
+        new ControlWriter<global::Avalonia.Controls.Primitives.Popup>(PopupWriters.Write, PopupWriters.Writes),
         new ControlWriter<DataValidationErrors>(OverlayWriters.WriteValidation),
         new ControlWriter<CommandBar>(CommandBarWriters.WriteBar),
         new ControlWriter<CommandBarButton>(CommandBarWriters.WriteButton),

@@ -406,6 +406,23 @@ internal sealed class PlanRecorder
         }
     }
 
+    /// <summary>
+    /// Writes a part built for no item, whose bindings read nothing (a data grid's editing template, which the browser
+    /// copies into the cell it edits and fills), as the constant markup it is: every render writes the same.
+    /// </summary>
+    public void WriteUnread(Action write)
+    {
+        _constant++;
+        try
+        {
+            write();
+        }
+        finally
+        {
+            _constant--;
+        }
+    }
+
     public ImmutableArray<IPlanNode> Build() => _builder.Build();
 
     /// <inheritdoc cref="PlanBuilder.Cut"/>

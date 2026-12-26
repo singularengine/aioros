@@ -1,5 +1,6 @@
 const fitAttribute = "data-aioros-fit",
   watched = new WeakSet(),
+  sized = new WeakMap(),
   observer = new ResizeObserver(entries => entries.forEach(e => fit(e.target.closest(`[${fitAttribute}]`))));
 function scaling(stretch, direction, width, height, natural, tall) {
   let x = 1,
@@ -39,7 +40,8 @@ function fit(box) {
   content.style.transform = "none";
   const [stretch, direction, across, unstacked, alignX, alignY, below, stacked] = box.getAttribute(fitAttribute).split(" "),
     down = below && matchMedia(`(max-width:${below - 0.02}px)`).matches ? stacked : unstacked;
-  if (down === "g" || down === "r") box.style.height = "";
+  const own = sized.get(box);
+  if ((down === "g" || down === "r") && own && box.style.height === own.set) box.style.height = own.was;
   const measured = content.getBoundingClientRect(),
     natural = Math.ceil(measured.width - 0.001),
     tall = Math.ceil(measured.height - 0.001),
@@ -49,7 +51,11 @@ function fit(box) {
     wide = natural * x,
     high = tall * y;
   if (across === "f" || across === "a") box.style.width = Math.min(wide, width) + "px";
-  if (down === "f" || down === "a") box.style.height = Math.min(high, height) + "px";
+  if (down === "f" || down === "a") {
+    const was = own && box.style.height === own.set ? own.was : box.style.height;
+    box.style.height = Math.min(high, height) + "px";
+    sized.set(box, { set: box.style.height, was });
+  }
   const left = across === "g" || across === "r" ? Math.max(0, width - wide) * +alignX : 0,
     top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
   content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;

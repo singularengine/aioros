@@ -105,50 +105,50 @@
     },
     "/relativepanel dark focus": {
       "colors": 100.0,
-      "layout": 0.0,
-      "pixels": 29.19,
+      "layout": 93.33,
+      "pixels": 93.16,
       "texts": 100.0
     },
     "/relativepanel dark normal": {
       "colors": 100.0,
-      "layout": 0.0,
-      "pixels": 22.11,
+      "layout": 93.33,
+      "pixels": 99.17,
       "texts": 100.0
     },
     "/relativepanel dark pointerover": {
       "colors": 100.0,
-      "layout": 0.0,
-      "pixels": 22.11,
+      "layout": 93.33,
+      "pixels": 99.17,
       "texts": 100.0
     },
     "/relativepanel dark pressed": {
       "colors": 100.0,
-      "layout": 0.0,
-      "pixels": 22.11,
+      "layout": 93.33,
+      "pixels": 99.17,
       "texts": 100.0
     },
     "/relativepanel light focus": {
       "colors": 93.33,
-      "layout": 0.0,
-      "pixels": 32.41,
+      "layout": 93.33,
+      "pixels": 97.89,
       "texts": 100.0
     },
     "/relativepanel light normal": {
       "colors": 93.33,
-      "layout": 0.0,
-      "pixels": 22.54,
+      "layout": 93.33,
+      "pixels": 99.28,
       "texts": 100.0
     },
     "/relativepanel light pointerover": {
       "colors": 93.33,
-      "layout": 0.0,
-      "pixels": 22.54,
+      "layout": 93.33,
+      "pixels": 99.28,
       "texts": 100.0
     },
     "/relativepanel light pressed": {
       "colors": 93.33,
-      "layout": 0.0,
-      "pixels": 22.54,
+      "layout": 93.33,
+      "pixels": 99.28,
       "texts": 100.0
     },
     "/textblock dark focus": {

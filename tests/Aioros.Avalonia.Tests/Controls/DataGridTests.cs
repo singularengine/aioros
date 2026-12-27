@@ -304,6 +304,26 @@ public sealed partial class DataGridTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-24")]
+    public async Task ARightClickSelectsTheDataGridRowUnderItAsync()
+    {
+        var model = new GridShelf();
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/grid", "Gridded", _ => model));
+        await using var browser = await LaunchAsync();
+        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 900 } });
+        await tab.GotoAsync(PageServer.Address(app) + "/grid");
+
+        var posted = tab.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await Cell(tab, 0, 2, 0).ClickAsync(new() { Button = MouseButton.Right });
+        await posted.WaitAsync(TestContext.Current.CancellationToken);
+        await tab.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var open = await tab.Locator("[popover]:popover-open").CountAsync();
+
+        Assert.Same(model.Items[2], model.Selected);
+        Assert.Equal(1, open);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-200")]
     public async Task ADataGridsPostedEditIsCommittedAsTheDesktopCommitsItAsync()
     {

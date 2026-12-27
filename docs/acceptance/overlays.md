@@ -203,3 +203,11 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **Given** a page in Chromium holding a selecting list whose items are labels with radios (a `ListBox` or a tree's rows, as ITEMS-02 and ITEMS-349 write them), the first checked, the second holding an element with a context menu, and a disabled third
 - **When** the visitor right-clicks the second item, and then the third
 - **Then** the second item's radio is checked and posted as the list's change, and its context menu opens and stays open once the page has answered that change; the third, disabled, stays unchecked.
+
+### OVERLAY-24: A right click selects the data grid row under it
+
+*Precedent: Avalonia's `DataGridCell.OnPointerPressed` hands a right button press to `DataGrid.UpdateStateOnMouseRightButtonDown`, which selects the row under the pointer when it is not selected already, without Shift or Ctrl, and does not scroll it (`DataGrid.cs`, Avalonia.Controls.DataGrid 12.1.2), as OVERLAY-23 does for lists and trees. Found in the lab's Spoke, whose job context menu acted on the job selected before.*
+
+- **Given** a served page holding a `DataGrid` whose `SelectedItem` is bound and whose rows have a context flyout, no row selected
+- **When** the visitor right-clicks a cell of the third row
+- **Then** the selection posts and the model's selected item is the third item, and the row's context menu is open once the page has answered.

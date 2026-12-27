@@ -138,6 +138,14 @@ doc.addEventListener("click", e => {
   if (selected && was && was.r === at.r && was.c === at.c) begin(g, at, false);
   else move(g, at, true);
 });
+doc.addEventListener("contextmenu", e => {
+  const td = e.target.closest && e.target.closest("td"),
+    g = td && td.closest(gridSelector),
+    r = td && td.parentElement,
+    radio = radioOf(r);
+  if (!g || !radio || radio.checked || radio.disabled || td.cellIndex === 0 || td.hasAttribute("data-fill") || td.hasAttribute("data-editing") || e.shiftKey || e.ctrlKey || e.metaKey) return;
+  move(g, { r: indexOf(r), c: td.cellIndex - 1 }, false);
+}, true);
 doc.addEventListener("keydown", e => {
   if (editing && e.target === editing.input) {
     const k = e.key;

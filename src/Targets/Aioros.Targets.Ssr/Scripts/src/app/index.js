@@ -155,10 +155,12 @@ let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule
 let earlyMenu = 0,
   chosenMenu = 0;
 document.addEventListener("contextmenu", e => {
-  const r = e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
+  const row = e.target.closest?.("[data-aioros-grid]>table>tbody>tr"),
+    g = row?.cells[0]?.hidden && row.cells[0].querySelector("input"),
+    r = g || e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
   if (!r || r.checked || r.disabled) return;
   chosenMenu = e.target.closest("[data-aioros-context]")?.dataset.aiorosContext || 0;
-  r.click();
+  g || r.click();
 }, true);
 document.addEventListener("contextmenu", e => {
   if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;

@@ -288,4 +288,35 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
             }
             """));
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-975")]
+    public async Task AContextMenuItemWithANegatedBoundIsEnabledAndAnAncestorsCommandIsPlannedPerItemAsync()
+    {
+        const string Body = """
+            <DataGrid ItemsSource="{Binding Tickets}" IsReadOnly="True" AutoGenerateColumns="False" Width="300" Height="200">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Ticket" Width="*">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="m:LabTicket">
+                      <StackPanel Background="Transparent">
+                        <StackPanel.ContextMenu>
+                          <ContextMenu>
+                            <MenuItem Header="Mark ready" IsEnabled="{Binding !IsReady}"
+                                      Command="{Binding $parent[DataGrid].((m:LabBench)DataContext).MarkReadyCommand}" CommandParameter="{Binding}" />
+                          </ContextMenu>
+                        </StackPanel.ContextMenu>
+                        <TextBlock Text="{Binding Id}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+            """;
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, LabBench.First, LabBench.Other);
+
+        Assert.Equal(["true", "false", "true"], System.Text.RegularExpressions.Regex.Matches(EngineFixture.Body(planned, LabBench.Other), "role=\"menuitem\"[^>]*?( disabled)?>").Select(static match => (match.Groups[1].Length > 0).ToString().ToLowerInvariant()));
+    }
 }

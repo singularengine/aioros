@@ -3063,3 +3063,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose button's `Click` handler sets `Application.Current.RequestedThemeVariant` to `Light` when `Application.Current.ActualThemeVariant` is `Dark` and to `Dark` otherwise, in an application whose own variant is `Dark`
 - **When** a visitor in the light theme presses it, then a visitor in the dark theme presses it
 - **Then** the first post's outcome names the `dark` theme, the second's the `light` theme, and the application's own variant is `Dark` again after them.
+
+## Lab plans, control batch 3
+
+### ENGINE-975: A context menu item with a negated bound IsEnabled and an ancestor's command is planned per item
+
+*Precedent: Avalonia's `MenuItem` is enabled while its own `IsEnabled` is true and its command allows its parameter (`MenuItem.IsEnabledCore`, Avalonia 12.2.1); the plan wrote a menu item once for each enabled state only when its bound `IsEnabled` was a plain path, so `{Binding !IsReady}` fell back to the state of the item it learned the template from, the gap Apiary's and Shelf's menus showed through other bindings (ENGINE-964). Found in the lab's Spoke, whose "Mark ready to collect" was written enabled for a job already ready.*
+
+- **Given** a `DataGrid` whose template column's cell has a `ContextMenu` item with `IsEnabled="{Binding !IsReady}"` and a command found through `$parent[DataGrid]` with the row's item as its parameter, planned with a model of two tickets, the first not ready
+- **When** the plan renders a model of three tickets, ready, not ready and ready
+- **Then** it writes the same page as Avalonia, the first and third menu items disabled and the second enabled.

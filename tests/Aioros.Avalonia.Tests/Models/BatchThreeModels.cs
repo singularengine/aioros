@@ -21,3 +21,19 @@ public sealed class LabBoard(IEnumerable<LabJob> jobs)
 
     public static LabJob[] Seed { get; } = [new("J1", 1), new("J2", 0.5), new("J3", 2), new("J4", 0.5)];
 }
+
+public sealed record LabTicket(string Id, bool IsReady);
+
+public sealed partial class LabBench(params LabTicket[] tickets) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public IReadOnlyList<LabTicket> Tickets { get; } = tickets;
+
+    public string Marked { get; private set; } = string.Empty;
+
+    public static LabBench First { get; } = new(new("J1", false), new("J2", true));
+
+    public static LabBench Other { get; } = new(new("J3", true), new("J4", false), new("J5", true));
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void MarkReady(LabTicket? ticket) => Marked = ticket?.Id ?? string.Empty;
+}

@@ -1019,11 +1019,11 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-720: Babel: a record a model swaps for another is never written into
 
-*Found in the lab's Babel on the snapshot's first pack: its translations are records held by static fields, the model's `T` swapped from English to Arabic, and the restore adopted the new model's `T` (the static English record) and filled it with the Arabic texts, so every visitor's English turned Arabic.*
+*Found in the lab's Babel on the snapshot's first pack: its translations are records held by static fields, the model's `T` swapped from English to Arabic, and the restore adopted the new model's `T` (the static English record) and filled it with the Arabic texts, so every visitor's English turned Arabic; on the next pack the records were created anew, and the restore adopted the English record's dictionary of stay names beneath it instead.*
 
-- **Given** a model whose `T` is one of two records static fields hold (`English`, `Arabic`), each with its texts and a command the record's owner gave it
+- **Given** a model whose `T` is one of two records static fields hold (`English`, `Arabic`), each with its texts, a dictionary of names and a command the record's owner gave it
 - **When** a command sets `T` to the Arabic record, and the snapshot is restored into a model created anew
-- **Then** the new model's `T` holds the Arabic texts and the command of the record the new model built at that place, the static English record still holds its English texts, and a new model created after it shows English.
+- **Then** the new model's `T` holds the Arabic texts and names and the command of the record the new model built at that place, the static English record and its dictionary still hold their English texts, and a new model created after it shows English: nothing beneath a record a static member holds is written into.
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

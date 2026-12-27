@@ -594,12 +594,12 @@ public sealed class SnapshotLabGeneratorTests
                     public bool CanExecute(object? parameter) => true;
                     public void Execute(object? parameter) { }
                 }
-                public sealed record UiText(string Title, string Book, System.Windows.Input.ICommand Pick);
+                public sealed record UiText(string Title, string Book, System.Windows.Input.ICommand Pick, System.Collections.Generic.IReadOnlyDictionary<string, string> Stays);
                 public static class Translations
                 {
                     public static readonly Go Shared = new();
-                    public static readonly UiText English = new("Find a quiet place", "Book now", Shared);
-                    public static readonly UiText Arabic = new("اعثر على مكان هادئ", "احجز الآن", Shared);
+                    public static readonly UiText English = new("Find a quiet place", "Book now", Shared, new System.Collections.Generic.Dictionary<string, string> { ["loft"] = "Cliffside Loft" });
+                    public static readonly UiText Arabic = new("اعثر على مكان هادئ", "احجز الآن", Shared, new System.Collections.Generic.Dictionary<string, string> { ["loft"] = "علية الجرف" });
                     public static UiText For(string code) => code == "ar" ? Arabic : English;
                 }
                 public sealed class BabelModel
@@ -619,10 +619,10 @@ public sealed class SnapshotLabGeneratorTests
         var after = (dynamic)Activator.CreateInstance(model)!;
 
         Assert.Empty(result.Diagnostics);
-        Assert.Equal(("اعثر على مكان هادئ", "احجز الآن"), ((string)fresh.T.Title, (string)fresh.T.Book));
+        Assert.Equal(("اعثر على مكان هادئ", "احجز الآن", "علية الجرف"), ((string)fresh.T.Title, (string)fresh.T.Book, (string)fresh.T.Stays["loft"]));
         Assert.Same(pick, fresh.T.Pick);
-        Assert.Equal("Find a quiet place", (string)((dynamic)english.GetValue(null)!).Title);
-        Assert.Equal("Find a quiet place", (string)after.T.Title);
+        Assert.Equal(("Find a quiet place", "Cliffside Loft"), ((string)((dynamic)english.GetValue(null)!).Title, (string)((dynamic)english.GetValue(null)!).Stays["loft"]));
+        Assert.Equal(("Find a quiet place", "Cliffside Loft"), ((string)after.T.Title, (string)after.T.Stays["loft"]));
     }
 
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);

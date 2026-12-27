@@ -228,7 +228,8 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
 
     private string Lend(GraphType type)
     {
-        if (!graph.Immutable(type))
+        var (immutable, shared) = (graph.Immutable(type), graph.Shared(type));
+        if (!immutable && !shared)
         {
             return string.Empty;
         }
@@ -244,7 +245,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
         }
 
         Add("internal static void Ld" + index + "(object from, object to) { var a = (" + type.Name + ")from; var b = (" + type.Name + ")to; " + copies + "}");
-        return ", Immutable = true, Lend = static (a, b) => Ld" + index + "(a, b)";
+        return (immutable ? ", Immutable = true" : string.Empty) + (shared ? ", Shared = true" : string.Empty) + ", Lend = static (a, b) => Ld" + index + "(a, b)";
     }
 
     /// <summary>The accessor of a field, declared once, or nothing when the generated code cannot name its declaring type.</summary>

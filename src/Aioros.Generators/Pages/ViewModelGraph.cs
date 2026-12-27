@@ -22,6 +22,7 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
     private readonly Dictionary<string, ChangeHooks> _hooks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StateWrites> _writes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<INamedTypeSymbol>> _concrete = new(StringComparer.Ordinal);
+    private HashSet<string>? _shared;
     private int _next;
 
     /// <summary>The graph's types, in the order their indices give.</summary>
@@ -415,6 +416,13 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         INamedTypeSymbol named => Accessible(named),
         _ => false,
     };
+
+    /// <summary>Whether the app's static members hold instances of the type, so one at a model's place may be every request's.</summary>
+    public bool Shared(GraphType type)
+    {
+        _shared ??= SharedTypes.Of(_ordered.Select(item => item.Symbol is INamedTypeSymbol named ? Source(named).ContainingAssembly : null).OfType<IAssemblySymbol>().Distinct<IAssemblySymbol>(SymbolEqualityComparer.Default));
+        return _shared.Contains(type.Name);
+    }
 
     /// <summary>
     /// Whether every field of an object type is read-only and its first base the app does not own is <c>object</c>, so

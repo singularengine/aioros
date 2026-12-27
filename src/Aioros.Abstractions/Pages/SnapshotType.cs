@@ -52,6 +52,12 @@ public sealed class SnapshotType
     /// </summary>
     public bool Immutable { get; init; }
 
+    /// <summary>
+    /// Whether the app's static members hold instances of the type: one at a model's place may be every request's, so it
+    /// is never written into, nor anything it holds, but created anew and lent its environment fields (<see cref="Lend"/>).
+    /// </summary>
+    public bool Shared { get; init; }
+
     /// <summary>Copies the fields the snapshot keeps as the new model has them (a command, a delegate) from the first object to the second.</summary>
     public Action<object, object>? Lend { get; init; }
 }

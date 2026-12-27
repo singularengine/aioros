@@ -278,6 +278,79 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             """, 700, 400, new Banner("Bonjour"), "Noun", "Bonjour", "hint");
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-212")]
+    public async Task AControlWithAHeightAndMarginsIsCenteredInItsScrollViewersHeightAsync()
+    {
+        await SamePlacesAsync("""
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <ScrollViewer Width="300" Height="500">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                  <Border Height="200" Margin="32,40,32,8" Background="Gray"><TextBlock Text="First" VerticalAlignment="Top" /></Border>
+                </ScrollViewer>
+              </ScrollViewer>
+              <ScrollViewer Width="300" Height="500">
+                <Border Height="200" VerticalAlignment="Center" Margin="0,60,0,0" Background="Gray"><TextBlock Text="Second" VerticalAlignment="Top" /></Border>
+              </ScrollViewer>
+            </StackPanel>
+            """, 700, 600, "First", "Second");
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-213")]
+    public async Task AControlWithMarginsTallerThanItsScrollViewerKeepsItsTopMarginAsync()
+    {
+        const string body = """
+            <ScrollViewer Width="300" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Border Height="600" Margin="0,40,0,40" Background="Gray"><TextBlock Text="Top" VerticalAlignment="Top" /></Border>
+            </ScrollViewer>
+            """;
+        await SamePlacesAsync(body, 500, 400, "Top");
+        var page = await fixture.CompileAsync(body);
+        Assert.Equal("680", await BrowserLayout.EvaluateAsync(page, 500, 400, """
+            () => String([...document.querySelectorAll('*')].find(e => getComputedStyle(e).overflowY == 'auto' && e.scrollHeight > e.clientHeight).scrollHeight)
+            """));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-214")]
+    public async Task ACenteredControlWithMarginsThatDifferStandsWhereAvaloniaPutsItAsync()
+    {
+        await SamePlacesAsync("""
+            <Border Width="200" Height="100" VerticalAlignment="Center" Margin="0,80,0,0" Background="Gray"><TextBlock Text="Root" VerticalAlignment="Top" /></Border>
+            """, 500, 400, "Root");
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-215")]
+    public async Task ARelativePanelClipsItsChildrenToItsBoundsAsync()
+    {
+        const string body = """
+            <StackPanel HorizontalAlignment="Left">
+              <RelativePanel Width="300" Height="100" Margin="60">
+                <Border Name="Mid" Width="50" Height="50" Background="Blue" RelativePanel.AlignHorizontalCenterWithPanel="True" />
+                <Border Width="200" Height="50" Background="Red" RelativePanel.LeftOf="Mid" />
+              </RelativePanel>
+              <RelativePanel Width="300" Height="100" Margin="60" ClipToBounds="False">
+                <Border Name="Free" Width="50" Height="50" Background="Blue" RelativePanel.AlignHorizontalCenterWithPanel="True" />
+                <Border Width="200" Height="50" Background="Green" RelativePanel.LeftOf="Free" />
+              </RelativePanel>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(body);
+        string Rule(string name) => Regex.Match(page.Css, $@"\.{name}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
+        var panels = Regex.Matches(EngineFixture.Body(page), "class=\"(?<classes>[^\"]+)\"")
+            .SelectMany(static match => match.Groups["classes"].Value.Split(' '))
+            .Select(Rule)
+            .Where(static rule => rule.Contains("width:300px;height:100px;", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(2, panels.Count);
+        Assert.Contains("overflow:clip;", panels[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("overflow:clip;", panels[1], StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(await fixture.CaptureAsync(body, null, 500, 500), await BrowserLayout.ScreenshotAsync(page, 500, 500), 500, 500), 0, 0.01);
+    }
+
     private const string Desk = """
         <DockPanel Classes="desk" Container.Name="desk" Container.Sizing="Width">
           <DockPanel.Styles>

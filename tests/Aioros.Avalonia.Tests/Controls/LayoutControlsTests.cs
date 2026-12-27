@@ -171,7 +171,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </RelativePanel>
             """);
 
-        Assert.Contains("position:relative;anchor-scope:all;min-height:44px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("position:relative;anchor-scope:all;overflow:clip;min-height:44px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;anchor-name:--A;left:0;top:0;background:#ff0000;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:anchor(--A right);top:anchor(--A top);background:#0000ff;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;right:0;top:anchor(--A bottom);background:#008000;", page.Css, StringComparison.Ordinal);
@@ -363,7 +363,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         var rule = Assert.Single(Regex.Matches(html, "^<hr class=\"(k[0-9a-f]+)\">$"));
-        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;border:0;flex-shrink:0;background:rgba(0,0,0,0.4);}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;margin-top:auto;margin-bottom:auto;border:0;flex-shrink:0;background:rgba(0,0,0,0.4);}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1419,7 +1419,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
 
         Assert.Contains("align-self:center;margin-top:auto;margin-bottom:auto;", Rule(viewbox), StringComparison.Ordinal);
         Assert.Contains("margin:4px 4px 4px 4px;", Rule(inner), StringComparison.Ordinal);
-        Assert.DoesNotContain("margin-top:auto", Rule(inner), StringComparison.Ordinal);
+        Assert.Contains("margin-top:auto;margin-bottom:auto;", Rule(inner), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -98,7 +98,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Separator`
 - **When** it is rendered
-- **Then** it is an `<hr>` with no border, the theme stroke as its background, its theme height and margin.
+- **Then** it is an `<hr>` with no border, the theme stroke as its background, its theme height and margin, centered down the page it is alone in (`margin-top:auto;margin-bottom:auto`, its equal margins kept by the centering), as Avalonia centers a control of a fixed height in its slot.
 
 ### LAYOUT-15: Group boxes are fieldsets
 
@@ -280,7 +280,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a 32 px `Border` holding a 16 px `Viewbox` with its default alignments (stretched, of a fixed size, as the toggle of Aioros.Cosmo's collapsible holds its icon), and the same border holding a 16 px box with a 4 px margin
 - **When** the page is rendered
-- **Then** the viewbox is centered across and down its border (`align-self:center`, `margin-top:auto;margin-bottom:auto`), as Avalonia centers a stretched control of a fixed size in its slot, where it sat at the top; the box with a margin keeps its margin.
+- **Then** the viewbox is centered across and down its border (`align-self:center`, `margin-top:auto;margin-bottom:auto`), as Avalonia centers a stretched control of a fixed size in its slot, where it sat at the top; the box with a margin keeps its side margins and is centered down as well, its equal margins giving the same place (LAYOUT-212).
 
 ### LAYOUT-67: A stretched only child takes its parents height
 
@@ -897,6 +897,38 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a dock panel 700 px tall holding a left-docked border with `MaxHeight="200"` and a `0,10,0,30` margin, a second left-docked border with `MaxHeight="900"`, a third with `MaxHeight="200"` aligned `Top`, and, under a container query of the panel at `max-width:700`, a fourth whose style gives it `MaxHeight="300"` there
 - **When** it is laid out in Chromium 600 and 900 px wide
 - **Then** each border's text starts where the desktop puts it: the first at 240 px from the top, the second and third at the top, the fourth at 200 px at 600 px and at the top at 900 px.
+
+### LAYOUT-212: A control with a height and margins is centered in its scroll viewer's height
+
+*Precedent: Avalonia's scroll content presenter arranges its child at least as tall as the viewport (`ScrollContentPresenter.ArrangeWithAnchoring`, `Math.Max(desiredSize.Height, finalSize.Height)`), and `Layoutable.ArrangeCore` centers a vertically stretched or centered control with a height of its own in that slot less its margins (`originY = margin.Top + (slot - margins - height) / 2`); CSS's `margin-top:auto;margin-bottom:auto` replace the margins, which gives the same place only for equal margins in a slot that does not grow, so for margins that differ, or any in a scroll viewer (LAYOUT-213), the parent centers the child's margin box with `justify-content:safe center` instead. Found by the compatibility bench on the ControlCatalog's RelativePanel page, whose 700 px panel with a 32 px margin stood 58 px higher in the browser than on the desktop.*
+
+- **Given** a 500 px scroll viewer holding a scroll viewer with a horizontal scroll bar around a 200 px tall border with a `32,40,32,8` margin and a text at its top, and a second 500 px scroll viewer around a 200 px tall border aligned `Center` with a `0,60,0,0` margin and a text at its top
+- **When** it is laid out in Chromium
+- **Then** each text starts where the desktop puts it: the first 166 px from its viewer's top, the second 180 px.
+
+### LAYOUT-213: A control with margins taller than its scroll viewer keeps its top margin
+
+*Precedent: Avalonia's scroll content presenter arranges a child taller than the viewport at its desired height, its margins included, so the child starts at its top margin and the extent ends past its bottom margin (LAYOUT-212); CSS's auto margins would drop to nothing there, and `safe` centering starts the margin box at the top.*
+
+- **Given** a 300 px scroll viewer around a 600 px tall border with a `0,40,0,40` margin and a text at its top
+- **When** it is laid out in Chromium
+- **Then** the text starts where the desktop puts it, 40 px from the viewer's top, and the viewer scrolls 680 px, both margins included.
+
+### LAYOUT-214: A centered control with margins that differ stands where Avalonia puts it, at the page's root too
+
+*Precedent: `Layoutable.ArrangeCore` puts a centered control at `margin.Top + (slot - margins - height) / 2` (LAYOUT-212), half the difference of its margins below the place auto margins give. A page's root sits in the document's `display:contents` wrapper, which a parent's `justify-content` cannot reach, so outside a scroll viewer the control keeps its auto margins and moves itself by that half with `position:relative;top`, which leaves the layout of what follows alone.*
+
+- **Given** a 500 × 400 page whose root is a 200 × 100 border aligned `Center` with a `0,80,0,0` margin and a text at its top
+- **When** it is laid out in Chromium
+- **Then** the text starts where the desktop puts it, 190 px from the top.
+
+### LAYOUT-215: A relative panel clips its children to its bounds
+
+*Precedent: Avalonia's `RelativePanel` clips to its bounds by default (`ClipToBoundsProperty.OverrideDefaultValue<RelativePanel>(true)` in its static constructor), so a child placed left of a centered one and wider than the room there is cut at the panel's left edge. Found by the compatibility bench on the ControlCatalog's RelativePanel page, whose Rect15 the web drew 27 px past the panel.*
+
+- **Given** a 300 × 100 relative panel with a 60 px margin, a 50 px box centered in it and a red border left of the box, wider than the 125 px left of it, and the same panel with `ClipToBounds="False"`
+- **When** they are laid out in Chromium
+- **Then** the first panel is written with `overflow:clip` and the second without, and the page matches the desktop render within 1% of its pixels.
 
 ### LAYOUT-142: A repeater with a layout of its own is written where the layout places its items
 

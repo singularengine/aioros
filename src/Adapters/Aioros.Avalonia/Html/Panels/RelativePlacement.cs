@@ -16,9 +16,14 @@ internal static class RelativePlacement
         RelativePanel.AlignHorizontalCenterWithProperty, RelativePanel.AlignVerticalCenterWithProperty,
     ];
 
+    /// <summary>
+    /// A relative panel's own box: the place its children are positioned in, clipped to its bounds unless it says
+    /// otherwise, as Avalonia's <c>RelativePanel</c> clips by default (LAYOUT-215); a panel without a height of its own as
+    /// tall as Avalonia measures its children.
+    /// </summary>
     public static void Layout(RelativePanel panel, StringBuilder style)
     {
-        style.Append("position:relative;anchor-scope:all;");
+        style.Append(panel.ClipToBounds ? "position:relative;anchor-scope:all;overflow:clip;" : "position:relative;anchor-scope:all;");
         if (double.IsNaN(panel.Height))
         {
             panel.Measure(new Size(double.IsNaN(panel.Width) ? double.PositiveInfinity : panel.Width, double.PositiveInfinity));

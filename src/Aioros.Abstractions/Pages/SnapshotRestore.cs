@@ -17,6 +17,9 @@ public sealed class SnapshotRestore : IDisposable
     /// <summary>The most entries a snapshot may hold.</summary>
     public const int MaxEntries = ModelGraph.MaxObjects;
 
+    /// <summary>The deepest JSON a snapshot's entries may nest: an entry, its parts and groups 32 deep.</summary>
+    public const int MaxDepth = 40;
+
     private readonly PageSnapshot _page;
     private readonly JsonDocument _document;
     private readonly List<Entry> _entries = [];
@@ -53,7 +56,7 @@ public sealed class SnapshotRestore : IDisposable
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(entries, new JsonDocumentOptions { MaxDepth = 40 });
+            document = JsonDocument.Parse(entries, new JsonDocumentOptions { MaxDepth = MaxDepth });
         }
         catch (JsonException)
         {

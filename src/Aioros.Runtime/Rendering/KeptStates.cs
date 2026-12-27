@@ -151,7 +151,7 @@ public sealed partial class KeptStates : IDisposable
 
         try
         {
-            using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 4 });
+            using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = SnapshotRestore.MaxDepth + 4 });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || Dropped(root) is not { } dropped)
             {

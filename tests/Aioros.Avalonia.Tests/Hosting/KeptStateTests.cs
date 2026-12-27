@@ -222,6 +222,22 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "SSR-961")]
+    public async Task ASnapshotHoldingNestedGroupsOpensAsync()
+    {
+        await using var app = await StartAsync(members: [Kept[0], Kept[1], Kept[2] with { Depth = 6 }, Kept[3]]);
+        var visitor = new Visitor(app);
+        var first = await visitor.GetAsync("/kept");
+        var note = Controls.Names.Fields(first)[0];
+
+        var (added, addedHtml) = await visitor.PostAsync("/kept", PressedForms.Press(first, "Add").SetItem(note, "deep"));
+        var (checkedStatus, _) = await visitor.PostAsync("/kept", PressedForms.Press(addedHtml, "Check").Remove(note));
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (added, checkedStatus));
+        Assert.Equal("1/deep", Volatile.Read(ref _heard)[^1]);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-681")]
     public async Task TheLongestCarriedStateIsTheAppsToSetAsync()
     {

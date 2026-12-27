@@ -2874,6 +2874,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a post's `_k` restores the value the setter now refuses
 - **Then** the post is answered `303` back to the page instead of `500`, a warning names the page and the exception, and the page loaded anew answers its next post `200`.
 
+### SSR-961: A snapshot holding nested groups opens
+
+*Found in the lab's Apiary on the snapshot's first pack: its graph holds structs and tuples inside entries, and the `_k` wrapper was parsed four levels deep, so its second post was refused as stale.*
+
+- **Given** a page whose graph writes its note inside six nested groups (structs within tuples), under the host's Data Protection seal
+- **When** a button changes the note, then another button reads it
+- **Then** both posts answer `200` and the second command sees the note the first wrote.
+
 ## Carried page state
 
 *Precedent: the desktop keeps the view model, and the culture its code set, between clicks; Web Forms carried its view state on every answer, and Turbo Frames and LiveView's per-component diffs answer a part of the page without the rest.*

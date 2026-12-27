@@ -7,9 +7,10 @@ namespace Aioros.Runtime.Slots;
 /// which binds nothing and is answered by the plan only when it names what the plan writes for the model, as ASP.NET
 /// Web Forms raised a calendar's change only for a post whose view state named the month it showed; and its day buttons,
 /// whose press selects the day and, for a day of another month, shows that month from its first day, as Avalonia's
-/// <c>CalendarItem</c> and <c>Calendar.OnDayClick</c> do, each date of no kind, as the dates of Avalonia's day buttons are. A field's path holds the shown month's and the selected day's
-/// paths (<c>Month|Day</c>) and its values the calendar slot's (<see cref="FluentMonths"/>); a calendar the plan does not
-/// compute keeps the state it wrote as its only value.
+/// <c>CalendarItem</c> and <c>Calendar.OnDayClick</c> do, each date of no kind, as the dates of Avalonia's day buttons
+/// are. A field's path holds the shown month's and the selected day's paths (<c>Month|Day</c>) and its values the
+/// calendar slot's (<see cref="FluentMonths"/>); a calendar the plan does not compute keeps the state it wrote as its
+/// only value.
 /// </summary>
 public static class FluentCalendarFields
 {

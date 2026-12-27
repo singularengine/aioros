@@ -392,7 +392,7 @@ internal static class ToggleWriters
             context.Plan.Literal("</span>");
         }
 
-        context.Sheet.AddRule("tsr", ".tsr{display:flex;flex-direction:row;align-items:center;gap:12px}.tsr>input:checked~.off,.tsr>input:not(:checked)~.on{display:none}\n");
+        context.Sheet.AddRule("tsr", ".tsr{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;column-gap:12px}.tsr>.off,.tsr>.on{grid-area:1/2}.tsr>input:checked~.off,.tsr>input:not(:checked)~.on{visibility:hidden}\n");
         context.Plan.Literal("<span class=\"tsr\"><input type=\"checkbox\" role=\"switch\"");
         context.Attributes(toggle);
         context.Plan.Literal(" name=\"f");

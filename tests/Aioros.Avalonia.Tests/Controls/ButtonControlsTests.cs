@@ -322,7 +322,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
 
         Assert.Matches("<label class=\"[^\"]+\"><span>Wi-Fi</span><span class=\"[^\"]+\"><input type=\"checkbox\" role=\"switch\" name=\"f0\" value=\"on\" data-change checked><span class=\"off\">Off</span><span class=\"on\">On</span></span></label>", ControlHarness.OrdinalBody(page, new Toggles()));
         Assert.Matches($"input:checked\\)>\\.tsr>input\\{{[^}}]*background-color:{Regex.Escape(await ColorAsync("ToggleSwitchFillOn"))};", page.Css);
-        Assert.Matches("input:checked~\\.off,[^{]+input:not\\(:checked\\)~\\.on\\{display:none\\}", page.Css);
+        Assert.Matches("input:checked~\\.off,[^{]+input:not\\(:checked\\)~\\.on\\{visibility:hidden\\}", page.Css);
         Assert.False(toggles.Bold);
     }
 

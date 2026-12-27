@@ -346,11 +346,12 @@ internal static class ShapeWriters
     /// The size of a stretched shape as wide as its slot, as Avalonia's <c>Shape.CalculateSizeAndTransform</c> sizes it:
     /// <c>Fill</c> stretches each axis on its own, so its height is its <c>Height</c> or, with no height to fill, the
     /// geometry's (the element's <c>height</c> attribute), and only a uniform stretch takes its height from its width
-    /// (MEDIA-46).
+    /// (MEDIA-46). The slot is the one inside the shape's margin, which <c>Layoutable.ArrangeCore</c> takes off before
+    /// the shape is arranged (MEDIA-278).
     /// </summary>
     public static string Across(Shape shape) =>
         !double.IsNaN(shape.Width) || shape.HorizontalAlignment != HorizontalAlignment.Stretch ? string.Empty
-        : shape.Stretch == Stretch.Fill || !double.IsNaN(shape.Height) ? "width:100%;" : "width:100%;height:auto;";
+        : shape.Stretch == Stretch.Fill || !double.IsNaN(shape.Height) ? $"width:{BoxStyles.Slot(shape)};" : $"width:{BoxStyles.Slot(shape)};height:auto;";
 
     /// <summary>A stretched view box with no extent on an axis (a flat series) given one, so it draws as Avalonia scales it to nothing at the box's edge instead of disabling the SVG.</summary>
     private static Rect Flat(Rect view) => new(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1);

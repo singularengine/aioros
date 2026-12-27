@@ -69,9 +69,10 @@ internal static class PanelLayouts
 
     private static string GridTracks(Grid grid, StringBuilder style, StyleSheet sheet)
     {
-        style.Append("display:grid;min-width:0;");
         var shared = SharedSizes.Of(grid);
-        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
+        var sized = shared is null && ContentSizedStars.Apply(grid);
+        style.Append(sized ? $"display:grid;{ContentSizedStars.Contribution(grid)}" : "display:grid;min-width:0;");
+        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(sized ? ContentSizedStars.Tracks(grid) : null) ?? (shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 
         style.Append(grid.ColumnDefinitions.Count > 0 && grid.ColumnDefinitions.All(static definition => !definition.Width.IsStar) ? "justify-content:start;" : string.Empty);

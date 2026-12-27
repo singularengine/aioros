@@ -230,7 +230,8 @@ internal static class BoxStyles
             ? Slot(control)
             : null;
 
-    private static string Slot(Control control)
+    /// <summary>The width of a control's slot inside its margins, as Avalonia's <c>Layoutable.ArrangeCore</c> deflates the slot by the margin before it arranges the control.</summary>
+    public static string Slot(Control control)
     {
         var sides = BoundStyles.Margin(control) ? 0 : control.Margin.Left + control.Margin.Right;
         return sides == 0 ? "100%" : $"calc(100% - {CssValues.Px(sides)})";

@@ -723,3 +723,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Then** the card is a `<div>` holding no `<button>` around another: its press is a `<button type="submit" name="_btn">` with the card's value stretched under its content (named by that content through `aria-labelledby`), its steppers are buttons of their own inside the content, the ordinary button is still a `<button>`, and the parsed document keeps the steppers inside the card.
 - **When** the visitor clicks the card's text, and then a stepper
 - **Then** the first click posts the card's button and the second the stepper's, never the card's, as the same clicks do on the desktop.
+
+## Lab layouts, control batch 3
+
+### BUTTONS-335: A toggle switch is as wide as the wider of its on and off contents
+
+*Precedent: Fluent's `ToggleSwitch` template lays `PART_OffContentPresenter` and `PART_OnContentPresenter` in the same `Auto` grid column and hides the inactive one with `Opacity="0"` (`ToggleSwitch.xaml`, Avalonia 12.2.1), so the column keeps the wider one's width. Found in the lab's Setlist, whose `Auto` header column was narrower on the web, sized for the shown "Encore" only, and let the summary run under the switch.*
+
+- **Given** a horizontal stack holding a checked `ToggleSwitch` whose `OnContent` is `Encore` and whose `OffContent` is `No encore at all`, then a text `After`
+- **When** Avalonia renders it at 500 × 200 and the page is written and laid out in Chromium at the same size
+- **Then** `After` starts at the same place on both: the hidden off content keeps its room.

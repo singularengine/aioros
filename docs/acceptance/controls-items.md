@@ -1084,3 +1084,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a `TreeView` whose `SelectedItem` is bound two way, holding a yard with two hives, the second selected, and a tree that selects nothing
 - **When** the page is rendered
 - **Then** each tree's list is a `<ul role="tree" data-aioros-tree>`, each item an `<li role="treeitem">`, a branch's children a `<ul role="group">`; in the selecting tree the selected hive's item is `aria-selected="true"` and every other `aria-selected="false"`, and the tree that selects nothing writes no `aria-selected`.
+
+### ITEMS-373: A header in a column narrower than its sort room is clipped away
+
+*Precedent: Fluent's `DataGridColumnHeader` template lays its `ContentPresenter` in a star column beside the sort icon's column of `MinWidth="{DynamicResource DataGridSortIconMinWidth}"` (32), after a 12 px left padding (`Themes/Fluent.xaml` of Avalonia.Controls.DataGrid 12.1.2), and a `TextBlock` clips to its bounds; CSS clips a cell at its padding box. Found in the lab's Regatta, whose `#` header in a 44 px column showed on the web and is blank on the desktop.*
+
+- **Given** a `DataGrid` with a 44 px column headed `#` and a 120 px column headed `Boat`
+- **When** the page is written and shown in Chromium at 400 × 200, and Avalonia renders it at the same size
+- **Then** neither shows ink in the first header cell, and both draw the second header's text.

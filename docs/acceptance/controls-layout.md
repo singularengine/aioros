@@ -1056,3 +1056,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** three 100 px tall cells: one holding a centered stack of three 50 px texts, one a centered stack of one 50 px text, and one a centered 150 px tall stack of three 50 px texts
 - **When** it is laid out in Chromium
 - **Then** each text starts where the desktop puts it: the first stack's first text at its cell's top, the lone text 25 px down, and the 150 px stack's first text 25 px above its cell.
+
+## Lab layouts, control batch 3
+
+### LAYOUT-231: A star column measured wider than its grid is arranged keeps its content's width
+
+*Precedent: Avalonia's `Grid.MeasureOverride` measures a star column's cells at their share of the width it is measured with and records each desired width as the column's minimum (`DefinitionBase.UpdateMinSize` in `MeasureCellsGroup`), the grid desires the sum of those minimums (`CalculateDesiredSize`), and `SetFinalSize` shares the width the grid is arranged at by the stars without taking a column below its minimum (`MinSizeForArrange`), as WPF's grid does (`Grid.cs`, Avalonia 12.2.1). Found in the lab's Tailor, whose `*,*` form split unequally on the desktop, the masked mobile field taking more, and in halves on the web.*
+
+- **Given** a left-aligned stack holding a 240 px wide bar and a `*,*` grid with 14 px column spacing whose first cell is `Short` and whose second is `A much longer label here`
+- **When** Avalonia renders it at 500 × 200 and the page is written and laid out in Chromium at the same size
+- **Then** the stack is 240 px wide on both, and the second text starts where the desktop starts it, the long text keeping its width and the short column taking what is left, not at the middle of the grid.

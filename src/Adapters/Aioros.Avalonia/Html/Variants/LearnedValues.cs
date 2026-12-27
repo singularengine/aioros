@@ -23,6 +23,8 @@ namespace Aioros.Avalonia.Html.Variants;
 /// converter from a value that is not a <c>bool</c> or an enum (Docket's theme name), each render picks the body of the
 /// variant the converter gives for the model's value, which the plan runs as Avalonia's binding does. A kept brush's
 /// source reads a value the page did not hold as the learned value whose brush is the same (<see cref="Runtime.Slots.KeptConversions"/>).
+/// A source read through a scope that is gone (a detail whose <c>DataContext</c> is a selection the visitor cleared) is
+/// learned too, with the property's default, as Avalonia's binding leaves it when its source path breaks (ENGINE-978).
 /// </summary>
 internal static class LearnedValues
 {
@@ -227,6 +229,11 @@ internal static class LearnedValues
         if (Kept(control, property, binding))
         {
             found.AddRange(Shared(controls, binding, description, read, keys, property.PropertyType));
+        }
+
+        if (keys.Add(LearnedNode.KeyOf(null)))
+        {
+            found.Add((LearnedNode.KeyOf(null), null));
         }
 
         return found;

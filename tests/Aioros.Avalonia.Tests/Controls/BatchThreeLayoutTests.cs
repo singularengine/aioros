@@ -364,4 +364,22 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(EngineFixture.Body(planned, new LabRace("Race 2", finishes, 1)), "<tr class=\"(dr[0-9a-f]+)\"").Select(static match => match.Groups[1].Value).Distinct());
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-978")]
+    public async Task AGeometryConvertedFromAValueWhoseScopeIsGoneIsPlannedEmptyAsync()
+    {
+        const string Body = """
+            <Border DataContext="{Binding Picked}" x:DataType="m:LabPlant" Width="200">
+              <StackPanel>
+                <Path Width="20" Height="20" Fill="Green" Data="{Binding Leaf, Converter={x:Static m:LabLeaves.Shape}}" />
+                <TextBlock Text="{Binding Name}" />
+              </StackPanel>
+            </Border>
+            """;
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new LabGarden(new("Sid", LabLeaf.Fern)), new LabGarden(null));
+
+        Assert.True(planned.Reusable);
+    }
 }

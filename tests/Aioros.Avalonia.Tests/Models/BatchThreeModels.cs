@@ -57,3 +57,22 @@ public sealed class LabRace(string name, IReadOnlyList<LabFinish> finishes, int 
 
     public LabFinish? Picked { get; set; } = finishes[picked];
 }
+
+public enum LabLeaf
+{
+    Fern,
+    Palm,
+}
+
+public static class LabLeaves
+{
+    public static readonly global::Avalonia.Data.Converters.IValueConverter Shape =
+        new global::Avalonia.Data.Converters.FuncValueConverter<LabLeaf, global::Avalonia.Media.Geometry>(static leaf => global::Avalonia.Media.Geometry.Parse(leaf == LabLeaf.Fern ? "M0,0 L10,10" : "M0,10 L10,0"));
+}
+
+public sealed record LabPlant(string Name, LabLeaf Leaf);
+
+public sealed class LabGarden(LabPlant? picked)
+{
+    public LabPlant? Picked { get; } = picked;
+}

@@ -3089,3 +3089,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `DataGrid` whose `SelectedItem` is bound, planned with its first row selected
 - **When** the plan renders a model whose second row is selected
 - **Then** it writes the same page as Avalonia, every row with the same row class.
+
+### ENGINE-978: A geometry converted from a value whose scope is gone is planned empty
+
+*Precedent: Avalonia's binding gives its target no value when a link of its source path is null (`BindingExpression` publishes `UnsetValue`, Avalonia 12.2.1), so a `Path` whose `Data` converts its item's kind draws nothing once the detail's `DataContext` is cleared. Found in the lab's Fern, whose plant detail went to the engine on the post that filtered the picked plant out.*
+
+- **Given** a `Border` whose `DataContext` is the model's picked plant, holding a `Path` whose `Data` is the plant's leaf kind through a converter, planned with a plant picked
+- **When** the plan renders a model with no plant picked
+- **Then** it writes the same page as Avalonia, with no geometry, and raises no plan miss.

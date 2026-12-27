@@ -361,12 +361,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             Plan.Literal($" id=\"{named}\"");
         }
 
-        if (Ids.LabelledBy(control) is { } label)
-        {
-            Plan.Literal($" aria-labelledby=\"{label}\"");
-        }
-
-        Plan.Literal(Focus(control));
+        Plan.Literal(Ids.LabelledBy(control) + Focus(control));
         if (!ReferenceEquals(control, Untabbed))
         {
             Looks.TabOrder.Write(Plan, control);
@@ -526,7 +521,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             _shell = shell = (root, Panels.ViewportShells.Roles(control));
         }
 
-        if (!shell.Roles.TryGetValue(control, out var role))
+        if (!shell.Roles.TryGetValue(control, out var role) && !Panels.ViewportShells.Hosted(shell.Roles, control, out role))
         {
             return null;
         }

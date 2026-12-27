@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Aioros.Markup;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
@@ -52,6 +54,38 @@ internal static class ViewportShells
         }
 
         var roles = new Dictionary<Control, string>();
+        Mark(roles, root, null);
+        return roles;
+    }
+
+    /// <summary>
+    /// The role of a control in an unselected tab's content, which the tab control's writer builds in a hidden presenter
+    /// after the shell's roles were read: the tab fills the window when it is selected as the selected one does, so its
+    /// chain is read up to that presenter, then from the tab control up, once per presenter (LAYOUT-238).
+    /// </summary>
+    public static bool Hosted(Dictionary<Control, string> roles, Control control, [NotNullWhen(true)] out string? role)
+    {
+        role = null;
+        for (var at = control; at.Parent is Control parent; at = parent)
+        {
+            if (parent is ContentPresenter { IsVisible: false, Parent: Panel panel } hosted
+                && panel.Children.OfType<ContentPresenter>().FirstOrDefault(static host => host.Name == "PART_SelectedContentHost")?.TemplatedParent is TabControl tabs)
+            {
+                if (roles.TryAdd(hosted, string.Empty) && tabs.VerticalContentAlignment == VerticalAlignment.Stretch && Chain(tabs, null) is { } up)
+                {
+                    Mark(roles, hosted, hosted);
+                    up.ForEach(element => roles.TryAdd(element, Fill));
+                }
+
+                return roles.TryGetValue(control, out role) && role.Length > 0;
+            }
+        }
+
+        return false;
+    }
+
+    private static void Mark(Dictionary<Control, string> roles, Control root, Control? top)
+    {
         foreach (var scroll in root.GetLogicalDescendants().Prepend(root).OfType<ScrollViewer>())
         {
             if (scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
@@ -60,20 +94,18 @@ internal static class ViewportShells
             }
 
             var scrolls = ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll;
-            if (Chain(scroll) is { } chain)
+            if (Chain(scroll, top) is { } chain)
             {
                 roles[scroll] = Fill + " " + scrolls + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
                 chain.ForEach(element => roles.TryAdd(element, Fill));
             }
         }
-
-        return roles;
     }
 
-    private static List<Control>? Chain(ScrollViewer scroll)
+    private static List<Control>? Chain(Control start, Control? top)
     {
         var chain = new List<Control>();
-        for (Control child = scroll; ; )
+        for (var child = start; ; )
         {
             if (!Stretched(child))
             {
@@ -83,6 +115,8 @@ internal static class ViewportShells
             switch (child.Parent)
             {
                 case null or TopLevel:
+                    return chain;
+                case Control parent when ReferenceEquals(parent, top):
                     return chain;
                 case Control parent when Passes(parent, child):
                     chain.Add(parent);

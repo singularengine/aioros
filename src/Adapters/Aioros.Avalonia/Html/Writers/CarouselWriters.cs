@@ -37,7 +37,7 @@ internal static class CarouselWriters
             var style = context.Box(carousel, parent);
             BoxStyles.Fill(style, carousel.Background, carousel.BorderBrush, carousel.BorderThickness, carousel.CornerRadius, carousel.Padding);
             Strip(style, vertical);
-            context.Plan.Literal($"<div{marks} data-aioros-strip{region} class=\"{context.Classes(carousel, null, style)}\">");
+            context.Plan.Literal($"<div{marks} data-aioros-strip{region} class=\"{context.Classes(carousel, null, style)}{SinglePage(context, carousel)}\">");
             Slides(context, carousel, containers);
             context.Plan.Literal("</div>");
             return;
@@ -57,7 +57,7 @@ internal static class CarouselWriters
             {
                 var style = context.Box(viewer, at);
                 Strip(style, vertical);
-                context.Plan.Literal($"<div data-aioros-strip class=\"{context.Classes(viewer, null, style)}\">");
+                context.Plan.Literal($"<div data-aioros-strip class=\"{context.Classes(viewer, null, style)}{SinglePage(context, carousel)}\">");
                 Slides(context, carousel, containers);
                 context.Plan.Literal("</div>");
             };
@@ -119,16 +119,27 @@ internal static class CarouselWriters
     }
 
     /// <summary>
-    /// The slides, the selected one holding the hidden field that names its index when the selection is bound two way. A
-    /// carousel showing one slide at a time desires the selected slide's size alone, as Avalonia's carousel panel measures
-    /// only the item it shows (<c>VirtualizingCarouselPanel.MeasureOverride</c>), so the other slides are contained across
-    /// and add nothing to the strip's width, which a box sized by its content would otherwise take as the slides' sum (LAYOUT-239).
+    /// The class of a strip showing one slide at a time, which desires the selected slide's size alone, as Avalonia's
+    /// carousel panel measures only the item it shows outside a viewport fraction (<c>VirtualizingCarouselPanel.MeasureOverride</c>):
+    /// its other slides are contained across and add nothing to its width, which a box sized by its content would otherwise
+    /// take as the slides' sum (LAYOUT-239).
     /// </summary>
+    private static string SinglePage(HtmlContext context, Carousel carousel)
+    {
+        if (carousel.ViewportFraction is > 0 and < 1)
+        {
+            return string.Empty;
+        }
+
+        context.Sheet.AddRule("cso", ".cso>.cs:not(.sel){contain:inline-size}\n");
+        return " cso";
+    }
+
+    /// <summary>The slides, the selected one holding the hidden field that names its index when the selection is bound two way.</summary>
     private static void Slides(HtmlContext context, Carousel carousel, IReadOnlyList<Control> containers)
     {
         context.Sheet.AddRule("cs", ".cs{flex:0 0 100%;min-width:0;scroll-snap-align:start}.cs.sel{scroll-initial-target:nearest}\n");
-        context.Sheet.AddRule("cso", ".cso:not(.sel){contain:inline-size}\n");
-        var fraction = carousel.ViewportFraction is > 0 and < 1 ? Fraction(context, carousel.ViewportFraction) : " cso";
+        var fraction = carousel.ViewportFraction is > 0 and < 1 ? Fraction(context, carousel.ViewportFraction) : string.Empty;
         var posts = ItemParts.PostsChange(carousel).Length > 0;
         if (posts)
         {

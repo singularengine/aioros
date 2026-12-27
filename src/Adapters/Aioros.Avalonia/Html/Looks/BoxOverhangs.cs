@@ -16,12 +16,13 @@ internal static class BoxOverhangs
     /// A vertical stack's slot is its own width too, since a child's desired size never exceeds the size it was measured
     /// in (Avalonia 12.2.1 <c>Layoutable.MeasureCore</c>, <c>src/Avalonia.Base/Layout/Layoutable.cs:609-610</c>), so the
     /// stack's <c>Math.Max(finalSize.Width, child.DesiredSize.Width)</c> is its width and the child is centered on it (RANGES-181).
+    /// A bound margin is the control's inline style, which a class's margins never override.
     /// </summary>
     public static string Overhang(Control control, ParentKind parent)
     {
         if (!(parent is ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Single or ParentKind.Uniform
                 || (parent == ParentKind.Column && control.GetVisualParent() is StackPanel { Orientation: Orientation.Vertical }))
-            || control.HorizontalAlignment != HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || InAutoColumn(control))
+            || control.HorizontalAlignment != HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || InAutoColumn(control) || BoundStyles.Margin(control))
         {
             return string.Empty;
         }

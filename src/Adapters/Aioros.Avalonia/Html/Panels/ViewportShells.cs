@@ -54,7 +54,7 @@ internal static class ViewportShells
         }
 
         var roles = new Dictionary<Control, string>();
-        Mark(roles, root, null);
+        _ = Mark(roles, root, null);
         return roles;
     }
 
@@ -71,9 +71,9 @@ internal static class ViewportShells
             if (parent is ContentPresenter { IsVisible: false, Parent: Panel panel } hosted
                 && panel.Children.OfType<ContentPresenter>().FirstOrDefault(static host => host.Name == "PART_SelectedContentHost")?.TemplatedParent is TabControl tabs)
             {
-                if (roles.TryAdd(hosted, string.Empty) && tabs.VerticalContentAlignment == VerticalAlignment.Stretch && Chain(tabs, null) is { } up)
+                if (roles.TryAdd(hosted, string.Empty) && tabs.VerticalContentAlignment == VerticalAlignment.Stretch && Chain(tabs, null) is { } up && Mark(roles, hosted, hosted))
                 {
-                    Mark(roles, hosted, hosted);
+                    roles.TryAdd(tabs, Fill);
                     up.ForEach(element => roles.TryAdd(element, Fill));
                 }
 
@@ -84,8 +84,9 @@ internal static class ViewportShells
         return false;
     }
 
-    private static void Mark(Dictionary<Control, string> roles, Control root, Control? top)
+    private static bool Mark(Dictionary<Control, string> roles, Control root, Control? top)
     {
+        var marked = false;
         foreach (var scroll in root.GetLogicalDescendants().Prepend(root).OfType<ScrollViewer>())
         {
             if (scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
@@ -98,8 +99,11 @@ internal static class ViewportShells
             {
                 roles[scroll] = Fill + " " + scrolls + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
                 chain.ForEach(element => roles.TryAdd(element, Fill));
+                marked = true;
             }
         }
+
+        return marked;
     }
 
     private static List<Control>? Chain(Control start, Control? top)

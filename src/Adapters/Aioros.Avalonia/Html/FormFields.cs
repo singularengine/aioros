@@ -20,7 +20,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
     private readonly List<KeyBinding?> _keys = [];
     private readonly List<(int View, string? Item, int Id, bool Button, UInt128? Key, bool Listed)> _tokens = [];
     private readonly List<bool> _inert = [];
-    private readonly Stack<(int View, string? Item, int Next, int Buttons, UInt128? Key, RegionShape Shape, Control? Root, int Fixed)> _outer = new();
+    private readonly Stack<(int View, string? Item, int Next, int Buttons, UInt128? Key, RegionShape Shape, Control? Root, int Fixed, int Planned)> _outer = new();
     private readonly Dictionary<(int View, string? Item, int Id, bool Button), Control> _taken = [];
     private readonly Dictionary<Control, int> _fixed = [];
     private readonly Dictionary<Control, (Control Field, object? Context)> _members = [];
@@ -41,6 +41,13 @@ internal sealed class FormFields : IReadOnlyList<Control>
     /// <summary>Whether the fields added now are inert: written from a trace of a closed overlay, a post neither binds nor presses them.</summary>
     public bool Inert { get; set; }
 
+    private int _plannedItems;
+
+    /// <summary>Starts writing the item a plan learns a bound list's items from, whose fields the plan numbers as it writes them, a menu's of its context menu too (ENGINE-963).</summary>
+    public void EnterPlannedItem() => _plannedItems++;
+
+    public void LeavePlannedItem() => _plannedItems--;
+
     /// <summary>Whether the field at this index is inert (<see cref="Inert"/>).</summary>
     public bool IsInert(int index) => _inert[index];
 
@@ -53,7 +60,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
     public int? Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null, uint command = 0, bool structural = true)
     {
         int? fixedId = null;
-        if (structural && key is null && slot is null && _shape.Depth == 0 && FieldIdentity.Of(control, _root) is { } candidate
+        if (structural && key is null && slot is null && _shape.Depth == 0 && _plannedItems == 0 && FieldIdentity.Of(control, _root) is { } candidate
             && (_taken.TryAdd((_view, _item, candidate, button), control) || ReferenceEquals(_taken[(_view, _item, candidate, button)], control)))
         {
             fixedId = candidate;
@@ -213,11 +220,11 @@ internal sealed class FormFields : IReadOnlyList<Control>
     /// <summary>Starts numbering the fields of a view's region (one item's, in a repeated view) from 0.</summary>
     public void EnterView(int view, string? item = null, Control? root = null)
     {
-        _outer.Push((_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount));
-        (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount) = (view, item, 0, 0, null, new RegionShape(ItemKeys.Basis, false, 0, -1), root, 0);
+        _outer.Push((_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount, _plannedItems));
+        (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount, _plannedItems) = (view, item, 0, 0, null, new RegionShape(ItemKeys.Basis, false, 0, -1), root, 0, 0);
     }
 
-    public void LeaveView() => (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount) = _outer.Pop();
+    public void LeaveView() => (_view, _item, _next, _buttons, ItemKey, _shape, _root, _fixedCount, _plannedItems) = _outer.Pop();
 
     public IEnumerator<Control> GetEnumerator() => _controls.GetEnumerator();
 

@@ -22,6 +22,10 @@ internal static class MultiBindings
     public static bool Has(AvaloniaObject target, AvaloniaProperty property) =>
         BindingOperations.GetBindingExpressionBase(target, property) is { } expression && expression.GetType().Name == "MultiBindingExpression";
 
+    /// <summary>Whether the property is bound with a multi-binding whose value changes with the model (ENGINE-960), which the plan follows as a slot.</summary>
+    public static bool Follows(AvaloniaObject target, AvaloniaProperty property) =>
+        BindingOperations.GetBindingExpressionBase(target, property) is { } expression && expression.GetType().Name == "MultiBindingExpression" && !Constant(expression, target);
+
     public static (ValueGetter Getter, SlotSpec? Spec)? Of(PlanRecorder plan, AvaloniaObject target, AvaloniaProperty property)
     {
         if (BindingOperations.GetBindingExpressionBase(target, property) is not { } expression || expression.GetType().Name != "MultiBindingExpression")

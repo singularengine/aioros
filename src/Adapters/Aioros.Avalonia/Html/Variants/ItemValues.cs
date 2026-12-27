@@ -215,6 +215,38 @@ internal static class ItemValues
     /// The values a property takes in the list's items: both of a flag's, else the distinct values the compiled page's
     /// controls of the same type hold where they bind the property the same way, the item's own first.
     /// </summary>
+    /// <summary>
+    /// Whether the control's code sets its classes from a text its template also shows, for a text the list's items hold
+    /// (Crux's grade badge, whose <c>:easy</c> and <c>:hard</c> follow the grade's first digit, ENGINE-966): such a value
+    /// is learned per value, where one the template only shows is a slot.
+    /// </summary>
+    public static bool Classifies(PlanRecorder plan, Control control, AvaloniaProperty property)
+    {
+        if (control.GetValue(property) is not string || plan.PathOf(control, property) is not { } path || path.StartsWith('^'))
+        {
+            return false;
+        }
+
+        var classes = string.Join(' ', control.Classes);
+        var differs = false;
+        foreach (var value in Values(control, property, path).Take(MostBodies))
+        {
+            using (LocalBindings.Probe(control, property, value))
+            {
+                Settled.Rebuilt(control);
+                differs = string.Join(' ', control.Classes) != classes;
+            }
+
+            if (differs)
+            {
+                break;
+            }
+        }
+
+        Settled.Rebuilt(control);
+        return differs;
+    }
+
     private static List<object?> Values(Control control, AvaloniaProperty property, string path)
     {
         var found = Shown(control, property);

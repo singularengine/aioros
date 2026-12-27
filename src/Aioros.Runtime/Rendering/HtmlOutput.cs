@@ -142,6 +142,9 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
         return next;
     }
 
+    /// <summary>Starts the members counted under the key from 0 again (<see cref="MembersRestartNode"/>).</summary>
+    public readonly void RestartMembers(string key) => _keyed?.Remove("#" + key);
+
     /// <summary>The id last remembered under the key, or the id reserved last when there is none.</summary>
     public readonly int Recall(string key) => _keyed is not null && _keyed.TryGetValue(key, out var kept) ? kept.Id : LastId;
 
@@ -169,7 +172,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>The popover id reserved last under the key.</summary>
     public readonly int RecallPopover(string key) => _popoverIds is not null && _popoverIds.TryGetValue(key, out var id) ? id : _popovers;
 
-    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null, bool optional = false)
+    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null, bool optional = false, bool overlaid = false)
     {
         var id = fixedId ?? ReserveId();
         if (fixedId is { } kept)
@@ -183,7 +186,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
             _firstListed = id;
         }
 
-        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0, optional: optional);
+        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0, optional: optional, overlaid: overlaid);
         return id;
     }
 

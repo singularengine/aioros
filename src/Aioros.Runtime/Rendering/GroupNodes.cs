@@ -41,3 +41,21 @@ public sealed record AfterFirstNode(string Key, string Text) : IPlanNode
 
     internal static AfterFirstNode Read(JsonElement element) => new(element.GetProperty("k").GetString()!, element.GetProperty("x").GetString()!);
 }
+
+/// <summary>
+/// Starts the count of a list's members under a key again: a list Tab enters once written in each item of an outer list,
+/// whose first item is a tab stop in each (ENGINE-962).
+/// </summary>
+public sealed record MembersRestartNode(string Key) : IPlanNode
+{
+    public void Write(ref HtmlOutput output, RenderScope scope) => output.RestartMembers(Key);
+
+    internal static string? Serialize(Utf8JsonWriter writer, MembersRestartNode restart)
+    {
+        writer.WriteString("t", "members-restart");
+        writer.WriteString("k", restart.Key);
+        return null;
+    }
+
+    internal static MembersRestartNode Read(JsonElement element) => new(element.GetProperty("k").GetString()!);
+}

@@ -65,6 +65,9 @@ public sealed record PlannedField(int Id, SlotSpec? Field, object? Scope)
     /// <summary>Whether a post may leave the field out with its control kept as it is (<see cref="IdNode.Optional"/>).</summary>
     public bool Optional { get; init; }
 
+    /// <summary>Whether the field is written inside a flyout's content (<see cref="IdNode.Overlaid"/>).</summary>
+    public bool Overlaid { get; init; }
+
     public UInt128? ItemKey { get; init; }
 
     /// <summary>What names the field in the form: its id, prefixed by its view's slot inside a view (<c>2.0</c>) and its item inside a repeated one (<c>2-7.0</c>), followed by its list item's key (<c>1~1a2b3c4d</c>).</summary>
@@ -153,9 +156,9 @@ public sealed class FieldLog
     /// <summary>The mark of a region's lists, or nothing when it wrote none.</summary>
     public string? ShapeOf(ViewTarget target) => _shapes.GetValueOrDefault(target);
 
-    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false, bool optional = false)
+    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false, bool optional = false, bool overlaid = false)
     {
-        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed, Optional = optional });
+        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed, Optional = optional, Overlaid = overlaid });
         if (!button && _lastOption.Id == id && _lastOption.View == view && _lastOption.Item == item)
         {
             _lastOption = (-1, -1, null, -1);
@@ -241,7 +244,7 @@ public static class PlanForms
         var undescribed = fields.Fields.Where(field => Undescribed(field, form)).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
-        return PostedSelections.Refusal(form) ?? HandledFields.Refusal(fields, form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states.Select(name => PlanScan.Placed(plan, name)))
+        return PostedSelections.Refusal(form) ?? HandledFields.Refusal(fields, form) ?? OverlaidFields.Refusal(fields, form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states.Select(name => PlanScan.Placed(plan, name)))
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
@@ -501,7 +504,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (PostedSelections.Of(form) is not null || HandledFields.Changed(fields, form).Count > 0 || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (PostedSelections.Of(form) is not null || HandledFields.Changed(fields, form).Count > 0 || OverlaidFields.Changed(fields, form) is not null || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }

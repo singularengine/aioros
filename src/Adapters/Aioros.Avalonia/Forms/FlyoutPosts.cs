@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Forms;
 
@@ -20,6 +21,13 @@ internal static class FlyoutPosts
     public static void Owns(Control content, FlyoutBase flyout) => content.SetValue(OwnerProperty, flyout);
 
     public static bool Kept(FlyoutBase flyout) => flyout.GetValue(KeptProperty);
+
+    /// <summary>Whether a post kept open a flyout of the window's controls, which only the engine's answer writes open (ENGINE-972).</summary>
+    public static bool KeptIn(Visual root) =>
+        root.GetVisualDescendants().OfType<Control>().Any(static control => Flyouts(control).Any(static flyout => flyout is not null && Kept(flyout)));
+
+    private static IEnumerable<FlyoutBase?> Flyouts(Control control) =>
+        [control.ContextFlyout, FlyoutBase.GetAttachedFlyout(control), (control as Button)?.Flyout, (control as SplitButton)?.Flyout];
 
     /// <summary>
     /// Keeps open the flyout whose content holds the control a post pressed or changed, unless the control is a button

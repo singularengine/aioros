@@ -563,3 +563,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** three single-line text boxes 60 px tall reading "Hg", the first with the default content alignment, the second `Center`, the third `Bottom`
 - **When** the page is written and laid out in Chromium, and rendered by Avalonia
 - **Then** the first and third are an `<input>` inside a `<label>` box and the second a plain `<input>`, and each line's ink starts within 2 px of the row where Avalonia's starts.
+
+## Lab layouts, control batch 2
+
+### TEXT-230: An app's TextBlock style colours a control's text content over the foreground it inherits
+
+*Precedent: Avalonia's content presenter shows a text content through a `TextBlock` (`FuncDataTemplate.Default`, an `AccessText` where it recognizes access keys), which the app's `TextBlock` styles reach; a style's value outranks the foreground the text block inherits from its button or from a `ListBoxItem:selected /template/ ContentPresenter` setter. The web wrote the text bare, so the inherited colour won. Found in the lab's Ferry (the selected day chip's text white instead of ink) and Birdsong (a "+" stepper's glyph).*
+
+- **Given** a page whose styles give every `TextBlock` a `#333333` foreground, a repeat button with a white foreground and the text "+", a button with a white foreground and the text "x", a list box of the texts "Mon" and "Tue", "Tue" selected, whose selected item's presenter is given a white foreground, and a border with a white foreground holding a text block of its own
+- **When** it is laid out in Chromium
+- **Then** "+", "Mon" and "Tue" are drawn `rgb(51, 51, 51)`, and so is the text block in the border, as on the desktop; "x" stays white, since Fluent's button recognizes access keys and shows its text through an `AccessText`, which a `TextBlock` style does not select.

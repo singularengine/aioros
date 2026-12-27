@@ -11,9 +11,9 @@ namespace Aioros.Avalonia.Html.Writers;
 
 internal static class CalendarWriters
 {
-    private const string Up = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 24 21 15 30 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
+    internal const string Up = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 24 21 15 30 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
 
-    private const string Down = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 15 21 24 30 15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
+    internal const string Down = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 15 21 24 30 15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
 
     private static readonly (string Pseudo, string Class)[] CellStates = [(":inactive", "o"), (":today", "t"), (":selected", "s"), (":blackout", "b")];
 
@@ -30,11 +30,6 @@ internal static class CalendarWriters
             return;
         }
 
-        if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty)))
-        {
-            context.Plan.Fail("a Calendar with a bound SelectedDate or DisplayDate");
-        }
-
         var month = calendar.DisplayMode == CalendarMode.Month;
         if (calendar.GetVisualDescendants().OfType<CalendarItem>().FirstOrDefault() is not { } item
             || RangeParts.Part<Grid>(item, "PART_MonthView") is not { } days
@@ -48,6 +43,12 @@ internal static class CalendarWriters
         BoxStyles.Fill(style, calendar.Background, calendar.BorderBrush, calendar.BorderThickness, calendar.CornerRadius, calendar.Padding);
         style.Append("overflow:hidden;");
         var classes = CssValues.Join(CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), context.Extra(calendar));
+        if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty)))
+        {
+            FluentCalendarPlans.Write(context, calendar, item, (days, year), context.Sheet.Class(classes, style));
+            return;
+        }
+
         context.Plan.Literal($"<div data-aioros-calendar class=\"{context.Sheet.Class(classes, style)}\"><input type=\"hidden\" name=\"f");
         context.Field(calendar);
         context.Plan.Literal($"\" value=\"{CssValues.Encode(Forms.CalendarPosts.State(calendar))}\"><div class=\"ch\">");
@@ -61,7 +62,7 @@ internal static class CalendarWriters
         context.Plan.Literal("</div>");
     }
 
-    private static void Navigation(HtmlContext context, Button? button, string name, string content)
+    internal static void Navigation(HtmlContext context, Button? button, string name, string content)
     {
         if (button is null)
         {
@@ -73,7 +74,7 @@ internal static class CalendarWriters
         context.Plan.Literal($"|\" class=\"{name}\"{RangeParts.Disabled(button)}{(name == "nb" ? " aria-hidden=\"true\" tabindex=\"-1\"" : string.Empty)}>{content}</button>");
     }
 
-    private static void View(HtmlContext context, Grid view, bool shown, bool month)
+    internal static void View(HtmlContext context, Grid view, bool shown, bool month)
     {
         var cells = view.Children.OfType<Button>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn).ToList();
         context.Plan.Literal(shown ? "<table>" : "<table hidden>");
@@ -98,7 +99,7 @@ internal static class CalendarWriters
         context.Plan.Literal("</tbody></table>");
     }
 
-    private static void Titles(HtmlContext context, Grid view)
+    internal static void Titles(HtmlContext context, Grid view)
     {
         var html = new StringBuilder("<thead><tr>");
         foreach (var title in view.Children.Where(child => child is not Button && Grid.GetRow(child) == 0).OrderBy(Grid.GetColumn))

@@ -77,15 +77,7 @@ internal static class ItemParts
     {
         if (context.Plan.Planning && context.Plan.BoundPath(control, ItemsControl.ItemsSourceProperty) is { } path)
         {
-            if (containers.Count == 0)
-            {
-                context.Plan.Fail("an empty list: there is no item to learn the item template from");
-                return (null, []);
-            }
-
-            context.Plan.Begin(containers[0].DataContext);
-            write(containers[0]);
-            return (Slots.Path(path), [context.Plan.End()]);
+            return (Slots.Path(path), Planned(context, control, containers, write));
         }
 
         var bound = !context.Plan.Planning && LocalBindings.IsBound(control, ItemsControl.ItemsSourceProperty);
@@ -116,6 +108,27 @@ internal static class ItemParts
         }
 
         return (null, bodies.MoveToImmutable());
+    }
+
+    /// <summary>The planned item of a bound list, learned from its first container, or one body per template its selector holds (<see cref="Templating.ChosenContainers"/>).</summary>
+    private static ImmutableArray<ImmutableArray<IPlanNode>> Planned(HtmlContext context, ItemsControl control, IReadOnlyList<Control> containers, Action<Control> write)
+    {
+        if (Templating.ChosenContainers.Body(context, control, containers, write) is { } chosen)
+        {
+            return [chosen];
+        }
+
+        if (containers.Count == 0)
+        {
+            context.Plan.Fail("an empty list: there is no item to learn the item template from");
+            return [];
+        }
+
+        context.Plan.Begin(containers[0].DataContext);
+        context.Fields.EnterPlannedItem();
+        write(containers[0]);
+        context.Fields.LeavePlannedItem();
+        return [context.Plan.End()];
     }
 
     public static (ChoicePredicate Predicate, SlotSpec? Spec) Selection(HtmlContext context, SelectingItemsControl list, bool repeat)
@@ -229,13 +242,17 @@ internal static class ItemParts
             return;
         }
 
-        if (context.Plan.Planning && presenter.Content is not null && ReferenceEquals(presenter.Content, context.Plan.Scope))
+        StyledTexts.Write(context, presenter, () =>
         {
-            context.Plan.Add(new ValueNode(Slots.Self.Getter) { Source = Slots.Self.Spec });
-            return;
-        }
-
-        context.Plan.Text(PlanValues.Format(presenter.Content));
+            if (context.Plan.Planning && presenter.Content is not null && ReferenceEquals(presenter.Content, context.Plan.Scope))
+            {
+                context.Plan.Add(new ValueNode(Slots.Self.Getter) { Source = Slots.Self.Spec });
+            }
+            else
+            {
+                context.Plan.Text(PlanValues.Format(presenter.Content));
+            }
+        });
     }
 
     public static IReadOnlyList<int> Indices(string? value) => Runtime.Slots.FieldValues.Indices(value);

@@ -184,6 +184,8 @@ internal static class ListWriters
 
         var hosted = new ContentPresenter { ContentTemplate = item.ContentTemplate ?? tabs.ContentTemplate, IsVisible = false };
         panel.Children.Add(hosted);
+        context.Flags.Name(tabs, hosted, "t", tabs.IndexFromContainer(item));
+
         hosted.Content = item.Content;
         ThemeLooks.ExpandTemplates(hosted);
         if (hosted.Child is { } child)

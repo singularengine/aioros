@@ -17,9 +17,11 @@ internal sealed partial class BrowserFlags
 
     /// <summary>
     /// Names a list's item container by its list, the list of items it is realized for (<paramref name="list"/>: the
-    /// list's own, or a stand-in list of three or of one) and its index there, while a panel around is being written.
+    /// list's own, or a stand-in list of three or of one) and its index there, while a panel around is being written: an
+    /// items control's container, or the element an <c>ItemsRepeater</c> realizes for the index, which it recycles for
+    /// another item when a trace lays it out at another width.
     /// </summary>
-    public void Name(ItemsControl items, Control container, string list, int index)
+    public void Name(Control items, Control container, string list, int index)
     {
         if (Framed)
         {
@@ -27,7 +29,13 @@ internal sealed partial class BrowserFlags
         }
     }
 
-    private string ListName(ItemsControl items)
+    /// <summary>
+    /// Forgets the name of an element a repeater recycled while it was laid out for a trace (its item gone, it holds no
+    /// data), so the looks it is written with there are matched with no item's.
+    /// </summary>
+    public void Unname(Control container) => _named.Remove(container);
+
+    private string ListName(Control items)
     {
         if (Id(items) is string id)
         {

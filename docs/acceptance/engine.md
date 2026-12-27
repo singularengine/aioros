@@ -2939,3 +2939,107 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose width a container query reads, with a text box and a combo box bound to a players filter above an `ItemsRepeater` with a `UniformGridLayout` in a scroll viewer over the twelve games the filter keeps
 - **When** a post picks the filter that keeps eight of them
 - **Then** the engine answers it, the eight games written in the repeater and the four it dropped not.
+
+### ENGINE-960: An item's multi-bound brush is planned with its own colour
+
+*Precedent: Avalonia evaluates a `MultiBinding` with an `IMultiValueConverter` for each item its template builds, so each swatch has its own colour; the plan followed only a single binding's brush as a slot and wrote the multi-bound one into the template's class, with the colour of the item the class was learned from. Found in the lab's Roastery, whose roast list swatches (`Ellipse.Fill` from drop and development) all took one roast's colour.*
+
+- **Given** a list box whose item template fills an ellipse with a multi-binding of the item's drop and development temperatures through a converter
+- **When** the page is planned and rendered for a model whose roasts differ from the one it was planned with
+- **Then** the plan reproduces Avalonia's render, each swatch in its roast's colour (`#2b1a10` and `#bc9b64` for the two roasts of the second model).
+
+### ENGINE-961: An ellipse with a gradient and a bound size is planned at its item's size
+
+*Precedent: Avalonia sizes each item's shape from its bound `Width` and `Height` and stretches a relative gradient over the shape's bounds; the web drew a gradient-filled shape as SVG of the compiled size, so the plan could not follow a bound size and the page was answered by the engine. Found in the lab's Crux, whose holds are ellipses sized from the model and filled with a radial gradient.*
+
+- **Given** an items control whose template draws an ellipse with a radial gradient whose origin is off its centre, its width and height bound to the item's size, and a bound class that swaps the gradient and strokes the ellipse with a 2 px line, which Avalonia draws inside the shape's bounds
+- **When** the page is planned and rendered for a model whose holds differ in size and state from the one it was planned with
+- **Then** the plan reproduces Avalonia's render, and the holds are drawn at their sizes with their gradients and strokes, within 1% of the desktop's pixels.
+
+### ENGINE-962: A repeater's item buttons are planned as list items in each tab
+
+*Precedent: a bound `ItemsRepeater` is a bound list like an `ItemsControl`, so its items' buttons are numbered as they are written and carry their item's key (the ids a plan cannot know structurally), and `ItemsRepeater` sets `KeyboardNavigation.TabNavigation="Once"`, so the first item of each repeater is its one tab stop. The plan gave a repeater's buttons structural ids and counted the tab stops of every repeater its template wrote as one list. Found in the lab's Bakehouse, each day's tab a repeater of button cards with `DrawingImage` icons whose `IsVisible` is bound.*
+
+- **Given** a tab control of days whose content template holds a repeater of buttons, each with three `DrawingImage` images of which the item's flags show one
+- **When** the page is planned and rendered for a model with other days and items than the one it was planned with
+- **Then** the plan reproduces Avalonia's render: the buttons numbered in write order with their items' keys, the first button of each day's repeater a tab stop and the others `tabindex="-1"`, and each item's icon its own.
+
+### ENGINE-963: A list item's context menu items are numbered as the item's buttons
+
+*Precedent: Avalonia's render numbers every button of a bound list's items as it writes them, a context menu's items too, since the menu belongs to its item; the plan gave the menu's items structural ids, because a context menu is not in its item's logical tree, so the walk up from the menu item never met the list. Found in the lab's Birdsong, whose tile's "Reset to zero" was numbered `3~` by Avalonia and `1648744935~` by the plan.*
+
+- **Given** an items control whose item template holds a border with a context menu of one command item and a repeat button
+- **When** the page is planned and rendered for a model with other items than the one it was planned with
+- **Then** the plan reproduces Avalonia's render: each item's menu item and button numbered in write order with the item's key.
+
+### ENGINE-964: A list item's menu item is enabled as its command allows for that item
+
+*Precedent: Avalonia's `MenuItem` is an `ICommandSource`, enabled while its command's `CanExecute` allows its parameter, as a button is; the plan followed a menu item's enabled state only from a bound `IsEnabled` and wrote the command's answer for the item it learned the template from into every item. Found in the lab's Apiary, whose hive context menu's "Feed syrup" (a command found through `$parent[TreeView]`, its parameter the hive) was written disabled for every hive because the first did not need feeding.*
+
+- **Given** a tree view of hives whose item template has a context menu item bound to a command that can feed only hives that need it, with the hive as its parameter
+- **When** the page is planned and rendered for a model with other hives than the one it was planned with
+- **Then** the plan reproduces Avalonia's render, the menu item enabled for the hives that need feeding and disabled for the other.
+
+### ENGINE-965: A calendar with a bound month and day is planned for each render
+
+*Precedent: Avalonia's `CalendarItem` lays out the shown month as six weeks from the first day of the week before the month's first day (a whole week of the month before when the month starts the week), each day button marked inactive, today or selected, under a header in the culture's year and month pattern; react-day-picker computes its month the same way for each render. The plan refused a Fluent calendar whose `SelectedDate` or `DisplayDate` is bound. Found in the lab's Etude, whose practice log binds both. The calendar writes its days as posting buttons and keeps what it shows in a hidden field (#308's day clicks), so the plan computes that state, the caption and the days, and numbers each day's button as the engine numbers the buttons it writes.*
+
+- **Given** a calendar whose shown month and selected day are bound
+- **When** the page is planned and rendered for a model with another month, whose selected day falls in the next month's days the grid shows
+- **Then** the plan reproduces Avalonia's render: the hidden field's state names the shown date and the selected day (`2024-09-01|Month|||2024-10-02`), the header button's caption is "September 2024", and that day is marked as another month's and selected, its button out of the tab sequence.
+
+### ENGINE-966: An app's control whose code sets its classes from a value its template shows is learned per value
+
+*Precedent: a `TemplatedControl` whose `OnPropertyChanged` sets pseudo-classes from one of its own properties is styled by that value, as Avalonia's `ToggleButton` styles `:checked` from `IsChecked`; the plan wrote such a property as a slot because its template shows it, after checking it with a probe (the value with a word joiner appended) that keeps the same classes. It now checks the values the list's items hold and learns a property whose values change the control's classes per value. Found in the lab's Crux, whose grade badge sets `:easy` and `:hard` from the grade's first digit and showed every grade in the first route's colour.*
+
+- **Given** a list box whose items show an app's badge control with a bound grade, whose code sets `:easy` for a grade from 1 to 4 and `:hard` for 7 and above or 6c, and whose control theme colours each class
+- **When** the page is planned and rendered for a model with other routes whose grades the compiled page's routes hold
+- **Then** the plan reproduces Avalonia's render, each badge in its grade's colours.
+
+### ENGINE-967: A repeater's items under a container query keep their own looks
+
+*Precedent: Avalonia's `ItemsRepeater` recycles the element it realized for one index for another item when its layout changes (the WinUI repeater's element recycling); the trace of a container query's other state lays the repeater out at another width, so the element a control was traced in held another item there, and the item took that item's look (the lab's Bakehouse, whose pastry icon was written hidden-but-shown-elsewhere in the bread's card). The repeater's elements are now named by their index for the traces and the final write, as an items control's containers are; an element the layout of a trace recycled, which holds no item there, is left unnamed.*
+
+- **Given** a container whose queries dock a detail panel on top below 900 px and narrow the margins below 600 px, holding a tab control of days whose content is that panel and a scrolled `ItemsRepeater` of cards, each showing one of three icons by a bound flag
+- **When** the page is planned and rendered for days of ten, four and eight cards and for another week
+- **Then** the plan reproduces Avalonia's render, each card with its own icon and no other.
+
+### ENGINE-968: A hidden tab's content takes its container queries
+
+*Precedent: CSS applies a container query to every descendant of the container, hidden or not, so a tab shown later with a click lays out as the container's size says; the content of a tab that is not selected is built again for each write, so its traces and its final write met different controls and it was written with no look of the query's other state. The built content is now named by its tab's index, as a list's item container is.*
+
+- **Given** a container whose query docks a detail panel on top below 900 px, holding a bound tab control whose content template docks that panel
+- **When** the page is planned and rendered for two days and for three
+- **Then** the plan reproduces Avalonia's render, the hidden tabs' panels with the same container rules as the selected one's.
+
+### ENGINE-969: A repeater's first item stays its tab stop when its elements are recycled
+
+*Precedent: Avalonia's keyboard navigation enters a container whose `TabNavigation` is `Once` at its first element in the order of its items (the WAI-ARIA roving tab stop), while a repeater keeps its children in the order it realized them, which recycling changes; the first tab stop is now found with a repeater's elements in their items' order.*
+
+- **Given** a scrolled `ItemsRepeater` of ten buttons whose elements a container query's trace recycles
+- **When** the page is written
+- **Then** the first item's button is the repeater's tab stop, written without a `tabindex`, and the nine others carry `tabindex="-1"`.
+
+### ENGINE-970: A list box's template selector gives each item its own template
+
+*Precedent: an app's `IDataTemplate` that picks a template per item is Avalonia's `DataTemplateSelector` pattern (MAUI's and WinUI's `DataTemplateSelector`), which the plan already maps for an items control (ENGINE-132); a list box writes its own containers, and its planned item was learned from its first container alone, so every item took the first item's template (the lab's Crux, whose lead routes were drawn with the boulders' rounded tag). Each template the selector holds is now learned from the container of the first item that takes it, and each item asks the rebuilt selector.*
+
+- **Given** a list box whose item template is an app's selector of two keyed templates, the second giving its tag a class whose style rounds it less
+- **When** the page is planned and rendered for items of both kinds, in two orders
+- **Then** the plan reproduces Avalonia's render, each item with its own template's tag.
+
+### ENGINE-971: A Fluent expander's chevron is turned by its open state alone
+
+*Precedent: Fluent's expander turns its chevron half a turn as it opens, which the page writes as the `xfc` rule on `details[open]` (NAVIGATION-129); the rotation the template sets could be left at another angle while the page was written (a turn restarted at its first frame, the lab's Bakehouse), so a closed chevron's own class carried a half turn and lifted its siblings, unlike the same expander built afresh in a hidden tab, and the page fell back to the engine. The chevron is held at rest while the summary is written.*
+
+- **Given** a closed Fluent expander whose chevron was left turned half a turn when the page is written
+- **When** the page is written
+- **Then** the chevron's own class carries no `transform`, the `xfc` rule turns it while the expander is open, and no part of the summary is lifted with a `z-index`.
+
+### ENGINE-972: A post that changes a field inside a flyout is left to the engine
+
+*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post, and a plan writes the flyout's popover as a literal, closed, whether it binds the post or writes the answer of a post the engine ran. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. As a theme switch's change is left to the engine (ENGINE-887), so is a change inside a flyout, which a post makes only while the browser shows it.*
+
+- **Given** a button whose `Flyout` holds three radio buttons of one `GroupName`, each bound to one of the model's flags, beside a check box outside it bound to another, and the page's compiled plan
+- **When** a post picks the third radio, naming its field as the change (`_chg`)
+- **Then** the plan refuses it with "it changes a field inside a flyout, which its answer writes open" and the field's name, the engine answers it with its own render, the flyout's popover written open (`data-aioros-open`), also where the plan would write the engine's answer, and a post that changes the check box is answered by the plan.

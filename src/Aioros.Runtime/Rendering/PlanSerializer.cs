@@ -55,6 +55,7 @@ public static partial class PlanSerializer
             SameIdNode same => SameId(writer, same),
             GroupPositionNode position => GroupPositionNode.Serialize(writer, position),
             AfterFirstNode after => AfterFirstNode.Serialize(writer, after),
+            MembersRestartNode restart => MembersRestartNode.Serialize(writer, restart),
             PopoverNode popover => Popover(writer, popover),
             TreeNode tree => Tree(writer, tree),
             ShapeNode shape => Shape(writer, shape),
@@ -258,6 +259,7 @@ public static partial class PlanSerializer
 
         Flag(writer, "b", id.Button);
         Flag(writer, "op", id.Optional);
+        Flag(writer, "ov", id.Overlaid);
         Flag(writer, "sh", id.Shared);
         Flag(writer, "rs", id.Reserved);
         if (id.Command != 0)

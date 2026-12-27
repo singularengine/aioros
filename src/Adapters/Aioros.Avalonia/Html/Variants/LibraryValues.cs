@@ -54,24 +54,7 @@ internal static partial class LibraryValues
     {
         if (InBoundList(control))
         {
-            List<AvaloniaProperty> shown = [.. candidates.Where(property => (FromLibrary(property) || property == ContentControl.ContentProperty) && property.PropertyType != typeof(bool) && Probe(control, property) is not null)];
-            foreach (var property in candidates)
-            {
-                expanding.Add((control, property));
-            }
-
-            try
-            {
-                ItemValues.Write(plan, control, candidates, shown, () => Shown(control, candidates), write, () => Reslotted(plan, control, candidates, expanding, write), property => Unread(plan, control, property, write));
-            }
-            finally
-            {
-                foreach (var property in candidates)
-                {
-                    expanding.Remove((control, property));
-                }
-            }
-
+            WriteItem(plan, control, candidates, expanding, write);
             return;
         }
 
@@ -110,6 +93,29 @@ internal static partial class LibraryValues
         finally
         {
             held.ForEach(lease => lease.Dispose());
+            foreach (var property in candidates)
+            {
+                expanding.Remove((control, property));
+            }
+        }
+    }
+
+    /// <summary>The control in a bound list's item, its values learned by the values the items take (<see cref="ItemValues"/>).</summary>
+    private static void WriteItem(PlanRecorder plan, Control control, ImmutableArray<AvaloniaProperty> candidates, HashSet<(Control, AvaloniaProperty)> expanding, Action write)
+    {
+        var classifying = candidates.Where(property => FromLibrary(property) && ItemValues.Classifies(plan, control, property)).ToHashSet();
+        List<AvaloniaProperty> shown = [.. candidates.Where(property => (FromLibrary(property) || property == ContentControl.ContentProperty) && property.PropertyType != typeof(bool) && !classifying.Contains(property) && Probe(control, property) is not null)];
+        foreach (var property in candidates)
+        {
+            expanding.Add((control, property));
+        }
+
+        try
+        {
+            ItemValues.Write(plan, control, candidates, shown, () => [.. Shown(control, candidates).Where(property => !classifying.Contains(property))], write, () => Reslotted(plan, control, candidates, expanding, write), property => Unread(plan, control, property, write));
+        }
+        finally
+        {
             foreach (var property in candidates)
             {
                 expanding.Remove((control, property));

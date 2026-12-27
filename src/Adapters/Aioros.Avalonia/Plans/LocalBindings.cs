@@ -43,6 +43,9 @@ internal static class LocalBindings
 
     public static bool IsBound(AvaloniaObject target, AvaloniaProperty property) => Of(target, property) is not null;
 
+    /// <summary>Whether the plan follows the property's value from the model: its own binding, or a multi-binding of model values (ENGINE-960).</summary>
+    public static bool Follows(AvaloniaObject target, AvaloniaProperty property) => IsBound(target, property) || MultiBindings.Follows(target, property);
+
     /// <summary>Whether a value is set above the property's binding while a variant is written (<see cref="Override"/>), as a stand-in fills an empty list.</summary>
     public static bool IsHeld(AvaloniaObject target, AvaloniaProperty property) => _held?.ContainsKey((target, property)) == true;
 

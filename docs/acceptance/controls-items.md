@@ -1049,6 +1049,32 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **When** a post picks the white wines through the plan and through the engine, Margaux (red) selected, and through the plan with Vermentino (white) selected
 - **Then** the plan and the engine both select Pierres, the view's first white wine, and write the same page; with Vermentino selected the plan keeps Vermentino; and with a model that selects nothing itself, the plan and the engine both select Pierres, which the grid makes current.
 
+## Lab layouts, control batch 2
+
+### ITEMS-370: A tree item's chevron is Fluent's, at its size
+
+*Precedent: Fluent's `TreeViewItem` draws its expand toggle as a 12 px box holding a filled `Path` stretched uniformly (`TreeViewItemCollapsedChevronPathData`, a 10 × 20 chevron, so 6 × 12 px pointing right; `TreeViewItemExpandedChevronPathData`, the same turned to point down). The web drew a 12 px stroked icon of a 24 px grid, whose chevron is about 7 px. Found in the lab's Apiary, whose chevrons were half the desktop's size.*
+
+- **Given** a tree with an expanded item holding a collapsed one with a child
+- **When** it is laid out in Chromium
+- **Then** each chevron is an `<svg class="chev">` 12 px square with Fluent's collapsed path in a `0 0 10 20` view box, drawn 6 × 12 px for the collapsed item and 12 × 6 px for the expanded one, turned by its open details.
+
+### ITEMS-371: A data grid's fixed columns keep their widths at any width of the grid
+
+*Precedent: Avalonia's `DataGrid` lays out absolute columns at their `Width` and fills the room left at their right with a filler column of no content (`DataGridFillerColumn`), whatever the grid's width; the web added that filler only when the grid was wider than its columns at the width the page was compiled at, so in a wider browser `table-layout:fixed;width:100%` stretched every column to share the grid. Found in the lab's Kennel, whose nine fixed columns (920 px) spread across a wider grid.*
+
+- **Given** a stretched data grid with two text columns 800 px wide each, compiled in a window narrower than their 1600 px
+- **When** it is laid out in Chromium 2000 px wide
+- **Then** each column's header is 800 px wide and a filler column takes the rest, as on the desktop.
+
+### ITEMS-372: A uniform grid layout's rows keep their items' height in a taller viewer
+
+*Precedent: Avalonia's `UniformGridLayout` gives every row the items' height (the larger of `MinItemHeight` and the first item's desired height) and leaves the room below its last row empty; a CSS grid's `align-content` defaults to stretching its auto rows over the height the scroll viewer gives the repeater. Found in the lab's Meeple, whose 150 px game cards grew to about 260 px on the web.*
+
+- **Given** a scroll viewer 340 px wide and 600 px tall holding a repeater of forty items in a uniform grid layout of items at least 50 px wide and 50 px tall, 8 px apart, whose seven rows need less than its height
+- **When** it is laid out in Chromium
+- **Then** the items are 50 px tall and the second row starts 58 px below the first, as on the desktop.
+
 ## Lab interactions, control batch 2
 
 ### ITEMS-349: A tree is written as a WAI-ARIA tree

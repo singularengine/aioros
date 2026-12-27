@@ -36,7 +36,7 @@ internal static class ContentControlContents
 
             if (built is null || plan.Planning)
             {
-                plan.Value(owner, ContentControl.ContentProperty);
+                StyledTexts.Write(context, ItemParts.Presenter(owner, shown), () => plan.Value(owner, ContentControl.ContentProperty));
                 return;
             }
         }
@@ -47,9 +47,14 @@ internal static class ContentControlContents
             return;
         }
 
+        StyledTexts.Write(context, ItemParts.Presenter(owner, shown), () => Text(context, owner, shown));
+    }
+
+    private static void Text(HtmlContext context, ContentControl owner, string shown)
+    {
         if (owner.Content is string text && RecognizesAccessKey(owner, shown))
         {
-            plan.Text(TextWriters.StripAccessKey(text).Text);
+            context.Plan.Text(TextWriters.StripAccessKey(text).Text);
             return;
         }
 

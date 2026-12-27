@@ -571,6 +571,21 @@ public sealed class PageHandlerTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-960")]
+    public async Task TheArrowsAndSymbolsInterDrawsOnTheDesktopAreServedFromInterAsync()
+    {
+        var css = WebFonts.Css("/_aioros/fonts");
+        var symbols = await WebFonts.ReadAsync("Inter-Regular-symbols.woff2", TestContext.Current.CancellationToken);
+
+        foreach (var (weight, number) in new[] { ("Thin", 100), ("Light", 300), ("Regular", 400), ("Medium", 500), ("SemiBold", 600), ("Bold", 700) })
+        {
+            Assert.Contains($"src:url(/_aioros/fonts/Inter-{weight}-symbols.woff2) format('woff2');font-weight:{number};font-display:swap;unicode-range:U+2190, U+2192, U+2194-2199", css, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("wOF2"u8.ToArray(), symbols![..4]);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-18")]
     public async Task InterIsServedAsAvaloniasStaticWoff2Async()
     {
@@ -578,7 +593,7 @@ public sealed class PageHandlerTests
         var semiBold = await WebFonts.ReadAsync("Inter-SemiBold-latin.woff2", TestContext.Current.CancellationToken);
         var unknown = await WebFonts.ReadAsync("../secret", TestContext.Current.CancellationToken);
 
-        Assert.Equal(12, css.Split("@font-face").Length - 1);
+        Assert.Equal(18, css.Split("@font-face").Length - 1);
         foreach (var (weight, number) in new[] { ("Thin", 100), ("Light", 300), ("Regular", 400), ("Medium", 500), ("SemiBold", 600), ("Bold", 700) })
         {
             Assert.Contains($"src:url(/_aioros/fonts/Inter-{weight}-latin.woff2) format('woff2');font-weight:{number};font-display:swap;unicode-range:U+0000-00FF", css, StringComparison.Ordinal);

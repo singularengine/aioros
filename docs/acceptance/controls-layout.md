@@ -1046,3 +1046,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a split button and a button with a `ToolTip.Tip` in a horizontal stack inside a panel narrower than both
 - **When** the page is written from its plan and laid out in Chromium
 - **Then** the button keeps its text on one line, its width its content's: the stack's rule keeps the children of its `.tip` hosts, written `display:contents`, at their width.
+
+## Lab layouts, control batch 2
+
+### LAYOUT-230: A centered control taller than its cell starts at the cell's top
+
+*Precedent: `Layoutable.ArrangeCore` arranges a centered control without a height of its own at the smaller of its slot and its desired height (`Math.Min(size.Height, DesiredSize.Height - margins)`), so one taller than its slot fills it from the top and its content overflows at the bottom; a control with a height of its own keeps it and is centered over both edges. CSS's `align-self:center` centers an overflowing grid item over both edges, which `safe center` prevents. Found in the lab's Ferry, whose deck text, a centered stack taller than its 170 px carousel slot at 390 px, lost its name at the top.*
+
+- **Given** three 100 px tall cells: one holding a centered stack of three 50 px texts, one a centered stack of one 50 px text, and one a centered 150 px tall stack of three 50 px texts
+- **When** it is laid out in Chromium
+- **Then** each text starts where the desktop puts it: the first stack's first text at its cell's top, the lone text 25 px down, and the 150 px stack's first text 25 px above its cell.

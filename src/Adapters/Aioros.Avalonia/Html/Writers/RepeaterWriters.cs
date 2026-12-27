@@ -14,7 +14,7 @@ namespace Aioros.Avalonia.Html.Writers;
 /// An <c>ItemsRepeater</c>, the virtualizing repeater of Avalonia's <c>Avalonia.Controls.ItemsRepeater</c> package: its
 /// items in the window the page writes (<see cref="ListWindows"/>), realized through the repeater as its viewport would
 /// realize them, laid out as its layout lays them: a <c>UniformGridLayout</c> as a CSS grid of as many columns of at least
-/// <c>MinItemWidth</c> as fit, its rows at least <c>MinItemHeight</c> tall, a <c>StackLayout</c> as a stack, a
+/// <c>MinItemWidth</c> as fit, its rows at least <c>MinItemHeight</c> tall and never stretched over a taller viewer (ITEMS-372), a <c>StackLayout</c> as a stack, a
 /// <c>WrapLayout</c> as a wrapping row, a layout of the app's where it arranged each element; a bound repeater is planned
 /// as a repeat of its first item.
 /// </summary>
@@ -26,6 +26,18 @@ internal static class RepeaterWriters
         var elements = Realized(repeater, count);
         Dispatcher.UIThread.RunJobs();
         repeater.UpdateLayout();
+        for (var index = 0; index < elements.Count; index++)
+        {
+            if (repeater.GetElementIndex(elements[index]) == index)
+            {
+                context.Flags.Name(repeater, elements[index], "i", index);
+            }
+            else
+            {
+                context.Flags.Unname(elements[index]);
+            }
+        }
+
         var style = context.Box(repeater, parent);
         var kind = Layout(repeater.Layout, style);
         if (kind == ParentKind.Arranged)
@@ -90,8 +102,11 @@ internal static class RepeaterWriters
         }
 
         context.Plan.Begin(elements[0].DataContext);
+        context.Fields.EnterPlannedItem();
         Item(context, elements[0], kind);
+        context.Fields.LeavePlannedItem();
         var body = context.Plan.End();
+        TabOrder.Restart(context.Plan, repeater);
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new RepeatNode(PropertyPaths.Getter(path), body) { Source = SlotSpec.Bound(path), Windowed = true }, ItemIdentity.Path(repeater, elements[0].DataContext)));
     }
 
@@ -136,7 +151,7 @@ internal static class RepeaterWriters
                 var columns = grid.MaximumRowsOrColumns is > 0 and < int.MaxValue && horizontal
                     ? string.Create(CultureInfo.InvariantCulture, $"repeat(auto-fill,minmax(max({width},calc((100% - {grid.MaximumRowsOrColumns - 1} * {CssValues.Px(grid.MinColumnSpacing)}) / {grid.MaximumRowsOrColumns})),1fr))")
                     : $"repeat(auto-fill,minmax({width},{(grid.ItemsStretch == UniformGridLayoutItemsStretch.None ? width : "1fr")}))";
-                style.Append(CultureInfo.InvariantCulture, $"display:grid;grid-template-columns:{columns};grid-auto-rows:minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto);column-gap:{CssValues.Px(grid.MinColumnSpacing)};row-gap:{CssValues.Px(grid.MinRowSpacing)};");
+                style.Append(CultureInfo.InvariantCulture, $"display:grid;grid-template-columns:{columns};grid-auto-rows:minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto);column-gap:{CssValues.Px(grid.MinColumnSpacing)};row-gap:{CssValues.Px(grid.MinRowSpacing)};align-content:start;");
                 return ParentKind.Uniform;
             case WrapLayout wrap:
                 style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-wrap:wrap;flex-direction:{(wrap.Orientation == Orientation.Horizontal ? "row" : "column")};column-gap:{CssValues.Px(wrap.HorizontalSpacing)};row-gap:{CssValues.Px(wrap.VerticalSpacing)};align-items:flex-start;");

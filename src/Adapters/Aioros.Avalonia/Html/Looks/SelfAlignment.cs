@@ -12,7 +12,9 @@ internal static class SelfAlignment
     /// <summary>
     /// A control's place in a grid cell: its alignments, a stretched control with a size of its own centered, and a
     /// stretched control with a <c>MaxHeight</c> and no height as tall as its slot less its margins, up to its maximum,
-    /// centered in it (LAYOUT-206), where CSS would leave it at the start of its area.
+    /// centered in it (LAYOUT-206), where CSS would leave it at the start of its area; a centered control without a height
+    /// of its own taller than its cell starts at its top, as Avalonia arranges it at the smaller of its slot and its
+    /// desired height (LAYOUT-230).
     /// </summary>
     public static void InCell(StringBuilder style, Control control)
     {
@@ -23,7 +25,7 @@ internal static class SelfAlignment
 
         if (Vertical(control) is { } align)
         {
-            style.Append(CultureInfo.InvariantCulture, $"align-self:{align.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
+            style.Append(CultureInfo.InvariantCulture, $"align-self:{(align == "center" && double.IsNaN(control.Height) ? "safe " : string.Empty)}{align.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
         }
         else if (double.IsFinite(control.MaxHeight) && double.IsNaN(control.Height) && !LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) && !BoundStyles.Margin(control))
         {

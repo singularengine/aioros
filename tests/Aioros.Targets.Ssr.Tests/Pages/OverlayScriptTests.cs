@@ -210,16 +210,16 @@ public sealed class OverlayScriptTests
         var prevented = await page.EvaluateAsync<bool>("() => { let p = null; document.addEventListener('contextmenu', e => p = e.defaultPrevented); document.getElementById('area').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 130 })); return p; }");
         await page.Keyboard.PressAsync("Escape");
         await page.Mouse.ClickAsync(160, 140, new() { Button = MouseButton.Right });
-        var atPointer = (await page.EvaluateAsync<string>(Box, "m1"), await page.EvaluateAsync<string>(Focused));
+        var atPointer = (await page.EvaluateAsync<string>(PlacedBox, "m1"), await page.EvaluateAsync<string>(Focused));
         await page.Mouse.ClickAsync(170, 150, new() { Button = MouseButton.Right });
-        var inside = await page.EvaluateAsync<string>(Box, "m1");
+        var inside = await page.EvaluateAsync<string>(PlacedBox, "m1");
         await page.Keyboard.PressAsync("Escape");
         await page.Mouse.ClickAsync(770, 580, new() { Button = MouseButton.Right });
         var kept = await page.EvaluateAsync<string>(Box, "m2");
         await page.Keyboard.PressAsync("Escape");
         await page.FocusAsync("#area");
         await page.Keyboard.PressAsync("Shift+F10");
-        var keyboard = (await page.EvaluateAsync<string>(Box, "m1"), await page.EvaluateAsync<string>(Focused));
+        var keyboard = (await page.EvaluateAsync<string>(PlacedBox, "m1"), await page.EvaluateAsync<string>(Focused));
 
         Assert.True(prevented);
         Assert.Equal(("160,140,310,220", "c1"), atPointer);
@@ -227,6 +227,8 @@ public sealed class OverlayScriptTests
         Assert.Equal("620,500,770,580", kept);
         Assert.Equal(("100,200,250,280", "c1"), keyboard);
     }
+
+    private const string PlacedBox = "id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); }";
 
     [Fact]
     [Trait("AC", "OVERLAY-23")]
@@ -247,16 +249,19 @@ public sealed class OverlayScriptTests
         await page.ClickAsync("#two", new() { Button = MouseButton.Right });
         var chosen = await page.EvaluateAsync<string>("() => window.changed");
         await page.WaitForFunctionAsync("() => document.getElementById('m1').matches(':popover-open')");
+        var placed = await page.EvaluateAsync<string>(PlacedBox, "m1");
         var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
         await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
-        var kept = await page.EvaluateAsync<bool>("() => document.getElementById('m1').matches(':popover-open')");
+        var kept = await page.EvaluateAsync<string>("() => document.getElementById('m1').matches(':popover-open') + ':' + document.getElementById('m1').style.getPropertyValue('--aioros-x')");
+        var still = await page.EvaluateAsync<string>(PlacedBox, "m1");
         await page.Keyboard.PressAsync("Escape");
         await page.ClickAsync("#three", new() { Button = MouseButton.Right, Force = true });
         var disabled = await page.EvaluateAsync<string>("() => document.querySelector('#l3 input').checked + ':' + window.changed");
 
         Assert.Equal("1+", chosen);
         Assert.Contains("f0=1", body, StringComparison.Ordinal);
-        Assert.True(kept);
+        Assert.Matches("^true:[1-9][0-9.]*px$", kept);
+        Assert.Equal(placed, still);
         Assert.Equal("false:1+", disabled);
     }
 

@@ -465,6 +465,8 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 *Precedent: Avalonia clamps a control's desired size to the size it is measured in (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:609-610`), so a vertical stack arranges a child whose `MinWidth` exceeds the stack at the stack's width (`src/Avalonia.Controls/StackPanel.cs:338`), and the child's arrange centers its minimum on that slot (`src/Avalonia.Base/Layout/Layoutable.cs:708`, `:720-722`), overhanging both sides as LAYOUT-139 does in a grid. Found in the lab's Platen, whose stage bars (Fluent's 200 px `MinWidth`) in a 170 px column started at the cell's edge and read 50% at 50 on the desktop, and started at the stack's margin and read 63% on the web.*
 
-- **Given** a clipping 170 px border holding a stack with `12,0` margins of a text and a red progress bar at 50
-- **When** Avalonia renders it at 400 × 240 and the page is written and shown in Chromium at the same size
-- **Then** the visible red fill is the desktop's within 5%: the bar overhangs the stack by 27 px on each side.
+A stack sized by its content (in an `Auto` grid column, aligned, or in a horizontal stack, a wrap panel or a canvas) is measured with an infinite width, so it is as wide as the bar and nothing overhangs.
+
+- **Given** a data grid whose 170 px template column holds a stack with `12,0` margins of a text and a red progress bar at 50, and a grid of `Auto` columns whose first holds a stack of a text and a red progress bar at 50
+- **When** Avalonia renders each at 400 × 240 and the page is written and shown in Chromium at the same size
+- **Then** the visible red fill of each is the desktop's within 5%: the grid's bar overhangs its stack by 27 px on each side, and the bar in the `Auto` column starts at the column's left edge as on the desktop.

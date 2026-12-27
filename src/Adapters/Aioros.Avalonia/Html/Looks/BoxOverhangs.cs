@@ -21,7 +21,7 @@ internal static class BoxOverhangs
     public static string Overhang(Control control, ParentKind parent)
     {
         if (!(parent is ParentKind.Grid or ParentKind.Overlay or ParentKind.Dock or ParentKind.Single or ParentKind.Uniform
-                || (parent == ParentKind.Column && control.GetVisualParent() is StackPanel { Orientation: Orientation.Vertical }))
+                || (parent == ParentKind.Column && control.GetVisualParent() is StackPanel { Orientation: Orientation.Vertical } stack && Bounded(stack)))
             || control.HorizontalAlignment != HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || InAutoColumn(control) || BoundStyles.Margin(control))
         {
             return string.Empty;
@@ -52,6 +52,16 @@ internal static class BoxOverhangs
             ? $"margin-inline:calc({half});"
             : $"margin-left:calc({CssValues.Px(left)} + {half});margin-right:calc({CssValues.Px(right)} + {half});";
     }
+
+    /// <summary>
+    /// Whether a stack's width comes from outside it: stretched, in no <c>Auto</c> column and in no panel that measures its
+    /// children with an infinite width (a horizontal stack, a wrap panel, a canvas), else Avalonia measures it so and it is
+    /// as wide as its widest child (RANGES-181).
+    /// </summary>
+    private static bool Bounded(StackPanel stack) =>
+        !double.IsNaN(stack.Width)
+        || (stack.HorizontalAlignment == HorizontalAlignment.Stretch && !InAutoColumn(stack)
+            && stack.GetVisualParent() is not (StackPanel { Orientation: Orientation.Horizontal } or WrapPanel or Canvas));
 
     /// <summary>Whether the control sits in a single <c>Auto</c> column of a grid, which is never narrower than the control's minimum.</summary>
     private static bool InAutoColumn(Control control) =>

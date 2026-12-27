@@ -281,8 +281,21 @@ public sealed class BatchFourTests(EngineFixture fixture)
         var desktop = Pixels.Red((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 240), model)).Png);
         var web = Pixels.Red(await BrowserLayout.ScreenshotAsync(page, EngineFixture.Body(page, model), 400, 240));
 
-        Assert.True(desktop > 0, "the desktop draws no fill");
+        const string Sized = """
+            <Grid ColumnDefinitions="Auto,Auto" Margin="20" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Stage" />
+                <ProgressBar Value="50" Foreground="Red" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="Next" />
+            </Grid>
+            """;
+        var sized = await fixture.CompileAsync(Sized);
+        var (sizedDesktop, sizedWeb) = (Pixels.Red((await fixture.CaptureInAsync(Sized, new CaptureOptions("light", 400, 240))).Png), Pixels.Red(await BrowserLayout.ScreenshotAsync(sized, EngineFixture.Body(sized), 400, 240)));
+
+        Assert.True(desktop > 0 && sizedDesktop > 0, "the desktop draws no fill");
         Assert.True(Math.Abs(desktop - web) <= desktop / 20, $"the desktop's fill is {desktop} px, the web's {web} px");
+        Assert.True(Math.Abs(sizedDesktop - sizedWeb) <= sizedDesktop / 20, $"in an auto column the desktop's fill is {sizedDesktop} px, the web's {sizedWeb} px");
     }
 
     [Fact]

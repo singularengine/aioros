@@ -92,6 +92,36 @@ public sealed partial class BatchTwoInteractionTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-973")]
+    public async Task ABrushAConverterKeepsIsLearnedForAnyValueThatGivesOneOfTheLearnedBrushesAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Hives}" Width="200">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LabStoredHive">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{Binding Stores, Converter={x:Static m:LabStores.Brush}}" /><TextBlock Text="{Binding Name}" /></StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var resolver = new Plans.AdapterSlotResolver();
+        static CompiledPage Saved(CompiledPage page, Plans.AdapterSlotResolver resolver) => PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, resolver).Single().Page;
+        var all = await fixture.CompileAsync(Body, new LabStoredYard(22, 45, 80));
+        var two = await fixture.CompileAsync(Body, new LabStoredYard(22, 45));
+        Assert.True(all.Reusable, all.Failure);
+        var (saved, fewer) = (Saved(all, resolver), Saved(two, resolver));
+        var (fed, low, green) = (new LabStoredYard(37, 45, 80), new LabStoredYard(22, 5, 80), new LabStoredYard(22, 90));
+
+        var fedBody = await Task.Run(() => EngineFixture.Body(saved, fed), TestContext.Current.CancellationToken);
+        var lowBody = await Task.Run(() => EngineFixture.Body(saved, low), TestContext.Current.CancellationToken);
+        var missed = await Task.Run(() => Record.Exception(() => EngineFixture.Body(fewer, green)), TestContext.Current.CancellationToken);
+
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, fed), fed), fedBody);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, low), low), lowBody);
+        Assert.Contains("the value '90' of 'Stores', which the compiled page did not hold", Assert.IsType<PlanMissException>(missed).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-333")]
     public async Task AButtonHoldingInteractiveContentIsWrittenWithoutAButtonInAButtonAsync()
     {

@@ -3043,3 +3043,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a button whose `Flyout` holds three radio buttons of one `GroupName`, each bound to one of the model's flags, beside a check box outside it bound to another, and the page's compiled plan
 - **When** a post picks the third radio, naming its field as the change (`_chg`)
 - **Then** the plan refuses it with "it changes a field inside a flyout, which its answer writes open" and the field's name, the engine answers it with its own render, the flyout's popover written open (`data-aioros-open`), also where the plan would write the engine's answer, and a post that changes the check box is answered by the plan.
+
+### ENGINE-973: A brush a converter keeps is learned for any value that gives one of the learned brushes
+
+*Precedent: ENGINE-875 learns a kept brush (a converter's static table of colours) for each value of its source the compiled page holds, since a brush Avalonia's thread made cannot be read on a request's; Docket's theme converter is run by the plan for the model's value to pick the variant it gives (LearnedValues), and React's `useMemo` and Vue's `computed` pick a cached result by the identity of what a function returns. Found in the lab's Apiary: feeding a hive moved its stores from 22 to 37, a value no hive held when the page was compiled, and every later post went to the engine, although the converter gives 37 the amber brush it gives 45.*
+
+- **Given** a list whose items' dots are filled by a static `FuncValueConverter` from an item's stores (red under 30, amber under 60, green above), the page compiled for hives holding 22, 45 and 80, and the plan read back from the plans file
+- **When** the plan writes, on another thread, the page for hives holding 37 and 5, values no hive held
+- **Then** each body is what Avalonia renders for that model: the plan runs the converter for the value and writes the case of the learned value whose brush is the very same instance, reading no brush.
+- **When** the page compiled for hives holding 22 and 45 only is written for a hive holding 90, whose green brush no learned value gave
+- **Then** the plan misses, naming the value of 'Stores' the compiled page did not hold, as before.

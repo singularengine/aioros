@@ -21,7 +21,8 @@ namespace Aioros.Avalonia.Html.Variants;
 /// a brush a converter keeps for its value, which only the thread that made it can read (<see cref="Kept"/>), written the
 /// same way; a bound <c>ThemeVariant</c> (a <c>ThemeVariantScope</c>'s), written for each variant the app declares; through a
 /// converter from a value that is not a <c>bool</c> or an enum (Docket's theme name), each render picks the body of the
-/// variant the converter gives for the model's value, which the plan runs as Avalonia's binding does.
+/// variant the converter gives for the model's value, which the plan runs as Avalonia's binding does. A kept brush's
+/// source reads a value the page did not hold as the learned value whose brush is the same (<see cref="Runtime.Slots.KeptConversions"/>).
 /// </summary>
 internal static class LearnedValues
 {
@@ -104,6 +105,12 @@ internal static class LearnedValues
             }
 
             Settled.Rebuilt(control);
+            if (!converted && Kept(control, property, LocalBindings.Of(control, property)!) && BoundConverters.Spec(LocalBindings.Of(control, property)!, path, property.PropertyType) is { } convert
+                && Runtime.Slots.KeptConversions.Spec(convert, keys) is { } kept)
+            {
+                source = kept;
+            }
+
             plan.Add(new LearnedNode(Slots.Getter(source), keys.ToImmutable(), bodies.ToImmutable()) { Source = source });
         }
         finally

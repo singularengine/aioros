@@ -49,6 +49,11 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     public ValueGetter Getter(SlotSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        return spec.Kind == KeptConversions.Kind ? KeptConversions.Getter(spec, this) : Resolved(spec);
+    }
+
+    private ValueGetter Resolved(SlotSpec spec)
+    {
         switch (spec.Kind)
         {
             case "self":

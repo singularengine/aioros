@@ -64,6 +64,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
     {
         "group-at" => GroupPositionNode.Read(element),
         "after-first" => AfterFirstNode.Read(element),
+        "members-restart" => MembersRestartNode.Read(element),
         _ => throw new JsonException($"Unknown plan node '{kind}'."),
     };
 

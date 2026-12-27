@@ -227,7 +227,7 @@ internal static class TreeWriters
         Classes(context, item, row, planned is not null);
         context.Plan.Literal("\" style=\"padding-left:");
         Indent(context, item, planned is not null);
-        context.Plan.Literal($"\">{InputWriters.IconSvg("chevron-right", 12, 2, "chev")}");
+        context.Plan.Literal($"\">{Chevron}");
         WriteSelectable(context, item, header, planned is not null);
         context.Plan.Literal("</summary>");
         WriteExpanded(context, item);
@@ -406,6 +406,9 @@ internal static class TreeWriters
             context.Plan.Literal(DepthNode.Pixels(item.Level, indent, Offset));
         }
     }
+
+    /// <summary>Fluent's collapsed chevron (<c>TreeViewItemCollapsedChevronPathData</c>) stretched uniformly in its 12 px toggle, turned to point down by its open details (ITEMS-370).</summary>
+    private const string Chevron = "<svg class=\"chev\" viewBox=\"0 0 10 20\" width=\"12\" height=\"12\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M1,0 10,10 1,20 0,19 8,10 0,1Z\"/></svg>";
 
     private const double Offset = 12;
 

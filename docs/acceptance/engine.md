@@ -2939,3 +2939,51 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose width a container query reads, with a text box and a combo box bound to a players filter above an `ItemsRepeater` with a `UniformGridLayout` in a scroll viewer over the twelve games the filter keeps
 - **When** a post picks the filter that keeps eight of them
 - **Then** the engine answers it, the eight games written in the repeater and the four it dropped not.
+
+### ENGINE-960: An item's multi-bound brush is planned with its own colour
+
+*Precedent: Avalonia evaluates a `MultiBinding` with an `IMultiValueConverter` for each item its template builds, so each swatch has its own colour; the plan followed only a single binding's brush as a slot and wrote the multi-bound one into the template's class, with the colour of the item the class was learned from. Found in the lab's Roastery, whose roast list swatches (`Ellipse.Fill` from drop and development) all took one roast's colour.*
+
+- **Given** a list box whose item template fills an ellipse with a multi-binding of the item's drop and development temperatures through a converter
+- **When** the page is planned and rendered for a model whose roasts differ from the one it was planned with
+- **Then** the plan reproduces Avalonia's render, each swatch in its roast's colour (`#2b1a10` and `#bc9b64` for the two roasts of the second model).
+
+### ENGINE-961: An ellipse with a gradient and a bound size is planned at its item's size
+
+*Precedent: Avalonia sizes each item's shape from its bound `Width` and `Height` and stretches a relative gradient over the shape's bounds; the web drew a gradient-filled shape as SVG of the compiled size, so the plan could not follow a bound size and the page was answered by the engine. Found in the lab's Crux, whose holds are ellipses sized from the model and filled with a radial gradient.*
+
+- **Given** an items control whose template draws an ellipse with a radial gradient whose origin is off its centre, its width and height bound to the item's size, and a bound class that swaps the gradient
+- **When** the page is planned and rendered for a model whose holds differ in size and state from the one it was planned with
+- **Then** the plan reproduces Avalonia's render, and the holds are drawn at their sizes with their gradients, within 1% of the desktop's pixels.
+
+### ENGINE-962: A repeater's item buttons are planned as list items in each tab
+
+*Precedent: a bound `ItemsRepeater` is a bound list like an `ItemsControl`, so its items' buttons are numbered as they are written and carry their item's key (the ids a plan cannot know structurally), and `ItemsRepeater` sets `KeyboardNavigation.TabNavigation="Once"`, so the first item of each repeater is its one tab stop. The plan gave a repeater's buttons structural ids and counted the tab stops of every repeater its template wrote as one list. Found in the lab's Bakehouse, each day's tab a repeater of button cards with `DrawingImage` icons whose `IsVisible` is bound.*
+
+- **Given** a tab control of days whose content template holds a repeater of buttons, each with three `DrawingImage` images of which the item's flags show one
+- **When** the page is planned and rendered for a model with other days and items than the one it was planned with
+- **Then** the plan reproduces Avalonia's render: the buttons numbered in write order with their items' keys, the first button of each day's repeater a tab stop and the others `tabindex="-1"`, and each item's icon its own.
+
+### ENGINE-963: A list item's context menu items are numbered as the item's buttons
+
+*Precedent: Avalonia's render numbers every button of a bound list's items as it writes them, a context menu's items too, since the menu belongs to its item; the plan gave the menu's items structural ids, because a context menu is not in its item's logical tree, so the walk up from the menu item never met the list. Found in the lab's Birdsong, whose tile's "Reset to zero" was numbered `3~` by Avalonia and `1648744935~` by the plan.*
+
+- **Given** an items control whose item template holds a border with a context menu of one command item and a repeat button
+- **When** the page is planned and rendered for a model with other items than the one it was planned with
+- **Then** the plan reproduces Avalonia's render: each item's menu item and button numbered in write order with the item's key.
+
+### ENGINE-964: A list item's menu item is enabled as its command allows for that item
+
+*Precedent: Avalonia's `MenuItem` is an `ICommandSource`, enabled while its command's `CanExecute` allows its parameter, as a button is; the plan followed a menu item's enabled state only from a bound `IsEnabled` and wrote the command's answer for the item it learned the template from into every item. Found in the lab's Apiary, whose hive context menu's "Feed syrup" (a command found through `$parent[TreeView]`, its parameter the hive) was written disabled for every hive because the first did not need feeding.*
+
+- **Given** a tree view of hives whose item template has a context menu item bound to a command that can feed only hives that need it, with the hive as its parameter
+- **When** the page is planned and rendered for a model with other hives than the one it was planned with
+- **Then** the plan reproduces Avalonia's render, the menu item enabled for the hives that need feeding and disabled for the other.
+
+### ENGINE-965: A calendar with a bound month and day is planned for each render
+
+*Precedent: Avalonia's `CalendarItem` lays out the shown month as six weeks from the first day of the week before the month's first day (a whole week of the month before when the month starts the week), each day button marked inactive, today or selected, under a header in the culture's year and month pattern; react-day-picker computes its month the same way for each render. The plan refused a Fluent calendar whose `SelectedDate` or `DisplayDate` is bound. Found in the lab's Etude, whose practice log binds both.*
+
+- **Given** a calendar whose shown month and selected day are bound
+- **When** the page is planned and rendered for a model with another month, whose selected day falls in the next month's days the grid shows
+- **Then** the plan reproduces Avalonia's render: the caption "September 2024" and that day marked as another month's and selected.

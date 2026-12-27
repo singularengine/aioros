@@ -55,6 +55,7 @@ public static partial class PlanSerializer
             SameIdNode same => SameId(writer, same),
             GroupPositionNode position => GroupPositionNode.Serialize(writer, position),
             AfterFirstNode after => AfterFirstNode.Serialize(writer, after),
+            MembersRestartNode restart => MembersRestartNode.Serialize(writer, restart),
             PopoverNode popover => Popover(writer, popover),
             TreeNode tree => Tree(writer, tree),
             ShapeNode shape => Shape(writer, shape),

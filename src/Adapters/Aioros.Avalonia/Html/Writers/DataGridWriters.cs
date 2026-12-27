@@ -298,9 +298,13 @@ internal static class DataGridWriters
         DataGridParts.WriteDetails(context, grid, row, details, Span(grid, columns));
     }
 
-    /// <summary>Whether the grid's columns leave room at its right, which Avalonia fills with a column of no content that carries the rows' backgrounds and lines.</summary>
+    /// <summary>
+    /// Whether the grid's columns leave room at its right, which Avalonia fills with a column of no content that carries the
+    /// rows' backgrounds and lines: always for columns all of a fixed width, which keep it at any width of the grid (ITEMS-371).
+    /// </summary>
     public static bool Filled(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
-        !columns.Any(column => column.Width.IsStar) && columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1;
+        !columns.Any(column => column.Width.IsStar)
+        && (columns.All(column => column.Width.IsAbsolute) || columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1);
 
     /// <summary>The cells a row spans, its columns', the filler's and a grouped grid's indent.</summary>
     public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (Filled(grid, columns) ? 1 : 0) + (DataGridParts.Indent(grid) > 0 ? 1 : 0);

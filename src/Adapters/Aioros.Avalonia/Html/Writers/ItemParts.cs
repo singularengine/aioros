@@ -84,7 +84,9 @@ internal static class ItemParts
             }
 
             context.Plan.Begin(containers[0].DataContext);
+            context.Fields.EnterPlannedItem();
             write(containers[0]);
+            context.Fields.LeavePlannedItem();
             return (Slots.Path(path), [context.Plan.End()]);
         }
 
@@ -229,13 +231,17 @@ internal static class ItemParts
             return;
         }
 
-        if (context.Plan.Planning && presenter.Content is not null && ReferenceEquals(presenter.Content, context.Plan.Scope))
+        StyledTexts.Write(context, presenter, () =>
         {
-            context.Plan.Add(new ValueNode(Slots.Self.Getter) { Source = Slots.Self.Spec });
-            return;
-        }
-
-        context.Plan.Text(PlanValues.Format(presenter.Content));
+            if (context.Plan.Planning && presenter.Content is not null && ReferenceEquals(presenter.Content, context.Plan.Scope))
+            {
+                context.Plan.Add(new ValueNode(Slots.Self.Getter) { Source = Slots.Self.Spec });
+            }
+            else
+            {
+                context.Plan.Text(PlanValues.Format(presenter.Content));
+            }
+        });
     }
 
     public static IReadOnlyList<int> Indices(string? value) => Runtime.Slots.FieldValues.Indices(value);

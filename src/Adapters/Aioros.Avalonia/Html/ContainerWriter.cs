@@ -196,6 +196,7 @@ internal sealed class ContainerWriter(HtmlContext context)
     private ImmutableArray<IPlanNode> ItemBody(Panel panel, Control item, ParentKind kind)
     {
         Plan.Begin(item.DataContext);
+        context.Fields.EnterPlannedItem();
         if (IsItemsPanel(panel, out _))
         {
             WriteItem(item, kind);
@@ -206,6 +207,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         }
 
         Forms.ControlStates.WriteItem(context, item);
+        context.Fields.LeavePlannedItem();
         return Plan.End();
     }
 

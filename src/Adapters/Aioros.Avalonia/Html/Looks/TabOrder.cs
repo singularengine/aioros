@@ -31,12 +31,23 @@ internal static class TabOrder
         plan.Literal(Attribute(control));
     }
 
+    /// <summary>Starts the count of a repeater's tab stops again where the plan writes it, when Tab enters it once, so the first item of each of its renders is its tab stop (ENGINE-962).</summary>
+    public static void Restart(Plans.PlanRecorder plan, Control list)
+    {
+        if (list.IsSet(KeyboardNavigation.TabNavigationProperty) && KeyboardNavigation.GetTabNavigation(list) == KeyboardNavigationMode.Once)
+        {
+            plan.Add(new Runtime.Rendering.MembersRestartNode(Key(list)));
+        }
+    }
+
+    private static string Key(InputElement scope) => "tabs" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope).ToString(CultureInfo.InvariantCulture);
+
     private static string? ListedKey(Control control) =>
         control.Focusable && control.IsTabStop && !control.IsSet(KeyboardNavigation.TabIndexProperty)
         && Scope(control) is { } scope && KeyboardNavigation.GetTabNavigation(scope) == KeyboardNavigationMode.Once
         && ItemOf(control) is { } item && Listed(item) is { } listed && (ReferenceEquals(listed.Owner, scope) || listed.Owner.GetVisualAncestors().Contains(scope))
         && First(scope) is { } first && ItemOf(first) is { } firstItem && Listed(firstItem) is { Index: 0 } head && ReferenceEquals(head.Owner, listed.Owner)
-            ? "tabs" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope).ToString(CultureInfo.InvariantCulture)
+            ? Key(scope)
             : null;
 
     private static Control? ItemOf(Control control) =>

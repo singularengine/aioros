@@ -142,6 +142,9 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
         return next;
     }
 
+    /// <summary>Starts the members counted under the key from 0 again (<see cref="MembersRestartNode"/>).</summary>
+    public readonly void RestartMembers(string key) => _keyed?.Remove("#" + key);
+
     /// <summary>The id last remembered under the key, or the id reserved last when there is none.</summary>
     public readonly int Recall(string key) => _keyed is not null && _keyed.TryGetValue(key, out var kept) ? kept.Id : LastId;
 

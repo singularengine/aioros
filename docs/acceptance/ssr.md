@@ -210,6 +210,16 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a font file is requested by name
 - **Then** its bytes are returned with a long cache, and an unknown name returns nothing.
 
+### SSR-960: The arrows and symbols Inter draws on the desktop are served from Inter
+
+*Precedent: the Latin and Latin Extended subsets of SSR-18 leave out the arrows (`U+2190` ←, `U+2192` →), the check mark and the other symbols Avalonia's Inter 3.019 draws, so the browser took them from a fallback font, smaller and lighter than the desktop's. Google Fonts splits Inter the same way and serves its symbols in a further subset with its own `unicode-range`. Found in the lab's Stargazer ("Plan this object →") and Ferry.*
+
+- **Given** the web fonts
+- **When** their style sheet is written
+- **Then** each of the six weights also has a symbols face (`Inter-<weight>-symbols.woff2`) cut from Avalonia's Inter, whose `unicode-range` lists every code point of that font outside the other two ranges, `U+2190` and `U+2192` among them
+- **When** a symbols file is requested by name
+- **Then** its woff2 bytes are returned.
+
 ### SSR-19: Static pages are compiled at startup
 
 - **Given** pages without route parameters

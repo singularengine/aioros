@@ -120,10 +120,17 @@ internal static class ShapeWriters
 
     public static void WriteBox(HtmlContext context, Shape shape, ParentKind parent)
     {
-        if ((SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 } || shape.Fill is IImageBrush { Opacity: < 1 } || shape.Stroke is IImageBrush)
-            && (!double.IsNaN(shape.Width) && !double.IsNaN(shape.Height) || shape is Ellipse { StrokeDashArray.Count: > 0 } && Sized(shape) is { Width: > 0, Height: > 0 }))
+        if (DrawnAsSvg(shape))
         {
-            WriteGeometry(context, shape, parent);
+            if (Resized(shape))
+            {
+                WriteResized(context, shape, parent);
+            }
+            else
+            {
+                WriteGeometry(context, shape, parent);
+            }
+
             return;
         }
 
@@ -145,6 +152,41 @@ internal static class ShapeWriters
         context.Plan.Literal("<div");
         context.Root(shape, null, style);
         context.Plan.Literal("></div>");
+    }
+
+    /// <summary>Whether a sized box shape is drawn as SVG, for a paint or dashes its element's background and border cannot draw.</summary>
+    private static bool DrawnAsSvg(Shape shape) =>
+        (SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 } || shape.Fill is IImageBrush { Opacity: < 1 } || shape.Stroke is IImageBrush)
+        && (!double.IsNaN(shape.Width) && !double.IsNaN(shape.Height) || shape is Ellipse { StrokeDashArray.Count: > 0 } && Sized(shape) is { Width: > 0, Height: > 0 });
+
+    /// <summary>Whether an ellipse or a square rectangle drawn as SVG, unstroked, has a width or a height the model gives (ENGINE-961).</summary>
+    private static bool Resized(Shape shape) =>
+        shape is Ellipse or Rectangle { RadiusX: 0, RadiusY: 0 } && shape.StrokeThickness <= 0 && shape.Stroke is null && (LocalBindings.IsBound(shape, Layoutable.WidthProperty) || LocalBindings.IsBound(shape, Layoutable.HeightProperty));
+
+    /// <summary>
+    /// A box shape drawn as SVG whose size the model gives (Crux's holds, sized from the model with a radial gradient): its
+    /// box an element whose bound width and height are slots, the drawing at a constant 100 by 100 stretched over it as Avalonia stretches the
+    /// geometry and its gradient's relative points over the shape's bounds, so every item is drawn at its own size
+    /// (ENGINE-961).
+    /// </summary>
+    private static void WriteResized(HtmlContext context, Shape shape, ParentKind parent)
+    {
+        var paints = new SvgPaints { Follows = true };
+        FailWhenBound(context, shape, paints: paints);
+        var unit = new Rect(0, 0, 100, 100);
+        if (ShapeElements.Of(shape is Ellipse ? new EllipseGeometry(unit) : new RectangleGeometry(unit), shape.Fill is not null) is not { } element)
+        {
+            return;
+        }
+
+        var style = context.Box(shape, parent);
+        style.Append("flex-shrink:0;");
+        context.Plan.Literal("<div");
+        context.Root(shape, null, style);
+        context.Plan.Literal($"><svg width=\"100%\" height=\"100%\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" class=\"{context.Sheet.Class(null, new StringBuilder("display:block;"))}\">");
+        paints.Write(context.Plan, ShapePaint.Markup(shape, element, paints, string.Empty, element.Bounds, Matrix.Identity, nonScaling: false));
+        paints.Write(context.Plan);
+        context.Plan.Literal("</svg></div>");
     }
 
     /// <summary>

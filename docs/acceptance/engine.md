@@ -2998,10 +2998,10 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 ### ENGINE-967: A repeater's items under a container query keep their own looks
 
-*Precedent: Avalonia's `ItemsRepeater` recycles the element it realized for one index for another item when its layout changes (the WinUI repeater's element recycling); the trace of a container query's other state lays the repeater out at another width, so the element a control was traced in held another item there, and the item took that item's look (the lab's Bakehouse, whose pastry icon was written hidden-but-shown-elsewhere in the bread's card). The repeater's elements are now named by their index for the traces and the final write, as an items control's containers are.*
+*Precedent: Avalonia's `ItemsRepeater` recycles the element it realized for one index for another item when its layout changes (the WinUI repeater's element recycling); the trace of a container query's other state lays the repeater out at another width, so the element a control was traced in held another item there, and the item took that item's look (the lab's Bakehouse, whose pastry icon was written hidden-but-shown-elsewhere in the bread's card). The repeater's elements are now named by their index for the traces and the final write, as an items control's containers are; an element the layout of a trace recycled, which holds no item there, is left unnamed.*
 
-- **Given** a container whose query docks a detail panel on top below 900 px, holding a scrolled `ItemsRepeater` of ten cards, each showing one of three icons by a bound flag
-- **When** the page is planned and rendered for the ten cards and for another list
+- **Given** a container whose queries dock a detail panel on top below 900 px and narrow the margins below 600 px, holding a tab control of days whose content is that panel and a scrolled `ItemsRepeater` of cards, each showing one of three icons by a bound flag
+- **When** the page is planned and rendered for days of ten, four and eight cards and for another week
 - **Then** the plan reproduces Avalonia's render, each card with its own icon and no other.
 
 ### ENGINE-968: A hidden tab's content takes its container queries

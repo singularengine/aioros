@@ -375,16 +375,64 @@ public sealed class BatchTwoLayoutTests(EngineFixture fixture)
     [Trait("AC", "ENGINE-967")]
     public async Task ARepeatersItemsUnderAContainerQueryKeepTheirOwnLooksAsync()
     {
-        const string Body = $$"""
+        const string Body = """
             <DockPanel Container.Name="bake" Container.Sizing="Width">
-              {{Narrowing}}
-              <DockPanel.Resources>{{Icons}}</DockPanel.Resources>
-              <Border Classes="detail"><TextBlock Text="Detail" /></Border>
-              {{Shelf}}
+              <DockPanel.Styles>
+                <Style Selector="Border.detail"><Setter Property="DockPanel.Dock" Value="Right" /><Setter Property="Width" Value="320" /></Style>
+                <ContainerQuery Name="bake" Query="max-width:900">
+                  <Style Selector="Border.detail"><Setter Property="DockPanel.Dock" Value="Top" /><Setter Property="Width" Value="NaN" /></Style>
+                </ContainerQuery>
+                <ContainerQuery Name="bake" Query="max-width:600">
+                  <Style Selector="TextBlock.sub"><Setter Property="IsVisible" Value="False" /></Style>
+                  <Style Selector="TabControl"><Setter Property="Margin" Value="6,4,16,16" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <TextBlock Classes="sub" DockPanel.Dock="Top" Text="Weekend" />
+            <TabControl ItemsSource="{Binding Days}" SelectedIndex="{Binding DayIndex}">
+              <TabControl.Resources>
+                <Pen x:Key="IconPen" Brush="#8A5A2B" Thickness="1.5" />
+                <DrawingImage x:Key="IconLoaf"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2,12 C1,7 4,3 8,3 C12,3 15,7 14,12 Z" /></DrawingImage>
+                <DrawingImage x:Key="IconPastry"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M1,11 C3,6 6,4 8,4 C10,4 13,6 15,11 Z" /></DrawingImage>
+                <DrawingImage x:Key="IconCake"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2,13 L14,13 L14,8 L2,8 Z" /></DrawingImage>
+              </TabControl.Resources>
+              <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LabBakeDay"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </TabControl.ItemTemplate>
+              <TabControl.ContentTemplate>
+                <DataTemplate x:DataType="m:LabBakeDay">
+                  <DockPanel>
+                  <Border Classes="detail"><TextBlock Text="Detail" /></Border>
+                  <ScrollViewer>
+                    <ItemsRepeater ItemsSource="{Binding Lines}">
+                      <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="250" MinItemHeight="150" MinColumnSpacing="14" MinRowSpacing="14" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                      <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="m:LabBake">
+                          <Button>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <Border Width="44" Height="44" Padding="10">
+                                <Panel>
+                                  <Image Source="{StaticResource IconLoaf}" IsVisible="{Binding IsLoaf}" />
+                                  <Image Source="{StaticResource IconPastry}" IsVisible="{Binding IsPastry}" />
+                                  <Image Source="{StaticResource IconCake}" IsVisible="{Binding IsCake}" />
+                                </Panel>
+                              </Border>
+                              <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                  </ScrollViewer>
+                  </DockPanel>
+                </DataTemplate>
+              </TabControl.ContentTemplate>
+            </TabControl>
             </DockPanel>
             """;
-
-        await fixture.PlansLikeAvaloniaAsync(Body, LabBakery.Dozen, LabBakery.Other);
+        var many = LabBakery.Dozen.Lines;
+        var first = new LabBakeWeek([new("Fri", many), new("Sat", [.. many.Take(4)]), new("Sun", [.. many.Skip(2)])]);
+        var other = new LabBakeWeek([new("Fri", [.. many.Skip(3)]), new("Sat", many)]);
+        await fixture.PlansLikeAvaloniaAsync(Body, first, other);
     }
 
     [Fact]

@@ -29,6 +29,12 @@ internal sealed partial class BrowserFlags
         }
     }
 
+    /// <summary>
+    /// Forgets the name of an element a repeater recycled while it was laid out for a trace (its item gone, it holds no
+    /// data), so the looks it is written with there are matched with no item's.
+    /// </summary>
+    public void Unname(Control container) => _named.Remove(container);
+
     private string ListName(Control items)
     {
         if (Id(items) is string id)

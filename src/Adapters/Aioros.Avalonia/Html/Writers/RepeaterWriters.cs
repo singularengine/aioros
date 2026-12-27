@@ -28,7 +28,14 @@ internal static class RepeaterWriters
         repeater.UpdateLayout();
         for (var index = 0; index < elements.Count; index++)
         {
-            context.Flags.Name(repeater, elements[index], "i", index);
+            if (repeater.GetElementIndex(elements[index]) == index)
+            {
+                context.Flags.Name(repeater, elements[index], "i", index);
+            }
+            else
+            {
+                context.Flags.Unname(elements[index]);
+            }
         }
 
         var style = context.Box(repeater, parent);

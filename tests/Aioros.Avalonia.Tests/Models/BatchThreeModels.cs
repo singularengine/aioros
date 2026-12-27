@@ -37,3 +37,12 @@ public sealed partial class LabBench(params LabTicket[] tickets) : CommunityTool
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void MarkReady(LabTicket? ticket) => Marked = ticket?.Id ?? string.Empty;
 }
+
+public sealed record LabDay(string Name);
+
+public sealed class LabWeek(int index)
+{
+    public IReadOnlyList<LabDay> Days { get; } = [new("Fri 12"), new("Sat 13"), new("Sun 14")];
+
+    public int DayIndex { get; set; } = index;
+}

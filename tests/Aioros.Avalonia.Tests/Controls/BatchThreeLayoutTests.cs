@@ -319,4 +319,29 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Equal(["true", "false", "true"], System.Text.RegularExpressions.Regex.Matches(EngineFixture.Body(planned, LabBench.Other), "role=\"menuitem\"[^>]*?( disabled)?>").Select(static match => (match.Groups[1].Length > 0).ToString().ToLowerInvariant()));
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-976")]
+    public async Task ATabHeadersTextStyledBySelectedAndUnselectedTabsIsPlannedPerTabAsync()
+    {
+        const string Body = """
+            <TabControl Classes="days" ItemsSource="{Binding Days}" SelectedIndex="{Binding DayIndex}">
+              <TabControl.Styles>
+                <Style Selector="TabControl.days TabItem TextBlock"><Setter Property="Foreground" Value="#6B6B6B" /></Style>
+                <Style Selector="TabControl.days TabItem:selected TextBlock"><Setter Property="Foreground" Value="#C8102E" /></Style>
+              </TabControl.Styles>
+              <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LabDay"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </TabControl.ItemTemplate>
+              <TabControl.ContentTemplate>
+                <DataTemplate x:DataType="m:LabDay"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </TabControl.ContentTemplate>
+            </TabControl>
+            """;
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new LabWeek(0), new LabWeek(1));
+        var colors = await BrowserLayout.EvaluateAsync(planned, EngineFixture.Body(planned, new LabWeek(1)), 600, 300, "() => [...document.querySelectorAll('[role=tab] div')].map(e => getComputedStyle(e).color).join()");
+
+        Assert.Equal("rgb(107, 107, 107),rgb(200, 16, 46),rgb(107, 107, 107)", colors);
+    }
 }

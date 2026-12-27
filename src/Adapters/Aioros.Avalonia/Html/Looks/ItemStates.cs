@@ -23,7 +23,14 @@ internal static class ItemStates
 {
     private static readonly (string Pseudo, string Selector)[] States = [(":selected", "label:has(>input:checked)"), (":pointerover", "label:hover")];
 
-    public static void Write(HtmlContext context, Control container, Action write)
+    private static readonly (string Pseudo, string Selector)[] TabStates = [(":selected", "[role=tab][aria-selected=true]"), (":pointerover", "[role=tab]:hover")];
+
+    public static void Write(HtmlContext context, Control container, Action write) => Write(context, container, write, States);
+
+    /// <summary>A tab header's content, each state's changes a rule under the tab in that state, selected or pointed at (<c>TabItem:selected TextBlock</c>, ENGINE-976).</summary>
+    public static void WriteTab(HtmlContext context, Control container, Action write) => Write(context, container, write, TabStates);
+
+    private static void Write(HtmlContext context, Control container, Action write, (string Pseudo, string Selector)[] states)
     {
         if (Writers.ItemParts.Presenter(container, "PART_ContentPresenter")?.Child is not { } content)
         {
@@ -40,12 +47,12 @@ internal static class ItemStates
         }
 
         var classes = (IPseudoClasses)container.Classes;
-        var held = States.Where(state => container.Classes.Contains(state.Pseudo)).Select(state => state.Pseudo).ToList();
+        var held = states.Where(state => container.Classes.Contains(state.Pseudo)).Select(state => state.Pseudo).ToList();
         var unselected = SelectedBindings.Hold(bound, selected: false);
         try
         {
             Still(elements, () => held.ForEach(pseudo => classes.Remove(pseudo)));
-            Register(context, container, elements, classes, bound);
+            Register(context, container, elements, classes, bound, states);
             write();
             Still(elements, () => held.ForEach(classes.Add));
         }
@@ -55,7 +62,7 @@ internal static class ItemStates
         }
     }
 
-    private static void Register(HtmlContext context, Control container, List<Control> elements, IPseudoClasses classes, IReadOnlyList<SelectedBinding> bound)
+    private static void Register(HtmlContext context, Control container, List<Control> elements, IPseudoClasses classes, IReadOnlyList<SelectedBinding> bound, (string Pseudo, string Selector)[] states)
     {
         context.ForgetStateClasses(container);
         var rules = new StringBuilder();
@@ -63,7 +70,7 @@ internal static class ItemStates
         Still(elements, () =>
         {
             var normal = elements.Select(StateStyles.Snapshot).ToList();
-            foreach (var (pseudo, selector) in States)
+            foreach (var (pseudo, selector) in states)
             {
                 classes.Add(pseudo);
                 var selected = pseudo == ":selected" ? SelectedBindings.Hold(bound, selected: true) : null;

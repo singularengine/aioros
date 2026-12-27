@@ -3073,3 +3073,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `DataGrid` whose template column's cell has a `ContextMenu` item with `IsEnabled="{Binding !IsReady}"` and a command found through `$parent[DataGrid]` with the row's item as its parameter, planned with a model of two tickets, the first not ready
 - **When** the plan renders a model of three tickets, ready, not ready and ready
 - **Then** it writes the same page as Avalonia, the first and third menu items disabled and the second enabled.
+
+### ENGINE-976: A tab header's text styled by selected and unselected tabs is planned per tab
+
+*Precedent: Avalonia restyles a `TabItem`'s header content as the tab's `:selected` state changes (`TabControl.days TabItem:selected TextBlock`), as it restyles a `ListBoxItem`'s (ITEMS-301); the plan learned a bound tab strip's header from one tab and wrote every header's text with that tab's look. Found in the lab's Marquee, whose unselected day headers took the selected day's red.*
+
+- **Given** a `TabControl` whose tabs come from a bound list with a bound `SelectedIndex`, styled `TabControl.days TabItem TextBlock` grey and `TabControl.days TabItem:selected TextBlock` red, planned with the first tab selected
+- **When** the plan renders the model with the second tab selected, shown in Chromium
+- **Then** it writes the same page as Avalonia, and the first and third headers' text is grey and the second's red.

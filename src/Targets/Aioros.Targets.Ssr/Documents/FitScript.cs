@@ -10,6 +10,9 @@ namespace Aioros.Targets.Ssr.Documents;
 /// viewbox's own length, its stretched slot, its slot measured at full length, or none along an unbounded axis), scales
 /// the child from its corner, gives the viewbox the scaled length where its slot does not stretch it, and aligns the child
 /// inside where it does, a child that overflows kept at the corner, again whenever the box or the child changes size.
+/// It also narrows a wrapping text in a box sized by its content (<c>data-aioros-shrink</c>) to its widest line, as
+/// Avalonia's <c>TextBlock</c> desires it, letting it stretch again to the room wider content gives its box, on each
+/// load, answer and resize.
 /// </summary>
 public static class FitScript
 {

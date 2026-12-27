@@ -3097,3 +3097,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `Border` whose `DataContext` is the model's picked plant, holding a `Path` whose `Data` is the plant's leaf kind through a converter, planned with a plant picked
 - **When** the plan renders a model with no plant picked
 - **Then** it writes the same page as Avalonia, with no geometry, and raises no plan miss.
+
+### ENGINE-979: A data grid in a tab is planned whichever tab is selected
+
+*Precedent: Avalonia shows only the selected tab's content, through a presenter it gives the content and its data context at once so the content never sees a wrong one (`TabControl.SetControlContent` and `ContentPresenter.SetContentWithDataContext`, Avalonia 12.2.1); a presenter whose content is cleared sets its own data context to null first (`ContentPresenter.UpdateChild`), so a grid built to write a tab that is not selected cleared its selection and pushed it back through its two-way `SelectedItem`, and the plan, compiled after, wrote that tab's grid with no row selected. A rectangle of a cell's template is drawn while it and its parents in the cell are visible; read from `IsEffectivelyVisible`, which follows every ancestor up to the window (`Visual.IsEffectivelyVisible`), a hidden tab's grid lost its current cell's focus ring, and its rows took another class than the shown tab's. Found in the lab's Regatta, whose race tabs' results grids went to the engine.*
+
+- **Given** a `TabControl` whose tabs come from a bound list of races with a bound `SelectedIndex`, whose `ContentTemplate` is a `DataGrid` with a bound `SelectedItem`, the races picking different rows, planned with the first tab selected, in a window shown (a page sized by a container query) and not shown
+- **When** the plan renders the model with each tab selected
+- **Then** it writes the same page as Avalonia, every tab's grid with its race's row selected and every row with the same row class, and the model the page was compiled from keeps each race's picked row.

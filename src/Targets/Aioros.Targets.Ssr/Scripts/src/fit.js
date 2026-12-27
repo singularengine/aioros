@@ -71,8 +71,36 @@ function fit(box) {
     top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
   content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;
 }
+const shrinkAttribute = "data-aioros-shrink";
+let resizing = false;
+function edges(e, c) {
+  return c.boxSizing === "border-box" ? parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth) : 0;
+}
+function shrink() {
+  const texts = [...document.querySelectorAll(`[${shrinkAttribute}]`)];
+  texts.forEach(e => e.style.maxWidth = "");
+  const widest = texts.map(e => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const lines = [...range.getClientRects()].filter(r => r.width > 0);
+    if (new Set(lines.map(r => Math.round(r.top))).size < 2) return 0;
+    const c = getComputedStyle(e);
+    return { most: parseFloat(c.maxWidth), wide: Math.ceil(Math.max(...lines.map(r => r.right)) - Math.min(...lines.map(r => r.left))) + edges(e, c) };
+  });
+  texts.forEach((e, i) => widest[i] && (e.style.maxWidth = widest[i].wide + "px"));
+  const rooms = texts.map((e, i) => {
+    const p = e.parentElement, c = p && getComputedStyle(p), own = getComputedStyle(e);
+    if (!widest[i] || !c || !(c.display === "block" || c.display.includes("flex") && c.flexDirection.startsWith("column"))) return 0;
+    return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(own.marginLeft) - parseFloat(own.marginRight);
+  });
+  texts.forEach((e, i) => {
+    if (rooms[i] > widest[i].wide + 0.5) e.style.maxWidth = (widest[i].most > 0 ? Math.min(rooms[i], widest[i].most) : rooms[i]) + "px";
+  });
+}
 const breakpoints = new Set();
 function init() {
+  shrink();
+  resizing || (resizing = true, addEventListener("resize", () => requestAnimationFrame(shrink)));
   document.querySelectorAll(`[${fitAttribute}]`).forEach(box => {
     const below = box.getAttribute(fitAttribute).split(" ")[6];
     below && !breakpoints.has(below) && (breakpoints.add(below), matchMedia(`(max-width:${below - 0.02}px)`).addEventListener("change", () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit)));

@@ -440,6 +440,109 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-979")]
+    public async Task ADataGridInATabIsPlannedWhicheverTabIsSelectedAsync()
+    {
+        const string Tabs = """
+            <TabControl ItemsSource="{Binding Races}" SelectedIndex="{Binding RaceIndex}">
+              <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LabRace"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </TabControl.ItemTemplate>
+              <TabControl.ContentTemplate>
+                <DataTemplate x:DataType="m:LabRace">
+                  <DataGrid ItemsSource="{Binding Finishes}" SelectedItem="{Binding Picked}" AutoGenerateColumns="False" IsReadOnly="True"
+                            HeadersVisibility="Column" GridLinesVisibility="Horizontal" Height="200">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn x:DataType="m:LabFinish" Header="#" Binding="{Binding Place}" Width="44" />
+                      <DataGridTextColumn x:DataType="m:LabFinish" Header="Boat" Binding="{Binding Name}" Width="*" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DataTemplate>
+              </TabControl.ContentTemplate>
+            </TabControl>
+            """;
+        const string Sized = """
+            <StackPanel Container.Name="races" Container.Sizing="Width">
+              <StackPanel.Styles>
+                <ContainerQuery Name="races" Query="max-width:500"><Style Selector="TabControl"><Setter Property="Padding" Value="4" /></Style></ContainerQuery>
+              </StackPanel.Styles>
+            """ + Tabs + "</StackPanel>";
+        var finishes = new LabFinish[] { new(1, "Kestrel"), new(2, "Puffin"), new(3, "Tern") };
+        LabSeries Series(int index) => new([new LabRace("Race 1", finishes, 0), new LabRace("Race 2", finishes, 1)], index);
+        var first = Series(0);
+
+        await fixture.PlansLikeAvaloniaAsync(Tabs, first, Series(1));
+        var sized = await fixture.PlansLikeAvaloniaAsync(Sized, Series(0), Series(1));
+
+        Assert.Equal(finishes[1], first.Races[1].Picked);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(EngineFixture.Body(sized, Series(1)), "<tr class=\"(dr[0-9a-f]+)\"").Select(static match => match.Groups[1].Value).Distinct());
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-234")]
+    public async Task AScrollViewerInABorderAContainerQueryBoundsScrollsInsideItAsync()
+    {
+        const string Body = """
+            <Border Padding="4">
+            <DockPanel Container.Name="leaf" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <ContainerQuery Name="leaf" Query="max-width:600"><Style Selector="Border.detail"><Setter Property="MaxHeight" Value="120" /></Style></ContainerQuery>
+              </DockPanel.Styles>
+              <Border Classes="detail" DockPanel.Dock="Right" Width="200" VerticalAlignment="Top" BorderBrush="Gray" BorderThickness="1" Padding="10">
+                <ScrollViewer>
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="One" /><TextBlock Text="Two" /><TextBlock Text="Three" /><TextBlock Text="Four" /><TextBlock Text="Five" />
+                    <TextBlock Text="Six" /><TextBlock Text="Seven" /><TextBlock Text="Eight" /><TextBlock Text="Last" />
+                  </StackPanel>
+                </ScrollViewer>
+              </Border>
+              <TextBlock Text="Plants" />
+            </DockPanel>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+
+        Assert.Equal("120 true, true false", await BrowserLayout.EvaluateAsync(page, 400, 600, """
+            () => {
+              const last = [...document.querySelectorAll("*")].find(e => e.childElementCount === 0 && e.textContent === "Last");
+              let detail = last; while (detail && getComputedStyle(detail).borderTopWidth !== "1px") detail = detail.parentElement;
+              const scroller = [...detail.querySelectorAll("*")].find(e => getComputedStyle(e).overflowY === "auto");
+              return Math.round(detail.getBoundingClientRect().height) + " " + (!!scroller && scroller.scrollHeight > scroller.clientHeight);
+            }
+            """) + ", " + await BrowserLayout.EvaluateAsync(page, 800, 600, """
+            () => {
+              const last = [...document.querySelectorAll("*")].find(e => e.childElementCount === 0 && e.textContent === "Last");
+              let detail = last; while (detail && getComputedStyle(detail).borderTopWidth !== "1px") detail = detail.parentElement;
+              const scroller = [...detail.querySelectorAll("*")].find(e => getComputedStyle(e).overflowY === "auto");
+              return (detail.getBoundingClientRect().height > 200) + " " + (!!scroller && scroller.scrollHeight > scroller.clientHeight);
+            }
+            """));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-235")]
+    public async Task ABoxSizedByAWrappedTextTakesItsWidestLineAsync()
+    {
+        const string Body = """
+            <DockPanel Width="380" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Border DockPanel.Dock="Left" Padding="20" BorderBrush="Gray" BorderThickness="1" VerticalAlignment="Top">
+                <StackPanel HorizontalAlignment="Center" Spacing="8">
+                  <Border Width="100" Height="20" Background="SteelBlue" />
+                  <TextBlock Text="Recommended for the regional final" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="200" />
+                </StackPanel>
+              </Border>
+              <TextBlock Text="Abstract" />
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts.Single(static text => text.Text == "Abstract");
+        var web = (await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), 400, 300, [Aioros.Targets.Ssr.Documents.FitScript.Bytes])).Single(static text => text.Text == "Abstract");
+
+        Assert.True(desktop.X < 200, $"the desktop at {desktop.X:0}");
+        Assert.True(Math.Abs(desktop.X - web.X) <= 2, $"the desktop at {desktop.X:0}, the web at {web.X:0}");
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-978")]
     public async Task AGeometryConvertedFromAValueWhoseScopeIsGoneIsPlannedEmptyAsync()
     {

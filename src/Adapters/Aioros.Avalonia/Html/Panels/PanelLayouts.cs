@@ -41,6 +41,7 @@ internal static class PanelLayouts
                 return (CssValues.Join(CssValues.Join(ScrollFrames.Layout(framed, frame, style, sheet), ScrollEnds.Layout(framed, sheet)), ScrollFades.Mark(framed, sheet)), ParentKind.Single);
             case ScrollViewer scroll:
                 style.Append(ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow-x:auto;" : string.Empty);
+                style.Append(ViewportShells.Overflow(scroll));
                 style.Append(ScrollSnaps.Type(scroll));
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
                 return (CssValues.Join(CssValues.Join(CssValues.Join("c", Across(scroll, sheet)), ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);

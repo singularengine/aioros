@@ -104,3 +104,10 @@ public sealed partial class LabShop : CommunityToolkit.Mvvm.ComponentModel.Obser
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Hold(LabJob job) => Held = job;
 }
+
+public sealed class LabSeries(IReadOnlyList<LabRace> races, int raceIndex)
+{
+    public IReadOnlyList<LabRace> Races { get; } = races;
+
+    public int RaceIndex { get; set; } = raceIndex;
+}

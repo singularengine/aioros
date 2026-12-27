@@ -1082,3 +1082,19 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a `*,380` grid with a class bound to the model, whose first column holds a canvas of polygons reaching from x = 160 to x = 1260 that the class restyles, and whose second holds a stack with a `*,*` grid of a button and a toggle switch and a wrapping text, the stack stretched or aligned left
 - **When** the page is compiled
 - **Then** the plan is reusable either way: its canvas draws what Avalonia's render draws, the page laid out before it is written when the left-aligned stack's grid needs its layout.
+
+### LAYOUT-234: A scroll viewer in a box a container query bounds scrolls inside it
+
+*Precedent: Avalonia's `ScrollContentPresenter.MeasureOverride` measures the content with an unbounded height along a scrolling axis and the viewer shows it in its own box (Avalonia 12.2.1), so a viewer in a border whose `MaxHeight` a container query sets scrolls inside the border once the query holds. The viewer's overflow was a class given once for the whole page, read in the state the page's first element was written in, so a bound that only a query gives was never written and the content ran out of the border. Found in the lab's Fern, whose plant detail at 390 px drew its watering log over the page below the card.*
+
+- **Given** a container whose query at 600 px gives a right-docked border `MaxHeight="120"`, holding a scroll viewer of nine lines, inside a border written before the container
+- **When** the page is laid out in Chromium 400 px and 800 px wide
+- **Then** at 400 px the border is 120 px tall and the viewer scrolls its lines, and at 800 px the border takes the lines' height and nothing scrolls.
+
+### LAYOUT-235: A box sized by a wrapped text takes the text's widest line
+
+*Precedent: Avalonia's `TextBlock.MeasureOverride` desires the width of its text layout, the widest line once the text wraps (`WidthIncludingTrailingWhitespace`, Avalonia 12.2.1), so a centered stack holding a wrapped text in a docked card shrinks the card to that line; CSS gives a box of wrapped text the whole room it wrapped in and cannot shrink it to its widest line, so the fit module narrows a wrapping text in a box sized by its content (`data-aioros-shrink`) to that line, and lets it stretch to the room its box takes from wider content, as Avalonia arranges it. Found in the lab's Jury, whose score card at 390 px, its `Width` reset to `NaN` by a container query, was 195 px on the desktop and 240 px on the web.*
+
+- **Given** a left-docked border holding a centered stack of a 100 px block and the text "Recommended for the regional final" wrapping at `MaxWidth="200"`, beside a text "Abstract"
+- **When** the page is laid out in Chromium 400 px wide with the fit module
+- **Then** "Abstract" starts where it starts on the desktop, under 200 px from the left, within 2 px.

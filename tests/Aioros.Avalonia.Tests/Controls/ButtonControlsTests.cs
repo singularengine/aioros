@@ -775,7 +775,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             """);
 
         Assert.DoesNotContain("Avalonia.Controls.TextBlock", html, StringComparison.Ordinal);
-        Assert.Matches("<a href=\"/docs\"[^>]*><div class=\"k[0-9a-f]+\">Read the docs</div></a>", html);
+        Assert.Matches("<a href=\"/docs\"[^>]*><div class=\"k[0-9a-f]+\"[^>]*>Read the docs</div></a>", html);
         Assert.Matches("<a href=\"/home\"[^>]*>Home</a>", html);
     }
     [Fact]

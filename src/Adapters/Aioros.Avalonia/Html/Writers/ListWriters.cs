@@ -195,7 +195,11 @@ internal static class ListWriters
             context.Write(child, ParentKind.Single);
         }
 
-        hosted.Content = null;
+        if (item.Content is Control)
+        {
+            hosted.Content = null;
+        }
+
         panel.Children.Remove(hosted);
     }
 

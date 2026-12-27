@@ -137,7 +137,7 @@ internal static class DataGridLooks
             rings.Add((edge, $"inset 0 0 0 {CssValues.Px(edge)} {border}"));
         }
 
-        foreach (var rectangle in cell.GetVisualDescendants().OfType<Rectangle>().Where(rectangle => rectangle.IsEffectivelyVisible && rectangle.Name is not ("PART_RightGridLine" or "InvalidVisualElement") && rectangle.StrokeThickness > 0))
+        foreach (var rectangle in cell.GetVisualDescendants().OfType<Rectangle>().Where(rectangle => Shown(rectangle, cell) && rectangle.Name is not ("PART_RightGridLine" or "InvalidVisualElement") && rectangle.StrokeThickness > 0))
         {
             if (CssValues.Brush(rectangle.Stroke) is { } stroke)
             {
@@ -148,6 +148,10 @@ internal static class DataGridLooks
 
         return [.. rings.OrderBy(ring => ring.Inset).Select(ring => ring.Ring)];
     }
+
+    /// <summary>Whether the cell's template shows the rectangle, whether or not the grid itself is shown (a grid in a tab not selected, written hidden).</summary>
+    private static bool Shown(Visual rectangle, DataGridCell cell) =>
+        rectangle.GetSelfAndVisualAncestors().TakeWhile(visual => !ReferenceEquals(visual, cell)).All(static visual => visual.IsVisible);
 
     /// <summary>
     /// The grid's lines between rows (<c>HorizontalGridLinesBrush</c>, under each row) and between columns

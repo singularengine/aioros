@@ -27,63 +27,12 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class MenuWriters
 {
-    public static void WriteMenu(HtmlContext context, Menu menu, ParentKind parent)
-    {
-        context.Sheet.AddRule("mb", ".mb{display:flex;flex-direction:row;align-items:stretch;list-style:none;margin:0;padding:0}.mb>li{display:flex}\n");
-        if (menu.Bounds.Width <= 0)
-        {
-            ThemeLooks.ExpandTemplates(menu);
-            menu.Measure(global::Avalonia.Size.Infinity);
-            menu.Arrange(new global::Avalonia.Rect(menu.DesiredSize));
-        }
-
-        var style = context.Box(menu, parent);
-        BoxStyles.Fill(style, menu.Background, menu.BorderBrush, menu.BorderThickness, menu.CornerRadius, menu.Padding);
-        style.Append(double.IsNaN(menu.Height) ? string.Empty : $"min-height:{CssValues.Px(menu.Height)};height:auto;");
-        BarLayout(style, menu);
-        context.Plan.Literal($"<menu role=\"menubar\" data-aioros-overlay class=\"{context.Classes(menu, "mb", style)}\">");
-        foreach (var item in menu.Items)
-        {
-            context.Plan.Literal("<li role=\"none\">");
-            WriteBarItem(context, item, menu);
-            context.Plan.Literal("</li>");
-        }
-
-        context.Plan.Literal("</menu>");
-    }
-
-    /// <summary>
-    /// What the bar's template draws around its items: its root border's shadow, the items presenter's vertical alignment
-    /// (the items at their own height where it is not stretched) and the items panel's spacing.
-    /// </summary>
-    private static void BarLayout(StringBuilder style, Menu menu)
-    {
-        if (menu.GetVisualChildren().FirstOrDefault() is Border { BoxShadow.Count: > 0 } root)
-        {
-            style.Append("box-shadow:").Append(BoxStyles.Shadow(root.BoxShadow)).Append(';');
-        }
-
-        if (menu.Presenter is not { } presenter)
-        {
-            return;
-        }
-
-        style.Append(presenter.VerticalAlignment switch
-        {
-            global::Avalonia.Layout.VerticalAlignment.Top => "align-items:flex-start;",
-            global::Avalonia.Layout.VerticalAlignment.Center => "align-items:center;",
-            global::Avalonia.Layout.VerticalAlignment.Bottom => "align-items:flex-end;",
-            _ => string.Empty,
-        });
-        style.Append(presenter.Panel is StackPanel { Spacing: > 0 } panel ? $"gap:{CssValues.Px(panel.Spacing)};" : string.Empty);
-    }
-
     /// <summary>Writes a menu popover: its surface's look when Avalonia showed it (else Fluent's resources), its placement and its items.</summary>
-    public static void WritePopover(HtmlContext context, string id, IEnumerable items, Control owner, string placement, Control? surface, string? extra = null)
+    public static void WritePopover(HtmlContext context, string id, IEnumerable items, Control owner, string placement, Control? surface, string? extra = null, string outside = "")
     {
         var entrance = surface is null ? null : FlyoutWriters.Entered(context, surface);
         var look = surface is null ? PopoverLook(context, owner) : context.Sheet.Class(null, SurfaceLooks.Of(surface));
-        context.Plan.Literal($"<div popover id=\"{id}\" role=\"menu\" data-aioros-overlay class=\"{CssValues.Join(CssValues.Join("menu " + look, extra), entrance)}\" style=\"position-anchor:--{id};{placement}\">");
+        context.Plan.Literal($"<div popover id=\"{id}\" role=\"menu\" data-aioros-overlay{outside} class=\"{CssValues.Join(CssValues.Join("menu " + look, extra), entrance)}\" style=\"position-anchor:--{id};{placement}\">");
         if (items is SourcedItems { Parent: var parent } && parent.ItemsPanelRoot is Panel panel)
         {
             WriteSourced(context, parent, panel, owner);
@@ -197,7 +146,7 @@ internal static class MenuWriters
     }
 
     /// <summary>Writes an item once for each enabled state when its <c>IsEnabled</c> is bound to the model, negated or not (ENGINE-975), or its command's <c>CanExecute</c> enables it for a bound parameter, an item's own (ENGINE-964), as any control whose enabled state varies is (<see cref="EnabledStates"/>), so each render writes it disabled or not and its press as the state allows (SSR-491).</summary>
-    private static void WriteEnabled(HtmlContext context, MenuItem item, Action write)
+    internal static void WriteEnabled(HtmlContext context, MenuItem item, Action write)
     {
         var expanding = new HashSet<(Control, AvaloniaProperty)>();
         if (context.Plan.Planning && (LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } ? ElementBindings.IsSimplePath(path.TrimStart('!')) : !LocalBindings.HasBinding(item, InputElement.IsEnabledProperty) && LocalBindings.IsBound(item, MenuItem.CommandParameterProperty) && context.Plan.PathOf(item, MenuItem.CommandProperty) is not null)
@@ -214,7 +163,7 @@ internal static class MenuWriters
         write();
     }
 
-    private static bool Realized(MenuItem item) => item.Bounds.Width > 0;
+    internal static bool Realized(MenuItem item) => item.Bounds.Width > 0;
 
     /// <summary>
     /// An item's sub-items as its sub-menu shows them: for an <c>ItemsSource</c>, the menu item containers Avalonia makes for its
@@ -238,46 +187,6 @@ internal static class MenuWriters
         context.Plan.Literal(look?.Chevron ?? InputWriters.IconSvg("chevron-right", 14, 2, "sub"));
         context.Plan.Literal("</button>");
         WriteSubMenu(context, id, parent, owner, Placements.Of(PlacementMode.RightEdgeAlignedTop, 0, 0));
-    }
-
-    private static void WriteBarItem(HtmlContext context, object? item, Menu menu)
-    {
-        if (item is not MenuItem menuItem)
-        {
-            WriteItem(context, item, menu);
-            return;
-        }
-
-        if (menuItem.ItemCount == 0)
-        {
-            WriteEnabled(context, menuItem, () =>
-            {
-                var leaf = Realized(menuItem) ? MenuItemLooks.Of(context, menuItem) : null;
-                WriteLeaf(context, menuItem, leaf, leaf is null ? BarLook(context, menu) : "mbi");
-            });
-            return;
-        }
-
-        var look = Realized(menuItem) ? MenuItemLooks.Of(context, menuItem) : null;
-        var classes = look is null ? BarLook(context, menu) : "mbi " + look.Classes;
-
-        var id = context.NextPopover();
-        context.Plan.Literal($"<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"{classes}\" popovertarget=\"{id}\" style=\"anchor-name:--{id}\"{Disabled(menuItem)}>");
-        WriteHeader(context, menuItem);
-        context.Plan.Literal("</button>");
-        WriteSubMenu(context, id, menuItem, menu, Placements.Of(PlacementMode.BottomEdgeAlignedLeft, 0, 0));
-    }
-
-    /// <summary>A menu bar item's look from Fluent's resources, for a bar Avalonia did not lay out.</summary>
-    private static string BarLook(HtmlContext context, Menu menu)
-    {
-        var padding = ThemeResources.Css(menu, "MenuBarItemPadding", "6px 10px");
-        var foreground = ThemeResources.Css(menu, "MenuFlyoutItemForeground", "inherit");
-        var hover = ThemeResources.Css(menu, "MenuFlyoutItemBackgroundPointerOver", "rgba(0,0,0,.05)");
-        var classes = "mbi mb" + CssValues.Hash(padding + foreground + hover);
-        context.Sheet.AddRule("mbi", ".mbi{display:flex;align-items:center;gap:8px;border:0;background:none;font-size:14px}.mbi:disabled{opacity:.45;cursor:default}\n");
-        context.Sheet.AddRule(classes[4..], $".{classes[4..]}{{padding:{padding};color:{foreground}}}.{classes[4..]}:hover:not(:disabled),.{classes[4..]}:focus-visible,.{classes[4..]}:has(+:popover-open){{background:{hover}}}\n");
-        return classes;
     }
 
     /// <summary>
@@ -307,20 +216,22 @@ internal static class MenuWriters
     /// popup's surface is lent to the page for the time it is written (a closed popup lays nothing out), so it is styled,
     /// realizes its items and enters as Avalonia shows it, and is given back.
     /// </summary>
-    private static void WriteSubMenu(HtmlContext context, string id, MenuItem parent, Control owner, string fallback)
+    internal static void WriteSubMenu(HtmlContext context, string id, MenuItem parent, Control owner, string fallback)
     {
         Opened(parent);
         var popup = parent.GetVisualDescendants().OfType<Popup>().FirstOrDefault();
         if (popup is null || !Realized(parent))
         {
-            WritePopover(context, id, Containers(parent), owner, fallback, null);
+            WritePopover(context, id, Containers(parent), owner, fallback, null, outside: OutsidePresses.OfSubMenu(context, null, parent, owner));
             return;
         }
+
+        var outside = OutsidePresses.OfSubMenu(context, popup, parent, owner);
 
         var placement = Placements.Of(popup);
         if (popup.Child is not { } surface || surface.IsAttachedToVisualTree())
         {
-            WriteSubMenu(context, id, parent, owner, placement, popup.Child);
+            WriteSubMenu(context, id, parent, owner, placement, popup.Child, outside);
             return;
         }
 
@@ -331,11 +242,11 @@ internal static class MenuWriters
             {
                 if (shown is null)
                 {
-                    WriteSubMenu(context, id, parent, owner, placement, surface);
+                    WriteSubMenu(context, id, parent, owner, placement, surface, outside);
                 }
                 else
                 {
-                    WritePopover(context, id, Containers(parent), owner, placement, shown);
+                    WritePopover(context, id, Containers(parent), owner, placement, shown, outside: outside);
                 }
             });
         }
@@ -346,11 +257,11 @@ internal static class MenuWriters
     }
 
     /// <summary>Writes a sub-menu whose popup's surface is not lent to the page: its items lent to a presenter realized for the time they are written.</summary>
-    private static void WriteSubMenu(HtmlContext context, string id, MenuItem parent, Control owner, string placement, Control? surface)
+    private static void WriteSubMenu(HtmlContext context, string id, MenuItem parent, Control owner, string placement, Control? surface, string outside)
     {
         if (parent.ItemsSource is not null || parent.Items.Any(item => item is not Control))
         {
-            WritePopover(context, id, Containers(parent), owner, placement, surface);
+            WritePopover(context, id, Containers(parent), owner, placement, surface, outside: outside);
             return;
         }
 
@@ -360,7 +271,7 @@ internal static class MenuWriters
         items.ForEach(item => probe.Items.Add(item));
         try
         {
-            Probes.With(parent, probe, _ => WritePopover(context, id, items, owner, placement, surface));
+            Probes.With(parent, probe, _ => WritePopover(context, id, items, owner, placement, surface, outside: outside));
         }
         finally
         {
@@ -378,7 +289,7 @@ internal static class MenuWriters
     private static bool Presses(MenuItem item) =>
         item.Command is not null || (item.IsEffectivelyEnabled && (item.ToggleType != MenuItemToggleType.None || Events.HandledEvents.Calls(item, Events.HandledEvents.Clicked)));
 
-    private static void WriteLeaf(HtmlContext context, MenuItem item, MenuItemLook? look, string classes)
+    internal static void WriteLeaf(HtmlContext context, MenuItem item, MenuItemLook? look, string classes)
     {
         var href = Web.GetHref(item);
         var checks = Checks(context, item);
@@ -531,7 +442,7 @@ internal static class MenuWriters
         }
     }
 
-    private static void WriteHeader(HtmlContext context, MenuItem item)
+    internal static void WriteHeader(HtmlContext context, MenuItem item)
     {
         if (item.Header is Control header)
         {
@@ -575,7 +486,7 @@ internal static class MenuWriters
         return text.ToString();
     }
 
-    private static string Disabled(MenuItem item) => item.IsEnabled && (item.Command?.CanExecute(item.CommandParameter) ?? true) ? string.Empty : " disabled";
+    internal static string Disabled(MenuItem item) => item.IsEnabled && (item.Command?.CanExecute(item.CommandParameter) ?? true) ? string.Empty : " disabled";
 
     /// <summary>The look of a menu Avalonia did not show (a command bar's overflow): Fluent's resources.</summary>
     public static string PopoverLook(HtmlContext context, Control owner)

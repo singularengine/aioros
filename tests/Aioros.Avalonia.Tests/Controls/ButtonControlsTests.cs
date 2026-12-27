@@ -110,7 +110,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             """);
 
         Assert.Matches("<button type=\"button\" popovertarget=\"nav\" class=\"[^\"]+\">Menu</button>", html);
-        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Account</button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\"", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Account</button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
         Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/profile\"><span class=\"mh\">Profile</span></a>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
@@ -348,9 +348,9 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Sort<svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\"", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Sort<svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
         Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"\\?sort=name\"><span class=\"mh\">By name</span></a>", html);
-        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*>Info<svg.*?</button><div popover id=\"m2\" role=\"dialog\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*>Info<svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
 
@@ -373,7 +373,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, toggles);
         await fixture.PostInOrderAsync(Body, toggles, ("_btn", "0|"));
 
-        Assert.Matches("<div class=\"[^\"]+\" style=\"anchor-name:--m1\"><button type=\"submit\" name=\"_btn\" value=\"0\\|\" class=\"[^\"]+\">Send</button><span class=\"[^\"]+\"></span><button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\"><svg[^>]*><path d=\"M1939 [^\"]+\"/></svg></button></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\"", html);
+        Assert.Matches("<div class=\"[^\"]+\" style=\"anchor-name:--m1\"><button type=\"submit\" name=\"_btn\" value=\"0\\|\" class=\"[^\"]+\">Send</button><span class=\"[^\"]+\"></span><button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\"><svg[^>]*><path d=\"M1939 [^\"]+\"/></svg></button></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
         Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" class=\"[^\"]+\" disabled>Off</button><span class=\"[^\"]+\"></span><button type=\"button\" class=\"[^\"]+\" disabled><svg", html);
         Assert.Equal(1, toggles.Sends);
     }

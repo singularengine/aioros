@@ -2618,6 +2618,14 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is compiled
 - **Then** the plan is reusable and the model's chosen day is never written.
 
+### ENGINE-990: A tab control bound to its model's tab writes no other tab back
+
+*Precedent: a desktop window binds a `TabControl` once, to the model it starts with, and keeps it; the engine binds a fresh one to the model of every answer it renders. Avalonia's `SelectingItemsControl.EndUpdating` (12.2.1) leaves its update before it applies the `SelectedItem` its binding deferred, so a control that always keeps a selection (`SelectionMode.AlwaysSelected`, a tab control's) selects its first item as its items arrive and writes it back to the model before it selects the model's own; a desktop control given a new data context while it holds items does not. Found in the lab's Conductor, whose tab change rebuilds its tabs: the first tab written back replaced them, so the posted tab was no longer among them, and a click on a tab the engine answered showed the first pipeline.*
+
+- **Given** a `TabControl` whose `ItemsSource` and `SelectedItem` are bound to the model, a model choosing its second tab and a model choosing none
+- **When** the engine renders each
+- **Then** the first model is never written and its second tab is the selected one; the second model is written its first tab, as a desktop tab control bound to it writes it.
+
 ### ENGINE-588: A multi-binding that reads another element's layout names it
 
 *Precedent: Avalonia hands such a binding the element's `Bounds` once its layout ran, so the value follows the page's width and whatever the element holds (the lab's Darkroom clips its edited half from `#Frame.Bounds`, and the frame's size follows the selected crop and the window); a plan is written before any layout of the visitor's page, so the engine answers the page, which it renders as the desktop does, and the reason names the element and its property rather than the multi-binding alone, as React's and Svelte's compilers name the expression they cannot analyze.*

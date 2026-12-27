@@ -124,7 +124,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
         var html = await fixture.HtmlAsync("<StackPanel>" + string.Concat(placements.Select(placement =>
             $"""<Button Content="{placement}"><Button.Flyout><Flyout Placement="{placement}" VerticalOffset="4" HorizontalOffset="2"><TextBlock Text="x" /></Flyout></Button.Flyout></Button>""")) + "</StackPanel>");
 
-        var styles = Regex.Matches(html, "role=\"dialog\" class=\"[^\"]+\" style=\"position-anchor:--m[0-9]+;([^\"]*)\"").Select(match => match.Groups[1].Value).ToList();
+        var styles = Regex.Matches(html, "role=\"dialog\" data-aioros-outside=\"close\" class=\"[^\"]+\" style=\"position-anchor:--m[0-9]+;([^\"]*)\"").Select(match => match.Groups[1].Value).ToList();
         Assert.Equal(
             [
                 "position-area:bottom;margin-top:4px;translate:2px 0px;position-try-fallbacks:flip-block;",
@@ -140,6 +140,53 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
                 "position-area:center;translate:2px 4px;",
             ],
             styles);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-30")]
+    public async Task LightDismissedOverlaysAreWrittenWithWhatAPressOutsideThemDoesAsync()
+    {
+        var html = await fixture.HtmlAsync("""
+            <StackPanel>
+              <Button Content="Plain"><Button.Flyout><Flyout><TextBlock Text="Swallowed" /></Flyout></Button.Flyout></Button>
+              <Button Content="Passing"><Button.Flyout><Flyout OverlayDismissEventPassThrough="True"><TextBlock Text="Passed" /></Flyout></Button.Flyout></Button>
+              <DropDownButton Content="Menu"><DropDownButton.Flyout><MenuFlyout><MenuItem Header="Copy" /></MenuFlyout></DropDownButton.Flyout></DropDownButton>
+              <Border Width="40" Height="20" Background="Red"><Border.ContextMenu><ContextMenu><MenuItem Header="Rename" /></ContextMenu></Border.ContextMenu></Border>
+              <Border Width="40" Height="20" Background="Blue"><Border.ContextFlyout><MenuFlyout><MenuItem Header="Delete" /></MenuFlyout></Border.ContextFlyout></Border>
+              <Border Name="Anchor" Width="40" Height="20" Background="Green" />
+              <Popup PlacementTarget="{Binding #Anchor}" IsLightDismissEnabled="True"><TextBlock Text="Dismissed" /></Popup>
+              <Popup PlacementTarget="{Binding #Anchor}"><TextBlock Text="Kept" /></Popup>
+              <ComboBox SelectedIndex="0"><ComboBoxItem Content="One" /><ComboBoxItem Content="Two" /></ComboBox>
+            </StackPanel>
+            """);
+
+        string Outside(string inside) =>
+            Regex.Matches(html, "<(?:div popover|select)[^>]*>").Select(match => match.Value).Last(tag => html.IndexOf(tag, StringComparison.Ordinal) < html.IndexOf(inside, StringComparison.Ordinal)) is var tag
+                && Regex.Match(tag, "data-aioros-outside=\"([a-z]+)\"") is { Success: true } mark ? mark.Groups[1].Value : "-";
+
+        Assert.Equal(
+            ["close", "pass", "close", "pass", "close", "close", "-", "close"],
+            [Outside(">Swallowed<"), Outside(">Passed<"), Outside("Copy"), Outside("Rename"), Outside("Delete"), Outside(">Dismissed<"), Outside(">Kept<"), Outside("<option")]);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-31")]
+    public async Task AnOverlayNamesItsPassThroughElementByItsIdAsync()
+    {
+        var html = await fixture.HtmlAsync("""
+            <StackPanel>
+              <Menu><MenuItem Header="File"><MenuItem Header="Open" /></MenuItem></Menu>
+              <TextBox Name="Search" Width="200" />
+              <Button Content="Find"><Button.Flyout><Flyout OverlayInputPassThroughElement="{Binding #Search}"><TextBlock Text="Results" /></Flyout></Button.Flyout></Button>
+            </StackPanel>
+            """);
+
+        var bar = Regex.Match(html, "<menu role=\"menubar\" data-aioros-overlay id=\"([a-z0-9-]+)\"").Groups[1].Value;
+        var field = Regex.Match(html, "<input[^>]* id=\"([a-z0-9-]+)\"").Groups[1].Value;
+
+        Assert.Equal(["aioros-through1", "aioros-through2"], [bar, field]);
+        Assert.Matches("role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" data-aioros-through=\"" + bar + "\"[^>]*>.*Open", html);
+        Assert.Matches("role=\"dialog\" data-aioros-outside=\"close\" data-aioros-through=\"" + field + "\"[^>]*>.*Results", html);
     }
 
     [Fact]
@@ -164,8 +211,8 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """);
 
         Assert.Matches("<span class=\"hv\" data-aioros-overlay data-aioros-hover=\"m1\" data-open=\"500\" data-close=\"200\"><div class=\"[^\"]+\"></div>"
-            + "<div popover=\"hint\" id=\"m1\" role=\"dialog\" class=\"fly k[0-9a-f]+\" style=\"position-anchor:--hv;[^\"]*\"><div[^>]*>Card</div></div></span>", html);
-        Assert.Matches("<span class=\"hv\" data-aioros-overlay data-aioros-click=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"dialog\" class=\"fly k[0-9a-f]+\"[^>]*><div[^>]*>Clicked</div></div></span>", html);
+            + "<div popover=\"hint\" id=\"m1\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly k[0-9a-f]+\" style=\"position-anchor:--hv;[^\"]*\"><div[^>]*>Card</div></div></span>", html);
+        Assert.Matches("<span class=\"hv\" data-aioros-overlay data-aioros-click=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly k[0-9a-f]+\"[^>]*><div[^>]*>Clicked</div></div></span>", html);
         Assert.Matches("data-aioros-hover=\"m3\" data-open=\"700\" data-close=\"300\"><div[^>]*>Rest</div><div popover=\"hint\" id=\"m3\"", html);
     }
 
@@ -354,7 +401,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """, new Editor());
 
         var html = EngineFixture.Body(page);
-        var menu = Regex.Match(html, "role=\"menu\" data-aioros-overlay class=\"menu (k[0-9a-f]+)\"").Groups[1].Value;
+        var menu = Regex.Match(html, "role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu (k[0-9a-f]+)\"").Groups[1].Value;
         Assert.Contains("min-width:128px;background:#ffffff;border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-style:solid;border-radius:8px 8px 8px 8px;padding:4px 4px 4px 4px;box-shadow:0px 4px 6px -1px rgba(0,0,0,0.102);", Rule(page, menu), StringComparison.Ordinal);
         var label = Regex.Match(html, "<div role=\"none\" class=\"mi (?:s[0-9a-f]+ )?(k[0-9a-f]+)\"><span class=\"mh\">My Account</span></div>");
         Assert.True(label.Success, html);
@@ -444,14 +491,14 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """);
 
         var html = EngineFixture.Body(page);
-        var bar = Rule(page, Regex.Match(html, "<menu role=\"menubar\" data-aioros-overlay class=\"mb (k[0-9a-f]+)\">").Groups[1].Value);
+        var bar = Rule(page, Regex.Match(html, "<menu role=\"menubar\" data-aioros-overlay id=\"aioros-through1\" class=\"mb (k[0-9a-f]+)\">").Groups[1].Value);
         Assert.Contains("box-shadow:0px 1px 2px 0px rgba(0,0,0,0.051);", bar, StringComparison.Ordinal);
         Assert.Contains("align-items:center;gap:4px;", bar, StringComparison.Ordinal);
         var item = Regex.Match(html, "<li role=\"none\"><button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"mbi (s[0-9a-f]+) (k[0-9a-f]+)\" popovertarget=\"m1\"");
         Assert.True(item.Success, html);
         Assert.Contains("padding:0 8px 0 8px;min-height:28px;", Rule(page, item.Groups[2].Value), StringComparison.Ordinal);
         Assert.Contains($".{item.Groups[1].Value}:not(:disabled):has(+:popover-open){{background:#f5f5f5!important;color:#171717!important;}}", page.Css, StringComparison.Ordinal);
-        var menu = Regex.Match(html, "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-right;margin-top:8px;translate:-4px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\">");
+        var menu = Regex.Match(html, "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-right;margin-top:8px;translate:-4px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\">");
         Assert.True(menu.Success, html);
         Assert.StartsWith("width:max-content;min-width:192px;background:#ffffff;border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-style:solid;border-radius:8px 8px 8px 8px;padding:4px 4px 4px 4px;"
             + "box-shadow:0px 4px 6px -1px rgba(0,0,0,0.102),0px 2px 4px -2px rgba(0,0,0,0.102);", Rule(page, menu.Groups[1].Value), StringComparison.Ordinal);
@@ -528,8 +575,8 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m1\"><div class=\"[^\"]+\"></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/copy\"><span class=\"mh\">Copy</span></a></div></span>", html);
-        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/paste\"><span class=\"mh\">Paste</span></a></div></span>", html);
+        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m1\"><div class=\"[^\"]+\"></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"pass\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/copy\"><span class=\"mh\">Copy</span></a></div></span>", html);
+        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/paste\"><span class=\"mh\">Paste</span></a></div></span>", html);
         Assert.Equal(2, Regex.Count(html, "class=\"ctx\""));
         Assert.Contains("[popover].cm{position:fixed;inset:auto;left:var(--aioros-x,0);top:var(--aioros-y,0);margin:0}", await CssAsync(), StringComparison.Ordinal);
     }
@@ -580,7 +627,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             """);
 
         var html = EngineFixture.Body(page);
-        var match = Regex.Match(html, "role=\"dialog\" class=\"fly (k[0-9a-f]+) (en[0-9a-f]+)\"");
+        var match = Regex.Match(html, "role=\"dialog\" data-aioros-outside=\"close\" class=\"fly (k[0-9a-f]+) (en[0-9a-f]+)\"");
         Assert.True(match.Success, html);
         Assert.Contains("transition:opacity 200ms linear 0ms,display 200ms allow-discrete,overlay 200ms allow-discrete;", Rule(page, match.Groups[1].Value), StringComparison.Ordinal);
         var name = match.Groups[2].Value;
@@ -656,7 +703,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var name = Regex.Match(EngineFixture.Body(page), "role=\"dialog\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
+        var name = Regex.Match(EngineFixture.Body(page), "role=\"dialog\" data-aioros-outside=\"close\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
         Assert.Contains($".{name}{{transform-origin:50% 0%}}", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("transform-origin", centered.Css, StringComparison.Ordinal);
     }
@@ -715,7 +762,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        var name = Regex.Match(EngineFixture.Body(page), "role=\"dialog\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
+        var name = Regex.Match(EngineFixture.Body(page), "role=\"dialog\" data-aioros-outside=\"close\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
         Assert.Contains($"@starting-style{{.{name}.{name}.{name}.{name}{{opacity:0;transform:matrix(1,0,0,1,0,-8);}}}}", page.Css, StringComparison.Ordinal);
         Assert.Contains($"[popover].{name}:not(:popover-open){{opacity:0;transform:matrix(0.95,0,0,0.95,0,0);transition:opacity 100ms linear 0ms,transform 100ms linear 0ms,display 100ms allow-discrete,overlay 100ms allow-discrete;}}", page.Css, StringComparison.Ordinal);
     }
@@ -797,7 +844,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
 
         var body = EngineFixture.Body(page);
         var buttons = Regex.Matches(body, "<button[^>]*popovertarget[^>]*>").Select(match => match.Value).ToList();
-        var name = Regex.Match(body, "role=\"dialog\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
+        var name = Regex.Match(body, "role=\"dialog\" data-aioros-outside=\"close\" class=\"fly k[0-9a-f]+ (en[0-9a-f]+)\"").Groups[1].Value;
         Assert.Equal([true, true, false], buttons.Select(button => button.Contains(" data-switch", StringComparison.Ordinal)));
         var starting = $".{name}.{name}.{name}.{name}";
         Assert.Contains($"@starting-style{{{starting}[data-motion=from-end]{{opacity:0;transform:translateX(208px) matrix(1,0,0,1,0,-8);}}{starting}[data-motion=from-start]{{opacity:0;transform:translateX(-208px) matrix(1,0,0,1,0,-8);}}}}", page.Css, StringComparison.Ordinal);
@@ -815,7 +862,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
         return match.Groups[1].Value;
     }
 
-    [GeneratedRegex("role=\"dialog\" class=\"fly (k[0-9a-f]+)\"")]
+    [GeneratedRegex("role=\"dialog\" data-aioros-outside=\"close\" class=\"fly (k[0-9a-f]+)\"")]
     private static partial Regex FlyPattern();
 
     [GeneratedRegex("<span role=\"tooltip\" id=\"m1\" class=\"tt (k[0-9a-f]+) k[0-9a-f]+\" style=\"([^\"]*)\">Saves the file(<svg.*?</svg>)</span>")]

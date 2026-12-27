@@ -105,4 +105,19 @@ public sealed class LabPlanTests(EngineFixture fixture)
         Assert.False(page.Reusable);
         Assert.Contains("Border.Clip is bound with a MultiBinding that reads #Frame.Bounds, which Avalonia's layout gives Frame at the page's size and the plan cannot know before the page is laid out", page.Failure, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-990")]
+    public async Task ATabControlBoundToItsModelsTabWritesNoOtherTabBackAsync()
+    {
+        const string Body = """<TabControl ItemsSource="{Binding Tabs}" SelectedItem="{Binding Tab}" />""";
+        var chosen = new ChosenTab("Nightly");
+        var html = await fixture.HtmlAsync(Body, chosen);
+        var none = new ChosenTab(null);
+        await fixture.HtmlAsync(Body, none);
+
+        Assert.Empty(chosen.Written);
+        Assert.Matches("aria-selected=\"true\"[^>]*>(<[^>]*>)*Nightly", html);
+        Assert.Equal(["Release"], none.Written);
+    }
 }

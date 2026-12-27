@@ -213,7 +213,7 @@ const retireStyles = styles => {
     });
     pointerModule || importWhenPresent("[data-aioros-pointer]", "/_aioros/pointer.js", x => pointerModule = x);
     morphModule || importWhenPresent("[data-aioros-morph]", "/_aioros/morph.js", x => morphModule = x);
-    overlayModule || importWhenPresent("[data-aioros-overlay]", "/_aioros/overlay.js", x => {
+    overlayModule || importWhenPresent("[data-aioros-overlay],[data-aioros-outside]", "/_aioros/overlay.js", x => {
       overlayModule = x;
       const [t, cx, cy] = earlyMenu || [];
       earlyMenu = 0;

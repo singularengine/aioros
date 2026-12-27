@@ -95,7 +95,7 @@ internal static class AttachedWriters
                 FlyoutWriters.Opened(panel, control, presenter => FlyoutWriters.WriteFlyout(context, id, panel, control, presenter, kind, "--hv"));
                 break;
             case MenuFlyout menu:
-                FlyoutWriters.Opened(menu, control, presenter => MenuWriters.WritePopover(context, id, menu.Items, control, $"position-anchor:--hv;{Placements.Of(menu)}", presenter));
+                FlyoutWriters.Opened(menu, control, presenter => MenuWriters.WritePopover(context, id, menu.Items, control, $"position-anchor:--hv;{Placements.Of(menu)}", presenter, outside: OutsidePresses.Of(context, menu)));
                 break;
         }
     }
@@ -106,14 +106,14 @@ internal static class AttachedWriters
     {
         if (control.ContextMenu is { } menu)
         {
-            Probes.With(control, menu, surface => MenuWriters.WritePopover(context, id, menu.Items, control, string.Empty, surface, "cm"));
+            Probes.With(control, menu, surface => MenuWriters.WritePopover(context, id, menu.Items, control, string.Empty, surface, "cm", OutsidePresses.Passes));
             return;
         }
 
         switch (control.ContextFlyout)
         {
             case MenuFlyout flyout:
-                FlyoutWriters.Opened(flyout, control, presenter => MenuWriters.WritePopover(context, id, flyout.Items, control, string.Empty, presenter, "cm"));
+                FlyoutWriters.Opened(flyout, control, presenter => MenuWriters.WritePopover(context, id, flyout.Items, control, string.Empty, presenter, "cm", OutsidePresses.Of(context, flyout)));
                 break;
             case Flyout panel:
                 FlyoutWriters.Opened(panel, control, presenter => FlyoutWriters.WriteFlyout(context, id, panel, control, presenter, string.Empty, null, "cm"));

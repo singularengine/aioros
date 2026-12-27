@@ -73,8 +73,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </Menu>
             """);
 
-        Assert.Matches("^<menu role=\"menubar\" data-aioros-overlay class=\"mb[^\"]*\"><li role=\"none\"><button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"mbi [^\"]+\" popovertarget=\"m1\" style=\"anchor-name:--m1\">File</button>"
-            + "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m1;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/docs\"><span class=\"mh\">Docs</span></a></div></li>"
+        Assert.Matches("^<menu role=\"menubar\" data-aioros-overlay id=\"aioros-through1\" class=\"mb[^\"]*\"><li role=\"none\"><button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"mbi [^\"]+\" popovertarget=\"m1\" style=\"anchor-name:--m1\">File</button>"
+            + "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" data-aioros-through=\"aioros-through1\" class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m1;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/docs\"><span class=\"mh\">Docs</span></a></div></li>"
             + "<li role=\"none\"><a role=\"menuitem\" class=\"mbi [^\"]+\" href=\"/help\"><span class=\"mh\">Help</span></a></li></menu>$", html);
     }
 
@@ -217,7 +217,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
 
         var html = EngineFixture.Body(page);
         Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Info</button>"
-            + "<div popover id=\"m1\" role=\"dialog\" class=\"fly (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-left;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><div[^>]*>Details</div></div>", html);
+            + "<div popover id=\"m1\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-left;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><div[^>]*>Details</div></div>", html);
         var look = System.Text.RegularExpressions.Regex.Match(html, "class=\"fly (k[0-9a-f]+)\"").Groups[1].Value;
         Assert.Matches($"\\.{look}\\{{width:max-content;min-width:96px;max-width:456px;background:#f2f2f2;border-color:[^;]+;border-width:1px 1px 1px 1px;border-style:solid;border-radius:5px 5px 5px 5px;padding:11px 12px 12px 12px;box-shadow:none;", page.Css);
     }
@@ -425,7 +425,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             + "<li><button type=\"submit\" name=\"_btn\" value=\"0\\|\" class=\"cbb [^\"]+\"><svg [^>]*width=\"16\"[^>]*>.*?</svg><span class=\"cbl\">Save</span></button></li>"
             + "<li role=\"separator\" class=\"cbs\" style=\"background:[^\"]+\"></li>"
             + "<li><button type=\"button\" class=\"cbb cbm\" popovertarget=\"m1\" style=\"anchor-name:--m1;[^\"]*\" aria-label=\"More\"><svg[^>]*>.*?</svg></button>"
-            + "<div popover id=\"m1\" class=\"menu mn[0-9a-f]+\" style=\"position-anchor:--m1;[^\"]*\"><button type=\"submit\" name=\"_btn\" value=\"1\\|\" class=\"mi\" disabled><span>Delete</span></button><hr>"
+            + "<div popover id=\"m1\" data-aioros-outside=\"close\" class=\"menu mn[0-9a-f]+\" style=\"position-anchor:--m1;[^\"]*\"><button type=\"submit\" name=\"_btn\" value=\"1\\|\" class=\"mi\" disabled><span>Delete</span></button><hr>"
             + "<button type=\"submit\" name=\"_btn\" value=\"2\\|recent\" class=\"mi\"><span>Open</span></button></div></li></menu>$", html);
         Assert.Equal("recent", editor.Opened);
     }

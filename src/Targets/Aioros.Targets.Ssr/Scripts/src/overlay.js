@@ -204,6 +204,39 @@ doc.addEventListener("pointerdown", e => {
   const w = closest(e.target, "[data-aioros-click]");
   w && (w.o = byId(w.dataset.aiorosClick)?.matches(":popover-open"));
 }, true);
+const outside = "[data-aioros-outside]:popover-open" + (CSS.supports("selector(:open)") ? ",select[data-aioros-outside]:open" : ""),
+  passes = (p, t) => {
+    const k = p.dataset.aiorosThrough;
+    return k && byId(k)?.contains(t);
+  },
+  hold = e => {
+    if (held && (e.type != "click" || e.detail)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  };
+let held,
+  kept = [];
+addEventListener("pointerdown", e => {
+  const t = e.target,
+    s = [...doc.querySelectorAll(outside)].filter(p => !p.contains(t));
+  kept = s.filter(p => passes(p, t));
+  const d = s.filter(p => !kept.includes(p));
+  held = d.some(p => p.dataset.aiorosOutside == "close");
+  d.forEach(p => (held || e.button) && !p.matches("select") && hide(p));
+  held && e.stopImmediatePropagation();
+}, true);
+["mousedown", "pointerup", "mouseup", "auxclick", "dblclick", "contextmenu"].forEach(k => addEventListener(k, hold, true));
+["touchstart", "touchend"].forEach(k => addEventListener(k, e => held && e.stopImmediatePropagation(), {
+  capture: true,
+  passive: true
+}));
+addEventListener("click", e => {
+  kept.forEach(p => p.isConnected && !p.matches(":popover-open") && show(p));
+  kept = [];
+  hold(e);
+}, true);
+addEventListener("keydown", () => held = 0, true);
 doc.addEventListener("beforetoggle", e => {
   const p = e.target;
   e.newState == "open" && p.dataset && (p.w ? p.w = 0 : delete p.dataset.motion);

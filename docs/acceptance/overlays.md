@@ -2,7 +2,7 @@
 
 Overlay behaviors declared in the markup the control writers write (`data-aioros-overlay`), run by a module of the framework's script (`src/Targets/Aioros.Targets.Ssr/Documents/OverlayScript.cs`, loaded by `Scripts.cs` only where a page declares it), and the prompts and notices the framework's script shows (`Scripts.cs`). The behaviors follow the WAI-ARIA Authoring Practices (menu, menubar, tooltip, dialog patterns) and Radix's primitives where the APG leaves a choice; the popover API and the `<dialog>` element give the rest (light dismiss, Escape, the top layer, the focus given back). The app never writes these attributes or any script.
 
-19 criteria. Each has an identifier and exactly one test.
+31 criteria. Each has an identifier and exactly one test.
 
 ## Overlay script
 
@@ -94,6 +94,63 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **Then** the second popover opens with `data-motion="from-end"` and the first closes with `data-motion="to-start"`; moving back onto the first opens it with `from-start` and closes the second with `to-end`; a click on the second while the first is open does the same as the pointer; an opening that replaces nothing (after the row closed) carries no `data-motion`, and the third button, unmarked, never sets one.
 
 *Precedent: Radix NavigationMenu, which sets `data-motion` on the content it shows and the one it hides from their items' order.*
+
+### OVERLAY-25: A press outside a closing popover only closes it
+
+*Precedent: Avalonia's `Popup.PointerPressedDismissOverlay` closes a light-dismissed popup on a press of its `LightDismissOverlayLayer` and raises the press again on the element under it only when `OverlayDismissEventPassThrough` is set, which it is not by default (`Popup.cs`, `LightDismissOverlayLayer.cs`; `FlyoutTests.Light_Dismiss_No_Event_Pass_Through_To_Button`, Avalonia 12.2.1); Radix's `DismissableLayer` with `disableOutsidePointerEvents` (its modal `DropdownMenu`) does the same on the web. The browser's own light dismiss lets the press through. Found in the lab's Fern, where a click on another plant card while a card's flyout was open selected that card.*
+
+- **Given** a popover marked `data-aioros-outside="close"`, opened by its trigger, over a page holding a button, a checkbox and a text field
+- **When** the visitor clicks the button, then reopens the popover and clicks the checkbox, then reopens it and right-clicks the page, then reopens it and clicks its trigger
+- **Then**
+  - Each press closes the popover, and the button receives no `pointerdown`, `mousedown`, `pointerup`, `mouseup` or `click`, the checkbox stays unchecked with no `change`, the right click opens no menu (its `contextmenu` is prevented), and the press on the trigger leaves the popover closed
+  - The focus does not move to what was under the press
+  - With the popover closed, a click on the button and Enter on the focused button reach it.
+
+### OVERLAY-26: A press inside a popover closes only the closing popover above it
+
+- **Given** a popover holding a button and a nested popover marked `data-aioros-outside="close"`, both open
+- **When** the visitor clicks the outer popover's button
+- **Then** the nested popover closes, the outer one stays open, and the button receives no `click`.
+
+### OVERLAY-27: A popover that passes the press closes and lets it through
+
+*Precedent: `OverlayDismissEventPassThrough="True"` raises the press on the element under the overlay (`Popup.PassThroughEvent`) and a context menu sets it (`ContextMenu.cs`); Avalonia closes on a press of any button, where the browser's light dismiss closes only on the primary one.*
+
+- **Given** a popover marked `data-aioros-outside="pass"`, opened, over a button
+- **When** the visitor clicks the button, then reopens the popover and right-clicks the page
+- **Then** the click closes the popover and reaches the button, and the right click closes it too.
+
+### OVERLAY-28: A press on the pass-through element reaches it and leaves the popover open
+
+*Precedent: `OverlayInputPassThroughElement` takes its element out of the overlay's hit test (`LightDismissOverlayLayer.HitTest`), so a press there reaches the element and closes nothing; Fluent's menu bar items pass the bar (`Menu.xaml`), Aioros.Cosmo's navigation menu its row.*
+
+- **Given** a popover marked `data-aioros-outside="close"` and `data-aioros-through="bar"`, opened, and a button inside the element whose id is `bar`, beside another button
+- **When** the visitor clicks the marked element's button, then the other button
+- **Then** the first click reaches its button and the popover stays open; the second closes it and does not reach its button.
+
+### OVERLAY-29: A press outside an open select's list only closes it
+
+*Precedent: Avalonia's `ComboBox` drops its list down in a light-dismissed popup that does not pass the press (`ComboBox.xaml`); the customizable select (`appearance:base-select`) lets it through as a popover does.*
+
+- **Given** a customizable select marked `data-aioros-outside="close"` with its list open, over a button
+- **When** the visitor clicks the button
+- **Then** the list closes and the button receives no `click`.
+
+## Light dismiss
+
+### OVERLAY-30: Light-dismissed overlays are written with what a press outside them does
+
+*Precedent: `PopupFlyoutBase` hands its `OverlayDismissEventPassThrough` to its popup (`PopupFlyoutBase.cs`), a `ContextMenu` sets it, a `ComboBox`'s and a `CalendarDatePicker`'s template popups and a `CommandBar`'s overflow popup are light dismissed without it (Fluent's `ComboBox.xaml`, `CalendarDatePicker.xaml`, `CommandBar.xaml`), and a `Popup` is light dismissed only with `IsLightDismissEnabled`.*
+
+- **Given** a page with a button's flyout, a flyout with `OverlayDismissEventPassThrough="True"`, a drop-down button's menu flyout, a control's context menu, a control's context flyout, a popup with `IsLightDismissEnabled="True"`, one without, and a combo box
+- **When** the page is rendered
+- **Then** the button's flyout, the menu flyout, the context flyout, the light-dismissed popup and the combo box's `<select>` are marked `data-aioros-outside="close"`, the flyout that passes the press and the context menu `data-aioros-outside="pass"`, and the popup without light dismiss carries no mark.
+
+### OVERLAY-31: An overlay names its pass-through element by its id
+
+- **Given** a page with a menu bar with a menu, and a button's flyout whose `OverlayInputPassThroughElement` is a text box written before it
+- **When** the page is rendered
+- **Then** the bar's `<menu>` has the id `aioros-through1` and its menu is marked `data-aioros-outside="close"` and `data-aioros-through="aioros-through1"`, and the text box's input has the id `aioros-through2`, which the flyout names in `data-aioros-through`.
 
 ## Modal
 

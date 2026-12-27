@@ -76,7 +76,7 @@ public sealed class SelectThemeTests(EngineFixture fixture)
 
         Assert.Contains("<option value=\"\" disabled hidden selected>Pick a fruit</option><option value=\"0\">Apple</option><option value=\"1\">Pear</option>", ControlHarness.OrdinalBody(page, new Basket { Fruit = null! }), StringComparison.Ordinal);
         Assert.Contains("<option value=\"\" disabled hidden>Pick a fruit</option><option value=\"0\">Apple</option><option value=\"1\" selected>Pear</option>", ControlHarness.OrdinalBody(page, new Basket { Fruit = "Pear" }), StringComparison.Ordinal);
-        Assert.Matches("<select name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" disabled><option value=\"0\" selected>Off</option></select>", ControlHarness.OrdinalBody(page, new Basket()));
+        Assert.Matches("<select name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" data-aioros-outside=\"close\" disabled><option value=\"0\" selected>Off</option></select>", ControlHarness.OrdinalBody(page, new Basket()));
         Assert.Matches(":has\\(>option\\[value=\"\"\\]:checked\\)\\{color:#737373\\}", page.Css);
     }
 

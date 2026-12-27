@@ -12,7 +12,7 @@ internal static class NavigationFamily
     [
         new ControlWriter<SplitView>(SplitViewWriters.Write),
         new ControlWriter<Expander>(CompositeWriters.WriteExpander),
-        new ControlWriter<Menu>(MenuWriters.WriteMenu),
+        new ControlWriter<Menu>(MenuBarWriters.WriteMenu),
         new ControlWriter<FlyoutPresenter>(FlyoutWriters.WritePresenter),
         new ControlWriter<global::Avalonia.Controls.Primitives.Popup>(PopupWriters.Write, PopupWriters.Writes),
         new ControlWriter<DataValidationErrors>(OverlayWriters.WriteValidation),

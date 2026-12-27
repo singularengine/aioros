@@ -45,7 +45,7 @@ internal static class PopupWriters
         context.Sheet.AddRule("fly", FlyoutWriters.FlyCss);
         var kind = popup.IsLightDismissEnabled ? "auto" : "manual";
         var open = popup.IsOpen ? " data-aioros-open" : string.Empty;
-        context.Plan.Literal($"<div popover=\"{kind}\" class=\"fly\"{open} style=\"position-anchor:{anchor};{Placements.Of(popup)}\">");
+        context.Plan.Literal($"<div popover=\"{kind}\"{OutsidePresses.Of(context, popup)} class=\"fly\"{open} style=\"position-anchor:{anchor};{Placements.Of(popup)}\">");
         if (popup.IsOpen && child.IsAttachedToVisualTree())
         {
             context.Write(child, ParentKind.Column);

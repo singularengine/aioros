@@ -37,7 +37,7 @@ public static class PageComposer
         for (var index = 0; index < controls.Count; index++)
         {
             var control = controls[index]();
-            control.DataContext = index < models.Length ? models[index] : null;
+            BoundSelections.Show(control, index < models.Length ? models[index] : null);
             FreshValues.Snapshot(control, control.DataContext);
             if (chain.Count > 0 && OutletOf(chain[^1]) is { } outlet)
             {
@@ -202,7 +202,7 @@ public static class PageComposer
 
         if (control is not ContentControl host)
         {
-            control.DataContext = model is ViewState ? null : model;
+            BoundSelections.Show(control, model is ViewState ? null : model);
             FreshValues.Snapshot(control, control.DataContext);
             return;
         }
@@ -215,7 +215,7 @@ public static class PageComposer
         }
 
         var content = ReferenceEquals(model, ViewState.Failed) ? ViewError(sources, page) : ReferenceEquals(model, ViewState.Hidden) ? null : held;
-        control.DataContext = model is ViewState ? null : model;
+        BoundSelections.Show(control, model is ViewState ? null : model);
         if (!ReferenceEquals(host.Content, content))
         {
             host.Content = content;

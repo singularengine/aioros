@@ -295,7 +295,7 @@ internal sealed class KeptPages(XamlSources sources, int limit)
             var model = index < models.Length ? models[index] : null;
             if (!ReferenceEquals(chain[index].DataContext, model))
             {
-                chain[index].DataContext = model;
+                BoundSelections.Show(chain[index], model);
             }
         }
     }

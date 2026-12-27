@@ -168,6 +168,26 @@ public sealed class Sequence(params bool[] steps)
     public ImmutableArray<Beat> Steps { get; } = [.. steps.Select(static on => new Beat(on))];
 }
 
+/// <summary>Pipelines shown as tabs whose chosen one is bound two way, and which records every tab its view writes back.</summary>
+public sealed class ChosenTab(string? tab)
+{
+    private string? _tab = tab;
+
+    public ImmutableArray<string> Tabs { get; } = ["Release", "Nightly", "Docs"];
+
+    public List<string?> Written { get; } = [];
+
+    public string? Tab
+    {
+        get => _tab;
+        set
+        {
+            Written.Add(value);
+            _tab = value;
+        }
+    }
+}
+
 /// <summary>A week whose chosen day is bound two way, and which records every day its view writes back.</summary>
 public sealed class ChosenDay
 {

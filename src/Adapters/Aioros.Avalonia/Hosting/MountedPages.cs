@@ -35,7 +35,7 @@ internal sealed record MountedPage(Window Window, ImmutableArray<Control> Chain)
     {
         for (var index = 0; index < Chain.Length; index++)
         {
-            Chain[index].DataContext = index < models.Length ? models[index] : null;
+            BoundSelections.Show(Chain[index], index < models.Length ? models[index] : null);
             Plans.FreshValues.Snapshot(Chain[index], Chain[index].DataContext);
         }
     }

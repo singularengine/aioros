@@ -30,6 +30,8 @@ public sealed class ModelGraph
     /// <summary>The number of objects the graph holds.</summary>
     public int Count => _nodes.Count;
 
+    internal PageSnapshot? Page { get; private init; }
+
     internal IReadOnlyList<GraphNode> Nodes => _nodes;
 
     /// <summary>Walks the graph of <paramref name="models"/>, those of the slots <paramref name="slots"/> accepts, or all of them.</summary>
@@ -40,7 +42,7 @@ public sealed class ModelGraph
     public static ModelGraph Capture(PageSnapshot page, ImmutableArray<object?> models, Func<int, bool>? slots = null)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var graph = new ModelGraph();
+        var graph = new ModelGraph { Page = page };
         if (models.IsDefault)
         {
             return graph;
@@ -67,7 +69,7 @@ public sealed class ModelGraph
     {
         ArgumentNullException.ThrowIfNull(other);
         ArgumentNullException.ThrowIfNull(slots);
-        var graph = new ModelGraph { Problem = Problem ?? other.Problem };
+        var graph = new ModelGraph { Problem = Problem ?? other.Problem, Page = Page ?? other.Page };
         foreach (var node in _nodes.Where(node => !slots(node.Slot)).Concat(other._nodes.Where(node => slots(node.Slot))).Where(node => graph._byInstance.TryAdd(node.Instance, node)))
         {
             graph._nodes.Add(node);
@@ -113,15 +115,16 @@ public sealed class ModelGraph
     }
 
     /// <summary>
-    /// The root members (<c>slot.field</c>) of <paramref name="bases"/> under which this graph, built by a post's loaders,
-    /// holds other objects or values than the graph a snapshot was taken against (<see cref="SnapshotDelta.Bases"/>).
+    /// What this graph, built by a post's loaders, holds under the root members (<c>slot.field</c>) a snapshot names, against
+    /// what the graph it was taken against held there (<see cref="SnapshotDelta.Bases"/>): the members whose data changed,
+    /// those of them whose objects moved, and where each object the snapshot names is now.
     /// </summary>
-    /// <param name="bases">The snapshot's digests by member.</param>
-    /// <returns>The members whose data changed since, and those of them whose objects moved.</returns>
-    public SnapshotDrift Drifted(IReadOnlyDictionary<string, string> bases)
+    /// <param name="baseline">The snapshot's digests.</param>
+    /// <returns>The drift.</returns>
+    public SnapshotDrift Drifted(SnapshotBaseline baseline)
     {
-        ArgumentNullException.ThrowIfNull(bases);
-        return SnapshotBases.Drifted(this, bases);
+        ArgumentNullException.ThrowIfNull(baseline);
+        return SnapshotPairs.Drifted(this, baseline);
     }
 
     internal GraphNode? At(string place) => _byPlace.GetValueOrDefault(place);

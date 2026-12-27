@@ -124,15 +124,26 @@ public sealed class SnapshotDelta
     }
 
     /// <summary>
-    /// The digests of what <paramref name="baseline"/>, the graph the post's loaders built, holds under each root member the
-    /// entries name, so the next post restores nothing under a member whose data changed since (<see cref="ModelGraph.Drifted"/>).
+    /// What <paramref name="baseline"/>, the graph the post's loaders built, holds under each root member the entries name,
+    /// and the identity of each object the entries name there, so the next post finds those objects where its loaders built
+    /// them, and restores nothing under a member whose objects moved since (<see cref="ModelGraph.Drifted"/>).
     /// </summary>
     /// <param name="baseline">The graph the delta was taken against.</param>
-    /// <returns>The digests by member (<c>slot.field</c>).</returns>
-    public IReadOnlyDictionary<string, string> Bases(ModelGraph baseline)
+    /// <returns>The digests.</returns>
+    public SnapshotBaseline Bases(ModelGraph baseline)
     {
         ArgumentNullException.ThrowIfNull(baseline);
-        return SnapshotBases.Of(baseline, Touched().Where(member => !LeftOut(member)));
+        var members = SnapshotBases.Of(baseline, Touched().Where(member => !LeftOut(member)));
+        var objects = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (place, created) in Anchors())
+        {
+            if (Member(place) is { } member && members.ContainsKey(member) && !objects.ContainsKey(place) && (created ? _current : baseline).At(place) is { } node)
+            {
+                objects[place] = SnapshotBases.Identity(_page, node);
+            }
+        }
+
+        return new SnapshotBaseline(members, objects);
     }
 
     /// <summary>Writes the entries as a JSON array into <paramref name="writer"/>.</summary>
@@ -201,6 +212,19 @@ public sealed class SnapshotDelta
                 {
                     yield return member;
                 }
+            }
+        }
+    }
+
+    private IEnumerable<(string Place, bool Created)> Anchors()
+    {
+        var placed = _entries.Select(static entry => entry.Place).ToHashSet(StringComparer.Ordinal);
+        foreach (var entry in _entries)
+        {
+            yield return (entry.Moved ?? entry.Place, entry.Mode != SameMode && entry.Mode >= 0);
+            foreach (var place in (entry.All ?? []).Concat(entry.Changed?.Values ?? Enumerable.Empty<SnapshotAtom>()).SelectMany(Referenced).Where(place => !placed.Contains(place)))
+            {
+                yield return (place, false);
             }
         }
     }

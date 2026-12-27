@@ -54,11 +54,14 @@ public sealed class SnapshotRestore : IDisposable
     public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, out string? why) =>
         Read(page, entries, dropped, SnapshotDrift.None, out why);
 
-    /// <summary>Reads a snapshot's entries, leaving out those under the root members whose data changed since it was taken (<see cref="ModelGraph.Drifted"/>).</summary>
+    /// <summary>
+    /// Reads a snapshot's entries, leaving out those under the root members whose objects moved since it was taken, and
+    /// naming each object where the loaders built it now (<see cref="ModelGraph.Drifted"/>).
+    /// </summary>
     /// <param name="page">The page's graph.</param>
     /// <param name="entries">The entries' JSON array.</param>
     /// <param name="dropped">The root members the snapshot left out for their size.</param>
-    /// <param name="drifted">The root members whose data changed since the snapshot was taken.</param>
+    /// <param name="drifted">What changed under the root members the snapshot names since it was taken.</param>
     /// <param name="why">Why the entries were refused.</param>
     /// <returns>The snapshot, or nothing when its entries are not well formed.</returns>
     public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, SnapshotDrift drifted, out string? why)
@@ -141,7 +144,12 @@ public sealed class SnapshotRestore : IDisposable
         object? target;
         if (!_byPlace.TryGetValue(place, out var entry))
         {
-            target = _fresh!.At(place)?.Instance;
+            if (_drifted.Now(place) is not { } now)
+            {
+                return _targets[place] = null;
+            }
+
+            target = _fresh!.At(now)?.Instance;
             if (target is null)
             {
                 return Refused($"it names {place}, which the models built anew do not hold");
@@ -149,7 +157,12 @@ public sealed class SnapshotRestore : IDisposable
         }
         else if (entry.Type is not { } type)
         {
-            target = _fresh!.At(entry.Moved ?? place)?.Instance;
+            if (_drifted.Now(entry.Moved ?? place) is not { } now)
+            {
+                return _targets[place] = null;
+            }
+
+            target = _fresh!.At(now)?.Instance;
             if (target is null || !_claimed.Add(target))
             {
                 return Refused($"it names {entry.Moved ?? place}, which the models built anew do not hold, or names it twice");
@@ -179,7 +192,7 @@ public sealed class SnapshotRestore : IDisposable
     private object? Created(Entry entry, int type)
     {
         var shape = _page.Types[type];
-        if (entry.Adopts && !Beneath(entry.Place) && _fresh!.At(entry.Place) is { } at && at.Type == type && !_claimed.Contains(at.Instance) && Adopted(entry, shape, at.Instance) is { } adopted)
+        if (entry.Adopts && !Beneath(entry.Place) && _drifted.Now(entry.Place) is { } now && _fresh!.At(now) is { } at && at.Type == type && !_claimed.Contains(at.Instance) && Adopted(entry, shape, at.Instance) is { } adopted)
         {
             return adopted;
         }
@@ -307,14 +320,12 @@ public sealed class SnapshotRestore : IDisposable
     }
 
     private bool Kept(Entry entry) =>
-        _drifted.Changed.Count == 0
-        || (!Under(entry.Place, _drifted.Reshaped) && !(entry.Moved is { } from && Under(from, _drifted.Reshaped))
-            && (!Under(entry.Place, _drifted.Changed) || (entry.Type is null && entry.Moved is null && entry.Parts.ValueKind == JsonValueKind.Object)));
+        _drifted.Reshaped.Count == 0 || (entry.Type is null && entry.Parts.ValueKind != JsonValueKind.Array) || !Under(entry.Place, _drifted.Reshaped);
 
     private static bool Under(string place, ImmutableHashSet<string> members) =>
         members.Count > 0 && SnapshotBases.Member(place) is { } member && members.Contains(member);
 
-    private static bool Placed(string place) =>
+    internal static bool Placed(string place) =>
         place.Length is > 0 and <= ModelGraph.MaxPlace && place[0] != '.' && place[^1] != '.' && !place.Contains("..", StringComparison.Ordinal) && place.All(static c => c is '.' or (>= '0' and <= '9'));
 
     private object? Refused(string why)

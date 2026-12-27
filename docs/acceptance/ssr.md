@@ -2874,13 +2874,41 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a post's `_k` restores the value the setter now refuses
 - **Then** the post is answered `303` back to the page instead of `500`, a warning names the page and the exception, and the page loaded anew answers its next post `200`.
 
-### SSR-961: A snapshot holding nested groups opens
+### SSR-963: A snapshot holding nested groups opens
 
 *Found in the lab's Apiary on the snapshot's first pack: its graph holds structs and tuples inside entries, and the `_k` wrapper was parsed four levels deep, so its second post was refused as stale.*
 
 - **Given** a page whose graph writes its note inside six nested groups (structs within tuples), under the host's Data Protection seal
 - **When** a button changes the note, then another button reads it
 - **Then** both posts answer `200` and the second command sees the note the first wrote.
+
+### SSR-964: A member whose loaded objects moved keeps its list as built and what the post changed on its objects
+
+*Precedent: React Router and Remix revalidate the loaders' data after an action; React reconciles a keyed list, keeping each item's state where its key went.*
+
+- **Given** a board whose cards are loaded from a store (Apples, Bread, Cheese), with no key field, written as the build would describe it, under a seal
+- **When** a post ticks Bread, picks Cheese and adds a Dates card, the store then gets Zest inserted first, and the next post restores that post's kept state
+- **Then** it is taken back; the board's cards are Zest, Apples, Bread, Cheese as the loaders built them (the Dates card the post added stays out, the list being the loaders'), Bread is ticked, and the picked card is the loaders' Cheese, found by its identity rather than at the place it had.
+
+### SSR-965: What a post changed is kept under a member whose loaded values change on every post
+
+*Precedent: the desktop loads once and keeps what the visitor changed; a loader that stamps its data with the time or a seed must not make the web forget it.*
+
+- **Given** the board whose loader stamps every card with the number of the post that loaded it
+- **When** one post ticks Bread, the next restores it, adds a Dates card, ticks Cheese and picks Apples, and a third post restores that
+- **Then** the third post's cards are Apples, Bread ticked, Cheese ticked and Dates, its picked card is its own Apples, and the stamps are the third load's.
+
+### SSR-966: What a post changed follows an object the loaders swapped with another of its type
+
+- **Given** the board, once with no key field and once with its first field named `Id`
+- **When** a post ticks Apples and picks Bread, the store then swaps Apples and Bread (and, with a key, relabels Apples "Green apples"), and the next post restores that post's kept state
+- **Then** the tick is on Apples (or Green apples), now second, not on Bread, now first, and the picked card is Bread: each object is found by its key, or by its type and its values when it has none.
+
+### SSR-967: A baseline that does not parse is refused, one that does not match restores nothing it names
+
+- **Given** the board and a kept state, sealed for it, whose entries tick Bread
+- **When** its `b` is an array, holds a digest of another length or a member that is not a place, or its `i` holds a number, a digest of another length, a place under a member its `b` does not name, or is an array; then when its `b` and `i` are well formed but match nothing the loaders built; then when it carries no `b`
+- **Then** each malformed one is refused as not parsing (the post is answered as stale, never an error), the one that matches nothing is taken back without ticking Bread, and the one without digests ticks Bread.
 
 ## Carried page state
 

@@ -37,9 +37,6 @@ public sealed partial class KeptStates : IDisposable
 
     private const string GraphEntry = "g";
 
-    private const string BasesEntry = "b";
-
-    private const int MaxBases = 4096;
 
     private const byte Plain = (byte)'J';
 
@@ -172,7 +169,7 @@ public sealed partial class KeptStates : IDisposable
                 return true;
             }
 
-            if (Bases(root) is not { } bases)
+            if (SnapshotBaseline.Read(root) is not { } bases)
             {
                 return Refuse($"its kept state ({Field}) does not parse");
             }
@@ -303,7 +300,7 @@ public sealed partial class KeptStates : IDisposable
         }
     }
 
-    private static string Json(SnapshotDelta delta, string? culture, IReadOnlyDictionary<string, string> bases)
+    private static string Json(SnapshotDelta delta, string? culture, SnapshotBaseline bases)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -325,16 +322,7 @@ public sealed partial class KeptStates : IDisposable
                 writer.WriteEndArray();
             }
 
-            if (bases.Count > 0)
-            {
-                writer.WriteStartObject(BasesEntry);
-                foreach (var (member, digest) in bases.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
-                {
-                    writer.WriteString(member, digest);
-                }
-
-                writer.WriteEndObject();
-            }
+            bases.Write(writer);
 
             if (!delta.IsEmpty)
             {
@@ -437,30 +425,6 @@ public sealed partial class KeptStates : IDisposable
         }
     }
 
-    private static Dictionary<string, string>? Bases(JsonElement root)
-    {
-        if (!root.TryGetProperty(BasesEntry, out var entry))
-        {
-            return [];
-        }
-
-        if (entry.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        var bases = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var member in entry.EnumerateObject())
-        {
-            if (bases.Count >= MaxBases || member.Name.Length > ModelGraph.MaxPlace || member.Value.ValueKind != JsonValueKind.String || !bases.TryAdd(member.Name, member.Value.GetString()!))
-            {
-                return null;
-            }
-        }
-
-        return bases;
-    }
-
     private static string? Culture() =>
         PageCultures.Following is { } followed && (CultureInfo.CurrentCulture.Name != followed.StartedCulture.Name || CultureInfo.CurrentUICulture.Name != followed.Started.Name)
             ? CultureInfo.CurrentCulture.Name + "|" + CultureInfo.CurrentUICulture.Name
@@ -495,7 +459,7 @@ public sealed partial class KeptStates : IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The kept state of {Path} could not be restored into the view models built anew: {Reason}; the post is answered as stale and the page loads anew")]
     private static partial void NotRestored(ILogger logger, string path, string reason);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The data the loaders of {Path} build under {Members} changed since its kept state was written: a member whose objects moved stays as the loaders built it, and under the others only what the post changed on objects that kept their place is restored")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The data the loaders of {Path} build under {Members} changed since its kept state was written: a member whose objects moved stays as the loaders built it, and under the others what the post changed follows each object to where the loaders built it")]
     private static partial void Drifted(ILogger logger, string path, string members);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The view models of {Path} are not carried to the next post: {Problem}; name what each post may build again in the page's a:Web.Forget")]

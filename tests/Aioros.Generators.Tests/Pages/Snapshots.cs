@@ -60,7 +60,7 @@ internal static class Snapshots
     /// A post as <see cref="Posted"/> answers it, with the digests of the members its entries name: the last post's entries
     /// are restored except under the members whose data changed since (<see cref="ModelGraph.Drifted"/>).
     /// </summary>
-    public static (string Entries, IReadOnlyDictionary<string, string> Bases) Based(PageDefinition page, object fresh, (string Entries, IReadOnlyDictionary<string, string> Bases)? last, Action act)
+    public static (string Entries, SnapshotBaseline Bases) Based(PageDefinition page, object fresh, (string Entries, SnapshotBaseline Bases)? last, Action act)
     {
         var snapshot = page.Snapshot!;
         var baseline = ModelGraph.Capture(snapshot, [fresh]);

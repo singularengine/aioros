@@ -1020,7 +1020,7 @@ document.addEventListener("change", e => {
     owns = g => (g.querySelector(":scope>input[type=checkbox][hidden]") || t) !== t;
   let g = t.closest && t.closest("[data-change]");
   while (g && owns(g)) g = g.parentElement.closest("[data-change]");
-  if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay) return;
+  if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay || t.nextElementSibling?.matches("button[data-aioros-presses]")) return;
   clearTimeout(t.tl);
   t.tl = 0;
   queueField(t.name);

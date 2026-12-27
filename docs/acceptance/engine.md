@@ -3053,3 +3053,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** each body is what Avalonia renders for that model: the plan runs the converter for the value and writes the case of the learned value whose brush is the very same instance, reading no brush.
 - **When** the page compiled for hives holding 22 and 45 only is written for a hive holding 90, whose green brush no learned value gave
 - **Then** the plan misses, naming the value of 'Stores' the compiled page did not hold, as before.
+
+## Lab interactions, control batch 3
+
+### ENGINE-974: A button's code that reads the application's theme reads the visitor's
+
+*Precedent: Avalonia's `Application.ActualThemeVariant` is the variant the application shows, the one a desktop theme switch reads to choose the other (`Application.cs`, Avalonia 12.2.1); on the web each visitor has their own (ENGINE-581). Found in the lab's Boxlot, whose "Switch theme" button's `Click` handler sets `app.ActualThemeVariant == ThemeVariant.Dark ? Light : Dark`, and whose page stayed light on the web.*
+
+- **Given** a page whose button's `Click` handler sets `Application.Current.RequestedThemeVariant` to `Light` when `Application.Current.ActualThemeVariant` is `Dark` and to `Dark` otherwise, in an application whose own variant is `Dark`
+- **When** a visitor in the light theme presses it, then a visitor in the dark theme presses it
+- **Then** the first post's outcome names the `dark` theme, the second's the `light` theme, and the application's own variant is `Dark` again after them.

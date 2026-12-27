@@ -3195,3 +3195,13 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** an app whose `/` links `/book/bread` and `/about`, a page `/book/{id}` listed before it, and a page `/tags/{tag}` no link, precompile source or sitemap names
 - **When** the warm-up runs and is reported
 - **Then** the outcomes keep the pages' order, `/book/{id}` is compiled for `/book/bread` (`id` is `bread`), `/tags/{tag}` is deferred with the information `/tags/{tag} is skipped, a route with parameters: no link of the app's pages, precompile source or sitemap gives a URL for it, so its first request compiles its plan`, and the warm-up finishes with `Warm-up finished: 2 of 3 pages compiled in 3 ms, 1 with route parameters left to their first request`.
+
+## Lab interactions, control batch 3
+
+### SSR-961: A check box with a command inside a changing list posts its press alone
+
+*Precedent: Avalonia's `ToggleButton.OnClick` toggles the box and runs its command once (`ToggleButton.cs`, Avalonia 12.2.1); the box's press already posts its state (SSR-656). Found in the lab's Boxlot, whose packing check box, inside a list whose fields post as they change, posted its press and then its field, so the box showed ticked and nothing was packed.*
+
+- **Given** a page whose check box with a command (its hidden press button after it) sits inside an element marked `data-change`, followed by another posting button
+- **When** the visitor clicks the box, then, once its post is answered, the other button
+- **Then** two posts are sent, the first the box's press, and neither carries a `_chg` field.

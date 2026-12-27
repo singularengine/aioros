@@ -42,6 +42,12 @@ internal static class DataGridHeaders
             {
                 context.Write(content, ParentKind.Single);
             }
+            else if (Roomless(columns[index], headers[index]))
+            {
+                context.Plan.Literal("<span style=\"color:transparent\">");
+                context.Plan.Text(PlanValues.Format(header));
+                context.Plan.Literal("</span>");
+            }
             else
             {
                 context.Plan.Text(PlanValues.Format(header));
@@ -159,6 +165,17 @@ internal static class DataGridHeaders
 
         return found;
     }
+
+    /// <summary>
+    /// Whether a column of fixed width leaves its header's text no room once its template takes its padding, the sort
+    /// glyph's column and the separator: Fluent's template puts the presenter in a star column beside the glyph's
+    /// (<c>MinWidth="{DynamicResource DataGridSortIconMinWidth}"</c>), so the star column is empty and the text block,
+    /// which clips to its bounds, draws nothing, while CSS clips a cell at its padding box and would show the text in the
+    /// padding (Regatta's <c>#</c> column, ITEMS-373).
+    /// </summary>
+    private static bool Roomless(DataGridColumn column, DataGridColumnHeader? header) =>
+        header is not null && column.Width.IsAbsolute
+        && column.Width.Value - header.Padding.Left - header.Padding.Right - GlyphRoom(header) - (header.AreSeparatorsVisible ? 1 : 0) <= 0;
 
     /// <summary>The room a header's template keeps at the right of its content for the sort glyph (<c>DataGridSortIconMinWidth</c>, 32 in Fluent).</summary>
     public static double GlyphRoom(DataGridColumnHeader? header) =>

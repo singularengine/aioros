@@ -41,9 +41,10 @@ internal static class PanelLayouts
                 return (CssValues.Join(CssValues.Join(ScrollFrames.Layout(framed, frame, style, sheet), ScrollEnds.Layout(framed, sheet)), ScrollFades.Mark(framed, sheet)), ParentKind.Single);
             case ScrollViewer scroll:
                 style.Append(ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow-x:auto;" : string.Empty);
+                style.Append(ViewportShells.Overflow(scroll));
                 style.Append(ScrollSnaps.Type(scroll));
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
-                return (CssValues.Join(CssValues.Join("c", ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
+                return (CssValues.Join(CssValues.Join(CssValues.Join("c", Across(scroll, sheet)), ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
             case Canvas:
                 style.Append("position:relative;isolation:isolate;");
                 return (string.Empty, ParentKind.Canvas);
@@ -67,11 +68,28 @@ internal static class PanelLayouts
         }
     }
 
+    /// <summary>
+    /// The class of a scroll viewer that scrolls sideways, whose content is at least as wide as it desires to be: Avalonia's
+    /// <c>ScrollContentPresenter</c> measures the content with an unbounded width and arranges it at the larger of that
+    /// width and the viewport's, so a row of fixed-width items scrolls instead of being squeezed (Lanes, ITEMS-374).
+    /// </summary>
+    private static string? Across(ScrollViewer scroll, StyleSheet sheet)
+    {
+        if (!ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility))
+        {
+            return null;
+        }
+
+        sheet.AddRule("hscroll", ".c.sx>*{min-width:max-content}\n");
+        return "sx";
+    }
+
     private static string GridTracks(Grid grid, StringBuilder style, StyleSheet sheet)
     {
-        style.Append("display:grid;min-width:0;");
         var shared = SharedSizes.Of(grid);
-        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
+        var sized = shared is null && ContentSizedStars.Apply(grid);
+        style.Append(sized ? $"display:grid;{ContentSizedStars.Contribution(grid)}" : "display:grid;min-width:0;");
+        style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(sized ? ContentSizedStars.Tracks(grid) : null) ?? (shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 
         style.Append(grid.ColumnDefinitions.Count > 0 && grid.ColumnDefinitions.All(static definition => !definition.Width.IsStar) ? "justify-content:start;" : string.Empty);
@@ -116,6 +134,13 @@ internal static class PanelLayouts
     {
         sheet.AddRule("vstack", KeptRows);
         return "c ks";
+    }
+
+    /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them across at their width, as a horizontal stack panel's own children are kept (Lanes' hours, ITEMS-374).</summary>
+    public static string KeepsColumns(StyleSheet sheet)
+    {
+        sheet.AddRule("hstack", KeptChildren);
+        return "c hs";
     }
 
     /// <summary>

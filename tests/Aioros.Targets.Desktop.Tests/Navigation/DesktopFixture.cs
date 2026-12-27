@@ -41,6 +41,7 @@ public sealed class DesktopFixture : IAsyncLifetime
         Page("/gone", "Pages/gone/Page.axaml", _ => new Gone()),
         Page("/old", "Pages/old/Page.axaml", _ => new Old()),
         Page("/broken", "Pages/broken/Page.axaml", _ => new Broken()),
+        Page("/tabbed", "Pages/tabbed/Page.axaml", _ => null),
         Page("/leased", "Pages/about/Page.axaml", Lend),
         Section("/sections/one", "Pages/sections/one/Page.axaml", _ => null),
         Section("/sections/pick", "Pages/sections/pick/Page.axaml", _ => new Pick()),

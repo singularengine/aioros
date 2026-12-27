@@ -47,6 +47,12 @@ internal sealed class FakeEngine : IPageEngine
 
     public Func<PageDefinition, RenderPlan>? PlanFor { get; set; }
 
+    /// <summary>The name a browser asks for the dynamics of a page with this plan and the style sheet the engine gives.</summary>
+    public static string Fingerprint(RenderPlan plan) => Aioros.Targets.Ssr.Documents.PlanFingerprints.Of(plan, Page(true).Css);
+
+    /// <summary>The style sheet of each page it compiles, when pages differ in theirs.</summary>
+    public Func<PageDefinition, string>? CssFor { get; set; }
+
     public Func<ImmutableArray<object?>, ValueTask>? Command { get; set; }
 
     public bool Themed { get; set; }
@@ -107,6 +113,7 @@ internal sealed class FakeEngine : IPageEngine
         Cultures.Add(Culture());
         var plan = PlanFor?.Invoke(page) ?? Plan;
         var compiled = (plan is null ? Page(Reusable, Fields, Failure) : Page(Reusable, Fields, Failure) with { Plan = plan }) with { Uploads = Uploads, Notices = Notices, FailureAt = Reusable ? null : FailureAt };
+        compiled = CssFor is null ? compiled : compiled with { Css = CssFor(page) };
         return Themed ? compiled with { Css = ":root{color-scheme:" + theme + "}\n" } : compiled;
     }
 

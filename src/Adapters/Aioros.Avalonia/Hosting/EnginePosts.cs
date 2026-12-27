@@ -32,7 +32,7 @@ internal static class EnginePosts
             PageWindows.Settle(window);
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
-            var watched = ChosenThemes.Watch();
+            var watched = ChosenThemes.Watch(window);
             var copy = Events.WebClipboard.Watch();
             PostStatus status;
             string? theme;

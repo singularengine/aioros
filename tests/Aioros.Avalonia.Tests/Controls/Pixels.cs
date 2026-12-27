@@ -25,6 +25,24 @@ internal static class Pixels
         return bgra ? (bytes[index + 2], bytes[index + 1], bytes[index]) : (bytes[index], bytes[index + 1], bytes[index + 2]);
     }
 
+    /// <summary>How many pixels of a region are darker than mid grey, the ink of a text drawn there.</summary>
+    public static int Dark(byte[] png, int left, int top, int width, int height)
+    {
+        var (bytes, stride, bgra) = Decode(png);
+        var dark = 0;
+        for (var y = top; y < top + height; y++)
+        {
+            for (var x = left; x < left + width; x++)
+            {
+                var index = ((y * stride) + x) * 4;
+                var (r, g, b) = bgra ? (bytes[index + 2], bytes[index + 1], bytes[index]) : (bytes[index], bytes[index + 1], bytes[index + 2]);
+                dark += (r + g + b) / 3 < 128 ? 1 : 0;
+            }
+        }
+
+        return dark;
+    }
+
     /// <summary>The share of the pixels sampled every <paramref name="step"/> pixels over a region whose colors differ between two renders by more than <paramref name="tolerance"/> in a channel.</summary>
     public static double Differing(byte[] first, byte[] second, int width, int height, int step = 2, int tolerance = 48)
     {

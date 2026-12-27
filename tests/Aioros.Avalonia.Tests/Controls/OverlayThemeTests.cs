@@ -131,12 +131,12 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
                 "position-area:top;margin-bottom:-4px;translate:2px 0px;position-try-fallbacks:flip-block;",
                 "position-area:left;margin-right:-2px;translate:0px 4px;position-try-fallbacks:flip-inline;",
                 "position-area:right;margin-left:2px;translate:0px 4px;position-try-fallbacks:flip-inline;",
-                "position-area:bottom span-right;margin-top:4px;translate:2px 0px;position-try-fallbacks:flip-block;",
-                "position-area:bottom span-left;margin-top:4px;translate:2px 0px;position-try-fallbacks:flip-block;",
-                "position-area:top span-right;margin-bottom:-4px;translate:2px 0px;position-try-fallbacks:flip-block;",
-                "position-area:top span-left;margin-bottom:-4px;translate:2px 0px;position-try-fallbacks:flip-block;",
-                "position-area:left span-bottom;margin-right:-2px;translate:0px 4px;position-try-fallbacks:flip-inline;",
-                "position-area:right span-top;margin-left:2px;translate:0px 4px;position-try-fallbacks:flip-inline;",
+                "position-area:bottom span-right;margin-top:4px;translate:2px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;",
+                "position-area:bottom span-left;margin-top:4px;translate:2px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;",
+                "position-area:top span-right;margin-bottom:-4px;translate:2px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;",
+                "position-area:top span-left;margin-bottom:-4px;translate:2px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;",
+                "position-area:left span-bottom;margin-right:-2px;translate:0px 4px;position-try-fallbacks:flip-block,flip-inline,flip-inline flip-block;",
+                "position-area:right span-top;margin-left:2px;translate:0px 4px;position-try-fallbacks:flip-block,flip-inline,flip-inline flip-block;",
                 "position-area:center;translate:2px 4px;",
             ],
             styles);
@@ -451,7 +451,7 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
         Assert.True(item.Success, html);
         Assert.Contains("padding:0 8px 0 8px;min-height:28px;", Rule(page, item.Groups[2].Value), StringComparison.Ordinal);
         Assert.Contains($".{item.Groups[1].Value}:not(:disabled):has(+:popover-open){{background:#f5f5f5!important;color:#171717!important;}}", page.Css, StringComparison.Ordinal);
-        var menu = Regex.Match(html, "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-right;margin-top:8px;translate:-4px 0px;position-try-fallbacks:flip-block;\">");
+        var menu = Regex.Match(html, "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay class=\"menu (k[0-9a-f]+)\" style=\"position-anchor:--m1;position-area:bottom span-right;margin-top:8px;translate:-4px 0px;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\">");
         Assert.True(menu.Success, html);
         Assert.StartsWith("width:max-content;min-width:192px;background:#ffffff;border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-style:solid;border-radius:8px 8px 8px 8px;padding:4px 4px 4px 4px;"
             + "box-shadow:0px 4px 6px -1px rgba(0,0,0,0.102),0px 2px 4px -2px rgba(0,0,0,0.102);", Rule(page, menu.Groups[1].Value), StringComparison.Ordinal);

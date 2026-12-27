@@ -196,11 +196,11 @@ internal static class MenuWriters
         context.Plan.Add(new ConditionNode(empty.Getter, context.Plan.End()) { Source = empty.Spec });
     }
 
-    /// <summary>Writes an item once for each enabled state when its <c>IsEnabled</c> is bound to the model or its command's <c>CanExecute</c> enables it for a bound parameter, an item's own (ENGINE-964), as any control whose enabled state varies is (<see cref="EnabledStates"/>), so each render writes it disabled or not and its press as the state allows (SSR-491).</summary>
+    /// <summary>Writes an item once for each enabled state when its <c>IsEnabled</c> is bound to the model, negated or not (ENGINE-975), or its command's <c>CanExecute</c> enables it for a bound parameter, an item's own (ENGINE-964), as any control whose enabled state varies is (<see cref="EnabledStates"/>), so each render writes it disabled or not and its press as the state allows (SSR-491).</summary>
     private static void WriteEnabled(HtmlContext context, MenuItem item, Action write)
     {
         var expanding = new HashSet<(Control, AvaloniaProperty)>();
-        if (context.Plan.Planning && (LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } ? ElementBindings.IsSimplePath(path) : !LocalBindings.HasBinding(item, InputElement.IsEnabledProperty) && LocalBindings.IsBound(item, MenuItem.CommandParameterProperty) && context.Plan.PathOf(item, MenuItem.CommandProperty) is not null)
+        if (context.Plan.Planning && (LocalBindings.Of(item, InputElement.IsEnabledProperty) is IDescription { Description: { } path } ? ElementBindings.IsSimplePath(path.TrimStart('!')) : !LocalBindings.HasBinding(item, InputElement.IsEnabledProperty) && LocalBindings.IsBound(item, MenuItem.CommandParameterProperty) && context.Plan.PathOf(item, MenuItem.CommandProperty) is not null)
             && EnabledStates.Varies(item, expanding))
         {
             EnabledStates.WriteVariants(context.Plan, item, expanding, () =>

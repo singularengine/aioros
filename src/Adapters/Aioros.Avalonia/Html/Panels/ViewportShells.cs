@@ -64,10 +64,6 @@ internal static class ViewportShells
                 roles[scroll] = Fill + " " + scrolls + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
                 chain.ForEach(element => roles.TryAdd(element, Fill));
             }
-            else if (ScrollFrames.Frame(scroll) is null && Bounded(scroll))
-            {
-                roles[scroll] = scrolls;
-            }
         }
 
         return roles;
@@ -96,6 +92,16 @@ internal static class ViewportShells
             }
         }
     }
+
+    /// <summary>
+    /// The overflow of a scroll viewer outside a window-filling chain that Avalonia gives a finite height, read as it is
+    /// written, so a height a container query gives an ancestor (a detail card's <c>MaxHeight</c> on a narrow page) is
+    /// written under that query with the rest of the viewer's look (LAYOUT-234); nothing for a viewer that does not scroll down.
+    /// </summary>
+    public static string Overflow(ScrollViewer scroll) =>
+        scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled && Bounded(scroll)
+            ? ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow:auto;" : "overflow:hidden auto;"
+            : string.Empty;
 
     /// <summary>
     /// Whether Avalonia gives a scroll viewer outside a window-filling chain a finite height: its own height or maximum, or

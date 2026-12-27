@@ -120,11 +120,11 @@ public sealed class PlanCache
 
     /// <summary>The cached reusable plan whose template has this fingerprint.</summary>
     public RenderPlan? Template(string fingerprint) =>
-        _pages.Values.Select(entry => entry.Page).Where(page => page.Reusable).Select(page => page.Plan).FirstOrDefault(plan => plan.Template.Fingerprint == fingerprint);
+        _pages.Values.Where(entry => entry.Page.Reusable && entry.Parts.Fingerprint == fingerprint).Select(entry => entry.Page.Plan).FirstOrDefault();
 
     /// <summary>The routes whose cached reusable plan has a template with this fingerprint.</summary>
     public ImmutableArray<string> Routes(string fingerprint) =>
-        [.. _pages.Where(entry => entry.Value.Page.Reusable && entry.Value.Page.Plan.Template.Fingerprint == fingerprint).Select(entry => entry.Key.Route).Distinct(StringComparer.Ordinal)];
+        [.. _pages.Where(entry => entry.Value.Page.Reusable && entry.Value.Parts.Fingerprint == fingerprint).Select(entry => entry.Key.Route).Distinct(StringComparer.Ordinal)];
 
     private int _reloads;
 

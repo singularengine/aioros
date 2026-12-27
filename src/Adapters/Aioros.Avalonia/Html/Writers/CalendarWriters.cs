@@ -64,7 +64,7 @@ internal static class CalendarWriters
         context.Plan.Literal("</div>");
     }
 
-    internal static void Navigation(HtmlContext context, Button? button, string name, string content, SlotSpec? press = null)
+    internal static void Navigation(HtmlContext context, Button? button, string name, string content, SlotSpec? press = null, IPlanNode? disabled = null)
     {
         if (button is null)
         {
@@ -82,7 +82,17 @@ internal static class CalendarWriters
             context.Plan.Id(press, button: true, command: command, fixedId: context.Fields.Add(button, button: true, command: command));
         }
 
-        context.Plan.Literal($"|\" class=\"{name}\"{RangeParts.Disabled(button)}{(name == "nb" ? " aria-hidden=\"true\" tabindex=\"-1\"" : string.Empty)}>{content}</button>");
+        context.Plan.Literal($"|\" class=\"{name}\"");
+        if (disabled is null)
+        {
+            context.Plan.Literal(RangeParts.Disabled(button));
+        }
+        else
+        {
+            context.Plan.Add(disabled);
+        }
+
+        context.Plan.Literal($"{(name == "nb" ? " aria-hidden=\"true\" tabindex=\"-1\"" : string.Empty)}>{content}</button>");
     }
 
     internal static void View(HtmlContext context, Grid view, bool shown, bool month)
@@ -127,7 +137,12 @@ internal static class CalendarWriters
         context.Plan.Literal(html.Append("</tr></thead>").ToString());
     }
 
-    /// <summary>A cell: its states as classes on its <c>&lt;td&gt;</c> and its button, the one tab stop of the shown view (SSR-212's roving tab stop) or out of the tab sequence.</summary>
+    /// <summary>
+    /// A cell: its states as classes on its <c>&lt;td&gt;</c> and its button, the one tab stop of the shown view (SSR-212's
+    /// roving tab stop) or out of the tab sequence; a day outside the display range blank, as <c>CalendarItem</c> sets its
+    /// button's <c>Opacity</c> to 0 (RANGES-179), with no other state, as the states it leaves on that button are the ones
+    /// an earlier month gave it (RANGES-180).
+    /// </summary>
     private static void Cell(HtmlContext context, Button cell, bool shown, bool stop)
     {
         if (!shown)
@@ -138,7 +153,7 @@ internal static class CalendarWriters
             return;
         }
 
-        var states = string.Join(' ', CellStates.Where(state => cell.Classes.Contains(state.Pseudo)).Select(state => state.Class));
+        var states = cell.Opacity == 0 ? "z" : string.Join(' ', CellStates.Where(state => cell.Classes.Contains(state.Pseudo)).Select(state => state.Class));
         var classes = states.Length == 0 ? string.Empty : $" class=\"{states}\"";
         var selected = cell.Classes.Contains(":selected") ? " aria-selected=\"true\"" : string.Empty;
         context.Plan.Literal($"<td{classes}{selected}><button type=\"submit\" name=\"_btn\" value=\"");
@@ -165,7 +180,7 @@ internal static class CalendarWriters
         css.Append(CultureInfo.InvariantCulture, $"$ td{{width:{(month ? "42px" : "73.5px")};height:{(month ? "42px" : "96.67px")};padding:1px;background-clip:content-box;text-align:center;font-size:{size};color:{Resource("CalendarViewCalendarItemForeground", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td.o{{background-color:{Resource("CalendarViewOutOfScopeBackground", "transparent")};color:{Resource("CalendarViewOutOfScopeForeground", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td.b{{color:{Resource("CalendarViewBlackoutForeground", foreground)};text-decoration:line-through}}");
-        css.Append(CultureInfo.InvariantCulture, $"$ td.t{{background-color:{accent};color:{today};font-weight:600}}");
+        css.Append(CultureInfo.InvariantCulture, $"$ td.t{{background-color:{accent};color:{today};font-weight:600}}$ td.z{{background-color:transparent}}$ td.z button{{visibility:hidden}}");
         css.Append(month
             ? $"$ td.s{{outline:2px solid {Resource("CalendarViewSelectedBorderBrush", accent)};outline-offset:-3px}}"
             : $"$ td.s{{background-color:{accent};color:{today};font-weight:600}}");

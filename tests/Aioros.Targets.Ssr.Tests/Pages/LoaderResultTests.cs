@@ -97,12 +97,12 @@ public sealed class LoaderResultTests
         var navigation = Site.Http();
         navigation.Request.Headers["X-Aioros-Navigation"] = "1";
         var known = Site.Http();
-        known.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Page(reusable: true).Plan.Template.Fingerprint;
+        known.Request.Headers[PageHandler.PlanHeader] = Documents.PlanFingerprints.Of(FakeEngine.Page(reusable: true));
         var stream = new SignalStream();
         using var abort = new CancellationTokenSource();
         var live = Site.Http(body: stream);
         live.Request.Path = "/inbox/live";
-        live.Request.QueryString = new QueryString("?plan=" + FakeEngine.Page(reusable: true).Plan.Template.Fingerprint);
+        live.Request.QueryString = new QueryString("?plan=" + Documents.PlanFingerprints.Of(FakeEngine.Page(reusable: true)));
         live.RequestAborted = abort.Token;
 
         await site.Handler.GetAsync(document, page);

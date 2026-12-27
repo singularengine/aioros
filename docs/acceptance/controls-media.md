@@ -693,3 +693,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a 300 × 100 `Viewbox` around a 200 × 100 canvas holding a box whose width the model gives and a 40 px blue path from `0,50` to `200,50` with round caps
 - **When** the page is written from its plan and laid out with the fit module in Chromium at 400 × 160
 - **Then** it matches Avalonia's render within 1% of its pixels: the caps past the canvas are clipped with it.
+
+### MEDIA-278: A uniformly stretched path with a margin fits the slot inside its margin
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` deflates a control's slot by its margin before it arranges it, and `Shape.CalculateSizeAndTransform` scales the geometry into that size, drawn from its top left (`Shape.cs`). Found in the lab's Marquee, whose logo `Path` with `Stretch="Uniform"` and `Margin="10"` in a 42 px tile ran past the tile's right edge on the web.*
+
+- **Given** a 42 × 42 `Border` holding a `Path` with `Stretch="Uniform"`, `Margin="10"`, no size, and an 18 × 12 rectangle for data
+- **When** the page is written and laid out in Chromium at 400 × 300
+- **Then** the path is drawn at 10, 10 and 22 × 15, the 22 px slot inside the margin scaled uniformly, not at the box's full 42 px width.

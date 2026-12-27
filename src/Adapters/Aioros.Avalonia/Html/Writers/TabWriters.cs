@@ -54,14 +54,16 @@ internal static class TabWriters
         context.Sheet.AddRule("tph", "[role=tabpanel][hidden],[role=tab][hidden]{display:none!important}\n");
         context.Plan.Literal($"<div data-aioros-tabs class=\"{context.Classes(tabs, "c", style)}\">");
         context.Fields.Add(tabs);
-        var (items, headers) = ItemParts.Bodies(context, tabs, containers, container =>
-            ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Row, ListWriters.Looked(container)));
+        var (items, headers) = ItemParts.Bodies(context, tabs, containers, container => WriteHeader(context, container));
         var (selected, selection) = ItemParts.Selection(context, tabs, items is not null);
         var choices = new TabChoices(items, headers, selected, selection);
         WriteList(context, tabs, strip, containers, choices, paddings.List);
         WritePanels(context, tabs, containers, choices, paddings.Panel);
         context.Plan.Literal("</div>");
     }
+
+    private static void WriteHeader(HtmlContext context, Control container) =>
+        ItemStates.WriteTab(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Row, ListWriters.Looked(container)));
 
     private static void WriteList(HtmlContext context, TabControl tabs, Border? strip, IReadOnlyList<Control> containers, TabChoices choices, Thickness padding)
     {

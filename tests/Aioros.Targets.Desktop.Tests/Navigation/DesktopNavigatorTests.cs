@@ -53,6 +53,25 @@ public sealed class DesktopNavigatorTests(DesktopFixture fixture)
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-159")]
+    public async Task AHyperlinkInATabsContentTemplateNavigatesAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var path = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open();
+            await navigator.NavigateAsync("/tabbed");
+            var navigated = DesktopFixture.NextNavigationAsync(navigator, bound);
+            DesktopFixture.Click(window, "Tab link");
+            var reached = await navigated;
+            window.Close();
+            return reached;
+        });
+
+        Assert.Equal("/about", path);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-97")]
     public async Task LinkedRunsNavigateAsync()
     {

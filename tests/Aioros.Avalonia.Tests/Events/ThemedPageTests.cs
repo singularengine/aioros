@@ -55,6 +55,35 @@ public sealed class ThemedPageTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-974")]
+    public async Task AButtonsCodeThatReadsTheApplicationsThemeReadsTheVisitorsAsync()
+    {
+        var page = PageServer.Page("/swapped", "Swapped", _ => new Handling());
+        var before = await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant, TestContext.Current.CancellationToken);
+        await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark, TestContext.Current.CancellationToken);
+
+        try
+        {
+            async Task<string?> SwapAsync(string theme)
+            {
+                var model = new Handling();
+                var html = EngineFixture.Body(await fixture.RenderAsync(page, theme, model), model);
+                var press = System.Net.WebUtility.HtmlDecode(Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\"").Groups[1].Value);
+                var outcome = await fixture.Engine.PostAsync(page, [model], Names.Form(html, ("_btn", press)), [], theme, TestContext.Current.CancellationToken);
+                return outcome.Theme;
+            }
+
+            Assert.Equal("dark", await SwapAsync("light"));
+            Assert.Equal("light", await SwapAsync("dark"));
+            Assert.Equal(ThemeVariant.Dark, await fixture.Engine.DispatchAsync(static () => Application.Current!.RequestedThemeVariant, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await fixture.Engine.DispatchAsync(() => Application.Current!.RequestedThemeVariant = before, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-582")]
     public async Task AFieldWhoseChangeThePagesCodeHandlesChangesFromTheValueTheVisitorLeftAsync()
     {

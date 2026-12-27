@@ -3053,3 +3053,55 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** each body is what Avalonia renders for that model: the plan runs the converter for the value and writes the case of the learned value whose brush is the very same instance, reading no brush.
 - **When** the page compiled for hives holding 22 and 45 only is written for a hive holding 90, whose green brush no learned value gave
 - **Then** the plan misses, naming the value of 'Stores' the compiled page did not hold, as before.
+
+## Lab interactions, control batch 3
+
+### ENGINE-974: A button's code that reads the application's theme reads the visitor's
+
+*Precedent: Avalonia's `Application.ActualThemeVariant` is the variant the application shows, the one a desktop theme switch reads to choose the other (`Application.cs`, Avalonia 12.2.1); on the web each visitor has their own (ENGINE-581). Found in the lab's Boxlot, whose "Switch theme" button's `Click` handler sets `app.ActualThemeVariant == ThemeVariant.Dark ? Light : Dark`, and whose page stayed light on the web.*
+
+- **Given** a page whose button's `Click` handler sets `Application.Current.RequestedThemeVariant` to `Light` when `Application.Current.ActualThemeVariant` is `Dark` and to `Dark` otherwise, in an application whose own variant is `Dark`
+- **When** a visitor in the light theme presses it, then a visitor in the dark theme presses it
+- **Then** the first post's outcome names the `dark` theme, the second's the `light` theme, and the application's own variant is `Dark` again after them.
+
+## Lab plans, control batch 3
+
+### ENGINE-975: A context menu item with a negated bound IsEnabled and an ancestor's command is planned per item
+
+*Precedent: Avalonia's `MenuItem` is enabled while its own `IsEnabled` is true and its command allows its parameter (`MenuItem.IsEnabledCore`, Avalonia 12.2.1); the plan wrote a menu item once for each enabled state only when its bound `IsEnabled` was a plain path, so `{Binding !IsReady}` fell back to the state of the item it learned the template from, the gap Apiary's and Shelf's menus showed through other bindings (ENGINE-964). Found in the lab's Spoke, whose "Mark ready to collect" was written enabled for a job already ready.*
+
+- **Given** a `DataGrid` whose template column's cell has a `ContextMenu` item with `IsEnabled="{Binding !IsReady}"` and a command found through `$parent[DataGrid]` with the row's item as its parameter, planned with a model of two tickets, the first not ready
+- **When** the plan renders a model of three tickets, ready, not ready and ready
+- **Then** it writes the same page as Avalonia, the first and third menu items disabled and the second enabled.
+
+### ENGINE-976: A tab header's text styled by selected and unselected tabs is planned per tab
+
+*Precedent: Avalonia restyles a `TabItem`'s header content as the tab's `:selected` state changes (`TabControl.days TabItem:selected TextBlock`), as it restyles a `ListBoxItem`'s (ITEMS-301); the plan learned a bound tab strip's header from one tab and wrote every header's text with that tab's look. Found in the lab's Marquee, whose unselected day headers took the selected day's red.*
+
+- **Given** a `TabControl` whose tabs come from a bound list with a bound `SelectedIndex`, styled `TabControl.days TabItem TextBlock` grey and `TabControl.days TabItem:selected TextBlock` red, planned with the first tab selected
+- **When** the plan renders the model with the second tab selected, shown in Chromium
+- **Then** it writes the same page as Avalonia, and the first and third headers' text is grey and the second's red.
+
+### ENGINE-977: A data grid's row looks are planned whichever row is selected
+
+*Precedent: Avalonia's Fluent `DataGridRow` paints its `BackgroundRectangle` for `:pointerover`, `:selected` and both, and its current cell's `FocusVisual` for `:current` and `:focus`, each from the row's or cell's rest state (`DataGridRow` and `DataGridCell` themes, Avalonia.Controls.DataGrid 12.1.2); the row's class measured each state on the row the plan learned from, so a selected first row gave every row its selected-hovered look and its focus ring. Found in the lab's Regatta, whose results grid's unselected rows hovered with the selected row's brush in the plan.*
+
+- **Given** a `DataGrid` whose `SelectedItem` is bound, planned with its first row selected
+- **When** the plan renders a model whose second row is selected
+- **Then** it writes the same page as Avalonia, every row with the same row class.
+
+### ENGINE-978: A geometry converted from a value whose scope is gone is planned empty
+
+*Precedent: Avalonia's binding gives its target no value when a link of its source path is null (`BindingExpression` publishes `UnsetValue`, Avalonia 12.2.1), so a `Path` whose `Data` converts its item's kind draws nothing once the detail's `DataContext` is cleared. Found in the lab's Fern, whose plant detail went to the engine on the post that filtered the picked plant out.*
+
+- **Given** a `Border` whose `DataContext` is the model's picked plant, holding a `Path` whose `Data` is the plant's leaf kind through a converter, planned with a plant picked
+- **When** the plan renders a model with no plant picked
+- **Then** it writes the same page as Avalonia, with no geometry, and raises no plan miss.
+
+### ENGINE-979: A data grid in a tab is planned whichever tab is selected
+
+*Precedent: Avalonia shows only the selected tab's content, through a presenter it gives the content and its data context at once so the content never sees a wrong one (`TabControl.SetControlContent` and `ContentPresenter.SetContentWithDataContext`, Avalonia 12.2.1); a presenter whose content is cleared sets its own data context to null first (`ContentPresenter.UpdateChild`), so a grid built to write a tab that is not selected cleared its selection and pushed it back through its two-way `SelectedItem`, and the plan, compiled after, wrote that tab's grid with no row selected. A rectangle of a cell's template is drawn while it and its parents in the cell are visible; read from `IsEffectivelyVisible`, which follows every ancestor up to the window (`Visual.IsEffectivelyVisible`), a hidden tab's grid lost its current cell's focus ring, and its rows took another class than the shown tab's. Found in the lab's Regatta, whose race tabs' results grids went to the engine.*
+
+- **Given** a `TabControl` whose tabs come from a bound list of races with a bound `SelectedIndex`, whose `ContentTemplate` is a `DataGrid` with a bound `SelectedItem`, the races picking different rows, planned with the first tab selected, in a window shown (a page sized by a container query) and not shown
+- **When** the plan renders the model with each tab selected
+- **Then** it writes the same page as Avalonia, every tab's grid with its race's row selected and every row with the same row class, and the model the page was compiled from keeps each race's picked row.

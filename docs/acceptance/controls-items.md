@@ -1084,3 +1084,53 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a `TreeView` whose `SelectedItem` is bound two way, holding a yard with two hives, the second selected, and a tree that selects nothing
 - **When** the page is rendered
 - **Then** each tree's list is a `<ul role="tree" data-aioros-tree>`, each item an `<li role="treeitem">`, a branch's children a `<ul role="group">`; in the selecting tree the selected hive's item is `aria-selected="true"` and every other `aria-selected="false"`, and the tree that selects nothing writes no `aria-selected`.
+
+## Lab layouts, control batch 3
+
+### ITEMS-373: A header in a column narrower than its sort room is clipped away
+
+*Precedent: Fluent's `DataGridColumnHeader` template lays its `ContentPresenter` in a star column beside the sort icon's column of `MinWidth="{DynamicResource DataGridSortIconMinWidth}"` (32), after a 12 px left padding (`Themes/Fluent.xaml` of Avalonia.Controls.DataGrid 12.1.2), and a `TextBlock` clips to its bounds; CSS clips a cell at its padding box. Found in the lab's Regatta, whose `#` header in a 44 px column showed on the web and is blank on the desktop.*
+
+- **Given** a `DataGrid` with a 44 px column headed `#` and a 120 px column headed `Boat`
+- **When** the page is written and shown in Chromium at 400 × 200, and Avalonia renders it at the same size
+- **Then** neither shows ink in the first header cell, and both draw the second header's text.
+
+### ITEMS-374: Items of a fixed width in a horizontal scroll viewer keep their width and scroll
+
+*Precedent: Avalonia's `ScrollContentPresenter` measures its content with an unbounded width when the horizontal bar is not `Disabled` and arranges it at the larger of its desired width and the viewport's, and a horizontal `StackPanel` arranges each item at its desired width (`ScrollContentPresenter.cs`, `StackPanel.cs`, Avalonia 12.2.1). Found in the lab's Lanes, whose 70 px hours shrank to about 20 px each at 390 px on the web and scroll sideways on the desktop.*
+
+- **Given** a scroll viewer with `HorizontalScrollBarVisibility="Auto"` around lanes, each an `86,*` grid of its number and a list of eight 70 px hours on a horizontal `StackPanel` with 6 px spacing
+- **When** Avalonia renders it at 390 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** the fourth hour starts at the same place on both, and the scroll viewer scrolls the whole row: it is at least 86 px and eight hours with their spacing wide.
+
+### ITEMS-375: A disabled list item takes its disabled style's look
+
+*Precedent: Avalonia's `ListBoxItem` takes the `:disabled` pseudo-class while it is not effectively enabled, so an app's `ListBoxItem:disabled /template/ ContentPresenter` style colours it (`Styles` matching on pseudo-classes, Avalonia 12.2.1). Found in the lab's Lanes, whose taken hours, disabled through a style setter's binding, kept the free colour on the web.*
+
+- **Given** the lanes of ITEMS-374 whose 08:00 hour of the first lane is disabled by a style setter bound to `IsFree`, with a red background for `ListBoxItem:disabled /template/ ContentPresenter`
+- **When** Avalonia renders it at 1200 × 300 and the page is written and shown in Chromium at the same size
+- **Then** both draw the disabled hour red.
+
+### ITEMS-376: A row added to a sorted grid takes the place Avalonia's view inserts it at
+
+*Precedent: Avalonia's `DataGridCollectionView` inserts an item added to a sorted view where `SortFieldComparer.FindInsertIndex` finds it, a binary search that stops at the first equal item it reaches, while the rows already shown keep their order; a change of sort orders the whole source again, stably (`DataGridCollectionView.cs`, Avalonia.Controls.DataGrid 12.1.2). Found in the lab's Spoke, whose new 0.5 h job came first among the 0.5 h jobs on the desktop and second on the web.*
+
+- **Given** a `DataGrid` of jobs J1 (1 h), J2 (0.5 h), J3 (2 h) and J4 (0.5 h) sorted by hours in the browser, and the same jobs with J5 (0.5 h) added, which Avalonia's sorted view shows as J2, J5, J4, J1, J3
+- **When** the grid's rows are replaced by the answer holding J5 and the sort module runs again
+- **Then** the rows read J2, J5, J4, J1, J3.
+
+### ITEMS-377: A star column squeezed by fixed columns keeps the grid's minimum column width
+
+*Precedent: Avalonia's `DataGridColumn.ActualMinWidth` is the column's `MinWidth` or the grid's `MinColumnWidth` (`DATAGRID_defaultMinColumnWidth`, 20), which star sizing never goes below (`DataGridColumn.cs`, `DataGrid.cs`, Avalonia.Controls.DataGrid 12.1.2). Found in the lab's Spoke, whose `*` Work column kept a narrow column with an ellipsis at 390 px on the desktop and vanished on the web.*
+
+- **Given** a 390 px `DataGrid` with columns of 90 px, `*`, 200 px and 150 px
+- **When** the page is written and laid out in Chromium
+- **Then** its headers are 90, 20, 200 and 150 px wide.
+
+### ITEMS-378: An answer to a sorted grid leaves the menu open in its rows open
+
+*Precedent: a desktop data grid's view sorts the items it shows, so an answer that changes the model changes the very rows it shows, and the context menu a row opened stays open; the DOM's `Element.moveBefore` moves a node keeping its state (an open popover, the focus), where removing and inserting it again closes its popover (WHATWG DOM, "state-preserving atomic move"). The browser sorts a grid's rows itself and the page's answers come in the model's order, which the answer is morphed into row by row, so the sorted rows are put back in the model's order before it and sorted again after it, each moved keeping its state. Found in the lab's Spoke: a right click on a sorted board selected the job, and the answer gave the row holding the open menu another job's content, closing it.*
+
+- **Given** a served page with a `DataGrid` whose `SelectedItem` is bound, sorted by its Hours column in the browser, whose ticket cells have a context menu
+- **When** the visitor right-clicks the ticket of J1, a row the sort moved, and the selection's answer arrives
+- **Then** J1 is the model's selected item, J1's menu ("Hold J1") is the one open, and the rows are still in the order of their hours.

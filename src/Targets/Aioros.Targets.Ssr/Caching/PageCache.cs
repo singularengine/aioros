@@ -96,7 +96,7 @@ public sealed class PageCache(DataVersions versions, TimeProvider time, long max
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.Page.Reusable && request.Headers[PageHandler.PlanHeader] == plan.Page.Plan.Template.Fingerprint)
+        if (plan.Page.Reusable && request.Headers[PageHandler.PlanHeader] == plan.Parts.Fingerprint)
         {
             return PageVariant.Dynamics;
         }

@@ -58,7 +58,7 @@ internal static class PageWindows
         Realization.Realize(window);
         CultureDefaults.Apply(window);
         Dispatcher.UIThread.RunJobs();
-        if (Html.Panels.ScrollOffsets.Unmeasured(window))
+        if (Html.Panels.ScrollOffsets.Unmeasured(window) || Html.Panels.ContentSizedStars.Unmeasured(window))
         {
             Realization.Measure(window);
             Dispatcher.UIThread.RunJobs();

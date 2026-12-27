@@ -177,7 +177,7 @@ public sealed partial class ViewCommandTests
 
         if (plan)
         {
-            http.Request.Headers[PageHandler.PlanHeader] = site.Engine.Plan.Template.Fingerprint;
+            http.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Fingerprint(site.Engine.Plan);
         }
 
         try

@@ -1056,3 +1056,45 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** three 100 px tall cells: one holding a centered stack of three 50 px texts, one a centered stack of one 50 px text, and one a centered 150 px tall stack of three 50 px texts
 - **When** it is laid out in Chromium
 - **Then** each text starts where the desktop puts it: the first stack's first text at its cell's top, the lone text 25 px down, and the 150 px stack's first text 25 px above its cell.
+
+## Lab layouts, control batch 3
+
+### LAYOUT-231: A star column measured wider than its grid is arranged keeps its content's width
+
+*Precedent: Avalonia's `Grid.MeasureOverride` measures a star column's cells at their share of the width it is measured with and records each desired width as the column's minimum (`DefinitionBase.UpdateMinSize` in `MeasureCellsGroup`), the grid desires the sum of those minimums (`CalculateDesiredSize`), and `SetFinalSize` shares the width the grid is arranged at by the stars without taking a column below its minimum (`MinSizeForArrange`), as WPF's grid does (`Grid.cs`, Avalonia 12.2.1). Found in the lab's Tailor, whose `*,*` form split unequally on the desktop, the masked mobile field taking more, and in halves on the web.*
+
+- **Given** a left-aligned stack holding a 240 px wide bar and a `*,*` grid with 14 px column spacing whose first cell is `Short` and whose second is `A much longer label here`
+- **When** Avalonia renders it at 500 × 200 and the page is written and laid out in Chromium at the same size
+- **Then** the stack is 240 px wide on both, and the second text starts where the desktop starts it, the long text keeping its width and the short column taking what is left, not at the middle of the grid.
+
+### LAYOUT-232: A star column's slider gives a content-sized card no more width than on the desktop
+
+*Precedent: the same measure as LAYOUT-231: a `Slider` in a star column desires only its template's minimum, which is what the column adds to the grid's desired width (`Grid.CalculateDesiredSize`), while a range input's default width is about 130 px. Found in the lab's Jury, whose score cards, sized by their content, stayed wider on the web once the comment's placeholder no longer set their width.*
+
+- **Given** a left-aligned stack holding a padded border whose stack holds a `140,*,40` grid with a label, a `Slider` and a value, a text, and a right-aligned text `End`
+- **When** Avalonia renders it at 600 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** `End` starts at the same place on both, within a pixel: the slider's column adds no more width than it does on the desktop.
+
+### LAYOUT-233: A star grid written after a canvas leaves the page's layout as the engine found it
+
+*Precedent: `Layoutable.ArrangeCore` arranges a stretched control at the whole width its parent gives it, so a grid that no control from it to the page sizes to its content is never arranged narrower than it was measured, and LAYOUT-231's measure has nothing to find there. Laying the page out for a grid while the page was written changed what a canvas written before it drew on the next render, so a grid that may be arranged narrower has the page laid out when its window settles, as `PageWindows.Settle` already lays out a page whose scroll viewer the app's code scrolls. Found in the lab's Reef and Neon, whose page lost its plan: its light rays' canvas came before a `*,*` grid of buttons in a stretched side bar, and the plan drew the canvas over the laid-out tank while Avalonia's render had drawn it unlaid.*
+
+- **Given** a `*,380` grid with a class bound to the model, whose first column holds a canvas of polygons reaching from x = 160 to x = 1260 that the class restyles, and whose second holds a stack with a `*,*` grid of a button and a toggle switch and a wrapping text, the stack stretched or aligned left
+- **When** the page is compiled
+- **Then** the plan is reusable either way: its canvas draws what Avalonia's render draws, the page laid out before it is written when the left-aligned stack's grid needs its layout.
+
+### LAYOUT-234: A scroll viewer in a box a container query bounds scrolls inside it
+
+*Precedent: Avalonia's `ScrollContentPresenter.MeasureOverride` measures the content with an unbounded height along a scrolling axis and the viewer shows it in its own box (Avalonia 12.2.1), so a viewer in a border whose `MaxHeight` a container query sets scrolls inside the border once the query holds. The viewer's overflow was a class given once for the whole page, read in the state the page's first element was written in, so a bound that only a query gives was never written and the content ran out of the border. Found in the lab's Fern, whose plant detail at 390 px drew its watering log over the page below the card.*
+
+- **Given** a container whose query at 600 px gives a right-docked border `MaxHeight="120"`, holding a scroll viewer of nine lines, inside a border written before the container
+- **When** the page is laid out in Chromium 400 px and 800 px wide
+- **Then** at 400 px the border is 120 px tall and the viewer scrolls its lines, and at 800 px the border takes the lines' height and nothing scrolls.
+
+### LAYOUT-235: A box sized by a wrapped text takes the text's widest line
+
+*Precedent: Avalonia's `TextBlock.MeasureOverride` desires the width of its text layout, the widest line once the text wraps (`WidthIncludingTrailingWhitespace`, Avalonia 12.2.1), so a centered stack holding a wrapped text in a docked card shrinks the card to that line; CSS gives a box of wrapped text the whole room it wrapped in and cannot shrink it to its widest line, so the fit module narrows a wrapping text in a box sized by its content (`data-aioros-shrink`) to that line, and lets it stretch to the room its box takes from wider content, as Avalonia arranges it. Found in the lab's Jury, whose score card at 390 px, its `Width` reset to `NaN` by a container query, was 195 px on the desktop and 240 px on the web.*
+
+- **Given** a left-docked border holding a centered stack of a 100 px block and the text "Recommended for the regional final" wrapping at `MaxWidth="200"`, beside a stack of a text "Abstract" and a left-aligned text wrapping at `MaxWidth="120"`
+- **When** the page is laid out in Chromium 400 px wide with the fit module
+- **Then** "Abstract" starts where it starts on the desktop, under 200 px from the left, within 2 px, and the left-aligned text keeps within its 120 px: a text is never widened past the width it wrapped in.

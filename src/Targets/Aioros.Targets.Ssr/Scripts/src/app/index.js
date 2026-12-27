@@ -17,6 +17,7 @@ function holdingFocus(update) {
   } finally {
     morphDepth--;
   }
+  sortModule && sortModule.u();
   const a = document.activeElement,
     name = a && a !== document.body && a.name,
     range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
@@ -155,10 +156,12 @@ let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule
 let earlyMenu = 0,
   chosenMenu = 0;
 document.addEventListener("contextmenu", e => {
-  const r = e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
+  const row = e.target.closest?.("[data-aioros-grid]>table>tbody>tr"),
+    g = row?.cells[0]?.hidden && row.cells[0].querySelector("input"),
+    r = g || e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
   if (!r || r.checked || r.disabled) return;
   chosenMenu = e.target.closest("[data-aioros-context]")?.dataset.aiorosContext || 0;
-  r.click();
+  g || r.click();
 }, true);
 document.addEventListener("contextmenu", e => {
   if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;
@@ -231,7 +234,7 @@ const retireStyles = styles => {
     swipeModule ? swipeModule.i() : importWhenPresent("[data-aioros-deck],[data-aioros-swipe]", "/_aioros/swipe.js", x => swipeModule = x);
     answerModule ? answerModule.i() : importWhenPresent("[data-aioros-needs-answer]", "/_aioros/answer.js", x => answerModule = x);
     transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
-    fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit]", "/_aioros/fit.js", x => fitModule = x);
+    fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit],[data-aioros-shrink]", "/_aioros/fit.js", x => fitModule = x);
     shareModule ? shareModule.i() : importWhenPresent("[data-aioros-shares]", "/_aioros/share.js", x => shareModule = x);
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);
@@ -1020,7 +1023,7 @@ document.addEventListener("change", e => {
     owns = g => (g.querySelector(":scope>input[type=checkbox][hidden]") || t) !== t;
   let g = t.closest && t.closest("[data-change]");
   while (g && owns(g)) g = g.parentElement.closest("[data-change]");
-  if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay) return;
+  if (!g || !form || !form.contains(g) || !t.name || t.dataset.delay || t.nextElementSibling?.matches("button[data-aioros-presses]")) return;
   clearTimeout(t.tl);
   t.tl = 0;
   queueField(t.name);

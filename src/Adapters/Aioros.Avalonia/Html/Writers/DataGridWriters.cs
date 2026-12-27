@@ -45,7 +45,7 @@ internal static class DataGridWriters
         var table = TableClass(context, grid, columns, headers, sorts.Exists(sort => sort is not null));
         context.Fields.Add(grid);
         context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\" data-aioros-grid tabindex=\"{(grid.IsTabStop ? TabOrder.Index(grid) ?? 0 : -1).ToString(CultureInfo.InvariantCulture)}\"{DataGridPosts.Change(grid, columns)}{top}>");
-        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\">{ColumnGroup(grid, columns)}");
+        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\"{Least(grid, columns)}>{ColumnGroup(grid, columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
             DataGridHeaders.Write(context, grid, columns, headers, sorts);
@@ -367,4 +367,15 @@ internal static class DataGridWriters
 
         return html.Append(Filled(grid, columns) ? "<col data-fill></colgroup>" : "</colgroup>").ToString();
     }
+
+    /// <summary>
+    /// The table's least width where it has star columns: its fixed columns' widths and each star column's minimum
+    /// (<c>DataGridColumn.MinWidth</c>, else the grid's <c>MinColumnWidth</c>, 20 by default), so a star column the fixed
+    /// ones squeeze keeps that minimum, as Avalonia's star sizing keeps it (<c>DataGridColumn.ActualMinWidth</c>), where a
+    /// fixed table would give it nothing (ITEMS-377).
+    /// </summary>
+    private static string Least(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
+        !columns.Any(static column => column.Width.IsStar) || columns.Any(static column => column.Width.IsAuto || column.Width.IsSizeToCells || column.Width.IsSizeToHeader)
+            ? string.Empty
+            : $" style=\"min-width:{CssValues.Px(DataGridParts.Indent(grid) + columns.Sum(column => column.Width.IsStar ? (column.MinWidth > 0 ? column.MinWidth : grid.MinColumnWidth) : column.Width.Value))}\"";
 }

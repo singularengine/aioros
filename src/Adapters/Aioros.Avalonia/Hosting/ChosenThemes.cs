@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Aioros.Runtime.Handlers;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
@@ -9,15 +8,14 @@ namespace Aioros.Avalonia.Hosting;
 /// <summary>
 /// The theme a post's code sets on the application (<c>Application.Current.RequestedThemeVariant</c>, a desktop app's
 /// theme switch). Every visitor's page is hosted by one application, and each page's window names its own variant, so
-/// while posts that may set it run the application holds a variant of no theme, which any set changes, even to the
-/// variant the application's XAML gives; the set is taken as the posting visitor's (the post's own execution context
-/// names it), the application is held again, and once no such post runs its variant is put back (ENGINE-581).
+/// while a post runs the application holds the posting visitor's variant, which the code reads as the desktop's reads
+/// its own (<c>Application.ActualThemeVariant</c>) and any set of another variant changes; the set is taken as the posting
+/// visitor's (the post's own execution context names it), the visitor's variant is held again, and once no post runs the
+/// application's own variant is put back (ENGINE-581, ENGINE-974).
 /// </summary>
 internal static class ChosenThemes
 {
-    private static readonly ThemeVariant Unset = new("Aioros.Unset", null);
-
-    private static readonly AsyncLocal<StrongBox<ThemeVariant?>?> Chosen = new();
+    private static readonly AsyncLocal<Choice?> Chosen = new();
 
     private static int _running;
 
@@ -25,10 +23,12 @@ internal static class ChosenThemes
 
     private static bool _watching;
 
-    /// <summary>Starts watching the application's variant for the post, when a page's code handles a field's change; nothing otherwise.</summary>
-    public static StrongBox<ThemeVariant?>? Watch()
+    private static bool _holding;
+
+    /// <summary>Starts watching the application's variant for the post on <paramref name="window"/>, the application holding the window's variant while it runs.</summary>
+    public static StrongBox<ThemeVariant?>? Watch(Window window)
     {
-        if (Application.Current is not { } application || !HandlerSites.All.Any(static site => site.Kind == Events.HandledEvents.Changed))
+        if (Application.Current is not { } application)
         {
             return null;
         }
@@ -38,10 +38,10 @@ internal static class ChosenThemes
             _watching = true;
             application.PropertyChanged += (_, change) =>
             {
-                if (change.Property == Application.RequestedThemeVariantProperty && change.NewValue is ThemeVariant set && set != Unset && _running > 0)
+                if (change.Property == Application.RequestedThemeVariantProperty && !_holding && change.NewValue is ThemeVariant set && _running > 0 && Chosen.Value is { } chosen)
                 {
-                    Chosen.Value?.Value = set;
-                    application.RequestedThemeVariant = Unset;
+                    chosen.Value = set;
+                    Hold(application, chosen.Visitor);
                 }
             };
         }
@@ -49,11 +49,11 @@ internal static class ChosenThemes
         if (_running++ == 0)
         {
             _own = application.RequestedThemeVariant;
-            application.RequestedThemeVariant = Unset;
         }
 
-        var box = new StrongBox<ThemeVariant?>();
+        var box = new Choice(window.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light);
         Chosen.Value = box;
+        Hold(application, box.Visitor);
         return box;
     }
 
@@ -68,7 +68,7 @@ internal static class ChosenThemes
         Chosen.Value = null;
         if (--_running == 0)
         {
-            application.RequestedThemeVariant = _own;
+            Hold(application, _own);
         }
 
         if (watched.Value is not { } chosen)
@@ -79,5 +79,23 @@ internal static class ChosenThemes
         window.RequestedThemeVariant = chosen == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
         PageWindows.Settle(window);
         return chosen == ThemeVariant.Dark ? "dark" : chosen == ThemeVariant.Light ? "light" : "system";
+    }
+
+    private static void Hold(Application application, ThemeVariant? variant)
+    {
+        _holding = true;
+        try
+        {
+            application.RequestedThemeVariant = variant;
+        }
+        finally
+        {
+            _holding = false;
+        }
+    }
+
+    private sealed class Choice(ThemeVariant visitor) : StrongBox<ThemeVariant?>
+    {
+        public ThemeVariant Visitor { get; } = visitor;
     }
 }

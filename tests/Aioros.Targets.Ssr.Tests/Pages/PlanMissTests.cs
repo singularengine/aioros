@@ -28,7 +28,7 @@ public sealed class PlanMissTests
         var known = Site.Http();
         var unknown = Site.Http();
         var dynamics = Site.Http();
-        dynamics.Request.Headers[PageHandler.PlanHeader] = Learned.Template.Fingerprint;
+        dynamics.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Fingerprint(Learned);
         var posted = Posted("f0=Posted");
         var again = Site.Http();
 

@@ -71,8 +71,58 @@ function fit(box) {
     top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
   content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;
 }
+const shrinkAttribute = "data-aioros-shrink";
+let resizing = false;
+function frame(c) {
+  return parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
+}
+function stretched(c, own) {
+  if (c.display === "block") return true;
+  if (!c.display.includes("flex") || !c.flexDirection.startsWith("column")) return false;
+  const align = own.alignSelf === "auto" ? c.alignItems : own.alignSelf;
+  return align === "stretch" || align === "normal";
+}
+function lines(e) {
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  return [...range.getClientRects()].filter(r => r.width > 0);
+}
+function count(rects) {
+  return new Set(rects.map(r => Math.round(r.top))).size;
+}
+function shrink() {
+  const texts = [...document.querySelectorAll(`[${shrinkAttribute}]`)];
+  texts.forEach(e => e.style.maxWidth = "");
+  const widest = texts.map(e => {
+    const rects = lines(e), many = count(rects);
+    if (many < 2) return 0;
+    const c = getComputedStyle(e), outer = c.boxSizing === "border-box", most = e.getBoundingClientRect().width - (outer ? 0 : frame(c));
+    return { many, most, wide: Math.min(most, Math.ceil(Math.max(...rects.map(r => r.right)) - Math.min(...rects.map(r => r.left))) + (outer ? frame(c) : 0)) };
+  });
+  texts.forEach((e, i) => widest[i] && (e.style.maxWidth = widest[i].wide + "px"));
+  texts.forEach((e, i) => {
+    if (!widest[i] || count(lines(e)) <= widest[i].many) return;
+    widest[i].wide = widest[i].most;
+    e.style.maxWidth = "";
+  });
+  const rooms = texts.map((e, i) => {
+    const p = e.parentElement, c = p && getComputedStyle(p), own = getComputedStyle(e);
+    if (!widest[i] || !c || !stretched(c, own)) return 0;
+    return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(own.marginLeft) - parseFloat(own.marginRight);
+  });
+  texts.forEach((e, i) => {
+    if (rooms[i] > widest[i].wide + 0.5) e.style.maxWidth = Math.min(rooms[i], widest[i].most) + "px";
+  });
+}
 const breakpoints = new Set();
 function init() {
+  shrink();
+  if (!resizing) {
+    resizing = true;
+    const again = () => requestAnimationFrame(shrink);
+    addEventListener("resize", again);
+    document.fonts && (document.fonts.addEventListener("loadingdone", again), document.fonts.ready.then(again));
+  }
   document.querySelectorAll(`[${fitAttribute}]`).forEach(box => {
     const below = box.getAttribute(fitAttribute).split(" ")[6];
     below && !breakpoints.has(below) && (breakpoints.add(below), matchMedia(`(max-width:${below - 0.02}px)`).addEventListener("change", () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit)));

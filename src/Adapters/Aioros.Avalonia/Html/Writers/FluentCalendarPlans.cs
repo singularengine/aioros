@@ -12,8 +12,9 @@ namespace Aioros.Avalonia.Html.Writers;
 /// A Fluent calendar whose shown month or selection is bound, planned as Avalonia lays out its month for each render
 /// (ENGINE-965): its hidden field's state, its header's caption and its six weeks of day buttons are slots computed with
 /// date arithmetic (<see cref="Runtime.Slots.FluentMonths"/>), its navigation buttons and its hidden year view written as
-/// <see cref="CalendarWriters"/> writes them. One the plan cannot follow (a bound month it cannot read, blackout days, a
-/// display range, another view or selection mode) fails the plan with its reason.
+/// <see cref="CalendarWriters"/> writes them, a display range blanking the days outside it and disabling the buttons that
+/// would leave it (RANGES-180). One the plan cannot follow (a bound month it cannot read, blackout days, another view or
+/// selection mode) fails the plan with its reason.
 /// </summary>
 internal static class FluentCalendarPlans
 {
@@ -45,21 +46,26 @@ internal static class FluentCalendarPlans
     private static SlotSpec? Spec(HtmlContext context, Calendar calendar, List<CalendarDayButton> cells)
     {
         if (calendar.DisplayMode != CalendarMode.Month || calendar.SelectionMode is not (CalendarSelectionMode.SingleDate or CalendarSelectionMode.None)
-            || calendar.BlackoutDates.Count > 0 || calendar.DisplayDateStart is not null || calendar.DisplayDateEnd is not null || cells.Count != 42)
+            || calendar.BlackoutDates.Count > 0 || cells.Count != 42)
         {
-            context.Plan.Fail("a Calendar with a bound SelectedDate or DisplayDate that shows blackout days, a display range, a year or a range of days");
+            context.Plan.Fail("a Calendar with a bound SelectedDate or DisplayDate that shows blackout days, a year or a range of days");
             return null;
         }
 
-        if (Path(context, calendar, Calendar.DisplayDateProperty) is not { } display || Path(context, calendar, Calendar.SelectedDateProperty) is not { } selected || display.Length == 0)
+        if (Path(context, calendar, Calendar.DisplayDateProperty) is not { } display || Path(context, calendar, Calendar.SelectedDateProperty) is not { } selected || display.Length == 0
+            || Path(context, calendar, Calendar.DisplayDateStartProperty) is not { } start || Path(context, calendar, Calendar.DisplayDateEndProperty) is not { } end)
         {
-            context.Plan.Fail("a Calendar whose bound SelectedDate or DisplayDate the plan cannot follow, or whose shown month is not bound");
+            context.Plan.Fail("a Calendar whose bound SelectedDate, DisplayDate or display range the plan cannot follow, or whose shown month is not bound");
             return null;
         }
 
-        return new SlotSpec("calendar", $"{display}|{selected}", "fluent-state")
+        return new SlotSpec("calendar", $"{display}|{selected}|{start}|{end}", "fluent-state")
         {
-            Values = [((int)calendar.FirstDayOfWeek).ToString(CultureInfo.InvariantCulture), calendar.IsTodayHighlighted ? "1" : "0", Runtime.Slots.FluentMonths.Kept(calendar.DisplayDate), Runtime.Slots.FluentMonths.Kept(calendar.SelectedDate), RangeParts.Disabled(cells[0])],
+            Values =
+            [
+                ((int)calendar.FirstDayOfWeek).ToString(CultureInfo.InvariantCulture), calendar.IsTodayHighlighted ? "1" : "0", Runtime.Slots.FluentMonths.Kept(calendar.DisplayDate),
+                Runtime.Slots.FluentMonths.Kept(calendar.SelectedDate), RangeParts.Disabled(calendar), Runtime.Slots.FluentMonths.Kept(calendar.DisplayDateStart), Runtime.Slots.FluentMonths.Kept(calendar.DisplayDateEnd),
+            ],
         };
     }
 
@@ -79,8 +85,8 @@ internal static class FluentCalendarPlans
         }
 
         context.Plan.Literal("<span class=\"cn\">");
-        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", CalendarWriters.Up, Step(day, "-1"));
-        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", CalendarWriters.Down, Step(day, "1"));
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", CalendarWriters.Up, Step(day, "-1"), Value(spec with { Argument = "fluent-previous" }, raw: true));
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", CalendarWriters.Down, Step(day, "1"), Value(spec with { Argument = "fluent-next" }, raw: true));
         context.Plan.Literal("</span></div>");
     }
 
@@ -93,10 +99,11 @@ internal static class FluentCalendarPlans
 
     /// <summary>
     /// A day's press, planned as Avalonia selects a day in <c>SingleDate</c> mode when both the shown month and the selected
-    /// day are written back to the model; nothing otherwise, so the engine answers the press.
+    /// day are written back to the model and no display range keeps the shown month inside it; nothing otherwise, so the
+    /// engine answers the press (RANGES-180).
     /// </summary>
     private static SlotSpec? Day(HtmlContext context, Calendar calendar, SlotSpec spec) =>
-        calendar.SelectionMode == CalendarSelectionMode.SingleDate && spec.Values[4].Length == 0
+        calendar.SelectionMode == CalendarSelectionMode.SingleDate && spec.Values[4].Length == 0 && spec.Path!.EndsWith("||", StringComparison.Ordinal) && spec.Values[5].Length == 0 && spec.Values[6].Length == 0
         && Forms.FieldSpecs.Written(context.Plan, calendar, Calendar.DisplayDateProperty) is { } display
         && Forms.FieldSpecs.Written(context.Plan, calendar, Calendar.SelectedDateProperty) is { } selected
             ? new SlotSpec(Runtime.Slots.FluentCalendarFields.DayKind, $"{display}|{selected}")

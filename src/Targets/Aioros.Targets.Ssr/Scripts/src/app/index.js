@@ -152,10 +152,13 @@ function morphNodes(current, next) {
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
 let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
-let earlyMenu = 0;
+let earlyMenu = 0,
+  chosenMenu = 0;
 document.addEventListener("contextmenu", e => {
   const r = e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
-  r && !r.checked && !r.disabled && r.click();
+  if (!r || r.checked || r.disabled) return;
+  chosenMenu = e.target.closest("[data-aioros-context]")?.dataset.aiorosContext || 0;
+  r.click();
 }, true);
 document.addEventListener("contextmenu", e => {
   if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;
@@ -526,7 +529,10 @@ function closeAtOnce(d) {
   d.getAnimations({ subtree: true }).forEach(n => n.finish());
 }
 function resetPopovers() {
+  const kept = chosenMenu;
+  chosenMenu = 0;
   document.querySelectorAll("[popover]:not([data-aioros-deck])").forEach(p => {
+    if (p.id === kept) return;
     if (p.matches(":popover-open")) p.ao = false;
     try {
       p.hidePopover();

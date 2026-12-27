@@ -202,4 +202,4 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 
 - **Given** a page in Chromium holding a selecting list whose items are labels with radios (a `ListBox` or a tree's rows, as ITEMS-02 and ITEMS-349 write them), the first checked, the second holding an element with a context menu, and a disabled third
 - **When** the visitor right-clicks the second item, and then the third
-- **Then** the second item's radio is checked and posted as the list's change and its context menu opens; the third, disabled, stays unchecked.
+- **Then** the second item's radio is checked and posted as the list's change, and its context menu opens and stays open once the page has answered that change; the third, disabled, stays unchecked.

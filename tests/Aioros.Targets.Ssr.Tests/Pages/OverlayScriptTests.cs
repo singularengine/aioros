@@ -249,12 +249,14 @@ public sealed class OverlayScriptTests
         await page.WaitForFunctionAsync("() => document.getElementById('m1').matches(':popover-open')");
         var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
         await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var kept = await page.EvaluateAsync<bool>("() => document.getElementById('m1').matches(':popover-open')");
         await page.Keyboard.PressAsync("Escape");
         await page.ClickAsync("#three", new() { Button = MouseButton.Right, Force = true });
         var disabled = await page.EvaluateAsync<string>("() => document.querySelector('#l3 input').checked + ':' + window.changed");
 
         Assert.Equal("1+", chosen);
         Assert.Contains("f0=1", body, StringComparison.Ordinal);
+        Assert.True(kept);
         Assert.Equal("false:1+", disabled);
     }
 

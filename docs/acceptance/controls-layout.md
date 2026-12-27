@@ -1075,10 +1075,10 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** Avalonia renders it at 600 × 300 and the page is written and laid out in Chromium at the same size
 - **Then** `End` starts at the same place on both, within a pixel: the slider's column adds no more width than it does on the desktop.
 
-### LAYOUT-233: A stretched star grid written after a canvas leaves the page's layout as the engine found it
+### LAYOUT-233: A star grid written after a canvas leaves the page's layout as the engine found it
 
-*Precedent: `Layoutable.ArrangeCore` arranges a stretched control at the whole width its parent gives it, so a grid that no control from it to the page sizes to its content is never arranged narrower than it was measured, and LAYOUT-231's measure has nothing to find there. Laying the page out for it changed what a canvas written before it drew on the next render. Found in the lab's Reef, whose page lost its plan: its light rays' canvas came before a `*,*` grid of buttons in a stretched side bar, and the plan drew the canvas over the laid-out tank while Avalonia's render had drawn it unlaid.*
+*Precedent: `Layoutable.ArrangeCore` arranges a stretched control at the whole width its parent gives it, so a grid that no control from it to the page sizes to its content is never arranged narrower than it was measured, and LAYOUT-231's measure has nothing to find there. Laying the page out for a grid while the page was written changed what a canvas written before it drew on the next render, so a grid that may be arranged narrower has the page laid out when its window settles, as `PageWindows.Settle` already lays out a page whose scroll viewer the app's code scrolls. Found in the lab's Reef and Neon, whose page lost its plan: its light rays' canvas came before a `*,*` grid of buttons in a stretched side bar, and the plan drew the canvas over the laid-out tank while Avalonia's render had drawn it unlaid.*
 
-- **Given** a `*,380` grid with a class bound to the model, whose first column holds a canvas of polygons reaching from x = 160 to x = 1260 that the class restyles, and whose second holds a stretched stack with a `*,*` grid of a button and a toggle switch and a wrapping text
+- **Given** a `*,380` grid with a class bound to the model, whose first column holds a canvas of polygons reaching from x = 160 to x = 1260 that the class restyles, and whose second holds a stack with a `*,*` grid of a button and a toggle switch and a wrapping text, the stack stretched or aligned left
 - **When** the page is compiled
-- **Then** the plan is reusable: its canvas draws what Avalonia's render draws.
+- **Then** the plan is reusable either way: its canvas draws what Avalonia's render draws, the page laid out before it is written when the left-aligned stack's grid needs its layout.

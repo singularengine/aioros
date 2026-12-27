@@ -21,29 +21,28 @@ namespace Aioros.Avalonia.Html.Panels;
 /// desired width follows the width it is measured at, a grid a control's template or an item's template builds, laid out
 /// only once realized, and a grid a splitter resizes keep CSS's flexible tracks. So does a grid that no control from it to
 /// the page sizes to its content, as <c>Layoutable.ArrangeCore</c> arranges a stretched control at the whole width it is
-/// given, and a horizontal stack, a wrap panel and a canvas measure a child with no width to share: the page is laid out
-/// only for a grid its parent may arrange narrower (Reef's controls, LAYOUT-233).
+/// given, and a horizontal stack, a wrap panel and a canvas measure a child with no width to share. The page is laid out
+/// for a grid its parent may arrange narrower when its window settles, before anything of it is written (LAYOUT-233).
 /// </summary>
 internal static class ContentSizedStars
 {
-    public static bool Apply(Grid grid)
-    {
-        if (grid.TemplatedParent is not null || grid.FindLogicalAncestorOfType<ItemsControl>() is not null || grid.Children.OfType<GridSplitter>().Any()
-            || !grid.ColumnDefinitions.Any(static definition => definition.Width.IsStar)
-            || grid.ColumnDefinitions.Any(static definition => LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))
-            || grid.GetVisualDescendants().Any(static text => text is TextBlock { TextWrapping: not TextWrapping.NoWrap } or TextBox { TextWrapping: not TextWrapping.NoWrap })
-            || !grid.GetSelfAndVisualAncestors().TakeWhile(static at => at is not TopLevel).OfType<Control>().Any(Narrowed))
-        {
-            return false;
-        }
+    public static bool Apply(Grid grid) =>
+        Candidate(grid) && grid.Bounds.Width > 0
+        && LayoutInformation.GetPreviousMeasureConstraint(grid) is { Width: var width } && width - grid.Margin.Left - grid.Margin.Right > grid.Bounds.Width + 0.5;
 
-        if (grid.Bounds.Width == 0 && TopLevel.GetTopLevel(grid) is Window window)
-        {
-            Hosting.Realization.Measure(window);
-        }
+    /// <summary>
+    /// Whether the window holds such a grid not laid out yet: the page is laid out before it is written, as a canvas written
+    /// before the grid would otherwise draw unlaid on one render and laid out on the next (Reef, LAYOUT-233).
+    /// </summary>
+    public static bool Unmeasured(Window window) =>
+        window.GetVisualDescendants().OfType<Grid>().Any(static grid => (grid.Bounds.Width == 0 || !grid.IsArrangeValid) && Candidate(grid));
 
-        return LayoutInformation.GetPreviousMeasureConstraint(grid) is { Width: var width } && width - grid.Margin.Left - grid.Margin.Right > grid.Bounds.Width + 0.5;
-    }
+    private static bool Candidate(Grid grid) =>
+        grid.TemplatedParent is null && grid.ColumnDefinitions.Any(static definition => definition.Width.IsStar)
+        && !grid.ColumnDefinitions.Any(static definition => LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))
+        && !grid.Children.OfType<GridSplitter>().Any() && grid.FindLogicalAncestorOfType<ItemsControl>() is null
+        && grid.GetSelfAndVisualAncestors().TakeWhile(static at => at is not TopLevel).OfType<Control>().Any(Narrowed)
+        && !grid.GetVisualDescendants().Any(static text => text is TextBlock { TextWrapping: not TextWrapping.NoWrap } or TextBox { TextWrapping: not TextWrapping.NoWrap });
 
     private static bool Narrowed(Control control) =>
         control is { HorizontalAlignment: not HorizontalAlignment.Stretch } && double.IsNaN(control.Width)

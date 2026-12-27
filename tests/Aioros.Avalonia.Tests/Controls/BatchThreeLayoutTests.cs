@@ -67,7 +67,7 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "LAYOUT-233")]
-    public async Task AStretchedStarGridWrittenAfterACanvasLeavesThePagesLayoutAsTheEngineFoundItAsync()
+    public async Task AStarGridWrittenAfterACanvasLeavesThePagesLayoutAsTheEngineFoundItAsync()
     {
         const string Body = """
             <Grid ColumnDefinitions="*,380" a:Web.StackBelow="1000" Classes.night="{Binding IsReady}">
@@ -81,7 +81,7 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
                 </Canvas>
               </Panel>
               <Border Grid.Column="1" Padding="20">
-                <StackPanel Spacing="18">
+                <StackPanel Spacing="18" HorizontalAlignment="{0}">
                   <Grid ColumnDefinitions="*,*">
                     <Button Content="Feed the tank" />
                     <ToggleSwitch Grid.Column="1" OnContent="Night lights" OffContent="Day lights" HorizontalAlignment="Right" />
@@ -91,9 +91,11 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
               </Border>
             </Grid>
             """;
-        var page = await fixture.CompileAsync(Body, new LabTicket("A", false));
+        var stretched = await fixture.CompileAsync(Body.Replace("{0}", "Stretch", StringComparison.Ordinal), new LabTicket("A", false));
+        var sized = await fixture.CompileAsync(Body.Replace("{0}", "Left", StringComparison.Ordinal), new LabTicket("A", false));
 
-        Assert.True(page.Reusable, page.Failure);
+        Assert.True(stretched.Reusable, stretched.Failure);
+        Assert.True(sized.Reusable, sized.Failure);
     }
 
     [Fact]

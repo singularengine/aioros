@@ -545,3 +545,21 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Then** the page keeps its plan and writes each piece as Avalonia renders it: an unchanged piece as its encoded text (`Rent &lt;due&gt; `), a changed one as a `span` with the class of its look (`>in advance</span>`); the same holds for the plan read back from a plans file
 - **When** the plan is written for a diff holding a span of a kind the compiled page never showed (`moved`)
 - **Then** the plan misses (`PlanMissException`), so the engine answers it.
+
+## Lab layouts, control batch 1
+
+### TEXT-204: An empty text keeps one line of height
+
+*Precedent: Avalonia's `TextBlock.MeasureOverride` measures its text layout, whose one empty line keeps the font's line height, so an empty text is one line tall; an empty element is 0 px tall in CSS. Found in the lab's Shelf, whose empty notice made the desktop's toolbar 75 px tall and the web's 61 px.*
+
+- **Given** a grid of two `Auto` rows, the first a text bound to an empty name, the second "after"
+- **When** the page is written from its plan and laid out in Chromium
+- **Then** both texts are 17 px tall, the empty one by its `min-height:1lh`.
+
+### TEXT-205: A text box taller than its line places the text as its content alignment says
+
+*Precedent: Fluent's `TextBox` template lays its `TextPresenter` inside the border with `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`, whose default, `Stretch`, draws the line at the top of a box given more height (`MinHeight`, `Height`) than the line needs, and `Bottom` at the bottom; Chromium always centres an `<input>`'s line in its box. The field is written as that template is: a box with the border, the padding and the height, holding the `<input>` placed at the top or the bottom; a box centred, or whose centred line is at most a pixel from Avalonia's (Fluent's own 32 px box is 2 px taller than its line, its padding and its border), stays a plain `<input>`, and so does a box whose height, padding, border, font size, line height or content alignment is bound, which another value could make taller or not. Found in the lab's Cellar, whose search box, 50 px tall in its row, showed its placeholder 9 px lower on the web than on the desktop.*
+
+- **Given** three single-line text boxes 60 px tall reading "Hg", the first with the default content alignment, the second `Center`, the third `Bottom`
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** the first and third are an `<input>` inside a `<label>` box and the second a plain `<input>`, and each line's ink starts within 2 px of the row where Avalonia's starts.

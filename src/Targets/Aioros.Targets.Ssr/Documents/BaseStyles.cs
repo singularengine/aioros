@@ -16,6 +16,7 @@ internal static class BaseStyles
         [data-aioros-more]{grid-column:1/-1;min-height:1px;flex-shrink:0}
         :where(.aioros-body>*){flex-shrink:0}
         :root{interpolate-size:allow-keywords}
+        @media (min-resolution:1.01dppx){:root{--aioros-1x:0}}
         details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}
         details>summary::-webkit-details-marker{display:none}
         details>summary>.chev{transition:transform .2s ease;flex-shrink:0;opacity:.55}

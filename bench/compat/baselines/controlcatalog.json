@@ -106,31 +106,31 @@
     "/relativepanel dark focus": {
       "colors": 100.0,
       "layout": 0.0,
-      "pixels": 30.71,
+      "pixels": 29.19,
       "texts": 100.0
     },
     "/relativepanel dark normal": {
       "colors": 100.0,
       "layout": 0.0,
-      "pixels": 23.17,
+      "pixels": 22.11,
       "texts": 100.0
     },
     "/relativepanel dark pointerover": {
       "colors": 100.0,
       "layout": 0.0,
-      "pixels": 23.17,
+      "pixels": 22.11,
       "texts": 100.0
     },
     "/relativepanel dark pressed": {
       "colors": 100.0,
       "layout": 0.0,
-      "pixels": 23.17,
+      "pixels": 22.11,
       "texts": 100.0
     },
     "/relativepanel light focus": {
       "colors": 93.33,
       "layout": 0.0,
-      "pixels": 33.04,
+      "pixels": 32.41,
       "texts": 100.0
     },
     "/relativepanel light normal": {

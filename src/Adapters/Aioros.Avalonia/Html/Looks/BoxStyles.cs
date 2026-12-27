@@ -129,7 +129,7 @@ internal static class BoxStyles
 
         if (thickness != default)
         {
-            style.Append(CultureInfo.InvariantCulture, $"border-color:{CssValues.Brush(border) ?? "transparent"};border-width:{Edges(thickness)};border-style:solid;");
+            style.Append(CultureInfo.InvariantCulture, $"border-color:{CssValues.Brush(border) ?? "transparent"};border-width:{Rounded(thickness)};border-style:solid;");
             style.Append(gradient is not null && fill is null && !(ringed && radius != default) ? $"border-image:{gradient} 1;" : string.Empty);
         }
         else if (resetBorder)
@@ -165,6 +165,19 @@ internal static class BoxStyles
             style.Append(CultureInfo.InvariantCulture, $"background:{gradient};background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;");
         }
     }
+
+    /// <summary>
+    /// A border's widths as Avalonia lays them out with layout rounding (<c>Border.LayoutThickness</c>,
+    /// <c>LayoutHelper.RoundLayoutValue</c>): at a scale of 1 a fractional side is rounded half to even, so a 0.5 px
+    /// side is dropped (Stitch's chart cells), where a browser draws it as a hairline; at a higher resolution, where
+    /// the base styles clear <c>--aioros-1x</c>, the side keeps its width. Whole widths are written as they are.
+    /// </summary>
+    public static string Rounded(Thickness thickness) =>
+        $"{Rounded(thickness.Top)} {Rounded(thickness.Right)} {Rounded(thickness.Bottom)} {Rounded(thickness.Left)}";
+
+    private static string Rounded(double side) => Math.Abs(side - Math.Round(side)) < 1e-9
+        ? CssValues.Px(side)
+        : $"calc(var(--aioros-1x,1)*{CssValues.Px(Math.Round(side))} + (1 - var(--aioros-1x,1))*{CssValues.Px(side)})";
 
     public static string Edges(Thickness thickness) =>
         $"{CssValues.Px(thickness.Top)} {CssValues.Px(thickness.Right)} {CssValues.Px(thickness.Bottom)} {CssValues.Px(thickness.Left)}";

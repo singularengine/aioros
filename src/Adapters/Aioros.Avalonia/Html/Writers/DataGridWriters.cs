@@ -40,7 +40,7 @@ internal static class DataGridWriters
         using var realized = Realized(grid, window);
         var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
         var rows = Rows(grid, window);
-        var headers = DataGridHeaders.Realized(grid, columns.Count);
+        var headers = DataGridHeaders.Realized(grid, columns);
         var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
         var table = TableClass(context, grid, columns, headers, sorts.Exists(sort => sort is not null));
         context.Fields.Add(grid);
@@ -48,7 +48,7 @@ internal static class DataGridWriters
         context.Plan.Literal($"<table role=\"grid\" class=\"{table}\">{ColumnGroup(grid, columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
-            DataGridHeaders.Write(context, columns, headers, sorts, Filled(grid, columns));
+            DataGridHeaders.Write(context, grid, columns, headers, sorts);
         }
 
         context.Plan.Literal("<tbody>");
@@ -302,12 +302,12 @@ internal static class DataGridWriters
     public static bool Filled(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
         !columns.Any(column => column.Width.IsStar) && columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1;
 
-    /// <summary>The cells a row spans, its columns' and the filler's.</summary>
-    public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (Filled(grid, columns) ? 1 : 0);
+    /// <summary>The cells a row spans, its columns', the filler's and a grouped grid's indent.</summary>
+    public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (Filled(grid, columns) ? 1 : 0) + (DataGridParts.Indent(grid) > 0 ? 1 : 0);
 
     /// <summary>
     /// The table's look: its cells', its headers' from the first header Avalonia realized (its font, height, padding,
-    /// colors and content alignment, and the room its template keeps at the right for the sort glyph and the separator),
+    /// colors, the text its content presenter shows and how that text is cut, and content alignment, and the room its template keeps at the right for the sort glyph and the separator),
     /// each header's separator as its template draws it, the grid's lines between rows and between columns, the frozen
     /// columns held at the left as the grid scrolls sideways, and, where a column sorts, the glyph of its direction.
     /// </summary>
@@ -319,12 +319,12 @@ internal static class DataGridWriters
             "{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}" +
             "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;vertical-align:middle}" +
             $"| thead th{{font-weight:{(int)(header?.FontWeight ?? global::Avalonia.Media.FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header is null ? default : padding)};" +
-            $"background:{CssValues.Brush(header?.Background) ?? DataGridLooks.Opaque(grid)};color:{CssValues.Brush(header?.Foreground) ?? "inherit"}{Align(header)}}}" +
+            $"background:{CssValues.Brush(header?.Background) ?? DataGridLooks.Opaque(grid)};color:{CssValues.Brush(DataGridHeaders.Text(header)?.Foreground ?? header?.Foreground) ?? "inherit"}{Align(header)}{DataGridHeaders.Cut(header)}}}" +
             "| td>div.c{height:100%}" +
             DataGridHeaders.Separators(grid, headers) +
             (sorted ? DataGridHeaders.Glyphs(grid, header) : string.Empty) +
             DataGridLooks.Lines(grid) +
-            DataGridParts.GroupRules(grid) +
+            DataGridParts.GroupRules(grid, padding) +
             DataGridLooks.Frozen(grid, columns);
         var name = "dg" + CssValues.Hash(css);
         context.Sheet.AddRule(name, string.Concat(css.Split('|').Select(rule => "." + name + rule)) + "\n");
@@ -349,7 +349,7 @@ internal static class DataGridWriters
     private static string ColumnGroup(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
     {
         var stars = columns.Where(column => column.Width.IsStar).Sum(column => column.Width.Value);
-        var html = new StringBuilder("<colgroup>");
+        var html = new StringBuilder(DataGridParts.Indent(grid) is var indent and > 0 ? $"<colgroup><col style=\"width:{CssValues.Px(indent)}\">" : "<colgroup>");
         foreach (var column in columns)
         {
             var edit = DataGridParts.Editable(grid, column) ? " data-aioros-edit" : string.Empty;

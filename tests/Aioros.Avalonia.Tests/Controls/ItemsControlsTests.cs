@@ -754,7 +754,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         Assert.Matches("\\{[^}]*padding:5px 31px 7px 12px;[^}]*height:32px;\\}", page.Css);
         Assert.Matches("\\{[^}]*padding:5px 31px 7px 12px;[^}]*height:48px;\\}", page.Css);
-        Assert.DoesNotMatch("min-height:(?!0;)", page.Css);
+        Assert.DoesNotMatch("min-height:(?!0;|1lh;)", page.Css);
         Assert.Equal([32.0, 32 + 17 + 48.0], laid.Where(text => text.Text is "After" or "End").Select(text => text.Y));
     }
 

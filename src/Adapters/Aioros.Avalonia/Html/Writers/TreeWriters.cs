@@ -8,6 +8,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Templates;
 
@@ -400,6 +401,23 @@ internal static class TreeWriters
         }
 
         style.Append(root.CornerRadius != default ? $"border-radius:{CssValues.Px(root.CornerRadius.TopLeft)};" : string.Empty);
-        return context.Sheet.Class(ItemLooks.Class(context, item, root, header, ItemLooks.Marked, hoverOnPart: true), style);
+        return CssValues.Join(context.Sheet.Class(ItemLooks.Class(context, item, root, header, ItemLooks.Marked, hoverOnPart: true), style), Stretched(context, header));
+    }
+
+    /// <summary>
+    /// The class that stretches a header across the rest of its row, as Fluent's template lays the header presenter in
+    /// the star column of the item's <c>Auto, *</c> grid, stretched by the item's own alignment, and the presenter stretches
+    /// its content (Rota's room, a <c>*,Auto</c> grid whose count sits at the row's right edge); nothing for a header that
+    /// is placed at its width or is not a panel (a text, written as the row's own text).
+    /// </summary>
+    private static string? Stretched(HtmlContext context, ContentPresenter header)
+    {
+        if (header.HorizontalAlignment != HorizontalAlignment.Stretch || header.HorizontalContentAlignment != HorizontalAlignment.Stretch || header.Child is not Panel { HorizontalAlignment: HorizontalAlignment.Stretch })
+        {
+            return null;
+        }
+
+        context.Sheet.AddRule("tvg", ".tvg>:last-child,.tvg>.tvl>:last-child{flex:1 1 0%;min-width:0}\n");
+        return "tvg";
     }
 }

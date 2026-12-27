@@ -128,7 +128,7 @@ internal static class BrowserLayout
         return await tab.ScreenshotAsync();
     }
 
-    /// <summary>A body of the page, written for its models, laid out in Chromium at a viewport size with the given modules of the framework's script loaded into it, as a PNG.</summary>
+    /// <summary>A body of the page, written for its models, laid out in Chromium at a viewport size with the given modules of the framework's script loaded into it and run for two frames, as a PNG.</summary>
     public static async Task<byte[]> ScriptedScreenshotAsync(CompiledPage page, string body, int width, int height, IEnumerable<ReadOnlyMemory<byte>> modules)
     {
         using var playwright = await Playwright.CreateAsync();
@@ -140,6 +140,7 @@ internal static class BrowserLayout
             await tab.AddScriptTagAsync(new() { Content = Encoding.UTF8.GetString(module.Span), Type = "module" });
         }
 
+        await tab.EvaluateAsync("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
         return await tab.ScreenshotAsync();
     }
 

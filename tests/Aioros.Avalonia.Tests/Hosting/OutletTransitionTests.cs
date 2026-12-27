@@ -24,7 +24,7 @@ public sealed partial class OutletTransitionTests(EngineFixture fixture)
         Assert.True(plain.Reusable, plain.Failure);
         Assert.DoesNotContain("data-aioros-outlet", flat, StringComparison.Ordinal);
         Assert.DoesNotContain("view-transition-name", plain.Css, StringComparison.Ordinal);
-        Assert.Contains("Acme</div><main style=\"display:contents\"><div data-aioros-page style=\"display:contents\"><!--p--><div class=\"k981c9c0a\">Issues</div><!--/p--></div></main>", flat, StringComparison.Ordinal);
+        Assert.Matches("Acme</div><main style=\"display:contents\"><div data-aioros-page style=\"display:contents\"><!--p--><div class=\"k[0-9a-f]+\">Issues</div><!--/p--></div></main>", flat);
     }
 
     [GeneratedRegex("<div class=\"c (k[0-9a-f]+)\" data-aioros-outlet=\"slide-x 300 linear linear 1\"><div data-aioros-page style=\"display:contents\"><!--p-->.*?<!--/p--></div></div>")]

@@ -16,11 +16,16 @@ internal readonly record struct Frame(IBrush? Background, IBrush? Border, Thickn
 /// pointed at, focused and invalid (<c>aria-invalid</c>, the theme's <c>:error</c> look), resolved with the part's
 /// transitions held and its transitions written as CSS ones.
 /// </summary>
-internal static class FieldLooks
+internal static partial class FieldLooks
 {
     private static string LineHeight(TextBox field) => field.LineHeight is var line && !double.IsNaN(line) && line > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty;
 
-    public static (string Classes, StringBuilder Style) Classes(HtmlContext context, Control owner, ParentKind parent, TextBox field, Frame? frame, string? baseClass)
+    /// <summary>
+    /// The field's classes and box style; <paramref name="framed"/>, those of the box that frames its <c>&lt;input&gt;</c>
+    /// (TEXT-205), whose states are the input's (focused within, holding an invalid input) and which leaves the text's
+    /// own classes (<see cref="Text"/>) to the input.
+    /// </summary>
+    public static (string Classes, StringBuilder Style) Classes(HtmlContext context, Control owner, ParentKind parent, TextBox field, Frame? frame, string? baseClass, bool framed = false)
     {
         ThemeLooks.ExpandTemplates(field);
         var part = Part<Border>(field, "PART_BorderElement");
@@ -43,15 +48,29 @@ internal static class FieldLooks
         style.Append(part?.Transitions is { Count: > 0 } transitions && MotionStyles.TransitionList(transitions) is { } moves ? $"transition:{moves};" : string.Empty);
         var minHeight = context.Wrapped.Contains(owner) ? context.MinHeight(owner) : Math.Max(owner.MinHeight, field.MinHeight);
         style.Append(minHeight > 0 ? $"min-height:{CssValues.Px(minHeight)};" : string.Empty);
-        style.Append(field.TextAlignment switch
-        {
-            TextAlignment.Center => "text-align:center;",
-            TextAlignment.Right => "text-align:right;",
-            _ => string.Empty,
-        });
-        var rules = look is null ? string.Empty : context.Sheet.Rules(Rules(look, normal.Thickness));
-        return (CssValues.Join(baseClass, CssValues.Join(rules, TextClass(context, field))), style);
+        style.Append(Aligned(field.TextAlignment));
+        var rules = StateRules(context, look, normal.Thickness, framed);
+        return (CssValues.Join(baseClass, framed ? rules : CssValues.Join(rules, TextClass(context, field))), style);
     }
+
+    private static string StateRules(HtmlContext context, StateLook? look, Thickness thickness, bool framed) =>
+        look is null ? string.Empty : context.Sheet.Rules(Rules(look, thickness).Select(rule => framed ? (Framing(rule.Selector), rule.Rule) : rule));
+
+    private static string Aligned(TextAlignment alignment) => alignment switch
+    {
+        TextAlignment.Center => "text-align:center;",
+        TextAlignment.Right => "text-align:right;",
+        _ => string.Empty,
+    };
+
+    /// <summary>The classes of a field's text: its placeholder's and its selection's colors.</summary>
+    public static string Text(HtmlContext context, TextBox field) => TextClass(context, field);
+
+    private static string Framing(string selector) =>
+        Focused().Replace(selector, ":focus-within").Replace("[aria-invalid=\"true\"]", ":has(>[aria-invalid=\"true\"])", StringComparison.Ordinal);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@":focus(?![-\w])")]
+    private static partial System.Text.RegularExpressions.Regex Focused();
 
     /// <summary>The states of a field: pointed at, focused (<paramref name="focus"/>, as its theme names it), and invalid while it shows errors.</summary>
     public static List<WebState> States(Control owner, string focus, string selector)

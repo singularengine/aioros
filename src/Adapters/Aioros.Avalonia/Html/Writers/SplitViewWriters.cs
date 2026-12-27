@@ -126,22 +126,29 @@ internal static class SplitViewWriters
         var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:1;background:{dismiss}}}" : string.Empty;
         return $".{state}{{display:none}}\n@media (min-width:{CssValues.Px(breakpoint)}){{{across}.{state}:not(:has(>:checked))~.{pane}{{{closed}}}"
             + (open.Length > 0 ? $".{state}:has(>:checked)~.{pane}{{{open}}}" : string.Empty)
-            + content + layer + "}\n" + (vertical ? string.Empty : Narrow(state, pane, split, breakpoint, edge));
+            + content + layer + "}\n" + (vertical ? string.Empty : Narrow(state, pane, split, breakpoint, edge, dismiss));
     }
 
     /// <summary>
     /// The pane below the breakpoint, where it is a drawer: open while its state is checked (its bound <c>IsPaneOpen</c>,
-    /// or a key binding toggling it), over the content, and, in a compact mode, its compact strip kept in the flow while
-    /// it is closed, as Avalonia keeps the compact pane at any width.
+    /// or a key binding toggling it), over the split view's own box at the edge of its placement, as Avalonia's template
+    /// lays the pane in the split view at any width (Harvest's box overlays the shop under its header, at the right),
+    /// its light-dismiss layer as Avalonia's, and, in a compact mode, its compact strip kept in the flow while it is closed,
+    /// as Avalonia keeps the compact pane.
+    /// A pane opened as a popover by a toggle button stays the window's drawer, slid in from its placement's side.
     /// </summary>
-    private static string Narrow(string state, string pane, SplitView split, double breakpoint, string edge)
+    private static string Narrow(string state, string pane, SplitView split, double breakpoint, string edge, string dismiss)
     {
         var compact = split.DisplayMode is SplitViewDisplayMode.CompactInline or SplitViewDisplayMode.CompactOverlay;
         var length = CssValues.Px(split.CompactPaneLength);
+        var right = split.PanePlacement == SplitViewPanePlacement.Right;
         var strip = compact
             ? $".{state}:not(:has(>:checked))~.{pane}{{display:flex;position:sticky;top:0;inset:auto;height:auto;align-self:stretch;max-height:100vh;transform:none;box-shadow:none;transition:none;width:{length};flex:0 0 {length};overflow:hidden}}.{state}:has(>:checked)~.c{{margin-{edge}:{length}}}"
             : string.Empty;
-        var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:fixed;inset:0;z-index:2;background:rgba(0,0,0,.35)}}" : string.Empty;
-        return $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{state}:has(>:checked)~.{pane}{{display:flex;transform:none;z-index:3}}{strip}{layer}}}\n";
+        var side = right ? $".{state}~.{pane}{{inset:0 0 0 auto;transform:translateX(100%)}}.{state}~.{pane}:popover-open{{transform:none}}" : string.Empty;
+        var placed = $"position:absolute;inset:{(right ? "0 0 0 auto" : "0 auto 0 0")};height:auto;width:{CssValues.Px(split.OpenPaneLength)};max-width:100%";
+        var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:2;background:{dismiss}}}" : string.Empty;
+        var starting = right ? $"@starting-style{{.{state}~.{pane}:popover-open{{transform:translateX(100%)}}}}\n" : string.Empty;
+        return $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{:has(>.{state}){{position:relative}}{side}.{state}:has(>:checked)~.{pane}{{display:flex;transform:none;z-index:3;{placed}}}{strip}{layer}}}\n{starting}";
     }
 }

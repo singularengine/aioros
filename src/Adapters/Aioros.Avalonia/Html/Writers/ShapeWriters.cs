@@ -46,6 +46,11 @@ internal static class ShapeWriters
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
         style.Append(stretched ? Across(shape) : Unscaled(style));
+        if (!stretched && laidOut is null && shape.StrokeThickness > 0)
+        {
+            (view, width, height) = Thin(style, view, width, height);
+        }
+
         var preserve = Preserve(stretched ? shape.Stretch : Stretch.None);
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
         context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
@@ -58,6 +63,21 @@ internal static class ShapeWriters
             paints.Write(context.Plan);
         }
         context.Plan.Literal("</svg>");
+    }
+
+    /// <summary>
+    /// An unstretched stroked shape with no width or no height, a horizontal or vertical line, which Avalonia measures 0
+    /// on that side and strokes past its box (<c>Shape.CalculateSizeAndTransform</c> gives the geometry's right and bottom,
+    /// <c>Shape.Render</c> draws the pen unclipped), drawn 1 pixel wide on that side, a negative margin taking the pixel
+    /// back from the layout: SVG renders nothing in a viewport or a view box of zero width or height.
+    /// </summary>
+    private static (Rect View, double Width, double Height) Thin(StringBuilder style, Rect view, double width, double height)
+    {
+        var margined = style.ToString().Contains("margin", StringComparison.Ordinal);
+        style.Append(width > 0 || margined ? string.Empty : "margin-right:-1px;");
+        style.Append(height > 0 || margined ? string.Empty : "margin-bottom:-1px;");
+        var (thinWidth, thinHeight) = (width > 0 ? width : 1, height > 0 ? height : 1);
+        return (new Rect(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1), thinWidth, thinHeight);
     }
 
     /// <summary>

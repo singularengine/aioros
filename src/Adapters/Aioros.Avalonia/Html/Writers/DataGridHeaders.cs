@@ -5,6 +5,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Media;
@@ -23,8 +24,10 @@ internal sealed record DataGridSorting(string Path, char Kind);
 /// </summary>
 internal static class DataGridHeaders
 {
-    public static void Write(HtmlContext context, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, List<DataGridSorting?> sorts, bool filler)
+    public static void Write(HtmlContext context, DataGrid grid, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, List<DataGridSorting?> sorts)
     {
+        var filler = DataGridWriters.Filled(grid, columns);
+        var indented = DataGridParts.Indent(grid) > 0;
         var paths = columns.ConvertAll(SortPath);
         context.Plan.Literal("<thead><tr>");
         for (var index = 0; index < columns.Count; index++)
@@ -33,7 +36,8 @@ internal static class DataGridHeaders
             var shared = paths[index] is { Length: > 0 } path && sorts.Exists(sort => sort is not null) && paths.Count(other => other == path) > 1
                 ? string.Create(CultureInfo.InvariantCulture, $" {SortAttribute}-as=\"{paths.IndexOf(path)}\"")
                 : string.Empty;
-            context.Plan.Literal(sorts[index] is { } sort ? $"<th {SortAttribute}=\"{sort.Kind}\"{shared}{Direction(headers[index])}>" : $"<th{shared}{Direction(headers[index])}>");
+            var spans = indented && index == 0 ? " colspan=\"2\"" : string.Empty;
+            context.Plan.Literal(sorts[index] is { } sort ? $"<th {SortAttribute}=\"{sort.Kind}\"{spans}{shared}{Direction(headers[index])}>" : $"<th{spans}{shared}{Direction(headers[index])}>");
             if (header is Control content)
             {
                 context.Write(content, ParentKind.Single);
@@ -50,6 +54,32 @@ internal static class DataGridHeaders
     }
 
     private const string SortAttribute = "data-aioros-sort";
+
+    /// <summary>
+    /// The text a header's content presenter shows its string header in, which the app's <c>TextBlock</c> styles reach
+    /// (Cellar's ink colored headers), made as the presenter makes it before its first measure: its color is the header's
+    /// on the desktop, rather than the header's own foreground.
+    /// </summary>
+    public static TextBlock? Text(DataGridColumnHeader? header)
+    {
+        if (header?.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault() is not { } presenter)
+        {
+            return null;
+        }
+
+        if (presenter.Child is null)
+        {
+            presenter.UpdateChild();
+        }
+
+        return presenter.Child as TextBlock;
+    }
+
+    /// <summary>
+    /// How a header's text ends where it is too long for its column: clipped, as Avalonia clips a text block that does not
+    /// trim (<c>ClipToBoundsProperty.OverrideDefaultValue&lt;TextBlock&gt;(true)</c>), unless the header's text trims with an ellipsis.
+    /// </summary>
+    public static string Cut(DataGridColumnHeader? header) => Text(header) is { TextTrimming: var trimming } && trimming == TextTrimming.None ? ";text-overflow:clip" : string.Empty;
 
     /// <summary>The direction a header shows its column sorted in when the page is written (a view sorted by the model), as <c>aria-sort</c>.</summary>
     private static string Direction(DataGridColumnHeader? header) =>
@@ -110,12 +140,24 @@ internal static class DataGridHeaders
         context.Plan.Literal("\"");
     }
 
-    /// <summary>The column headers Avalonia realized, one per visible column in their order (the filler column's header after them left out), or none where headers are not shown.</summary>
-    public static List<DataGridColumnHeader?> Realized(DataGrid grid, int count)
+    /// <summary>
+    /// The column headers Avalonia realized, one per visible column in their order, each the header that shows its column's
+    /// header, so the filler column's header after them and a grouped grid's indent header before them (20 px, with no
+    /// content) are left out; none where headers are not shown.
+    /// </summary>
+    public static List<DataGridColumnHeader?> Realized(DataGrid grid, List<DataGridColumn> columns)
     {
         var realized = grid.GetVisualDescendants().OfType<DataGridColumnHeadersPresenter>().FirstOrDefault()?.Children.OfType<DataGridColumnHeader>()
-            .Where(header => header.IsVisible).OrderBy(header => header.Bounds.X).Take(count).ToList() ?? [];
-        return [.. Enumerable.Range(0, count).Select(index => index < realized.Count ? realized[index] : null)];
+            .Where(header => header.IsVisible).OrderBy(header => header.Bounds.X).ToList() ?? [];
+        var found = new List<DataGridColumnHeader?>(columns.Count);
+        foreach (var column in columns)
+        {
+            var header = realized.Find(header => Equals(header.Content, column.Header));
+            realized.Remove(header!);
+            found.Add(header);
+        }
+
+        return found;
     }
 
     /// <summary>The room a header's template keeps at the right of its content for the sort glyph (<c>DataGridSortIconMinWidth</c>, 32 in Fluent).</summary>

@@ -206,6 +206,12 @@ internal static class RangeWriters
     private static Format ProgressText(ProgressBar bar) =>
         Slots.FormatOf("progress-text", null, bar.Minimum.ToString("R", CultureInfo.InvariantCulture), bar.Maximum.ToString("R", CultureInfo.InvariantCulture), bar.ProgressTextFormat ?? "{1:0}%");
 
+    /// <summary>
+    /// The class of a native progress bar's look, its size Fluent's <c>MinHeight</c> (and <c>MinWidth</c> when vertical)
+    /// under <c>:where()</c>, so the bar's own box class, which holds a <c>Height</c> its style sets (Parcel's 8 px trip
+    /// bar), wins whichever of the two rules the page's sheet holds first, as Avalonia's <c>Height</c> wins over
+    /// <c>MinHeight</c>.
+    /// </summary>
     private static string ProgressClass(StyleSheet sheet, ProgressBar bar)
     {
         var vertical = bar.Orientation == Orientation.Vertical;
@@ -225,13 +231,9 @@ internal static class RangeWriters
         css.Append(CultureInfo.InvariantCulture, $"$::-moz-progress-bar{{background:{fill};border-radius:{radius}}}");
         css.Append(CultureInfo.InvariantCulture, $"$:indeterminate{{background:{gradient ?? $"linear-gradient({value},{value})"} 0 0/{(vertical ? "100% 40%" : "40% 100%")} no-repeat,{track};");
         css.Append(CultureInfo.InvariantCulture, $"animation:{(vertical ? "pbv" : "pbi")} 2s cubic-bezier(.4,0,.6,1) infinite}}$:indeterminate::-moz-progress-bar{{background:transparent}}");
-        return Rule(sheet, "pb", css.ToString());
-    }
-
-    private static string Rule(StyleSheet sheet, string prefix, string css)
-    {
-        var name = prefix + CssValues.Hash(css);
-        sheet.AddRule(name, "." + name + css.Replace("$", "." + name, StringComparison.Ordinal) + "\n");
+        var text = css.ToString();
+        var name = "pb" + CssValues.Hash(text);
+        sheet.AddRule(name, $":where(.{name}){text.Replace("$", "." + name, StringComparison.Ordinal)}\n");
         return name;
     }
 }

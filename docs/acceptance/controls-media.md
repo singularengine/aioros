@@ -667,3 +667,29 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a polyline whose points the model gives and whose stroke is a vertical `LinearGradientBrush` in relative units, alone in a canvas of shapes, and again beside a `TextBlock` and a `Line` in a canvas of controls
 - **When** each page is compiled and its plan written for two curves
 - **Then** both plans are reusable and write what Avalonia renders, the gradient in `userSpaceOnUse` at each curve's widened bounds (`x1="-1.5" y1="211.5" x2="-1.5" y2="8.5"` for points from `0,210` to `620,10` stroked 3 px).
+
+## Lab layouts, control batch 1
+
+### MEDIA-275: A horizontal or vertical line is drawn
+
+*Precedent: Avalonia's `Shape.CalculateSizeAndTransform` (`Shapes/Shape.cs`) gives an unstretched shape the geometry's right and bottom as its size, 0 on the side a horizontal or vertical line has none, and `Shape.Render` strokes the pen past that box; SVG renders nothing in a viewport or a view box of zero width or height (SVG 2, the `viewBox` attribute). Found in the lab's Kiln, whose dashed peak line (`StartPoint="0,0" EndPoint="620,0"`) was a 0 px high `<svg>`.*
+
+- **Given** a white 300 × 60 canvas holding a text and a 4 px red `Line` from `0,0` to `300,0` at `Canvas.Top="30"`
+- **When** the page is laid out by Avalonia and in Chromium at 320 × 80
+- **Then** the pixels on the line and 10 px below it are Avalonia's, and the line's `<svg>` is 300 px wide and takes no height from the layout (1 px tall, its `margin-bottom:-1px`).
+
+### MEDIA-276: A shrinking viewbox in a wrapped card shrinks at a narrow width
+
+*Precedent: Avalonia's `Viewbox.MeasureOverride` measures its child at infinity and scales it by `Stretch.CalculateSize` with its `StretchDirection`, so a `DownOnly` viewbox takes no more than the room its parent gives and never asks its parent for its child's natural width; a `WrapPanel` arranges a child no wider than its line. A box whose width is set to the natural width, even with `max-width:100%`, gives that width as its min-content contribution, so its card and the stack around it would not shrink below it. Found in the lab's Kiln and Trailhead, whose 620 px firing curve and 600 px profile overflowed their cards at 390 px.*
+
+- **Given** a scroll viewer with a left-aligned stack capped at 1080 px holding a wrap panel of a card capped at 666 px and a 260 px box, the card's stack holding a `*,Auto` title row and a `Viewbox Stretch="Uniform" StretchDirection="DownOnly"` around a 620 × 230 canvas with a line whose `Canvas.Top` the model gives
+- **When** the page is written from its plan and laid out with the fit module, run for two frames, in Chromium at 390 × 400 and at 900 × 400
+- **Then** both match Avalonia's render within 1% of their pixels: at 390 px the chart is scaled down into the card, at 900 px it keeps its size; the fit module keeps the box's natural width in a replaced spacer of `max-width:100%` rather than in the box's own width.
+
+### MEDIA-277: A viewbox clips what its child draws past its edges
+
+*Precedent: Avalonia's `Viewbox` clips by default (`ClipToBoundsProperty.OverrideDefaultValue<Viewbox>(true)`, `Viewbox.cs`), at the bounds it arranges, the child's size scaled. Found in the lab's Dockside, whose river `Path` ends in a round cap past the map's right edge, which the desktop clips.*
+
+- **Given** a 300 × 100 `Viewbox` around a 200 × 100 canvas holding a box whose width the model gives and a 40 px blue path from `0,50` to `200,50` with round caps
+- **When** the page is written from its plan and laid out with the fit module in Chromium at 400 × 160
+- **Then** it matches Avalonia's render within 1% of its pixels: the caps past the canvas are clipped with it.

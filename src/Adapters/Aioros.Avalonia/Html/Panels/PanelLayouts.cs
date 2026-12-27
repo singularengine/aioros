@@ -97,15 +97,19 @@ internal static class PanelLayouts
     private static bool Edge(Control grid) =>
         grid.GetVisualParent() is DockPanel dock && !(dock.LastChildFill && ReferenceEquals(dock.Children.LastOrDefault(), grid));
 
-    /// <summary>The rule of a horizontal stack (class <c>hs</c>) that keeps its children, and those of its items written <c>display:contents</c>, at their width.</summary>
-    private const string KeptChildren = ".c.hs>*,.c.hs>:is(.li,[style*=\"display:contents\"])>*,.c.hs>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
+    /// <summary>
+    /// The rule of a horizontal stack (class <c>hs</c>) that keeps its children, and those of its items and tooltip hosts
+    /// (<c>.tip</c>) written <c>display:contents</c>, at their width, as Avalonia's <c>StackPanel</c> measures each with an
+    /// unbounded width (Rota's "Pass it on" button, which has a tooltip, kept on one line and clipped by its panel).
+    /// </summary>
+    private const string KeptChildren = ".c.hs>*,.c.hs>:is(.li,.tip,[style*=\"display:contents\"])>*,.c.hs>:is(.li,.tip,[style*=\"display:contents\"])>:is(.li,.tip,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
 
     /// <summary>
     /// The rule of a vertical stack (class <c>ks</c>) that keeps its children, and those of its items written
     /// <c>display:contents</c>, at their height, as Avalonia's <c>StackPanel</c> measures each with an unbounded height, so
     /// a stack bounded by its slot (a star row, the viewport) lets them overflow instead of shrinking them (LAYOUT-107).
     /// </summary>
-    private const string KeptRows = ".c.ks>*,.c.ks>:is(.li,[style*=\"display:contents\"])>*,.c.ks>:is(.li,[style*=\"display:contents\"])>:is(.li,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
+    private const string KeptRows = ".c.ks>*,.c.ks>:is(.li,.tip,[style*=\"display:contents\"])>*,.c.ks>:is(.li,.tip,[style*=\"display:contents\"])>:is(.li,.tip,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
 
     /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them down at their height, as a stack panel's own children are kept; the list's element is the stack's.</summary>
     public static string KeepsRows(StyleSheet sheet)

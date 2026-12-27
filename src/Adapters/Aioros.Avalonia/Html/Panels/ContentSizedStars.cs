@@ -19,7 +19,10 @@ namespace Aioros.Avalonia.Html.Panels;
 /// grid whose own contribution to its parent's width is the width Avalonia desired for it, as CSS would size equal
 /// flexible tracks at the widest content and a range input at its default width. A grid holding wrapping text, whose
 /// desired width follows the width it is measured at, a grid a control's template or an item's template builds, laid out
-/// only once realized, and a grid a splitter resizes keep CSS's flexible tracks.
+/// only once realized, and a grid a splitter resizes keep CSS's flexible tracks. So does a grid that no control from it to
+/// the page sizes to its content, as <c>Layoutable.ArrangeCore</c> arranges a stretched control at the whole width it is
+/// given, and a horizontal stack, a wrap panel and a canvas measure a child with no width to share: the page is laid out
+/// only for a grid its parent may arrange narrower (Reef's controls, LAYOUT-233).
 /// </summary>
 internal static class ContentSizedStars
 {
@@ -28,7 +31,8 @@ internal static class ContentSizedStars
         if (grid.TemplatedParent is not null || grid.FindLogicalAncestorOfType<ItemsControl>() is not null || grid.Children.OfType<GridSplitter>().Any()
             || !grid.ColumnDefinitions.Any(static definition => definition.Width.IsStar)
             || grid.ColumnDefinitions.Any(static definition => LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))
-            || grid.GetVisualDescendants().Any(static text => text is TextBlock { TextWrapping: not TextWrapping.NoWrap } or TextBox { TextWrapping: not TextWrapping.NoWrap }))
+            || grid.GetVisualDescendants().Any(static text => text is TextBlock { TextWrapping: not TextWrapping.NoWrap } or TextBox { TextWrapping: not TextWrapping.NoWrap })
+            || !grid.GetSelfAndVisualAncestors().TakeWhile(static at => at is not TopLevel).OfType<Control>().Any(Narrowed))
         {
             return false;
         }
@@ -40,6 +44,10 @@ internal static class ContentSizedStars
 
         return LayoutInformation.GetPreviousMeasureConstraint(grid) is { Width: var width } && width - grid.Margin.Left - grid.Margin.Right > grid.Bounds.Width + 0.5;
     }
+
+    private static bool Narrowed(Control control) =>
+        control is { HorizontalAlignment: not HorizontalAlignment.Stretch } && double.IsNaN(control.Width)
+        || control.GetVisualParent() is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel or Canvas;
 
     public static string Tracks(Grid grid) =>
         string.Join(' ', grid.ColumnDefinitions.Select((definition, index) => definition.Width.IsStar

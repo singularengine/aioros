@@ -169,7 +169,7 @@ internal static class CalendarWriters
         css.Append(CultureInfo.InvariantCulture, $"$ td{{width:{(month ? "42px" : "73.5px")};height:{(month ? "42px" : "96.67px")};padding:1px;background-clip:content-box;text-align:center;font-size:{size};color:{Resource("CalendarViewCalendarItemForeground", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td.o{{background-color:{Resource("CalendarViewOutOfScopeBackground", "transparent")};color:{Resource("CalendarViewOutOfScopeForeground", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td.b{{color:{Resource("CalendarViewBlackoutForeground", foreground)};text-decoration:line-through}}");
-        css.Append(CultureInfo.InvariantCulture, $"$ td.t{{background-color:{accent};color:{today};font-weight:600}}$ td.z{{visibility:hidden}}");
+        css.Append(CultureInfo.InvariantCulture, $"$ td.t{{background-color:{accent};color:{today};font-weight:600}}$ td.z{{background-color:transparent}}$ td.z button{{visibility:hidden}}");
         css.Append(month
             ? $"$ td.s{{outline:2px solid {Resource("CalendarViewSelectedBorderBrush", accent)};outline-offset:-3px}}"
             : $"$ td.s{{background-color:{accent};color:{today};font-weight:600}}");

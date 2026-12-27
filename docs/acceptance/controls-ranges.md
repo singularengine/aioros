@@ -447,4 +447,4 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 - **Given** a Fluent `Calendar` showing February 2027 with `DisplayDateStart` on the 1st and `DisplayDateEnd` on the 21st
 - **When** the page is written and shown in Chromium
-- **Then** the 1st and the 21st are visible and the 22nd and the 28th are hidden.
+- **Then** the 1st and the 21st are visible and the 22nd and the 28th are hidden, their cells still showing the calendar's background behind them as the desktop shows it behind a transparent button.

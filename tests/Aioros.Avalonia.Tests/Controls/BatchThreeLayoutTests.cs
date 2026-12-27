@@ -66,6 +66,37 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-233")]
+    public async Task AStretchedStarGridWrittenAfterACanvasLeavesThePagesLayoutAsTheEngineFoundItAsync()
+    {
+        const string Body = """
+            <Grid ColumnDefinitions="*,380" a:Web.StackBelow="1000" Classes.night="{Binding IsReady}">
+              <Panel ClipToBounds="True">
+                <Panel.Styles>
+                  <Style Selector="Grid.night Canvas"><Setter Property="Opacity" Value="0.15" /></Style>
+                </Panel.Styles>
+                <Canvas IsHitTestVisible="False">
+                  <Polygon Fill="#33FFFFFF" Points="160,0 300,0 520,980 260,980" />
+                  <Polygon Fill="#33FFFFFF" Points="1040,0 1100,0 1260,980 1150,980" />
+                </Canvas>
+              </Panel>
+              <Border Grid.Column="1" Padding="20">
+                <StackPanel Spacing="18">
+                  <Grid ColumnDefinitions="*,*">
+                    <Button Content="Feed the tank" />
+                    <ToggleSwitch Grid.Column="1" OnContent="Night lights" OffContent="Day lights" HorizontalAlignment="Right" />
+                  </Grid>
+                  <TextBlock Text="Feed them twice a day, and turn the lights down at night." TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            """;
+        var page = await fixture.CompileAsync(Body, new LabTicket("A", false));
+
+        Assert.True(page.Reusable, page.Failure);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-335")]
     public async Task AToggleSwitchIsAsWideAsTheWiderOfItsOnAndOffContentsAsync()
     {
@@ -200,9 +231,9 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
             <Calendar DisplayDate="2027-02-15" DisplayDateStart="2027-02-01" DisplayDateEnd="2027-02-21" HorizontalAlignment="Left" VerticalAlignment="Top" />
             """);
 
-        Assert.Equal("1:visible 21:visible 22:hidden 28:hidden", await BrowserLayout.EvaluateAsync(page, 500, 500, """
-            () => { const days = [...document.querySelectorAll('tbody td')].filter(td => !td.classList.contains('o'));
-              return ['1', '21', '22', '28'].map(n => n + ':' + getComputedStyle(days.find(td => td.textContent === n)).visibility).join(' '); }
+        Assert.Equal("1:visible 21:visible 22:hidden 28:hidden, cell visible", await BrowserLayout.EvaluateAsync(page, 500, 500, """
+            () => { const days = [...document.querySelectorAll('tbody td')].filter(td => !td.classList.contains('o')), day = n => days.find(td => td.textContent === n);
+              return ['1', '21', '22', '28'].map(n => n + ':' + getComputedStyle(day(n).firstElementChild).visibility).join(' ') + ', cell ' + getComputedStyle(day('22')).visibility; }
             """));
     }
 

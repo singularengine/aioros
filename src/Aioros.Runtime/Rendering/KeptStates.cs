@@ -178,12 +178,7 @@ public sealed partial class KeptStates : IDisposable
             }
 
             var drifted = _baseline.Drifted(bases);
-            if (drifted.Count > 0 && _scope.Log is { } log && log.IsEnabled(LogLevel.Information))
-            {
-                var members = string.Join(", ", drifted.Order(StringComparer.Ordinal));
-                Drifted(log, _scope.Path, members);
-            }
-
+            NoteDrift(drifted);
             _pending = SnapshotRestore.Read(_page, Encoding.UTF8.GetBytes(graph.GetRawText()), dropped, drifted, out var why);
             return _pending is not null || Refuse($"its kept state ({Field}) does not parse: {why}");
         }
@@ -433,6 +428,15 @@ public sealed partial class KeptStates : IDisposable
         return [.. entry.EnumerateArray().Select(static item => item.GetString()!)];
     }
 
+    private void NoteDrift(SnapshotDrift drifted)
+    {
+        if (drifted.Changed.Count > 0 && _scope.Log is { } log && log.IsEnabled(LogLevel.Information))
+        {
+            var members = string.Join(", ", drifted.Changed.Order(StringComparer.Ordinal).Select(member => drifted.Reshaped.Contains(member) ? member + " (moved)" : member));
+            Drifted(log, _scope.Path, members);
+        }
+    }
+
     private static Dictionary<string, string>? Bases(JsonElement root)
     {
         if (!root.TryGetProperty(BasesEntry, out var entry))
@@ -491,7 +495,7 @@ public sealed partial class KeptStates : IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The kept state of {Path} could not be restored into the view models built anew: {Reason}; the post is answered as stale and the page loads anew")]
     private static partial void NotRestored(ILogger logger, string path, string reason);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The kept state of {Path} is not restored under {Members}: the data its loaders build there changed since the state was written, so they stay as the loaders built them")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The data the loaders of {Path} build under {Members} changed since its kept state was written: a member whose objects moved stays as the loaders built it, and under the others only what the post changed on objects that kept their place is restored")]
     private static partial void Drifted(ILogger logger, string path, string members);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The view models of {Path} are not carried to the next post: {Problem}; name what each post may build again in the page's a:Web.Forget")]

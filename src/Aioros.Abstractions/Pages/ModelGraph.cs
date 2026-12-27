@@ -117,8 +117,8 @@ public sealed class ModelGraph
     /// holds other objects or values than the graph a snapshot was taken against (<see cref="SnapshotDelta.Bases"/>).
     /// </summary>
     /// <param name="bases">The snapshot's digests by member.</param>
-    /// <returns>The members whose data changed since.</returns>
-    public ImmutableHashSet<string> Drifted(IReadOnlyDictionary<string, string> bases)
+    /// <returns>The members whose data changed since, and those of them whose objects moved.</returns>
+    public SnapshotDrift Drifted(IReadOnlyDictionary<string, string> bases)
     {
         ArgumentNullException.ThrowIfNull(bases);
         return SnapshotBases.Drifted(this, bases);

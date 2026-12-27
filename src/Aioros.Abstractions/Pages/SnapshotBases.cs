@@ -9,6 +9,9 @@ namespace Aioros.Pages;
 /// objects of the graph its post's loaders built by their places, so when the data under a member changed before the next
 /// post (a server function saved what the page shows, another visitor edited it), those places name other objects, and
 /// the snapshot's entries under that member are not restored: the member is kept as the next post's loaders built it.
+/// Each digest has two halves, the shape (the places, the types and the references) and everything; when only the values
+/// changed, the objects are where they were, and the parts the post changed on objects that kept their place are still
+/// written over what the loaders built.
 /// </summary>
 internal static class SnapshotBases
 {
@@ -20,15 +23,18 @@ internal static class SnapshotBases
         return wanted.Count == 0 ? ImmutableDictionary<string, string>.Empty : Digests(baseline, wanted);
     }
 
-    public static ImmutableHashSet<string> Drifted(ModelGraph baseline, IReadOnlyDictionary<string, string> bases)
+    public static SnapshotDrift Drifted(ModelGraph baseline, IReadOnlyDictionary<string, string> bases)
     {
         if (bases.Count == 0)
         {
-            return [];
+            return SnapshotDrift.None;
         }
 
         var now = Digests(baseline, bases.Keys.ToHashSet(StringComparer.Ordinal));
-        return [.. bases.Where(pair => !string.Equals(now[pair.Key], pair.Value, StringComparison.Ordinal)).Select(static pair => pair.Key)];
+        var changed = bases.Where(pair => !string.Equals(now[pair.Key], pair.Value, StringComparison.Ordinal)).ToList();
+        return new SnapshotDrift(
+            [.. changed.Where(pair => !now[pair.Key].AsSpan(0, Length).SequenceEqual(pair.Value.AsSpan(0, Math.Min(Length, pair.Value.Length)))).Select(static pair => pair.Key)],
+            [.. changed.Select(static pair => pair.Key)]);
     }
 
     public static string? Member(string place)
@@ -45,61 +51,82 @@ internal static class SnapshotBases
 
     private static ImmutableDictionary<string, string> Digests(ModelGraph baseline, HashSet<string> members)
     {
-        var hashes = members.ToDictionary(static member => member, static _ => IncrementalHash.CreateHash(HashAlgorithmName.SHA256), StringComparer.Ordinal);
+        var hashes = members.ToDictionary(static member => member, static _ => (Shape: IncrementalHash.CreateHash(HashAlgorithmName.SHA256), All: IncrementalHash.CreateHash(HashAlgorithmName.SHA256)), StringComparer.Ordinal);
         try
         {
             foreach (var node in baseline.Nodes)
             {
                 if (Member(node.Place) is { } member && hashes.TryGetValue(member, out var hash))
                 {
-                    Add(hash, baseline, node);
+                    Add(hash.Shape, hash.All, baseline, node);
                 }
             }
 
-            return hashes.ToImmutableDictionary(static pair => pair.Key, static pair => Convert.ToBase64String(pair.Value.GetHashAndReset(), 0, 6)[..Length], StringComparer.Ordinal);
+            return hashes.ToImmutableDictionary(static pair => pair.Key, static pair => Text(pair.Value.Shape) + Text(pair.Value.All), StringComparer.Ordinal);
         }
         finally
         {
-            foreach (var hash in hashes.Values)
+            foreach (var (shape, all) in hashes.Values)
             {
-                hash.Dispose();
+                shape.Dispose();
+                all.Dispose();
             }
         }
     }
 
-    private static void Add(IncrementalHash hash, ModelGraph baseline, GraphNode node)
+    private static string Text(IncrementalHash hash) => Convert.ToBase64String(hash.GetHashAndReset(), 0, 6)[..Length];
+
+    private static void Add(IncrementalHash shape, IncrementalHash all, ModelGraph baseline, GraphNode node)
     {
-        Add(hash, node.Place + "|" + node.Type.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|");
+        var head = node.Place + "|" + node.Type.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|";
+        Add(shape, head);
+        Add(all, head);
         foreach (var part in node.Parts)
         {
-            Add(hash, baseline, part);
+            Add(shape, all, baseline, part);
         }
     }
 
-    private static void Add(IncrementalHash hash, ModelGraph baseline, in SnapshotAtom part)
+    private static void Add(IncrementalHash shape, IncrementalHash all, ModelGraph baseline, in SnapshotAtom part)
     {
         switch (part.Kind)
         {
             case AtomKind.Text:
-                Add(hash, "t" + part.Text!.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + part.Text);
+                Add(shape, "t");
+                Add(all, "t" + part.Text!.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + part.Text);
                 break;
             case AtomKind.Node:
-                Add(hash, "r" + (baseline.Of(part.Node)?.Place ?? string.Empty) + ";");
+                var reference = "r" + (baseline.Of(part.Node)?.Place ?? string.Empty) + ";";
+                Add(shape, reference);
+                Add(all, reference);
                 break;
             case AtomKind.Group:
-                Add(hash, "(");
+                Add(shape, "(");
+                Add(all, "(");
                 foreach (var item in part.Group!)
                 {
-                    Add(hash, baseline, item);
+                    Add(shape, all, baseline, item);
                 }
 
-                Add(hash, ")");
+                Add(shape, ")");
+                Add(all, ")");
                 break;
             default:
-                Add(hash, part.Kind == AtomKind.Null ? "n" : "k");
+                var kind = part.Kind == AtomKind.Null ? "n" : "k";
+                Add(shape, kind);
+                Add(all, kind);
                 break;
         }
     }
 
     private static void Add(IncrementalHash hash, string text) => hash.AppendData(Encoding.UTF8.GetBytes(text));
+}
+
+/// <summary>What changed under the root members a snapshot names since it was taken (<see cref="ModelGraph.Drifted"/>).</summary>
+/// <param name="Reshaped">The members whose objects are not where they were: nothing under them is restored.</param>
+/// <param name="Changed">Every member whose data changed, reshaped or not: under one that kept its shape, only the parts the post changed on objects that kept their place are restored.</param>
+public sealed record SnapshotDrift(ImmutableHashSet<string> Reshaped, ImmutableHashSet<string> Changed)
+{
+    /// <summary>Nothing changed.</summary>
+    public static SnapshotDrift None { get; } = new([], []);
 }

@@ -733,7 +733,7 @@ public sealed class SnapshotLabGeneratorTests
                 using System.Linq;
                 public static class Store
                 {
-                    public static readonly List<(string Id, string Kind)> Rows = [("a", "short"), ("b", "short"), ("c", "dropdown")];
+                    public static readonly List<(string Id, string Kind, string Label)> Rows = [("a", "short", "A"), ("b", "short", "B"), ("c", "dropdown", "C")];
                     public static int Next = 10;
                 }
                 public sealed class Field(string id, string kind)
@@ -741,6 +741,7 @@ public sealed class SnapshotLabGeneratorTests
                     public string Id => id;
                     public string Kind => kind;
                     public bool Open { get; set; }
+                    public string Label { get; set; } = "";
                 }
                 public sealed class FormModel
                 {
@@ -750,19 +751,26 @@ public sealed class SnapshotLabGeneratorTests
                     public string Status { get; set; } = "";
                     public void Drop(string kind, int index)
                     {
-                        Store.Rows.Insert(index, ("f" + Store.Next++, kind));
+                        Store.Rows.Insert(index, ("f" + Store.Next++, kind, kind));
                         Load();
                         Selected = Fields[index];
                         Status = "Added " + kind;
+                    }
+                    public void Rename(string id, string label)
+                    {
+                        var at = Store.Rows.FindIndex(row => row.Id == id);
+                        Store.Rows[at] = Store.Rows[at] with { Label = label };
+                        Load();
                     }
                     private void Load()
                     {
                         for (var index = 0; index < Store.Rows.Count; index++)
                         {
-                            var (id, kind) = Store.Rows[index];
+                            var (id, kind, label) = Store.Rows[index];
                             var existing = Fields.Skip(index).FirstOrDefault(field => field.Id == id);
-                            if (existing is null) Fields.Insert(index, new Field(id, kind));
+                            if (existing is null) Fields.Insert(index, existing = new Field(id, kind));
                             else if (Fields.IndexOf(existing) != index) Fields.Move(Fields.IndexOf(existing), index);
+                            existing.Label = label;
                         }
                     }
                 }
@@ -776,11 +784,14 @@ public sealed class SnapshotLabGeneratorTests
         var second = (dynamic)Activator.CreateInstance(model)!;
         posted = Based(page, (object)second, posted, () => second.Drop("rating", second.Fields.Count));
         var third = (dynamic)Activator.CreateInstance(model)!;
-        Based(page, (object)third, posted, () => { });
+        posted = Based(page, (object)third, posted, () => { third.Fields[0].Open = true; third.Rename("b", "Bee"); });
+        var fourth = (dynamic)Activator.CreateInstance(model)!;
+        Based(page, (object)fourth, posted, () => { });
 
         Assert.Empty(result.Diagnostics);
         Assert.Equal(["a", "f10", "b", "c", "f11"], ((IEnumerable<dynamic>)third.Fields).Select(static field => (string)field.Id));
         Assert.Equal(("f11", "Added rating"), ((string)third.Selected.Id, (string)third.Status));
+        Assert.Equal((true, "Bee", "f11"), ((bool)fourth.Fields[0].Open, (string)fourth.Fields[2].Label, (string)fourth.Selected.Id));
     }
 
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);

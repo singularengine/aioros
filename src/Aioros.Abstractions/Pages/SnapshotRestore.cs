@@ -30,11 +30,11 @@ public sealed class SnapshotRestore : IDisposable
     private readonly HashSet<object> _claimed = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<string> _building = new(StringComparer.Ordinal);
     private readonly List<Action> _later = [];
-    private readonly ImmutableHashSet<string> _drifted;
+    private readonly SnapshotDrift _drifted;
     private ModelGraph? _fresh;
     private bool _raised;
 
-    private SnapshotRestore(PageSnapshot page, JsonDocument document, ImmutableArray<string> dropped, ImmutableHashSet<string> drifted)
+    private SnapshotRestore(PageSnapshot page, JsonDocument document, ImmutableArray<string> dropped, SnapshotDrift drifted)
     {
         _drifted = drifted;
         _page = page;
@@ -52,16 +52,16 @@ public sealed class SnapshotRestore : IDisposable
     /// <param name="why">Why the entries were refused.</param>
     /// <returns>The snapshot, or nothing when its entries are not well formed.</returns>
     public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, out string? why) =>
-        Read(page, entries, dropped, [], out why);
+        Read(page, entries, dropped, SnapshotDrift.None, out why);
 
     /// <summary>Reads a snapshot's entries, leaving out those under the root members whose data changed since it was taken (<see cref="ModelGraph.Drifted"/>).</summary>
     /// <param name="page">The page's graph.</param>
     /// <param name="entries">The entries' JSON array.</param>
     /// <param name="dropped">The root members the snapshot left out for their size.</param>
-    /// <param name="drifted">The root members kept as the post's loaders built them.</param>
+    /// <param name="drifted">The root members whose data changed since the snapshot was taken.</param>
     /// <param name="why">Why the entries were refused.</param>
     /// <returns>The snapshot, or nothing when its entries are not well formed.</returns>
-    public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, ImmutableHashSet<string> drifted, out string? why)
+    public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, SnapshotDrift drifted, out string? why)
     {
         ArgumentNullException.ThrowIfNull(drifted);
         ArgumentNullException.ThrowIfNull(page);
@@ -296,7 +296,7 @@ public sealed class SnapshotRestore : IDisposable
                 return "an entry creates or moves one of the page's models";
             }
 
-            if (!Drifted(entry.Place) && (entry.Moved is not { } from || !Drifted(from)))
+            if (Kept(entry))
             {
                 _byPlace.Add(entry.Place, entry);
                 _entries.Add(entry);
@@ -306,8 +306,13 @@ public sealed class SnapshotRestore : IDisposable
         return null;
     }
 
-    private bool Drifted(string place) =>
-        _drifted.Count > 0 && SnapshotBases.Member(place) is { } member && _drifted.Contains(member);
+    private bool Kept(Entry entry) =>
+        _drifted.Changed.Count == 0
+        || (!Under(entry.Place, _drifted.Reshaped) && !(entry.Moved is { } from && Under(from, _drifted.Reshaped))
+            && (!Under(entry.Place, _drifted.Changed) || (entry.Type is null && entry.Moved is null && entry.Parts.ValueKind == JsonValueKind.Object)));
+
+    private static bool Under(string place, ImmutableHashSet<string> members) =>
+        members.Count > 0 && SnapshotBases.Member(place) is { } member && members.Contains(member);
 
     private static bool Placed(string place) =>
         place.Length is > 0 and <= ModelGraph.MaxPlace && place[0] != '.' && place[^1] != '.' && !place.Contains("..", StringComparison.Ordinal) && place.All(static c => c is '.' or (>= '0' and <= '9'));

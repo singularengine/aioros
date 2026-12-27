@@ -1096,13 +1096,21 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated, a command adds a tally, another counts a tally up, and the model's kept members are read and written into a new model whose undo then runs twice
 - **Then** no diagnostic is reported; the history travels as each tally's place in the private list (`@0.n`) and its count before; the new model's undos set the very tallies its lists hold back, the counted one to its count before and the added one to 0, so the totals follow.
 
-### GENERATOR-695: A collection the model's code changes that the web cannot carry is reported
+### GENERATOR-695: A collection the model's code changes that the web cannot refill is reported
 
-*Precedent: GENERATOR-465 reports state the web cannot carry; a get-only collection of a type the web does not know, changed in place by a command, was left out with no word, so its state vanished on the next post. Found in the lab's Birdsong, whose `Stack<T>` undo history was dropped this way.*
+*Precedent: GENERATOR-465 reports state the web cannot carry; a get-only collection of a kind the web does not refill, changed in place by a command, was left out with no word, so its state vanished on the next post. Found in the lab's Birdsong, whose `Stack<T>` undo history was dropped this way.*
 
-- **Given** a view model with a get-only `SortedSet<string>` its command adds to, and one of `LinkedList<string>` only its constructor fills
+- **Given** a view model with a get-only `PriorityQueue<string, int>` its command enqueues to, and a `ConcurrentQueue<string>` only its constructor fills
 - **When** the page registry is generated
-- **Then** the sorted set is `warning AIOROS044` at its declaration, naming the member and its type; the linked list, which no command changes, is not reported.
+- **Then** the priority queue is `warning AIOROS044` at its declaration, naming the member and its type and that the web refills in place only the collections of `System.Collections.Generic` that are a list, a set, a dictionary, a stack, a queue or a linked list, and an `ObservableCollection<T>`; the concurrent queue, which no command changes, is not reported.
+
+### GENERATOR-696: A dictionary, a sorted set and a linked list the model's code changes travel and are refilled in place
+
+*Precedent: Web Forms' view state keeps any serializable collection a page holds, and the desktop's instance keeps its collections, comparers included, between clicks. Found in the Showcase's CRM, whose refused-field messages, a get-only `Dictionary<string, string>` its validation clears and fills, were reported as state the web cannot carry.*
+
+- **Given** a view model with a get-only `Dictionary<string, string>` built with `StringComparer.OrdinalIgnoreCase`, a `SortedDictionary<string, int>`, a `SortedSet<string>` and a `LinkedList<string>`, which its commands clear, add to and remove from
+- **When** the page registry is generated, the commands change each, and the model's kept members are read and written into a new model
+- **Then** no diagnostic is reported; the new model's collections are the instances it built, refilled with the same entries and items in the same order, the dictionary still finding a key whatever its case; a text that is not one of their values is refused.
 
 ## Gradient key frames
 

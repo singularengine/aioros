@@ -135,6 +135,11 @@ internal static class CarriedLeaf
                 return HeldWrite(code, entry, sources, owner, text, read, codec);
             }
 
+            if (CarriedTypes.Keyed(codec.Shape))
+            {
+                return "var c = " + read + "; if (c != null && " + text + " != null) { if (!P" + codec.Id + "(" + text + ", out var v)) return false; " + Items + ".Refill(c, global::System.Linq.Enumerable.ToList(v)); }";
+            }
+
             var items = codec.Objects ? "R" + codec.Id + "(c, " + text + ", out var items)" : "R" + codec.Id + "(" + text + ", out var items)";
             return "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + items + ") return false; " + Items + ".Refill(c, items); }";
         }

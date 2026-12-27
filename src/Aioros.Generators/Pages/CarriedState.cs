@@ -147,7 +147,7 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
             yield return new CarriedEntry(name, type, storage, CarriedKind.Items, member)
             {
                 Written = true,
-                Refused = "the web refills in place only a List<T>, a HashSet<T>, an ObservableCollection<T>, a Stack<T> or a Queue<T>",
+                Refused = "the web refills in place only the collections of System.Collections.Generic that are a list, a set, a dictionary, a stack, a queue or a linked list, and an ObservableCollection<T>",
             };
         }
     }
@@ -200,7 +200,7 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
 
         if (CarriedTypes.Shape(type) is { } shape)
         {
-            return shape is not (CarriedShape.Dictionary or CarriedShape.ImmutableDictionary) && CarriedTypes.Item(type) is INamedTypeSymbol { TypeKind: TypeKind.Class } item
+            return !CarriedTypes.Keyed(shape) && CarriedTypes.Item(type) is INamedTypeSymbol { TypeKind: TypeKind.Class } item
                 && (item.IsRecord ? Holds(item, depth + 1) : Read(item) && Of(item).Count > 0);
         }
 

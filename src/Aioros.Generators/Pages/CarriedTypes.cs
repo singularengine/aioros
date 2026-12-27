@@ -18,6 +18,9 @@ internal static class CarriedTypes
         ["System.Collections.Generic.HashSet<T>"] = CarriedShape.Set,
         ["System.Collections.Generic.Stack<T>"] = CarriedShape.Stack,
         ["System.Collections.Generic.Queue<T>"] = CarriedShape.Queue,
+        ["System.Collections.Generic.SortedSet<T>"] = CarriedShape.SortedSet,
+        ["System.Collections.Generic.LinkedList<T>"] = CarriedShape.LinkedList,
+        ["System.Collections.Generic.SortedDictionary<TKey, TValue>"] = CarriedShape.SortedDictionary,
         ["System.Collections.ObjectModel.ObservableCollection<T>"] = CarriedShape.Observable,
         ["System.Collections.Immutable.ImmutableArray<T>"] = CarriedShape.ImmutableArray,
         ["System.Collections.Immutable.ImmutableList<T>"] = CarriedShape.ImmutableList,
@@ -55,8 +58,20 @@ internal static class CarriedTypes
         _ => null,
     };
 
-    /// <summary>Whether a get-only member holding the type is refilled in place: a list, a hash set, an observable collection, a stack or a queue.</summary>
-    public static bool Refillable(ITypeSymbol type) => Shape(type) is CarriedShape.List or CarriedShape.Set or CarriedShape.Observable or CarriedShape.Stack or CarriedShape.Queue && type is INamedTypeSymbol;
+    /// <summary>
+    /// Whether a get-only member holding the type is refilled in place: a stack, a queue, or a list, a set, a linked list,
+    /// an observable collection or a dictionary that is a collection of its items, cleared and added to (GENERATOR-696).
+    /// </summary>
+    public static bool Refillable(ITypeSymbol type) => type is INamedTypeSymbol named && Shape(named) switch
+    {
+        CarriedShape.Stack or CarriedShape.Queue => true,
+        CarriedShape.List or CarriedShape.Set or CarriedShape.SortedSet or CarriedShape.LinkedList or CarriedShape.Observable or CarriedShape.Dictionary or CarriedShape.SortedDictionary =>
+            named.AllInterfaces.Prepend(named).Any(static face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_ICollection_T),
+        _ => false,
+    };
+
+    /// <summary>Whether a shape is a dictionary's, carried as its entries.</summary>
+    public static bool Keyed(CarriedShape shape) => shape is CarriedShape.Dictionary or CarriedShape.SortedDictionary or CarriedShape.ImmutableDictionary;
 
     /// <summary>The code that builds a collection of the shape from <paramref name="items"/>, a list or an immutable array of the items, or a dictionary of the entries.</summary>
     public static string Build(CarriedShape shape, string type, string item, string items) => shape switch
@@ -67,6 +82,9 @@ internal static class CarriedTypes
         CarriedShape.Observable => "new global::System.Collections.ObjectModel.ObservableCollection<" + item + ">(" + items + ")",
         CarriedShape.Stack => "new global::System.Collections.Generic.Stack<" + item + ">(global::System.Linq.Enumerable.Reverse(" + items + "))",
         CarriedShape.Queue => "new global::System.Collections.Generic.Queue<" + item + ">(" + items + ")",
+        CarriedShape.SortedSet => "new global::System.Collections.Generic.SortedSet<" + item + ">(" + items + ")",
+        CarriedShape.LinkedList => "new global::System.Collections.Generic.LinkedList<" + item + ">(" + items + ")",
+        CarriedShape.SortedDictionary => "new " + type + "(" + items + ")",
         CarriedShape.ImmutableArray => "global::System.Collections.Immutable.ImmutableArray.CreateRange(" + items + ")",
         CarriedShape.ImmutableList => "global::System.Collections.Immutable.ImmutableList.CreateRange(" + items + ")",
         CarriedShape.ImmutableSet => "global::System.Collections.Immutable.ImmutableHashSet.CreateRange(" + items + ")",
@@ -91,9 +109,11 @@ internal static class CarriedTypes
         _ => false,
     };
 
-    /// <summary>Whether the type is a generic collection of any kind other than a string: one that enumerates its items as <c>IEnumerable&lt;T&gt;</c>.</summary>
+    /// <summary>Whether the type is a generic collection of any kind: one that enumerates its items as <c>IEnumerable&lt;T&gt;</c>, or a type of <c>System.Collections</c> (a priority queue).</summary>
     public static bool Sequence(ITypeSymbol type) =>
-        type is INamedTypeSymbol { IsGenericType: true } named && named.AllInterfaces.Prepend(named).Any(static face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T);
+        type is INamedTypeSymbol { IsGenericType: true } named
+        && (named.AllInterfaces.Prepend(named).Any(static face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
+            || named.ContainingNamespace?.ToDisplayString().StartsWith("System.Collections", StringComparison.Ordinal) == true);
 
     private static bool Plain(ITypeSymbol type) => type.SpecialType is not SpecialType.None || type.TypeKind == TypeKind.Enum;
 
@@ -110,6 +130,9 @@ internal enum CarriedShape
     Observable,
     Stack,
     Queue,
+    SortedSet,
+    LinkedList,
+    SortedDictionary,
     ImmutableArray,
     ImmutableList,
     ImmutableSet,

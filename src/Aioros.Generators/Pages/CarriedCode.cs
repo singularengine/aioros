@@ -211,7 +211,7 @@ internal sealed class CarriedCode(Compilation compilation)
 
         if (CarriedTypes.Shape(type) is { } shape)
         {
-            return shape is CarriedShape.Dictionary or CarriedShape.ImmutableDictionary ? Dictionary(type, shape, out why) : List(type, shape, key, out why);
+            return CarriedTypes.Keyed(shape) ? Dictionary(type, shape, out why) : List(type, shape, key, out why);
         }
 
         return Instance(type, out why);
@@ -348,7 +348,7 @@ internal sealed class CarriedCode(Compilation compilation)
             return null;
         }
 
-        var codec = new CarriedCodec(Next(), Name(type)) { Collection = true };
+        var codec = new CarriedCodec(Next(), Name(type)) { Collection = true, Shape = shape };
         Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => v == null ? null : " + Items + ".JoinEntries<" + key.Type + ", " + value.Type + ">(v, C" + key.Id + ", C" + value.Id + ");");
         Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = default; if (s == null) return true; if (!" + Items + ".TryEntries<" + key.Type + ", " + value.Type + ">(s, P" + key.Id + ", P" + value.Id + ", out var e)) return false; v = " + CarriedTypes.Build(shape, codec.Type, string.Empty, "e") + "; return true; }");
         return codec;

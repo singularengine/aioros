@@ -2952,9 +2952,9 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 *Precedent: Avalonia sizes each item's shape from its bound `Width` and `Height` and stretches a relative gradient over the shape's bounds; the web drew a gradient-filled shape as SVG of the compiled size, so the plan could not follow a bound size and the page was answered by the engine. Found in the lab's Crux, whose holds are ellipses sized from the model and filled with a radial gradient.*
 
-- **Given** an items control whose template draws an ellipse with a radial gradient whose origin is off its centre, its width and height bound to the item's size, and a bound class that swaps the gradient
+- **Given** an items control whose template draws an ellipse with a radial gradient whose origin is off its centre, its width and height bound to the item's size, and a bound class that swaps the gradient and strokes the ellipse with a 2 px line, which Avalonia draws inside the shape's bounds
 - **When** the page is planned and rendered for a model whose holds differ in size and state from the one it was planned with
-- **Then** the plan reproduces Avalonia's render, and the holds are drawn at their sizes with their gradients, within 1% of the desktop's pixels.
+- **Then** the plan reproduces Avalonia's render, and the holds are drawn at their sizes with their gradients and strokes, within 1% of the desktop's pixels.
 
 ### ENGINE-962: A repeater's item buttons are planned as list items in each tab
 

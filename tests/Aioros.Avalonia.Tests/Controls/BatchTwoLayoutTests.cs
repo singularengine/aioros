@@ -164,6 +164,8 @@ public sealed class BatchTwoLayoutTests(EngineFixture fixture)
                   <Setter Property="Fill">
                     <RadialGradientBrush GradientOrigin="35%,30%"><GradientStop Offset="0" Color="#FFB199" /><GradientStop Offset="1" Color="#E2552F" /></RadialGradientBrush>
                   </Setter>
+                  <Setter Property="Stroke" Value="Black" />
+                  <Setter Property="StrokeThickness" Value="2" />
                 </Style>
               </ItemsControl.Styles>
               <ItemsControl.ItemTemplate>

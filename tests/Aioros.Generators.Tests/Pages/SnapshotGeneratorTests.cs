@@ -29,6 +29,7 @@ public sealed class SnapshotGeneratorTests
                     public string Title { get; private set; } = "";
                     public int Steps { get; private set; }
                     [ObservableProperty] public partial string Name { get; set; }
+                    [ObservableProperty] public partial string Nick { get; set; } = "";
                     [ObservableProperty] private int _level;
                     public Piece Piece { get; } = new(1);
                     public string Hidden => _hidden;
@@ -49,6 +50,7 @@ public sealed class SnapshotGeneratorTests
                 public sealed partial class BoardModel
                 {
                     public partial string Name { get => field; set => field = value; }
+                    public partial string Nick { get => field; set => field = value; }
                     public int Level { get => _level; set => _level = value; }
                 }
                 """)
@@ -71,6 +73,7 @@ public sealed class SnapshotGeneratorTests
             (3, "Moved", 1, "kept", 4, "N", 2, 9, "Moved3"),
             ((int)Get(freshBoard, "Page")!, (string)Get(freshBoard, "Title")!, (int)Get(freshBoard, "Steps")!, (string)Get(freshBoard, "Hidden")!, (int)Get(freshBoard, "Seen")!, (string)Get(freshBoard, "Name")!, (int)Get(freshBoard, "Level")!, (int)Get(Get(freshBoard, "Piece")!, "Size")!, (string)Get(freshBoard, "Summary")!));
         Assert.Equal(["ran"], (IEnumerable<string>)Get(freshBoard, "Log")!);
+        Assert.Single(page.Snapshot.Types[page.Snapshot.Roots[1]!(freshBoard)].Fields, static field => field == "Nick");
     }
 
     [Fact]

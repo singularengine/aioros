@@ -66,7 +66,8 @@ internal static class GraphFields
             fields.Add(made);
         }
 
-        foreach (var property in source.GetMembers().OfType<IPropertySymbol>().Where(static property => !property.IsStatic && property.IsPartialDefinition && property.PartialImplementationPart is null && Marked(property, Observable)))
+        var backed = new HashSet<ISymbol>(source.GetMembers().OfType<IFieldSymbol>().Select(static field => field.AssociatedSymbol).OfType<ISymbol>(), SymbolEqualityComparer.Default);
+        foreach (var property in source.GetMembers().OfType<IPropertySymbol>().Where(property => !property.IsStatic && property.IsPartialDefinition && property.PartialImplementationPart is null && !backed.Contains(property) && Marked(property, Observable)))
         {
             var setter = (property.Name, property.SetMethod is { DeclaredAccessibility: Accessibility.Public or Accessibility.Internal });
             fields.Add(Field("<" + property.Name + ">k__BackingField", property.Name, property.Type, property, (given.Given(property), given.Shared(property)), setter));

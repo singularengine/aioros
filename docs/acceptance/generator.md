@@ -844,9 +844,9 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-697: A page's whole view-model graph is snapshotted, with no a:Web.Keep
 
-- **Given** a page under a layout, with no `a:Web.Keep`, whose model in the app's sources holds a public settable `int`, a `string` a helper method sets, a toolkit `[ObservableProperty]` partial property and an `[ObservableProperty]` field, an auto-property with a private setter, a private field, a `readonly` field a command changes the inside of, a primary constructor's parameter its members capture, a field inherited from the app's own base class, a computed property and a command; and a layout model with a settable `bool`
+- **Given** a page under a layout, with no `a:Web.Keep`, whose model in the app's sources holds a public settable `int`, a `string` a helper method sets, a toolkit `[ObservableProperty]` partial property, one with an initializer and an `[ObservableProperty]` field, an auto-property with a private setter, a private field, a `readonly` field a command changes the inside of, a primary constructor's parameter its members capture, a field inherited from the app's own base class, a computed property and a command; and a layout model with a settable `bool`
 - **When** the page registry is generated, commands change every one of those values on a page's models and the layout's, and the snapshot of what changed is restored into models created anew
-- **Then** nothing is reported; the page's descriptor names the layout's model's type in the first slot and the page's in the second; every field, the private, the read-only, the backing and the captured ones included, holds the changed value in the new models, the computed property follows them, and the new models' commands are their own.
+- **Then** nothing is reported; the page's descriptor names the layout's model's type in the first slot and the page's in the second; every field, the private, the read-only, the backing and the captured ones included, is listed once and holds the changed value in the new models, the computed property follows them, and the new models' commands are their own.
 
 ### GENERATOR-698: A snapshot holds only what changed since the models were built, and is restored without setters or hooks
 

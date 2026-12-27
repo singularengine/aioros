@@ -22,6 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Aioros.Targets.Ssr.Tests\SignIn\AuthorizationServer.cs" Link="SignIn\AuthorizationServer.cs" />
+    <Compile Include="..\Aioros.Avalonia.Tests\Hosting\FlatSnapshots.cs" Link="Snapshots\FlatSnapshots.cs" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />

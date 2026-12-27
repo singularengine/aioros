@@ -70,6 +70,28 @@ public sealed class DataProtectionStateSeal : IStateSeal
     {
         public string Seal(string value) => protector.Protect(value, time.GetUtcNow() + lifetime);
 
+        public string SealBytes(byte[] value) => System.Buffers.Text.Base64Url.EncodeToString(protector.Protect(value, time.GetUtcNow() + lifetime));
+
+        public bool TryOpenBytes(string sealedValue, out byte[] value)
+        {
+            value = [];
+            try
+            {
+                var bytes = new byte[System.Buffers.Text.Base64Url.GetMaxDecodedLength(sealedValue.Length)];
+                if (System.Buffers.Text.Base64Url.DecodeFromChars(sealedValue, bytes, out _, out var written) != System.Buffers.OperationStatus.Done)
+                {
+                    return false;
+                }
+
+                value = protector.Unprotect(bytes[..written], out var expires);
+                return expires > time.GetUtcNow();
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
+        }
+
         public bool TryOpen(string sealedValue, out string value)
         {
             try

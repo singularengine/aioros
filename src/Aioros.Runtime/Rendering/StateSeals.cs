@@ -10,6 +10,33 @@ public interface IStateSeal
 
     bool TryOpen(string sealedValue, out string value);
 
+    /// <summary>Seals bytes, by default as the text of their base64.</summary>
+    /// <param name="value">The bytes.</param>
+    /// <returns>The sealed text.</returns>
+    string SealBytes(byte[] value) => Seal(Convert.ToBase64String(value));
+
+    /// <summary>Opens bytes <see cref="SealBytes(byte[])"/> sealed.</summary>
+    /// <param name="sealedValue">The sealed text.</param>
+    /// <param name="value">The bytes.</param>
+    /// <returns>Whether this seal sealed them.</returns>
+    bool TryOpenBytes(string sealedValue, out byte[] value)
+    {
+        value = [];
+        if (!TryOpen(sealedValue, out var text))
+        {
+            return false;
+        }
+
+        var bytes = new byte[text.Length * 3 / 4];
+        if (!Convert.TryFromBase64String(text, bytes, out var written))
+        {
+            return false;
+        }
+
+        value = bytes[..written];
+        return true;
+    }
+
     /// <summary>
     /// The seal for one purpose, which opens only what it sealed and only for <paramref name="lifetime"/> after it sealed
     /// it; this seal itself unless the seal derives keys by purpose and limits their lifetime.

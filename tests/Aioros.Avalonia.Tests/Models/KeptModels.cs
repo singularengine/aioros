@@ -13,8 +13,8 @@ public sealed class Viewer
 }
 
 /// <summary>
-/// A page's model created from its loader's data for every request, whose count, open state, note, shelf and picked
-/// numbers the page keeps across posts; it tells <paramref name="heard"/> what its commands saw, and its shelf takes
+/// A page's model created from its loader's data for every request, whose count, open state, note and shelf
+/// the page keeps across posts; it tells <paramref name="heard"/> what its commands saw, and its shelf takes
 /// only a number under <paramref name="shelves"/>, as an index into a list that shrank.
 /// </summary>
 public sealed partial class KeptTally(int generation, Action<string>? heard = null, int shelves = 10)
@@ -34,8 +34,6 @@ public sealed partial class KeptTally(int generation, Action<string>? heard = nu
         get => _shelf;
         set => _shelf = value < shelves ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
-
-    public HashSet<int> Picked { get; set; } = [];
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Add()
@@ -57,64 +55,8 @@ public sealed partial class KeptTally(int generation, Action<string>? heard = nu
     private void Write()
     {
         Count++;
-        Note = new string('n', 5000);
+        Note = string.Concat(Enumerable.Range(0, 400).Select(static _ => Guid.NewGuid().ToString("N")));
     }
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Fill()
-    {
-        Count++;
-        Picked = [.. Enumerable.Range(0, KeptValues.MaxItems + 1)];
-    }
-}
-
-/// <summary>An option of a dish, created with its name, as the lab's Tally builds them for the dish being customized.</summary>
-public sealed partial class DishOption(string name) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
-{
-    public string Name { get; } = name;
-
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    public partial bool IsOn { get; set; }
-}
-
-/// <summary>A register whose chosen dish's hook builds the dish's options, as the lab's Tally does, counting the hook's runs.</summary>
-public sealed partial class DishCustomizer : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
-{
-    private string _customizingId = string.Empty;
-
-    public string CustomizingId
-    {
-        get => _customizingId;
-        set
-        {
-            if (SetProperty(ref _customizingId, value))
-            {
-                Hooks++;
-                Options.Clear();
-                foreach (var name in value.Length == 0 ? [] : (string[])["Spicy", "Extra"])
-                {
-                    Options.Add(new DishOption(name));
-                }
-            }
-        }
-    }
-
-    public System.Collections.ObjectModel.ObservableCollection<DishOption> Options { get; } = [];
-
-    public int Hooks { get; private set; }
-
-    public int Count { get; set; }
-
-    public void Hold(string id) => _customizingId = id;
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Customize() => CustomizingId = "soup";
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Turn() => Options[1].IsOn = true;
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Add() => Count++;
 }
 
 /// <summary>A cross-section whose offset's hook builds the line a path draws, as the lab's Strata builds its profile.</summary>

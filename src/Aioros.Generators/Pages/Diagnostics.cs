@@ -231,7 +231,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor StateForPageState = new(
         "AIOROS040",
         "Page state carried through a:Web.State",
-        "'a:Web.State' on {0} names '{1}', {2}; 'a:Web.State' is for a library control's own properties. To keep this page's state across web posts, list the view model's properties in 'a:Web.Keep' (for example a:Web.Keep=\"Category, Page, SelectedSku\"), then delete the hand-written state property, the attached property and their round-trip tests.",
+        "'a:Web.State' on {0} names '{1}', {2}; 'a:Web.State' is for a library control's own properties. The page's view-model state already travels across web posts in its snapshot, so delete the hand-written state property, the attached property and their round-trip tests.",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -244,18 +244,10 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    public static readonly DiagnosticDescriptor ReadOnlyKeptMember = new(
-        "AIOROS042",
-        "A kept member cannot be set",
-        "'a:Web.Keep' names '{0}' of '{1}', which cannot be set: give it a public setter (not init), or keep a member that has one",
-        "Aioros",
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true);
-
     public static readonly DiagnosticDescriptor UnsupportedKeptMember = new(
         "AIOROS043",
-        "A kept member's type cannot be carried",
-        "'a:Web.Keep' names '{0}' of type '{1}', which the web cannot carry: {2}; keep a string, a number, a bool, an enum, a DateOnly, DateTime, DateTimeOffset, TimeOnly, TimeSpan or Guid, one of their nullables, a positional record or a class of them, or an array, a list, a set, an observable collection, an immutable collection or a dictionary of those",
+        "A kept member cannot be held in the snapshot",
+        "'a:Web.Keep' names '{0}' of type '{1}', which the page's snapshot cannot hold: {2}",
         "Aioros",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -263,7 +255,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UncarriedState = new(
         "AIOROS044",
         "A page's view model holds state the web cannot carry",
-        "'{0}' ({1}) is state of a page's view model that the web cannot carry across posts: {2}. The web creates the view model again for every post and restores its state, so this value is lost there while the desktop keeps it. Hold a string, a number, a bool, an enum, a date, a time, a Guid, a positional record or a class of those, or a list, a set or a dictionary of them; or, if it is one of the items of a list the view model builds, show that list with its SelectedItem bound to it (a ListBox, a ComboBox, a TreeView and its nodes' children), so it travels as which item it is; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{3}\").",
+        "'{0}' ({1}) is state of a page's view-model graph that the snapshot cannot hold across posts: {2}. The web creates the view model again for every post and restores its graph from the snapshot, so this value is lost there while the desktop keeps it. Hold it in a field of one of the app's own types, a struct, a tuple, a record, an array, a list, a set, a stack, a queue, a dictionary or an immutable collection; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{3}\").",
         "Aioros",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);

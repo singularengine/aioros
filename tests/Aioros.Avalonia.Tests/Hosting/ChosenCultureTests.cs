@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
+using Aioros.Tests.Snapshots;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Playwright;
@@ -20,10 +21,7 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
 
     private const string Rating = "() => [...document.querySelectorAll('body *')].find(e => !e.children.length && /^4[.,]92$/.test(e.textContent.trim()))?.textContent.trim()";
 
-    private static readonly ImmutableArray<KeptMember> Kept =
-    [
-        new(0, "LanguageIndex", static model => KeptValues.Format(((Tongue)model).LanguageIndex), static (model, text) => KeptValues.TryValue<int>(text, out var index) && Pick((Tongue)model, index)),
-    ];
+    private static readonly PageSnapshot Kept = FlatSnapshots.Of<Tongue>(0, 1, new FlatMember<Tongue>("LanguageIndex", static model => KeptValues.Format(model.LanguageIndex), static (model, text) => KeptValues.TryValue<int>(text, out var index) && Pick(model, index)));
 
     private static bool Pick(Tongue model, int index)
     {
@@ -31,13 +29,10 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
         return true;
     }
 
-    private static readonly ImmutableArray<KeptMember> Quiet =
-    [
-        new(0, "LanguageIndex", static model => KeptValues.Format(((Tongue)model).LanguageIndex), static (model, text) => KeptValues.TryValue<int>(text, out var index) && Store((Tongue)model, index)),
-    ];
+    private static readonly PageSnapshot Quiet = FlatSnapshots.Of<Tongue>(0, 1, new FlatMember<Tongue>("LanguageIndex", static model => KeptValues.Format(model.LanguageIndex), static (model, text) => KeptValues.TryValue<int>(text, out var index) && Store(model, index)));
 
     private static PageDefinition Page(bool planned) =>
-        PageServer.Page("/tongue", "Tongue", static _ => new Tongue()) with { Kept = Kept, AnywhereCommands = planned ? ["PickCommand"] : [] };
+        PageServer.Page("/tongue", "Tongue", static _ => new Tongue()) with { Snapshot = Kept, AnywhereCommands = planned ? ["PickCommand"] : [] };
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LanguageIndex>k__BackingField")]
     private static extern ref int LanguageIndex(Tongue model);
@@ -54,7 +49,7 @@ public sealed partial class ChosenCultureTests(EngineFixture fixture)
     {
         foreach (var planned in new[] { true, false })
         {
-            await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, Page(planned) with { Kept = Quiet, AnywhereCommands = planned ? ["PickCommand", "StayCommand"] : [] });
+            await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, Page(planned) with { Snapshot = Quiet, AnywhereCommands = planned ? ["PickCommand", "StayCommand"] : [] });
             var visitor = new Visitor(app);
             var first = await visitor.GetAsync("/tongue");
 

@@ -10,12 +10,10 @@ using Microsoft.CodeAnalysis.Text;
 namespace Aioros.Generators.Pages;
 
 /// <summary>
-/// The members of a page's or a layout's model the web carries across posts: every state member of the model the file
-/// names in <c>x:DataType</c> (<see cref="CarriedMembers"/>), and the members it lists in <c>a:Web.Keep</c> that those do
-/// not reach, less those it names in <c>a:Web.Forget</c>. Both lists are resolved at build time against the model and the
-/// member paths of the data contexts on the way to the element, as compiled bindings resolve their paths: an unknown
-/// member, and a kept one that cannot be set or whose type the web cannot carry, are build errors at the attribute
-/// (<c>AIOROS041</c> to <c>AIOROS043</c>).
+/// The members a page's or a layout's file names in <c>a:Web.Forget</c>, which its snapshot leaves out, and in
+/// <c>a:Web.Keep</c>, the given members (a service's object, the loaders' data) it holds as well. Both are resolved at
+/// build time against the model and the member paths of the data contexts on the way to the element, as compiled
+/// bindings resolve their paths: a member that does not exist is a build error at the attribute (<c>AIOROS041</c>).
 /// </summary>
 internal static class KeptMembers
 {
@@ -23,92 +21,58 @@ internal static class KeptMembers
 
     private const string XamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
 
-    /// <summary>The <c>a:Web.Keep</c> attributes of a file, with the element each is set on.</summary>
-    public static IEnumerable<XAttribute> Attributes(XElement root) => Attributes(root, "Web.Keep");
-
-    /// <summary>
-    /// The members a file's model carries, as code with <c>{SLOT}</c> where the model's slot goes, each with its path from
-    /// the model; the file's errors and the state it cannot carry are reported.
-    /// </summary>
-    public static List<(string Path, string Code)> Resolve(GeneratorOutput output, Compilation compilation, CarriedMembers carried, string file, string text, INamedTypeSymbol? model)
+    /// <summary>The names, last segment only, every file lists in <c>a:Web.Keep</c>, read before any model is known.</summary>
+    public static HashSet<string> Named(IEnumerable<string> texts)
     {
-        var found = new List<(string Path, string Code)>();
-        XElement root;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var text in texts.Where(static text => text.IndexOf("Web.Keep", StringComparison.Ordinal) >= 0))
+        {
+            if (Parse(text) is { } root)
+            {
+                names.UnionWith(Attributes(root, "Web.Keep").SelectMany(Names).Select(static name => name.Substring(name.LastIndexOf('.') + 1)));
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>The paths, from the file's model, the file forgets and keeps, with where each keep is written; each that does not resolve reported.</summary>
+    public static (List<string> Forgotten, List<(string Path, Location At)> Kept) Lists(GeneratorOutput output, Compilation compilation, string file, string text, INamedTypeSymbol? model)
+    {
+        if (Parse(text) is not { } root)
+        {
+            return ([], []);
+        }
+
+        var kept = new List<(string Path, Location At)>();
+        var forgotten = Paths(output, compilation, file, root, model, "Web.Forget", static (_, _) => { });
+        Paths(output, compilation, file, root, model, "Web.Keep", (path, at) => kept.Add((path, at)));
+        return (forgotten, kept);
+    }
+
+    /// <summary>The location of the file's <c>x:DataType</c>, where state its model cannot carry is reported for want of a declaration.</summary>
+    public static Location DataType(string file, string text) =>
+        Parse(text)?.Attribute(XName.Get("DataType", XamlNamespace)) is { } type ? At(file, type) : Location.None;
+
+    private static XElement? Parse(string text)
+    {
         try
         {
-            root = XDocument.Parse(text, LoadOptions.SetLineInfo).Root!;
+            return XDocument.Parse(text, LoadOptions.SetLineInfo).Root;
         }
         catch (XmlException)
         {
-            return found;
+            return null;
         }
-
-        var forgotten = Paths(output, compilation, file, root, model, "Web.Forget", static _ => true);
-        if (model is not null)
-        {
-            var at = root.Attribute(XName.Get("DataType", XamlNamespace)) is { } type ? At(file, type) : Location.None;
-            found.AddRange(carried.Of(model, root, path => forgotten.Exists(forgot => path == forgot || path.StartsWith(forgot + ".", StringComparison.Ordinal)), at));
-        }
-
-        var automatic = found.ConvertAll(static member => member.Path);
-        found.AddRange(Kept(output, compilation, carried, file, root, model, path => automatic.Exists(member => path == member || path.StartsWith(member + ".", StringComparison.Ordinal))));
-        return found;
-    }
-
-    /// <summary>
-    /// The members of each file, resolved once, its errors and the state it cannot carry reported once, however many pages
-    /// it is a layout of.
-    /// </summary>
-    public static Func<string, IReadOnlyList<(string Path, string Code)>> Cache(GeneratorOutput output, Compilation compilation, CarriedMembers carried, Func<string, (string Path, string Text, INamedTypeSymbol? Model)> file)
-    {
-        var resolved = new Dictionary<string, IReadOnlyList<(string Path, string Code)>>(StringComparer.Ordinal);
-        return source =>
-        {
-            if (!resolved.TryGetValue(source, out var members))
-            {
-                var (path, text, model) = file(source);
-                members = Resolve(output, compilation, carried, path, text, model);
-                resolved[source] = members;
-            }
-
-            return members;
-        };
     }
 
     private static IEnumerable<XAttribute> Attributes(XElement root, string name) =>
         root.DescendantsAndSelf().Select(element => element.Attribute(XName.Get(name, AiorosNamespace))).OfType<XAttribute>();
 
-    /// <summary>The members a file lists in <c>a:Web.Keep</c>, as code; those that do not exist, cannot be set or cannot be carried reported.</summary>
-    private static List<(string Path, string Code)> Kept(GeneratorOutput output, Compilation compilation, CarriedMembers carried, string file, XElement root, INamedTypeSymbol? model, Func<string, bool> covered)
-    {
-        var found = new List<(string Path, string Code)>();
-        foreach (var attribute in Attributes(root))
-        {
-            var at = At(file, attribute);
-            var prefix = Prefix(attribute.Parent!, root, out var unknown);
-            foreach (var name in Names(attribute))
-            {
-                if (unknown is not null || model is null)
-                {
-                    output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownKeptMember, at, "a:Web.Keep", name, unknown ?? "but the file names no view model in its x:DataType"));
-                    continue;
-                }
-
-                var path = prefix.Length == 0 ? name : prefix + "." + name;
-                if (!(covered(path) && Exists(compilation, model, path) is null) && Member(output, compilation, carried, at, model, path, name) is { } code && found.TrueForAll(kept => kept.Path != path))
-                {
-                    found.Add((path, code));
-                }
-            }
-        }
-
-        return found;
-    }
-
     /// <summary>The paths, from the file's model, a file lists in an attribute of the given name; each that does not resolve to a member reported.</summary>
-    private static List<string> Paths(GeneratorOutput output, Compilation compilation, string file, XElement root, INamedTypeSymbol? model, string attributeName, Func<string, bool> valid)
+    private static List<string> Paths(GeneratorOutput output, Compilation compilation, string file, XElement root, INamedTypeSymbol? model, string attributeName, Action<string, Location> found)
     {
-        var found = new List<string>();
+        var paths = new List<string>();
         foreach (var attribute in Attributes(root, attributeName))
         {
             var at = At(file, attribute);
@@ -124,41 +88,40 @@ internal static class KeptMembers
                 {
                     output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownKeptMember, at, "a:" + attributeName, name, $"which '{missing}' does not have as a property or a field"));
                 }
-                else if (valid(path))
+                else
                 {
-                    found.Add(path);
+                    paths.Add(path);
+                    found(path, at);
                 }
             }
         }
 
-        return found;
+        return paths;
     }
 
     private static IEnumerable<string> Names(XAttribute attribute) =>
         attribute.Value.Split(',').Select(name => name.Trim()).Where(name => name.Length > 0);
 
-    /// <summary>The type on a path that lacks the next member, or nothing when every member exists: a property (a generated one included) or, for a forgotten member, a field.</summary>
+    /// <summary>The type on a path that lacks the next member, or nothing when every member exists.</summary>
     private static string? Exists(Compilation compilation, INamedTypeSymbol model, string path)
     {
         ITypeSymbol owner = model;
         foreach (var segment in path.Split('.'))
         {
-            if (Find(compilation, owner, segment) is { } property)
-            {
-                owner = property.Type;
-                continue;
-            }
-
-            if (Field(owner, segment) is not { } field)
+            if (Member(compilation, owner, segment) is not { } next)
             {
                 return owner.ToDisplayString();
             }
 
-            owner = field.Type;
+            owner = next;
         }
 
         return null;
     }
+
+    /// <summary>The type of a member of <paramref name="owner"/>: a readable property (a toolkit's generated one included) or a field.</summary>
+    public static ITypeSymbol? Member(Compilation compilation, ITypeSymbol owner, string name) =>
+        Find(compilation, owner, name) ?? Field(owner, name)?.Type;
 
     private static IFieldSymbol? Field(ITypeSymbol type, string name)
     {
@@ -212,72 +175,24 @@ internal static class KeptMembers
         return string.Join(".", segments);
     }
 
-    private static string? Member(GeneratorOutput output, Compilation compilation, CarriedMembers carried, Location at, INamedTypeSymbol model, string path, string name)
-    {
-        var segments = path.Split('.');
-        ITypeSymbol owner = model;
-        (ITypeSymbol Type, bool Settable)? property = null;
-        var chain = new List<CarriedEntry>();
-        for (var index = 0; index < segments.Length; index++)
-        {
-            if (index > 0 && owner.IsValueType)
-            {
-                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ReadOnlyKeptMember, at, name, owner.ToDisplayString()));
-                return null;
-            }
-
-            property = Find(compilation, owner, segments[index]);
-            if (property is null)
-            {
-                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownKeptMember, at, "a:Web.Keep", name, $"which '{owner.ToDisplayString()}' does not have as a public property"));
-                return null;
-            }
-
-            if (index < segments.Length - 1)
-            {
-                chain.Add(new CarriedEntry(segments[index], property.Value.Type, new CarriedSlot(segments[index], false, null), CarriedKind.Nested, owner.GetMembers(segments[index]).FirstOrDefault() ?? owner));
-                owner = property.Value.Type;
-            }
-        }
-
-        var (memberType, settable) = property!.Value;
-        var refills = !settable && CarriedTypes.Refillable(memberType);
-        if (!settable && !refills)
-        {
-            output.ReportDiagnostic(Diagnostic.Create(Diagnostics.ReadOnlyKeptMember, at, name, owner.ToDisplayString()));
-            return null;
-        }
-
-        var last = segments[segments.Length - 1];
-        var symbol = owner.GetMembers(last).FirstOrDefault() ?? owner;
-        var leaf = new CarriedEntry(last, memberType, new CarriedSlot(last, settable, null), refills ? CarriedKind.Items : CarriedKind.Value, symbol);
-        if (carried.Member(model, chain, leaf, path, out var why) is { } code)
-        {
-            return code;
-        }
-
-        output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedKeptMember, at, name, memberType.ToDisplayString(), why));
-        return null;
-    }
-
     /// <summary>
-    /// The type of a readable member and whether it can be set: a declared property, or the property CommunityToolkit.Mvvm
-    /// or ReactiveUI generates from an <c>[ObservableProperty]</c> or <c>[Reactive]</c> field (<c>_selectedName</c> gives
-    /// <c>SelectedName</c>), which another generator's output hides from this one.
+    /// The type of a readable property: a declared one, or the one CommunityToolkit.Mvvm or ReactiveUI generates from an
+    /// <c>[ObservableProperty]</c> or <c>[Reactive]</c> field (<c>_selectedName</c> gives <c>SelectedName</c>), which
+    /// another generator's output hides from this one.
     /// </summary>
-    private static (ITypeSymbol Type, bool Settable)? Find(Compilation compilation, ITypeSymbol type, string name)
+    private static ITypeSymbol? Find(Compilation compilation, ITypeSymbol type, string name)
     {
         for (var current = type; current is not null; current = current.BaseType)
         {
             if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(property => !property.IsStatic && !property.IsIndexer
                 && property.GetMethod is { } getter && compilation.IsSymbolAccessibleWithin(getter, compilation.Assembly)) is { } found)
             {
-                return (found.Type, found.SetMethod is { IsInitOnly: false } setter && compilation.IsSymbolAccessibleWithin(setter, compilation.Assembly));
+                return found.Type;
             }
 
             if (Plans.PlanAccessors.Candidates(current.GetMembers()).FirstOrDefault(candidate => candidate is { Generated: true, Type: not null, Symbol: IFieldSymbol } && candidate.Name == name) is { } generated)
             {
-                return (generated.Type!, generated.Settable);
+                return generated.Type;
             }
         }
 

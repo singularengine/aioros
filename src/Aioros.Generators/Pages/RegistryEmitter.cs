@@ -86,11 +86,11 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     /// </summary>
     public bool ClientBuild { get; set; }
 
-    /// <summary>The kept members of a page's or a layout's file (<c>a:Web.Keep</c>), as code with <c>{SLOT}</c> where its model's slot goes.</summary>
-    public Func<string, IReadOnlyList<(string Path, string Code)>>? Kept { get; set; }
+    /// <summary>The pages' view-model snapshots, whose code is emitted once every page is added.</summary>
+    public SnapshotPages? Snapshots { get; set; }
 
-    /// <summary>The code the kept members call to read and write their texts (<c>AiorosCarried</c>).</summary>
-    public CarriedCode? Carried { get; set; }
+    /// <summary>The snapshot descriptor of a page whose files and models are given by slot, layouts first, or nothing when no model has a graph.</summary>
+    public Func<IReadOnlyList<(string Source, INamedTypeSymbol? Model)>, string?>? Snapshot { get; set; }
 
     private readonly StringBuilder _views = new();
     private readonly Dictionary<string, string> _viewFields = new(StringComparer.Ordinal);
@@ -143,9 +143,9 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
         initializers.AddRange(Threads(page, layouts, views, commands));
 
-        if (Kept is { } kept && layouts.Select(layout => layout.Source).Append(route.Source).SelectMany((source, slot) => kept(source).Select(member => member.Code.Replace("{SLOT}", slot.ToString(System.Globalization.CultureInfo.InvariantCulture)))).ToList() is { Count: > 0 } members)
+        if (Snapshot?.Invoke([.. layouts.Select(static layout => (layout.Source, layout.Model.Type)), (route.Source, page.Type)]) is { } snapshot)
         {
-            initializers.Add("Kept = [" + string.Join(", ", members) + "]");
+            initializers.Add("Snapshot = " + snapshot);
         }
 
         initializers.Add("DataContract = \"" + Contract(layouts.Select(layout => layout.Model.Loader).Append(page.Loader), views) + "\"");

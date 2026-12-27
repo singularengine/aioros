@@ -26,6 +26,11 @@ internal static class RepeaterWriters
         var elements = Realized(repeater, count);
         Dispatcher.UIThread.RunJobs();
         repeater.UpdateLayout();
+        for (var index = 0; index < elements.Count; index++)
+        {
+            context.Flags.Name(repeater, elements[index], "i", index);
+        }
+
         var style = context.Box(repeater, parent);
         var kind = Layout(repeater.Layout, style);
         if (kind == ParentKind.Arranged)

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
@@ -291,5 +292,143 @@ public sealed class BatchTwoLayoutTests(EngineFixture fixture)
 
         Assert.Contains("<span>September 2024</span>", body, StringComparison.Ordinal);
         Assert.Contains("<td class=\"o s\" aria-selected=\"true\">2</td>", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-966")]
+    public async Task AnAppsControlWhoseCodeClassifiesAShownValueIsLearnedPerValueAsync()
+    {
+        const string Body = """
+            <ListBox ItemsSource="{Binding Routes}" Width="300">
+              <ListBox.Resources>
+                <ControlTheme x:Key="{x:Type m:LabGradeBadge}" TargetType="m:LabGradeBadge">
+                  <Setter Property="Template">
+                    <ControlTemplate>
+                      <Border Name="PART_Box" CornerRadius="8" Padding="9,3">
+                        <TextBlock Name="PART_Text" Text="{TemplateBinding Grade}" FontWeight="Bold" Foreground="{TemplateBinding Foreground}" />
+                      </Border>
+                    </ControlTemplate>
+                  </Setter>
+                  <Style Selector="^ /template/ Border#PART_Box"><Setter Property="Background" Value="#FBEFD9" /></Style>
+                  <Style Selector="^"><Setter Property="Foreground" Value="#9A6512" /></Style>
+                  <Style Selector="^:easy /template/ Border#PART_Box"><Setter Property="Background" Value="#E3F2E7" /></Style>
+                  <Style Selector="^:easy"><Setter Property="Foreground" Value="#2E7D4F" /></Style>
+                  <Style Selector="^:hard /template/ Border#PART_Box"><Setter Property="Background" Value="#211C18" /></Style>
+                  <Style Selector="^:hard"><Setter Property="Foreground" Value="#FFFFFF" /></Style>
+                </ControlTheme>
+              </ListBox.Resources>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:LabRoute">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Name}" />
+                    <m:LabGradeBadge Grade="{Binding Grade}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            """;
+
+        await fixture.PlansLikeAvaloniaAsync(Body, LabCrag.First, LabCrag.Other);
+    }
+
+    private const string Narrowing = """
+        <DockPanel.Styles>
+          <Style Selector="Border.detail"><Setter Property="DockPanel.Dock" Value="Right" /><Setter Property="Width" Value="320" /></Style>
+          <ContainerQuery Name="bake" Query="max-width:900">
+            <Style Selector="Border.detail"><Setter Property="DockPanel.Dock" Value="Top" /><Setter Property="Width" Value="NaN" /></Style>
+          </ContainerQuery>
+        </DockPanel.Styles>
+        """;
+
+    private const string Icons = """
+        <Pen x:Key="IconPen" Brush="#8A5A2B" Thickness="1.5" />
+        <DrawingImage x:Key="IconLoaf"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2,12 C1,7 4,3 8,3 C12,3 15,7 14,12 Z" /></DrawingImage>
+        <DrawingImage x:Key="IconPastry"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M1,11 C3,6 6,4 8,4 C10,4 13,6 15,11 Z" /></DrawingImage>
+        <DrawingImage x:Key="IconCake"><GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2,13 L14,13 L14,8 L2,8 Z" /></DrawingImage>
+        """;
+
+    private const string Shelf = """
+        <ScrollViewer>
+          <ItemsRepeater ItemsSource="{Binding Lines}">
+            <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="250" MinItemHeight="150" MinColumnSpacing="14" MinRowSpacing="14" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="m:LabBake">
+                <Button>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Panel Width="24" Height="24">
+                      <Image Source="{StaticResource IconLoaf}" IsVisible="{Binding IsLoaf}" />
+                      <Image Source="{StaticResource IconPastry}" IsVisible="{Binding IsPastry}" />
+                      <Image Source="{StaticResource IconCake}" IsVisible="{Binding IsCake}" />
+                    </Panel>
+                    <TextBlock Text="{Binding Name}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+          </ItemsRepeater>
+        </ScrollViewer>
+        """;
+
+    [Fact]
+    [Trait("AC", "ENGINE-967")]
+    public async Task ARepeatersItemsUnderAContainerQueryKeepTheirOwnLooksAsync()
+    {
+        const string Body = $$"""
+            <DockPanel Container.Name="bake" Container.Sizing="Width">
+              {{Narrowing}}
+              <DockPanel.Resources>{{Icons}}</DockPanel.Resources>
+              <Border Classes="detail"><TextBlock Text="Detail" /></Border>
+              {{Shelf}}
+            </DockPanel>
+            """;
+
+        await fixture.PlansLikeAvaloniaAsync(Body, LabBakery.Dozen, LabBakery.Other);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-968")]
+    public async Task AHiddenTabsContentTakesItsContainerQueriesAsync()
+    {
+        const string Body = $$"""
+            <DockPanel Container.Name="bake" Container.Sizing="Width">
+              {{Narrowing}}
+              <TabControl ItemsSource="{Binding Days}">
+                <TabControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:LabBakeDay"><TextBlock Text="{Binding Name}" /></DataTemplate>
+                </TabControl.ItemTemplate>
+                <TabControl.ContentTemplate>
+                  <DataTemplate x:DataType="m:LabBakeDay">
+                    <DockPanel>
+                      <Border Classes="detail"><TextBlock Text="Detail" /></Border>
+                      <TextBlock Text="{Binding Name}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </TabControl.ContentTemplate>
+              </TabControl>
+            </DockPanel>
+            """;
+
+        await fixture.PlansLikeAvaloniaAsync(Body, LabBakeWeek.First, LabBakeWeek.Other);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-969")]
+    public async Task ARepeatersFirstItemStaysItsTabStopWhenItsElementsAreRecycledAsync()
+    {
+        const string Body = $$"""
+            <DockPanel Container.Name="bake" Container.Sizing="Width">
+              {{Narrowing}}
+              <DockPanel.Resources>{{Icons}}</DockPanel.Resources>
+              <Border Classes="detail"><TextBlock Text="Detail" /></Border>
+              {{Shelf}}
+            </DockPanel>
+            """;
+
+        var html = await fixture.HtmlAsync(Body, LabBakery.Dozen);
+
+        var buttons = Regex.Matches(html, "<button[^>]*>").Select(button => button.Value).ToList();
+        Assert.Equal(10, buttons.Count);
+        Assert.DoesNotContain("tabindex", buttons[0], StringComparison.Ordinal);
+        Assert.All(buttons.Skip(1), button => Assert.Contains("tabindex=\"-1\"", button, StringComparison.Ordinal));
     }
 }

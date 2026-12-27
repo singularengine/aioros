@@ -50,6 +50,8 @@ public sealed class LabBakery
 {
     public static LabBakery First { get; } = new([new("a", "Sourdough", true, false, false), new("b", "Croissant", false, true, false)]);
 
+    public static LabBakery Dozen { get; } = new([new("a", "Sourdough", true, false, false), new("b", "Croissant", false, true, false), new("c", "Sponge", false, false, true), new("d", "Rye", true, false, false), new("e", "Danish", false, true, false), new("f", "Brioche", true, false, false), new("g", "Tart", false, false, true), new("h", "Eclair", false, true, false), new("i", "Bagel", true, false, false), new("j", "Scone", false, true, false)]);
+
     public static LabBakery Other { get; } = new([new("c", "Sponge", false, false, true), new("d", "Rye", true, false, false), new("e", "Danish", false, true, false)]);
 
     public LabBakery(IReadOnlyList<LabBake> lines) => Lines = lines;
@@ -116,4 +118,37 @@ public sealed class LabPractice(DateTime month, DateTime? day)
     public DateTime Month { get; set; } = month;
 
     public DateTime? Day { get; set; } = day;
+}
+
+public sealed class LabGradeBadge : global::Avalonia.Controls.Primitives.TemplatedControl
+{
+    public static readonly global::Avalonia.StyledProperty<string> GradeProperty = global::Avalonia.AvaloniaProperty.Register<LabGradeBadge, string>(nameof(Grade), string.Empty);
+
+    public string Grade
+    {
+        get => GetValue(GradeProperty);
+        set => SetValue(GradeProperty, value);
+    }
+
+    protected override void OnPropertyChanged(global::Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == GradeProperty)
+        {
+            var number = Grade.Length > 0 && char.IsDigit(Grade[0]) ? Grade[0] - '0' : 0;
+            global::Avalonia.Controls.PseudoClassesExtensions.Set(PseudoClasses, ":easy", number <= 4);
+            global::Avalonia.Controls.PseudoClassesExtensions.Set(PseudoClasses, ":hard", number >= 7 || Grade.StartsWith("6c", StringComparison.Ordinal));
+        }
+    }
+}
+
+public sealed record LabRoute(string Id, string Name, string Grade);
+
+public sealed class LabCrag(params LabRoute[] routes)
+{
+    public IReadOnlyList<LabRoute> Routes { get; } = routes;
+
+    public static LabCrag First { get; } = new(new("a", "Slab", "4a"), new("b", "Roof", "7a"), new("c", "Arete", "6a"), new("d", "Crack", "5c"), new("e", "Wall", "6c+"));
+
+    public static LabCrag Other { get; } = new(new("d", "Crack", "5c"), new("e", "Wall", "6c+"), new("a", "Slab", "4a"));
 }

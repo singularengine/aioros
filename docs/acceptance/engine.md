@@ -2987,3 +2987,35 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a calendar whose shown month and selected day are bound
 - **When** the page is planned and rendered for a model with another month, whose selected day falls in the next month's days the grid shows
 - **Then** the plan reproduces Avalonia's render: the caption "September 2024" and that day marked as another month's and selected.
+
+### ENGINE-966: An app's control whose code sets its classes from a value its template shows is learned per value
+
+*Precedent: a `TemplatedControl` whose `OnPropertyChanged` sets pseudo-classes from one of its own properties is styled by that value, as Avalonia's `ToggleButton` styles `:checked` from `IsChecked`; the plan wrote such a property as a slot because its template shows it, after checking it with a probe (the value with a word joiner appended) that keeps the same classes. It now checks the values the list's items hold and learns a property whose values change the control's classes per value. Found in the lab's Crux, whose grade badge sets `:easy` and `:hard` from the grade's first digit and showed every grade in the first route's colour.*
+
+- **Given** a list box whose items show an app's badge control with a bound grade, whose code sets `:easy` for a grade from 1 to 4 and `:hard` for 7 and above or 6c, and whose control theme colours each class
+- **When** the page is planned and rendered for a model with other routes whose grades the compiled page's routes hold
+- **Then** the plan reproduces Avalonia's render, each badge in its grade's colours.
+
+### ENGINE-967: A repeater's items under a container query keep their own looks
+
+*Precedent: Avalonia's `ItemsRepeater` recycles the element it realized for one index for another item when its layout changes (the WinUI repeater's element recycling); the trace of a container query's other state lays the repeater out at another width, so the element a control was traced in held another item there, and the item took that item's look (the lab's Bakehouse, whose pastry icon was written hidden-but-shown-elsewhere in the bread's card). The repeater's elements are now named by their index for the traces and the final write, as an items control's containers are.*
+
+- **Given** a container whose query docks a detail panel on top below 900 px, holding a scrolled `ItemsRepeater` of ten cards, each showing one of three icons by a bound flag
+- **When** the page is planned and rendered for the ten cards and for another list
+- **Then** the plan reproduces Avalonia's render, each card with its own icon and no other.
+
+### ENGINE-968: A hidden tab's content takes its container queries
+
+*Precedent: CSS applies a container query to every descendant of the container, hidden or not, so a tab shown later with a click lays out as the container's size says; the content of a tab that is not selected is built again for each write, so its traces and its final write met different controls and it was written with no look of the query's other state. The built content is now named by its tab's index, as a list's item container is.*
+
+- **Given** a container whose query docks a detail panel on top below 900 px, holding a bound tab control whose content template docks that panel
+- **When** the page is planned and rendered for two days and for three
+- **Then** the plan reproduces Avalonia's render, the hidden tabs' panels with the same container rules as the selected one's.
+
+### ENGINE-969: A repeater's first item stays its tab stop when its elements are recycled
+
+*Precedent: Avalonia's keyboard navigation enters a container whose `TabNavigation` is `Once` at its first element in the order of its items (the WAI-ARIA roving tab stop), while a repeater keeps its children in the order it realized them, which recycling changes; the first tab stop is now found with a repeater's elements in their items' order.*
+
+- **Given** a scrolled `ItemsRepeater` of ten buttons whose elements a container query's trace recycles
+- **When** the page is written
+- **Then** the first item's button is the repeater's tab stop, written without a `tabindex`, and the nine others carry `tabindex="-1"`.

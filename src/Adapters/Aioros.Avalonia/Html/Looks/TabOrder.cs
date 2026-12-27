@@ -85,9 +85,25 @@ internal static class TabOrder
             && KeyboardNavigation.GetTabNavigation(ancestor) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None);
 
     private static Control? First(InputElement scope) =>
-        scope.GetVisualDescendants().OfType<Control>().Where(item => item.Focusable && item.IsTabStop && item.IsVisible && item.TemplatedParent is null)
+        Descendants(scope).OfType<Control>().Where(item => item.Focusable && item.IsTabStop && item.IsVisible && item.TemplatedParent is null)
             .Select((item, order) => (item, order))
             .OrderBy(pair => KeyboardNavigation.GetTabIndex(pair.item)).ThenBy(pair => pair.order)
             .Select(pair => pair.item)
             .FirstOrDefault();
+
+    /// <summary>The visual descendants in document order, a repeater's elements by their items' indices, as it recycles an element for another item and keeps its children in the order it realized them.</summary>
+    private static IEnumerable<Visual> Descendants(Visual visual)
+    {
+        var children = visual is ItemsRepeater repeater
+            ? visual.GetVisualChildren().OrderBy(child => child is Control element && repeater.GetElementIndex(element) is >= 0 and var index ? index : int.MaxValue)
+            : visual.GetVisualChildren();
+        foreach (var child in children)
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
 }

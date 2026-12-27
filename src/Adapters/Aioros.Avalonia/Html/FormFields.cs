@@ -23,6 +23,7 @@ internal sealed class FormFields : IReadOnlyList<Control>
     private readonly Stack<(int View, string? Item, int Next, int Buttons, UInt128? Key, RegionShape Shape, Control? Root, int Fixed)> _outer = new();
     private readonly Dictionary<(int View, string? Item, int Id, bool Button), Control> _taken = [];
     private readonly Dictionary<Control, int> _fixed = [];
+    private readonly Dictionary<Control, (Control Field, object? Context)> _members = [];
     private Control? _root;
     private readonly Dictionary<ViewTarget, string> _shapes = [];
     private RegionShape _shape = new(ItemKeys.Basis, false, 0, -1);
@@ -118,15 +119,31 @@ internal sealed class FormFields : IReadOnlyList<Control>
     /// <summary>Whether the field at this index is a button, numbered apart from the fields and named only by a post's <c>_btn</c>.</summary>
     public bool IsButton(int index) => _tokens[index].Button;
 
+    /// <summary>Notes a control written under another's field (a radio button under its group's), so a post gives it back its data context with the field's.</summary>
+    public void Member(Control field, Control member) => _members[member] = (field, member.DataContext);
+
     /// <summary>
-    /// Gives the field at this index back the data context it was written with: a control written more than once (the
-    /// items of a menu shared by every row of a list) keeps the last one, and a flyout's controls lose theirs when it closes.
+    /// Gives the field at this index, and the controls written under it, back the data context each was written with: a
+    /// control written more than once (the items of a menu shared by every row of a list) keeps the last one, and a
+    /// flyout's controls lose theirs when it closes, so a radio group's other members would bind nothing (ENGINE-886).
     /// </summary>
     public void Restore(int index)
     {
-        if (_contexts[index] is not null && !ReferenceEquals(_controls[index].DataContext, _contexts[index]))
+        Restore(_controls[index], _contexts[index]);
+        foreach (var (member, (field, context)) in _members)
         {
-            _controls[index].SetValue(StyledElement.DataContextProperty, _contexts[index], BindingPriority.Style);
+            if (ReferenceEquals(field, _controls[index]))
+            {
+                Restore(member, context);
+            }
+        }
+    }
+
+    private static void Restore(Control control, object? context)
+    {
+        if (context is not null && !ReferenceEquals(control.DataContext, context))
+        {
+            control.SetValue(StyledElement.DataContextProperty, context, BindingPriority.Style);
         }
     }
 

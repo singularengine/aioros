@@ -577,6 +577,123 @@ public sealed class CarriedStateGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-693")]
+    public void AStackAndAQueueTravelInTheOrderTheyHoldTheirItems()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                public sealed class LineModel
+                {
+                    public Stack<int> Done { get; } = new();
+                    public Queue<string> Waiting { get; } = new();
+                    public void Push(int step) => Done.Push(step);
+                    public int Pop() => Done.Pop();
+                    public void Enqueue(string name) => Waiting.Enqueue(name);
+                    public string Dequeue() => Waiting.Dequeue();
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "LineModel")
+            .Run();
+        var kept = result.Pages(out var assembly).Single().Kept;
+        var type = assembly.GetType("App.Models.LineModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        foreach (var step in new[] { 1, 2, 3 })
+        {
+            source.Push(step);
+        }
+
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            source.Enqueue(name);
+        }
+
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.All(restored, Assert.True);
+        Assert.Equal([3, 2, 1], new[] { (int)target.Pop(), (int)target.Pop(), (int)target.Pop() });
+        Assert.Equal(["a", "b", "c"], new[] { (string)target.Dequeue(), (string)target.Dequeue(), (string)target.Dequeue() });
+        Assert.False(kept.Single(static member => member.Path == "Done").Write(Activator.CreateInstance(type)!, "seven"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-695")]
+    public void ACollectionTheModelsCodeChangesThatTheWebCannotCarryIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                public sealed class TagModel
+                {
+                    public TagModel() => History.Enqueue("start");
+                    public PriorityQueue<string, int> Tags { get; } = new();
+                    public System.Collections.Concurrent.ConcurrentQueue<string> History { get; } = new();
+                    public void Tag(string tag) => Tags.Enqueue(tag, 1);
+                }
+                """, "Models/TagModel.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "TagModel")
+            .Run();
+        var warnings = Warnings(result);
+
+        Assert.Equal([(6, "TagModel.Tags")], warnings.Select(static warning => (warning.Line, warning.Member)));
+        Assert.Contains("System.Collections.Generic.PriorityQueue<string, int>", warnings[0].Message, StringComparison.Ordinal);
+        Assert.Contains("a list, a set, a dictionary, a stack, a queue or a linked list", warnings[0].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-696")]
+    public void ADictionaryASortedSetAndALinkedListTheModelsCodeChangesTravelAndAreRefilledInPlace()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System;
+                using System.Collections.Generic;
+                public sealed class FormModel
+                {
+                    public Dictionary<string, string> Refused { get; } = new(StringComparer.OrdinalIgnoreCase);
+                    public SortedDictionary<string, int> Scores { get; } = new();
+                    public SortedSet<string> Tags { get; } = new();
+                    public LinkedList<string> Trail { get; } = new();
+                    public void Refuse(string field, string why) { Refused.Clear(); Refused[field] = why; }
+                    public void Score(string name, int score) => Scores[name] = score;
+                    public void Tag(string tag) { Tags.Add(tag); Tags.Remove("none"); }
+                    public void Walk(string step) { Trail.AddLast(step); Trail.Clear(); Trail.AddLast(step); Trail.AddFirst("start"); }
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "FormModel")
+            .Run();
+        var kept = result.Pages(out var assembly).Single().Kept;
+        var type = assembly.GetType("App.Models.FormModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        source.Refuse("Email", "Not an address");
+        source.Score("b", 2);
+        source.Score("a", 1);
+        source.Tag("wren");
+        source.Tag("robin");
+        source.Walk("garden");
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var built = new object[] { target.Refused, target.Scores, target.Tags, target.Trail };
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["Refused", "Scores", "Tags", "Trail"], kept.Select(static member => member.Path).Order());
+        Assert.All(restored, Assert.True);
+        Assert.Equal(built, new object[] { target.Refused, target.Scores, target.Tags, target.Trail });
+        Assert.Equal("Not an address", (string)target.Refused["EMAIL"]);
+        Assert.Equal(["a", "b"], ((IEnumerable<KeyValuePair<string, int>>)target.Scores).Select(static pair => pair.Key));
+        Assert.Equal(["robin", "wren"], (IEnumerable<string>)target.Tags);
+        Assert.Equal(["start", "garden"], (IEnumerable<string>)target.Trail);
+        Assert.All(kept, member => Assert.False(member.Write(Activator.CreateInstance(type)!, "seven")));
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-465")]
     public void StateTheWebCannotCarryIsReportedAtItsDeclaration()
     {

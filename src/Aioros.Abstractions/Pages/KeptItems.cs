@@ -39,10 +39,10 @@ public static class KeptItems
     /// <param name="text">The list's text.</param>
     /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
     /// <param name="fill">Writes an item's state from its text into an instance, or returns <see langword="false"/> when the text is not one.</param>
-    /// <param name="create">Creates an instance for an item the list does not hold, or nothing when the type cannot be created.</param>
+    /// <param name="create">Creates an instance from its text for an item the list does not hold, or nothing when the type cannot be created.</param>
     /// <param name="items">The items in their order.</param>
     /// <returns>Whether the text is a list of at most <see cref="KeptValues.MaxItems"/> items whose every item could be restored.</returns>
-    public static bool TryRead<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    public static bool TryRead<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class => Read(current, text, null, key, fill, create, out items);
 
     /// <summary>
@@ -76,10 +76,10 @@ public static class KeptItems
     /// <param name="sources">The lists the model builds that hold the items, in the order the text was written with.</param>
     /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
     /// <param name="fill">Writes an item's state from its text into an instance, or returns <see langword="false"/> when the text is not one.</param>
-    /// <param name="create">Creates an instance for an item no list holds, or nothing when the type cannot be created.</param>
+    /// <param name="create">Creates an instance from its text for an item no list holds, or nothing when the type cannot be created.</param>
     /// <param name="items">The items in their order.</param>
     /// <returns>Whether every item is one a source holds at its place or could be restored.</returns>
-    public static bool TryReadHeld<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    public static bool TryReadHeld<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(sources);
@@ -153,7 +153,7 @@ public static class KeptItems
             && TryFind(sources[source], posted[(dot + 1)..], null, out item) && item is not null;
     }
 
-    private static bool Read<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    private static bool Read<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(fill);
@@ -179,7 +179,7 @@ public static class KeptItems
     }
 
     /// <summary>The instance an item's text names: none for no item, the source's at its place, or one the list holds or creates, filled with its state.</summary>
-    private static bool Item<T>(string? posted, int index, (List<T> All, Dictionary<string, Queue<T>>? Keyed) held, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?, bool> fill, Func<T>? create, out T? item)
+    private static bool Item<T>(string? posted, int index, (List<T> All, Dictionary<string, Queue<T>>? Keyed) held, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?, bool> fill, Func<string?, T?>? create, out T? item)
         where T : class
     {
         item = null;
@@ -198,7 +198,7 @@ public static class KeptItems
             return false;
         }
 
-        item ??= create?.Invoke();
+        item ??= create?.Invoke(state);
         return item is not null && fill(item, state);
     }
 
@@ -286,6 +286,69 @@ public static class KeptItems
         {
             target.Add(item);
         }
+    }
+
+    /// <summary>Refills a stack in place with <paramref name="items"/>, listed from its top as it enumerates them, so it pops them in that order (GENERATOR-693).</summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="target">The stack.</param>
+    /// <param name="items">Its items, from the top.</param>
+    public static void Refill<T>(Stack<T> target, IReadOnlyList<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(items);
+        target.Clear();
+        for (var index = items.Count - 1; index >= 0; index--)
+        {
+            target.Push(items[index]);
+        }
+    }
+
+    /// <summary>Refills a queue in place with <paramref name="items"/>, listed from its front, so it dequeues them in that order (GENERATOR-693).</summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="target">The queue.</param>
+    /// <param name="items">Its items, from the front.</param>
+    public static void Refill<T>(Queue<T> target, IReadOnlyList<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(items);
+        target.Clear();
+        foreach (var item in items)
+        {
+            target.Enqueue(item);
+        }
+    }
+
+    /// <summary>
+    /// The text of an item a value holds (a tuple's field): its place in the first of <paramref name="sources"/> that holds
+    /// that very instance, as <see cref="JoinHeld{T}"/> writes it, or its own text for one none of them holds (GENERATOR-694).
+    /// </summary>
+    /// <typeparam name="T">The item's type.</typeparam>
+    /// <param name="sources">The lists the model builds that hold such items, in a fixed order.</param>
+    /// <param name="item">The item, or nothing.</param>
+    /// <param name="text">The text of an item's state.</param>
+    /// <returns>The item's text, or <see langword="null"/> for no item.</returns>
+    public static string? Hold<T>(IReadOnlyList<IEnumerable<T>?> sources, T? item, Func<T, string?> text)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(text);
+        return item is null ? null : Place(sources, item) ?? text(item);
+    }
+
+    /// <summary>Reads an item written by <see cref="Hold{T}"/>: the very instance a source holds at its place, or one built from its own text.</summary>
+    /// <typeparam name="T">The item's type.</typeparam>
+    /// <param name="sources">The lists the model builds that hold such items, in the order the text was written with.</param>
+    /// <param name="text">The item's text.</param>
+    /// <param name="parse">Builds an item from its own text, or returns <see langword="false"/> when the text is not one.</param>
+    /// <param name="item">The item.</param>
+    /// <returns>Whether the text names a place a source has, or is an item's own text.</returns>
+    public static bool TryHold<T>(IReadOnlyList<IEnumerable<T>?> sources, string? text, KeptParse<T?> parse, out T? item)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(parse);
+        item = null;
+        return text is null || (text.StartsWith(HeldMark) ? Placed(sources, text, out item) : parse(text, out item) && item is not null);
     }
 
     /// <summary>The text of the item a member refers to among a list's items: its key, or its place; nothing when it refers to none of them.</summary>

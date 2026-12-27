@@ -211,7 +211,7 @@ internal sealed class CarriedCode(Compilation compilation)
 
         if (CarriedTypes.Shape(type) is { } shape)
         {
-            return shape is CarriedShape.Dictionary or CarriedShape.ImmutableDictionary ? Dictionary(type, shape, out why) : List(type, shape, key, out why);
+            return CarriedTypes.Keyed(shape) ? Dictionary(type, shape, out why) : List(type, shape, key, out why);
         }
 
         return Instance(type, out why);
@@ -322,7 +322,7 @@ internal sealed class CarriedCode(Compilation compilation)
     private void Objects(CarriedCodec codec, CarriedCodec item, string itemName, string? key, string empty)
     {
         var keyFn = key is null ? "null" : "static i => " + key;
-        var create = item.Create ? "static () => new " + itemName + "()" : "null";
+        var create = item.Creator;
         codec.Objects = true;
         Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => " + empty + " ? null : " + Items + ".Join<" + itemName + ">(v, " + keyFn + ", C" + item.Id + ");");
         Add("internal static bool R" + codec.Id + "(global::System.Collections.Generic.IEnumerable<" + itemName + "> c, string s, out global::System.Collections.Generic.List<" + itemName + "> items) => " + Items + ".TryRead<" + itemName + ">(c, s, " + keyFn + ", F" + item.Id + ", " + create + ", out items);");
@@ -348,7 +348,7 @@ internal sealed class CarriedCode(Compilation compilation)
             return null;
         }
 
-        var codec = new CarriedCodec(Next(), Name(type)) { Collection = true };
+        var codec = new CarriedCodec(Next(), Name(type)) { Collection = true, Shape = shape };
         Add("internal static string C" + codec.Id + "(" + codec.Type + " v) => v == null ? null : " + Items + ".JoinEntries<" + key.Type + ", " + value.Type + ">(v, C" + key.Id + ", C" + value.Id + ");");
         Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = default; if (s == null) return true; if (!" + Items + ".TryEntries<" + key.Type + ", " + value.Type + ">(s, P" + key.Id + ", P" + value.Id + ", out var e)) return false; v = " + CarriedTypes.Build(shape, codec.Type, string.Empty, "e") + "; return true; }");
         return codec;
@@ -470,7 +470,11 @@ internal sealed class CarriedCode(Compilation compilation)
         return wrapper;
     }
 
-    /// <summary>A class carried as the texts of its state members, filled into the instance a member holds, or created through its public parameterless constructor.</summary>
+    /// <summary>
+    /// A class carried as the texts of its state members, filled into the instance a member holds, or created through its
+    /// public parameterless constructor, or through a constructor whose parameters it gives back (<see cref="CarriedConstructors"/>),
+    /// their texts ahead of the members'.
+    /// </summary>
     private CarriedCodec? Object(INamedTypeSymbol named, ref string why)
     {
         if (Members is null)
@@ -487,8 +491,9 @@ internal sealed class CarriedCode(Compilation compilation)
         }
 
         var codec = new CarriedCodec(Next(), Name(named)) { Fill = !named.IsValueType, Create = create };
-        var (texts, writes) = Written(named, members);
-
+        var built = create || Required(named) ? null : Constructed(named);
+        var (texts, writes) = Written(named, members, built?.Count ?? 0);
+        texts.InsertRange(0, built?.Select(static argument => argument.Text) ?? []);
         var split = "if (!" + Values + ".TrySplit(s, out var p) || p.Length != " + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ") return false; ";
         if (named.IsValueType)
         {
@@ -499,15 +504,50 @@ internal sealed class CarriedCode(Compilation compilation)
 
         Add("internal static string C" + codec.Id + "(" + codec.Type + " o) => o == null ? null : " + Values + ".Join(new string[] { " + string.Join(", ", texts) + " });");
         Add("internal static bool F" + codec.Id + "(" + codec.Type + " o, string s) { if (s == null) return true; " + split + writes + "return true; }");
-        Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = null; if (s == null) return true; " + (create ? "v = new " + codec.Type + "(); return F" + codec.Id + "(v, s);" : "return false;") + " }");
+        if (built is not null)
+        {
+            Add("internal static " + codec.Type + " B" + codec.Id + "(string s) { " + split.Replace("return false;", "return null;") + string.Concat(built.Select(static (argument, index) => "if (!P" + argument.Codec + "(p[" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "], out var a" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")) return null; "))
+                + "return new " + codec.Type + "(" + string.Join(", ", built.Select(static (_, index) => "a" + index.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "); }");
+            codec.Creator = "static s => B" + codec.Id + "(s)";
+        }
+        else if (create)
+        {
+            codec.Creator = "static _ => new " + codec.Type + "()";
+        }
+
+        var made = create ? "v = new " + codec.Type + "(); return F" + codec.Id + "(v, s);" : built is not null ? "v = B" + codec.Id + "(s); return v != null && F" + codec.Id + "(v, s);" : "return false;";
+        Add("internal static bool P" + codec.Id + "(string s, out " + codec.Type + " v) { v = null; if (s == null) return true; " + made + " }");
         return codec;
+    }
+
+    /// <summary>The texts of the constructor's parameters a class is built again through, and the codec each is read back with; nothing when it has none.</summary>
+    private List<(string Text, int Codec)>? Constructed(INamedTypeSymbol named)
+    {
+        if (CarriedConstructors.Of(named, compilation) is not { } arguments)
+        {
+            return null;
+        }
+
+        var built = new List<(string Text, int Codec)>();
+        foreach (var argument in arguments)
+        {
+            var read = argument.Property is { } property ? "o." + property : Accessor(named, argument.Field!, argument.Type) is { } accessor ? accessor + "(o)" : null;
+            if (read is null || Of(argument.Type, null, out _) is not { } codec)
+            {
+                return null;
+            }
+
+            built.Add(("C" + codec.Id + "(" + read + ")", codec.Id));
+        }
+
+        return built;
     }
 
     /// <summary>
     /// The texts of a class's members and the statements that write them back: those its change hooks need written through
     /// their setters after the others, and what those hooks write after them, into what the hooks built.
     /// </summary>
-    private (List<string> Texts, string Writes) Written(INamedTypeSymbol named, IReadOnlyList<CarriedEntry> members)
+    private (List<string> Texts, string Writes) Written(INamedTypeSymbol named, IReadOnlyList<CarriedEntry> members, int offset)
     {
         var texts = new List<string>();
         var writes = new StringBuilder();
@@ -518,7 +558,7 @@ internal sealed class CarriedCode(Compilation compilation)
         foreach (var member in members)
         {
             var replay = replays.Contains(member);
-            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, _loud || replay ? CarriedLeaf.Loud(member) : member, "o", "p[" + texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
+            if (CarriedLeaf.Text(this, member, "o") is { } text && CarriedLeaf.Write(this, _loud || replay ? CarriedLeaf.Loud(member) : member, "o", "p[" + (offset + texts.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) + "]") is { } write)
             {
                 texts.Add(text);
                 (replay ? replayed : HookBuilt(member, built) ? after : writes).Append("{ ").Append(write).Append(" } ");
@@ -543,33 +583,4 @@ internal sealed class CarriedCode(Compilation compilation)
 
         return false;
     }
-}
-
-/// <summary>The generated methods that carry one type: <c>C{Id}</c> writes a value's text, <c>P{Id}</c> reads it back, and for a class <c>F{Id}</c> fills an instance; a collection's <c>R{Id}</c> reads its items.</summary>
-internal sealed class CarriedCodec(int id, string type)
-{
-    public int Id { get; } = id;
-
-    public string Type { get; } = type;
-
-    /// <summary>A collection or a dictionary, whose text is a list of at most <c>KeptValues.MaxItems</c> items.</summary>
-    public bool Collection { get; set; }
-
-    /// <summary>A list of view models, restored into the instances a list holds.</summary>
-    public bool Objects { get; set; }
-
-    /// <summary>A class, filled into an instance (<c>F{Id}</c>).</summary>
-    public bool Fill { get; set; }
-
-    /// <summary>A class with a public parameterless constructor.</summary>
-    public bool Create { get; set; }
-
-    /// <summary>A value built from the one the model holds for it and its text (<c>W{Id}</c>): an abstract class's or an interface's, or a record's whose behavior the model's own record keeps.</summary>
-    public bool Rebuild { get; set; }
-
-    public CarriedCodec? Item { get; set; }
-
-    public string? ItemType { get; set; }
-
-    public CarriedShape Shape { get; set; }
 }

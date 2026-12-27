@@ -140,9 +140,22 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
         }
         else if (writes is not null && type.SpecialType != SpecialType.System_String && Held(member, name, type, storage, writes, observable) is { } kind)
         {
-            yield return new CarriedEntry(name, type, storage, kind, member) { Written = written };
+            yield return new CarriedEntry(name, type, storage, kind, member) { Written = written, Creates = writes.Creates(member) || (storage.Field is { } owned && writes.Creates(owned)) };
+        }
+        else if (writes is not null && Unrefillable(member, name, type, storage, writes, observable))
+        {
+            yield return new CarriedEntry(name, type, storage, CarriedKind.Items, member)
+            {
+                Written = true,
+                Refused = "the web refills in place only the collections of System.Collections.Generic that are a list, a set, a dictionary, a stack, a queue or a linked list, and an ObservableCollection<T>",
+            };
         }
     }
+
+    /// <summary>Whether a get-only member is a collection the type's code changes in place that the web cannot refill (a <c>SortedSet&lt;T&gt;</c>), reported rather than dropped (GENERATOR-695).</summary>
+    private static bool Unrefillable(ISymbol member, string name, ITypeSymbol type, CarriedSlot storage, StateWrites writes, bool observable) =>
+        CarriedTypes.Sequence(type) && !CarriedTypes.Refillable(type)
+        && (writes.Changes(member) || (storage.Field is { } changed && writes.Changes(changed)) || (observable && writes.ChangesNamed(name)));
 
     /// <summary>Whether a member can be written after the instance is built: a binding's public setter, a toolkit's observable member, or one the type's code assigns.</summary>
     private static bool Settable(ISymbol member, string name, CarriedSlot storage, StateWrites? writes, bool observable) =>
@@ -187,7 +200,7 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
 
         if (CarriedTypes.Shape(type) is { } shape)
         {
-            return shape is not (CarriedShape.Dictionary or CarriedShape.ImmutableDictionary) && CarriedTypes.Item(type) is INamedTypeSymbol { TypeKind: TypeKind.Class } item
+            return !CarriedTypes.Keyed(shape) && CarriedTypes.Item(type) is INamedTypeSymbol { TypeKind: TypeKind.Class } item
                 && (item.IsRecord ? Holds(item, depth + 1) : Read(item) && Of(item).Count > 0);
         }
 
@@ -286,8 +299,17 @@ internal sealed class CarriedEntry(string name, ITypeSymbol type, CarriedSlot st
     /// <summary>Whether the type's own code writes the member after the instance is built (a command, a handler), not only its constructor, its loader's <c>Receive</c> or a binding.</summary>
     public bool Written { get; set; }
 
+    /// <summary>Whether the type's own code adds to the list objects it creates there, so the list owns its items (GENERATOR-692).</summary>
+    public bool Creates { get; set; }
+
     /// <summary>For a list whose items the owner's other lists hold (a box of a shop's produce), those lists, which the owner builds once: its items travel as their places in them.</summary>
     public IReadOnlyList<CarriedEntry>? Sources { get; set; }
+
+    /// <summary>For a list of value tuples a field of which is an item the owner's other lists hold, whether it travels as each tuple's fields, that item as its place in <see cref="Sources"/> (GENERATOR-694).</summary>
+    public bool Tupled { get; set; }
+
+    /// <summary>For a collection the owner's code changes in place that the web cannot refill, why, so it is reported rather than dropped (GENERATOR-695).</summary>
+    public string? Refused { get; set; }
 
     /// <summary>For a reference to a node of a tree a list's items start, the code of a node <c>i</c>'s children, so the reference is its place among the tree's nodes.</summary>
     public string? Children { get; set; }

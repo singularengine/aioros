@@ -55,7 +55,7 @@ internal static class FieldSlots
             "text" => (scope, value) => SetIf(set, scope, value is not null && (value.Length > 0 || get(scope) is not null), value),
             "choice" => (scope, value) => SetIf(set, scope, value is not null, value),
             "check" => Check(field, set),
-            "toggle" => (scope, value) => SetIf(set, scope, field.Argument == "on", value is not null),
+            "toggle" or HandledFields.Kind => (scope, value) => SetIf(set, scope, field.Argument == "on", value is not null),
             "number" => Number(field, set),
             "masked" => Masked(field, get, set),
             "state" => State(field, get, set),
@@ -66,6 +66,7 @@ internal static class FieldSlots
             "combo" => Combo(field, set, slots),
             "choice-index" => Choice(field, set, paths, (_, index) => index),
             "choice-item" => Choice(field, set, paths, (items, index) => items[index]),
+            "row-item" => Choice(field, set, paths, (items, index) => items[index]),
             "choice-value" => Choice(field with { Values = [] }, set, paths, ValueOf(paths.Getter(field.Values[0]))),
             "choice-indexes" => Chosen(field, set),
             "page" => Page(field, set, slots),
@@ -160,8 +161,8 @@ internal static class FieldSlots
     public static string? Written(SlotSpec field) => field switch
     {
         { Kind: "check" or "toggle", Argument: not "on" } => null,
-        { Kind: "check" or "toggle" or "flip" or "state", Path: { } path } => NegatedFlags.Source(path),
-        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "choice-value" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
+        { Kind: "check" or "toggle" or "flip" or "state" or HandledFields.Kind, Path: { } path } => NegatedFlags.Source(path),
+        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "row-item" or "choice-value" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
         _ => null,
     };
 

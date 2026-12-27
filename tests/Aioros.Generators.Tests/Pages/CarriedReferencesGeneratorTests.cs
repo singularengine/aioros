@@ -99,8 +99,10 @@ public sealed class CarriedReferencesGeneratorTests
         Assert.All(kept, Assert.True);
         Assert.Equal(new object[] { At(fresh.Squad, 3), At(fresh.Squad, 2), At(fresh.Squad, 0) }, starting);
         Assert.Equal([false, false, false, true], ((IEnumerable<dynamic>)fresh.Squad).Select(static player => (bool)player.IsCaptain));
+        var regifted = (dynamic)Activator.CreateInstance(shop)!;
         Assert.Contains("gift", withGift.Read((object)gifted), StringComparison.Ordinal);
-        Assert.False(withGift.Write(Activator.CreateInstance(shop)!, withGift.Read((object)gifted)));
+        Assert.True(withGift.Write((object)regifted, withGift.Read((object)gifted)));
+        Assert.Equal(4, (int)At(regifted.Box, 1).Quantity);
         Assert.False(withGift.Write(Activator.CreateInstance(shop)!, """["@0.7"]"""));
     }
 
@@ -169,6 +171,115 @@ public sealed class CarriedReferencesGeneratorTests
         Assert.True(restoredRoom);
         Assert.Same((object)At(target.Rooms, 1), (object)target.Selected);
         Assert.False(selected.Write((object)target, "9"));
+    }
+
+    private const string Tallies = """
+        namespace App.Models;
+        using System.Collections.Generic;
+        using System.Collections.ObjectModel;
+        using System.Linq;
+        public sealed record Species(string Name, string Habitat);
+        public sealed class Tally(Species species, int count)
+        {
+            public string Id => species.Name;
+            public string Habitat => species.Habitat;
+            public int Count { get; set; } = count;
+        }
+        public sealed class CountModel
+        {
+            private readonly List<Tally> _all = [new(new("Robin", "Garden"), 2), new(new("Heron", "Water"), 1)];
+            public CountModel() => Refresh();
+            public ObservableCollection<Tally> Shown { get; } = [];
+            public bool Water { get; set; } = true;
+            public void Add(string name, string habitat)
+            {
+                var tally = new Tally(new(name, habitat), 1);
+                _all.Add(tally);
+                Refresh();
+            }
+            public void Up(Tally tally) => tally.Count++;
+            public void Drop(Tally tally) { _all.Remove(tally); Refresh(); }
+            public int Birds => _all.Sum(static t => t.Count);
+            public void Refresh()
+            {
+                Shown.Clear();
+                foreach (var t in _all.Where(t => Water || t.Habitat != "Water")) Shown.Add(t);
+            }
+        }
+        """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-691")]
+    public void AnItemAListDoesNotHoldIsCreatedThroughTheConstructorItsStateNames()
+    {
+        var result = new GeneratorHarness().Source(Tallies).Xaml("Pages/Page.axaml", """<ItemsControl ItemsSource="{Binding Shown}" />""", "CountModel").Run();
+        var kept = result.Pages(out var assembly).Single().Kept;
+        var type = assembly.GetType("App.Models.CountModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        source.Add("Kingfisher", "Water");
+        source.Up(At(source.Shown, 2));
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+        var all = kept.Single(member => member.Path == "_all");
+
+        Assert.Empty(result.Diagnostics);
+        Assert.All(restored, Assert.True);
+        Assert.Equal(["Robin", "Heron", "Kingfisher"], ((IEnumerable<dynamic>)target.Shown).Select(static tally => (string)tally.Id));
+        Assert.Equal(2, (int)At(target.Shown, 2).Count);
+        Assert.Equal("Water", (string)At(target.Shown, 2).Habitat);
+        Assert.Equal(5, (int)target.Birds);
+        Assert.False(all.Write(Activator.CreateInstance(type)!, Aioros.Pages.KeptValues.Join([Aioros.Pages.KeptValues.Join(["Kingfisher", Aioros.Pages.KeptValues.Join(["not a species", "1", "1"])])])));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-692")]
+    public void AListWhoseItemsAListTheModelsCodeFillsHoldsTravelsAsWhichItemsTheyAre()
+    {
+        var result = new GeneratorHarness().Source(Tallies).Xaml("Pages/Page.axaml", """<ItemsControl ItemsSource="{Binding Shown}" />""", "CountModel").Run();
+        var kept = result.Pages(out var assembly).Single().Kept;
+        var type = assembly.GetType("App.Models.CountModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        source.Add("Kingfisher", "Water");
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+        target.Up(At(target.Shown, 2));
+
+        Assert.All(restored, Assert.True);
+        Assert.Equal(["_all", "Shown"], kept.Where(static member => member.Path is "_all" or "Shown").Select(static member => member.Path));
+        Assert.Equal("""["@0.0","@0.1","@0.2"]""", texts[kept.ToList().FindIndex(static member => member.Path == "Shown")]);
+        Assert.Contains("Kingfisher", texts[kept.ToList().FindIndex(static member => member.Path == "_all")], StringComparison.Ordinal);
+        Assert.Equal(5, (int)target.Birds);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-694")]
+    public void ATupleHoldingAViewModelAnotherListHoldsTravelsAsWhichItemItIs()
+    {
+        var undoable = Tallies
+            .Replace("public void Up(Tally tally) => tally.Count++;", "private readonly Stack<(Tally Tally, int Before)> _undo = new();\n    public void Up(Tally tally) { _undo.Push((tally, tally.Count)); tally.Count++; }\n    public void Undo() { if (_undo.TryPop(out var last)) last.Tally.Count = last.Before; }", StringComparison.Ordinal)
+            .Replace("_all.Add(tally);", "_all.Add(tally);\n        _undo.Push((tally, 0));", StringComparison.Ordinal);
+        var result = new GeneratorHarness().Source(undoable).Xaml("Pages/Page.axaml", """<ItemsControl ItemsSource="{Binding Shown}" />""", "CountModel").Run();
+        var kept = result.Pages(out var assembly).Single().Kept.ToList();
+        var type = assembly.GetType("App.Models.CountModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        source.Add("Kingfisher", "Water");
+        source.Up(At(source.Shown, 0));
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+        target.Undo();
+        var once = (int)target.Birds;
+        target.Undo();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.All(restored, Assert.True);
+        Assert.Equal("""["[\u0022@0.0\u0022,\u00222\u0022]","[\u0022@0.2\u0022,\u00220\u0022]"]""", texts[kept.FindIndex(static member => member.Path == "_undo")]);
+        Assert.Equal(4, once);
+        Assert.Equal(2, (int)At(target.Shown, 0).Count);
+        Assert.Equal(0, (int)At(target.Shown, 2).Count);
+        Assert.Equal(3, (int)target.Birds);
     }
 
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);

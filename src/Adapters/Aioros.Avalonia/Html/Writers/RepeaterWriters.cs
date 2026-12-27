@@ -23,7 +23,7 @@ internal static class RepeaterWriters
     public static void Write(HtmlContext context, ItemsRepeater repeater, ParentKind parent)
     {
         var count = repeater.ItemsSourceView?.Count ?? 0;
-        var elements = Enumerable.Range(0, Math.Min(count, ListWindows.Current)).Select(index => Element(repeater, index)).ToList();
+        var elements = Realized(repeater, count);
         Dispatcher.UIThread.RunJobs();
         repeater.UpdateLayout();
         var style = context.Box(repeater, parent);
@@ -46,6 +46,23 @@ internal static class RepeaterWriters
         }
 
         context.Plan.Literal("</div>");
+    }
+
+    /// <summary>
+    /// The elements of the items in the window the page writes, the first asked for again last: each element asked for
+    /// becomes the anchor the repeater's next measure starts from (<c>ViewportManager.OnMakeAnchor</c>), which only a
+    /// rendered frame lets go, so the layout a resize runs next starts from the first item, as a window shown at its
+    /// top does, not from the last, from which a reflowed <c>UniformGridLayout</c> throws (ENGINE-884).
+    /// </summary>
+    private static List<Control> Realized(ItemsRepeater repeater, int count)
+    {
+        var elements = Enumerable.Range(0, Math.Min(count, ListWindows.Current)).Select(index => Element(repeater, index)).ToList();
+        if (elements.Count > 1)
+        {
+            repeater.GetOrCreateElement(0);
+        }
+
+        return elements;
     }
 
     /// <summary>

@@ -61,6 +61,11 @@ internal static class CarriedLeaf
                 : null;
         }
 
+        if (entry.Tupled)
+        {
+            return CarriedTuples.Text(code, entry, owner, read);
+        }
+
         if (entry.Sources is { } sources)
         {
             return HeldText(code, entry, sources, owner, read);
@@ -77,7 +82,7 @@ internal static class CarriedLeaf
     private static string? HeldWrite(CarriedCode code, CarriedEntry entry, IReadOnlyList<CarriedEntry> sources, string owner, string text, string read, CarriedCodec codec) =>
         codec.Item is { } item && Sources(code, entry, sources, owner) is { } held
             ? "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + Items + ".TryReadHeld<" + codec.ItemType + ">(c, " + text + ", " + held + ", " + Key(code.KeyOf?.Invoke(entry)) + ", F" + item.Id + ", "
-                + (item.Create ? "static () => new " + codec.ItemType + "()" : "null") + ", out var items)) return false; " + Items + ".Refill(c, items); }"
+                + item.Creator + ", out var items)) return false; " + Items + ".Refill(c, items); }"
             : null;
 
     /// <summary>The array of the lists that hold a list's items, as the code of <paramref name="owner"/>'s members.</summary>
@@ -108,6 +113,11 @@ internal static class CarriedLeaf
                 : null;
         }
 
+        if (entry.Tupled)
+        {
+            return CarriedTuples.Write(code, entry, owner, text, read);
+        }
+
         if (Codec(code, entry, out _) is not { } codec)
         {
             return null;
@@ -123,6 +133,11 @@ internal static class CarriedLeaf
             if (entry.Sources is { } sources)
             {
                 return HeldWrite(code, entry, sources, owner, text, read, codec);
+            }
+
+            if (CarriedTypes.Keyed(codec.Shape))
+            {
+                return "var c = " + read + "; if (c != null && " + text + " != null) { if (!P" + codec.Id + "(" + text + ", out var v)) return false; " + Items + ".Refill(c, global::System.Linq.Enumerable.ToList(v)); }";
             }
 
             var items = codec.Objects ? "R" + codec.Id + "(c, " + text + ", out var items)" : "R" + codec.Id + "(" + text + ", out var items)";

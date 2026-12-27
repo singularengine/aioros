@@ -39,3 +39,31 @@ public sealed class TwoColumns : global::Avalonia.Layout.VirtualizingLayout
         return finalSize;
     }
 }
+
+public sealed class NarrowFault : global::Avalonia.Controls.Panel
+{
+    protected override global::Avalonia.Size MeasureOverride(global::Avalonia.Size availableSize) =>
+        availableSize.Width < 700 ? throw new InvalidOperationException("narrower than 700") : base.MeasureOverride(availableSize);
+}
+
+public sealed partial class GameShelf : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    private static readonly (string Name, int Most)[] Games = [("Wingspan", 5), ("Azul", 4), ("Codenames", 8), ("Carcassonne", 5), ("Patchwork", 2), ("Terraforming Mars", 5), ("Dixit", 8), ("Ticket to Ride", 5), ("Cascadia", 4), ("Root", 4), ("The Crew", 5), ("Hanabi", 5)];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string Search { get; set; } = "";
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial IReadOnlyList<string> Shown { get; private set; } = [.. Games.Select(game => game.Name)];
+
+    public IReadOnlyList<string> Choices { get; } = ["Any players", "Five or more"];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial int Pick { get; set; }
+
+    partial void OnSearchChanged(string value) => Refresh();
+
+    partial void OnPickChanged(int value) => Refresh();
+
+    private void Refresh() => Shown = [.. Games.Where(game => game.Name.Contains(Search, StringComparison.OrdinalIgnoreCase) && (Pick == 0 || game.Most >= 5)).Select(game => game.Name)];
+}

@@ -26,7 +26,14 @@ internal static class GuaranteedInputs
     private static readonly string[] Families = ["Aioros.Cosmo", "Aioros.Pictor", "Aioros.Graphs"];
 
     public static bool Unobserved(Control control, IReadOnlySet<string> readByLibraries) =>
-        !Observed(control) && (control.Name is not { } name || !readByLibraries.Contains(name));
+        !Observed(control, declared: true) && (control.Name is not { } name || !readByLibraries.Contains(name));
+
+    /// <summary>
+    /// Whether the only code outside the ecosystem that could observe a field is its page's code-behind, which handles its
+    /// change (<c>IsCheckedChanged</c>): that code runs on a post that changes the field, which the engine answers (ENGINE-887).
+    /// </summary>
+    public static bool HandledOnly(Control control, IReadOnlySet<string> readByLibraries) =>
+        Html.Writers.ChangedFields.Handled(control) && !Observed(control, declared: false) && (control.Name is not { } name || !readByLibraries.Contains(name));
 
     public static bool Covers(Control control) => Themed(control) && !StateStyled(control);
 
@@ -96,11 +103,11 @@ internal static class GuaranteedInputs
             _ => [],
         });
 
-    private static bool Observed(Control control)
+    private static bool Observed(Control control, bool declared)
     {
         for (var element = (ILogical)control; element is not null and not Outlet; element = element.LogicalParent)
         {
-            if (element is AvaloniaObject owner && (Declares(owner.GetType()) || AttachedByLibrary(owner)))
+            if (element is AvaloniaObject owner && ((declared && Declares(owner.GetType())) || AttachedByLibrary(owner)))
             {
                 return true;
             }

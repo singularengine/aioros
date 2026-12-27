@@ -1040,3 +1040,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a grouped data grid of a 200 px and a 60 px text column, in a border whose `TextBlock` style colors text `#C00000`
 - **When** the page is laid out by Avalonia and in Chromium
 - **Then** the first header, the first row's name and its quantity start where Avalonia's do, within 2 px, and the second header's color is `rgb(192, 0, 0)` and its text is clipped (`text-overflow:clip`).
+
+### ITEMS-350: A data grid whose view a planned post refreshes selects its current row as Avalonia does
+
+*Precedent: Avalonia's `DataGrid` keeps its `DataGridCollectionView`'s current item with its selection; a `Refresh` (a filter that changed) resets the view, the grid clears its selection, and the view's `ResetCurrencyValues` makes current the old current item if the view still holds it, or else its first item, which the grid then selects, writing it back through the two-way `SelectedItem` binding, all inside the code that refreshed the view. ITEMS-345's list clears and stays clear, which left a planned post with no row selected and the detail hidden. Found in the lab's Cellar once its theme switch let its posts be planned (ENGINE-887): after a style chip filtered out the selected wine, the engine selected the first wine of the style and the plan none.*
+
+- **Given** a style list and a data grid over a grouped `DataGridCollectionView` the style filters, the grid's selection bound two-way, a text showing the selected wine's name while one is selected, and a model that refreshes the view when the style changes and selects the first wine that matches only when the selected one no longer does
+- **When** a post picks the white wines through the plan and through the engine, Margaux (red) selected, and through the plan with Vermentino (white) selected
+- **Then** the plan and the engine both select Pierres, the view's first white wine, and write the same page; with Vermentino selected the plan keeps Vermentino; and with a model that selects nothing itself, the plan and the engine both select Pierres, which the grid makes current.

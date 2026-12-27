@@ -64,8 +64,8 @@ internal sealed class CarriedMembers
     public string? Member(INamedTypeSymbol model, IReadOnlyList<CarriedEntry> chain, CarriedEntry leaf, string path, out string why, CarriedReplay? replay = null)
     {
         why = string.Empty;
-        var codec = leaf.Kind == CarriedKind.Reference ? null : CarriedLeaf.Codec(Code, leaf, out why);
-        if (leaf.Kind != CarriedKind.Reference && codec is null)
+        var codec = leaf.Kind == CarriedKind.Reference || leaf.Tupled ? null : CarriedLeaf.Codec(Code, leaf, out why);
+        if (leaf.Kind != CarriedKind.Reference && !leaf.Tupled && codec is null)
         {
             return null;
         }
@@ -81,7 +81,7 @@ internal sealed class CarriedMembers
         Code.Add("internal static string M" + id + "(object m) { if (!(m is " + CarriedCode.Name(model) + " o0)) return null; " + reach.Replace("{NONE}", "null") + "return " + text + "; }");
         Code.Add("internal static bool N" + id + "(object m, string s) { if (!(m is " + CarriedCode.Name(model) + " o0)) return true; " + reach.Replace("{NONE}", "true") + "{ " + write + " } return true; }");
         var set = new List<string>();
-        if (codec is { Collection: true })
+        if (codec is { Collection: true } || leaf.Tupled)
         {
             set.Add("Collection = true");
         }
@@ -206,16 +206,15 @@ internal sealed class CarriedMembers
                 continue;
             }
 
-            var held = Held(entries, entry);
-            if (held is null && CarriedLeaf.Codec(Code, entry, out var why) is null)
+            if (Carried(entries, entry, uncarried) is { } carried)
             {
-                Uncarried(entry, why, uncarried);
-                continue;
+                found.Add(carried);
             }
-
-            found.Add(held ?? entry);
         }
 
+        var placed = found.Where(static entry => entry.Sources is not null).ToList();
+        found.RemoveAll(placed.Contains);
+        found.AddRange(placed);
         found.AddRange(references);
         var hooks = _state.Hooks(type);
         uncarried.RemoveAll(item => hooks.Received(item.Item1.Name) || found.Exists(kept => hooks.Builds(kept.Name, kept.Type).Contains(item.Item1.Name)));
@@ -230,8 +229,10 @@ internal sealed class CarriedMembers
     /// <summary>
     /// A get-only list of view models the owner's code fills after it is built whose items its other lists hold, those
     /// being lists of the same items it builds once and never changes (a box among a shop's produce, the starters among a
-    /// squad): carried as which items it holds, by their places in those lists, so a post puts back the very instances,
-    /// as the desktop's list holds them, and their state travels once, with the list that owns them.
+    /// squad), or lists its code fills with items it creates where the list itself creates none (the tallies a filtered
+    /// view is refilled from, GENERATOR-692), which are restored before it: carried as which items it holds, by their places
+    /// in those lists, so a post puts back the very instances, as the desktop's list holds them, and their state travels
+    /// once, with the list that owns them.
     /// </summary>
     private CarriedEntry? Held(List<CarriedEntry> entries, CarriedEntry entry)
     {
@@ -242,11 +243,64 @@ internal sealed class CarriedMembers
         }
 
         var name = CarriedCode.Name(item);
-        var sources = entries.Where(other => other != entry && other is { Kind: CarriedKind.Items or CarriedKind.Contents, Written: false } && CarriedTypes.Shape(other.Type) != CarriedShape.ImmutableArray
+        var sources = entries.Where(other => other != entry && other.Kind is CarriedKind.Items or CarriedKind.Contents && (!other.Written || (other.Creates && !entry.Creates)) && CarriedTypes.Shape(other.Type) != CarriedShape.ImmutableArray
             && CarriedTypes.Item(other.Type) is { } held && CarriedCode.Name(held) == name).ToList();
         return sources.Count == 0
             ? null
-            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol) { Written = entry.Written, Sources = sources };
+            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol) { Written = entry.Written, Creates = entry.Creates, Sources = sources };
+    }
+
+    /// <summary>A member as the web carries it: as itself, or as which items its other lists hold; nothing, noted, when it cannot.</summary>
+    private CarriedEntry? Carried(List<CarriedEntry> entries, CarriedEntry entry, List<(CarriedEntry, string)> uncarried)
+    {
+        if (entry.Refused is { } refused)
+        {
+            Uncarried(entry, refused, uncarried);
+            return null;
+        }
+
+        var held = Held(entries, entry) ?? Tupled(entries, entry);
+        if (held is null && CarriedLeaf.Codec(Code, entry, out var why) is null)
+        {
+            Uncarried(entry, why, uncarried);
+            return null;
+        }
+
+        return held ?? entry;
+    }
+
+    /// <summary>
+    /// A get-only list of value tuples a field of which is a view model the owner's other lists hold (an undo history of
+    /// <c>(Tally Tally, int Before)</c>): carried as each tuple's fields, that view model as its place in those lists, the
+    /// lists that own their items first, so an undo after a post changes the very instance the page shows (GENERATOR-694).
+    /// </summary>
+    private CarriedEntry? Tupled(List<CarriedEntry> entries, CarriedEntry entry)
+    {
+        if (entry is not { Kind: CarriedKind.Items, Written: true } || CarriedTypes.Item(entry.Type) is not INamedTypeSymbol { IsTupleType: true, TupleElements.Length: <= 7 } tuple)
+        {
+            return null;
+        }
+
+        var sources = new List<CarriedEntry>();
+        foreach (var type in tuple.TupleElements.Select(static field => field.Type))
+        {
+            var holding = CarriedTuples.Holding(Code, entries, entry, type);
+            if (holding.Count == 0 && Code.Of(type, null, out _) is null)
+            {
+                return null;
+            }
+
+            sources.AddRange(holding.Where(source => !sources.Contains(source)));
+        }
+
+        return sources.Count == 0
+            ? null
+            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol)
+            {
+                Written = entry.Written,
+                Tupled = true,
+                Sources = [.. sources.OrderBy(source => Held(entries, source) is null ? 0 : 1)],
+            };
     }
 
     /// <summary>

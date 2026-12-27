@@ -32,7 +32,7 @@ internal static class LocalInputs
         var key = 0;
         foreach (var control in Written(root))
         {
-            if (Value(control) is { } property && LocalPaths.Holds(Type(property)) && Once(control) && GuaranteedInputs.Unobserved(control, read) && (control.Name is not { } name || !writtenBack.Contains(name)))
+            if (Value(control) is { } property && LocalPaths.Holds(Type(property)) && Once(control) && Unobserved(control, read) && (control.Name is not { } name || !writtenBack.Contains(name)))
             {
                 keys[control] = new LocalInput(key, GuaranteedInputs.Covers(control) && property != ListBox.SelectedItemsProperty);
             }
@@ -42,6 +42,13 @@ internal static class LocalInputs
 
         return keys.ToImmutable();
     }
+
+    /// <summary>
+    /// Whether no code outside the ecosystem observes the input, or only its page's handler of its change does, for a
+    /// toggle, whose posted state the plan compares with the one it was left at (ENGINE-887).
+    /// </summary>
+    private static bool Unobserved(Control control, IReadOnlySet<string> read) =>
+        GuaranteedInputs.Unobserved(control, read) || (control is ToggleButton && GuaranteedInputs.HandledOnly(control, read));
 
     /// <summary>
     /// The names of the inputs another element's binding writes back (<c>IsPaneOpen="{Binding #toggle.IsChecked, Mode=TwoWay}"</c>):

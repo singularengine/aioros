@@ -39,10 +39,10 @@ public static class KeptItems
     /// <param name="text">The list's text.</param>
     /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
     /// <param name="fill">Writes an item's state from its text into an instance, or returns <see langword="false"/> when the text is not one.</param>
-    /// <param name="create">Creates an instance for an item the list does not hold, or nothing when the type cannot be created.</param>
+    /// <param name="create">Creates an instance from its text for an item the list does not hold, or nothing when the type cannot be created.</param>
     /// <param name="items">The items in their order.</param>
     /// <returns>Whether the text is a list of at most <see cref="KeptValues.MaxItems"/> items whose every item could be restored.</returns>
-    public static bool TryRead<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    public static bool TryRead<T>(IEnumerable<T>? current, string? text, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class => Read(current, text, null, key, fill, create, out items);
 
     /// <summary>
@@ -76,10 +76,10 @@ public static class KeptItems
     /// <param name="sources">The lists the model builds that hold the items, in the order the text was written with.</param>
     /// <param name="key">The text of an item's key, or nothing when the items have none.</param>
     /// <param name="fill">Writes an item's state from its text into an instance, or returns <see langword="false"/> when the text is not one.</param>
-    /// <param name="create">Creates an instance for an item no list holds, or nothing when the type cannot be created.</param>
+    /// <param name="create">Creates an instance from its text for an item no list holds, or nothing when the type cannot be created.</param>
     /// <param name="items">The items in their order.</param>
     /// <returns>Whether every item is one a source holds at its place or could be restored.</returns>
-    public static bool TryReadHeld<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    public static bool TryReadHeld<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?> sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(sources);
@@ -153,7 +153,7 @@ public static class KeptItems
             && TryFind(sources[source], posted[(dot + 1)..], null, out item) && item is not null;
     }
 
-    private static bool Read<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<T>? create, out List<T> items)
+    private static bool Read<T>(IEnumerable<T>? current, string? text, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?>? key, Func<T, string?, bool> fill, Func<string?, T?>? create, out List<T> items)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(fill);
@@ -179,7 +179,7 @@ public static class KeptItems
     }
 
     /// <summary>The instance an item's text names: none for no item, the source's at its place, or one the list holds or creates, filled with its state.</summary>
-    private static bool Item<T>(string? posted, int index, (List<T> All, Dictionary<string, Queue<T>>? Keyed) held, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?, bool> fill, Func<T>? create, out T? item)
+    private static bool Item<T>(string? posted, int index, (List<T> All, Dictionary<string, Queue<T>>? Keyed) held, IReadOnlyList<IEnumerable<T>?>? sources, Func<T, string?, bool> fill, Func<string?, T?>? create, out T? item)
         where T : class
     {
         item = null;
@@ -198,7 +198,7 @@ public static class KeptItems
             return false;
         }
 
-        item ??= create?.Invoke();
+        item ??= create?.Invoke(state);
         return item is not null && fill(item, state);
     }
 

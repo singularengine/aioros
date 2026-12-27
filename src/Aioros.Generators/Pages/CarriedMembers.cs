@@ -216,6 +216,9 @@ internal sealed class CarriedMembers
             found.Add(held ?? entry);
         }
 
+        var placed = found.Where(static entry => entry.Sources is not null).ToList();
+        found.RemoveAll(placed.Contains);
+        found.AddRange(placed);
         found.AddRange(references);
         var hooks = _state.Hooks(type);
         uncarried.RemoveAll(item => hooks.Received(item.Item1.Name) || found.Exists(kept => hooks.Builds(kept.Name, kept.Type).Contains(item.Item1.Name)));
@@ -230,8 +233,10 @@ internal sealed class CarriedMembers
     /// <summary>
     /// A get-only list of view models the owner's code fills after it is built whose items its other lists hold, those
     /// being lists of the same items it builds once and never changes (a box among a shop's produce, the starters among a
-    /// squad): carried as which items it holds, by their places in those lists, so a post puts back the very instances,
-    /// as the desktop's list holds them, and their state travels once, with the list that owns them.
+    /// squad), or lists its code fills with items it creates where the list itself creates none (the tallies a filtered
+    /// view is refilled from, GENERATOR-692), which are restored before it: carried as which items it holds, by their places
+    /// in those lists, so a post puts back the very instances, as the desktop's list holds them, and their state travels
+    /// once, with the list that owns them.
     /// </summary>
     private CarriedEntry? Held(List<CarriedEntry> entries, CarriedEntry entry)
     {
@@ -242,11 +247,11 @@ internal sealed class CarriedMembers
         }
 
         var name = CarriedCode.Name(item);
-        var sources = entries.Where(other => other != entry && other is { Kind: CarriedKind.Items or CarriedKind.Contents, Written: false } && CarriedTypes.Shape(other.Type) != CarriedShape.ImmutableArray
+        var sources = entries.Where(other => other != entry && other.Kind is CarriedKind.Items or CarriedKind.Contents && (!other.Written || (other.Creates && !entry.Creates)) && CarriedTypes.Shape(other.Type) != CarriedShape.ImmutableArray
             && CarriedTypes.Item(other.Type) is { } held && CarriedCode.Name(held) == name).ToList();
         return sources.Count == 0
             ? null
-            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol) { Written = entry.Written, Sources = sources };
+            : new CarriedEntry(entry.Name, entry.Type, entry.Storage, entry.Kind, entry.Symbol) { Written = entry.Written, Creates = entry.Creates, Sources = sources };
     }
 
     /// <summary>

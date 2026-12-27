@@ -1054,7 +1054,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 - **Given** a view model whose constructor builds its catalogue (`All`) and a list of some of the same items (`Fruit`), and whose own code fills a get-only `Box` with items of those lists, and one whose `Squad` gives players to a get-only `Starting` its code fills in another order, the players without an `Id`
 - **When** the page registry is generated, the box takes a leek (quantity 2) and a pear from `Fruit` and gives back its kale, the lineup drops a player and makes another captain, and each model's kept members are read and written into a new model
-- **Then** no diagnostic is reported; `Box` travels as places in `All` and `Fruit` (`@source.index`), without the items' texts, and the new box holds the new catalogue's leek and pear, the very instances, with the leek's quantity 2 and the kale's 0; the new `Starting` holds the new squad's players in the order written and the captain stays the player who was made captain; an item no list holds (a gift the code creates) travels as its own text, and a box that cannot create it, or a place no list has (`@0.7`), is refused.
+- **Then** no diagnostic is reported; `Box` travels as places in `All` and `Fruit` (`@source.index`), without the items' texts, and the new box holds the new catalogue's leek and pear, the very instances, with the leek's quantity 2 and the kale's 0; the new `Starting` holds the new squad's players in the order written and the captain stays the player who was made captain; an item no list holds (a gift the code creates) travels as its own text and is built again through its constructor (GENERATOR-691), and a place no list has (`@0.7`) is refused.
 
 ### GENERATOR-690: A selection among a tree's nodes travels as which node it is
 
@@ -1063,6 +1063,22 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a view model with `Rooms`, each a node whose `Children` are chores (both derived from an abstract `Node`), and a `Node? Selected`, shown by a `TreeView` whose `ItemsSource` is `Rooms`, whose `TreeDataTemplate` takes `Children` and whose `SelectedItem` binds `Selected`
 - **When** the page registry is generated, and the selection is the second room's first chore, then the second room, each read and written into a new model
 - **Then** `AIOROS044` is not reported; the chore travels as `4` (its place in the walk: the first room, its two chores, the second room, its chore), and the new model's `Selected` is the new model's very chore, then its very room; a place the tree does not have (`9`) is refused.
+
+### GENERATOR-691: An item a list does not hold is created through the constructor its state names
+
+*Precedent: Livewire rebuilds a component's typed properties through synthesizers that know how to construct each type from what its snapshot carries, and Web Forms' view state recreates a dynamic control before loading its state; a view model whose public constructor takes data it keeps (a primary constructor's captured parameter, or a property of the parameter's name) can be built again from those values, which travel ahead of its state. Found in the lab's Birdsong, whose tile added for a kingfisher (`new Tally(species, 1)`, no parameterless constructor) made the next post a stale 409 ("the kept value of Shown does not parse"), which reloaded the page and lost every count.*
+
+- **Given** a view model with a get-only `ObservableCollection<Tally>` its command adds to, `Tally` a class with a primary constructor `(Species species, int count)` whose `species` its members read (captured) and whose `count` only initializes `Count`, `Species` a positional record, the items keyed by `Id`
+- **When** the page registry is generated, a command adds a tally the constructor never built and counts it up, and the model's kept members are read and written into a new model
+- **Then** no diagnostic is reported; the new model's list holds the new tally, built through its constructor with the species and the count it had, its other items the new model's very instances; a text whose constructor values do not parse is refused.
+
+### GENERATOR-692: A list whose items a list the model's code fills holds travels as which items they are
+
+*Precedent: GENERATOR-689, where the lists that hold the items never change; on the desktop a filtered view (`Shown`) refilled from the list the code adds to and removes from (`_all`) holds that list's very instances, so a change to one shows in both. Found in the lab's Birdsong, whose shown tiles are refilled from its tallies on every filter change: carried apart, an added tally would come back as two instances, and a count on the tile would not reach the totals.*
+
+- **Given** a view model whose private `List<Tally>` its code fills with tallies it creates and removes from, and whose get-only `ObservableCollection<Tally>` it refills from that list, declared before it
+- **When** the page registry is generated, a command adds a new tally and the model's kept members are read and written into a new model
+- **Then** the shown list travels as places in the private list (`@0.n`) and is restored after it, so the new model's shown tally is the very instance its private list holds; the private list, whose items no list it reads holds, travels with its items' texts.
 
 ## Gradient key frames
 

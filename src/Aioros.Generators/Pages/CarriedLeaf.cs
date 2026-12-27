@@ -77,7 +77,7 @@ internal static class CarriedLeaf
     private static string? HeldWrite(CarriedCode code, CarriedEntry entry, IReadOnlyList<CarriedEntry> sources, string owner, string text, string read, CarriedCodec codec) =>
         codec.Item is { } item && Sources(code, entry, sources, owner) is { } held
             ? "var c = " + read + "; if (c != null && " + text + " != null) { if (!" + Items + ".TryReadHeld<" + codec.ItemType + ">(c, " + text + ", " + held + ", " + Key(code.KeyOf?.Invoke(entry)) + ", F" + item.Id + ", "
-                + (item.Create ? "static () => new " + codec.ItemType + "()" : "null") + ", out var items)) return false; " + Items + ".Refill(c, items); }"
+                + item.Creator + ", out var items)) return false; " + Items + ".Refill(c, items); }"
             : null;
 
     /// <summary>The array of the lists that hold a list's items, as the code of <paramref name="owner"/>'s members.</summary>

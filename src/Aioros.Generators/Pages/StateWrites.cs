@@ -28,6 +28,7 @@ internal sealed class StateWrites
     private readonly HashSet<ISymbol> _changed = new(SymbolEqualityComparer.Default);
     private readonly HashSet<string> _assignedNames = new(StringComparer.Ordinal);
     private readonly HashSet<string> _changedNames = new(StringComparer.Ordinal);
+    private readonly HashSet<ISymbol> _creating = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ISymbol, List<ExpressionSyntax>> _built = new(SymbolEqualityComparer.Default);
 
     private StateWrites()
@@ -60,6 +61,9 @@ internal sealed class StateWrites
 
     /// <summary>Whether the type's code changes the collection the member holds in place after construction.</summary>
     public bool Changes(ISymbol member) => _changed.Contains(member) || _changedNames.Contains(member.Name);
+
+    /// <summary>Whether the type's code adds to the collection the member holds an object it creates there (<c>_all.Add(new Tally(…))</c>, or a local it created), so the collection owns its items (GENERATOR-692).</summary>
+    public bool Creates(ISymbol member) => _creating.Contains(member);
 
     /// <summary>Whether the type's code assigns a property another generator writes, by the property's name.</summary>
     public bool AssignsNamed(string name) => _assignedNames.Contains(name);
@@ -175,8 +179,13 @@ internal sealed class StateWrites
                 case ArgumentSyntax { RefKindKeyword.RawKind: (int)SyntaxKind.RefKeyword or (int)SyntaxKind.OutKeyword } argument:
                     Assigned(semantic, argument.Expression);
                     break;
-                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var verb } access } when Verbs.Contains(verb):
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var verb } access } invocation when Verbs.Contains(verb):
                     Changed(semantic, access.Expression);
+                    if (invocation.ArgumentList.Arguments.Any(argument => Created(semantic, argument.Expression)) && Target(semantic, access.Expression) is { } owner)
+                    {
+                        _creating.Add(owner);
+                    }
+
                     break;
             }
         }
@@ -218,6 +227,15 @@ internal sealed class StateWrites
             _changedNames.Add(name);
         }
     }
+
+    /// <summary>Whether an expression is an object created there, or a local initialized with one.</summary>
+    private static bool Created(SemanticModel semantic, ExpressionSyntax value) => value switch
+    {
+        ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax => true,
+        IdentifierNameSyntax when semantic.GetSymbolInfo(value).Symbol is ILocalSymbol local =>
+            local.DeclaringSyntaxReferences.Select(static reference => reference.GetSyntax()).OfType<VariableDeclaratorSyntax>().Any(static declarator => declarator.Initializer?.Value is ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax),
+        _ => false,
+    };
 
     /// <summary>The instance field or property of this object an expression names (<c>Count</c>, <c>this.Count</c>, <c>_count</c>).</summary>
     private static ISymbol? Target(SemanticModel semantic, ExpressionSyntax target) =>

@@ -140,7 +140,7 @@ internal sealed class CarriedState(Compilation compilation, ReferencedProjects? 
         }
         else if (writes is not null && type.SpecialType != SpecialType.System_String && Held(member, name, type, storage, writes, observable) is { } kind)
         {
-            yield return new CarriedEntry(name, type, storage, kind, member) { Written = written };
+            yield return new CarriedEntry(name, type, storage, kind, member) { Written = written, Creates = writes.Creates(member) || (storage.Field is { } owned && writes.Creates(owned)) };
         }
     }
 
@@ -285,6 +285,9 @@ internal sealed class CarriedEntry(string name, ITypeSymbol type, CarriedSlot st
 
     /// <summary>Whether the type's own code writes the member after the instance is built (a command, a handler), not only its constructor, its loader's <c>Receive</c> or a binding.</summary>
     public bool Written { get; set; }
+
+    /// <summary>Whether the type's own code adds to the list objects it creates there, so the list owns its items (GENERATOR-692).</summary>
+    public bool Creates { get; set; }
 
     /// <summary>For a list whose items the owner's other lists hold (a box of a shop's produce), those lists, which the owner builds once: its items travel as their places in them.</summary>
     public IReadOnlyList<CarriedEntry>? Sources { get; set; }

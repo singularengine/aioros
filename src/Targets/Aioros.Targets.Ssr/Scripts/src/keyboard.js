@@ -133,8 +133,65 @@ doc.addEventListener("keydown", e => {
   e.preventDefault();
   (!p || e.code != "Enter" || (ch ? t.checked : t.value.trim())) && b.click();
 });
+const treeItem = t => t.closest?.("[data-aioros-tree] [role=treeitem]"),
+  treeRow = li => li.querySelector(":scope>div,:scope>details>summary"),
+  treeOpened = li => {
+    for (let d = li.parentElement.closest("details"); d; d = d.parentElement.closest("details")) if (!d.open) return false;
+    return !li.closest("[hidden]");
+  },
+  treeShown = tree => [...tree.querySelectorAll("[role=treeitem]")].filter(li => li.closest("[data-aioros-tree]") == tree && treeOpened(li)),
+  treeOf = li => li.closest("[data-aioros-tree]"),
+  treeStop = li => treeOf(li).querySelectorAll("[role=treeitem]").forEach(x => x.tabIndex = x == li ? 0 : -1),
+  treeOpen = (d, open) => {
+    d.open = open;
+    d.parentElement.setAttribute("aria-expanded", open);
+  },
+  treeFocus = (li, select) => {
+    if (!li) return;
+    treeStop(li);
+    li.focus();
+    const r = select && treeRow(li).querySelector("input[type=radio]");
+    r && !r.checked && !r.disabled && r.click();
+  },
+  initTrees = () => doc.querySelectorAll("[data-aioros-tree]").forEach(tree => {
+    const xs = treeShown(tree);
+    if (!xs.length) return;
+    const stop = xs.find(li => li.tabIndex == 0 && li.hasAttribute("tabindex")) || xs.find(li => li.getAttribute("aria-selected") == "true") || xs[0];
+    tree.querySelectorAll("[role=treeitem]").forEach(li => {
+      li.tabIndex = li == stop ? 0 : -1;
+      const d = li.querySelector(":scope>details");
+      d && (li.setAttribute("aria-expanded", d.open), d.querySelector(":scope>summary").tabIndex = -1);
+    });
+  });
+doc.addEventListener("toggle", e => {
+  const d = e.target;
+  d.matches?.("[data-aioros-tree] [role=treeitem]>details") && d.parentElement.setAttribute("aria-expanded", d.open);
+}, true);
+doc.addEventListener("focusin", e => {
+  const li = treeItem(e.target);
+  li && (e.target == li ? treeStop(li) : e.target.matches("summary") && li.focus());
+});
+doc.addEventListener("keydown", e => {
+  const li = e.target;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || treeItem(li) != li) return;
+  const xs = treeShown(treeOf(li)),
+    i = xs.indexOf(li),
+    d = li.querySelector(":scope>details"),
+    k = e.key;
+  if (k == "ArrowDown" || k == "ArrowRight" && !(d && !d.open)) treeFocus(xs[i + 1], 1);
+  else if (k == "ArrowUp") treeFocus(xs[i - 1], 1);
+  else if (k == "Home") treeFocus(xs[0], 1);
+  else if (k == "End") treeFocus(xs.at(-1), 1);
+  else if (k == "ArrowRight") treeOpen(d, true);
+  else if (k == "ArrowLeft") d && d.open && treeOpen(d, false);
+  else if (k == "Enter") d && treeOpen(d, !d.open);
+  else if (k == " ") treeFocus(li, 1);
+  else return;
+  e.preventDefault();
+});
 init();
+initTrees();
 var module = {
-  i: init
+  i: () => (init(), initTrees())
 };
 export { module as default };

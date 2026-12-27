@@ -199,9 +199,9 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page);
 
         Assert.Matches(
-            "<ul class=\"tv[^\"]*\"><li><details open><summary class=\"(?<row>it[0-9a-f]+) (?<look>k[0-9a-f]+)\" style=\"padding-left:12px\"><svg class=\"chev\"[^>]*>.*?</svg>Documents</summary><ul class=\"tv\">" +
-            "<li><div class=\"\\k<row> \\k<look> sel\" style=\"padding-left:28px\"><span class=\"tvs\"></span>Report</div></li>" +
-            "<li><details><summary class=\"\\k<row> \\k<look>\" style=\"padding-left:28px\"><svg[^>]*>.*?</svg>Archive</summary><ul class=\"tv\"><li><div class=\"\\k<row> \\k<look>\" style=\"padding-left:44px\"><span class=\"tvs\"></span>2025</div></li></ul></details></li></ul></details></li></ul>",
+            "<ul class=\"tv[^\"]*\" role=\"tree\" data-aioros-tree><li role=\"treeitem\"><details open><summary class=\"(?<row>it[0-9a-f]+) (?<look>k[0-9a-f]+)\" style=\"padding-left:12px\"><svg class=\"chev\"[^>]*>.*?</svg>Documents</summary><ul class=\"tv\" role=\"group\">" +
+            "<li role=\"treeitem\"><div class=\"\\k<row> \\k<look> sel\" style=\"padding-left:28px\"><span class=\"tvs\"></span>Report</div></li>" +
+            "<li role=\"treeitem\"><details><summary class=\"\\k<row> \\k<look>\" style=\"padding-left:28px\"><svg[^>]*>.*?</svg>Archive</summary><ul class=\"tv\" role=\"group\"><li role=\"treeitem\"><div class=\"\\k<row> \\k<look>\" style=\"padding-left:44px\"><span class=\"tvs\"></span>2025</div></li></ul></details></li></ul></details></li></ul>",
             html);
         Assert.Contains("min-height:32px;}", page.Css, StringComparison.Ordinal);
         Assert.Matches("\\.it[0-9a-f]+\\.sel\\{background:rgba\\(0,120,215,0\\.6\\);", page.Css);

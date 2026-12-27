@@ -195,3 +195,11 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **Given** a `Border` with `a:Web.Swipe` set to `Down, Right, Sideways`, one with `Up` and `a:Web.SwipeDistance` 0.25 and `a:Web.SwipeVelocity` 0.4, one with only `Sideways`, and a button with `a:Web.Closes` outside any library dialog
 - **When** the page is rendered
 - **Then** the first is marked `data-aioros-swipe="down right"` and `data-aioros-swipe-by="45 0.11"` (sonner's threshold and velocity by default), the second `data-aioros-swipe="up"` and `data-aioros-swipe-by="0.25 0.4"` (vaul's), the third carries no swipe mark, and the button is a `type="button"` marked `data-aioros-closes`, which posts nothing.
+
+### OVERLAY-23: A right click selects the list or tree item under it
+
+*Precedent: Avalonia's `SelectingItemsControl` and `TreeView.UpdateSelectionFromContainer` select an item on a right button press (`ItemSelectionEventTriggers.ShouldTriggerSelection` accepts `RightButtonPressed`) when it is not selected already, so its context menu acts on the item under the pointer; a file manager selects the file a right click lands on. Found in the lab's Apiary, whose hive context menu opened over the previously selected hive.*
+
+- **Given** a page in Chromium holding a selecting list whose items are labels with radios (a `ListBox` or a tree's rows, as ITEMS-02 and ITEMS-349 write them), the first checked, the second holding an element with a context menu, and a disabled third
+- **When** the visitor right-clicks the second item, and then the third
+- **Then** the second item's radio is checked and posted as the list's change and its context menu opens; the third, disabled, stays unchecked.

@@ -118,7 +118,7 @@ public sealed partial class CalendarThemeTests(EngineFixture fixture)
         Assert.Contains(" disabled", beyond.Groups["attributes"].Value, StringComparison.Ordinal);
         Assert.Contains("opacity:0;", Rule(css, beyond.Groups["band"].Value), StringComparison.Ordinal);
         Assert.Matches(":not\\(:disabled\\):hover\\{[^}]*background:#f5f5f5!important;", css);
-        Assert.Contains("<div class=\"ch\"><span>", html, StringComparison.Ordinal);
+        Assert.Matches("<div class=\"ch\"><button type=\"submit\" name=\"_btn\" value=\"[0-9]+\\|\" class=\"hb\">", html);
     }
 
     [Fact]

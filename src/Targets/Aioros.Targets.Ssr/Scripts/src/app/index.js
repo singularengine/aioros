@@ -154,6 +154,10 @@ function morphNodes(current, next) {
 let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
 let earlyMenu = 0;
 document.addEventListener("contextmenu", e => {
+  const r = e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
+  r && !r.checked && !r.disabled && r.click();
+}, true);
+document.addEventListener("contextmenu", e => {
   if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;
   e.preventDefault();
   earlyMenu = [e.target, e.clientX, e.clientY];
@@ -209,7 +213,7 @@ const retireStyles = styles => {
       earlyMenu = 0;
       t?.isConnected && t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy }));
     });
-    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar]", "/_aioros/keys.js", x => keysModule = x);
+    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar],[data-aioros-tree]", "/_aioros/keys.js", x => keysModule = x);
     splitModule ? splitModule.i() : importWhenPresent("[data-aioros-split]", "/_aioros/split.js", x => splitModule = x);
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);

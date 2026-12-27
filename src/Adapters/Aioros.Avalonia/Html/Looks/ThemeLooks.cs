@@ -30,7 +30,7 @@ internal static class ThemeLooks
 
     public static Look Of(TemplatedControl control, string partName, IReadOnlyList<(string Pseudo, string Selector)> states)
     {
-        var key = $"{control.GetType().FullName}.{string.Join('.', control.Classes)}.{control.IsEffectivelyEnabled}.{control.ActualThemeVariant}.{control.Tag?.GetType().FullName}={control.Tag}.{Own(control)}.{partName}.{string.Join(',', states.Select(state => state.Pseudo))}|{StyleContext.Own(control)}|{StyleContext.Of(control)}";
+        var key = $"{control.GetType().FullName}.{string.Join('.', control.Classes)}.{control.IsEffectivelyEnabled}.{control.ActualThemeVariant}.{control.Tag?.GetType().FullName}={control.Tag}.{Own(control)}.{partName}.{string.Join(',', states.Select(state => state.Pseudo + "=" + state.Selector))}|{StyleContext.Own(control)}|{StyleContext.Of(control)}";
         return ImmutableInterlocked.GetOrAdd(ref _looks, key, _ => Resolve(control, partName, states));
     }
 

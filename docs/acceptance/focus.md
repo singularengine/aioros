@@ -143,3 +143,17 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Given** a page with a toolbar `StackPanel` (`KeyboardNavigation.TabNavigation="Once"`) of buttons "AutoSum" and "Clear" with `TabIndex="3"`, then a text box "Name" with `TabIndex="0"`, a text box "Formula" with `TabIndex="1"`, a data grid with `TabIndex="2"` and a button "Last" with no `TabIndex`, in Chromium
 - **When** the visitor presses Tab six times from the page's start
 - **Then** the focus goes to Name, Formula, the grid, AutoSum, Last, and then leaves the page: Clear is no tab stop (`tabindex="-1"`), the others carry `tabindex` one higher than their `TabIndex`.
+
+## Lab interactions, control batch 2
+
+### FOCUS-55: A tree is walked with the keyboard as Avalonia's tree is
+
+*Precedent: Avalonia's `TreeView.OnKeyDown` moves the focus to the next or previous shown item on Down and Up, into an expanded item's first child, and `TreeView.OnGotFocus` selects the item a directional move focuses; `TreeViewItem.OnKeyDown` expands a collapsed item on Right (moving on as Down does otherwise), collapses an expanded one on Left, toggles it on Enter and selects on Space (`ItemSelectionEventTriggers`); the WAI-ARIA tree view pattern's roving tab stop and Home and End. Found in the lab's Apiary, whose tree did nothing on Down after a click on a hive.*
+
+- **Given** a page in Chromium holding a tree written as ITEMS-349 whose selection posts as it changes, a yard expanded holding two hives with the first selected, and a tree that selects nothing holding a leaf and a collapsed branch with one child
+- **When** the page loads
+- **Then** exactly one item of each tree is in the tab sequence (`tabindex="0"`), the selected one or else the first, a branch's summary is out of it, and each branch carries `aria-expanded` as its details are open
+- **When** the visitor clicks the first hive and presses Down
+- **Then** the focus is on the second hive, whose radio is checked and posted as the tree's change, and it holds the roving tab stop
+- **When** the visitor focuses the leaf of the other tree and presses Down, Right, Left, Enter, Down, Up, Home and End
+- **Then** the focus goes to the branch, Right expands it (`aria-expanded="true"`), Left collapses it, Enter expands it again, Down focuses its child, Up the branch, Home the leaf and End the child, without posting.

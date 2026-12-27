@@ -229,6 +229,36 @@ public sealed class OverlayScriptTests
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-23")]
+    public async Task ARightClickSelectsTheListOrTreeItemUnderItAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <div role="radiogroup" data-change>
+              <label id="l1"><input type="radio" name="f0" value="0" checked>One</label>
+              <label id="l2"><input type="radio" name="f0" value="1"><span class="ctx" data-aioros-overlay data-aioros-context="m1"><span id="two">Two</span>
+                <div popover id="m1" role="menu" data-aioros-overlay class="menu cm" style="width:150px;height:80px;padding:0;border:0"><button type="button" role="menuitem" tabindex="-1" id="c1">Copy</button></div></span></label>
+              <label id="l3"><input type="radio" name="f0" value="2" disabled><span id="three">Three</span></label>
+            </div>
+            """);
+        var page = stage.Page;
+
+        await page.EvaluateAsync("() => document.addEventListener('change', e => window.changed = (window.changed ?? '') + e.target.value + (e.target.checked ? '+' : '-'), true)");
+        var posted = page.WaitForRequestAsync(request => request.Method == "POST");
+        await page.ClickAsync("#two", new() { Button = MouseButton.Right });
+        var chosen = await page.EvaluateAsync<string>("() => window.changed");
+        await page.WaitForFunctionAsync("() => document.getElementById('m1').matches(':popover-open')");
+        var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        await page.Keyboard.PressAsync("Escape");
+        await page.ClickAsync("#three", new() { Button = MouseButton.Right, Force = true });
+        var disabled = await page.EvaluateAsync<string>("() => document.querySelector('#l3 input').checked + ':' + window.changed");
+
+        Assert.Equal("1+", chosen);
+        Assert.Contains("f0=1", body, StringComparison.Ordinal);
+        Assert.Equal("false:1+", disabled);
+    }
+
+    [Fact]
     [Trait("AC", "OVERLAY-22")]
     public async Task AContextMenuOpenedBeforeTheOverlayModuleLoadsOpensOnceItHasAsync()
     {

@@ -157,3 +157,12 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Then** the focus is on the second hive, whose radio is checked and posted as the tree's change, and it holds the roving tab stop
 - **When** the visitor focuses the leaf of the other tree and presses Down, Right, Left, Enter, Down, Up, Home and End
 - **Then** the focus goes to the branch, Right expands it (`aria-expanded="true"`), Left collapses it, Enter expands it again, Down focuses its child, Up the branch, Home the leaf and End the child, without posting.
+
+### FOCUS-56: A repeater's items are entered once, through its first item
+
+*Precedent: Avalonia's `ItemsRepeater` sets `KeyboardNavigation.TabNavigation="Once"` on itself (`ItemsRepeater.cs:93`), so Tab enters its items once, through the first tab stop, as FOCUS-54 writes a `Once` container's roving tab stop. The plan wrote a list's tab stops with one node that writes `-1` for every item but the first, but only for the items of an items host panel, so a repeater's items all took the first item's tab order and the lab's Bakehouse, whose cards are buttons in an `ItemsRepeater`, was answered by the engine. A card that holds controls of its own is a box over a button (BUTTONS-333), and that button, not the box, takes the card's place in the tab order. A repeater's items are numbered as a bound list's are, not given structural ids, as they already were when a bound `ItemsControl` happened to be around them.*
+
+- **Given** an `ItemsRepeater` of three patches in a `ScrollViewer`, each a button holding a repeat button
+- **When** the page is planned and written
+- **Then** the plan writes what Avalonia writes, and only the first card's button is a tab stop: the other card buttons and every repeat button are written with `tabindex="-1"`.
+

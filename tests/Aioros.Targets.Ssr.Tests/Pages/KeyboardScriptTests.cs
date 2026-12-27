@@ -201,11 +201,22 @@ public sealed class KeyboardScriptTests
         var loaded = await page.EvaluateAsync<string>("() => [...document.querySelectorAll('[role=treeitem]')].filter(x => x.tabIndex === 0).map(x => x.id).join() + ':' + document.getElementById('s1').tabIndex + ':' + document.getElementById('y1').getAttribute('aria-expanded') + document.getElementById('o2').getAttribute('aria-expanded')");
 
         await page.EvaluateAsync("() => document.addEventListener('change', e => window.changed = (window.changed ?? '') + e.target.value, true)");
+        var held = new TaskCompletionSource();
+        await page.RouteAsync("**/*", async route =>
+        {
+            if (route.Request.Method == "POST")
+            {
+                await held.Task;
+            }
+
+            await route.ContinueAsync();
+        });
         var posted = page.WaitForRequestAsync(request => request.Method == "POST");
         await page.ClickAsync("#t1");
         await page.Keyboard.PressAsync("ArrowDown");
-        var down = await page.EvaluateAsync<string>("() => document.activeElement.id + ':' + window.changed + ':' + document.getElementById('h2').tabIndex");
         var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
+        var down = await page.EvaluateAsync<string>("() => document.activeElement.id + ':' + window.changed + ':' + document.getElementById('h2').tabIndex");
+        held.SetResult();
         await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
 
         var requests = 0;

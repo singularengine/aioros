@@ -14,7 +14,7 @@ namespace Aioros.Avalonia.Html.Writers;
 /// A button whose content holds interactive controls of its own (a card with steppers): HTML allows no interactive content
 /// inside a <c>&lt;button&gt;</c>, so it is a <c>&lt;div&gt;</c> in the button's box and look, its press a posting button
 /// stretched under its content and named by it, and the content's own controls above it, as a card whose whole surface is
-/// one link under the controls it holds (Inclusive Components' "Cards", Bootstrap's <c>stretched-link</c>); Avalonia's inner
+/// one link under the controls it holds (Inclusive Components' "Cards", Bootstrap's <c>stretched-link</c>), which takes its place in the tab order (FOCUS-56); Avalonia's inner
 /// buttons handle their own presses, so the outer one never sees them (BUTTONS-333).
 /// </summary>
 internal static class HoldingButtons
@@ -38,13 +38,16 @@ internal static class HoldingButtons
     {
         context.Sheet.AddRule("bo", Rules);
         context.Plan.Literal("<div");
+        context.Untabbed = button;
         context.Root(button, CssValues.Join("bo", context.Sheet.States(look)), style);
+        context.Untabbed = null;
         context.Plan.Literal("><button type=\"submit\" name=\"_btn\" class=\"bp\" value=\"");
         context.Button(button, Key);
         context.Plan.Literal("|");
         context.Plan.Value(button, Button.CommandParameterProperty, ValueFormat.Parameter);
         context.Plan.Literal("\"" + HotKeys.Attributes(button) + ButtonWriters.Repeats(button) + (button.IsDefault ? " data-aioros-default" : string.Empty));
         ButtonWriters.Unfocusable(context, button);
+        TabOrder.Write(context.Plan, button);
         context.Plan.Literal(" aria-labelledby=\"bc");
         context.Plan.Add(new SameIdNode(Key));
         context.Plan.Literal(button.IsEffectivelyEnabled ? "\"></button>" : "\" disabled></button>");

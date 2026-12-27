@@ -97,6 +97,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Fixed
 
+- A repeater's items are entered once through its first item, as Avalonia's `ItemsRepeater` sets `TabNavigation="Once"`. Its buttons are numbered as a bound list's, and a card holding controls puts its tab stop on its press, not its box. The lab's Bakehouse cards are planned again (FOCUS-56).
 - The lab's control batch 2's crash and state bugs are fixed: a page whose `ItemsRepeater` with a `UniformGridLayout` sits inside a container query answers again instead of a 500, the writer leaving the repeater anchored at its first item as a resized window does, and again when a post replaces its items, which wrote it empty or threw (Meeple, ENGINE-884, ENGINE-888), and a layout that throws while a container query is traced is a plan miss naming the container's place and the exception, the page answered in its own state (ENGINE-885); a radio group inside a `Button.Flyout` binds every member, so picking one no longer leaves all unchecked (Crux, ENGINE-886).
 - A radio button with a command is pressed through the plan, which ran into a 409 for want of its command (Kiln, once its theme switch let its posts be planned, BUTTONS-334).
 - A data grid whose view a planned post refreshes selects its current row as Avalonia's `DataGrid` does: the selected row if the view still holds it, or else its first, where the plan cleared it and hid the detail (Cellar, once its theme switch let its posts be planned, ITEMS-350).

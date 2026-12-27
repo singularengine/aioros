@@ -2931,3 +2931,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose code-behind handles an unbound `ToggleSwitch`'s `IsCheckedChanged` by setting `Application.Current.RequestedThemeVariant` from the switch (`sender`), beside a button bound to a command, the page's code declaring nothing else
 - **When** a post flips the switch on (the engine answers it in the dark theme), and a post from that answer presses the button, the switch left on and its sealed state carried, against the page's dark plan
 - **Then** the plan answers the press, binding nothing into the switch and running the command, and writes what the engine writes for the same post (the switch checked, its state `True`, no theme chosen); a post from the same answer that turns the switch off is refused by the plan with "it changes fields whose change the page's code handles", so the engine runs the handler.
+
+### ENGINE-888: A repeater the page wrote lays out again when a post replaces its items
+
+*Precedent: `ItemsRepeater.GetOrCreateElement` makes the element it returns the repeater's anchor (`ViewportManager.OnMakeAnchor`) until the frame after a bring-into-view lets it go (`OnCompositionTargetRendering`), as WinUI's `GetOrCreateElement` is documented to be followed by `StartBringIntoView`. The writer asks for the elements of the items it writes (ENGINE-884) and a desktop window never does, so a post that replaced the items left the repeater anchored at an element it had recycled, and its next measure estimated an anchor from a viewport the server's window never scrolled: the lab's Meeple answered its players filter with a 500 (`ArgumentOutOfRangeException` in `FlowLayoutAlgorithm.RaiseLineArranged`), and a smaller page wrote the repeater empty. A written repeater is anchored again at the first of its new items, as the page a post answers is shown from its top.*
+
+- **Given** a page whose width a container query reads, with a text box and a combo box bound to a players filter above an `ItemsRepeater` with a `UniformGridLayout` in a scroll viewer over the twelve games the filter keeps
+- **When** a post picks the filter that keeps eight of them
+- **Then** the engine answers it, the eight games written in the repeater and the four it dropped not.

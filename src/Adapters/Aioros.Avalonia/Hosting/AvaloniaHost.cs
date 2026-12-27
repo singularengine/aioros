@@ -186,6 +186,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
             VisitorPlatforms.Register();
             Events.WebViewports.Register();
             Html.Panels.IntoView.Register();
+            Html.Writers.RepeaterAnchors.Register();
         }
 
         Dispatcher.UIThread.UnhandledException += _faults.Contain;

@@ -1,5 +1,6 @@
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -29,6 +30,39 @@ public sealed class RepeaterTraceTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
         Assert.All(model.Items, meter => Assert.Contains(">" + meter.Level.ToString(System.Globalization.CultureInfo.CurrentCulture) + "<", html, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-888")]
+    public async Task ARepeaterThePageWroteLaysOutAgainWhenAPostReplacesItsItemsAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="shelf" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <ContainerQuery Name="shelf" Query="max-width:640">
+                  <Style Selector="ItemsRepeater"><Setter Property="Margin" Value="16,0,16,20" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <WrapPanel DockPanel.Dock="Top">
+                <TextBox Text="{Binding Search}" />
+                <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Pick}" />
+              </WrapPanel>
+              <ScrollViewer>
+                <ItemsRepeater ItemsSource="{Binding Shown}">
+                  <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="250" MinItemHeight="150" MinColumnSpacing="14" MinRowSpacing="14" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                  <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="x:String"><Border><TextBlock Text="{Binding}" /></Border></DataTemplate></ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+              </ScrollViewer>
+            </DockPanel>
+            """;
+        var model = new GameShelf();
+        var outcome = await fixture.PostInOrderAsync(Body, model, ("f1", "1"));
+        var html = EngineFixture.Body(outcome.Page!, model);
+
+        Assert.Equal(PostStatus.Rendered, outcome.Status);
+        Assert.Equal(8, model.Shown.Count);
+        Assert.Contains(">Hanabi<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Azul<", html, StringComparison.Ordinal);
     }
 
     [Fact]

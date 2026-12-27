@@ -1108,3 +1108,19 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** the lanes of ITEMS-374 whose 08:00 hour of the first lane is disabled by a style setter bound to `IsFree`, with a red background for `ListBoxItem:disabled /template/ ContentPresenter`
 - **When** Avalonia renders it at 1200 × 300 and the page is written and shown in Chromium at the same size
 - **Then** both draw the disabled hour red.
+
+### ITEMS-376: A row added to a sorted grid takes the place Avalonia's view inserts it at
+
+*Precedent: Avalonia's `DataGridCollectionView` inserts an item added to a sorted view where `SortFieldComparer.FindInsertIndex` finds it, a binary search that stops at the first equal item it reaches, while the rows already shown keep their order; a change of sort orders the whole source again, stably (`DataGridCollectionView.cs`, Avalonia.Controls.DataGrid 12.1.2). Found in the lab's Spoke, whose new 0.5 h job came first among the 0.5 h jobs on the desktop and second on the web.*
+
+- **Given** a `DataGrid` of jobs J1 (1 h), J2 (0.5 h), J3 (2 h) and J4 (0.5 h) sorted by hours in the browser, and the same jobs with J5 (0.5 h) added, which Avalonia's sorted view shows as J2, J5, J4, J1, J3
+- **When** the grid's rows are replaced by the answer holding J5 and the sort module runs again
+- **Then** the rows read J2, J5, J4, J1, J3.
+
+### ITEMS-377: A star column squeezed by fixed columns keeps the grid's minimum column width
+
+*Precedent: Avalonia's `DataGridColumn.ActualMinWidth` is the column's `MinWidth` or the grid's `MinColumnWidth` (`DATAGRID_defaultMinColumnWidth`, 20), which star sizing never goes below (`DataGridColumn.cs`, `DataGrid.cs`, Avalonia.Controls.DataGrid 12.1.2). Found in the lab's Spoke, whose `*` Work column kept a narrow column with an ellipsis at 390 px on the desktop and vanished on the web.*
+
+- **Given** a 390 px `DataGrid` with columns of 90 px, `*`, 200 px and 150 px
+- **When** the page is written and laid out in Chromium
+- **Then** its headers are 90, 20, 200 and 150 px wide.

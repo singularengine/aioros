@@ -58,21 +58,48 @@ function apply(t) {
   [...t.tBodies].forEach(b => order(b, s, kinds));
   observer.takeRecords();
 }
+function insertAt(list, r, by) {
+  let min = 0,
+    max = list.length - 1;
+  while (min <= max) {
+    const i = (min + max) >> 1,
+      c = by(r, list[i]);
+    if (!c) return i;
+    c > 0 ? (min = i + 1) : (max = i - 1);
+  }
+  return min;
+}
+function kept(rows, before, by) {
+  const pool = new Map(),
+    old = [],
+    fresh = [];
+  before.forEach((k, i) => (pool.get(k) ?? pool.set(k, []).get(k)).push(i));
+  rows.forEach(r => {
+    const q = pool.get(r.textContent);
+    q && q.length ? ((r.q = q.shift()), old.push(r)) : fresh.push(r);
+  });
+  old.sort((x, y) => by(x, y) || x.q - y.q);
+  fresh.forEach(r => old.splice(insertAt(old, r, by), 0, r));
+  return old;
+}
 function order(b, s, kinds) {
   const all = [...b.rows],
     head = all.filter(r => r.hasAttribute(headAttribute)),
-    rows = all.filter(r => !r.hasAttribute(headAttribute) && !r.hasAttribute(detailAttribute));
+    rows = all.filter(r => !r.hasAttribute(headAttribute) && !r.hasAttribute(detailAttribute)),
+    changed = b.m && b.p && s.length;
   if (b.m || !watched.has(b) || rows.some(r => r.o === void 0)) rows.forEach((r, i) => r.o = i);
   b.m = 0;
   watched.has(b) || (watched.add(b), observer.observe(b, { childList: true, subtree: true, characterData: true, attributes: true }));
-  const ordered = [...rows].sort((x, y) => {
+  const by = (x, y) => {
       for (const [, d, i] of s) {
         const c = compare(kinds[i], keyOf(x, i), keyOf(y, i));
         if (c) return c * d;
       }
-      return x.o - y.o;
-    }),
-    placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
+      return 0;
+    },
+    ordered = changed ? kept(rows, b.p, by) : [...rows].sort((x, y) => by(x, y) || x.o - y.o);
+  b.p = s.length ? ordered.map(r => r.textContent) : null;
+  const placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
   if (placed.some((r, i) => r !== all[i])) placed.forEach(r => b.appendChild(r));
 }
 function init() {

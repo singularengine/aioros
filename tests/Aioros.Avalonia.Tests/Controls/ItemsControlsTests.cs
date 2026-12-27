@@ -439,7 +439,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, new Inventory(new Product("Pens", 12), new Product("Ink", 3), new Product("Paper", 500)));
 
         Assert.Matches(
-            "<table role=\"grid\" class=\"dg[0-9a-f]+\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
+            "<table role=\"grid\" class=\"dg[0-9a-f]+\" style=\"min-width:100px\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
             "<thead><tr><th data-aioros-sort=\"t\">Name</th><th>Stock</th></tr></thead><tbody>",
             html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<tr class="));

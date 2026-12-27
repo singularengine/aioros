@@ -205,4 +205,61 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
               return ['1', '21', '22', '28'].map(n => n + ':' + getComputedStyle(days.find(td => td.textContent === n)).visibility).join(' '); }
             """));
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-376")]
+    public async Task ARowAddedToASortedGridTakesThePlaceAvaloniasViewInsertsItAtAsync()
+    {
+        const string Body = """
+            <DataGrid ItemsSource="{Binding Jobs}" IsReadOnly="True" AutoGenerateColumns="False" Width="300" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Ticket" Binding="{Binding Id}" Width="100" x:DataType="m:LabJob" />
+                <DataGridTextColumn Header="Hours" Binding="{Binding Hours}" Width="100" x:DataType="m:LabJob" />
+              </DataGrid.Columns>
+            </DataGrid>
+            """;
+        var jobs = new System.Collections.ObjectModel.ObservableCollection<LabJob>(LabBoard.Seed);
+        var view = new global::Avalonia.Collections.DataGridCollectionView(jobs);
+        view.SortDescriptions.Add(global::Avalonia.Collections.DataGridSortDescription.FromPath(nameof(LabJob.Hours)));
+        jobs.Add(new("J5", 0.5));
+        var desktop = string.Join(',', view.Cast<LabJob>().Select(static job => job.Id));
+        var before = new LabBoard(LabBoard.Seed);
+        var after = new LabBoard([.. LabBoard.Seed, new("J5", 0.5)]);
+        var page = await fixture.CompileAsync(Body, before);
+        var added = EngineFixture.Body(await fixture.CompileAsync(Body, after), after);
+        await using var browser = await DataGridTests.LaunchAsync();
+        var tab = await BrowserLayout.ShowAsync(browser.Browser, page, EngineFixture.Body(page, before), new() { ViewportSize = new() { Width = 400, Height = 400 } });
+        var script = System.Text.Encoding.UTF8.GetString(Aioros.Targets.Ssr.Documents.SortScript.Bytes.Span);
+        await tab.EvaluateAsync("async s => { window.sorting = await import(URL.createObjectURL(new Blob([s], { type: 'text/javascript' }))); }", script);
+        await tab.ClickAsync("thead th:nth-child(2)");
+        await tab.WaitForFunctionAsync("() => document.querySelector('th[aria-sort=ascending]')");
+        var web = await tab.EvaluateAsync<string>("""
+            html => { const t = document.createElement('template'); t.innerHTML = html; const body = document.querySelector('tbody');
+              body.replaceChildren(...t.content.querySelector('tbody').children); window.sorting.default.i();
+              return [...body.rows].map(r => r.cells[1].textContent).join(); }
+            """, added);
+
+        Assert.Equal("J2,J5,J4,J1,J3", desktop);
+        Assert.Equal(desktop, web);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-377")]
+    public async Task AStarColumnSqueezedByFixedColumnsKeepsTheGridsMinimumColumnWidthAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <DataGrid AutoGenerateColumns="False" HeadersVisibility="Column" Width="390" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Ticket" Width="90" />
+                <DataGridTextColumn Header="Work" Width="*" />
+                <DataGridTextColumn Header="Mechanic" Width="200" />
+                <DataGridTextColumn Header="Hours" Width="150" />
+              </DataGrid.Columns>
+            </DataGrid>
+            """);
+
+        Assert.Equal("90,20,200,150", await BrowserLayout.EvaluateAsync(page, 500, 300, """
+            () => [...document.querySelectorAll('thead th')].filter(h => !h.hasAttribute('data-fill')).map(h => Math.round(h.getBoundingClientRect().width)).join(',')
+            """));
+    }
 }

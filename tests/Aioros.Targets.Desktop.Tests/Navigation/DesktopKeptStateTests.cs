@@ -12,21 +12,31 @@ public sealed class DesktopKeptStateTests(DesktopFixture fixture)
     {
         var touched = 0;
         var generated = Aioros.Generated.AiorosPages.All.Single(page => page.Route == "/tally");
+        var snapshot = generated.Snapshot!;
         var page = generated with
         {
-            Kept = [.. generated.Kept.Select(member => member with
+            Snapshot = snapshot with
             {
-                Read = model =>
+                Types = [.. snapshot.Types.Select(type => new SnapshotType
                 {
-                    Interlocked.Increment(ref touched);
-                    return member.Read(model);
-                },
-                Write = (model, text) =>
-                {
-                    Interlocked.Increment(ref touched);
-                    return member.Write(model, text);
-                },
-            })],
+                    Name = type.Name,
+                    Kind = type.Kind,
+                    Fields = type.Fields,
+                    Create = type.Create,
+                    Build = type.Build,
+                    Fixed = type.Fixed,
+                    Read = (model, parts) =>
+                    {
+                        Interlocked.Increment(ref touched);
+                        type.Read(model, parts);
+                    },
+                    Fill = type.Fill is not { } fill ? null : (model, parts) =>
+                    {
+                        Interlocked.Increment(ref touched);
+                        fill(model, parts);
+                    },
+                })],
+            },
         };
 
         var shown = await fixture.OnUiAsync(async () =>
@@ -44,7 +54,7 @@ public sealed class DesktopKeptStateTests(DesktopFixture fixture)
             return (text, same);
         });
 
-        Assert.Equal(["Count"], generated.Kept.Select(member => member.Path));
+        Assert.Contains("Count", snapshot.Types.SelectMany(static type => type.Fields));
         Assert.Equal(("Count 2", true), shown);
         Assert.Equal(0, Volatile.Read(ref touched));
     }

@@ -9,7 +9,6 @@
     <Button Content="Open" Command="{Binding OpenCommand}" />
     <Button Content="Check" Command="{Binding CheckCommand}" />
     <Button Content="Shelve" Command="{Binding ShelveCommand}" />
-    <Button Content="Fill" Command="{Binding FillCommand}" />
     <Button Content="Write" Command="{Binding WriteCommand}" />
   </StackPanel>
 </UserControl>

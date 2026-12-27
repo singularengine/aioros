@@ -115,7 +115,7 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         NoteLocators(output, compilation);
 
-        var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, source => Of(source).Type, referenced, clientBuild);
+        var emitter = Emitter(output, compilation, (directory, shapes, contracts), sources, referenced, clientBuild);
         var platforms = PlatformDeclarations.Collect(output, sources);
         var pages = map.Routes.Concat(new[] { map.NativeOnly, map.NotFound, map.Error }.OfType<FileRoute>()).ToList();
         PageLoaders.CheckClientLoaders(output, loaders, source => pages.Exists(page => page.Source == source) ? platforms[source] ?? string.Empty : null, pages.SelectMany(route => route.Layouts));
@@ -159,26 +159,23 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
         Access.AccessAttributes.ReportStray(output, ordered.SelectMany(model => Access.AccessAttributes.Stray(model.Loader?.Type, model.Loader?.Entries ?? [], compilation).Concat(Access.AccessAttributes.Stray(model.Type, [], compilation))));
     }
 
-    /// <summary>The emitter of the app's page registry, with the members its pages keep (<c>a:Web.Keep</c>) resolved against their models.</summary>
-    private static RegistryEmitter Emitter(GeneratorOutput output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, Func<string, INamedTypeSymbol?> model, ReferencedProjects referenced, bool clientBuild)
+    /// <summary>The emitter of the app's page registry, with the snapshot of its pages' view-model graphs.</summary>
+    private static RegistryEmitter Emitter(GeneratorOutput output, Compilation compilation, (string Directory, DataShapes Shapes, ViewContracts Contracts) app, Dictionary<string, (string Path, string Text)> sources, ReferencedProjects referenced, bool clientBuild)
     {
-        var carried = new CarriedMembers(output, compilation, referenced);
+        var snapshots = new SnapshotPages(output, compilation, referenced, sources);
         return new(ApplicationType(compilation), app.Directory, app.Shapes, sources.ContainsKey(ViewErrorFile) ? ViewErrorFile : null, compilation.GetTypeByMetadataName("Aioros.Pages.PageEngines") is not null, compilation, referenced, output.CancellationToken)
         {
             ClientBuild = clientBuild,
             Contracts = app.Contracts,
-            Kept = KeptMembers.Cache(output, compilation, carried, source => (sources[source].Path, sources[source].Text, model(source))),
-            Carried = carried.Code,
+            Snapshots = snapshots,
+            Snapshot = snapshots.Initializer,
         };
     }
 
     private static void Emit(GeneratorOutput output, RegistryEmitter emitter, ViewContracts contracts, IEnumerable<string> routes)
     {
         output.AddSource("AiorosPages.g.cs", emitter.Build());
-        if (emitter.Carried is { Any: true } carried)
-        {
-            output.AddSource("AiorosCarried.g.cs", carried.Emit());
-        }
+        emitter.Snapshots?.Emit();
 
         output.AddSource("AiorosLoaderData.g.cs", emitter.BuildData());
         output.AddSource("Routes.g.cs", RouteMethods.Emit(routes));

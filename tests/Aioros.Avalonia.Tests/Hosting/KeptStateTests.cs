@@ -6,6 +6,7 @@ using Aioros.Avalonia.Tests.Models;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
+using Aioros.Tests.Snapshots;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,35 +18,19 @@ namespace Aioros.Avalonia.Tests.Hosting;
 
 public sealed partial class KeptStateTests(EngineFixture fixture)
 {
-    private const string Members = "0:Count,0:IsOpen,0:Note,0:Shelf,0:Picked";
-
-    private static readonly ImmutableArray<KeptMember> Kept =
+    private static readonly FlatMember<KeptTally>[] Kept =
     [
-        new(0, "Count", static model => KeptValues.Format(((KeptTally)model).Count), static (model, text) => KeptValues.TryValue<int>(text, out var count) && Set(() => ((KeptTally)model).Count = count)),
-        new(0, "IsOpen", static model => KeptValues.Format(((KeptTally)model).IsOpen), static (model, text) => KeptValues.TryBool(text, out var open) && Set(() => ((KeptTally)model).IsOpen = open)),
-        new(0, "Note", static model => ((KeptTally)model).Note, static (model, text) => Set(() => ((KeptTally)model).Note = text ?? string.Empty)),
-        new(0, "Shelf", static model => KeptValues.Format(((KeptTally)model).Shelf), static (model, text) => KeptValues.TryValue<int>(text, out var shelf) && Set(() => ((KeptTally)model).Shelf = shelf)),
-        new(0, "Picked", static model => KeptValues.Join(((KeptTally)model).Picked.Select(static item => (string?)KeptValues.Format(item))), static (model, text) => KeptValues.TrySplit(text, out var items) && Set(() => ((KeptTally)model).Picked = [.. items.Select(static item => int.Parse(item!, System.Globalization.CultureInfo.InvariantCulture))])) { Collection = true },
+        new("Count", static model => KeptValues.Format(model.Count), static (model, text) => KeptValues.TryValue<int>(text, out var count) && Set(() => model.Count = count)),
+        new("IsOpen", static model => KeptValues.Format(model.IsOpen), static (model, text) => KeptValues.TryBool(text, out var open) && Set(() => model.IsOpen = open)),
+        new("Note", static model => model.Note, static (model, text) => Set(() => model.Note = text ?? string.Empty)),
+        new("Shelf", static model => KeptValues.Format(model.Shelf), static (model, text) => KeptValues.TryValue<int>(text, out var shelf) && Set(() => model.Shelf = shelf)),
     ];
 
-    private static readonly ImmutableArray<KeptMember> Customizing =
+    private static readonly FlatMember<SectionLine>[] Offset =
     [
-        new(0, "Count", static model => KeptValues.Format(((DishCustomizer)model).Count), static (model, text) => KeptValues.TryValue<int>(text, out var count) && Set(() => ((DishCustomizer)model).Count = count)),
-        new(0, "Options", static model => KeptItems.Join(((DishCustomizer)model).Options, static option => option.Name, static option => KeptValues.Format(option.IsOn)), static (model, text) => Refilled(((DishCustomizer)model).Options, text)) { Collection = true },
-        new(0, "CustomizingId", static model => ((DishCustomizer)model).CustomizingId, static (model, text) => Set(() => ((DishCustomizer)model).Hold(text ?? string.Empty)))
+        new("Offset", static model => KeptValues.Format(model.Offset), static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => model.Offset = offset))
         {
-            Replay = static (model, text) => Set(() => ((DishCustomizer)model).CustomizingId = text ?? string.Empty),
-            Replays = true,
-            Builds = ["Options"],
-        },
-    ];
-
-    private static readonly ImmutableArray<KeptMember> Offset =
-    [
-        new(0, "Offset", static model => KeptValues.Format(((SectionLine)model).Offset), static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset))
-        {
-            Replay = static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => ((SectionLine)model).Offset = offset),
-            Replays = true,
+            Replay = static (model, text) => KeptValues.TryValue<int>(text, out var offset) && Set(() => model.Offset = offset),
         },
     ];
 
@@ -67,7 +52,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Contains("<input type=\"hidden\" name=\"_k\" value=\"\">", first, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("Count 1", posted, StringComparison.Ordinal);
-        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\"}", Open(app, "/kept", visitor.Id, posted));
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n" + FlatSnapshots.Changed(0, (0, "1")), Open(app, "/kept", visitor.Id, posted));
         Assert.False(Seal(app).TryOpen(KeptOf(posted), out _));
     }
 
@@ -87,13 +72,14 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         string[] refused =
         [
             sealedValue[..^2] + (sealedValue[^2] == 'A' ? "B" : "A") + sealedValue[^1],
-            purpose + "\n{\"0\":\"5\"}",
-            Seal(app).For(Purpose("/other", visitor.Id), TimeSpan.FromHours(1)).Seal(Digest("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
-            seal.Seal(Digest("/other", visitor.Id) + "\n{\"0\":\"5\"}"),
-            seal.Seal(KeptStates.Digest(purpose) + "\n{\"0\":\"five\"}"),
-            seal.Seal(KeptStates.Digest(purpose) + "\n{\"9\":\"1\"}"),
-            seal.Seal(KeptStates.Digest(purpose) + "\n[\"1\"]"),
-            seal.Seal(KeptStates.Digest(purpose) + "\n{\"c\":\"xx-nowhere|en\"}"),
+            Digest("/kept", visitor.Id) + "\n" + FlatSnapshots.Changed(0, (0, "5")),
+            Seal(app).For(Purpose("/other", visitor.Id), TimeSpan.FromHours(1)).SealBytes(FlatSnapshots.Plain(Digest("/other", visitor.Id), FlatSnapshots.Changed(0, (0, "5")))),
+            seal.SealBytes(FlatSnapshots.Plain(Digest("/other", visitor.Id), FlatSnapshots.Changed(0, (0, "5")))),
+            seal.SealBytes(FlatSnapshots.Plain(KeptStates.Digest(purpose), FlatSnapshots.Changed(0, (0, "five")))),
+            seal.SealBytes(FlatSnapshots.Plain(KeptStates.Digest(purpose), FlatSnapshots.Changed(0, (9, "1")))),
+            seal.SealBytes(FlatSnapshots.Plain(KeptStates.Digest(purpose), "[\"1\"]")),
+            seal.SealBytes(FlatSnapshots.Plain(KeptStates.Digest(purpose), "{\"c\":\"xx-nowhere|en\"}")),
+            seal.SealBytes([.. FlatSnapshots.Plain(KeptStates.Digest(purpose), string.Empty), 0x0b, 0xff, 0xff]),
             new string('A', KeptStates.MaxLength + 1),
         ];
 
@@ -139,7 +125,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var opened = Open(app, "/kept", visitor.Id, added);
         var (status, _) = await visitor.PostAsync("/kept", PressedForms.Press(added, "Check").SetItem(note, "typed"));
 
-        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\",\"2\":\"old\"}", opened);
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n" + FlatSnapshots.Changed(0, (0, "1"), (2, "old")), opened);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("1/typed", Volatile.Read(ref _heard)[^1]);
     }
@@ -208,7 +194,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var (status, added) = await visitor.PostAsync("/kept", PressedForms.Press(first, "Add"));
         var heard = Volatile.Read(ref _heard).Count;
 
-        var plain = await visitor.SendAsync("/kept", PressedForms.Press(first, "Add").SetItem(KeptStates.Field, Purpose("/kept", visitor.Id) + "\n{\"0\":\"5\"}"));
+        var plain = await visitor.SendAsync("/kept", PressedForms.Press(first, "Add").SetItem(KeptStates.Field, Digest("/kept", visitor.Id) + "\n" + FlatSnapshots.Changed(0, (0, "5"))));
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.DoesNotContain("name=\"_k\"", added, StringComparison.Ordinal);
@@ -227,14 +213,10 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Volatile.Write(ref _shelves, 2);
         var shrunk = await visitor.SendAsync("/kept", PressedForms.Press(shelved, "Add"));
         Volatile.Write(ref _shelves, 10);
-
-        var (filledStatus, filled) = await visitor.PostAsync("/kept", PressedForms.Press(first, "Fill"));
-        var warned = fixture.Logs.Entries.Any(static entry => entry.Level == LogLevel.Warning && entry.Message.Contains("Picked", StringComparison.Ordinal) && entry.Message.Contains("/kept", StringComparison.Ordinal));
-        var (nextStatus, _) = await visitor.PostAsync("/kept", PressedForms.Press(filled, "Add"));
+        var warned = fixture.Logs.Entries.Any(static entry => entry.Level == LogLevel.Warning && entry.Message.Contains("ArgumentOutOfRangeException", StringComparison.Ordinal) && entry.Message.Contains("/kept", StringComparison.Ordinal));
+        var (nextStatus, _) = await visitor.PostAsync("/kept", PressedForms.Press(await visitor.GetAsync("/kept"), "Add"));
 
         Assert.Equal((HttpStatusCode.SeeOther, "/kept"), (shrunk.Status, shrunk.Location));
-        Assert.Equal(HttpStatusCode.OK, filledStatus);
-        Assert.DoesNotContain("\"4\"", Open(app, "/kept", visitor.Id, filled), StringComparison.Ordinal);
         Assert.True(warned);
         Assert.Equal(HttpStatusCode.OK, nextStatus);
     }
@@ -253,7 +235,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var longer = await visitor.SendAsync("/kept", PressedForms.Press(first, "Add").SetItem(KeptStates.Field, new string('A', 4097)));
 
         Assert.Equal(HttpStatusCode.OK, writtenStatus);
-        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"1\",\"o\":\"2\"}", Open(app, "/kept", visitor.Id, written));
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"o\":[\"0.2\"],\"g\":[[\"0\",\"\",{\"0\":\"1\"}]]}", Open(app, "/kept", visitor.Id, written));
         Assert.Contains("SsrOptions.KeptStateMaxLength", warning?.Message, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, nextStatus);
         Assert.Contains("Count 2", next, StringComparison.Ordinal);
@@ -265,15 +247,19 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
     [Trait("AC", "SSR-683")]
     public async Task AMemberWhoseHooksBuildWhatAPostLeftOutIsRestoredThroughItsSetterAsync()
     {
-        var kept = Kept.SetItem(0, Kept[0] with
-        {
-            Replay = (model, text) =>
+        FlatMember<KeptTally>[] kept =
+        [
+            Kept[0] with
             {
-                ImmutableInterlocked.Update(ref _heard, static (heard, text) => heard.Add("replay " + text + (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess() ? " on Avalonia's thread" : " elsewhere")), text);
-                return Kept[0].Write(model, text);
+                Replay = (model, text) =>
+                {
+                    ImmutableInterlocked.Update(ref _heard, static (heard, text) => heard.Add("replay " + text + (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess() ? " on Avalonia's thread" : " elsewhere")), text);
+                    return Kept[0].Write(model, text);
+                },
+                Builds = ["Note"],
             },
-            Builds = ["Note"],
-        });
+            .. Kept[1..],
+        ];
         await using var app = await StartAsync(static services => ((SsrOptions)services.Single(static service => service.ServiceType == typeof(SsrOptions)).ImplementationInstance!).KeptStateMaxLength = 4096, kept);
         var visitor = new Visitor(app);
         var first = await visitor.GetAsync("/kept");
@@ -283,7 +269,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         var replays = _heard.Count(static said => said.StartsWith("replay", StringComparison.Ordinal));
         var (status, next) = await visitor.PostAsync("/kept", PressedForms.Press(written, "Add"));
 
-        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"0\":\"2\",\"o\":\"2\"}", Open(app, "/kept", visitor.Id, written));
+        Assert.Equal(Digest("/kept", visitor.Id) + "\n{\"o\":[\"0.2\"],\"g\":[[\"0\",\"\",{\"0\":\"2\"}]]}", Open(app, "/kept", visitor.Id, written));
         Assert.Equal(0, replays);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("Count 3", next, StringComparison.Ordinal);
@@ -291,26 +277,10 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "SSR-942")]
-    public async Task AListAReplayedMemberBuildsIsRestoredAfterThatMemberAsync()
-    {
-        await using var app = await PageServer.StartWithAsync(fixture, static _ => { }, static _ => { }, new PageDefinition("/customized", "Pages/Customized/Page.axaml", static _ => new DishCustomizer(), []) { Kept = Customizing });
-        var visitor = new Visitor(app);
-        var first = await visitor.GetAsync("/customized");
-
-        var customized = await visitor.PostAsync("/customized", PressedForms.Press(first, "Customize"));
-        var turned = await visitor.PostAsync("/customized", PressedForms.Press(customized.Html, "Turn"));
-        var added = await visitor.PostAsync("/customized", PressedForms.Press(turned.Html, "Add"));
-
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK], [customized.Status, turned.Status, added.Status]);
-        Assert.Equal(["Count 1", "Hooks 1", "Spicy False", "Extra True"], Texts(added.Html));
-    }
-
-    [Fact]
     [Trait("AC", "SSR-943")]
     public async Task AReplayedMembersHooksBuildOnTheThreadThatRunsThePostAsync()
     {
-        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Kept = Offset, AnywhereCommands = ["NudgeCommand"] });
+        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Snapshot = FlatSnapshots.Of(0, 1, Offset), AnywhereCommands = ["NudgeCommand"] });
         var visitor = new Visitor(app);
         var first = await visitor.GetAsync("/section");
 
@@ -326,7 +296,7 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
     [Trait("AC", "SSR-944")]
     public async Task APostOnAPageWhoseModelsUseAvaloniaRunsOnAvaloniasThreadAsync()
     {
-        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Kept = Offset, AnywhereCommands = ["StepCommand"], ModelsUseAvalonia = true });
+        await using var app = await PageServer.StartPlannedAsync(fixture, fixture.Engine, PageServer.Page("/section", "SectionLine", static _ => new SectionLine()) with { Snapshot = FlatSnapshots.Of(0, 1, Offset), AnywhereCommands = ["StepCommand"], ModelsUseAvalonia = true });
         var visitor = new Visitor(app);
         var first = await visitor.GetAsync("/section");
 
@@ -339,27 +309,13 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         Assert.Contains("d=\"M0 3L40 3\"", again.Html, StringComparison.Ordinal);
     }
 
-    private static bool Refilled(System.Collections.ObjectModel.ObservableCollection<DishOption> options, string? text)
-    {
-        if (!KeptItems.TryRead(options, text, static option => option.Name, static (option, state) => KeptValues.TryBool(state, out var on) && Set(() => option.IsOn = on), null, out var items))
-        {
-            return false;
-        }
-
-        KeptItems.Refill(options, items);
-        return true;
-    }
-
-    private static List<string> Texts(string html) =>
-        [.. Regex.Matches(html, ">(Count [0-9]+|Hooks [0-9]+|(?:Spicy|Extra)[^<]*)<").Select(static match => WebUtility.HtmlDecode(match.Groups[1].Value))];
-
     private KeptTally? Created(bool onAvalonia)
     {
         Volatile.Write(ref _createdOnAvalonia, onAvalonia);
         return null;
     }
 
-    private static string Purpose(string path, string visitor) => "Aioros.Keep " + path + " " + visitor + " " + Members;
+    private static string Purpose(string path, string visitor) => "Aioros.Keep " + path + " " + visitor + " " + FlatSnapshots.Schema;
 
     private static string Digest(string path, string visitor) => KeptStates.Digest(Purpose(path, visitor));
 
@@ -369,9 +325,9 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
         return true;
     }
 
-    private Task<WebApplication> StartAsync(Action<IServiceCollection>? services = null, ImmutableArray<KeptMember> kept = default)
+    private Task<WebApplication> StartAsync(Action<IServiceCollection>? services = null, FlatMember<KeptTally>[]? members = null)
     {
-        kept = kept.IsDefault ? Kept : kept;
+        var kept = FlatSnapshots.Of(0, 1, members ?? Kept);
         var loader = new LoaderDefinition(
             (_, _, _) => ValueTask.FromResult(new LoaderOutcome(Interlocked.Increment(ref _loads))),
             (_, data) => Created(global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ?? new KeptTally((int)data!, said => ImmutableInterlocked.Update(ref _heard, static (heard, said) => heard.Add(said), said), Volatile.Read(ref _shelves)));
@@ -387,16 +343,27 @@ public sealed partial class KeptStateTests(EngineFixture fixture)
 
                 return next(http);
             }),
-            new PageDefinition("/kept", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = kept },
-            new PageDefinition("/kept/{id}", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Kept = kept });
+            new PageDefinition("/kept", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Snapshot = kept },
+            new PageDefinition("/kept/{id}", "Pages/Kept/Page.axaml", static _ => null, []) { Loader = loader, Snapshot = kept });
     }
 
     private static IStateSeal Seal(WebApplication app) => app.Services.GetRequiredService<IStateSeal>();
 
     private static string Open(WebApplication app, string path, string visitor, string html)
     {
-        Assert.True(Seal(app).For(Purpose(path, visitor), TimeSpan.FromHours(1)).TryOpen(KeptOf(html), out var opened));
-        return opened;
+        Assert.True(Seal(app).For(Purpose(path, visitor), TimeSpan.FromHours(1)).TryOpenBytes(KeptOf(html), out var opened));
+        var line = Array.IndexOf(opened, (byte)'\n');
+        var body = opened.AsSpan(line + 2);
+        if (opened[line + 1] == (byte)'B')
+        {
+            using var input = new MemoryStream(body.ToArray());
+            using var brotli = new System.IO.Compression.BrotliStream(input, System.IO.Compression.CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            brotli.CopyTo(output);
+            body = output.ToArray();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(opened, 0, line + 1) + System.Text.Encoding.UTF8.GetString(body);
     }
 
     private static string KeptOf(string html) => WebUtility.HtmlDecode(KeptInput().Match(html).Groups[1].Value);

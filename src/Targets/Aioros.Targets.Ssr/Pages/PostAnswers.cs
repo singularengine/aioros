@@ -21,9 +21,9 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
     /// <summary>
     /// Answers the post on <paramref name="held"/>, a live connection's models, or on models loaded for it, and returns the
-    /// models as the answer left them, after the loaders it ran again. The values of the page's kept members
-    /// (<c>a:Web.Keep</c>) the post carries are restored into loaded models first, and a post whose kept values this server
-    /// did not seal for the page is stale (SSR-502). Held models navigate with the navigator of the scope
+    /// models as the answer left them, after the loaders it ran again. The snapshot of the page's view-model graph the
+    /// post carries is restored into loaded models first, and a post whose snapshot this server did not seal for the page
+    /// is stale (SSR-502). Held models navigate with the navigator of the scope
     /// they come from, <paramref name="scope"/>, opened on the post's page first so an earlier post's navigation is not
     /// followed again (SSR-290).
     /// </summary>
@@ -48,7 +48,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
 
         var models = loaded.Models;
         using var kept = held is null ? Keep(http, page, models) : null;
-        if (Restored(kept, values, models) is not { } restored || !await ReplayedAsync(kept, page, models, ReplayThread(page, values, posted.Files, theme, loaded), http.RequestAborted))
+        if (Restored(kept, values) is not { } restored || !await ReplayedAsync(kept, page, models, ReplayThread(page, values, posted.Files, theme, loaded), http.RequestAborted))
         {
             PageHandler.Stale(http, KeptStates.RefusalOf(kept));
             return loaded;
@@ -98,15 +98,15 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         ListWindows.Grow();
     }
 
-    /// <summary>The kept members of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page that keeps none.</summary>
+    /// <summary>The kept state of the page for this post, bound to its path and its visitor (SSR-505), or nothing for a page whose models hold no graph.</summary>
     private KeptStates? Keep(HttpContext http, PageDefinition page, ImmutableArray<object?> models) =>
-        page.Kept.IsDefaultOrEmpty
+        page.Snapshot is null
             ? null
             : KeptStates.Begin(page, models, new KeptScope((http.Request.PathBase + http.Request.Path).ToUriComponent(), PostVisitors.Of(http), options.KeptStateLifetime, http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Aioros.Pages.KeptState")) { MaxLength = options.KeptStateMaxLength });
 
-    /// <summary>The post's form with its kept values restored into the models and left out, or nothing when they are refused (SSR-502).</summary>
-    private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values, ImmutableArray<object?> models) =>
-        kept is null ? values : kept.Restore(values, models) ? values.Remove(KeptStates.Field) : null;
+    /// <summary>The post's form with its snapshot opened and left out, or nothing when it is refused (SSR-502).</summary>
+    private static ImmutableDictionary<string, string>? Restored(KeptStates? kept, ImmutableDictionary<string, string> values) =>
+        kept is null ? values : kept.Restore(values) ? values.Remove(KeptStates.Field) : null;
 
     /// <summary>
     /// Answers a post that did not render the page: one whose command asked for another page is redirected, a stale one
@@ -237,19 +237,19 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         var request = PageModels.Request(http);
         var fresh = others.IsDefaultOrEmpty ? loaded : await PageLoader.RevalidateSlotsAsync(http.RequestServices, page, request, loaded, others, http.RequestAborted);
         KeptStates.Current?.Carry(loaded.Models, fresh.Models);
-        KeptStates.Current?.Replay(fresh.Models);
+        KeptStates.Current?.Apply(fresh.Models);
         return item is null || fresh.Outcome is { Stops: true } ? fresh : await PageLoader.RevalidateItemAsync(http.RequestServices, page, request, fresh, view.Slot, item, http.RequestAborted);
     }
 
     /// <summary>
-    /// Restores the kept members left to their setters (<see cref="KeptStates.Replay"/>) on <paramref name="thread"/>, the
-    /// thread of whatever runs the post, where its hooks may build Avalonia objects that answer only that thread: the
-    /// engine's, Avalonia's, unless the cached plan may apply the post to models created on the request's thread (SSR-943);
-    /// whether they took their values.
+    /// Restores the post's snapshot (<see cref="KeptStates.Apply"/>) on <paramref name="thread"/>, the thread of whatever
+    /// runs the post, where the hooks it runs may build Avalonia objects that answer only that thread: the engine's,
+    /// Avalonia's, unless the cached plan may apply the post to models created on the request's thread (SSR-943); whether
+    /// the models took it.
     /// </summary>
     private static async ValueTask<bool> ReplayedAsync(KeptStates? kept, PageDefinition page, ImmutableArray<object?> models, IModelThread? thread, CancellationToken cancellationToken) =>
-        kept is not { Replaying: true }
-        || (thread is null ? kept.Replay(models) : await thread.LoadAsync(page, () => ValueTask.FromResult(kept.Replay(models)), cancellationToken));
+        kept is not { Pending: true }
+        || (thread is null ? kept.Apply(models) : await thread.LoadAsync(page, () => ValueTask.FromResult(kept.Apply(models)), cancellationToken));
 
     /// <summary>
     /// Runs a refresh of the post's models on the thread they belong to: the engine's once the engine loaded or ran them,
@@ -346,7 +346,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
         : null;
 
     /// <summary>
-    /// The thread that runs the post, where its kept members are replayed: the one its models were created on when the
+    /// The thread that runs the post, where its snapshot is restored: the one its models were created on when the
     /// page's cached plan may bind and run it (<see cref="PlanAsync"/>), otherwise the engine's.
     /// </summary>
     private IModelThread? ReplayThread(PageDefinition page, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme, LoadedPage loaded) =>

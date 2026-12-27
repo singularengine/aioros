@@ -552,11 +552,11 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 ### GENERATOR-39: View models with commands that take their loader's data need no Receive
 
-*Precedent: a desktop Avalonia app keeps its one view model; both targets now carry a page's kept state onto the models created again after a command (the web across a post, `KeptStates.Carry`; the desktop across its revalidation, DESKTOP-158), as Livewire keeps a component's properties across its actions, so `AIOROS017`, which asked such a view model for an Aioros-only `Receive(TData)`, is retired. Found in the lab's Shelf and Parcel, whose plain view models were warned while their commands worked.*
+*Precedent: a desktop Avalonia app keeps its one view model; both targets now restore a page's view-model snapshot onto the models created again after a command (the web across a post, `KeptStates.Carry`; the desktop across its revalidation, DESKTOP-158), as Livewire keeps a component's properties across its actions, so `AIOROS017`, which asked such a view model for an Aioros-only `Receive(TData)`, is retired. Found in the lab's Shelf and Parcel, whose plain view models were warned while their commands worked.*
 
 - **Given** a page's and a layout's view models that take their loader's data in their constructors, expose a command (a public `ICommand` property) and state the command can change (a public property with a public setter), and have no `Receive`, beside ones with `Receive`, without commands or without loader data
 - **When** the app is built
-- **Then** no diagnostic is reported, and the state each command can change is among its page's kept members (`PageDefinition.Kept`: the page's `Note`, the layout's `Filter`), which the targets carry across the command.
+- **Then** no diagnostic is reported, and the state each command can change is in its page's snapshot (`PageDefinition.Snapshot`: the page's `Note` in its slot, the layout's `Filter` in the first), which the targets carry across the command.
 
 ## Recent loader
 
@@ -836,139 +836,189 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Avalonia's `Application.RequestedThemeVariant`, the app-wide default theme the desktop applies; read from the XAML at build time, as the registry already finds the application type, since the engine's `Application` starts after the first request's theme is decided (issue #122).*
 
-## Carried page state
+## Page view-model snapshot
 
-*Precedent: Laravel Livewire dehydrates a component's public properties into a snapshot on every request, checksums it, and hydrates them into a new instance on the next one without running its `updated` hooks, still treating the snapshot as untrusted input; ASP.NET Web Forms' view state carried every control's state in a hidden field signed with a mandatory MAC ("Farewell, EnableViewStateMac"); Phoenix LiveView keeps a socket's assigns on the server instead, which Aioros measured and set aside (per-visitor sessions). Compiled bindings resolve `x:DataType` paths at build time; CommunityToolkit.Mvvm's partial properties store their value in `field` (`<Name>k__BackingField`) and its field form in the field itself, which `[UnsafeAccessor]` reads and writes without reflection.*
+*Precedent: Laravel Livewire dehydrates a component into a snapshot of its data and a checksum on every request and hydrates a new instance from it on the next, through synthesizers that know how to build each type again, without running its `updated` hooks and treating the snapshot as untrusted input; ASP.NET Web Forms' view state carried the page's state in a hidden field with a mandatory MAC; Blazor's `PersistentComponentState` serializes what a component keeps across prerendering. System.Text.Json's source generator writes a serializer per type at build time, and its `ReferenceHandler.Preserve` (`$id`, `$ref`) and MessagePack's and MemoryPack's reference formatters keep a graph's shared objects and cycles one object. Here the generator writes the readers and writers of every type the pages' models can reach, closed over the compilation, and a snapshot carries only what changed since the models were built for the post (decision "The framework snapshots a page's view-model graph").*
 
-### GENERATOR-460: A page's view model's state is carried without a:Web.Keep
+*Retired: GENERATOR-412, GENERATOR-414, GENERATOR-415, GENERATOR-440, GENERATOR-451, GENERATOR-460 to GENERATOR-471, GENERATOR-655, GENERATOR-683, GENERATOR-684, GENERATOR-686 and GENERATOR-689 to GENERATOR-696, which carried a model's state member by member; the behaviors they covered are GENERATOR-697 to GENERATOR-719.*
 
-*Found in the lab's Relay, Tally, Kinship, Docket, Wavelength, Lexicon and Hearth, which lost on the web an `int`, a `string`, a list and state set in a helper or read only through computed properties, with no `a:Web.Keep` and no warning.*
+### GENERATOR-697: A page's whole view-model graph is snapshotted, with no a:Web.Keep
 
-- **Given** a page whose XAML has no `a:Web.Keep` and whose model, in the app's sources, has a public settable `int`, a `string` set by a helper method its command calls, a CommunityToolkit `[ObservableProperty]` partial property of a `List<int>`, an `[ObservableProperty]` field, an auto-property with a private setter a command steps, a private field a handler created in its constructor assigns, a get-only list a command adds to, and, not state, a computed property, a get-only value the constructor sets, an `init` property, a read-only service field, a command and a private field only the constructor assigns; and the same page under a layout whose model has a public settable `bool`
+- **Given** a page under a layout, with no `a:Web.Keep`, whose model in the app's sources holds a public settable `int`, a `string` a helper method sets, a toolkit `[ObservableProperty]` partial property and an `[ObservableProperty]` field, an auto-property with a private setter, a private field, a `readonly` field a command changes the inside of, a primary constructor's parameter its members capture, a field inherited from the app's own base class, a computed property and a command; and a layout model with a settable `bool`
+- **When** the page registry is generated, commands change every one of those values on a page's models and the layout's, and the snapshot of what changed is restored into models created anew
+- **Then** nothing is reported; the page's descriptor names the layout's model's type in the first slot and the page's in the second; every field, the private, the read-only, the backing and the captured ones included, holds the changed value in the new models, the computed property follows them, and the new models' commands are their own.
+
+### GENERATOR-698: A snapshot holds only what changed since the models were built, and is restored without setters or hooks
+
+*Precedent: Livewire hydrates properties without calling `updated` hooks; the desktop's view model is never set again between clicks. Found in the lab's Lexicon, whose `OnDeckIndexChanged` resets the card index and the grades.*
+
+- **Given** a model whose `[ObservableProperty]` partial property's `On…Changed` hook resets another member and counts its calls, an `[ObservableProperty]` field with the same hook, a property whose hand-written setter stores in a field and counts its calls, and a list of 500 rows of which a command changes one
+- **When** the snapshot is taken after the command and the member with the hook, and restored into a model created anew
+- **Then** the snapshot holds one entry for the changed row and one for the model, not the 499 other rows; every member holds its value, no hook or setter call is counted, and the member the hook resets keeps the value the snapshot holds.
+
+### GENERATOR-699: Values of every kind travel and are refused when they do not parse
+
+*Precedent: Blazor's `PersistentComponentState` and System.Text.Json round-trip records, structs, tuples and the BCL's collections; found in the lab's Catalog (an `ImmutableList<CartLine>` basket), Birdsong (an undo `Stack<T>`) and the Showcase's CRM (a `Dictionary<string, string>` built with a comparer).*
+
+- **Given** a model holding `string`, every integer and floating-point type, `char`, `decimal`, `bool`, an enum and a `[Flags]` enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, a positional record, a record struct, a mutable struct of the app's, a value tuple, a jagged array, an array, `List<T>`, `HashSet<T>`, `SortedSet<T>`, `LinkedList<T>`, `Stack<T>`, `Queue<T>`, `ObservableCollection<T>`, `Dictionary<TKey, TValue>` built with `StringComparer.OrdinalIgnoreCase`, `SortedDictionary<TKey, TValue>`, `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableDictionary<TKey, TValue>`, an `IReadOnlyList<T>` from a collection expression and a `ReadOnlyCollection<T>`
+- **When** a command changes each, nulls one of each nullable kind and empties a list, and the snapshot is restored into a model created anew; then snapshots whose text for a number, an enum, a `DateOnly` and a group does not parse are restored
+- **Then** every value holds what the command left, a null and an empty collection included, the stack pops and the queue dequeues in their order, the get-only collections are the instances the new model built and its dictionary still finds a key whatever its case; each malformed snapshot is refused, naming the place of the part that does not parse.
+
+### GENERATOR-700: Shared objects and cycles stay one object
+
+*Precedent: System.Text.Json's `ReferenceHandler.Preserve` and MessagePack's reference formatters write an object once and refer to it after; on the desktop a selection, a basket's item or an undo step is the very instance the lists hold. Found in the lab's Gridlock, whose current cell (a cell of a row's cells) was restored into the cell the new model had made current, Harvest, whose box held catalogue items it could not read back, and Roster, whose captain moved to another player after its lineup was reordered.*
+
+- **Given** a model whose constructor builds rows each holding a `Cell[]` and makes the first cell current, a catalogue whose items a second list and a get-only `ObservableCollection` basket share, a squad whose players a lineup holds in another order, an undo `Stack<(Item Item, int Before)>` of the catalogue's items, and a tree whose nodes refer to their parent
+- **When** commands make the third cell of the second row current and change it, move two catalogue items into the basket, reorder the lineup and make a player captain, push an undo step and add a node; the snapshot is restored into a model created anew, then a snapshot whose reference names a place the graph does not hold
+- **Then** the new model's current cell is its own third cell of the second row holding the change, its first cell keeps its own value, the basket holds the new catalogue's very items, the lineup the new squad's players in the written order with the captain the same player, the undo step the catalogue's item, and the new node's parent is the node that holds it; the snapshot naming a missing place is refused.
+
+### GENERATOR-701: An object a post created is created again, and one built in its place is filled
+
+*Precedent: Livewire's synthesizers construct each type again from its snapshot; System.Text.Json creates a type with no public constructor through the constructor its source generator can name, and MemoryPack's formatters write private members through generated accessors. Web Forms recreated a dynamic control before loading its state into it.*
+
+- **Given** a model whose command adds to its list an item with a public parameterless constructor, an item with only a private one, an item with a primary constructor and no parameterless one, and an item whose `required init` members its initializer sets; and a model whose constructor builds a list of records each holding the model's command, which a command replaces with copies (`row with { On = true }`)
+- **When** the snapshot is restored into models created anew
+- **Then** the new items hold the state they had, their `init` and `readonly` fields included, the item without a parameterless constructor built without running one; each copied record is the record the new model built at its place, holding the copy's data and the new model's command.
+
+### GENERATOR-702: A value of an abstract type or an interface travels as its concrete type
+
+*Precedent: System.Text.Json's `[JsonDerivedType]` reads only the types it names; here the closed set comes from the compilation, and an index outside it is refused, never resolved by name, unlike Json.NET's `TypeNameHandling`. Found in the lab's Forge, whose form holds a list of `Field` subclasses.*
+
+- **Given** a model holding a list of an abstract `Field` with `Text` and `Rating` subclasses, a settable `IShape` whose `Circle` and `Square` the app declares, a settable library type's base whose subclass the app does not declare, and two members declared `object`, one set to a field of the list and one holding a number
+- **When** a command changes a rating's scale, sets the shape to a new square, the library member to the library's subclass, the first `object` member to the list's first field and the number to another, and the snapshot is restored into a model created anew; then a snapshot naming a type index the page does not hold
+- **Then** the rating is the new model's rating with the new scale, the shape a square with its side, the first `object` member the new model's first field, and the library member and the number the values the new model built, with no diagnostic (a member declared `object` holds any of the graph's types and keeps anything else as the new model has it); the snapshot naming an unknown type is refused.
+
+### GENERATOR-703: What a model is given is kept as the model built anew holds it, unless a page keeps it
+
+*Precedent: Blazor's persisted state leaves a component's injected services out; a service, the shared objects a static member holds and a loader's data are given to the model, not built by it, and the next post gives them again.*
+
+- **Given** a model whose constructor takes a service it stores in a field, a primary constructor's captured service, an object read from a static member, a record its loader's `Receive(data)` assigns, and a list a constructor parameter hands it; and a second page of the same model whose XAML names the stored object in `a:Web.Keep`
+- **When** a command changes the inside of each, and the snapshot is restored into a model created anew with other instances
+- **Then** on the first page the service, the static's object and the loader's record are the new model's own, unchanged by the snapshot, and the handed list holds the command's change; on the second page the kept object holds the change too.
+
+### GENERATOR-704: What runs the model is not snapshotted and not reported
+
+- **Given** a model holding a command, an `Action`, an event its constructor subscribes, a `Task`, a `CancellationTokenSource` a command replaces, an `IObservable<T>`, an Avalonia brush and a `[RelayCommand]`
+- **When** the page registry is generated, commands run and the snapshot is restored into a model created anew
+- **Then** nothing is reported, the snapshot holds none of them, and the new model's are its own, its subscription still raised by its own event.
+
+### GENERATOR-705: State the snapshot cannot hold is AIOROS044 at its declaration
+
+- **Given** a model whose commands write a field of a generic type of the app, a field of a type nested private in another class, a multi-dimensional array and a list of the generic type; a page that shows it and one that names one of them in `a:Web.Forget`; the same fields only the constructor writes, in another model; and a model compiled in a referenced assembly whose sources the build does not read
 - **When** the page registry is generated
-- **Then** the page's definition lists, with the layout's slot first, the layout's `bool` and each of the model's state members by its name (the property's, the generated property's, the field's own for a plain field), and none of the others; each member's reader and writer round-trip its value through invariant text on models created anew.
+- **Then** each written field is `warning AIOROS044` once, at its declaration, naming the member, its type, why and the `a:Web.Forget` to add, unless every page that reaches it forgets it; the fields only the constructor writes and the compiled model's are not reported.
 
-### GENERATOR-461: Carried state is written through its storage, without its setter or change hooks
+### GENERATOR-706: a:Web.Forget leaves fields out of the snapshot
 
-*Precedent: Livewire's hydration sets properties without calling `updated` hooks; Avalonia's and the desktop's view model is never set again between clicks; found in the lab's Lexicon, whose `OnDeckIndexChanged` resets the card index and the grades.*
+- **Given** a page whose model holds `Token`, a `Board` with `Note` and `Score`, and `a:Web.Forget="Token, Board.Note"` on its root and `a:Web.Forget="Score"` on an element whose data context is `Board`
+- **When** commands change the three and the snapshot is restored into a model created anew
+- **Then** the three hold the new model's values, the model's other members the changed ones, and nothing is reported.
 
-- **Given** a model with an `[ObservableProperty]` partial property whose generated setter (written as CommunityToolkit.Mvvm 8.4 writes it, storing in `field`) calls an `On…Changed` hook that resets another member and counts its calls, an `[ObservableProperty]` field with the same hook, a property whose hand-written setter stores in a field and counts its calls, and a property with a setter whose storage the build cannot name
-- **When** each member's writer restores a value read from another instance
-- **Then** the first three take their values with no hook or setter call counted and the member the hook resets keeps its restored value; the last is written through its setter.
+### GENERATOR-707: A member whose hooks build what the snapshot does not hold is restored through its setter
 
-### GENERATOR-462: Records, classes, collections and dictionaries of carried values are carried
+*Precedent: Web Forms raised a control's change event on a postback, and a control without view state was bound again on every one; ReactiveUI's `WhenAnyValue` emits when the property raises `PropertyChanged`, and `ToProperty` keeps what the pipeline computed in a helper the model builds. Found in the lab's Catalog, Chorus and Tally.*
 
-*Precedent: Blazor's `[PersistentState]` serializes a component's records and lists of them; Livewire carries arrays and wireable objects; found in the lab's Catalog, whose basket `ImmutableList<CartLine>` could not be kept.*
+- **Given** a model whose `Query` hook sets a member the page forgets, whose `Band` hook sets an `Action`, whose `Search` its constructor observes through ReactiveUI's `this.WhenAnyValue`, whose `Size` hook fills a list the snapshot holds, and a settable `Plain` with no hook
+- **When** the page registry is generated, and the snapshot of the five changed is restored into a model created anew
+- **Then** `Query`, `Band` and `Search` are written through their setters after the rest of the graph, their hooks running once and the pipeline's value following `Search`; `Size` and `Plain` are written quietly, and `Size`'s hook runs only when a post leaves its list out for its size.
 
-- **Given** a model with members of every supported type: `string`, the integer and floating-point types, `char`, `decimal`, `bool`, an enum and a `[Flags]` enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, a positional record holding a nested record and a list, a record struct, a class with a public parameterless constructor and settable members, a mutable struct, and arrays, `List<T>`, `HashSet<T>`, `ObservableCollection<T>`, `ImmutableArray<T>`, `ImmutableList<T>`, `IReadOnlyList<T>`, `Dictionary<TKey, TValue>` and `ImmutableDictionary<TKey, TValue>` of those
-- **When** the page registry is generated and each member's text is written and read back into a model created anew
-- **Then** nothing is reported and every value round-trips, a null and an empty collection included, and the writer refuses a text that does not parse, a record of the wrong length, an enum value that is not defined or written as a number, a dictionary with a key twice and a collection longer than 1,024 items.
+### GENERATOR-708: After a member is restored through its setter, the snapshot's values win
 
-### GENERATOR-463: The view models a page's model creates for itself are carried by path
+*Precedent: Web Forms loaded a control's view state only after the page had created the control again. Found in the lab's Kinship, whose node's `IsExpanded` hook returned when a private `_loaded` flag was set: restored before the hook, the flag stopped it, and the node held only its placeholder.*
 
-- **Given** a model with a get-only `Board { get; } = new()` whose own state is a settable `int` and a `string` its command sets, a nested `Board.Clock` it creates in its constructor, and a get-only `Shared` assigned from a constructor parameter whose type has state
-- **When** the page registry is generated
-- **Then** the definition lists `Board.Score`, `Board.Note` and `Board.Clock.Ticks`, whose writers restore into the instances the model created, and nothing under `Shared`, which the build cannot tell the model owns; listing `Shared.Count` in `a:Web.Keep` carries it.
+- **Given** a model holding node view models whose `IsExpanded` ReactiveUI observes, and whose hook resets the node's `Label` and fills its `Children` with two new nodes
+- **When** a node is expanded and its label changed, and the snapshot is restored into a model created anew
+- **Then** the node is expanded, its hook ran once on the new model, its label is the changed one, and its children are the two nodes the snapshot holds, not the ones the hook made.
 
-### GENERATOR-464: A list of view models keeps its instances, and a selection refers to its item
+### GENERATOR-709: A view model in a referenced project is snapshotted from its sources
 
-*Precedent: Livewire and Blazor key a list's items (`wire:key`, `@key`) so a rerender keeps each item's state; `a:Web.ItemKey` already identifies a list's items for posts; Avalonia's `SelectedItem` is one of the list's instances.*
+- **Given** a page whose model is compiled in a referenced project whose sources the build reads, with an `[ObservableProperty]` field, a private field a command assigns, a property whose setter counts its calls and an item type with only a private constructor
+- **When** commands change them and the snapshot is restored into a model created anew
+- **Then** each holds its value through its field, no setter call is counted, and the item is created again.
 
-- **Given** a model with a get-only `ObservableCollection<Tab>` of view models with state shown by a list with `a:Web.ItemKey="Path"`, a get-only list of view models with no key, a settable `Tab? Current` bound to the first list's `SelectedItem`, a settable `Sort Order` bound to the `SelectedItem` of a combo box whose items are a static list (`ItemsSource="{x:Static vm:Sort.All}"`), and a settable `Brush? Tool` bound to the `SelectedItem` of a list of records the web cannot carry as values (each holds a `Stream`)
-- **When** a model's text is written after a command reorders the tabs, closes one, opens a new one and selects it, and is read back into a model created anew whose constructor opened the first tabs
-- **Then** each keyed tab is restored into the instance with its key, in the written order, the closed one is gone and the new one is created; the unkeyed list is restored by place; `Current` refers to the restored instance of the selected tab, not a copy, `Order` to the same instance of the static list, and `Tool` to the record the new model holds with its key, with no diagnostic (the lab's Patchwork, whose tools hold geometries).
+### GENERATOR-710: Lanes: a list a hook rebuilds keeps the subscriptions the hook made
 
-### GENERATOR-686: A member that holds an item of a list inside a list's items refers to that item
+*Found in the lab's Lanes, whose `Lanes`, an `[ObservableProperty]` with a private setter holding records of `ObservableObject` slots with `required init` members, rebuilt and subscribed by `OnDayChanged`, made every second post stale ("the kept value of Lanes does not parse").*
 
-*Precedent: GENERATOR-464 keeps a selection the item of its list; on the desktop `Current = Rows[r].Cells[c]` is that cell, never a copy, and a model created anew holds its own first cell there. Found in the lab's Gridlock, whose current cell, a view model of its rows' cells, was restored as a value into the cell the new model's constructor had made current (B2), so every post wrote the last current cell's value into B2 and saved it.*
+- **Given** a model whose constructor sets `Day` and builds `Lanes` from a pool service, each lane a record of slots with `required init` members whose `PropertyChanged` the model subscribes to count picks, and whose `OnDayChanged` builds and subscribes them again
+- **When** a command changes the day and picks a slot, the snapshot is restored into a model created anew, a slot is picked on it, and its snapshot is restored into a third model
+- **Then** each new model shows the changed day's lanes, holds the picks, and counts the pick made on it through the subscription of the slot it built in its constructor, with no snapshot refused.
 
-- **Given** a model whose constructor builds a get-only `IReadOnlyList<Row>` of rows, each holding a get-only `Cell[]` of view models with a `Raw` state, and makes the first cell current through a settable `Cell? Current` no list's `SelectedItem` binds, and a model with two such lists of rows
-- **When** the page registry is generated, and the first model's text is written after a command makes the third cell of the second row current and changes its `Raw`, and is read back into a model created anew; then a text whose reference names no cell of the model
-- **Then** the first model carries `Rows` and `Current` with no diagnostic; the restored `Current` is the new model's third cell of the second row, holding the changed `Raw`, and the new model's first cell keeps its own `Raw`; the reference naming no cell is refused; the second model's current cell, which the build cannot tell which list holds, is carried as before.
+### GENERATOR-711: Tailor: an item added to a private list travels, and the selection is that item
 
-### GENERATOR-465: State the web cannot carry is AIOROS044 at its declaration
+*Found in the lab's Tailor, whose next post after adding a ticket was refused as stale ("the kept value of _orders does not parse"), losing the ticket and the earlier moves.*
 
-- **Given** a model whose command sets a settable property of a class with no parameterless constructor and no state, a list of records holding a delegate that its command creates, an interface-typed member that is no list's item and whose only implementation cannot be carried, a tuple, and a private field of an app type; machinery it also holds after construction (a `CancellationTokenSource` a command replaces, an `Action` it sets, a command); a list of those records only its loader's `Receive(data)` assigns, and another its `Receive(data)` fills through a method its command calls too (the lab's Forge); the same model shown by a page that names one of them in `a:Web.Forget`; and a model compiled in another assembly with a settable tuple a list's `SelectedItem` binds
-- **When** the page registry is generated
-- **Then** each data member the command writes is `warning AIOROS044` once, at its declaration's line in the model's file, naming the member, its type and why, and the `a:Web.Forget` to add; the forgotten member, the machinery and the loader's data are not reported, and the member of the compiled model is reported at the page's `x:DataType`.
+- **Given** a model holding its tickets in a private `List<Order>` its service built, `Order` an `ObservableObject` with `required init` members and a toolkit `Stage`, a computed tree of `Group` nodes with primary constructors, and an abstract `Node? Selected`
+- **When** a command moves a ticket to the bench, another adds a ticket and selects it, and the snapshot is restored into a model created anew, twice in a row
+- **Then** the new model holds the added ticket and the moved one's stage, `Selected` is its own added ticket, and its groups show both.
 
-### GENERATOR-466: a:Web.Forget leaves a member out
+### GENERATOR-712: Tailor: a detail bound to the selection shows the selected item after a post
 
-- **Given** a page whose model carries `Token`, `Board.Note` and `Board.Score`, with `a:Web.Forget="Token, Board.Note"` on its root, and `a:Web.Forget="Score"` on an element whose data context is `Board`
-- **When** the page registry is generated
-- **Then** none of the three is listed, the other members are, and nothing is reported.
+*Found in the lab's Tailor, whose "Fitting notes" tab, bound through `DataContext="{Binding Order}"` (`Order => Selected as Order`), showed the first ticket's notes under the selected one after a post.*
 
-### GENERATOR-467: A view model in a referenced project is carried from its sources
+- **Given** the model of GENERATOR-711, whose `Order` returns `Selected` as an order
+- **When** a ticket other than the first is selected and the snapshot is restored into a model created anew
+- **Then** the new model's `Order` is its own selected ticket, holding that ticket's notes.
 
-- **Given** a page whose model is compiled in a referenced project whose sources the build reads, with an `[ObservableProperty]` field, a private field a command assigns and a property whose setter counts its calls
-- **When** the page registry is generated
-- **Then** the three are listed and their writers restore their values through their fields, counting no setter call.
+### GENERATOR-713: Boxlot: the boxes of a private list of rooms keep what commands changed
 
-### GENERATOR-468: The view models inside what a model builds keep their state in place
+*Found in the lab's Boxlot, whose packed and fragile boxes, items of rooms held in a private `IReadOnlyList<Room>` its service seeds, came back as first built on the next post.*
 
-*Precedent: the desktop keeps every instance the model built, so a room's lamp stays off; Livewire and WebForms restore a component's children from its snapshot or view state into the tree the page builds again, by key or by place, never adding one.*
+- **Given** a model holding rooms in a private list its service seeds, each room an `ObservableObject` with a list of boxes, a `Shown` list and a `Picked` box, the model subscribed in its constructor to each room's `PropertyChanged`
+- **When** commands pack every box of a room, mark another box fragile and pick a box, and the snapshot is restored into a model created anew, whose room's pick is then changed
+- **Then** the new model's boxes are packed and fragile as changed, the room's `Picked` its own box, and its subscription sees the new pick.
 
-- **Given** a model whose constructor builds a get-only `IReadOnlyList<Room>` of positional records, each holding an `IReadOnlyList<Lamp>` of view models with an `Id` and toolkit state (`IsOn`, `Level`), and whose `Lamp` has `required` init members
-- **When** a model's text is written after a command turns a lamp of the second room off and sets its level, and is read back into a model created anew, then once more into a model whose second room holds one lamp fewer
-- **Then** the definition lists `Rooms`, the generated code compiles, the lamp's state is restored into the instance the new model built, its other lamps and rooms keep theirs, no list is rebuilt and no record created; the text naming a lamp the model does not hold is refused.
+### GENERATOR-714: Fern: the items of a private list a service built keep their changes
 
-### GENERATOR-469: A member whose change hooks build what may not travel is replayed through its setter
+*Found in the lab's Fern, whose watered plants, items of a private list a service built, were back to thirsty on the next post.*
 
-*Precedent: Web Forms raised a control's change event (`TextChanged`, `SelectedIndexChanged`) on a postback, and a control with `EnableViewState="false"` was bound again on every one; the desktop ran the hook once, so the web runs it again only when what it built cannot travel. Found in the lab's Catalog, whose search results, too large to carry, came back as the loader's while the query was restored quietly.*
+- **Given** a model holding plants in a private read-only `IReadOnlyList<Plant>` a service built, each with toolkit state and an `ObservableCollection<string>` log, and a computed `Shown`
+- **When** a command waters a plant, writing its log, another picks a plant, and the snapshot is restored into a model created anew
+- **Then** the new model's plant is watered with the log entry, the pick is its own plant, and `Shown` filters on the new state.
 
-- **Given** a model whose `Query` hook calls a method that sets the carried `Results`, whose `Band` hook sets `Hint`, which the page names in `a:Web.Forget`, and a tuple the web cannot carry, a list of facets whose `PropertyChanged` the constructor subscribes to that method, a settable `Plain` with no hook, and a list of nodes whose `IsOpen` hook sets an `Action` the web cannot carry
-- **When** the page registry is generated
-- **Then** `Query` and the facets carry a replay writer and build `Results`, `Band` carries one it always uses, `Plain` carries none, and the tuple is not reported, the hook building it again; `Query`'s replay runs its hook and sets `Results` where its writer does not, and restoring a node's state runs its hook.
+### GENERATOR-715: Mash: a reading added to an item's collection travels
 
-### GENERATOR-470: A value of an abstract class or an interface is carried by its concrete type
+*Found in the lab's Mash, whose gravity reading logged on a batch was lost on the next post.*
 
-*Precedent: System.Text.Json's `[JsonDerivedType]` writes a type discriminator before a derived type's members and reads only the types it names; here the closed set of types comes from the compilation instead of from attributes, and a name outside it is refused, never resolved, unlike Json.NET's `TypeNameHandling`. Found in the lab's Forge, whose form holds a list of `FieldViewModel` subclasses.*
+- **Given** a model holding batches in a get-only list its constructor built, each with an `ObservableCollection<Reading>` of positional records, and a `Picked` batch
+- **When** a command adds a reading to the picked batch and the snapshot is restored into a model created anew
+- **Then** the new model's batch holds three readings, the new one last, and its computed values follow.
 
-- **Given** a model holding a get-only list of an abstract `Field` view model, built from data through a factory into `Text` and `Rating` subclasses that take that data in their constructors, a selection among them, and a settable abstract `Shape` whose `Circle` and `Square` have public parameterless constructors; a second model with an abstract member whose only concrete type is generic, and an interface no type of the build implements, both written by its command; and a model whose settable member is a library's abstract `Tile`, whose `Stone` the build does not read and whose `Glass` the app declares
-- **When** the page registry is generated, and a model's text is written after a command changes a rating's label and scale, the selection and the shape to a square, and read back into a model built anew from the same data, then into one whose field at that key is a text field
-- **Then** the first model carries `Fields`, `Selected` and `Shape` with no diagnostic; the rating's state is restored into the instance the new model built, the selection refers to it, the shape is a new square with its side; the text naming a rating where the model holds a text field is refused; a tile written from a stone leaves the model's own stone, and one written from a glass is a new glass with its tint; the generic type and the stream are `warning AIOROS044`, naming the generic concrete type and the missing implementation.
+### GENERATOR-716: Birdsong: a tally created by a post, its filtered view and its undo history travel
 
-### GENERATOR-471: A record holding a command keeps the command its model built
+*Found in the lab's Birdsong, whose tally added for a new species made the next post stale, and whose undo `Stack<(Tally, int)>` was neither carried nor reported.*
 
-*Precedent: Web Forms keeps a control's data in view state and never its event handlers, which the page's code wires again on every request; React's server components send props across the wire and never functions. The desktop's `choice with { IsWhite = … }` keeps the command the constructor gave the record, so the web carries the record's data and takes the command from the record the model built anew. Found in the lab's Chess, whose promotion choices hold the command that promotes.*
+- **Given** a model holding tallies in a private `List<Tally>`, `Tally` with a primary constructor capturing a species record, a shown `ObservableCollection<Tally>` refilled from it when the filters change, filters whose `PropertyChanged` the constructor subscribes, and an undo `Stack<(Tally Tally, int Before)>`
+- **When** a command adds a tally for a new species and counts it up, another counts an existing one, a filter is turned off, and the snapshot is restored into a model created anew, whose undo then runs twice
+- **Then** the new tally is in both lists as one instance with its species and count, the filter is off and its subscription refills the shown list when it is turned on again, and the undos set the counts back.
 
-- **Given** a model whose constructor builds a list of positional records holding an `Id`, a `Kind`, an `IsWhite` and the model's command, and whose method replaces them with copies (`choice with { IsWhite = false }`); a model whose command creates a record of that shape with another command, and one whose copy of such a record sets its command
-- **When** the page registry is generated, and the first model's text is written after the method and read back into a model created anew, then into one holding fewer records
-- **Then** the first model carries the list with no diagnostic; each restored record has the text's `IsWhite` and the command of the new model; the text naming more records than the model holds is refused; the other two lists are `warning AIOROS044`, naming the line that creates the record and the one whose copy sets its command.
+### GENERATOR-717: Roster: a lineup reordered and its captain stay the squad's players
 
-### GENERATOR-655: A member a ReactiveUI pipeline of its model observes is replayed through its setter
+*Found in the lab's Roster, whose captain moved to another player after its lineup was reordered.*
 
-*Precedent: ReactiveUI's `WhenAnyValue` (and `WhenAny`, `ObservableForProperty`) emits when the property raises `PropertyChanged`, and `ToProperty` keeps what the pipeline computed in an `ObservableAsPropertyHelper` the model builds in its constructor, as a `ReactiveCommand` keeps the can-execute it observes; on the desktop the model lives and its pipelines hold what they computed, while a model created anew for a post holds what they computed from its initial values, so a member restored quietly leaves them stale. Web Forms raised a control's change event on a postback for the same reason (GENERATOR-469). Found in the lab's Chorus, whose repertoire, filtered by `WhenAnyValue(x => x.Search)` into `ToProperty`, came back unfiltered once the carried search was restored, so "Add" on a filtered piece named an item the page did not write and did nothing.*
+- **Given** a model holding a squad of players without an `Id`, a get-only `ObservableCollection` starting line and a bench its code fills from the squad, the players' `PropertyChanged` subscribed in its constructor
+- **When** commands bench a starter, start a bench player and make another captain, and the snapshot is restored into a model created anew
+- **Then** the new starting line and bench hold the new squad's players in the written order, the captain is the player made captain, and the subscription still counts the starters.
 
-- **Given** a model whose constructor observes `Query` (`x => x.Query`) and `Band` (`x => x.Band.Length`) through ReactiveUI's `this.WhenAnyValue` and keeps the observables, observes `Hint` through an app's own method named `WhenAnyValue`, and has a settable `Plain` nothing observes
-- **When** the page registry is generated
-- **Then** `Query` and `Band` carry a replay writer they always use, and `Query`'s raises its `PropertyChanged` where its quiet writer does not; `Hint` and `Plain` carry none.
+### GENERATOR-718: Harvest: a basket of catalogue items stays the catalogue's items
 
-### GENERATOR-683: A member whose hooks build a list of view models it cannot create is always replayed
+*Found in the lab's Harvest, whose box of items held by its catalogue lists could not be read back once it held an item the fresh box did not.*
 
-*Precedent: Web Forms requires a page to create its dynamic controls again (in `Page_Init`) before it loads their view state into them; a list of view models without a public parameterless constructor can only be restored into the items its builder makes, so the builder's hook runs first, as on the desktop it ran before the visitor changed them. Found in the lab's Tally, where holding a tile set `CustomizingId`, whose hook builds the tile's `Options`, and the next post was refused as stale, which closed the sheet.*
+- **Given** a model whose constructor builds `All`, `Vegetables` and `Fruit` sharing items, and a get-only `ObservableCollection` box its commands fill and empty, changing the items' quantities
+- **When** commands put a vegetable and a fruit into the box twice and take another out, and the snapshot is restored into a model created anew
+- **Then** the new box holds the new catalogue's very items with their quantities, and the item taken out is back to 0.
 
-- **Given** a model whose `CustomizingId` hook fills an `ObservableCollection` of `OptionToggle` view models that take their name in their constructor and carry `IsOn`, and whose `Size` hook fills a list of `Pick` view models with a public parameterless constructor
-- **When** the page registry is generated
-- **Then** `CustomizingId` carries a replay writer it always uses and still names `Options` among the members it builds; `Size` carries one it uses only when a post leaves `Picks` out, naming it.
+### GENERATOR-719: Gridlock: a sheet's current cell is its own cell, and an edit travels as a small delta
 
-### GENERATOR-684: A view model's member its replayed hook writes is restored after the hook
+*Found in the lab's Gridlock, whose current cell was restored into the cell the new model had made current, writing the last value into B2 on every post; a sheet of 1,000 rows of 26 cells.*
 
-*Precedent: SSR-942 restores the members a replayed member builds after it, into what its hooks built; Web Forms loaded a control's view state only after the page had created the control again. Found in the lab's Kinship, whose tree node loads its children in its `IsExpanded` hook, which returns at once when its private `_loaded` flag is set and otherwise sets it first: the next post restored the flag before it replayed `IsExpanded`, so the hook did nothing, the node held only its placeholder, and choosing one of its children was refused as stale (409), which reloaded the page.*
+- **Given** a model whose constructor builds 1,000 rows of 26 cells, each cell capturing the sheet and its address in its primary constructor, and makes `B2` current
+- **When** a command makes `C7` current and writes a formula into it, and the snapshot is restored into a model created anew
+- **Then** the new model's current cell is its own `C7` holding the formula, its `B2` is unchanged, and the snapshot holds two entries in under 1 KiB.
 
-- **Given** a model holding a list of node view models whose `IsExpanded` hook returns when a private `_loaded` field is set and otherwise sets it and fills the node's `Children` with nodes, which the web does not carry
-- **When** the page registry is generated, and the model's text is written after a node is expanded and read back into a model created anew
-- **Then** nothing is reported; the restored node is expanded, its hook ran once, adding its two children, and its `_loaded` is set.
+## Forgotten and kept members
 
-## Kept page state
-
-*Precedent: compiled bindings resolve `x:DataType` paths at build time; Blazor's `[SupplyParameterFromQuery]` keeps scalar types, their nullables and arrays of them.*
-
-### GENERATOR-412: Kept members are resolved against the data type
-
-- **Given** a layout and a page whose XAML set `a:Web.Keep` on their roots and on an inner element whose data context is a member of the model (`DataContext="{Binding Filters}" x:DataType="vm:Filters"`), naming members of every supported type: `string`, the integer and floating-point types, `decimal`, `bool`, an enum, `DateOnly`, `DateTime`, `DateTimeOffset`, `TimeOnly`, `TimeSpan`, `Guid`, their nullables, and arrays, `List<T>`, `HashSet<T>` and get-only `HashSet<T>` of them
-- **When** the page registry is generated
-- **Then** the page's definition lists each member with the slot of the model it belongs to (the layout's, the page's) and its path from it, after the members the model carries on its own, and once: a listed member the model carries already, or one inside a class it carries whole (`Filters.Status` in `Filters`), is not listed again; each member's generated writer and reader round-trip its value through invariant text, a null and an empty collection included, and refuse a text that does not parse, an enum value that is not defined or written as a number, and a collection longer than 1,024 items; a page whose own XAML has no `a:Web.Keep` lists its layouts' members and its own model's.
+*Precedent: compiled bindings resolve `x:DataType` paths at build time.*
 
 ### GENERATOR-413: An unknown kept member is a build error
 
@@ -976,39 +1026,11 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** each is `error AIOROS041` at the attribute's line and column, naming the member and the data type; a member of `a:Web.Forget` that is neither a property nor a field of the data type is the same error, naming `a:Web.Forget`.
 
-### GENERATOR-414: A read-only kept member is a build error
-
-- **Given** `a:Web.Keep` naming a property with no setter or an `init` one, whose type is not a collection the framework can refill
-- **When** the page registry is generated
-- **Then** it is `error AIOROS042` at the attribute's line and column, saying the member cannot be set.
-
-### GENERATOR-415: A kept member of an unsupported type is a build error
-
-- **Given** `a:Web.Keep` naming a property of a record type with a member that cannot be carried (a delegate), a list of such records, a property of a class with no public parameterless constructor and no state, and a delegate
-- **When** the page registry is generated
-- **Then** each is `error AIOROS043` at the attribute's line, naming its type, why (the record's field that cannot be carried, the missing constructor, a delegate), and the supported types.
-
-### GENERATOR-451: A kept member may be a record of kept values, or a collection of records
-
-*Precedent: Blazor's `[PersistentState]` serializes a component's records and lists of them across prerendering; LiveView keeps a socket's assigns of any term; found in the lab's Catalog, whose basket `ImmutableList<CartLine>` of `record CartLine(int Id, string Name, string Image, decimal Price, int Quantity)` could not be kept.*
-
-- **Given** a model with a positional record whose parameters are a number, a string, a `decimal`, a nullable number and an enum (`record Line(int Id, string Name, decimal Price, int? Gift, Mode Mode)`), kept as a property, a nullable property, an `ImmutableList<Line>`, a `List<Line>` and an `ImmutableList<int>`
-- **When** the page registry is generated
-- **Then** nothing is reported, each member's writer and reader round-trip its value through invariant text (a record is the array of its fields' texts, a list the array of its records'), a null record and an empty list included, and the writer refuses a record of the wrong length or with a field that does not parse.
-
 ### GENERATOR-416: Page state carried through a:Web.State is a build error
 
 - **Given** an app's XAML that names in `a:Web.State` a property the same element binds to its model, written in each way the workaround can take: `s:ViewState.State="{Binding WebState, Mode=TwoWay}"`, `{Binding Mode=TwoWay, Path=WebState}`, `{ReflectionBinding WebState, Mode=TwoWay}`, a property whose default binding mode is two way bound with no mode (`<TextBox Text="{Binding WebState}" a:Web.State="Text" />`), the binding in property-element syntax, and a style whose setters set `a:Web.State` and bind the named property; an attached property whose owner type is the app's own, set without a binding; and, valid, a control's own property it does not bind (`a:Web.State="CaretIndex"` on a `TextBox`)
 - **When** the page registry is generated
-- **Then** each but the last is `error AIOROS040` at the `a:Web.State` attribute's (or setter's) line and column, whose message names `a:Web.Keep`, gives an example and says to delete the hand-written state property, the attached property and their round-trip tests; the last reports nothing.
-
-### GENERATOR-440: A kept member may be the property of an observable field
-
-*Precedent: CommunityToolkit.Mvvm names the property of an `[ObservableProperty]` field by stripping a leading `_` or `m_` and upper-casing the first letter (`_selectedName` gives `SelectedName`), and ReactiveUI.SourceGenerators names a `[Reactive]` field's the same way; one source generator cannot see another's output, so the name is derived as the plan's accessors already derive it.*
-
-- **Given** a model whose state is written in the field form of the toolkits, `[ObservableProperty] private string _selectedName = "Earth"`, `[ObservableProperty] private bool m_zoomed`, `[ObservableProperty] private int count` and a `[Reactive]` field with a private setter (`SetModifier = AccessModifier.Private`), and a page whose `a:Web.Keep` names `SelectedName, Zoomed, Count`, then the reactive one, the field itself (`_selectedName`) and an observable field of a record type with a member the web cannot carry (a delegate)
-- **When** the page registry is generated, with the toolkit's generated properties compiled into the app
-- **Then** the first three report nothing and are listed, with the reactive one the model carries on its own, by the generated property's name, and their generated readers and writers round-trip each value through the field; listing the reactive one, which the model carries already, adds nothing and reports nothing; the field's own name is `error AIOROS041` and the record `error AIOROS043`, each at the attribute.
+- **Then** each but the last is `error AIOROS040` at the `a:Web.State` attribute's (or setter's) line and column, whose message says the page's view-model state already travels in its snapshot and to delete the hand-written state property, the attached property and their round-trip tests; the last reports nothing.
 
 ## Key frames
 
@@ -1045,72 +1067,6 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Then** the first two are `warning AIOROS033` at their `ItemsSource` attribute, naming the bound path and the item type and saying to give the type an `Id` or set `a:Web.ItemKey`; the others are not reported.
 
 *Precedent: React's warning for a list without keys (`Each child in a list should have a unique "key" prop`), here raised at build as concepts.md lists AIOROS033; the warm-up still reports it from the compiled plan.*
-
-## Items carried by identity
-
-### GENERATOR-689: A list whose items the model's other lists hold travels as which items they are
-
-*Precedent: a desktop app's lists hold the same instances, so a basket that holds some of a catalogue's items and a starting line that holds some of a squad's players change those very items; Livewire carries a model in a component's snapshot as its identifier and reads it back, never as a copy. Found in the lab's Harvest, whose box of items held by its catalogue lists could not be read back once it held an item the fresh box did not (a stale 409 after a spin), and Roster, whose captain moved to another player after the lists were reordered, as the starting line was restored by place onto other instances.*
-
-- **Given** a view model whose constructor builds its catalogue (`All`) and a list of some of the same items (`Fruit`), and whose own code fills a get-only `Box` with items of those lists, and one whose `Squad` gives players to a get-only `Starting` its code fills in another order, the players without an `Id`
-- **When** the page registry is generated, the box takes a leek (quantity 2) and a pear from `Fruit` and gives back its kale, the lineup drops a player and makes another captain, and each model's kept members are read and written into a new model
-- **Then** no diagnostic is reported; `Box` travels as places in `All` and `Fruit` (`@source.index`), without the items' texts, and the new box holds the new catalogue's leek and pear, the very instances, with the leek's quantity 2 and the kale's 0; the new `Starting` holds the new squad's players in the order written and the captain stays the player who was made captain; an item no list holds (a gift the code creates) travels as its own text and is built again through its constructor (GENERATOR-691), and a place no list has (`@0.7`) is refused.
-
-### GENERATOR-690: A selection among a tree's nodes travels as which node it is
-
-*Precedent: Avalonia's `TreeView` selects any node of its item tree (`TreeDataTemplate.ItemsSource`), whose nodes, as on the desktop, are the very instances the view model built; a selection travels as its place in the depth-first walk of the tree's items and children, as a list's selection travels as its place (GENERATOR-443's identity, React's keys). Found in the lab's Rota, whose selected chore was reported as state the web cannot carry (`AIOROS044` at an abstract node type) and lost on every post, so "Mark done" acted on the first chore.*
-
-- **Given** a view model with `Rooms`, each a node whose `Children` are chores (both derived from an abstract `Node`), and a `Node? Selected`, shown by a `TreeView` whose `ItemsSource` is `Rooms`, whose `TreeDataTemplate` takes `Children` and whose `SelectedItem` binds `Selected`
-- **When** the page registry is generated, and the selection is the second room's first chore, then the second room, each read and written into a new model
-- **Then** `AIOROS044` is not reported; the chore travels as `4` (its place in the walk: the first room, its two chores, the second room, its chore), and the new model's `Selected` is the new model's very chore, then its very room; a place the tree does not have (`9`) is refused.
-
-### GENERATOR-691: An item a list does not hold is created through the constructor its state names
-
-*Precedent: Livewire rebuilds a component's typed properties through synthesizers that know how to construct each type from what its snapshot carries, and Web Forms' view state recreates a dynamic control before loading its state; a view model whose public constructor takes data it keeps (a primary constructor's captured parameter, or a property of the parameter's name) can be built again from those values, which travel ahead of its state. Found in the lab's Birdsong, whose tile added for a kingfisher (`new Tally(species, 1)`, no parameterless constructor) made the next post a stale 409 ("the kept value of Shown does not parse"), which reloaded the page and lost every count.*
-
-- **Given** a view model with a get-only `ObservableCollection<Tally>` its command adds to, `Tally` a class with a primary constructor `(Species species, int count)` whose `species` its members read (captured) and whose `count` only initializes `Count`, `Species` a positional record, the items keyed by `Id`
-- **When** the page registry is generated, a command adds a tally the constructor never built and counts it up, and the model's kept members are read and written into a new model
-- **Then** no diagnostic is reported; the new model's list holds the new tally, built through its constructor with the species and the count it had, its other items the new model's very instances; a text whose constructor values do not parse is refused.
-
-### GENERATOR-692: A list whose items a list the model's code fills holds travels as which items they are
-
-*Precedent: GENERATOR-689, where the lists that hold the items never change; on the desktop a filtered view (`Shown`) refilled from the list the code adds to and removes from (`_all`) holds that list's very instances, so a change to one shows in both. Found in the lab's Birdsong, whose shown tiles are refilled from its tallies on every filter change: carried apart, an added tally would come back as two instances, and a count on the tile would not reach the totals.*
-
-- **Given** a view model whose private `List<Tally>` its code fills with tallies it creates and removes from, and whose get-only `ObservableCollection<Tally>` it refills from that list, declared before it
-- **When** the page registry is generated, a command adds a new tally and the model's kept members are read and written into a new model
-- **Then** the shown list travels as places in the private list (`@0.n`) and is restored after it, so the new model's shown tally is the very instance its private list holds; the private list, whose items no list it reads holds, travels with its items' texts.
-
-### GENERATOR-693: A stack and a queue travel in the order they hold their items
-
-*Precedent: `Stack<T>` enumerates from its top and `Queue<T>` from its front, and an undo history or a pending queue is the state the desktop's instance keeps between clicks, as Web Forms' view state keeps any serializable collection a page holds. Found in the lab's Birdsong, whose undo history, a `Stack<T>`, was neither carried nor reported, so Ctrl+Z after a post undid nothing.*
-
-- **Given** a view model with a get-only `Stack<int>` and a get-only `Queue<string>` its commands push to, pop from, enqueue to and dequeue from
-- **When** the page registry is generated, commands push 1, 2 and 3 and enqueue `a`, `b` and `c`, and the model's kept members are read and written into a new model
-- **Then** no diagnostic is reported; the new model's stack pops 3, 2 and 1 and its queue dequeues `a`, `b` and `c`; a text that is not a list of the items is refused.
-
-### GENERATOR-694: A tuple holding a view model another list holds travels as which item it is
-
-*Precedent: GENERATOR-689 and GENERATOR-692 carry a list's items as their places in the lists that hold them; an undo history of `(Tally Tally, int Before)` holds the very tallies the page shows, so an undo on the desktop changes the tile and the totals at once. A value tuple's fields are read and built again by position (`Item1`, `Item2`), the names being the build's.*
-
-- **Given** the view model of GENERATOR-692 with a get-only `Stack<(Tally Tally, int Before)>` its commands push to before they change a tally and pop from to undo, the tallies held by its private list
-- **When** the page registry is generated, a command adds a tally, another counts a tally up, and the model's kept members are read and written into a new model whose undo then runs twice
-- **Then** no diagnostic is reported; the history travels as each tally's place in the private list (`@0.n`) and its count before; the new model's undos set the very tallies its lists hold back, the counted one to its count before and the added one to 0, so the totals follow.
-
-### GENERATOR-695: A collection the model's code changes that the web cannot refill is reported
-
-*Precedent: GENERATOR-465 reports state the web cannot carry; a get-only collection of a kind the web does not refill, changed in place by a command, was left out with no word, so its state vanished on the next post. Found in the lab's Birdsong, whose `Stack<T>` undo history was dropped this way.*
-
-- **Given** a view model with a get-only `PriorityQueue<string, int>` its command enqueues to, and a `ConcurrentQueue<string>` only its constructor fills
-- **When** the page registry is generated
-- **Then** the priority queue is `warning AIOROS044` at its declaration, naming the member and its type and that the web refills in place only the collections of `System.Collections.Generic` that are a list, a set, a dictionary, a stack, a queue or a linked list, and an `ObservableCollection<T>`; the concurrent queue, which no command changes, is not reported.
-
-### GENERATOR-696: A dictionary, a sorted set and a linked list the model's code changes travel and are refilled in place
-
-*Precedent: Web Forms' view state keeps any serializable collection a page holds, and the desktop's instance keeps its collections, comparers included, between clicks. Found in the Showcase's CRM, whose refused-field messages, a get-only `Dictionary<string, string>` its validation clears and fills, were reported as state the web cannot carry.*
-
-- **Given** a view model with a get-only `Dictionary<string, string>` built with `StringComparer.OrdinalIgnoreCase`, a `SortedDictionary<string, int>`, a `SortedSet<string>` and a `LinkedList<string>`, which its commands clear, add to and remove from
-- **When** the page registry is generated, the commands change each, and the model's kept members are read and written into a new model
-- **Then** no diagnostic is reported; the new model's collections are the instances it built, refilled with the same entries and items in the same order, the dictionary still finding a key whatever its case; a text that is not one of their values is refused.
 
 ## Gradient key frames
 

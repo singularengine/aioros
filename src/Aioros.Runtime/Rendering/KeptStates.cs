@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,110 +11,127 @@ using Microsoft.Extensions.Logging;
 namespace Aioros.Runtime.Rendering;
 
 /// <summary>
-/// The state the page a post is answered for carries (<see cref="PageDefinition.Kept"/>: its view models' state, found by
-/// the build, and the members <c>a:Web.Keep</c> adds), set by the web target for the post: the values the loaders gave
-/// its models, restored from the post's sealed <c>_k</c> field before its fields are bound and its command runs, carried
-/// onto a model created again after the command, and written back, those that differ from the loaders' values only, by
-/// <see cref="KeepNode"/>, with the culture the view models chose when it is not the request's (decision "The framework
-/// carries a page's view-model state"). The seal's purpose names the request's path, its visitor and the members, and
-/// lives <see cref="KeptScope.Lifetime"/>, so a <c>_k</c> opens only on the page and for the visitor it was written for,
-/// and only for a while.
+/// The view-model state the page a post is answered for carries (<see cref="PageDefinition.Snapshot"/>), set by the web
+/// target for the post: the graph its loaders built is noted first, the post's sealed <c>_k</c> snapshot is opened and
+/// restored into that graph before the post's fields are bound and its command runs, what the command left is carried
+/// onto models created again after it, and <see cref="KeepNode"/> writes back what differs from the graph the loaders
+/// built, compressed, with the culture the view models chose when it is not the request's (decision "The framework
+/// snapshots a page's view-model graph"). The seal's purpose names the request's path, its visitor and a digest of the
+/// page's graph, and lives <see cref="KeptScope.Lifetime"/>, so a <c>_k</c> opens only on the page, for the visitor and in
+/// the build it was written for, and only for a while.
 /// </summary>
 public sealed partial class KeptStates : IDisposable
 {
-    /// <summary>The hidden field the kept values travel in.</summary>
+    /// <summary>The hidden field the snapshot travels in.</summary>
     public const string Field = "_k";
 
     /// <summary>The longest <see cref="Field"/> a post may carry unless the app sets another (<see cref="KeptScope.MaxLength"/>).</summary>
     public const int MaxLength = 65536;
 
+    /// <summary>The most bytes a snapshot opens to once decompressed.</summary>
+    public const int MaxOpened = 8 * 1024 * 1024;
+
     private const string CultureEntry = "c";
 
     private const string LeftOutEntry = "o";
+
+    private const string GraphEntry = "g";
+
+    private const byte Plain = (byte)'J';
+
+    private const byte Compressed = (byte)'B';
+
+    private const int CompressFrom = 512;
 
     private static readonly AsyncLocal<KeptStates?> Ambient = new();
 
     private readonly KeptStates? _outer;
     private readonly bool _ambient;
-    private readonly ImmutableArray<KeptMember> _members;
+    private readonly PageSnapshot _page;
     private readonly IStateSeal? _seal;
-    private readonly string _purpose;
+    private readonly byte[] _purpose;
     private readonly KeptScope _scope;
-    private readonly string?[] _loaded;
-    private readonly List<(KeptMember Member, string? Text, bool Quiet)> _replays = [];
+    private ModelGraph _baseline;
+    private SnapshotRestore? _pending;
     private (string Plain, string Sealed)? _written;
 
-    private KeptStates(PageDefinition page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal, bool ambient = true)
+    private KeptStates(PageSnapshot page, ImmutableArray<object?> models, KeptScope scope, IStateSeal? seal, bool ambient = true)
     {
         _ambient = ambient;
         _outer = ambient ? Ambient.Value : null;
-        _members = page.Kept;
+        _page = page;
         _scope = scope;
-        var purpose = Purpose(scope.Path, scope.Visitor, page.Kept);
-        _purpose = Digest(purpose) + "\n";
+        var purpose = Purpose(scope.Path, scope.Visitor, page);
+        _purpose = Encoding.UTF8.GetBytes(Digest(purpose) + "\n");
         _seal = seal?.For(purpose, scope.Lifetime);
-        _loaded = [.. page.Kept.Select(member => Read(member, models))];
+        _baseline = ModelGraph.Capture(page, models);
         if (ambient)
         {
             Ambient.Value = this;
         }
     }
 
-    /// <summary>The kept members of the post being answered, or nothing outside one or for a page that keeps none.</summary>
+    /// <summary>The kept state of the post being answered, or nothing outside a post or for a page that carries none.</summary>
     public static KeptStates? Current => Ambient.Value;
 
-    /// <summary>Why <see cref="Restore"/> or <see cref="Replay"/> refused the post's kept values, or nothing while none was refused.</summary>
+    /// <summary>Why the posted state was refused, or nothing.</summary>
     public string? Refusal { get; private set; }
 
-    /// <summary>Why the kept values of a post were refused, for the log of its stale answer.</summary>
+    /// <summary>Whether a snapshot waits to be restored by <see cref="Apply"/>.</summary>
+    public bool Pending => _pending is not null;
+
+    /// <summary>Why a post's kept state was refused, for its log.</summary>
+    /// <param name="kept">The post's kept state.</param>
+    /// <returns>The reason.</returns>
     public static string RefusalOf(KeptStates? kept) => kept?.Refusal ?? "its kept state was refused";
 
-    /// <summary>
-    /// Starts keeping the members of <paramref name="page"/> for a post on <see cref="KeptScope.Path"/> by
-    /// <see cref="KeptScope.Visitor"/>, with the values the loaders gave <paramref name="models"/>, sealed with the
-    /// request's seal (<see cref="StateSeals.Current"/>); nothing for a page that keeps none.
-    /// </summary>
+    /// <summary>Notes the graph the loaders built for a post's <paramref name="models"/>, making it the current kept state until disposed.</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="models">The models its loaders built.</param>
+    /// <param name="scope">The path, the visitor and the limits the state is bound to.</param>
+    /// <returns>The kept state, or nothing for a page whose models hold no graph.</returns>
     public static KeptStates? Begin(PageDefinition page, ImmutableArray<object?> models, KeptScope scope)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(scope);
-        return page.Kept.IsDefaultOrEmpty || models.IsDefault ? null : new KeptStates(page, models, scope, StateSeals.Current);
+        return page.Snapshot is null || models.IsDefault ? null : new KeptStates(page.Snapshot, models, scope, StateSeals.Current);
     }
 
-    /// <summary>
-    /// Follows the members of <paramref name="page"/> shown on the desktop at <paramref name="path"/>, with the values the
-    /// loaders gave <paramref name="models"/>, so a command's revalidation carries what the command set onto the models
-    /// created again (<see cref="Carry"/>, then <see cref="Replay"/>), as a post carries it on the web and as a desktop
-    /// Avalonia app keeps its one view model (DESKTOP-158); never the ambient post's, and nothing for a page that keeps none.
-    /// </summary>
+    /// <summary>Notes the graph of models shown without a seal (the desktop's), to carry a command's state across their revalidation.</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="models">The models.</param>
+    /// <param name="path">The page's path.</param>
+    /// <returns>The kept state, or nothing for a page whose models hold no graph.</returns>
     public static KeptStates? Follow(PageDefinition page, ImmutableArray<object?> models, string path)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return page.Kept.IsDefaultOrEmpty || models.IsDefault ? null : new KeptStates(page, models, new KeptScope(path, string.Empty, TimeSpan.Zero) { MaxLength = int.MaxValue }, null, ambient: false);
+        return page.Snapshot is null || models.IsDefault ? null : new KeptStates(page.Snapshot, models, new KeptScope(path, string.Empty, TimeSpan.Zero) { MaxLength = int.MaxValue }, null, ambient: false);
     }
 
-    /// <summary>The purpose a page's kept values are sealed for: the path they were written on, the visitor they were written for and the page's members.</summary>
-    public static string Purpose(string path, string visitor, ImmutableArray<KeptMember> members) =>
-        "Aioros.Keep " + path + " " + visitor + " " + string.Join(",", members.Select(static member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
+    /// <summary>The seal's purpose for a page's snapshot: its path, its visitor and its graph's digest.</summary>
+    /// <param name="path">The request's path.</param>
+    /// <param name="visitor">The visitor.</param>
+    /// <param name="page">The page's graph.</param>
+    /// <returns>The purpose.</returns>
+    public static string Purpose(string path, string visitor, PageSnapshot page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return "Aioros.Keep " + path + " " + visitor + " " + page.Schema;
+    }
 
-    /// <summary>
-    /// The line written before the values inside the seal, which a seal that does not derive its keys by purpose checks
-    /// as well: <c>Aioros.Keep</c> and a digest of the purpose, so a page with many members does not carry their names.
-    /// </summary>
+    /// <summary>The digest of a purpose a snapshot starts with, which names no member.</summary>
+    /// <param name="purpose">The purpose.</param>
+    /// <returns>The digest.</returns>
     public static string Digest(string purpose)
     {
         ArgumentNullException.ThrowIfNull(purpose);
         return "Aioros.Keep " + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(purpose)), 0, 18).Replace('+', '-').Replace('/', '_');
     }
 
-    /// <summary>
-    /// Restores the post's kept values into <paramref name="models"/>, and the culture its view models chose, or returns
-    /// <see langword="false"/> when its <see cref="Field"/> is longer than <see cref="KeptScope.MaxLength"/>, not sealed by
-    /// this server for this page and visitor, expired, holds a member, a value or a culture the page does not have, or one
-    /// the model throws for, and whenever there is no seal: a post with no <see cref="Field"/>, or an empty one, restores
-    /// nothing.
-    /// </summary>
-    public bool Restore(ImmutableDictionary<string, string> form, ImmutableArray<object?> models)
+    /// <summary>Opens the post's sealed snapshot and reads it, choosing the culture it names; <see cref="Apply"/> restores it.</summary>
+    /// <param name="form">The post's form.</param>
+    /// <returns>Whether the snapshot, if any, was this server's for this page and visitor and reads.</returns>
+    public bool Restore(ImmutableDictionary<string, string> form)
     {
         ArgumentNullException.ThrowIfNull(form);
         if (!form.TryGetValue(Field, out var posted) || posted.Length == 0)
@@ -128,39 +146,77 @@ public sealed partial class KeptStates : IDisposable
 
         if (Opened(posted) is not { } plain)
         {
-            return Refuse($"its kept state ({Field}) was not sealed by this server for this path, visitor and page, or has expired");
+            return Refuse($"its kept state ({Field}) was not sealed by this server for this path, visitor and build, or has expired");
         }
 
-        var culture = PageCultures.Mark();
         try
         {
-            using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 2 });
-            if (document.RootElement.ValueKind != JsonValueKind.Object || Left(document.RootElement) is not { } left)
+            using var document = JsonDocument.Parse(plain, new JsonDocumentOptions { MaxDepth = 4 });
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || Dropped(root) is not { } dropped)
             {
-                return Refuse($"its kept state ({Field}) does not name the page's members");
+                return Refuse($"its kept state ({Field}) does not parse");
             }
 
-            var entries = document.RootElement.EnumerateObject().Where(static kept => kept.Name != LeftOutEntry).ToList();
-            var replayed = entries.Where(kept => Replayed(kept.Name, left)).ToList();
-            var builders = replayed.Select(static kept => int.Parse(kept.Name, NumberStyles.None, CultureInfo.InvariantCulture)).ToList();
-            return entries.Where(kept => !Replayed(kept.Name, left)).All(kept => Restored(kept, models, replay: false, after: Index(kept.Name) is { } index && Built(index, builders)))
-                && replayed.TrueForAll(kept => Restored(kept, models, replay: true));
+            if (root.TryGetProperty(CultureEntry, out var culture) && !(culture.ValueKind == JsonValueKind.String && Chose(culture.GetString()!)))
+            {
+                return Refuse($"its kept state ({Field}) names a culture this server does not have");
+            }
+
+            if (!root.TryGetProperty(GraphEntry, out var graph))
+            {
+                return true;
+            }
+
+            _pending = SnapshotRestore.Read(_page, Encoding.UTF8.GetBytes(graph.GetRawText()), dropped, out var why);
+            return _pending is not null || Refuse($"its kept state ({Field}) does not parse: {why}");
         }
         catch (JsonException)
         {
             return Refuse($"its kept state ({Field}) does not parse");
         }
+    }
+
+    /// <summary>Restores the snapshot <see cref="Restore"/> or <see cref="Carry"/> read into <paramref name="models"/>, on the thread that runs the post.</summary>
+    /// <param name="models">The page's models.</param>
+    /// <returns>Whether it was taken back.</returns>
+    public bool Apply(ImmutableArray<object?> models)
+    {
+        if (_pending is not { } pending)
+        {
+            return true;
+        }
+
+        _pending = null;
+        var culture = PageCultures.Mark();
+        try
+        {
+            if (pending.Apply(models))
+            {
+                return true;
+            }
+
+            if (_scope.Log is { } log)
+            {
+                NotRestored(log, _scope.Path, pending.Refusal!);
+            }
+
+            return Refuse($"its kept state ({Field}) could not be restored: {pending.Refusal}");
+        }
         finally
         {
+            pending.Dispose();
             PageCultures.NoteSince(culture);
         }
     }
 
     /// <summary>
-    /// Carries the kept values a command left in <paramref name="ran"/> onto the models created again after it,
-    /// <paramref name="fresh"/>: those that differ from the loaders' values, whose new values the fresh models' are then.
-    /// A model kept across the command (it receives its new data) keeps its values.
+    /// Carries what a command left in <paramref name="ran"/> onto <paramref name="fresh"/>, the models a revalidation created
+    /// again, as what differs from the graph the loaders had built; <see cref="Apply"/> on <paramref name="fresh"/> restores
+    /// it. A model the revalidation kept holds its state already.
     /// </summary>
+    /// <param name="ran">The models the command ran on.</param>
+    /// <param name="fresh">The models created again.</param>
     public void Carry(ImmutableArray<object?> ran, ImmutableArray<object?> fresh)
     {
         if (ran.IsDefault || fresh.IsDefault)
@@ -168,59 +224,20 @@ public sealed partial class KeptStates : IDisposable
             return;
         }
 
-        var culture = PageCultures.Mark();
-        var carried = new List<(int Index, string? Value)>();
-        var left = new HashSet<int>();
-        for (var index = 0; index < _members.Length; index++)
-        {
-            var member = _members[index];
-            if (member.Slot >= ran.Length || member.Slot >= fresh.Length || ReferenceEquals(ran[member.Slot], fresh[member.Slot]))
-            {
-                continue;
-            }
-
-            var value = Read(member, ran);
-            var changed = !string.Equals(value, _loaded[index], StringComparison.Ordinal);
-            _loaded[index] = Read(member, fresh);
-            if (changed && Over(member, value))
-            {
-                left.Add(index);
-                LeftOut(index);
-            }
-            else if (changed)
-            {
-                carried.Add((index, value));
-            }
-        }
-
-        var builders = carried.Where(kept => Replays(kept.Index, left) && _members[kept.Index].Replay is not null).Select(static kept => kept.Index).ToList();
-        foreach (var (index, value) in carried)
-        {
-            var member = _members[index];
-            if (builders.Contains(index))
-            {
-                _replays.Add((member, value, false));
-            }
-            else if (Built(index, builders))
-            {
-                _replays.Add((member, value, true));
-            }
-            else
-            {
-                Write(member, fresh, value);
-            }
-        }
-
-        PageCultures.NoteSince(culture);
+        bool Again(int slot) => slot < ran.Length && slot < fresh.Length && !ReferenceEquals(ran[slot], fresh[slot]);
+        var delta = SnapshotDelta.Between(_page, _baseline, ModelGraph.Capture(_page, ran, Again));
+        _baseline = _baseline.With(ModelGraph.Capture(_page, fresh, Again), Again);
+        _pending?.Dispose();
+        _pending = delta.IsEmpty ? null : SnapshotRestore.Read(_page, Encoding.UTF8.GetBytes(delta.Json()), [], out _);
     }
 
     /// <summary>
-    /// The sealed text of the kept values of <paramref name="models"/> that differ from the loaders', and of the culture
-    /// the view models chose when it is not the one the request started in, or nothing when none does or there is no seal
-    /// to open it again. A member over <see cref="KeptValues.MaxItems"/> items, or one that would take the text past
-    /// <see cref="KeptScope.MaxLength"/>, is left out with a warning, so the next post never carries a state it refuses.
-    /// The text is sealed once per answer, however many parts of it write it.
+    /// The sealed snapshot of what <paramref name="models"/> hold that differs from the graph the loaders built, compressed,
+    /// or nothing when nothing differs or the page has no seal; a member that would take it past the longest state a post
+    /// may carry is left out, the largest first, and named in a warning.
     /// </summary>
+    /// <param name="models">The page's models as the post left them.</param>
+    /// <returns>The sealed text.</returns>
     public string? Written(ImmutableArray<object?> models)
     {
         if (models.IsDefault || _seal is null)
@@ -228,127 +245,79 @@ public sealed partial class KeptStates : IDisposable
             return null;
         }
 
-        var changed = new List<(int Index, string? Value)>();
-        var left = new SortedSet<int>();
-        for (var index = 0; index < _members.Length; index++)
+        var current = ModelGraph.Capture(_page, models);
+        if (current.Problem is { } problem)
         {
-            var value = Read(_members[index], models);
-            if (string.Equals(value, _loaded[index], StringComparison.Ordinal))
+            if (_scope.Log is { } log)
             {
-                continue;
+                NotWalked(log, _scope.Path, problem);
             }
 
-            if (Over(_members[index], value))
-            {
-                Note(index, left);
-                continue;
-            }
-
-            changed.Add((index, value));
+            return null;
         }
 
+        var delta = SnapshotDelta.Between(_page, _baseline, current);
         var culture = Culture();
-        while (changed.Count > 0 || culture is not null)
+        while (!delta.IsEmpty || culture is not null || delta.Dropped.Count > 0)
         {
-            var written = Sealed(_purpose + Json(changed, culture, left));
+            var written = Sealed(Json(delta, culture));
             if (written.Length <= _scope.MaxLength)
             {
                 return written;
             }
 
-            if (changed.Count == 0)
+            if (delta.Largest() is not { } largest)
             {
                 return null;
             }
 
-            var longest = changed.MaxBy(static kept => kept.Value?.Length ?? 0);
-            changed.Remove(longest);
-            Note(longest.Index, left);
+            delta.Drop(largest);
+            if (_scope.Log is { } log)
+            {
+                TooLarge(log, delta.Name(largest), _scope.Path, _scope.MaxLength);
+            }
         }
 
         return null;
     }
 
-    /// <summary>Whether <see cref="Restore"/> or <see cref="Carry"/> left members to restore through their setters (<see cref="Replay"/>).</summary>
-    public bool Replaying => _replays.Count > 0;
-
-    /// <summary>
-    /// Restores, through their setters, the members <see cref="Restore"/> or <see cref="Carry"/> left for it, after every
-    /// other, then the members their hooks build, into what the hooks built (SSR-942): called where the page's models are created (<see cref="IModelThread"/>), as their change hooks may build
-    /// Avalonia objects. Returns <see langword="false"/> when one refuses its value or throws.
-    /// </summary>
-    public bool Replay(ImmutableArray<object?> models)
-    {
-        var replays = _replays.OrderBy(static replay => replay.Quiet).ToList();
-        _replays.Clear();
-        foreach (var (member, text, quiet) in replays)
-        {
-            try
-            {
-                if (member.Slot < models.Length && models[member.Slot] is { } model && !(quiet ? member.Write(model, text) : member.Replay!(model, text)))
-                {
-                    return Refuse($"the kept member {member.Path} refused its value");
-                }
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-                if (_scope.Log is { } log)
-                {
-                    NotRestored(log, error, member.Path, _scope.Path);
-                }
-
-                return Refuse($"the kept member {member.Path} threw when its value was restored");
-            }
-        }
-
-        return true;
-    }
-
+    /// <inheritdoc/>
     public void Dispose()
     {
+        _pending?.Dispose();
+        _pending = null;
         if (_ambient)
         {
             Ambient.Value = _outer;
         }
     }
 
-    /// <summary>The plain text sealed, the same text sealed once for every part of one answer that writes it.</summary>
-    private string Sealed(string plain)
-    {
-        if (_written is not { } written || !string.Equals(written.Plain, plain, StringComparison.Ordinal))
-        {
-            written = (plain, _seal!.Seal(plain));
-            _written = written;
-        }
-
-        return written.Sealed;
-    }
-
-    /// <summary>The culture and the UI culture the view models chose, when they are not those the request started in.</summary>
-    private static string? Culture() =>
-        PageCultures.Following is { } followed && (CultureInfo.CurrentCulture.Name != followed.StartedCulture.Name || CultureInfo.CurrentUICulture.Name != followed.Started.Name)
-            ? CultureInfo.CurrentCulture.Name + "|" + CultureInfo.CurrentUICulture.Name
-            : null;
-
-    private static string Json(List<(int Index, string? Value)> changed, string? culture, SortedSet<int> left)
+    private static string Json(SnapshotDelta delta, string? culture)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            foreach (var (index, value) in changed)
-            {
-                writer.WriteString(index.ToString(CultureInfo.InvariantCulture), value);
-            }
-
             if (culture is not null)
             {
                 writer.WriteString(CultureEntry, culture);
             }
 
-            if (left.Count > 0)
+            if (delta.Dropped.Count > 0)
             {
-                writer.WriteString(LeftOutEntry, string.Join(",", left.Select(static index => index.ToString(CultureInfo.InvariantCulture))));
+                writer.WriteStartArray(LeftOutEntry);
+                foreach (var dropped in delta.Dropped)
+                {
+                    writer.WriteStringValue(dropped);
+                }
+
+                writer.WriteEndArray();
+            }
+
+            if (!delta.IsEmpty)
+            {
+                writer.WritePropertyName(GraphEntry);
+                delta.Write(writer);
             }
 
             writer.WriteEndObject();
@@ -357,98 +326,91 @@ public sealed partial class KeptStates : IDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    /// <summary>The members a post's state names as left out for their size (<see cref="LeftOutEntry"/>), or nothing when the entry is not a list of the page's members.</summary>
-    private HashSet<int>? Left(JsonElement root)
+    private string Sealed(string plain)
     {
-        var left = new HashSet<int>();
-        if (!root.TryGetProperty(LeftOutEntry, out var entry))
+        if (_written is { } written && string.Equals(written.Plain, plain, StringComparison.Ordinal))
         {
-            return left;
+            return written.Sealed;
         }
 
-        if (entry.ValueKind != JsonValueKind.String)
+        var text = Encoding.UTF8.GetBytes(plain);
+        var packed = text.Length >= CompressFrom ? Pack(text) : null;
+        var body = packed ?? text;
+        var payload = new byte[_purpose.Length + 1 + body.Length];
+        _purpose.CopyTo(payload, 0);
+        payload[_purpose.Length] = packed is null ? Plain : Compressed;
+        body.CopyTo(payload, _purpose.Length + 1);
+        var result = _seal!.SealBytes(payload);
+        _written = (plain, result);
+        return result;
+    }
+
+    private static byte[]? Pack(byte[] text)
+    {
+        var buffer = new byte[BrotliEncoder.GetMaxCompressedLength(text.Length)];
+        return BrotliEncoder.TryCompress(text, buffer, out var written, quality: 5, window: 22) && written < text.Length ? buffer[..written] : null;
+    }
+
+    private string? Opened(string posted)
+    {
+        if (_seal is not { } seal || !seal.TryOpenBytes(posted, out var payload) || payload.Length <= _purpose.Length || !payload.AsSpan(0, _purpose.Length).SequenceEqual(_purpose))
         {
             return null;
         }
 
-        foreach (var name in entry.GetString()!.Split(','))
+        var body = payload.AsSpan(_purpose.Length + 1);
+        return payload[_purpose.Length] switch
         {
-            if (!int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= _members.Length)
-            {
-                return null;
-            }
-
-            left.Add(index);
-        }
-
-        return left;
+            Plain => Encoding.UTF8.GetString(body),
+            Compressed => Unpacked(body),
+            _ => null,
+        };
     }
 
-    /// <summary>Whether a post's entry is a member restored through its setter: one whose hooks build state the page never carries, or a member the post left out.</summary>
-    private bool Replayed(string name, HashSet<int> left) =>
-        int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < _members.Length && _members[index].Replay is not null && Replays(index, left);
-
-    private static int? Index(string name) => int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : null;
-
-    /// <summary>Whether a member replayed through its setter builds the member at <paramref name="index"/>, which is then written after it, into what its hooks built.</summary>
-    private bool Built(int index, List<int> builders) =>
-        index < _members.Length && builders.Exists(builder => _members[builder].Slot == _members[index].Slot && !_members[builder].Builds.IsDefaultOrEmpty && _members[builder].Builds.Contains(_members[index].Path));
-
-    private bool Replays(int index, IReadOnlySet<int> left)
+    private static string? Unpacked(ReadOnlySpan<byte> body)
     {
-        var member = _members[index];
-        return member.Replays || (!member.Builds.IsDefaultOrEmpty && left.Any(other => _members[other].Slot == member.Slot && member.Builds.Contains(_members[other].Path)));
-    }
-
-    private void Note(int index, SortedSet<int> left)
-    {
-        left.Add(index);
-        LeftOut(index);
-    }
-
-    private bool Restored(JsonProperty kept, ImmutableArray<object?> models, bool replay, bool after = false)
-    {
-        if (kept.Name == CultureEntry)
-        {
-            return (kept.Value.ValueKind == JsonValueKind.String && Chose(kept.Value.GetString()!)) || Refuse($"its kept state ({Field}) names a culture this server does not have");
-        }
-
-        if (!int.TryParse(kept.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= _members.Length
-            || kept.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
-        {
-            return Refuse($"its kept state ({Field}) names a member the page does not keep");
-        }
-
+        using var input = new MemoryStream(body.ToArray());
+        using var brotli = new BrotliStream(input, CompressionMode.Decompress);
+        var output = new ArrayBufferWriter<byte>();
         try
         {
-            var member = _members[index];
-            var text = kept.Value.GetString();
-            if ((replay && member.Replay is not null) || after)
+            while (brotli.Read(output.GetSpan(16384)) is var read and > 0)
             {
-                _replays.Add((member, text, after));
-                return true;
+                output.Advance(read);
+                if (output.WrittenCount > MaxOpened)
+                {
+                    return null;
+                }
             }
-
-            return Write(member, models, text) || Refuse($"the kept value of {member.Path} does not parse");
         }
-        catch (Exception error) when (error is not OutOfMemoryException)
+        catch (InvalidDataException)
         {
-            if (_scope.Log is { } log)
-            {
-                NotRestored(log, error, _members[index].Path, _scope.Path);
-            }
-
-            return Refuse($"the kept member {_members[index].Path} threw when its value was restored");
+            return null;
         }
+
+        return Encoding.UTF8.GetString(output.WrittenSpan);
     }
 
-    private bool Refuse(string reason)
+    private static ImmutableArray<string>? Dropped(JsonElement root)
     {
-        Refusal = reason;
-        return false;
+        if (!root.TryGetProperty(LeftOutEntry, out var entry))
+        {
+            return [];
+        }
+
+        if (entry.ValueKind != JsonValueKind.Array || entry.EnumerateArray().Any(static item => item.ValueKind != JsonValueKind.String))
+        {
+            return null;
+        }
+
+        return [.. entry.EnumerateArray().Select(static item => item.GetString()!)];
     }
 
-    /// <summary>Puts the post in the culture and the UI culture its view models chose before, as the desktop's thread kept them.</summary>
+    private static string? Culture() =>
+        PageCultures.Following is { } followed && (CultureInfo.CurrentCulture.Name != followed.StartedCulture.Name || CultureInfo.CurrentUICulture.Name != followed.Started.Name)
+            ? CultureInfo.CurrentCulture.Name + "|" + CultureInfo.CurrentUICulture.Name
+            : null;
+
     private static bool Chose(string names)
     {
         var parts = names.Split('|');
@@ -469,58 +431,43 @@ public sealed partial class KeptStates : IDisposable
         }
     }
 
-    private static bool Over(KeptMember member, string? value) => member.Collection && value is not null && !KeptValues.TrySplit(value, out _);
-
-    private void LeftOut(int index)
+    private bool Refuse(string reason)
     {
-        if (_scope.Log is { } log)
-        {
-            TooLarge(log, _members[index].Path, _scope.Path, KeptValues.MaxItems, _scope.MaxLength);
-        }
+        Refusal = reason;
+        return false;
     }
 
-    /// <summary>The kept values a post carries, opened, or nothing when they were not sealed by this server for this page and visitor, its purpose written before them as well.</summary>
-    private string? Opened(string posted) =>
-        _seal is { } seal && seal.TryOpen(posted, out var plain) && plain.StartsWith(_purpose, StringComparison.Ordinal) ? plain[_purpose.Length..] : null;
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The kept state of {Path} could not be restored into the view models built anew: {Reason}; the post is answered as stale and the page loads anew")]
+    private static partial void NotRestored(ILogger logger, string path, string reason);
 
-    private static string? Read(KeptMember member, ImmutableArray<object?> models) =>
-        member.Slot < models.Length && models[member.Slot] is { } model ? member.Read(model) : null;
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The view models of {Path} are not carried to the next post: {Problem}; name what each post may build again in the page's a:Web.Forget")]
+    private static partial void NotWalked(ILogger logger, string path, string problem);
 
-    private static bool Write(KeptMember member, ImmutableArray<object?> models, string? text) =>
-        member.Slot >= models.Length || models[member.Slot] is not { } model || member.Write(model, text);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The kept member {Member} of {Path} threw when its kept value was restored; the post is answered as stale and the page loads anew")]
-    private static partial void NotRestored(ILogger logger, Exception error, string member, string path);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The kept member {Member} of {Path} is left out of the page's kept state: it holds more than {Items} items or takes the state past {Length} characters (SsrOptions.KeptStateMaxLength); name it in the page's a:Web.Forget if each post may build it again")]
-    private static partial void TooLarge(ILogger logger, string member, string path, int items, int length);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The member {Member} of {Path} is left out of the page's kept state: it takes the state past {Length} characters (SsrOptions.KeptStateMaxLength); name it in the page's a:Web.Forget if each post may build it again")]
+    private static partial void TooLarge(ILogger logger, string member, string path, int length);
 }
 
-/// <summary>Where a post's kept values belong: the path it was posted to, the visitor who posted it, how long a sealed state opens, and the log that hears a member left out.</summary>
-/// <param name="Path">The request's path, its base included, as the browser sent it.</param>
-/// <param name="Visitor">The signed-in user, or the anonymous visitor's id.</param>
+/// <summary>The path, the visitor and the limits a post's kept state is bound to.</summary>
+/// <param name="Path">The request's path.</param>
+/// <param name="Visitor">The visitor: the signed-in user's name identifier, or the anonymous visitor's id.</param>
 /// <param name="Lifetime">How long a written state opens.</param>
-/// <param name="Log">Where a kept value that could not be restored or written is reported.</param>
+/// <param name="Log">Where a state left out or not restored is warned of.</param>
 public sealed record KeptScope(string Path, string Visitor, TimeSpan Lifetime, ILogger? Log = null)
 {
-    /// <summary>The longest sealed state written and accepted, <see cref="KeptStates.MaxLength"/> unless the app sets another.</summary>
+    /// <summary>The longest <see cref="KeptStates.Field"/> a post may carry.</summary>
     public int MaxLength { get; init; } = KeptStates.MaxLength;
 }
 
-/// <summary>
-/// Writes the hidden <c>_k</c> field of every answer the request's seal can seal for (<see cref="StateSeals"/>), as Web
-/// Forms wrote its view state on every page: in a post's answer, the sealed values of its kept members that differ from
-/// the loaders' (<see cref="KeptStates"/>), empty when none differs, outside a post or for a page that carries none;
-/// nothing without a seal. Its value is left out of what a slot region's hashes cover, and a region answer carries it in
-/// <see cref="Header"/>, so a state that changed does not make every answer the whole page.
-/// </summary>
+/// <summary>Writes the page's hidden <c>_k</c> field with the post's sealed snapshot (<see cref="KeptStates.Written"/>), empty outside a post, so a compiled plan stays reusable.</summary>
 public sealed record KeepNode : IPlanNode
 {
-    /// <summary>The header a region answer carries the post's <see cref="KeptStates.Field"/> in, empty when it is.</summary>
+    /// <summary>The header a region answer carries the snapshot in.</summary>
     public const string Header = "X-Aioros-Keep";
 
+    /// <summary>The node.</summary>
     public static KeepNode Instance { get; } = new();
 
+    /// <inheritdoc/>
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         if (StateSeals.Current is null)

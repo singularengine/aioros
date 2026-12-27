@@ -12,7 +12,7 @@ namespace Aioros.Generators.Pages;
 /// they make to the type's own methods. A hook is a toolkit's partial <c>On{Member}Changed</c> or
 /// <c>On{Member}Changing</c>, or a handler the type subscribes to the <c>PropertyChanged</c> of an object of another
 /// type, which hooks every member holding that type or a list of it. A member whose hooks build another one that the
-/// web cannot carry is restored through its setter, so the hooks build it again (<see cref="CarriedMembers"/>); so is a
+/// web cannot carry is restored through its setter, so the hooks build it again (<see cref="SnapshotCode"/>); so is a
 /// member the type's own code observes through ReactiveUI (<c>this.WhenAnyValue(x => x.Member)</c>, <c>WhenAny</c>,
 /// <c>ObservableForProperty</c>), whose pipeline builds what never travels: an <c>ObservableAsPropertyHelper</c>, a
 /// command's can-execute, a subscription.
@@ -88,7 +88,7 @@ internal sealed class ChangeHooks
             built.UnionWith(own);
         }
 
-        if ((CarriedTypes.Item(type) ?? type) is INamedTypeSymbol held && _byType.TryGetValue(held.OriginalDefinition.ToDisplayString(), out var observed))
+        if ((GraphTypes.Item(type) ?? type) is INamedTypeSymbol held && _byType.TryGetValue(held.OriginalDefinition.ToDisplayString(), out var observed))
         {
             built.UnionWith(observed);
         }

@@ -21,11 +21,10 @@ public sealed record PageDefinition(
     public LoaderDefinition? Loader { get; init; }
 
     /// <summary>
-    /// The state members of the layouts' and the page's models, the layouts' first, each model's own state (found by the
-    /// build, less <c>a:Web.Forget</c>) before the members <c>a:Web.Keep</c> adds: the web carries those whose values
-    /// differ from what the loaders give a model created anew across posts.
+    /// The view-model graph of the layouts' and the page's models, which the web carries across posts as a snapshot of what
+    /// differs from the graph the loaders build anew; nothing for a page whose models hold no graph.
     /// </summary>
-    public ImmutableArray<KeptMember> Kept { get; init; } = [];
+    public PageSnapshot? Snapshot { get; init; }
 
     /// <summary>The page's design data when it binds a view contract, in design builds only.</summary>
     public PageDesign? Design { get; init; }

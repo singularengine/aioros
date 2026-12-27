@@ -12,4 +12,7 @@
     <ProjectReference Include="..\..\src\Aioros.SignIn\Aioros.SignIn.csproj" />
     <ProjectReference Include="..\..\src\Aioros.Generators\Aioros.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Aioros.Avalonia.Tests\Hosting\FlatSnapshots.cs" Link="Snapshots\FlatSnapshots.cs" />
+  </ItemGroup>
 </Project>

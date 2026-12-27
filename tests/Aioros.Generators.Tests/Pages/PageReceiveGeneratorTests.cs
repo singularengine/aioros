@@ -132,10 +132,13 @@ public sealed class PageReceiveGeneratorTests
             .Xaml("Pages/leaving/Page.axaml", "<TextBlock />", "LeavingModel")
             .Xaml("Pages/form/Page.axaml", "<TextBlock />", "FormModel")
             .Run();
-        var pages = result.Pages(out _);
+        var pages = result.Pages(out var assembly);
 
         Assert.Empty(result.Diagnostics);
-        Assert.Contains(pages.Single(static page => page.Route == "/issues").Kept, static member => member.Path == "Note");
-        Assert.Contains(pages.Single(static page => page.Route == "/issues").Kept, static member => member.Slot == 0 && member.Path == "Filter");
+        var snapshot = pages.Single(static page => page.Route == "/issues").Snapshot!;
+        var shell = Activator.CreateInstance(assembly.GetType("App.Models.ShellModel")!, Activator.CreateInstance(assembly.GetType("App.Models.ShellData")!, "ada"))!;
+        var issue = Activator.CreateInstance(assembly.GetType("App.Models.IssueModel")!, Activator.CreateInstance(assembly.GetType("App.Models.IssueData")!, "7"))!;
+        Assert.Contains("Filter", snapshot.Types[snapshot.Roots[0]!(shell)].Fields);
+        Assert.Contains("Note", snapshot.Types[snapshot.Roots[1]!(issue)].Fields);
     }
 }

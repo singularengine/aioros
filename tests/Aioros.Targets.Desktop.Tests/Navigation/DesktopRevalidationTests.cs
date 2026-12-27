@@ -2,6 +2,7 @@ using Aioros.Navigation;
 using Aioros.Pages;
 using Aioros.Runtime.Pages;
 using Aioros.Targets.Desktop.Navigation;
+using Aioros.Tests.Snapshots;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +52,7 @@ public sealed class DesktopRevalidationTests(DesktopFixture fixture)
         var page = saving with
         {
             Loader = saving.Loader! with { Receive = null },
-            Kept = [new KeptMember(2, "Label", static model => ((Saving)model).Label, static (model, text) => { ((Saving)model).Label = text!; return true; }), new KeptMember(2, "Saved", static model => ((Saving)model).Saved, static (model, text) => { ((Saving)model).Saved = text!; return true; })],
+            Snapshot = FlatSnapshots.Of(2, 3, new FlatMember<Saving>("Label", static model => model.Label, static (model, text) => Set(() => model.Label = text ?? string.Empty)), new FlatMember<Saving>("Saved", static model => model.Saved, static (model, text) => Set(() => model.Saved = text ?? string.Empty))),
         };
         var (revalidated, created, saved, label) = await fixture.OnUiAsync(async () =>
         {
@@ -271,5 +272,11 @@ public sealed class DesktopRevalidationTests(DesktopFixture fixture)
     public sealed class Marker
     {
         public Guid Id { get; } = Guid.NewGuid();
+    }
+
+    private static bool Set(Action set)
+    {
+        set();
+        return true;
     }
 }

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using Aioros.Tests.Snapshots;
 
 namespace Aioros.Targets.Ssr.Tests.Pages;
 
@@ -155,8 +156,8 @@ public sealed class SlotScriptTests
             dial.From = form.GetValueOrDefault("_chg") == "0" ? int.Parse(form["f0"], CultureInfo.InvariantCulture) : dial.From;
             return ValueTask.CompletedTask;
         };
-        KeptMember from = new(0, "From", static model => KeptValues.Format(((Dial)model).From), static (model, text) => KeptValues.TryValue<int>(text, out var value) && Set((Dial)model, value));
-        await using var app = await StartAsync(site, null, cancellationToken, kept: [from]);
+        var from = FlatSnapshots.Of(0, 1, new FlatMember<Dial>("From", static model => KeptValues.Format(model.From), static (model, text) => KeptValues.TryValue<int>(text, out var value) && Set(model, value)));
+        await using var app = await StartAsync(site, null, cancellationToken, kept: from);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var page = await browser.NewPageAsync();
@@ -218,18 +219,18 @@ public sealed class SlotScriptTests
 
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-    private static async Task<WebApplication> StartAsync(Site site, Dial? dial, CancellationToken cancellationToken, bool live = false, ImmutableArray<KeptMember> kept = default)
+    private static async Task<WebApplication> StartAsync(Site site, Dial? dial, CancellationToken cancellationToken, bool live = false, PageSnapshot? kept = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
-        if (!kept.IsDefault)
+        if (kept is not null)
         {
             DataProtectionStateSeal.AddStateSeal(builder.Services);
         }
 
         var app = builder.Build();
-        app.MapAiorosPages([new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => dial ?? new Dial(), [], Live: live) { Kept = kept.IsDefault ? [] : kept }]);
+        app.MapAiorosPages([new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => dial ?? new Dial(), [], Live: live) { Snapshot = kept }]);
         await app.StartAsync(cancellationToken);
         return app;
     }

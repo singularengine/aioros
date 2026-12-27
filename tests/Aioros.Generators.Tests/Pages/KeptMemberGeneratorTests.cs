@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aioros.Pages;
 using Microsoft.CodeAnalysis;
 
 namespace Aioros.Generators.Tests.Pages;
@@ -52,58 +51,6 @@ public sealed class KeptMemberGeneratorTests
         }
         """;
 
-    private const string Members = "Text, Note, Tiny, Byte, Short, UShort, Page, UInt, Long, ULong, Float, Double, Money, Flag, Mode, Day, At, Stamp, Time, Span, Id, Selected, Chosen, Tags, Marked, Pinned, Checked, Modes";
-
-    private const string Carried = "Text, Note, Tiny, Byte, Short, UShort, Page, UInt, Long, ULong, Float, Double, Money, Flag, Mode, Day, At, Stamp, Time, Span, Id, Selected, Chosen, Tags, Marked, Pinned, Modes, Filters";
-
-    [Fact]
-    [Trait("AC", "GENERATOR-412")]
-    public void KeptMembersAreResolvedAgainstTheDataType()
-    {
-        var result = new GeneratorHarness()
-            .Source(Models)
-            .Xaml("Pages/Layout.axaml", "<a:Outlet />", "ShellModel", " a:Web.Keep=\"IsMenuOpen\"")
-            .Xaml("Pages/board/Page.axaml", "<StackPanel DataContext=\"{Binding Filters}\" x:DataType=\"vm:Filters\" a:Web.Keep=\"Status, Search\" />", "BoardModel", $" a:Web.Keep=\"{Members}\"")
-            .Xaml("Pages/plain/Page.axaml", "<TextBlock />", "ShellModel")
-            .Run();
-        var pages = result.Pages(out var assembly);
-        var board = pages.Single(page => page.Route == "/board");
-        var model = assembly.GetType("App.Models.BoardModel")!;
-
-        Assert.Empty(result.Diagnostics);
-        Assert.Empty(result.WarningsAsErrors());
-        Assert.Equal(["0:IsMenuOpen", "1:IsMenuOpen"], pages.Single(page => page.Route == "/plain").Kept.Select(member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
-        Assert.Equal(
-            ["0:IsMenuOpen", .. Carried.Split(", ").Select(member => "1:" + member), "1:Checked"],
-            board.Kept.Select(member => member.Slot.ToString(CultureInfo.InvariantCulture) + ":" + member.Path));
-        foreach (var member in board.Kept.Where(member => member.Slot == 1))
-        {
-            var source = Activator.CreateInstance(model)!;
-            var target = Activator.CreateInstance(model)!;
-            Assert.True(member.Write(target, member.Read(source)), member.Path);
-            Assert.Equal(member.Read(source), member.Read(target));
-        }
-
-        var kept = board.Kept.ToDictionary(member => member.Path);
-        var fresh = Activator.CreateInstance(model)!;
-        Assert.Equal("2026-12-13T10:30:15.0000000Z", kept["At"].Read(fresh));
-        Assert.Equal("List", kept["Mode"].Read(fresh));
-        Assert.Equal("[\"x\",\"y\"]", kept["Tags"].Read(fresh));
-        Assert.True(kept["Selected"].Write(fresh, null));
-        Assert.Null(kept["Selected"].Read(fresh));
-        Assert.True(kept["Modes"].Write(fresh, "[]"));
-        Assert.Equal("[]", kept["Modes"].Read(fresh));
-        Assert.True(kept["Checked"].Write(fresh, "[\"SKU-2\",\"SKU-3\"]"));
-        Assert.Equal("[\"SKU-2\",\"SKU-3\"]", kept["Checked"].Read(fresh));
-        Assert.False(kept["Page"].Write(fresh, "five"));
-        Assert.False(kept["Mode"].Write(fresh, "Grid"));
-        Assert.False(kept["Mode"].Write(fresh, "1"));
-        Assert.False(kept["Flag"].Write(fresh, "yes"));
-        Assert.False(kept["Marked"].Write(fresh, "[\"1\",\"x\"]"));
-        Assert.False(kept["Marked"].Write(fresh, KeptValues.Join(Enumerable.Range(0, KeptValues.MaxItems + 1).Select(item => item.ToString(CultureInfo.InvariantCulture)))));
-        Assert.True(kept["Marked"].Write(fresh, KeptValues.Join(Enumerable.Range(0, KeptValues.MaxItems).Select(item => item.ToString(CultureInfo.InvariantCulture)))));
-    }
-
     [Fact]
     [Trait("AC", "GENERATOR-413")]
     public void AnUnknownKeptMemberIsABuildError()
@@ -125,111 +72,6 @@ public sealed class KeptMemberGeneratorTests
         Assert.Contains(errors, error => error.Message.Contains("'Missing.Status'", StringComparison.Ordinal));
         Assert.Contains(errors, error => error.Message.Contains("'Text'", StringComparison.Ordinal) && error.Message.Contains("template", StringComparison.Ordinal) && error.Line == 4);
         Assert.Contains(errors, error => error.Message.Contains("'Page'", StringComparison.Ordinal) && error.Message.Contains("data context", StringComparison.Ordinal) && error.Line == 5);
-    }
-
-    [Fact]
-    [Trait("AC", "GENERATOR-414")]
-    public void AReadOnlyKeptMemberIsABuildError()
-    {
-        var result = new GeneratorHarness()
-            .Source("""
-                namespace App.Models;
-                public sealed class BoardModel
-                {
-                    public int Count { get; } = 1;
-                    public string Name { get; init; } = "";
-                    public int[] Fixed { get; } = [];
-                }
-                """)
-            .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Count, Name, Fixed\"")
-            .Run();
-        var errors = Errors(result, "AIOROS042");
-
-        Assert.Equal(3, errors.Count);
-        Assert.All(errors, error => Assert.Contains("cannot be set", error.Message, StringComparison.Ordinal));
-        Assert.All(errors, error => Assert.Equal(2, error.Line));
-    }
-
-    [Fact]
-    [Trait("AC", "GENERATOR-415")]
-    public void AKeptMemberOfAnUnsupportedTypeIsABuildError()
-    {
-        var result = new GeneratorHarness()
-            .Source("""
-                namespace App.Models;
-                public sealed record Row(string Name, System.Action Run);
-                public sealed class Plain(int seed) { public int Seed => seed; }
-                public sealed class BoardModel
-                {
-                    public Row Selected { get; set; } = new("a", static () => { });
-                    public System.Collections.Generic.List<Row> Rows { get; set; } = [];
-                    public Plain Other { get; set; } = new(1);
-                    public System.Action Done { get; set; } = static () => { };
-                    public void Pick() => Selected = new("b", static () => { });
-                }
-                """)
-            .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Selected, Rows, Other, Done\"")
-            .Run();
-        var errors = Errors(result, "AIOROS043");
-
-        Assert.Equal(4, errors.Count);
-        Assert.Contains(errors, error => error.Message.Contains("App.Models.Row'", StringComparison.Ordinal) && error.Message.Contains("its field 'Run' cannot be carried", StringComparison.Ordinal));
-        Assert.Contains(errors, error => error.Message.Contains("List<App.Models.Row>", StringComparison.Ordinal));
-        Assert.Contains(errors, error => error.Message.Contains("App.Models.Plain'", StringComparison.Ordinal) && error.Message.Contains("no public parameterless constructor", StringComparison.Ordinal));
-        Assert.Contains(errors, error => error.Message.Contains("System.Action'", StringComparison.Ordinal) && error.Message.Contains("delegate", StringComparison.Ordinal));
-        Assert.All(errors, error => Assert.Contains("DateOnly", error.Message, StringComparison.Ordinal));
-        Assert.All(errors, error => Assert.Equal(2, error.Line));
-    }
-
-    [Fact]
-    [Trait("AC", "GENERATOR-451")]
-    public void AKeptMemberMayBeARecordOfKeptValuesOrACollectionOfRecords()
-    {
-        var result = new GeneratorHarness()
-            .Source("""
-                namespace App.Models;
-                using System.Collections.Immutable;
-                public enum Mode { Board, List }
-                public sealed record Line(int Id, string Name, decimal Price, int? Gift, Mode Mode)
-                {
-                    public string Label => Name + " x" + Id;
-                }
-                public sealed class BoardModel
-                {
-                    public Line Picked { get; set; } = new(1, "Lamp, \"ember\"", 12.5m, null, Mode.List);
-                    public Line? Maybe { get; set; }
-                    public ImmutableList<Line> Cart { get; set; } = [new(2, "Kettle", 30m, 4, Mode.Board), new(3, "Mug", 8.25m, null, Mode.List)];
-                    public System.Collections.Generic.List<Line> Saved { get; set; } = [];
-                    public ImmutableList<int> Seen { get; set; } = [4, 5];
-                }
-                """)
-            .Xaml("Pages/board/Page.axaml", "<TextBlock />", "BoardModel", " a:Web.Keep=\"Picked, Maybe, Cart, Saved, Seen\"")
-            .Run();
-        var board = result.Pages(out var assembly).Single(page => page.Route == "/board");
-        var model = assembly.GetType("App.Models.BoardModel")!;
-        var kept = board.Kept.ToDictionary(member => member.Path);
-
-        Assert.Empty(result.Diagnostics);
-        Assert.Empty(result.WarningsAsErrors());
-        foreach (var member in board.Kept)
-        {
-            var source = Activator.CreateInstance(model)!;
-            var target = Activator.CreateInstance(model)!;
-            Assert.True(member.Write(target, member.Read(source)), member.Path);
-            Assert.Equal(member.Read(source), member.Read(target));
-        }
-
-        var fresh = Activator.CreateInstance(model)!;
-        Assert.Equal("[\"1\",\"Lamp, \\u0022ember\\u0022\",\"12.5\",null,\"List\"]", kept["Picked"].Read(fresh));
-        Assert.Null(kept["Maybe"].Read(fresh));
-        Assert.Equal(KeptValues.Join(["[\"2\",\"Kettle\",\"30\",\"4\",\"Board\"]", "[\"3\",\"Mug\",\"8.25\",null,\"List\"]"]), kept["Cart"].Read(fresh));
-        Assert.True(kept["Saved"].Write(fresh, kept["Cart"].Read(fresh)));
-        Assert.Equal(kept["Cart"].Read(fresh), kept["Saved"].Read(fresh));
-        Assert.True(kept["Cart"].Write(fresh, "[]"));
-        Assert.Equal("[]", kept["Cart"].Read(fresh));
-        Assert.False(kept["Picked"].Write(fresh, "[\"1\",\"Lamp\"]"));
-        Assert.False(kept["Picked"].Write(fresh, "[\"one\",\"Lamp\",\"1\",null,\"List\"]"));
-        Assert.False(kept["Cart"].Write(fresh, KeptValues.Join(["[\"2\",\"Kettle\",\"30\",\"4\",\"Grid\"]"])));
     }
 
     [Fact]
@@ -277,90 +119,10 @@ public sealed class KeptMemberGeneratorTests
         var errors = Errors(result, "AIOROS040");
 
         Assert.Equal([4, 5, 7, 8, 9, 10, 17], errors.Select(error => error.Line));
-        Assert.All(errors, error => Assert.Contains("a:Web.Keep=\"Category, Page, SelectedSku\"", error.Message, StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Contains("already travels across web posts in its snapshot", error.Message, StringComparison.Ordinal));
         Assert.All(errors, error => Assert.Contains("delete the hand-written state property, the attached property and their round-trip tests", error.Message, StringComparison.Ordinal));
         Assert.All(errors.Where((_, index) => index != 1), error => Assert.Contains("a property it binds to its view model", error.Message, StringComparison.Ordinal));
         Assert.Contains("an attached property of this app", errors[1].Message, StringComparison.Ordinal);
-    }
-
-    private const string ObservableToolkits = """
-        namespace CommunityToolkit.Mvvm.ComponentModel
-        {
-            [System.AttributeUsage(System.AttributeTargets.Field | System.AttributeTargets.Property)]
-            public sealed class ObservablePropertyAttribute : System.Attribute { }
-        }
-
-        namespace CommunityToolkit.Mvvm.Input
-        {
-            [System.AttributeUsage(System.AttributeTargets.Method)]
-            public sealed class RelayCommandAttribute : System.Attribute { }
-        }
-
-        namespace ReactiveUI.SourceGenerators
-        {
-            public enum AccessModifier { Public, Protected, Internal, Private, InternalProtected, PrivateProtected, Init }
-
-            [System.AttributeUsage(System.AttributeTargets.Field)]
-            public sealed class ReactiveAttribute : System.Attribute { public AccessModifier SetModifier { get; set; } }
-        }
-        """;
-
-    [Fact]
-    [Trait("AC", "GENERATOR-440")]
-    public void AKeptMemberMayBeThePropertyOfAnObservableField()
-    {
-        const string Model = """
-            namespace App.Models;
-            using CommunityToolkit.Mvvm.ComponentModel;
-            using ReactiveUI.SourceGenerators;
-            public sealed record Row(string Name, System.Action Run);
-            public sealed partial class SystemModel
-            {
-                [ObservableProperty] private string _selectedName = "Earth";
-                [ObservableProperty] private bool m_zoomed;
-                [ObservableProperty] private int count = 2;
-                [Reactive(SetModifier = AccessModifier.Private)] private int _locked;
-                [ObservableProperty] private Row _row = new("a", static () => { });
-                public void Pick() => _row = new("b", static () => { });
-            }
-            """;
-        const string Generated = """
-            namespace App.Models;
-            public sealed partial class SystemModel
-            {
-                public string SelectedName { get => _selectedName; set => _selectedName = value; }
-                public bool Zoomed { get => m_zoomed; set => m_zoomed = value; }
-                public int Count { get => count; set => count = value; }
-                public int Locked { get => _locked; private set => _locked = value; }
-                public Row Row { get => _row; set => _row = value; }
-            }
-            """;
-        var kept = new GeneratorHarness()
-            .Source(ObservableToolkits)
-            .Source(Model)
-            .Generated(Generated)
-            .Xaml("Pages/Page.axaml", "<TextBlock />", "SystemModel", " a:Web.Keep=\"SelectedName, Zoomed, Count\"")
-            .Run();
-        var rejected = new GeneratorHarness()
-            .Source(ObservableToolkits)
-            .Source(Model)
-            .Xaml("Pages/Page.axaml", "<TextBlock />", "SystemModel", " a:Web.Keep=\"Locked, _selectedName, Row\"")
-            .Run();
-        var page = kept.Pages(out var assembly).Single();
-        var model = assembly.GetType("App.Models.SystemModel")!;
-        var source = Activator.CreateInstance(model)!;
-        model.GetProperty("SelectedName")!.SetValue(source, "Mars");
-        model.GetProperty("Zoomed")!.SetValue(source, true);
-        model.GetProperty("Count")!.SetValue(source, 7);
-        var target = Activator.CreateInstance(model)!;
-
-        Assert.DoesNotContain(kept.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.Equal(["SelectedName", "Zoomed", "Count", "Locked"], page.Kept.Select(member => member.Path));
-        Assert.All(page.Kept, member => Assert.True(member.Write(target, member.Read(source)), member.Path));
-        Assert.Equal(("Mars", true, 7), ((string)model.GetProperty("SelectedName")!.GetValue(target)!, (bool)model.GetProperty("Zoomed")!.GetValue(target)!, (int)model.GetProperty("Count")!.GetValue(target)!));
-        Assert.Empty(Errors(rejected, "AIOROS042"));
-        Assert.Single(Errors(rejected, "AIOROS041"), error => error.Message.Contains("'_selectedName'", StringComparison.Ordinal) && error.Message.Contains("App.Models.SystemModel", StringComparison.Ordinal));
-        Assert.Single(Errors(rejected, "AIOROS043"), error => error.Message.Contains("App.Models.Row'", StringComparison.Ordinal));
     }
 
     private static List<(string Message, int Line)> Errors(GeneratorResult result, string id) =>

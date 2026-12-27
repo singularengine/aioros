@@ -13,15 +13,15 @@ internal sealed class CommandStates
 {
     private KeptStates? _kept;
 
-    /// <summary>Follows the kept members of the page shown with <paramref name="models"/>, with the values its loaders gave them; nothing without a page.</summary>
+    /// <summary>Follows the view-model graph of the page shown with <paramref name="models"/>, as its loaders built it; nothing without a page.</summary>
     public void Follow(PageDefinition? page, ImmutableArray<object?> models) =>
-        _kept = page is null ? null : KeptStates.Follow(page with { Kept = [.. page.Kept.Where(member => Recreated(page, member.Slot))] }, models, page.Route);
+        _kept = page is null ? null : KeptStates.Follow(page, [.. models.Select((model, slot) => Recreated(page, slot) ? model : null)], page.Route);
 
     /// <summary>Carries what the command left in <paramref name="ran"/> onto <paramref name="fresh"/>, the models its revalidation created.</summary>
     public void Carry(ImmutableArray<object?> ran, ImmutableArray<object?> fresh)
     {
         _kept?.Carry(ran, fresh);
-        _kept?.Replay(fresh);
+        _kept?.Apply(fresh);
     }
 
     private static bool Recreated(PageDefinition page, int slot) =>

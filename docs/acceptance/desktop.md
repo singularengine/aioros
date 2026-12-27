@@ -203,11 +203,11 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 ### DESKTOP-158: A command's state survives the revalidation of a view model created again
 
-*Precedent: a desktop Avalonia app keeps its one view model, so what a command set stays; the web target carries the page's kept state (`PageDefinition.Kept`) onto the models created again after a command (`KeptStates.Carry`, decision "The framework carries a page's view-model state"), as Livewire keeps a component's properties across its actions. Found in the lab's Shelf and Parcel, whose view models were asked for an Aioros-only `Receive` (`AIOROS017`) to keep what their commands set.*
+*Precedent: a desktop Avalonia app keeps its one view model, so what a command set stays; the web target carries what differs from the graph the loaders built (`PageDefinition.Snapshot`) onto the models created again after a command (`KeptStates.Carry`, decision "The framework snapshots a page's view-model graph"), as Livewire keeps a component's properties across its actions. Found in the lab's Shelf and Parcel, whose view models were asked for an Aioros-only `Receive` (`AIOROS017`) to keep what their commands set.*
 
-- **Given** a page whose loader gives `item 1`, then `item 2`, and whose view model takes it in its constructor, has no `Receive`, and keeps its `Label` (from the data) and `Saved` (set by its `Save` command)
+- **Given** a page whose loader gives `item 1`, then `item 2`, and whose view model takes it in its constructor, has no `Receive`, and whose graph holds its `Label` (from the data) and `Saved` (set by its `Save` command)
 - **When** the page is shown and `Save` is clicked
-- **Then** the navigator raises `CommandSettled` with `true`, the page's `DataContext` is a new view model whose `Saved` is `Saved`, carried from the one the command ran on, and whose `Label` is the loader's fresh `item 2`; the kept members of a model the revalidation keeps (one with `Receive`, or without a loader) are never read (DESKTOP-110).
+- **Then** the navigator raises `CommandSettled` with `true`, the page's `DataContext` is a new view model whose `Saved` is `Saved`, carried from the one the command ran on, and whose `Label` is the loader's fresh `item 2`; the graph of a model the revalidation keeps (one with `Receive`, or without a loader) is never read (DESKTOP-110).
 
 ### DESKTOP-24: Failed or navigating commands revalidate nothing
 
@@ -705,11 +705,11 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 ## Kept page state on the desktop
 
-### DESKTOP-110: The desktop ignores a:Web.Keep
+### DESKTOP-110: The desktop ignores a:Web.Keep and the page's snapshot
 
-- **Given** a page whose XAML lists members in `a:Web.Keep`
+- **Given** a page whose XAML lists members in `a:Web.Keep` and whose build describes its model's graph
 - **When** the desktop target shows it and a button changes a kept member
-- **Then** the page renders as it does without the attribute, the model keeps its state in memory, and nothing is read or written for the kept members.
+- **Then** the page renders as it does without the attribute, the model keeps its state in memory, and no type of the page's snapshot is read or filled.
 
 
 ## Window class

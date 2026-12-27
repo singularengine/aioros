@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+
+namespace Aioros.Generators.Pages;
+
+/// <summary>
+/// The snapshot descriptor of each page (decision "The framework snapshots a page's view-model graph"): the graph's
+/// types the models of its slots are, the fields its files forget (<c>a:Web.Forget</c>) and the given members they do
+/// not keep (<c>a:Web.Keep</c>), and the members restored through their setters because their change hooks build what
+/// the snapshot does not hold. State a page shows that the snapshot cannot hold is <c>AIOROS044</c> at its declaration,
+/// once, unless every page that reaches it forgets it.
+/// </summary>
+internal sealed class SnapshotPages
+{
+    private readonly GeneratorOutput _output;
+    private readonly Compilation _compilation;
+    private readonly ReferencedProjects? _referenced;
+    private readonly IReadOnlyDictionary<string, (string Path, string Text)> _sources;
+    private readonly List<IReadOnlyList<(string Source, INamedTypeSymbol? Model)>> _pages = [];
+    private readonly Dictionary<string, (List<string> Forgotten, List<(string Path, Location At)> Kept)> _files = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Location> _shown = [];
+    private ViewModelGraph _graph = null!;
+
+    public SnapshotPages(GeneratorOutput output, Compilation compilation, ReferencedProjects? referenced, IReadOnlyDictionary<string, (string Path, string Text)> sources)
+    {
+        _output = output;
+        _compilation = compilation;
+        _referenced = referenced;
+        _sources = sources;
+    }
+
+    /// <summary>The page's snapshot descriptor, as the generated member that holds it once every page is known (<see cref="Emit"/>).</summary>
+    public string Initializer(IReadOnlyList<(string Source, INamedTypeSymbol? Model)> slots)
+    {
+        _pages.Add(slots);
+        return SnapshotCode.Class + ".S" + Number(_pages.Count - 1);
+    }
+
+    /// <summary>
+    /// The descriptor of a page's snapshot, as code, or <c>null</c> when no model of its slots has a graph: the root
+    /// switches by slot, the fields it forgets or does not keep, and the members it restores through their setters.
+    /// </summary>
+    private string Descriptor(IReadOnlyList<(string Source, INamedTypeSymbol? Model)> slots)
+    {
+        var roots = slots.Select(slot => slot.Model is { } model ? _graph.Root(model) : null).ToList();
+        if (roots.TrueForAll(static root => root is null))
+        {
+            return "null";
+        }
+
+        var forgotten = new HashSet<int>();
+        var kept = new HashSet<int>();
+        for (var slot = 0; slot < slots.Count; slot++)
+        {
+            if (slots[slot].Model is not { } model || !_sources.TryGetValue(slots[slot].Source, out var file))
+            {
+                continue;
+            }
+
+            var (forgets, keeps) = Lists(slots[slot].Source, file, model);
+            forgotten.UnionWith(forgets.SelectMany(path => Keys(model, path)));
+            foreach (var (path, at) in keeps)
+            {
+                Keep(model, path, at, kept);
+            }
+        }
+
+        forgotten.UnionWith(_graph.Types.Where(static type => type.IsObject).SelectMany(type => type.Fields!.Select((field, index) => (field, Key: Key(type.Index, index))))
+            .Where(found => found.field.Lent && !kept.Contains(found.Key)).Select(static found => found.Key));
+        Reach(roots, forgotten, slots);
+        var replays = Replays(forgotten);
+        return "Page([" + string.Join(", ", roots.Select(static root => root is null ? "null" : SnapshotCode.Root(root))) + "], ["
+            + string.Join(", ", forgotten.OrderBy(static key => key).Select(Number)) + "], [" + string.Join(", ", replays.Select(Number)) + "])";
+    }
+
+    /// <summary>
+    /// The types a model is given by the app's container or a loader rather than builds: the parameters of the pages' and
+    /// layouts' models' constructors and of their <c>Receive</c> methods. A field of one of these types that the model only
+    /// ever assigns from what it was handed is a service or shared data, which the snapshot keeps as the model built anew has it.
+    /// </summary>
+    private HashSet<ITypeSymbol> Services() =>
+        new(_pages.SelectMany(static slots => slots).Select(static slot => slot.Model).OfType<INamedTypeSymbol>()
+            .SelectMany(static model => model.InstanceConstructors.Concat(model.GetMembers("Receive").OfType<IMethodSymbol>()))
+            .SelectMany(static method => method.Parameters).Select(static parameter => parameter.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), SymbolEqualityComparer.Default);
+
+    /// <summary>Adds the generated code for every page added, and reports the state pages show that the snapshot cannot hold.</summary>
+    public void Emit()
+    {
+        if (_pages.Count == 0)
+        {
+            return;
+        }
+
+        var named = KeptMembers.Named(_sources.Values.Select(static source => source.Text));
+        var services = Services();
+        _graph = new ViewModelGraph(_compilation, _referenced, (_, member) => named.Contains(member), type => services.Contains(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), _output.CancellationToken);
+        var descriptors = _pages.ConvertAll(Descriptor);
+        _output.AddSource("AiorosSnapshot.g.cs", new SnapshotCode(_graph).Emit(Builders(), descriptors));
+        foreach (var shown in _shown.OrderBy(static shown => shown.Key))
+        {
+            var key = shown.Key;
+            var at = shown.Value;
+            var type = _graph.Types[key >> 16];
+            var field = type.Fields![key & 0xFFFF];
+            _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UncarriedState, Declared(field.Symbol) ?? at, field.Declaring.Name + "." + field.Member, field.Type.ToDisplayString(), field.Shape!.Why, field.Member));
+        }
+    }
+
+    private (List<string> Forgotten, List<(string Path, Location At)> Kept) Lists(string source, (string Path, string Text) file, INamedTypeSymbol model)
+    {
+        if (!_files.TryGetValue(source, out var lists))
+        {
+            lists = KeptMembers.Lists(_output, _compilation, file.Path, file.Text, model);
+            _files[source] = lists;
+        }
+
+        return lists;
+    }
+
+    /// <summary>The fields a member path from the model names, in every type of the graph its owner can be.</summary>
+    private IEnumerable<int> Keys(INamedTypeSymbol model, string path)
+    {
+        var segments = path.Split('.');
+        ITypeSymbol owner = model;
+        for (var index = 0; index < segments.Length - 1; index++)
+        {
+            if (KeptMembers.Member(_compilation, owner, segments[index]) is not { } next)
+            {
+                return [];
+            }
+
+            owner = GraphTypes.Item(next) is { } item && next.SpecialType != SpecialType.System_String ? item : next;
+        }
+
+        var last = segments[segments.Length - 1];
+        return _graph.Types.Where(type => type.IsObject && Derives(type.Symbol, owner))
+            .SelectMany(type => type.Fields!.Select((field, index) => (field, index)).Where(found => found.field.Member == last || found.field.Name == last).Select(found => Key(type.Index, found.index)));
+    }
+
+    private void Keep(INamedTypeSymbol model, string path, Location at, HashSet<int> kept)
+    {
+        var keys = Keys(model, path).ToList();
+        if (keys.Count == 0)
+        {
+            _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedKeptMember, at, path, model.ToDisplayString(), "it stores no value of its own; keep the member that stores it"));
+            return;
+        }
+
+        foreach (var key in keys)
+        {
+            var field = _graph.Types[key >> 16].Fields![key & 0xFFFF];
+            if (field.Shape is { Kind: HeldAs.Keep } shape)
+            {
+                _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedKeptMember, at, path, field.Type.ToDisplayString(), shape.Why ?? "it is part of what runs the view model (a service, a command, a delegate, a task or a framework object), which the model built anew holds again"));
+            }
+
+            kept.Add(key);
+        }
+    }
+
+    /// <summary>Notes the fields of the types a page reaches that the snapshot cannot hold and the page does not forget.</summary>
+    private void Reach(List<ValueShape?> roots, HashSet<int> forgotten, IReadOnlyList<(string Source, INamedTypeSymbol? Model)> slots)
+    {
+        var at = slots.Select(slot => _sources.TryGetValue(slot.Source, out var file) ? KeptMembers.DataType(file.Path, file.Text) : Location.None).LastOrDefault(static location => location != Location.None) ?? Location.None;
+        var seen = new HashSet<int>();
+        var shapes = new HashSet<int>();
+        var pending = new Stack<ValueShape>(roots.OfType<ValueShape>());
+        while (pending.Count > 0)
+        {
+            var shape = pending.Pop();
+            if (!shapes.Add(shape.Id))
+            {
+                continue;
+            }
+
+            foreach (var inner in shape.Members.Select(static member => member.Shape).Concat(new[] { shape.Inner, shape.Pair?.Key, shape.Pair?.Value }.OfType<ValueShape>()))
+            {
+                pending.Push(inner);
+            }
+
+            foreach (var type in shape.Nodes.Concat(shape.Fallback is { } fallback ? [fallback.Type] : []).Where(type => seen.Add(type.Index)))
+            {
+                foreach (var held in Held(type, forgotten, at))
+                {
+                    pending.Push(held);
+                }
+            }
+        }
+    }
+
+    /// <summary>The shapes a type of the graph holds on the page, its unheld state noted.</summary>
+    private IEnumerable<ValueShape> Held(GraphType type, HashSet<int> forgotten, Location at)
+    {
+        if (type.Item is { } item)
+        {
+            yield return item;
+        }
+
+        for (var index = 0; index < (type.Fields?.Count ?? 0); index++)
+        {
+            var field = type.Fields![index];
+            var key = Key(type.Index, index);
+            if (forgotten.Contains(key) || field.Shape is not { } held)
+            {
+                continue;
+            }
+
+            if (held.Why is not null && (held.Kind == HeldAs.Keep || (held.Nodes.Count == 0 && held.Fallback is null)) && !_shown.ContainsKey(key) && Written(field))
+            {
+                _shown[key] = at;
+            }
+
+            yield return held;
+        }
+    }
+
+    /// <summary>Whether the model's code or a binding writes a field after the instance is built.</summary>
+    private bool Written(GraphField field) => field.Symbol switch
+    {
+        IPropertySymbol { SetMethod: { IsInitOnly: false, DeclaredAccessibility: Accessibility.Public } } => true,
+        IFieldSymbol symbol when symbol.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObservablePropertyAttribute" or "ReactiveAttribute") => true,
+        { } symbol => _graph.Writes(field.Declaring) is var writes && (writes.Assigns(symbol) || writes.Changes(symbol) || writes.AssignsNamed(field.Member) || writes.ChangesNamed(field.Member)),
+        _ => false,
+    };
+
+    /// <summary>The members whose setters a restore runs on this page: their hooks build what it does not hold, or a ReactiveUI pipeline observes them.</summary>
+    private List<int> Replays(HashSet<int> forgotten)
+    {
+        var replays = new List<int>();
+        foreach (var type in _graph.Types.Where(static type => type.IsObject))
+        {
+            for (var index = 0; index < type.Fields!.Count; index++)
+            {
+                var field = type.Fields[index];
+                if (field.Setter is not { } setter)
+                {
+                    continue;
+                }
+
+                var hooks = _graph.Hooks(field.Declaring);
+                var built = Built(type, index).ToList();
+                if (hooks.Observed(setter.Name) || built.Exists(key => forgotten.Contains(key) || type.Fields[key & 0xFFFF].Shape is { Kind: HeldAs.Keep }))
+                {
+                    replays.Add(Key(type.Index, index));
+                }
+            }
+        }
+
+        return replays;
+    }
+
+    /// <summary>The fields each member's hooks build, by member, for those whose built fields a post may leave out for their size.</summary>
+    private IEnumerable<(int Key, IReadOnlyList<int> Built)> Builders() =>
+        _graph.Types.Where(static type => type.IsObject)
+            .SelectMany(type => type.Fields!.Select((field, index) => (Key: Key(type.Index, index), Built: (IReadOnlyList<int>)[.. Built(type, index)])))
+            .Where(static found => found.Built.Count > 0);
+
+    private IEnumerable<int> Built(GraphType type, int index)
+    {
+        var field = type.Fields![index];
+        if (field.Setter is not { } setter)
+        {
+            return [];
+        }
+
+        var names = _graph.Hooks(field.Declaring).Builds(setter.Name, field.Type);
+        return type.Fields.Select((other, position) => (other, position))
+            .Where(found => found.position != index && (names.Contains(found.other.Member) || names.Contains(found.other.Name)))
+            .Select(found => Key(type.Index, found.position));
+    }
+
+    private static bool Derives(ITypeSymbol type, ITypeSymbol owner)
+    {
+        var target = owner.OriginalDefinition;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target))
+            {
+                return true;
+            }
+        }
+
+        return type.AllInterfaces.Any(face => SymbolEqualityComparer.Default.Equals(face.OriginalDefinition, target));
+    }
+
+    /// <summary>Where a member is declared, as a location in its file the diagnostic can name whatever compilation the file belongs to.</summary>
+    private static Location? Declared(ISymbol? symbol) =>
+        symbol?.Locations.FirstOrDefault(static location => location.IsInSource) is { SourceTree: { } tree } location
+            ? Location.Create(tree.FilePath, location.SourceSpan, location.GetLineSpan().Span)
+            : null;
+
+    private static int Key(int type, int field) => (type << 16) | field;
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+}

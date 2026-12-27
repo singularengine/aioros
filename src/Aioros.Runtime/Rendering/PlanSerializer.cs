@@ -259,6 +259,7 @@ public static partial class PlanSerializer
 
         Flag(writer, "b", id.Button);
         Flag(writer, "op", id.Optional);
+        Flag(writer, "ov", id.Overlaid);
         Flag(writer, "sh", id.Shared);
         Flag(writer, "rs", id.Reserved);
         if (id.Command != 0)

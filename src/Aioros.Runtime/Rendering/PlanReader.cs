@@ -76,6 +76,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         Command = element.TryGetProperty("c", out var command) ? command.GetUInt32() : 0,
         Fixed = element.TryGetProperty("x", out var fixedId) ? fixedId.GetInt32() : null,
         Optional = element.TryGetProperty("op", out var optional) && optional.GetBoolean(),
+        Overlaid = element.TryGetProperty("ov", out var overlaid) && overlaid.GetBoolean(),
         Shared = element.TryGetProperty("sh", out var shared) && shared.GetBoolean(),
         Reserved = element.TryGetProperty("rs", out var reserved) && reserved.GetBoolean(),
     };

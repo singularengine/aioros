@@ -3035,3 +3035,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a closed Fluent expander whose chevron was left turned half a turn when the page is written
 - **When** the page is written
 - **Then** the chevron's own class carries no `transform`, the `xfc` rule turns it while the expander is open, and no part of the summary is lifted with a `z-index`.
+
+### ENGINE-972: A post that changes a field inside a flyout is left to the engine
+
+*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post, and a plan writes the flyout's popover as a literal, closed. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. As a theme switch's change is left to the engine (ENGINE-887), so is a change inside a flyout, which a post makes only while the browser shows it.*
+
+- **Given** a button whose `Flyout` holds three radio buttons of one `GroupName`, each bound to one of the model's flags, beside a check box outside it bound to another, and the page's compiled plan
+- **When** a post picks the third radio, naming its field as the change (`_chg`)
+- **Then** the plan refuses it with "it changes a field inside a flyout, which its answer writes open" and the field's name, the engine answers it with the flyout's popover written open (`data-aioros-open`), and a post that changes the check box is answered by the plan.

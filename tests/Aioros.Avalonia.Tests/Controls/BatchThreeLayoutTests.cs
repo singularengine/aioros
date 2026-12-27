@@ -531,15 +531,21 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
                   <TextBlock Text="Recommended for the regional final" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="200" />
                 </StackPanel>
               </Border>
-              <TextBlock Text="Abstract" />
+              <StackPanel>
+                <TextBlock Text="Abstract" />
+                <TextBlock Text="Color is locked and the sound mix comes back on Thursday" TextWrapping="Wrap" MaxWidth="120" HorizontalAlignment="Left" />
+              </StackPanel>
             </DockPanel>
             """;
+        const string Lede = "Color is locked and the sound mix comes back on Thursday";
         var page = await fixture.CompileAsync(Body);
-        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts.Single(static text => text.Text == "Abstract");
-        var web = (await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), 400, 300, [Aioros.Targets.Ssr.Documents.FitScript.Bytes])).Single(static text => text.Text == "Abstract");
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts;
+        var web = await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), 400, 300, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+        var (abstractOnDesktop, abstractOnWeb) = (desktop.Single(static text => text.Text == "Abstract"), web.Single(static text => text.Text == "Abstract"));
 
-        Assert.True(desktop.X < 200, $"the desktop at {desktop.X:0}");
-        Assert.True(Math.Abs(desktop.X - web.X) <= 2, $"the desktop at {desktop.X:0}, the web at {web.X:0}");
+        Assert.True(abstractOnDesktop.X < 200, $"the desktop at {abstractOnDesktop.X:0}");
+        Assert.True(Math.Abs(abstractOnDesktop.X - abstractOnWeb.X) <= 2, $"the desktop at {abstractOnDesktop.X:0}, the web at {abstractOnWeb.X:0}");
+        Assert.True(web.Single(static text => text.Text == Lede).Width <= 121, $"the lede is {web.Single(static text => text.Text == Lede).Width:0} px wide");
     }
 
     [Fact]

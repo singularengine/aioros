@@ -73,8 +73,14 @@ function fit(box) {
 }
 const shrinkAttribute = "data-aioros-shrink";
 let resizing = false;
-function edges(e, c) {
-  return c.boxSizing === "border-box" ? parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth) : 0;
+function frame(c) {
+  return parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
+}
+function stretched(c, own) {
+  if (c.display === "block") return true;
+  if (!c.display.includes("flex") || !c.flexDirection.startsWith("column")) return false;
+  const align = own.alignSelf === "auto" ? c.alignItems : own.alignSelf;
+  return align === "stretch" || align === "normal";
 }
 function shrink() {
   const texts = [...document.querySelectorAll(`[${shrinkAttribute}]`)];
@@ -84,17 +90,20 @@ function shrink() {
     range.selectNodeContents(e);
     const lines = [...range.getClientRects()].filter(r => r.width > 0);
     if (new Set(lines.map(r => Math.round(r.top))).size < 2) return 0;
-    const c = getComputedStyle(e);
-    return { most: parseFloat(c.maxWidth), wide: Math.ceil(Math.max(...lines.map(r => r.right)) - Math.min(...lines.map(r => r.left))) + edges(e, c) };
+    const c = getComputedStyle(e), outer = c.boxSizing === "border-box";
+    return {
+      most: e.getBoundingClientRect().width - (outer ? 0 : frame(c)),
+      wide: Math.ceil(Math.max(...lines.map(r => r.right)) - Math.min(...lines.map(r => r.left))) + (outer ? frame(c) : 0)
+    };
   });
   texts.forEach((e, i) => widest[i] && (e.style.maxWidth = widest[i].wide + "px"));
   const rooms = texts.map((e, i) => {
     const p = e.parentElement, c = p && getComputedStyle(p), own = getComputedStyle(e);
-    if (!widest[i] || !c || !(c.display === "block" || c.display.includes("flex") && c.flexDirection.startsWith("column"))) return 0;
+    if (!widest[i] || !c || !stretched(c, own)) return 0;
     return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(own.marginLeft) - parseFloat(own.marginRight);
   });
   texts.forEach((e, i) => {
-    if (rooms[i] > widest[i].wide + 0.5) e.style.maxWidth = (widest[i].most > 0 ? Math.min(rooms[i], widest[i].most) : rooms[i]) + "px";
+    if (rooms[i] > widest[i].wide + 0.5) e.style.maxWidth = Math.min(rooms[i], widest[i].most) + "px";
   });
 }
 const breakpoints = new Set();

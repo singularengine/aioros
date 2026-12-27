@@ -1095,6 +1095,6 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 *Precedent: Avalonia's `TextBlock.MeasureOverride` desires the width of its text layout, the widest line once the text wraps (`WidthIncludingTrailingWhitespace`, Avalonia 12.2.1), so a centered stack holding a wrapped text in a docked card shrinks the card to that line; CSS gives a box of wrapped text the whole room it wrapped in and cannot shrink it to its widest line, so the fit module narrows a wrapping text in a box sized by its content (`data-aioros-shrink`) to that line, and lets it stretch to the room its box takes from wider content, as Avalonia arranges it. Found in the lab's Jury, whose score card at 390 px, its `Width` reset to `NaN` by a container query, was 195 px on the desktop and 240 px on the web.*
 
-- **Given** a left-docked border holding a centered stack of a 100 px block and the text "Recommended for the regional final" wrapping at `MaxWidth="200"`, beside a text "Abstract"
+- **Given** a left-docked border holding a centered stack of a 100 px block and the text "Recommended for the regional final" wrapping at `MaxWidth="200"`, beside a stack of a text "Abstract" and a left-aligned text wrapping at `MaxWidth="120"`
 - **When** the page is laid out in Chromium 400 px wide with the fit module
-- **Then** "Abstract" starts where it starts on the desktop, under 200 px from the left, within 2 px.
+- **Then** "Abstract" starts where it starts on the desktop, under 200 px from the left, within 2 px, and the left-aligned text keeps within its 120 px: a text is never widened past the width it wrapped in.

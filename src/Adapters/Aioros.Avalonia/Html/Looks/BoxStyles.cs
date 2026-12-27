@@ -432,6 +432,30 @@ internal static class BoxStyles
     }
 
     /// <summary>
+    /// The mark of the only child of a column centered in it with margins of its own (LAYOUT-212): Avalonia's
+    /// <c>Layoutable.ArrangeCore</c> centers it in its slot less its margins, which CSS's auto margins replace, so they
+    /// place it alike only for equal margins in a slot that never grows past the viewport (LAYOUT-213).
+    /// </summary>
+    private const string CenteredMark = "--aioros-centered:1;";
+
+    /// <summary>
+    /// Takes the centered mark out of a box and gives its class, whose rule has its parent center its margin box
+    /// (<c>justify-content:safe center</c>, at its top margin when it overflows); nothing for a box without it.
+    /// </summary>
+    public static string? Centered(StringBuilder style, StyleSheet sheet)
+    {
+        var at = style.ToString().IndexOf(CenteredMark, StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return null;
+        }
+
+        style.Remove(at, CenteredMark.Length);
+        sheet.AddRule("mc", ":has(>.mc){justify-content:safe center}\n");
+        return "mc";
+    }
+
+    /// <summary>
     /// The clip of a clipping border's own shadow: Avalonia clips a visual's whole drawing to its bounds, the shadow Skia
     /// draws outside the border included (<c>ClipToBounds</c> is applied to the visual's content in the compositor), while
     /// CSS's <c>overflow:hidden</c> clips only the children, so a border that casts or eases a shadow is clipped as a whole.
@@ -533,10 +557,10 @@ internal static class BoxStyles
         style.Append(Placed(control) switch
         {
             VerticalAlignment.Stretch when double.IsNaN(control.Height) => Scrolled(control) ? Grows : Fills,
+            VerticalAlignment.Top => string.Empty,
             VerticalAlignment.Bottom => "margin-top:auto;",
-            VerticalAlignment.Center => "margin-top:auto;margin-bottom:auto;",
-            VerticalAlignment.Stretch when control.Margin == default => "margin-top:auto;margin-bottom:auto;",
-            _ => string.Empty,
+            _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 || BoundStyles.Margin(control) || (control.Margin.Top != 0 && Scrolled(control)) => CenteredMark,
+            _ => "margin-top:auto;margin-bottom:auto;",
         });
     }
 

@@ -559,7 +559,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     }
 
     /// <summary>The classes of a control's element: the given ones with its state and responsive classes, then the hash class of its style.</summary>
-    public string Classes(Control control, string? classes, StringBuilder style) => Flags.Classes(control, CssValues.Join(CssValues.Join(classes, Extra(control)), Entrance(control)), style);
+    public string Classes(Control control, string? classes, StringBuilder style) => Flags.Classes(control, CssValues.Join(CssValues.Join(CssValues.Join(classes, Extra(control)), Entrance(control)), BoxStyles.Centered(style, Sheet)), style);
 
     /// <summary>The class of the look a control written mid-transition enters from, or nothing.</summary>
     public string? Entrance(Control control)

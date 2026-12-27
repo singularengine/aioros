@@ -427,4 +427,14 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **When** a post carrying the hidden field as the plan wrote it presses the button of 11 March, and another presses the button of 2 April, a day of the next month the grid shows
 - **Then** the plan answers both (`Rendered`) and leaves the model as the engine's answers to the same posts leave it: 11 March selected in March, then 2 April selected with April 2025 shown, the planned answer marking that day `aria-selected="true"`.
 - **When** a post carries a hidden field that names another view than the one the plan writes for the model (the year view after a header click, or a day clicked with Ctrl held)
-- **Then** the plan leaves it to the engine, naming the calendar's field as one whose posted state it does not write, and the model is left as it was; a press of the header, previous or next button is left to the engine too, as a button the plan holds no command of.
+- **Then** the plan leaves it to the engine, naming the calendar's field as one whose posted state it does not write, and the model is left as it was; a press of the header button is left to the engine too, as a button the plan holds no command of.
+
+### RANGES-178: The previous and next buttons of a Fluent calendar with a bound month and day are answered by the plan
+
+*Precedent: Avalonia's `Calendar.OnPreviousClick` and `Calendar.OnNextClick` in month mode set `DisplayDate` to the first of the shown month moved by one month with a `GregorianCalendar` (`DateTimeHelper.DiscardDayTime`, `DateTimeHelper.AddMonths`), leaving the selected day alone and the date unchanged when the move leaves the calendar's range; ASP.NET Web Forms' calendar raised `VisibleMonthChanged` from the same view state as its selection (RANGES-177). Month navigation is the calendar's most common press after a day's.*
+
+- **Given** a Fluent `Calendar` in `SingleDate` mode whose `DisplayDate` and `SelectedDate` are bound two way to a model showing 31 January 2025 with 18 January selected, planned for each render (ENGINE-965)
+- **When** a post carrying the hidden field as the plan wrote it presses the next button, and another, from a model showing March 2025, presses the previous button
+- **Then** the plan answers both (`Rendered`) and leaves the model as the engine's answers to the same posts leave it: 1 February 2025 shown, then 1 February 2025 shown from March, each a date of no kind, the selected day unchanged, the planned answer showing that month's caption.
+- **When** a post presses the next button with a hidden field naming another month than the one the plan writes for the model
+- **Then** the plan leaves it to the engine, naming the calendar's field as one whose posted state it does not write, and the model is left as it was.

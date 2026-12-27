@@ -154,7 +154,7 @@ internal static class FieldSlots
         {
             CompositeFields.Kind => CompositeFields.Members(field).Select(Written).OfType<string>(),
             RadioFields.Kind => RadioFields.Radios(field).Select(radio => radio.Path).OfType<string>().Select(NegatedFlags.Source).Distinct(StringComparer.Ordinal),
-            FluentCalendarFields.DayKind => FluentCalendarFields.Written(field),
+            FluentCalendarFields.DayKind or FluentCalendarFields.StepKind => FluentCalendarFields.Written(field),
             _ => Written(field) is { } path ? [path] : [],
         };
 
@@ -198,9 +198,9 @@ internal static class FieldSlots
             });
         }
 
-        if (field.Kind == FluentCalendarFields.DayKind)
+        if (FluentCalendarFields.Presses(field.Kind))
         {
-            return FluentCalendarFields.Day(field, slots.Paths);
+            return FluentCalendarFields.Command(field, slots.Paths);
         }
 
         if (field.Kind != "command")

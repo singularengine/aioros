@@ -567,7 +567,7 @@ public static class PlanForms
 
         if (pressed is { } first)
         {
-            if (first.Field.Field!.Kind is not ("flip" or Slots.FluentCalendarFields.DayKind) && !runs(first.Field.Field))
+            if (first.Field.Field!.Kind is not "flip" && !Slots.FluentCalendarFields.Presses(first.Field.Field.Kind) && !runs(first.Field.Field))
             {
                 return null;
             }

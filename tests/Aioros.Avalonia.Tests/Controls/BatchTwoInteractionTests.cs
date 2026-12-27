@@ -70,7 +70,6 @@ public sealed partial class BatchTwoInteractionTests(EngineFixture fixture)
         var heldStatus = await PlanForms.ApplyAsync(planned.Plan, [held], Names.On(planned, held, ("f0", "2025-03-01|Month||c|2025-03-18"), ("_btn", eleventh + "|")), resolver);
         var header = March();
         var headerStatus = await PlanForms.ApplyAsync(planned.Plan, [header], Names.On(planned, header, ("f0", Shown), ("_btn", buttons[0].Groups[1].Value + "|")), resolver);
-        var nextMonth = await PlanForms.ApplyAsync(planned.Plan, [March()], Names.On(planned, March(), ("f0", Shown), ("_btn", buttons[2].Groups[1].Value + "|")), resolver);
 
         Assert.Equal(PostStatus.Rendered, picked.Status);
         Assert.Equal((Local(3, 1), Local(3, 11)), (picked.Planned.Month, picked.Planned.Day));
@@ -88,7 +87,48 @@ public sealed partial class BatchTwoInteractionTests(EngineFixture fixture)
         Assert.Null(heldStatus);
         Assert.Equal(Local(3, 18), held.Day);
         Assert.Null(headerStatus);
-        Assert.Null(nextMonth);
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-178")]
+    public async Task ThePreviousAndNextButtonsOfACalendarWithABoundMonthAndDayAreAnsweredByThePlanAsync()
+    {
+        const string Body = """<Calendar SelectedDate="{Binding Day}" DisplayDate="{Binding Month}" SelectionMode="SingleDate" HorizontalAlignment="Left" />""";
+        static DateTime Local(int month, int day) => new(2025, month, day, 0, 0, 0, DateTimeKind.Local);
+        static LabPractice January() => new(Local(1, 31), Local(1, 18));
+        static LabPractice March() => new(Local(3, 1), Local(1, 18));
+        var february = new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, January());
+        var resolver = new Plans.AdapterSlotResolver();
+        var buttons = Regex.Matches(ControlHarness.OrdinalBody(planned, January()), "<button type=\"submit\" name=\"_btn\" value=\"([0-9]+)\\|\"");
+        var (previous, next) = (buttons[1].Groups[1].Value + "|", buttons[2].Groups[1].Value + "|");
+
+        async Task<(LabPractice Planned, LabPractice Engine, PostStatus? Status, string Answer)> PressAsync(Func<LabPractice> model, string state, string button)
+        {
+            var (mine, theirs) = (model(), model());
+            var status = await PlanForms.ApplyAsync(planned.Plan, [mine], Names.On(planned, mine, ("f0", state), ("_btn", button)), resolver);
+            await fixture.PostInOrderAsync(Body, theirs, ("f0", state), ("_btn", button));
+            return (mine, theirs, status, ControlHarness.OrdinalBody(planned, mine));
+        }
+
+        var forward = await PressAsync(January, "2025-01-31|Month|||2025-01-18", next);
+        var back = await PressAsync(March, "2025-03-01|Month|||2025-01-18", previous);
+        var stale = January();
+        var staleForm = Names.On(planned, stale, ("f0", "2025-02-01|Month|||2025-01-18"), ("_btn", next));
+        var staleStatus = await PlanForms.ApplyAsync(planned.Plan, [stale], staleForm, resolver);
+
+        Assert.Equal(PostStatus.Rendered, forward.Status);
+        Assert.Equal((february, Local(1, 18)), (forward.Planned.Month, forward.Planned.Day));
+        Assert.Equal((forward.Engine.Month, forward.Engine.Day), (forward.Planned.Month, forward.Planned.Day));
+        Assert.Equal(forward.Engine.Month.Kind, forward.Planned.Month.Kind);
+        Assert.Contains(february.ToString("Y", CultureInfo.CurrentCulture.DateTimeFormat), forward.Answer, StringComparison.Ordinal);
+        Assert.Equal(PostStatus.Rendered, back.Status);
+        Assert.Equal((back.Engine.Month, back.Engine.Day), (back.Planned.Month, back.Planned.Day));
+        Assert.Equal((february, DateTimeKind.Unspecified), (back.Planned.Month, back.Planned.Month.Kind));
+        Assert.Equal(back.Engine.Month.Kind, back.Planned.Month.Kind);
+        Assert.Null(staleStatus);
+        Assert.Equal("fields whose posted state it does not write: f0", Names.Rename(EngineFixture.Body(planned, stale), PlanForms.Refusal(planned.Plan, [stale], staleForm, resolver)));
+        Assert.Equal((Local(1, 31), Local(1, 18)), (stale.Month, stale.Day));
     }
 
     [Fact]

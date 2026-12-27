@@ -30,11 +30,12 @@ internal static class FluentCalendarPlans
         context.Plan.Literal("\" value=\"");
         context.Plan.Add(Value(spec));
         context.Plan.Literal("\"><div class=\"ch\">");
-        Header(context, item, spec);
+        var day = Day(context, calendar, spec);
+        Header(context, item, spec, day);
         context.Plan.Literal("<table>");
         CalendarWriters.Titles(context, views.Days);
         context.Plan.Literal("<tbody>");
-        Weeks(context, cells, spec, Day(context, calendar, spec));
+        Weeks(context, cells, spec, day);
         context.Plan.Literal("</tbody></table>");
         CalendarWriters.View(context, views.Year, false, false);
         context.Plan.Literal("</div>");
@@ -62,8 +63,11 @@ internal static class FluentCalendarPlans
         };
     }
 
-    /// <summary>The header button with the caption computed for each render, and the previous and next buttons.</summary>
-    private static void Header(HtmlContext context, CalendarItem item, SlotSpec spec)
+    /// <summary>
+    /// The header button with the caption computed for each render, and the previous and next buttons, whose presses the
+    /// plan runs when it runs a day's (RANGES-178).
+    /// </summary>
+    private static void Header(HtmlContext context, CalendarItem item, SlotSpec spec, SlotSpec? day)
     {
         if (RangeParts.Part<Button>(item, "PART_HeaderButton") is { } header)
         {
@@ -75,8 +79,8 @@ internal static class FluentCalendarPlans
         }
 
         context.Plan.Literal("<span class=\"cn\">");
-        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", CalendarWriters.Up);
-        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", CalendarWriters.Down);
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", CalendarWriters.Up, Step(day, "-1"));
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", CalendarWriters.Down, Step(day, "1"));
         context.Plan.Literal("</span></div>");
     }
 
@@ -97,6 +101,9 @@ internal static class FluentCalendarPlans
         && Forms.FieldSpecs.Written(context.Plan, calendar, Calendar.SelectedDateProperty) is { } selected
             ? new SlotSpec(Runtime.Slots.FluentCalendarFields.DayKind, $"{display}|{selected}")
             : null;
+
+    private static SlotSpec? Step(SlotSpec? day, string months) =>
+        day?.Path is { } paths ? new SlotSpec(Runtime.Slots.FluentCalendarFields.StepKind, paths.Split('|')[0]) { Values = [months] } : null;
 
     /// <summary>The six weeks, each day's button numbered with the buttons as the engine numbers the day buttons it writes.</summary>
     private static void Weeks(HtmlContext context, List<CalendarDayButton> cells, SlotSpec spec, SlotSpec? field)

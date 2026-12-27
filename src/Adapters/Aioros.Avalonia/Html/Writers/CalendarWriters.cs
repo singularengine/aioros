@@ -64,7 +64,7 @@ internal static class CalendarWriters
         context.Plan.Literal("</div>");
     }
 
-    internal static void Navigation(HtmlContext context, Button? button, string name, string content)
+    internal static void Navigation(HtmlContext context, Button? button, string name, string content, SlotSpec? press = null)
     {
         if (button is null)
         {
@@ -72,7 +72,16 @@ internal static class CalendarWriters
         }
 
         context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
-        context.Button(button);
+        if (press is null)
+        {
+            context.Button(button);
+        }
+        else
+        {
+            var command = Forms.ButtonCommands.Mark(button);
+            context.Plan.Id(press, button: true, command: command, fixedId: context.Fields.Add(button, button: true, command: command));
+        }
+
         context.Plan.Literal($"|\" class=\"{name}\"{RangeParts.Disabled(button)}{(name == "nb" ? " aria-hidden=\"true\" tabindex=\"-1\"" : string.Empty)}>{content}</button>");
     }
 

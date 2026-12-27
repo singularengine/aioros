@@ -61,7 +61,7 @@ public static class FluentMonths
         return _ => value;
     }
 
-    private static DateTime Shown(object? value) => value is DateTime date ? date.Date : DateTime.Today;
+    internal static DateTime Shown(object? value) => value is DateTime date ? date.Date : DateTime.Today;
 
     private static List<List<FluentDay>> Weeks(object? owner, DateTime display, DateTime? selected, (DayOfWeek First, bool Highlighted, string Disabled) look)
     {

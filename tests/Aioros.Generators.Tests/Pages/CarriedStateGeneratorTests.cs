@@ -577,6 +577,74 @@ public sealed class CarriedStateGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-693")]
+    public void AStackAndAQueueTravelInTheOrderTheyHoldTheirItems()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                public sealed class LineModel
+                {
+                    public Stack<int> Done { get; } = new();
+                    public Queue<string> Waiting { get; } = new();
+                    public void Push(int step) => Done.Push(step);
+                    public int Pop() => Done.Pop();
+                    public void Enqueue(string name) => Waiting.Enqueue(name);
+                    public string Dequeue() => Waiting.Dequeue();
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "LineModel")
+            .Run();
+        var kept = result.Pages(out var assembly).Single().Kept;
+        var type = assembly.GetType("App.Models.LineModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        foreach (var step in new[] { 1, 2, 3 })
+        {
+            source.Push(step);
+        }
+
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            source.Enqueue(name);
+        }
+
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.All(restored, Assert.True);
+        Assert.Equal([3, 2, 1], new[] { (int)target.Pop(), (int)target.Pop(), (int)target.Pop() });
+        Assert.Equal(["a", "b", "c"], new[] { (string)target.Dequeue(), (string)target.Dequeue(), (string)target.Dequeue() });
+        Assert.False(kept.Single(static member => member.Path == "Done").Write(Activator.CreateInstance(type)!, "seven"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-695")]
+    public void ACollectionTheModelsCodeChangesThatTheWebCannotCarryIsReported()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                public sealed class TagModel
+                {
+                    public TagModel() => History.AddLast("start");
+                    public SortedSet<string> Tags { get; } = new();
+                    public LinkedList<string> History { get; } = new();
+                    public void Tag(string tag) => Tags.Add(tag);
+                }
+                """, "Models/TagModel.cs")
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "TagModel")
+            .Run();
+        var warnings = Warnings(result);
+
+        Assert.Equal([(6, "TagModel.Tags")], warnings.Select(static warning => (warning.Line, warning.Member)));
+        Assert.Contains("System.Collections.Generic.SortedSet<string>", warnings[0].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-465")]
     public void StateTheWebCannotCarryIsReportedAtItsDeclaration()
     {

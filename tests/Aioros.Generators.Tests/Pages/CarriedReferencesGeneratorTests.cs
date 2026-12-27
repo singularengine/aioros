@@ -253,5 +253,34 @@ public sealed class CarriedReferencesGeneratorTests
         Assert.Equal(5, (int)target.Birds);
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-694")]
+    public void ATupleHoldingAViewModelAnotherListHoldsTravelsAsWhichItemItIs()
+    {
+        var undoable = Tallies
+            .Replace("public void Up(Tally tally) => tally.Count++;", "private readonly Stack<(Tally Tally, int Before)> _undo = new();\n    public void Up(Tally tally) { _undo.Push((tally, tally.Count)); tally.Count++; }\n    public void Undo() { if (_undo.TryPop(out var last)) last.Tally.Count = last.Before; }", StringComparison.Ordinal)
+            .Replace("_all.Add(tally);", "_all.Add(tally);\n        _undo.Push((tally, 0));", StringComparison.Ordinal);
+        var result = new GeneratorHarness().Source(undoable).Xaml("Pages/Page.axaml", """<ItemsControl ItemsSource="{Binding Shown}" />""", "CountModel").Run();
+        var kept = result.Pages(out var assembly).Single().Kept.ToList();
+        var type = assembly.GetType("App.Models.CountModel")!;
+        var source = (dynamic)Activator.CreateInstance(type)!;
+        source.Add("Kingfisher", "Water");
+        source.Up(At(source.Shown, 0));
+        var texts = kept.Select(member => member.Read((object)source)).ToList();
+        var target = (dynamic)Activator.CreateInstance(type)!;
+        var restored = kept.Select((member, index) => member.Write((object)target, texts[index])).ToList();
+        target.Undo();
+        var once = (int)target.Birds;
+        target.Undo();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.All(restored, Assert.True);
+        Assert.Equal("""["[\u0022@0.0\u0022,\u00222\u0022]","[\u0022@0.2\u0022,\u00220\u0022]"]""", texts[kept.FindIndex(static member => member.Path == "_undo")]);
+        Assert.Equal(4, once);
+        Assert.Equal(2, (int)At(target.Shown, 0).Count);
+        Assert.Equal(0, (int)At(target.Shown, 2).Count);
+        Assert.Equal(3, (int)target.Birds);
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

@@ -61,6 +61,11 @@ internal static class CarriedLeaf
                 : null;
         }
 
+        if (entry.Tupled)
+        {
+            return CarriedTuples.Text(code, entry, owner, read);
+        }
+
         if (entry.Sources is { } sources)
         {
             return HeldText(code, entry, sources, owner, read);
@@ -106,6 +111,11 @@ internal static class CarriedLeaf
             return Read(code, entry.List!, owner) is { } list && Assign(code, entry, owner, "v") is { } set
                 ? "if (!" + Items + ".TryFind<" + CarriedCode.Name(entry.Type) + ">(" + Sequence(entry, list) + ", " + text + ", " + Key(ItemKey(code, entry)) + ", out var v)) return false; " + set
                 : null;
+        }
+
+        if (entry.Tupled)
+        {
+            return CarriedTuples.Write(code, entry, owner, text, read);
         }
 
         if (Codec(code, entry, out _) is not { } codec)

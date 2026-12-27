@@ -1080,6 +1080,30 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated, a command adds a new tally and the model's kept members are read and written into a new model
 - **Then** the shown list travels as places in the private list (`@0.n`) and is restored after it, so the new model's shown tally is the very instance its private list holds; the private list, whose items no list it reads holds, travels with its items' texts.
 
+### GENERATOR-693: A stack and a queue travel in the order they hold their items
+
+*Precedent: `Stack<T>` enumerates from its top and `Queue<T>` from its front, and an undo history or a pending queue is the state the desktop's instance keeps between clicks, as Web Forms' view state keeps any serializable collection a page holds. Found in the lab's Birdsong, whose undo history, a `Stack<T>`, was neither carried nor reported, so Ctrl+Z after a post undid nothing.*
+
+- **Given** a view model with a get-only `Stack<int>` and a get-only `Queue<string>` its commands push to, pop from, enqueue to and dequeue from
+- **When** the page registry is generated, commands push 1, 2 and 3 and enqueue `a`, `b` and `c`, and the model's kept members are read and written into a new model
+- **Then** no diagnostic is reported; the new model's stack pops 3, 2 and 1 and its queue dequeues `a`, `b` and `c`; a text that is not a list of the items is refused.
+
+### GENERATOR-694: A tuple holding a view model another list holds travels as which item it is
+
+*Precedent: GENERATOR-689 and GENERATOR-692 carry a list's items as their places in the lists that hold them; an undo history of `(Tally Tally, int Before)` holds the very tallies the page shows, so an undo on the desktop changes the tile and the totals at once. A value tuple's fields are read and built again by position (`Item1`, `Item2`), the names being the build's.*
+
+- **Given** the view model of GENERATOR-692 with a get-only `Stack<(Tally Tally, int Before)>` its commands push to before they change a tally and pop from to undo, the tallies held by its private list
+- **When** the page registry is generated, a command adds a tally, another counts a tally up, and the model's kept members are read and written into a new model whose undo then runs twice
+- **Then** no diagnostic is reported; the history travels as each tally's place in the private list (`@0.n`) and its count before; the new model's undos set the very tallies its lists hold back, the counted one to its count before and the added one to 0, so the totals follow.
+
+### GENERATOR-695: A collection the model's code changes that the web cannot carry is reported
+
+*Precedent: GENERATOR-465 reports state the web cannot carry; a get-only collection of a type the web does not know, changed in place by a command, was left out with no word, so its state vanished on the next post. Found in the lab's Birdsong, whose `Stack<T>` undo history was dropped this way.*
+
+- **Given** a view model with a get-only `SortedSet<string>` its command adds to, and one of `LinkedList<string>` only its constructor fills
+- **When** the page registry is generated
+- **Then** the sorted set is `warning AIOROS044` at its declaration, naming the member and its type; the linked list, which no command changes, is not reported.
+
 ## Gradient key frames
 
 ### GENERATOR-445: A key frame animation between gradients over a style's brush is reported

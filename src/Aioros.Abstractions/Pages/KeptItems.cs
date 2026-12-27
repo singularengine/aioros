@@ -288,6 +288,69 @@ public static class KeptItems
         }
     }
 
+    /// <summary>Refills a stack in place with <paramref name="items"/>, listed from its top as it enumerates them, so it pops them in that order (GENERATOR-693).</summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="target">The stack.</param>
+    /// <param name="items">Its items, from the top.</param>
+    public static void Refill<T>(Stack<T> target, IReadOnlyList<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(items);
+        target.Clear();
+        for (var index = items.Count - 1; index >= 0; index--)
+        {
+            target.Push(items[index]);
+        }
+    }
+
+    /// <summary>Refills a queue in place with <paramref name="items"/>, listed from its front, so it dequeues them in that order (GENERATOR-693).</summary>
+    /// <typeparam name="T">The items' type.</typeparam>
+    /// <param name="target">The queue.</param>
+    /// <param name="items">Its items, from the front.</param>
+    public static void Refill<T>(Queue<T> target, IReadOnlyList<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(items);
+        target.Clear();
+        foreach (var item in items)
+        {
+            target.Enqueue(item);
+        }
+    }
+
+    /// <summary>
+    /// The text of an item a value holds (a tuple's field): its place in the first of <paramref name="sources"/> that holds
+    /// that very instance, as <see cref="JoinHeld{T}"/> writes it, or its own text for one none of them holds (GENERATOR-694).
+    /// </summary>
+    /// <typeparam name="T">The item's type.</typeparam>
+    /// <param name="sources">The lists the model builds that hold such items, in a fixed order.</param>
+    /// <param name="item">The item, or nothing.</param>
+    /// <param name="text">The text of an item's state.</param>
+    /// <returns>The item's text, or <see langword="null"/> for no item.</returns>
+    public static string? Hold<T>(IReadOnlyList<IEnumerable<T>?> sources, T? item, Func<T, string?> text)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(text);
+        return item is null ? null : Place(sources, item) ?? text(item);
+    }
+
+    /// <summary>Reads an item written by <see cref="Hold{T}"/>: the very instance a source holds at its place, or one built from its own text.</summary>
+    /// <typeparam name="T">The item's type.</typeparam>
+    /// <param name="sources">The lists the model builds that hold such items, in the order the text was written with.</param>
+    /// <param name="text">The item's text.</param>
+    /// <param name="parse">Builds an item from its own text, or returns <see langword="false"/> when the text is not one.</param>
+    /// <param name="item">The item.</param>
+    /// <returns>Whether the text names a place a source has, or is an item's own text.</returns>
+    public static bool TryHold<T>(IReadOnlyList<IEnumerable<T>?> sources, string? text, KeptParse<T?> parse, out T? item)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(parse);
+        item = null;
+        return text is null || (text.StartsWith(HeldMark) ? Placed(sources, text, out item) : parse(text, out item) && item is not null);
+    }
+
     /// <summary>The text of the item a member refers to among a list's items: its key, or its place; nothing when it refers to none of them.</summary>
     /// <typeparam name="T">The items' type.</typeparam>
     /// <param name="items">The list.</param>

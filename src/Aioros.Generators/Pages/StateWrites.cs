@@ -21,7 +21,7 @@ internal sealed class StateWrites
     private static readonly HashSet<string> Verbs = new(StringComparer.Ordinal)
     {
         "Add", "AddRange", "Insert", "InsertRange", "Remove", "RemoveAt", "RemoveAll", "RemoveRange", "RemoveWhere", "Clear", "Move",
-        "Sort", "Reverse", "Push", "Pop", "Enqueue", "Dequeue", "TryAdd", "TryRemove", "UnionWith", "ExceptWith", "IntersectWith", "SymmetricExceptWith",
+        "Sort", "Reverse", "Push", "Pop", "TryPop", "Enqueue", "Dequeue", "TryDequeue", "TryAdd", "TryRemove", "UnionWith", "ExceptWith", "IntersectWith", "SymmetricExceptWith",
     };
 
     private readonly HashSet<ISymbol> _assigned = new(SymbolEqualityComparer.Default);

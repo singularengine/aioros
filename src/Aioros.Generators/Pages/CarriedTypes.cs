@@ -16,6 +16,8 @@ internal static class CarriedTypes
     {
         ["System.Collections.Generic.List<T>"] = CarriedShape.List,
         ["System.Collections.Generic.HashSet<T>"] = CarriedShape.Set,
+        ["System.Collections.Generic.Stack<T>"] = CarriedShape.Stack,
+        ["System.Collections.Generic.Queue<T>"] = CarriedShape.Queue,
         ["System.Collections.ObjectModel.ObservableCollection<T>"] = CarriedShape.Observable,
         ["System.Collections.Immutable.ImmutableArray<T>"] = CarriedShape.ImmutableArray,
         ["System.Collections.Immutable.ImmutableList<T>"] = CarriedShape.ImmutableList,
@@ -53,8 +55,8 @@ internal static class CarriedTypes
         _ => null,
     };
 
-    /// <summary>Whether a get-only member holding the type is refilled in place: a list, a hash set or an observable collection.</summary>
-    public static bool Refillable(ITypeSymbol type) => Shape(type) is CarriedShape.List or CarriedShape.Set or CarriedShape.Observable && type is INamedTypeSymbol;
+    /// <summary>Whether a get-only member holding the type is refilled in place: a list, a hash set, an observable collection, a stack or a queue.</summary>
+    public static bool Refillable(ITypeSymbol type) => Shape(type) is CarriedShape.List or CarriedShape.Set or CarriedShape.Observable or CarriedShape.Stack or CarriedShape.Queue && type is INamedTypeSymbol;
 
     /// <summary>The code that builds a collection of the shape from <paramref name="items"/>, a list or an immutable array of the items, or a dictionary of the entries.</summary>
     public static string Build(CarriedShape shape, string type, string item, string items) => shape switch
@@ -63,6 +65,8 @@ internal static class CarriedTypes
         CarriedShape.List or CarriedShape.Sequence => "new global::System.Collections.Generic.List<" + item + ">(" + items + ")",
         CarriedShape.Set => "new global::System.Collections.Generic.HashSet<" + item + ">(" + items + ")",
         CarriedShape.Observable => "new global::System.Collections.ObjectModel.ObservableCollection<" + item + ">(" + items + ")",
+        CarriedShape.Stack => "new global::System.Collections.Generic.Stack<" + item + ">(global::System.Linq.Enumerable.Reverse(" + items + "))",
+        CarriedShape.Queue => "new global::System.Collections.Generic.Queue<" + item + ">(" + items + ")",
         CarriedShape.ImmutableArray => "global::System.Collections.Immutable.ImmutableArray.CreateRange(" + items + ")",
         CarriedShape.ImmutableList => "global::System.Collections.Immutable.ImmutableList.CreateRange(" + items + ")",
         CarriedShape.ImmutableSet => "global::System.Collections.Immutable.ImmutableHashSet.CreateRange(" + items + ")",
@@ -81,11 +85,15 @@ internal static class CarriedTypes
         INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable => Data(nullable.TypeArguments[0], declared),
         INamedTypeSymbol { IsTupleType: true } => true,
         INamedTypeSymbol { TypeKind: TypeKind.Delegate } => false,
-        INamedTypeSymbol named when Shape(named) is not null || Dictionary(named) => named.TypeArguments.Any(argument => Data(argument, declared) || Plain(argument)),
+        INamedTypeSymbol named when Shape(named) is not null || Dictionary(named) || Sequence(named) => named.TypeArguments.Any(argument => Data(argument, declared) || Plain(argument)),
         INamedTypeSymbol named when declared(named) => true,
         INamedTypeSymbol named => named.IsValueType && named.ContainingNamespace?.ToDisplayString() is { } space && space.StartsWith("Avalonia", StringComparison.Ordinal),
         _ => false,
     };
+
+    /// <summary>Whether the type is a generic collection of any kind other than a string: one that enumerates its items as <c>IEnumerable&lt;T&gt;</c>.</summary>
+    public static bool Sequence(ITypeSymbol type) =>
+        type is INamedTypeSymbol { IsGenericType: true } named && named.AllInterfaces.Prepend(named).Any(static face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T);
 
     private static bool Plain(ITypeSymbol type) => type.SpecialType is not SpecialType.None || type.TypeKind == TypeKind.Enum;
 
@@ -100,6 +108,8 @@ internal enum CarriedShape
     List,
     Set,
     Observable,
+    Stack,
+    Queue,
     ImmutableArray,
     ImmutableList,
     ImmutableSet,

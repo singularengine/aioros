@@ -24,7 +24,7 @@ public static class CalendarMonths
         ArgumentNullException.ThrowIfNull(paths);
         switch (spec.Argument)
         {
-            case "fluent-caption" or "fluent-days":
+            case "fluent-state" or "fluent-caption" or "fluent-weeks" or "fluent-week" or "fluent-open" or "fluent-close":
                 return FluentMonths.Getter(spec, paths);
             case "shown":
                 return static week => ((CalendarWeek)week!).Shown ? "shown" : "hidden";

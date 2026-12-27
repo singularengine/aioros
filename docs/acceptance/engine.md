@@ -2982,11 +2982,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 
 ### ENGINE-965: A calendar with a bound month and day is planned for each render
 
-*Precedent: Avalonia's `CalendarItem` lays out the shown month as six weeks from the first day of the week before the month's first day (a whole week of the month before when the month starts the week), each day button marked inactive, today or selected, under a header in the culture's year and month pattern; react-day-picker computes its month the same way for each render. The plan refused a Fluent calendar whose `SelectedDate` or `DisplayDate` is bound. Found in the lab's Etude, whose practice log binds both.*
+*Precedent: Avalonia's `CalendarItem` lays out the shown month as six weeks from the first day of the week before the month's first day (a whole week of the month before when the month starts the week), each day button marked inactive, today or selected, under a header in the culture's year and month pattern; react-day-picker computes its month the same way for each render. The plan refused a Fluent calendar whose `SelectedDate` or `DisplayDate` is bound. Found in the lab's Etude, whose practice log binds both. The calendar writes its days as posting buttons and keeps what it shows in a hidden field (#308's day clicks), so the plan computes that state, the caption and the days, and numbers each day's button as the engine numbers the buttons it writes.*
 
 - **Given** a calendar whose shown month and selected day are bound
 - **When** the page is planned and rendered for a model with another month, whose selected day falls in the next month's days the grid shows
-- **Then** the plan reproduces Avalonia's render: the caption "September 2024" and that day marked as another month's and selected.
+- **Then** the plan reproduces Avalonia's render: the hidden field's state names the shown date and the selected day (`2024-09-01|Month|||2024-10-02`), the header button's caption is "September 2024", and that day is marked as another month's and selected, its button out of the tab sequence.
 
 ### ENGINE-966: An app's control whose code sets its classes from a value its template shows is learned per value
 

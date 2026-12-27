@@ -292,8 +292,9 @@ public sealed class BatchTwoLayoutTests(EngineFixture fixture)
         var planned = await fixture.PlansLikeAvaloniaAsync(Body, LabPractice.First, LabPractice.Other);
         var body = EngineFixture.Body(planned, LabPractice.Other);
 
-        Assert.Contains("<span>September 2024</span>", body, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"o s\" aria-selected=\"true\">2</td>", body, StringComparison.Ordinal);
+        Assert.Contains("value=\"2024-09-01|Month|||2024-10-02\"", body, StringComparison.Ordinal);
+        Assert.Matches("class=\"hb\">September 2024</button>", body);
+        Assert.Matches("<td class=\"o s\" aria-selected=\"true\"><button type=\"submit\" name=\"_btn\" value=\"\\d+\\|\" tabindex=\"-1\">2</button></td>", body);
     }
 
     [Fact]

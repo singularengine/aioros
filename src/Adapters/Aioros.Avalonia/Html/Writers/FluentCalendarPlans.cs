@@ -1,0 +1,103 @@
+using System.Globalization;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Calendar = Avalonia.Controls.Calendar;
+
+namespace Aioros.Avalonia.Html.Writers;
+
+/// <summary>
+/// A Fluent calendar whose shown month or selection is bound, planned as Avalonia lays out its month for each render
+/// (ENGINE-965): its hidden field's state, its header's caption and its six weeks of day buttons are slots computed with
+/// date arithmetic (<see cref="Runtime.Slots.FluentMonths"/>), its navigation buttons and its hidden year view written as
+/// <see cref="CalendarWriters"/> writes them. One the plan cannot follow (a bound month it cannot read, blackout days, a
+/// display range, another view or selection mode) fails the plan with its reason.
+/// </summary>
+internal static class FluentCalendarPlans
+{
+    public static void Write(HtmlContext context, Calendar calendar, CalendarItem item, (Grid Days, Grid Year) views, string classes)
+    {
+        var cells = views.Days.Children.OfType<CalendarDayButton>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn).ToList();
+        if (Spec(context, calendar, cells) is not { } spec)
+        {
+            return;
+        }
+
+        context.Plan.Literal($"<div data-aioros-calendar class=\"{classes}\"><input type=\"hidden\" name=\"f");
+        context.Field(calendar);
+        context.Plan.Literal("\" value=\"");
+        context.Plan.Add(Value(spec));
+        context.Plan.Literal("\"><div class=\"ch\">");
+        Header(context, item, spec);
+        context.Plan.Literal("<table>");
+        CalendarWriters.Titles(context, views.Days);
+        context.Plan.Literal("<tbody>");
+        Weeks(context, cells, spec);
+        context.Plan.Literal("</tbody></table>");
+        CalendarWriters.View(context, views.Year, false, false);
+        context.Plan.Literal("</div>");
+    }
+
+    /// <summary>The slot of the calendar's month, or nothing when the plan cannot follow it, which then fails with its reason.</summary>
+    private static SlotSpec? Spec(HtmlContext context, Calendar calendar, List<CalendarDayButton> cells)
+    {
+        if (calendar.DisplayMode != CalendarMode.Month || calendar.SelectionMode is not (CalendarSelectionMode.SingleDate or CalendarSelectionMode.None)
+            || calendar.BlackoutDates.Count > 0 || calendar.DisplayDateStart is not null || calendar.DisplayDateEnd is not null || cells.Count != 42)
+        {
+            context.Plan.Fail("a Calendar with a bound SelectedDate or DisplayDate that shows blackout days, a display range, a year or a range of days");
+            return null;
+        }
+
+        if (Path(context, calendar, Calendar.DisplayDateProperty) is not { } display || Path(context, calendar, Calendar.SelectedDateProperty) is not { } selected || display.Length == 0)
+        {
+            context.Plan.Fail("a Calendar whose bound SelectedDate or DisplayDate the plan cannot follow, or whose shown month is not bound");
+            return null;
+        }
+
+        return new SlotSpec("calendar", $"{display}|{selected}", "fluent-state")
+        {
+            Values = [((int)calendar.FirstDayOfWeek).ToString(CultureInfo.InvariantCulture), calendar.IsTodayHighlighted ? "1" : "0", Runtime.Slots.FluentMonths.Kept(calendar.DisplayDate), Runtime.Slots.FluentMonths.Kept(calendar.SelectedDate), RangeParts.Disabled(cells[0])],
+        };
+    }
+
+    /// <summary>The header button with the caption computed for each render, and the previous and next buttons.</summary>
+    private static void Header(HtmlContext context, CalendarItem item, SlotSpec spec)
+    {
+        if (RangeParts.Part<Button>(item, "PART_HeaderButton") is { } header)
+        {
+            context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
+            context.Button(header);
+            context.Plan.Literal($"|\" class=\"hb\"{RangeParts.Disabled(header)}>");
+            context.Plan.Add(Value(spec with { Argument = "fluent-caption" }));
+            context.Plan.Literal("</button>");
+        }
+
+        context.Plan.Literal("<span class=\"cn\">");
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", CalendarWriters.Up);
+        CalendarWriters.Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", CalendarWriters.Down);
+        context.Plan.Literal("</span></div>");
+    }
+
+    /// <summary>The six weeks, each day's button numbered with the buttons as the engine numbers the day buttons it writes.</summary>
+    private static void Weeks(HtmlContext context, List<CalendarDayButton> cells, SlotSpec spec)
+    {
+        var command = Forms.ButtonCommands.Mark(cells[0]);
+        var field = Forms.FieldSpecs.Of(context.Plan, cells[0]);
+        cells.ForEach(cell => context.Fields.Add(cell, button: true, command: command));
+        var open = new SlotSpec("calendar", null, "fluent-open");
+        var week = open with { Argument = "fluent-week" };
+        var days = new RepeatNode(Slots.Getter(week), [Value(open, raw: true), new IdNode { Field = field, Button = true, Command = command }, Value(open with { Argument = "fluent-close" }, raw: true)]) { Source = week };
+        var weeks = spec with { Argument = "fluent-weeks" };
+        context.Plan.Add(new RepeatNode(Slots.Getter(weeks), [new LiteralNode("<tr>"), days, new LiteralNode("</tr>")]) { Source = weeks });
+    }
+
+    private static ValueNode Value(SlotSpec spec, bool raw = false) => new(Slots.Getter(spec), Raw: raw) { Source = spec };
+
+    /// <summary>The path a bound date reads from the scope, an empty one for a date the page sets, or nothing for one the plan cannot read.</summary>
+    private static string? Path(HtmlContext context, Calendar calendar, global::Avalonia.AvaloniaProperty property) =>
+        !LocalBindings.IsBound(calendar, property) ? string.Empty
+        : context.Plan.BoundPath(calendar, property) is { } path && !path.StartsWith('^') ? path
+        : null;
+}

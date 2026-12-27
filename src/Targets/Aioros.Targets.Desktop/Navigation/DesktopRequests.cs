@@ -47,6 +47,8 @@ internal static class DesktopRequests
     }
 
     /// <summary>The theme a name asks for: <c>dark</c>, <c>light</c>, <c>system</c>, or otherwise the other one than <paramref name="current"/>.</summary>
+    private static bool _watching;
+
     public static ThemeVariant Variant(string name, ThemeVariant current) => name switch
     {
         "dark" => ThemeVariant.Dark,
@@ -68,9 +70,26 @@ internal static class DesktopRequests
         }
     }
 
-    /// <summary>Keeps relative links in the window and hides "open in the desktop app" links, since the window is the app.</summary>
+    /// <summary>
+    /// Keeps relative links in the window and hides "open in the desktop app" links, since the window is the app; a link a
+    /// template builds later (a tab's <c>ContentTemplate</c>, a list's items) is kept inside as its <c>NavigateUri</c> is set,
+    /// by a class handler that sees every hyperlink button (DESKTOP-159).
+    /// </summary>
     public static void KeepLinksInside(Control root)
     {
+        if (!_watching)
+        {
+            _watching = true;
+            HyperlinkButton.NavigateUriProperty.Changed.AddClassHandler<HyperlinkButton>(static (link, change) =>
+            {
+                if (change.NewValue is Uri { IsAbsoluteUri: false } relative)
+                {
+                    Web.SetHref(link, relative.OriginalString);
+                    link.SetCurrentValue(HyperlinkButton.NavigateUriProperty, null);
+                }
+            });
+        }
+
         foreach (var opener in root.GetLogicalDescendants().OfType<Control>().Prepend(root).Where(Web.GetOpenInApp))
         {
             opener.IsVisible = false;

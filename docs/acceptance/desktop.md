@@ -789,3 +789,13 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** two pages sharing a layout with no `a:Outlet` (a text "Hosting" above whatever the layout shows itself)
 - **When** the window shows the first page and then navigates to the second
 - **Then** the window still shows the layout, the same instance, with "Hosting", and its model is the second page's layout model, as on the first page; the page's own view is not put in the window's place.
+
+## Lab, control batch 3
+
+### DESKTOP-159: A hyperlink in a tab's content template navigates
+
+*Precedent: Avalonia builds a `TabControl`'s `ContentTemplate` when its tab is shown (`TabControl.UpdateSelectedContent`, Avalonia 12.2.1), after the page loads, so its links are not among the page's logical descendants then; the window keeps a relative link inside by its `Web.Href` (DESKTOP-02). Found in the lab's Marquee, whose "Choose seats" link inside the day tab's template did nothing on the desktop.*
+
+- **Given** a desktop window showing a page whose `TabControl` content template holds a `HyperlinkButton` with `NavigateUri="/about"`
+- **When** the user clicks the link
+- **Then** the window navigates to `/about`.

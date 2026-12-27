@@ -2,6 +2,9 @@ using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Panels;
 
@@ -11,16 +14,21 @@ namespace Aioros.Avalonia.Html.Panels;
 /// wider measure, the cell's desired width becomes its column's minimum (<c>DefinitionBase.UpdateMinSize</c> in
 /// <c>MeasureCellsGroup</c>), the grid desires the sum of those minimums, and the arrange shares the narrower width it is
 /// given by the stars without taking a column below its minimum (<c>MinSizeForArrange</c> in <c>Grid.SetFinalSize</c>), so a
-/// wider field takes more than its half (Tailor's form, LAYOUT-231). Written as <c>minmax(minimum, fr)</c> tracks in a
+/// wider field takes more than its half (Tailor's form, LAYOUT-231) and a slider's column shrinks to the slider's own
+/// width in a card sized by its other content (Jury's score card, LAYOUT-232). Written as <c>minmax(minimum, fr)</c> tracks in a
 /// grid whose own contribution to its parent's width is the width Avalonia desired for it, as CSS would size equal
-/// flexible tracks at the widest content.
+/// flexible tracks at the widest content and a range input at its default width. A grid holding wrapping text, whose
+/// desired width follows the width it is measured at, a grid a control's template or an item's template builds, laid out
+/// only once realized, and a grid a splitter resizes keep CSS's flexible tracks.
 /// </summary>
 internal static class ContentSizedStars
 {
     public static bool Apply(Grid grid)
     {
-        if (grid.ColumnDefinitions.Count(static definition => definition.Width.IsStar) < 2
-            || grid.ColumnDefinitions.Any(static definition => LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty)))
+        if (grid.TemplatedParent is not null || grid.FindLogicalAncestorOfType<ItemsControl>() is not null || grid.Children.OfType<GridSplitter>().Any()
+            || !grid.ColumnDefinitions.Any(static definition => definition.Width.IsStar)
+            || grid.ColumnDefinitions.Any(static definition => LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))
+            || grid.GetVisualDescendants().Any(static text => text is TextBlock { TextWrapping: not TextWrapping.NoWrap } or TextBox { TextWrapping: not TextWrapping.NoWrap }))
         {
             return false;
         }
@@ -35,7 +43,7 @@ internal static class ContentSizedStars
 
     public static string Tracks(Grid grid) =>
         string.Join(' ', grid.ColumnDefinitions.Select((definition, index) => definition.Width.IsStar
-            ? $"minmax({CssValues.Px(Minimum(grid, index))},{CssValues.Num(definition.Width.Value)}fr)"
+            ? $"minmax(min({CssValues.Px(Minimum(grid, index))},100%),{CssValues.Num(definition.Width.Value)}fr)"
             : definition.Width.IsAuto ? "max-content" : BoxStyles.Tracks([definition.Width])));
 
     public static string Contribution(Grid grid) =>

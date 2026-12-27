@@ -104,7 +104,7 @@ public sealed class SplitViewTests(EngineFixture fixture)
     public async Task BelowItsBreakpointAPaneFollowsItsStateAsync()
     {
         static string View(bool open) => $"""
-            <SplitView DisplayMode="CompactInline" IsPaneOpen="{open}" CompactPaneLength="64" OpenPaneLength="250">
+            <SplitView DisplayMode="CompactInline" IsPaneOpen="{open}" CompactPaneLength="64" OpenPaneLength="250" a:Web.CollapseBelow="900">
               <SplitView.Pane><TextBlock Text="Nav" /></SplitView.Pane>
               <TextBlock Text="Body" />
             </SplitView>

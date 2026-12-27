@@ -80,4 +80,66 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Equal(Math.Round(desktop.First(laid => laid.Text == "After").X), Math.Round(web.First(laid => laid.Text == "After").X));
     }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-336")]
+    public async Task ALinksLongTextStaysOnOneLineInANarrowColumnAsync()
+    {
+        const string Body = """
+            <StackPanel Width="120" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+              <HyperlinkButton NavigateUri="/entry/1" Content="A pendulum that keeps time" />
+              <TextBlock Text="Below" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 200))).Texts;
+        var web = await BrowserLayout.TextsAsync(page, 400, 200);
+
+        Assert.Equal(Math.Round(desktop.First(laid => laid.Text == "Below").Y), Math.Round(web.First(laid => laid.Text == "Below").Y));
+        Assert.Equal("1", await BrowserLayout.EvaluateAsync(page, 400, 200, "() => String(document.querySelector('a').getClientRects().length === 1 && document.querySelector('a').getBoundingClientRect().width <= 120 ? 1 : 0)"));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-232")]
+    public async Task AStarColumnsSliderGivesAContentSizedCardNoMoreWidthThanOnTheDesktopAsync()
+    {
+        const string Body = """
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+              <Border Padding="20" BorderBrush="Gray" BorderThickness="1">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="140,*,40" ColumnSpacing="14">
+                    <TextBlock Text="Method" />
+                    <Slider Grid.Column="1" Minimum="0" Maximum="10" Value="5" />
+                    <TextBlock Grid.Column="2" Text="5" />
+                  </Grid>
+                  <TextBlock Text="Recommend or not, say it" />
+                  <TextBlock Text="End" HorizontalAlignment="Right" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 600, 300))).Texts;
+        var web = await BrowserLayout.TextsAsync(page, 600, 300);
+
+        Assert.Equal(Math.Round(desktop.First(laid => laid.Text == "End").X), Math.Round(web.First(laid => laid.Text == "End").X), 1.0);
+    }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-144")]
+    public async Task AnInlineSplitViewSqueezesItsContentInANarrowWindowAsync()
+    {
+        const string Body = """
+            <SplitView DisplayMode="Inline" IsPaneOpen="True" OpenPaneLength="260" Height="200" VerticalAlignment="Top">
+              <SplitView.Pane><TextBlock Text="Batches" /></SplitView.Pane>
+              <TextBlock Text="Reading" />
+            </SplitView>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 390, 300))).Texts;
+        var web = await BrowserLayout.TextsAsync(page, 390, 300);
+
+        Assert.Equal(260, Math.Round(desktop.First(laid => laid.Text == "Reading").X));
+        Assert.Equal(260, Math.Round(web.First(laid => laid.Text == "Reading").X));
+    }
 }

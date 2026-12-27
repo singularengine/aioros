@@ -10,7 +10,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 - **Given** a `SplitView` with an `a:Web.Id`
 - **When** it is rendered
-- **Then** its pane is an `<aside popover>` with that id, followed by its content, and its style sheet turns the pane into a drawer below `a:Web.CollapseBelow`.
+- **Then** its pane is an `<aside popover>` with that id, followed by its content, and its style sheet turns the pane into a drawer below `a:Web.CollapseBelow` when the app sets it.
 
 ### NAVIGATION-111: A split view's pane is laid out as Avalonia lays it out in each display mode
 
@@ -622,3 +622,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a dock panel with a container query holding an expander whose `IsExpanded` the model gives, closed, a second expander, closed, and a button whose command opens the first
 - **When** the button is pressed and the post's answer is laid out in Chromium
 - **Then** the open expander's chevron is turned half a turn (`matrix(-1, 0, 0, -1, 0, 0)`) and the closed one's is not turned (`none`).
+
+## Lab layouts, control batch 3
+
+### NAVIGATION-144: An inline split view squeezes its content in a narrow window
+
+*Precedent: Avalonia's `SplitView` lays out an `Inline` pane beside its content at any width, the content taking what the pane leaves (`SplitView.xaml`, Avalonia 12.2.1); a drawer below a breakpoint is the web's own choice, which an app asks for with `a:Web.CollapseBelow`. Found in the lab's Mash, whose open 260 px pane at 390 px squeezed the batch into 130 px on the desktop and lay over it on the web.*
+
+- **Given** an `Inline` `SplitView` with its 260 px pane open and no `a:Web.CollapseBelow`, its content a text `Reading`
+- **When** Avalonia renders it at 390 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** `Reading` starts 260 px from the left on both.

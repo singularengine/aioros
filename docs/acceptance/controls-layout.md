@@ -1066,3 +1066,11 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a left-aligned stack holding a 240 px wide bar and a `*,*` grid with 14 px column spacing whose first cell is `Short` and whose second is `A much longer label here`
 - **When** Avalonia renders it at 500 × 200 and the page is written and laid out in Chromium at the same size
 - **Then** the stack is 240 px wide on both, and the second text starts where the desktop starts it, the long text keeping its width and the short column taking what is left, not at the middle of the grid.
+
+### LAYOUT-232: A star column's slider gives a content-sized card no more width than on the desktop
+
+*Precedent: the same measure as LAYOUT-231: a `Slider` in a star column desires only its template's minimum, which is what the column adds to the grid's desired width (`Grid.CalculateDesiredSize`), while a range input's default width is about 130 px. Found in the lab's Jury, whose score cards, sized by their content, stayed wider on the web once the comment's placeholder no longer set their width.*
+
+- **Given** a left-aligned stack holding a padded border whose stack holds a `140,*,40` grid with a label, a `Slider` and a value, a text, and a right-aligned text `End`
+- **When** Avalonia renders it at 600 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** `End` starts at the same place on both, within a pixel: the slider's column adds no more width than it does on the desktop.

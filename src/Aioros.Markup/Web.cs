@@ -203,9 +203,9 @@ public sealed partial class Web : AvaloniaObject
     public static readonly AttachedProperty<double> HideBelowProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, double>("HideBelow", double.NaN);
 
-    /// <summary>A split view's pane collapses when the viewport is narrower than this width, in pixels (900 by default).</summary>
+    /// <summary>A split view's pane collapses into a drawer when the viewport is narrower than this width, in pixels; by default it never does, laid out as Avalonia lays it out at every width.</summary>
     public static readonly AttachedProperty<double> CollapseBelowProperty =
-        AvaloniaProperty.RegisterAttached<Web, Control, double>("CollapseBelow", 900);
+        AvaloniaProperty.RegisterAttached<Web, Control, double>("CollapseBelow", 0);
 
     /// <summary>The control's <c>view-transition-name</c>, so a navigation animates it from one page to the next.</summary>
     public static readonly AttachedProperty<string?> TransitionNameProperty =

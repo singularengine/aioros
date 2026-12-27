@@ -733,3 +733,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a horizontal stack holding a checked `ToggleSwitch` whose `OnContent` is `Encore` and whose `OffContent` is `No encore at all`, then a text `After`
 - **When** Avalonia renders it at 500 × 200 and the page is written and laid out in Chromium at the same size
 - **Then** `After` starts at the same place on both: the hidden off content keeps its room.
+
+### BUTTONS-336: A link's long text stays on one line in a narrow column
+
+*Precedent: a `HyperlinkButton`'s string content is shown by its `ContentPresenter` in a `TextBlock` that does not wrap and clips to its bounds (`ClipToBoundsProperty.OverrideDefaultValue<TextBlock>(true)`, Avalonia 12.2.1). Found in the lab's Jury, whose entry titles wrapped onto two lines on the web at 390 px and are cut on one line on the desktop.*
+
+- **Given** a 120 px wide stack holding a `HyperlinkButton` whose content is `A pendulum that keeps time`, then a text `Below`
+- **When** Avalonia renders it at 400 × 200 and the page is written and laid out in Chromium at the same size
+- **Then** the link is one line no wider than the stack, and `Below` starts at the same height on both.

@@ -308,7 +308,8 @@ internal static class ButtonWriters
     /// <summary>
     /// A link as an <c>&lt;a href&gt;</c>: through its template when the template is more than the content presenter (a
     /// library's link holding an icon beside its content, Aioros.Cosmo's <c>c:MarkerLink</c>), as a button's parts are
-    /// written; otherwise its content with its look and padding.
+    /// written; otherwise its content with its look and padding, a text on one line clipped at the link's edge, as the
+    /// presenter's <c>TextBlock</c> neither wraps nor overflows its bounds (BUTTONS-336).
     /// </summary>
     public static void WriteLink(HtmlContext context, HyperlinkButton link, ParentKind parent)
     {
@@ -337,7 +338,7 @@ internal static class ButtonWriters
             style.Append("padding:").Append(BoxStyles.Edges(link.Padding)).Append(';');
         }
 
-        style.Append("display:inline-flex;align-items:center;");
+        style.Append(link.Content is Control ? "display:inline-flex;align-items:center;" : "display:inline-flex;align-items:center;white-space:pre;overflow:clip;");
         style.Append(link.HorizontalContentAlignment switch
         {
             HorizontalAlignment.Center => "justify-content:center;",

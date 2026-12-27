@@ -30,11 +30,13 @@ public sealed class SnapshotRestore : IDisposable
     private readonly HashSet<object> _claimed = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<string> _building = new(StringComparer.Ordinal);
     private readonly List<Action> _later = [];
+    private readonly ImmutableHashSet<string> _drifted;
     private ModelGraph? _fresh;
     private bool _raised;
 
-    private SnapshotRestore(PageSnapshot page, JsonDocument document, ImmutableArray<string> dropped)
+    private SnapshotRestore(PageSnapshot page, JsonDocument document, ImmutableArray<string> dropped, ImmutableHashSet<string> drifted)
     {
+        _drifted = drifted;
         _page = page;
         _document = document;
         _dropped = dropped;
@@ -49,8 +51,19 @@ public sealed class SnapshotRestore : IDisposable
     /// <param name="dropped">The root members the snapshot left out for their size.</param>
     /// <param name="why">Why the entries were refused.</param>
     /// <returns>The snapshot, or nothing when its entries are not well formed.</returns>
-    public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, out string? why)
+    public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, out string? why) =>
+        Read(page, entries, dropped, [], out why);
+
+    /// <summary>Reads a snapshot's entries, leaving out those under the root members whose data changed since it was taken (<see cref="ModelGraph.Drifted"/>).</summary>
+    /// <param name="page">The page's graph.</param>
+    /// <param name="entries">The entries' JSON array.</param>
+    /// <param name="dropped">The root members the snapshot left out for their size.</param>
+    /// <param name="drifted">The root members kept as the post's loaders built them.</param>
+    /// <param name="why">Why the entries were refused.</param>
+    /// <returns>The snapshot, or nothing when its entries are not well formed.</returns>
+    public static SnapshotRestore? Read(PageSnapshot page, ReadOnlyMemory<byte> entries, ImmutableArray<string> dropped, ImmutableHashSet<string> drifted, out string? why)
     {
+        ArgumentNullException.ThrowIfNull(drifted);
         ArgumentNullException.ThrowIfNull(page);
         why = null;
         JsonDocument document;
@@ -64,7 +77,7 @@ public sealed class SnapshotRestore : IDisposable
             return null;
         }
 
-        var restore = new SnapshotRestore(page, document, dropped.IsDefault ? [] : dropped);
+        var restore = new SnapshotRestore(page, document, dropped.IsDefault ? [] : dropped, drifted);
         if ((why = restore.Index()) is not null)
         {
             document.Dispose();
@@ -270,9 +283,10 @@ public sealed class SnapshotRestore : IDisposable
             return "its entries are not a list of at most " + MaxEntries;
         }
 
+        var places = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in root.EnumerateArray())
         {
-            if (Entry.Of(item, _page) is not { } entry || !Placed(entry.Place) || (entry.Moved is { } moved && !Placed(moved)) || !_byPlace.TryAdd(entry.Place, entry))
+            if (Entry.Of(item, _page) is not { } entry || !Placed(entry.Place) || (entry.Moved is { } moved && !Placed(moved)) || !places.Add(entry.Place))
             {
                 return "an entry is not well formed, names a place twice or creates a type the page does not hold";
             }
@@ -282,11 +296,18 @@ public sealed class SnapshotRestore : IDisposable
                 return "an entry creates or moves one of the page's models";
             }
 
-            _entries.Add(entry);
+            if (!Drifted(entry.Place) && (entry.Moved is not { } from || !Drifted(from)))
+            {
+                _byPlace.Add(entry.Place, entry);
+                _entries.Add(entry);
+            }
         }
 
         return null;
     }
+
+    private bool Drifted(string place) =>
+        _drifted.Count > 0 && SnapshotBases.Member(place) is { } member && _drifted.Contains(member);
 
     private static bool Placed(string place) =>
         place.Length is > 0 and <= ModelGraph.MaxPlace && place[0] != '.' && place[^1] != '.' && !place.Contains("..", StringComparison.Ordinal) && place.All(static c => c is '.' or (>= '0' and <= '9'));

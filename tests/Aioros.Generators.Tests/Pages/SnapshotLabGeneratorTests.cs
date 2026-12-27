@@ -721,5 +721,67 @@ public sealed class SnapshotLabGeneratorTests
         Assert.Equal((1, "lamp", 0), ((int)builtSearcher.Begun, (string)fresh.Query, (int)freshSearcher.Begun));
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-723")]
+    public void ForgeAMemberWhoseDataASavedCommandChangedIsKeptAsTheLoadersBuildIt()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using System.Collections.ObjectModel;
+                using System.Linq;
+                public static class Store
+                {
+                    public static readonly List<(string Id, string Kind)> Rows = [("a", "short"), ("b", "short"), ("c", "dropdown")];
+                    public static int Next = 10;
+                }
+                public sealed class Field(string id, string kind)
+                {
+                    public string Id => id;
+                    public string Kind => kind;
+                    public bool Open { get; set; }
+                }
+                public sealed class FormModel
+                {
+                    public FormModel() => Load();
+                    public ObservableCollection<Field> Fields { get; } = [];
+                    public Field? Selected { get; set; }
+                    public string Status { get; set; } = "";
+                    public void Drop(string kind, int index)
+                    {
+                        Store.Rows.Insert(index, ("f" + Store.Next++, kind));
+                        Load();
+                        Selected = Fields[index];
+                        Status = "Added " + kind;
+                    }
+                    private void Load()
+                    {
+                        for (var index = 0; index < Store.Rows.Count; index++)
+                        {
+                            var (id, kind) = Store.Rows[index];
+                            var existing = Fields.Skip(index).FirstOrDefault(field => field.Id == id);
+                            if (existing is null) Fields.Insert(index, new Field(id, kind));
+                            else if (Fields.IndexOf(existing) != index) Fields.Move(Fields.IndexOf(existing), index);
+                        }
+                    }
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "FormModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.FormModel")!;
+        var first = (dynamic)Activator.CreateInstance(model)!;
+        var posted = Based(page, (object)first, null, () => { first.Fields[2].Open = true; first.Drop("email", 1); });
+        var second = (dynamic)Activator.CreateInstance(model)!;
+        posted = Based(page, (object)second, posted, () => second.Drop("rating", second.Fields.Count));
+        var third = (dynamic)Activator.CreateInstance(model)!;
+        Based(page, (object)third, posted, () => { });
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["a", "f10", "b", "c", "f11"], ((IEnumerable<dynamic>)third.Fields).Select(static field => (string)field.Id));
+        Assert.Equal(("f11", "Added rating"), ((string)third.Selected.Id, (string)third.Status));
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

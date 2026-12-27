@@ -1041,6 +1041,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** a command sets `Query`, and the snapshot is restored into a model created anew with a service of its own
 - **Then** the new model's `Query` holds the change and its service was never called: a given object and the plumbing of pending work (a cancellation source, a task, a timer) built by a hook do not make its member replayed.
 
+### GENERATOR-723: Forge: a member whose data changed since the snapshot is kept as the loaders build it
+
+*Found in the lab's Forge on the snapshot's pack: its fields are loaded from a store that its commands save to (`[Invalidates("form")]`). A drop saved an Email field at index 4, the snapshot named the fields by their places in the graph the post's loaders had built, and the next post's loaders already built the Email field there, so the restore put the fields at the wrong places and the post was answered as stale. Remix and React Router revalidate the loaders' data after an action rather than keep the old one; Livewire writes its whole state, so it has no baseline to drift from.*
+
+- **Given** a model whose `Fields` are loaded from a store in its constructor, each with a flag the visitor sets, a `Selected` field and a `Status`, and a `Drop` command that inserts a row in the store, loads it and selects it
+- **When** one post opens a field and drops an Email field at index 1, the next post, whose models are built from the changed store, restores the first one's snapshot and drops a Rating field at the end, and a third post restores the second one's snapshot
+- **Then** every restore is taken back; the third post's fields are the store's five rows in its order, once each, its `Selected` is the Rating field and its `Status` reads "Added rating": a snapshot carries a digest of what the loaders built under each root member it names (`SnapshotDelta.Bases`), and a post whose loaders built anything else there (`ModelGraph.Drifted`) restores nothing under that member, keeping it as its loaders built it.
+
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

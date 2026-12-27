@@ -56,6 +56,26 @@ internal static class Snapshots
         return SnapshotDelta.Between(snapshot, baseline, ModelGraph.Capture(snapshot, [fresh])).Json();
     }
 
+    /// <summary>
+    /// A post as <see cref="Posted"/> answers it, with the digests of the members its entries name: the last post's entries
+    /// are restored except under the members whose data changed since (<see cref="ModelGraph.Drifted"/>).
+    /// </summary>
+    public static (string Entries, IReadOnlyDictionary<string, string> Bases) Based(PageDefinition page, object fresh, (string Entries, IReadOnlyDictionary<string, string> Bases)? last, Action act)
+    {
+        var snapshot = page.Snapshot!;
+        var baseline = ModelGraph.Capture(snapshot, [fresh]);
+        if (last is { } posted)
+        {
+            using var restore = SnapshotRestore.Read(snapshot, Encoding.UTF8.GetBytes(posted.Entries), [], baseline.Drifted(posted.Bases), out var why);
+            Assert.Null(why);
+            Assert.True(restore!.Apply([fresh]), restore.Refusal);
+        }
+
+        act();
+        var delta = SnapshotDelta.Between(snapshot, baseline, ModelGraph.Capture(snapshot, [fresh]));
+        return (delta.Json(), delta.Bases(baseline));
+    }
+
     /// <summary>The number of entries a snapshot holds.</summary>
     public static int Entries(string entries)
     {

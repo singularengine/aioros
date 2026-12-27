@@ -123,6 +123,18 @@ public sealed class SnapshotDelta
         return type.Name + field;
     }
 
+    /// <summary>
+    /// The digests of what <paramref name="baseline"/>, the graph the post's loaders built, holds under each root member the
+    /// entries name, so the next post restores nothing under a member whose data changed since (<see cref="ModelGraph.Drifted"/>).
+    /// </summary>
+    /// <param name="baseline">The graph the delta was taken against.</param>
+    /// <returns>The digests by member (<c>slot.field</c>).</returns>
+    public IReadOnlyDictionary<string, string> Bases(ModelGraph baseline)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        return SnapshotBases.Of(baseline, Touched().Where(member => !LeftOut(member)));
+    }
+
     /// <summary>Writes the entries as a JSON array into <paramref name="writer"/>.</summary>
     /// <param name="writer">The writer.</param>
     public void Write(Utf8JsonWriter writer)
@@ -177,16 +189,52 @@ public sealed class SnapshotDelta
         return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private static string? Member(string place)
+    private static string? Member(string place) => SnapshotBases.Member(place);
+
+    private IEnumerable<string> Touched()
     {
-        var first = place.IndexOf('.', StringComparison.Ordinal);
-        if (first < 0)
+        foreach (var entry in _entries)
         {
-            return null;
+            foreach (var place in Places(entry))
+            {
+                if (Member(place) is { } member)
+                {
+                    yield return member;
+                }
+            }
+        }
+    }
+
+    private IEnumerable<string> Places(DeltaEntry entry)
+    {
+        yield return entry.Place;
+        if (entry.Moved is { } moved)
+        {
+            yield return moved;
         }
 
-        var second = place.IndexOf('.', first + 1);
-        return second < 0 ? place : place[..second];
+        foreach (var atom in (entry.All ?? []).Concat(entry.Changed?.Values ?? Enumerable.Empty<SnapshotAtom>()))
+        {
+            foreach (var place in Referenced(atom))
+            {
+                yield return place;
+            }
+        }
+    }
+
+    private IEnumerable<string> Referenced(SnapshotAtom atom)
+    {
+        if (atom.Kind == AtomKind.Node && _current.Of(atom.Node) is { } node)
+        {
+            yield return node.Place;
+        }
+        else if (atom.Kind == AtomKind.Group)
+        {
+            foreach (var place in atom.Group!.SelectMany(Referenced))
+            {
+                yield return place;
+            }
+        }
     }
 
     private static int Size(DeltaEntry entry) =>

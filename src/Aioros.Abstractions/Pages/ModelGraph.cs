@@ -112,6 +112,18 @@ public sealed class ModelGraph
         }
     }
 
+    /// <summary>
+    /// The root members (<c>slot.field</c>) of <paramref name="bases"/> under which this graph, built by a post's loaders,
+    /// holds other objects or values than the graph a snapshot was taken against (<see cref="SnapshotDelta.Bases"/>).
+    /// </summary>
+    /// <param name="bases">The snapshot's digests by member.</param>
+    /// <returns>The members whose data changed since.</returns>
+    public ImmutableHashSet<string> Drifted(IReadOnlyDictionary<string, string> bases)
+    {
+        ArgumentNullException.ThrowIfNull(bases);
+        return SnapshotBases.Drifted(this, bases);
+    }
+
     internal GraphNode? At(string place) => _byPlace.GetValueOrDefault(place);
 
     internal GraphNode? Of(object? instance) => instance is null ? null : _byInstance.GetValueOrDefault(instance);

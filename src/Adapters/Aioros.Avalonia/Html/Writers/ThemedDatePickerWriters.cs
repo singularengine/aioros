@@ -66,7 +66,7 @@ internal static class ThemedDatePickerWriters
             {
                 context.Sheet.AddRule("fly", FlyoutWriters.FlyCss);
                 var open = picker.IsDropDownOpen || DatePickerPosts.KeptOpen(picker) ? " data-aioros-open" : string.Empty;
-                context.Plan.Literal($"<div popover id=\"{id}\" role=\"dialog\"{open} class=\"fly\" style=\"position-anchor:--{id};{Placements.Of(popup)}\">");
+                context.Plan.Literal($"<div popover id=\"{id}\" role=\"dialog\"{OutsidePresses.Of(context, popup)}{open} class=\"fly\" style=\"position-anchor:--{id};{Placements.Of(popup)}\">");
                 if (surface is not null)
                 {
                     context.Write(surface, ParentKind.Column);

@@ -40,7 +40,7 @@ public sealed partial class DatePickerThemeTests(EngineFixture fixture)
         Assert.True(popover.Success, html);
         Assert.Matches("<div data-aioros-picker class=\"[^\"]+\" style=\"anchor-name:--" + id + "\">", html);
         Assert.Contains("value=\"June 12, 2025\"", html, StringComparison.Ordinal);
-        Assert.Matches("<div popover id=\"" + id + "\" role=\"dialog\" class=\"fly\" style=\"position-anchor:--" + id + ";[^\"]*position-area:bottom span-right;[^\"]*margin-top:4px", html);
+        Assert.Matches("<div popover id=\"" + id + "\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly\" style=\"position-anchor:--" + id + ";[^\"]*position-area:bottom span-right;[^\"]*margin-top:4px", html);
         Assert.Matches("<div popover id=\"" + id + "\"[^>]*>.*<div data-aioros-calendar[^>]*>.*<table role=\"grid\"", html);
         Assert.Contains("<input type=\"date\"", html, StringComparison.Ordinal);
         Assert.Contains("background:#ffffff;", page.Css, StringComparison.Ordinal);
@@ -153,7 +153,7 @@ public sealed partial class DatePickerThemeTests(EngineFixture fixture)
 
         var answer = EngineFixture.Body((await fixture.PostAsync(body, agenda, ("_btn", next))).Page!, agenda);
 
-        Assert.Matches("<div popover id=\"[^\"]+\" role=\"dialog\" data-aioros-open", answer);
+        Assert.Matches("<div popover id=\"[^\"]+\" role=\"dialog\" data-aioros-outside=\"close\" data-aioros-open", answer);
         Assert.Contains(new DateTime(2025, 7, 1, 0, 0, 0, DateTimeKind.Unspecified).ToString("Y", CultureInfo.CurrentCulture), answer, StringComparison.Ordinal);
         Assert.Equal(On(6, 12), agenda.Day);
     }

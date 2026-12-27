@@ -36,6 +36,20 @@ public sealed class OverlayScriptTests
         </div>
         """;
 
+    private const string Trigger = """<button id="t" type="button" popovertarget="f" style="anchor-name:--f">Open</button>""";
+
+    private const string Logged = """
+        <script>
+        window.log = [];
+        addEventListener("contextmenu", e => window.menu = e, true);
+        for (const k of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "contextmenu", "change"]) document.addEventListener(k, e => e.target.closest?.("#under,#c,#l") && log.push(k + ":" + (e.target.id || e.target.tagName)));
+        </script>
+        """;
+
+    private const string Log = "() => log.join(',')";
+
+    private const string IsOpen = "id => document.getElementById(id).matches(':popover-open')";
+
     private const string Focused = "() => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(document.activeElement.id); c.port2.postMessage(0); })";
 
     [Fact(Timeout = 60_000)]
@@ -511,6 +525,127 @@ public sealed class OverlayScriptTests
         Assert.Equal("open -", plain[2]);
         Assert.Equal(["shut to-start", "open from-end", "shut -"], clicked);
         Assert.Equal("open -", fresh[1]);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-25")]
+    public async Task APressOutsideAClosingPopoverOnlyClosesItAsync()
+    {
+        await using var stage = await Stage.StartAsync(Trigger + """
+            <div popover id="f" role="dialog" data-aioros-outside="close" class="fly" style="position-anchor:--f;top:anchor(bottom);left:anchor(left)"><button id="in" type="button">In</button></div>
+            <div style="margin-top:200px"><button id="under" type="button">Under</button><label id="l"><input id="c" type="checkbox">Check</label></div>
+            """ + Logged);
+        var page = stage.Page;
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#under");
+        var pressed = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<string>("() => document.activeElement.id"));
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#c");
+        var checkedBox = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<bool>("() => document.getElementById('c').checked"));
+        await page.ClickAsync("#t");
+        await page.Mouse.ClickAsync(600, 500, new() { Button = MouseButton.Right });
+        var menu = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<bool>("() => window.menu?.defaultPrevented ?? false"));
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#t");
+        var trigger = await page.EvaluateAsync<bool>(IsOpen, "f");
+        var swallowed = await page.EvaluateAsync<string>(Log);
+        await page.ClickAsync("#under");
+        await page.FocusAsync("#under");
+        await page.Keyboard.PressAsync("Enter");
+        var reached = await page.EvaluateAsync<string>(Log);
+
+        Assert.False(pressed.Item1);
+        Assert.NotEqual("under", pressed.Item2);
+        Assert.Equal((false, false), checkedBox);
+        Assert.Equal((false, true), menu);
+        Assert.False(trigger);
+        Assert.Equal(string.Empty, swallowed);
+        Assert.Equal("pointerdown:under,mousedown:under,pointerup:under,mouseup:under,click:under,click:under", reached);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-26")]
+    public async Task APressInsideAPopoverClosesOnlyTheClosingPopoverAboveItAsync()
+    {
+        await using var stage = await Stage.StartAsync(Trigger + """
+            <div popover id="f" role="dialog" class="fly" style="position-anchor:--f;top:anchor(bottom);left:anchor(left);width:300px;height:200px">
+              <button id="under" type="button">Inner</button>
+              <button id="t2" type="button" popovertarget="g">More</button>
+              <div popover id="g" role="dialog" data-aioros-outside="close" class="fly" style="left:500px;top:400px">Nested</div>
+            </div>
+            """ + Logged);
+        var page = stage.Page;
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#t2");
+        var opened = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<bool>(IsOpen, "g"));
+        await page.ClickAsync("#under");
+
+        Assert.Equal((true, true), opened);
+        Assert.Equal((true, false), (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<bool>(IsOpen, "g")));
+        Assert.DoesNotContain("click:under", await page.EvaluateAsync<string>(Log), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-27")]
+    public async Task APopoverThatPassesThePressClosesAndLetsItThroughAsync()
+    {
+        await using var stage = await Stage.StartAsync(Trigger + """
+            <div popover id="f" role="dialog" data-aioros-outside="pass" class="fly" style="position-anchor:--f;top:anchor(bottom);left:anchor(left)">Card</div>
+            <button id="under" type="button" style="margin-top:200px">Under</button>
+            """ + Logged);
+        var page = stage.Page;
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#under");
+        var clicked = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<string>(Log));
+        await page.ClickAsync("#t");
+        await page.Mouse.ClickAsync(600, 500, new() { Button = MouseButton.Right });
+
+        Assert.Equal((false, "pointerdown:under,mousedown:under,pointerup:under,mouseup:under,click:under"), clicked);
+        Assert.False(await page.EvaluateAsync<bool>(IsOpen, "f"));
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-28")]
+    public async Task APressOnThePassThroughElementReachesItAndLeavesThePopoverOpenAsync()
+    {
+        await using var stage = await Stage.StartAsync(Trigger + """
+            <div popover id="f" role="dialog" data-aioros-outside="close" data-aioros-through="bar" class="fly" style="position-anchor:--f;top:anchor(bottom);left:anchor(left)">Card</div>
+            <div id="bar" style="margin-top:200px;padding:8px"><button id="under" type="button">Pass</button></div>
+            <button id="other" type="button">Other</button>
+            """ + Logged + "<script>document.getElementById('other').addEventListener('click', () => log.push('click:other'));</script>");
+        var page = stage.Page;
+
+        await page.ClickAsync("#t");
+        await page.ClickAsync("#under");
+        var passed = (await page.EvaluateAsync<bool>(IsOpen, "f"), await page.EvaluateAsync<string>(Log));
+        await page.ClickAsync("#other");
+
+        Assert.Equal((true, "pointerdown:under,mousedown:under,pointerup:under,mouseup:under,click:under"), passed);
+        Assert.False(await page.EvaluateAsync<bool>(IsOpen, "f"));
+        Assert.DoesNotContain("other", await page.EvaluateAsync<string>(Log), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "OVERLAY-29")]
+    public async Task APressOutsideAnOpenSelectsListOnlyClosesItAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <style>select,::picker(select){appearance:base-select}</style>
+            <select id="s" data-aioros-outside="close"><option>One</option><option>Two</option></select>
+            <button id="under" type="button" style="margin:300px 0 0 400px">Under</button>
+            """ + Logged);
+        var page = stage.Page;
+
+        await page.ClickAsync("#s");
+        var opened = await page.EvaluateAsync<bool>("() => document.getElementById('s').matches(':open')");
+        await page.ClickAsync("#under", new() { Force = true });
+
+        Assert.True(opened);
+        Assert.False(await page.EvaluateAsync<bool>("() => document.getElementById('s').matches(':open')"));
+        Assert.Equal(string.Empty, await page.EvaluateAsync<string>(Log));
     }
 
     private static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>

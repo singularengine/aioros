@@ -50,7 +50,7 @@ internal static class SplitWriters
         switch (flyout)
         {
             case MenuFlyout menu:
-                FlyoutWriters.Opened(menu, owner, presenter => MenuWriters.WritePopover(context, id, menu.Items, owner, Placements.Of(menu), presenter));
+                FlyoutWriters.Opened(menu, owner, presenter => MenuWriters.WritePopover(context, id, menu.Items, owner, Placements.Of(menu), presenter, outside: OutsidePresses.Of(context, menu)));
                 break;
             case Flyout panel:
                 FlyoutWriters.Opened(panel, owner, presenter => FlyoutWriters.WriteFlyout(context, id, panel, owner, presenter));

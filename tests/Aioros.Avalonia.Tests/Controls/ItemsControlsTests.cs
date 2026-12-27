@@ -58,8 +58,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         Assert.True(bound.Reusable, bound.Failure);
         Assert.Matches("<option value=\"0\">Basic</option><option value=\"1\">Plus</option><option value=\"2\" selected>Max</option></select>", other);
 
-        Assert.Matches("<select name=\"f0\"(?: data-aioros-local=\"\")? data-change class=\"[^\"]+\"><option value=\"0\">Free</option><option value=\"1\" selected>Pro</option><option value=\"2\">Team &amp; more</option></select>", html);
-        Assert.Matches("<select name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\"><option value=\"0\">Small</option><option value=\"1\" selected>Large</option></select>", html);
+        Assert.Matches("<select name=\"f0\"(?: data-aioros-local=\"\")? data-change class=\"[^\"]+\" data-aioros-outside=\"close\"><option value=\"0\">Free</option><option value=\"1\" selected>Pro</option><option value=\"2\">Team &amp; more</option></select>", html);
+        Assert.Matches("<select name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" data-aioros-outside=\"close\"><option value=\"0\">Small</option><option value=\"1\" selected>Large</option></select>", html);
         Assert.Equal("Team & more", profile.Plan);
     }
 

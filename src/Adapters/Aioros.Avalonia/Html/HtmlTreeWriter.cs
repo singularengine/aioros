@@ -123,6 +123,7 @@ internal sealed class HtmlTreeWriter
         {
             _root = control;
             PopupWriters.Name(_context, control);
+            OutsidePresses.Name(_context, control);
         }
 
         if (_context.StandsIn(control, parent))

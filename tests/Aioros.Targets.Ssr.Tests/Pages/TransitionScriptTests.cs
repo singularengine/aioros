@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Documents;
@@ -60,12 +61,10 @@ public sealed class TransitionScriptTests
     [Trait("AC", "NAVIGATION-120")]
     public async Task TheLeavingContentKeepsItsLookWhileItLeavesAsync()
     {
-        static string Faded(string style, string content) =>
-            style + "<div id=\"t\" style=\"position:relative\" data-aioros-transition=\"fade 400 ease-in ease-out\"><div id=\"c\">" + content + "</div></div>";
-        const string Month = "<style data-css data-aioros-style=\"cal:1\">.m{display:grid;grid-template-columns:1fr 1fr}</style>";
-        const string Week = "<style data-css data-aioros-style=\"cal:2\">.w{display:flex}</style>";
+        static string Faded(string content) =>
+            "<div id=\"t\" style=\"position:relative\" data-aioros-transition=\"fade 400 ease-in ease-out\"><div id=\"c\">" + content + "</div></div>";
 
-        await using var stage = await Stage.StartAsync(ReducedMotion.NoPreference, Faded(string.Empty, "Earth"), Faded(Month, "<div class=\"m\"><i>1</i><i>2</i></div>"), Faded(Week, "<div class=\"w\"><i>Mon</i></div>"));
+        await using var stage = await Stage.StartAsync(ReducedMotion.NoPreference, [null, ".m{display:grid;grid-template-columns:1fr 1fr}", ".w{display:flex}"], Faded("Earth"), Faded("<div class=\"m\"><i>1</i><i>2</i></div>"), Faded("<div class=\"w\"><i>Mon</i></div>"));
         await stage.NextAsync();
         await stage.Page.EvaluateAsync("() => document.getAnimations().forEach(a => a.finish())");
         await stage.Page.WaitForFunctionAsync($"() => !document.querySelector('{Leaving}')", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
@@ -86,7 +85,10 @@ public sealed class TransitionScriptTests
 
         private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-        public static async Task<Stage> StartAsync(ReducedMotion motion, params string[] markups)
+        public static Task<Stage> StartAsync(ReducedMotion motion, params string[] markups) => StartAsync(motion, [], markups);
+
+        /// <summary>Starts the stage with the rule set each step contributes to the page under one key, as a slot renderer's styles are.</summary>
+        public static async Task<Stage> StartAsync(ReducedMotion motion, ImmutableArray<string?> styles, params string[] markups)
         {
             var steps = new Steps(markups);
             var site = new Site();
@@ -96,6 +98,7 @@ public sealed class TransitionScriptTests
                 return ValueTask.CompletedTask;
             };
             site.Engine.Plan = new RenderPlan([], [
+                .. styles.Select(static (css, step) => css is null ? null : new ConditionNode(model => ((Steps)model!).Index == step, [new PageStyleNode("cal", css)])).OfType<IPlanNode>(),
                 new LiteralNode("<button id=\"next\">Next</button><i id=\"step\" data-n=\""), new ValueNode(static model => ((Steps)model!).Index),
                 new LiteralNode("\"></i>"), new ValueNode(static model => ((Steps)model!).Markup, Raw: true),
             ], []);

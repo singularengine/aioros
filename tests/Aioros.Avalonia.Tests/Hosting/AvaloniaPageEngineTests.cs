@@ -528,7 +528,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
 
         var labeled = await fixture.CompileAsync("""<StackPanel><Label Content="_Name" Target="{Binding #name}" /><TextBox x:Name="name" a:Web.Id="name" Text="{Binding Text}" /></StackPanel>""", Tile.On);
         Assert.True(labeled.Reusable, labeled.Failure);
-        Assert.Contains("for=\"name\"", EngineFixture.Body(labeled, Tile.Off), StringComparison.Ordinal);
+        Assert.Contains("data-aioros-for=\"name\"", EngineFixture.Body(labeled, Tile.Off), StringComparison.Ordinal);
     }
 
     [Fact]

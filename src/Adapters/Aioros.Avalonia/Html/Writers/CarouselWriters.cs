@@ -118,11 +118,17 @@ internal static class CarouselWriters
         }
     }
 
-    /// <summary>The slides, the selected one holding the hidden field that names its index when the selection is bound two way.</summary>
+    /// <summary>
+    /// The slides, the selected one holding the hidden field that names its index when the selection is bound two way. A
+    /// carousel showing one slide at a time desires the selected slide's size alone, as Avalonia's carousel panel measures
+    /// only the item it shows (<c>VirtualizingCarouselPanel.MeasureOverride</c>), so the other slides are contained across
+    /// and add nothing to the strip's width, which a box sized by its content would otherwise take as the slides' sum (LAYOUT-239).
+    /// </summary>
     private static void Slides(HtmlContext context, Carousel carousel, IReadOnlyList<Control> containers)
     {
         context.Sheet.AddRule("cs", ".cs{flex:0 0 100%;min-width:0;scroll-snap-align:start}.cs.sel{scroll-initial-target:nearest}\n");
-        var fraction = carousel.ViewportFraction is > 0 and < 1 ? Fraction(context, carousel.ViewportFraction) : string.Empty;
+        context.Sheet.AddRule("cso", ".cso:not(.sel){contain:inline-size}\n");
+        var fraction = carousel.ViewportFraction is > 0 and < 1 ? Fraction(context, carousel.ViewportFraction) : " cso";
         var posts = ItemParts.PostsChange(carousel).Length > 0;
         if (posts)
         {

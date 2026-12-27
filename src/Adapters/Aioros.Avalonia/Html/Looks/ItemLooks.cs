@@ -134,13 +134,16 @@ internal static class ItemLooks
     /// <summary>
     /// Keeps a border width only where the states' widths differ (a <c>:selected</c> style giving the presenter a left
     /// bar): each state's rule then writes its own width, solid, so the rest look has none and the selected one has its bar.
+    /// A width every state shares is written once, in the rest look, solid and transparent unless a state paints it, since
+    /// it takes room in the item's row as it does in Avalonia's border (Fluent's tree item's 1 px, NAVIGATION-146).
     /// </summary>
     private static void Widths(List<Dictionary<string, string>> looks)
     {
         var widths = looks.Select(static look => look.GetValueOrDefault(Width) ?? "0px 0px 0px 0px").ToList();
+        var shared = widths.Distinct(StringComparer.Ordinal).Count() == 1;
         foreach (var look in looks)
         {
-            if (widths.Distinct(StringComparer.Ordinal).Count() == 1)
+            if (shared)
             {
                 look.Remove(Width);
                 continue;
@@ -149,6 +152,13 @@ internal static class ItemLooks
             look.TryAdd(Width, "0px 0px 0px 0px");
             look["border-style"] = "solid";
             look.TryAdd("border-color", "transparent");
+        }
+
+        if (shared && widths[0] != "0px 0px 0px 0px")
+        {
+            looks[0][Width] = widths[0];
+            looks[0]["border-style"] = "solid";
+            looks[0].TryAdd("border-color", "transparent");
         }
     }
 

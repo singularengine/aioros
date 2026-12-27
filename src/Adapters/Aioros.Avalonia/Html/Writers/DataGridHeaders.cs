@@ -230,4 +230,27 @@ internal static class DataGridHeaders
 
         return css.ToString();
     }
+
+    /// <summary>
+    /// Marks a sortable grid whose list the current post replaced (<c>data-aioros-unsort</c>), on which the sort module drops
+    /// the sort its visitor chose, as Avalonia's grid shows a new list through a new collection view with no sort (ITEMS-380):
+    /// a slot of its bound list when planned, the engine's mark otherwise.
+    /// </summary>
+    public static void Unsorted(HtmlContext context, DataGrid grid, bool sortable)
+    {
+        const string Mark = " data-aioros-unsort";
+        if (!sortable)
+        {
+            return;
+        }
+
+        if (context.Plan.BoundPath(grid, DataGrid.ItemsSourceProperty) is { } path)
+        {
+            var replaced = Slots.Replaced(path);
+            context.Plan.Add(new ConditionNode(replaced.Getter, [new LiteralNode(Mark)]) { Source = replaced.Spec });
+            return;
+        }
+
+        context.Plan.Literal(Runtime.Rendering.ReplacedLists.Current?.Marked(grid) == true ? Mark : string.Empty);
+    }
 }

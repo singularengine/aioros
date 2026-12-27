@@ -3275,3 +3275,21 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** two planned pages, `/a` and `/b`, whose plans have the same template and whose style sheets differ
 - **When** a browser holding `/a` asks for `/a` and for `/b`, naming the plan `/a` was written with
 - **Then** `/a` answers with its dynamics (`application/json`) and `/b` with its document (`text/html`), and the plan each document names differs.
+
+## Lab interactions, control batch 4
+
+### SSR-972: A label focuses its target when pressed or by its access key
+
+*Precedent: Avalonia's `Label.LabelActivated` focuses its `Target` on a left press or its access key (Avalonia 12.2.1 `src/Avalonia.Controls/Label.cs:44-72`); a `<label>` without `for` labels nothing, and its access key clicks it (HTML, 6.7.2, the access key's "activation behavior" of an element with no other is a synthetic click), so the page's script does the focusing (TEXT-231). Found in the lab's Ladder.*
+
+- **Given** a page with a `<label data-aioros-for="volume" accesskey="v">` before a range input `volume`, and a `<label data-aioros-for="wrap">` whose text is in a span, naming a `<div id="wrap">` that holds a check box
+- **When** the first label is clicked, then the second's span, then another button is focused and the first label is clicked by its access key (a synthetic `click()`)
+- **Then** the focus is on `volume`, then on the check box inside `wrap`, then on `volume` again, and the check box stays unchecked.
+
+### SSR-973: An Enter while an auto complete box's suggestions show does not press the default button
+
+*Precedent: Avalonia's `AutoCompleteBox.OnKeyDown` closes its open drop-down on Enter and marks the key handled (Avalonia 12.2.1 `src/Avalonia.Controls/AutoCompleteBox/AutoCompleteBox.cs:739-744`), so the window's default button does not run; an `<input list>`'s suggestions are the browser's, which no script can read the state of, and an Enter with none of them highlighted submits the form (HTML, 4.10.21.2, implicit submission). The page's script follows when Avalonia's box would show its drop-down: its text typed at least `MinimumPrefixLength` long with a suggestion its filter keeps (`data-aioros-suggest`), until Escape, a picked suggestion or the focus leaving. Found in the lab's Catch, whose Enter in the species box logged the catch at once on the web.*
+
+- **Given** a text box with suggestions `Tench` and `Perch` (`data-aioros-suggest="1 s"`) beside a default button `Log`
+- **When** `Te` is typed and Enter pressed, then `Log` is clicked, then the box is emptied, `Zz` typed and Enter pressed
+- **Then** the first Enter posts nothing, so only the click has posted (one post), and the Enter with no suggestion kept posts (two posts).

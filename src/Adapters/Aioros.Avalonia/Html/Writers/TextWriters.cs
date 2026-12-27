@@ -43,6 +43,12 @@ internal static class TextWriters
     public static void WriteAccessText(HtmlContext context, AccessText text, ParentKind parent) =>
         WriteText(context, text, parent, null, null, Slots.FormatOf("access"));
 
+    /// <summary>
+    /// A label as Avalonia's: a press or its access key focuses its target and does nothing else (<c>Label.LabelActivated</c>),
+    /// so it names its target with <c>data-aioros-for</c>, which the page's script focuses, rather than HTML's <c>for</c>,
+    /// which would also press a check box and give the target the label's hover and press (TEXT-231); the target is named by
+    /// it through <c>aria-labelledby</c>.
+    /// </summary>
     public static void WriteLabel(HtmlContext context, Label label, ParentKind parent)
     {
         var style = context.Box(label, parent);
@@ -54,11 +60,7 @@ internal static class TextWriters
         context.Attributes(label);
         var bound = context.Plan.Planning && label.Content is not Control && context.Plan.ReadsModel(label, ContentControl.ContentProperty);
         var (text, key) = label.Content is string content ? StripAccessKey(content) : (null, null);
-        if (label.Target is Control target && (Web.GetId(target) ?? context.Ids.Of(target)) is { } id)
-        {
-            context.Plan.Literal($" for=\"{CssValues.Encode(id)}\"");
-            context.Plan.Literal(key is { } access && !LocalBindings.IsBound(label, ContentControl.ContentProperty) ? $" accesskey=\"{CssValues.Encode(char.ToLowerInvariant(access).ToString())}\"" : string.Empty);
-        }
+        context.Plan.Literal(Targeting(context, label, key));
 
         context.Root(label, null, style, attributes: false);
         context.Plan.Literal(">");
@@ -79,6 +81,18 @@ internal static class TextWriters
         }
 
         context.Plan.Literal("</label>");
+    }
+
+    private static string Targeting(HtmlContext context, Label label, char? key)
+    {
+        if (label.Target is not Control target || (Web.GetId(target) ?? context.Ids.Of(target)) is not { } id)
+        {
+            return string.Empty;
+        }
+
+        var own = Web.GetId(label) is null && context.Ids.LabelId(label) is { } named ? $" id=\"{named}\"" : string.Empty;
+        var access = key is { } letter && !LocalBindings.IsBound(label, ContentControl.ContentProperty) ? $" accesskey=\"{CssValues.Encode(char.ToLowerInvariant(letter).ToString())}\"" : string.Empty;
+        return $"{own} data-aioros-for=\"{CssValues.Encode(id)}\"{access}";
     }
 
     public static (string Text, char? Key) StripAccessKey(string? text)

@@ -124,6 +124,9 @@ public sealed class PostTimers(TimeProvider? clock = null)
 
     private ImmutableList<Task> _pending = [];
 
+    /// <summary>The lists the post's code replaced (<see cref="ReplacedLists"/>).</summary>
+    public ReplacedLists Lists { get; } = new();
+
     /// <summary>Completes once the post's answer waits for one of its timers.</summary>
     public Task Waited => _waited.Task;
 

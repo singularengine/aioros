@@ -3113,3 +3113,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `TabControl` whose tabs come from a bound list of races with a bound `SelectedIndex`, whose `ContentTemplate` is a `DataGrid` with a bound `SelectedItem`, the races picking different rows, planned with the first tab selected, in a window shown (a page sized by a container query) and not shown
 - **When** the plan renders the model with each tab selected
 - **Then** it writes the same page as Avalonia, every tab's grid with its race's row selected and every row with the same row class, and the model the page was compiled from keeps each race's picked row.
+
+## Lab plans, control batch 4
+
+### ENGINE-980: A button in a template a selector picks for a content is planned as Avalonia names it
+
+*Precedent: Avalonia's content presenter builds the template its selector picks anew whenever the content changes and drops the controls it built before (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ContentPresenter.cs:525-529`, `UpdateChild` and `CreateChild`), so only one case's button is ever on a page and it takes the structural id of its place (`FieldIdentity`); the plan writes each case in turn, and the second case's button found the id still held by the first case's, which had left the window, and was numbered in write order. Found in the lab's Allot, whose detail card (a `ContentControl` with an `IDataTemplate` selector) failed the plan's self-check: Avalonia wrote `value="1641981324|#…"` and the plan `value="0|#…"`, sending the page to the engine.*
+
+- **Given** a content control bound to a notice whose template selector holds an `info` and a `warn` template, each with a button whose command parameter is the notice
+- **When** the page is planned and rendered for an `info` notice and for a `warn` notice, from the plan and from the plans file
+- **Then** each render is byte for byte Avalonia's, both buttons named by their structural id.

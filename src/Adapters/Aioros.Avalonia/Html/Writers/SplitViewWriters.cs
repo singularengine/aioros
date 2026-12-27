@@ -21,11 +21,10 @@ internal static class SplitViewWriters
     public static void Write(HtmlContext context, SplitView split, ParentKind parent)
     {
         var id = Web.GetId(split) ?? "pane";
-        var width = split.OpenPaneLength;
         var breakpoint = Web.GetCollapseBelow(split);
         var background = CssValues.Brush(split.PaneBackground) ?? "transparent";
-        var pane = "pv" + CssValues.Hash($"{width}|{breakpoint}|{background}");
-        context.Sheet.AddRule(pane, CompositeWriters.PaneCss(pane, width, breakpoint, background));
+        var pane = "pv" + CssValues.Hash($"{breakpoint}|{background}");
+        context.Sheet.AddRule(pane, CompositeWriters.PaneCss(pane, Length, breakpoint, background));
         var placement = split.PanePlacement;
         var dismiss = split.UseLightDismissOverlayMode ? ThemeResources.Css(split, "SplitViewLightDismissOverlayBackground", "transparent") : "transparent";
         var key = string.Create(CultureInfo.InvariantCulture, $"{pane}|{split.DisplayMode}|{split.CompactPaneLength}|{placement}|{dismiss}");
@@ -40,6 +39,7 @@ internal static class SplitViewWriters
             _ => "display:flex;flex-direction:row;",
         });
         style.Append(Overlays(split) ? "position:relative;" : string.Empty);
+        style.Append(CultureInfo.InvariantCulture, $"--aioros-pane:{CssValues.Px(split.OpenPaneLength)};");
         context.Plan.Literal($"<div class=\"{context.Classes(split, null, style)}\"><label class=\"{state}\"{(Overlays(split) ? " data-aioros-dismiss" : string.Empty)}{(Posted(split) ? " data-change" : string.Empty)}><input type=\"checkbox\" hidden");
         if (Posted(split))
         {
@@ -63,6 +63,12 @@ internal static class SplitViewWriters
 
         context.Plan.Literal("</div></div>");
     }
+
+    /// <summary>
+    /// The open pane's length, the split view's <c>--aioros-pane</c>: part of the split view's own look, so a container
+    /// query's setter on <c>OpenPaneLength</c> is written under its <c>@container</c> as any look is (NAVIGATION-147).
+    /// </summary>
+    private const string Length = "var(--aioros-pane)";
 
     /// <summary>Whether the pane opens over the content, closed by a click outside it.</summary>
     public static bool Overlays(SplitView split) => split.DisplayMode is SplitViewDisplayMode.Overlay or SplitViewDisplayMode.CompactOverlay;
@@ -106,7 +112,7 @@ internal static class SplitViewWriters
         var vertical = placement is SplitViewPanePlacement.Top or SplitViewPanePlacement.Bottom;
         var size = vertical ? "height" : "width";
         var compact = CssValues.Px(split.CompactPaneLength);
-        var length = CssValues.Px(split.OpenPaneLength);
+        var length = Length;
         var (inset, edge) = placement switch
         {
             SplitViewPanePlacement.Right => ("0 0 0 auto", "right"),
@@ -146,7 +152,7 @@ internal static class SplitViewWriters
             ? $".{state}:not(:has(>:checked))~.{pane}{{display:flex;position:sticky;top:0;inset:auto;height:auto;align-self:stretch;max-height:100vh;transform:none;box-shadow:none;transition:none;width:{length};flex:0 0 {length};overflow:hidden}}.{state}:has(>:checked)~.c{{margin-{edge}:{length}}}"
             : string.Empty;
         var side = right ? $".{state}~.{pane}{{inset:0 0 0 auto;transform:translateX(100%)}}.{state}~.{pane}:popover-open{{transform:none}}" : string.Empty;
-        var placed = $"position:absolute;inset:{(right ? "0 0 0 auto" : "0 auto 0 0")};height:auto;width:{CssValues.Px(split.OpenPaneLength)};max-width:100%";
+        var placed = $"position:absolute;inset:{(right ? "0 0 0 auto" : "0 auto 0 0")};height:auto;width:{Length};max-width:100%";
         var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:2;background:{dismiss}}}" : string.Empty;
         var starting = right ? $"@starting-style{{.{state}~.{pane}:popover-open{{transform:translateX(100%)}}}}\n" : string.Empty;
         return $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{:has(>.{state}){{position:relative}}{side}.{state}:has(>:checked)~.{pane}{{display:flex;transform:none;z-index:3;{placed}}}{strip}{layer}}}\n{starting}";

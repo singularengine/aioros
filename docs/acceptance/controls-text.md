@@ -52,7 +52,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 - **Given** a `Label` whose content marks an access key and whose `Target` is a control with `a:Web.Id`
 - **When** it is rendered
-- **Then** it is a `<label for>` naming that id with the key as its `accesskey`, its content without the marker and its Fluent padding, and the target `TextBox` carries that `id`; a `Label` without a target has no `for`.
+- **Then** it is a `<label data-aioros-for>` naming that id (TEXT-231) with the key as its `accesskey` and an id of its own, its content without the marker and its Fluent padding, and the target `TextBox` carries that `id` and names the label with `aria-labelledby`; a `Label` without a target names none.
 
 ### TEXT-08: Text box variants are input attributes
 
@@ -512,7 +512,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 - **Given** a `TextBox` named `Before` and after it a `Label` with `_Name` targeting it, and a `Label` with `_Your answer` targeting a `TextBox` named `Answer` after it, neither box having `a:Web.Id`
 - **When** the page is rendered
-- **Then** each box gets an id (`label-target-0`, `label-target-1`) and its label names it with `for` and carries its access key (`accesskey="n"`, `accesskey="y"`), wherever the box sits.
+- **Then** each box gets an id (`label-target-0`, `label-target-1`) and its label names it with `data-aioros-for` and carries its access key (`accesskey="n"`, `accesskey="y"`), wherever the box sits, and each box names its label (`aria-labelledby="label-of-0"`, `"label-of-1"`).
 
 ### TEXT-177: A color view is drawn and picks as Avalonia's does
 
@@ -573,3 +573,22 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a page whose styles give every `TextBlock` a `#333333` foreground, a repeat button with a white foreground and the text "+", a button with a white foreground and the text "x", a list box of the texts "Mon" and "Tue", "Tue" selected, whose selected item's presenter is given a white foreground, and a border with a white foreground holding a text block of its own
 - **When** it is laid out in Chromium
 - **Then** "+", "Mon" and "Tue" are drawn `rgb(51, 51, 51)`, and so is the text block in the border, as on the desktop; "x" stays white, since Fluent's button recognizes access keys and shows its text through an `AccessText`, which a `TextBlock` style does not select.
+
+## Lab interactions, control batch 4
+
+### TEXT-231: A label gives its target neither its hover nor its press
+
+*Precedent: Avalonia's `Label` only focuses its `Target` when pressed with the left button or by its access key (Avalonia 12.2.1 `src/Avalonia.Controls/Label.cs:44-72`, `LabelActivated` calling `Target?.Focus()`); pointing at the label leaves the target's `:pointerover` alone, and pressing it presses nothing. HTML's `<label for>` makes its control match `:hover` and `:active` with the label (Selectors 4, 5.1; HTML, 4.10.4, "activation behavior") and clicks the control, which checks a check box. Found in the lab's Ladder, whose slider thumb took its hover shade while the pointer was over its `Label`.*
+
+- **Given** a `Label` `_Volume` targeting a `Slider` and a `Label` `_Wrap` targeting a `CheckBox`
+- **When** the page is written and shown in Chromium, the pointer is moved over `Volume` and `Wrap` is clicked
+- **Then** the slider's `<input type="range">` does not match `:hover`, the check box stays unchecked, and the slider is named by `Volume` through `aria-labelledby`.
+
+
+### TEXT-232: An auto complete box says when its suggestions show
+
+*Precedent: Avalonia's `AutoCompleteBox` opens its drop-down once its text is `MinimumPrefixLength` long (none at `-1`) and its `FilterMode` keeps an item (Avalonia 12.2.1 `src/Avalonia.Controls/AutoCompleteBox/AutoCompleteBox.cs:1284`, then `PopulateDropDown` at `:1051`), and an Enter then closes it and is handled (`:739-744`); its `<input list>` carries both as `data-aioros-suggest`, which the page's script reads (SSR-973). Found in the lab's Catch.*
+
+- **Given** three auto complete boxes: one with Avalonia's defaults, one with `MinimumPrefixLength="2"` and `FilterMode="Contains"`, one with `MinimumPrefixLength="0"` and `FilterMode="None"`
+- **When** the page is rendered
+- **Then** their inputs carry `data-aioros-suggest="1 s"`, `"2 c"` and `"0 n"`.

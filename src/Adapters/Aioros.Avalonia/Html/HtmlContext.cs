@@ -361,6 +361,11 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             Plan.Literal($" id=\"{named}\"");
         }
 
+        if (Ids.LabelledBy(control) is { } label)
+        {
+            Plan.Literal($" aria-labelledby=\"{label}\"");
+        }
+
         Plan.Literal(Focus(control));
         if (!ReferenceEquals(control, Untabbed))
         {

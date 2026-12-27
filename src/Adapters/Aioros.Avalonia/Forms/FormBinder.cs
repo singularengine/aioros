@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Forms;
 
@@ -36,9 +37,11 @@ internal static class FormBinder
             return await ReplayAsync(window, root, models, posted, prompts, steps);
         }
 
+        var lists = Lists(window);
         var (status, running, _) = await PressAsync(window, root, models, posted, prompts, static () => static _ => true);
         if (running is null)
         {
+            Replaced(lists);
             return status;
         }
 
@@ -53,6 +56,7 @@ internal static class FormBinder
         }
 
         await running;
+        Replaced(lists);
         return PostStatus.Rendered;
     }
 
@@ -140,6 +144,7 @@ internal static class FormBinder
         Hosting.Realization.Realize(window);
         Dispatcher.UIThread.RunJobs();
         prompts.Step();
+        var lists = Lists(window);
         var (status, pressed, fields) = await PressAsync(window, root, models, step, prompts, prompts.Held);
         if (status == PostStatus.Rendered && step.Values.TryGetValue(PlanForms.DismissField, out var dismissal))
         {
@@ -151,8 +156,17 @@ internal static class FormBinder
             await pressed;
         }
 
+        Replaced(lists);
         return (status, fields);
     }
+
+    /// <summary>The list each data grid of the window shows before the post runs (<see cref="ReplacedLists"/>).</summary>
+    private static List<(DataGrid Grid, object? List)> Lists(Window window) =>
+        ReplacedLists.Current is null ? [] : [.. window.GetVisualDescendants().OfType<DataGrid>().Select(static grid => (grid, (object?)grid.ItemsSource))];
+
+    /// <summary>Marks each grid that shows another list than it did before the post, as Avalonia's grid then drops its sort (ITEMS-380).</summary>
+    private static void Replaced(List<(DataGrid Grid, object? List)> lists) =>
+        lists.Where(static held => !ReferenceEquals(held.Grid.ItemsSource, held.List)).ToList().ForEach(static held => ReplacedLists.Current?.Mark(held.Grid));
 
     private static async ValueTask<PostStatus> EndAsync(Task running)
     {

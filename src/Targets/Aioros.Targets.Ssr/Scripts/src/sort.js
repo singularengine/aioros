@@ -116,6 +116,7 @@ function unsort() {
   }));
 }
 function init() {
+  doc.querySelectorAll(`table[data-aioros-unsort]`).forEach(t => (t.removeAttribute("data-aioros-unsort"), sorts.set(t, [])));
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(apply);
 }
 doc.addEventListener("click", e => {

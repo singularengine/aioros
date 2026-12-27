@@ -576,6 +576,35 @@ document.addEventListener("cancel", e => {
 document.addEventListener("click", e => {
   if (e.target.matches && e.target.matches("dialog.prompt>.pm")) dismissPrompt("outside");
 }, true);
+document.addEventListener("click", e => {
+  const l = e.target.closest && e.target.closest("label[data-aioros-for]"),
+    t = l && document.getElementById(l.dataset.aiorosFor);
+  t && (t.matches(":is(input,select,textarea,button,[tabindex])") ? t : t.querySelector("input,select,textarea,button,[tabindex]") || t).focus();
+});
+const suggesting = new WeakSet(),
+  suggests = (i, v) => {
+    const [least, mode] = i.dataset.aiorosSuggest.split(" "), t = v.toLowerCase();
+    return +least >= 0 && v.length >= +least && [...(i.list?.options || [])].some(o => {
+      const x = o.value.toLowerCase();
+      return mode === "n" || (mode === "c" ? x.includes(t) : x.startsWith(t));
+    });
+  };
+document.addEventListener("input", e => {
+  const i = e.target;
+  if (!i.matches?.("input[data-aioros-suggest]")) return;
+  /^(insert|delete)/.test(e.inputType || "") && e.inputType !== "insertReplacementText" && suggests(i, i.value) ? suggesting.add(i) : suggesting.delete(i);
+}, true);
+document.addEventListener("focusout", e => suggesting.delete(e.target), true);
+document.addEventListener("keydown", e => {
+  const i = e.target;
+  if (!suggesting.has(i) || e.key !== "Enter" && e.key !== "Escape") return;
+  suggesting.delete(i);
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const l = i.getAttribute("list");
+  i.removeAttribute("list");
+  requestAnimationFrame(() => i.setAttribute("list", l));
+}, true);
 document.addEventListener("close", e => {
   if (isPromptEvent(e) && !e.target.open) e.target.remove();
 }, true);

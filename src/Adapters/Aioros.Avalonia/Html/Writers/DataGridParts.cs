@@ -235,7 +235,9 @@ internal static class DataGridParts
     /// <summary>
     /// A row's details, in a row of their own under it spanning its columns, as Avalonia's row shows its
     /// <c>DataGridDetailsPresenter</c> under its cells: written for every row, shown only under the selected one when the
-    /// grid's mode is <c>VisibleWhenSelected</c>.
+    /// grid's mode is <c>VisibleWhenSelected</c>. The row gives its details their content's desired height, which holds the
+    /// content's margins, plus those vertical margins again (<c>DataGridRow.DetailsContent_LayoutUpdated</c>), so the cell
+    /// adds them as its padding (ITEMS-379).
     /// </summary>
     public static void WriteDetails(HtmlContext context, DataGrid grid, DataGridRow row, DataGridRowDetailsVisibilityMode mode, int columns)
     {
@@ -249,7 +251,8 @@ internal static class DataGridParts
         var name = "dd" + CssValues.Hash(CssValues.Brush(presenter.Background) + mode);
         var hidden = mode == DataGridRowDetailsVisibilityMode.VisibleWhenSelected ? $"tr:not(:has(>td>input:checked))+.{name}{{display:none}}" : string.Empty;
         context.Sheet.AddRule(name, $".{name}{{background:{CssValues.Brush(presenter.Background) ?? "transparent"}}}.{name}>td{{padding:0;white-space:normal}}{hidden}\n");
-        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"</tr><tr class=\"{name}\" data-aioros-detail><td colspan=\"{columns}\">"));
+        var again = content.Margin.Top + content.Margin.Bottom > 0 && double.IsNaN(content.Height) ? $" style=\"padding:{CssValues.Px(content.Margin.Top)} 0 {CssValues.Px(content.Margin.Bottom)}\"" : string.Empty;
+        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"</tr><tr class=\"{name}\" data-aioros-detail><td colspan=\"{columns}\"{again}>"));
         context.Write(content, ParentKind.Single);
         context.Plan.Literal("</td>");
     }

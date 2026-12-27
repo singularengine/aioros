@@ -1098,3 +1098,37 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a left-docked border holding a centered stack of a 100 px block and the text "Recommended for the regional final" wrapping at `MaxWidth="200"`, beside a stack of a text "Abstract" and a left-aligned text wrapping at `MaxWidth="120"`
 - **When** the page is laid out in Chromium 400 px wide with the fit module
 - **Then** "Abstract" starts where it starts on the desktop, under 200 px from the left, within 2 px, and the left-aligned text keeps within its 120 px: a text is never widened past the width it wrapped in.
+
+## Lab layouts, control batch 4
+
+### LAYOUT-236: An aligned panel in a vertical scroll viewer is held to its width
+
+*Precedent: a scroll viewer's horizontal bar is `Disabled` by default (Avalonia 12.2.1 `src/Avalonia.Controls/ScrollViewer.cs:72-75`), and its `ScrollContentPresenter` measures its child with an infinite width only where it scrolls across, with the viewport's width otherwise (`src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs:432-434`); a control that does not stretch is arranged no wider than its slot (`src/Avalonia.Base/Layout/Layoutable.cs:698-700`). Found in the lab's Bib, Rinse and Allot, whose left-aligned pages with a `MaxWidth` grew past a 390 px window on the web, where the desktop keeps them to the window and wraps and scrolls what is inside.*
+
+- **Given** a 300 px wide scroll viewer holding a left-aligned stack panel with a `MaxWidth` of 980 and 14 px side margins, whose children are a 600 px border, a long wrapping text and `Below`
+- **When** Avalonia renders it at 400 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** the text wraps within the viewport on both, so `Below` starts at the same height on both, below 50 px.
+
+### LAYOUT-237: A stretched control held below its star column is centered in it
+
+*Precedent: Avalonia arranges a stretched control that its limits keep narrower than its slot in the slot's middle, as a centered one (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:720-722`, after `LayoutHelper.ApplyLayoutConstraints` at `:708`); LAYOUT-139 already centers one wider than its slot. Found in the lab's Shed, whose search box (`MaxWidth="360"` and `HorizontalAlignment="Stretch"` from a style, with Fluent's `MinWidth` of 64) sat at its column's left edge on the web, where the desktop centers it.*
+
+- **Given** a 760 px grid of a star column and an `Auto` one, whose star column holds a text box given `MaxWidth="360"` and `HorizontalAlignment="Stretch"` by a style, with Fluent's `MinWidth`
+- **When** Avalonia renders it at 800 × 200 and the page is written and laid out in Chromium at the same size
+- **Then** the text box's text starts where the desktop's placeholder starts, within 2 px, over 100 px from the left: its minimum's centering margins no longer cancel the centering its maximum asks for.
+
+### LAYOUT-238: A scroll viewer filling a tab item scrolls inside the window
+
+*Precedent: Fluent's tab control template docks its strip and fills the rest of the control with a panel holding the selected item's `ContentPresenter` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TabControl.xaml:34-49`), so a window-filling tab control hands its item's content a bounded height, and a scroll viewer that fills it scrolls in that height (`src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs:432-436`). Found in the lab's Shed, whose catalogue grew the document past the window on the web.*
+
+- **Given** a window-filling dock panel with a 40 px top bar and a tab control whose selected item holds a dock panel of a top text and a scroll viewer over 800 px of content ending in `Last`
+- **When** the page is written and laid out in Chromium at 600 × 400
+- **Then** the document is 400 px tall and the viewer around `Last` scrolls its content, overflowing its own height.
+
+### LAYOUT-239: A left-aligned grid's star column takes its content's width
+
+*Precedent: a carousel showing one page at a time measures only its selected item (Avalonia 12.2.1 `src/Avalonia.Controls/VirtualizingCarouselPanel.cs:451-465`, `MeasureSinglePageOverride`), so a left-aligned grid whose star column holds it desires that item's width and arranges the column at it (`src/Avalonia.Base/Layout/Layoutable.cs:698-700`); a strip of slides each `flex:0 0 100%` gives a box sized by its content the sum of every slide's width. Found in the lab's Cipher, whose room card, a carousel in the star column of a left-aligned `*,320` grid with a `MaxWidth`, was its selected room's width on the desktop and much wider on the web, pushing the booking card right.*
+
+- **Given** a scroll viewer holding a left-aligned `*,320` grid with a `MaxWidth` of 1100, whose star column holds a card with a carousel of a wide first slide and a narrow second one, and whose second column holds `Booking`
+- **When** Avalonia renders it at 1400 × 400 and the page is written and laid out in Chromium at the same size
+- **Then** `Booking` starts within 2 px of where the desktop draws it, under 900 px: the slides not shown add nothing to the carousel's width.

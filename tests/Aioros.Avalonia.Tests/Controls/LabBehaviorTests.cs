@@ -37,8 +37,8 @@ public sealed class LabBehaviorTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<input type=\"text\" id=\"label-target-0\"[^>]*><label for=\"label-target-0\" accesskey=\"n\"[^>]*>Name</label>", html);
-        Assert.Matches("<label for=\"label-target-1\" accesskey=\"y\"[^>]*>Your answer</label><input type=\"text\" id=\"label-target-1\"", html);
+        Assert.Matches("<input type=\"text\" id=\"label-target-0\" aria-labelledby=\"label-of-0\"[^>]*><label id=\"label-of-0\" data-aioros-for=\"label-target-0\" accesskey=\"n\"[^>]*>Name</label>", html);
+        Assert.Matches("<label id=\"label-of-1\" data-aioros-for=\"label-target-1\" accesskey=\"y\"[^>]*>Your answer</label><input type=\"text\" id=\"label-target-1\" aria-labelledby=\"label-of-1\"", html);
     }
 
     [Fact]

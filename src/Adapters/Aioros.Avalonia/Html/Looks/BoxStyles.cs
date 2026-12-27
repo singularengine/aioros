@@ -209,7 +209,7 @@ internal static class BoxStyles
     private static string? Bounded(Control control, ParentKind parent)
     {
         var max = double.IsInfinity(control.MaxWidth) ? null : CssValues.Px(control.MaxWidth);
-        if (control.HorizontalAlignment == HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || Scrolled(control)
+        if (control.HorizontalAlignment == HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || ScrolledAcross(control)
             || parent is not (ParentKind.Column or ParentKind.Single or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid))
         {
             return max;
@@ -225,7 +225,7 @@ internal static class BoxStyles
     /// shrink it to its empty content; null otherwise.
     /// </summary>
     private static string? Spans(Control control, ParentKind parent) =>
-        control.HorizontalAlignment != HorizontalAlignment.Stretch && double.IsNaN(control.Width) && !Scrolled(control)
+        control.HorizontalAlignment != HorizontalAlignment.Stretch && double.IsNaN(control.Width) && !ScrolledAcross(control)
         && parent is ParentKind.Column or ParentKind.Single or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid
             ? Slot(control)
             : null;
@@ -538,6 +538,18 @@ internal static class BoxStyles
         || (control.GetVisualParent() is LayoutTransformControl transform && Scrolled(transform))
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ContentPresenter { } presenter && presenter.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter;
+
+    /// <summary>
+    /// Whether the control is measured with an infinite width by the scroll viewer it is in: its content where the viewer
+    /// scrolls across, Avalonia's <c>ScrollContentPresenter.MeasureOverride</c> measuring the child with the viewport's width
+    /// where it does not (a viewer's horizontal bar is <c>Disabled</c> by default), so an aligned content is held to the
+    /// viewport there, as anywhere else (LAYOUT-236).
+    /// </summary>
+    private static bool ScrolledAcross(Control control) =>
+        control.TemplatedParent is global::Avalonia.Controls.ScrollViewer
+        || (control.GetVisualParent() is LayoutTransformControl transform && ScrolledAcross(transform))
+        || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter { CanHorizontallyScroll: true }
+        || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ContentPresenter { } presenter && presenter.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter { CanHorizontallyScroll: true };
 
     /// <summary>
     /// A control's place across its column, aligned <c>safe</c> as a scroll viewer's content: Avalonia's scroll content

@@ -29,7 +29,7 @@ public sealed class RevalidationTests
         script.Engine.Outcome = new PostOutcome(PostStatus.Rendered, FakeEngine.Page(reusable: true));
         var scriptLoads = new List<(string Name, Marker Scope)>();
         var fetched = Http("_btn=1%7Cx");
-        fetched.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Page(reusable: true).Plan.Template.Fingerprint;
+        fetched.Request.Headers[PageHandler.PlanHeader] = Documents.PlanFingerprints.Of(FakeEngine.Page(reusable: true));
         await script.Handler.PostAsync(fetched, Loaded(scriptLoads));
         var boundLoads = new List<(string Name, Marker Scope)>();
         await new Site().Handler.PostAsync(Http("f0=Ada"), Loaded(boundLoads));
@@ -68,7 +68,7 @@ public sealed class RevalidationTests
             Loader = new LoaderDefinition((_, _, _) => NextAsync(counts, "issue"), (_, data) => Created(created, data)),
         };
         var posted = Http("_btn=1%7Cx");
-        posted.Request.Headers[PageHandler.PlanHeader] = site.Engine.Plan.Template.Fingerprint;
+        posted.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Fingerprint(site.Engine.Plan);
 
         await site.Handler.PostAsync(posted, page);
 

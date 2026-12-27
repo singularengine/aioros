@@ -46,6 +46,9 @@ public sealed class DocumentParts
 
     public byte[] Tail { get; }
 
+    /// <summary>The name of a reusable page's template a browser asks for its dynamics with (<see cref="PlanFingerprints"/>), empty for one without.</summary>
+    public string Fingerprint { get; private init; } = string.Empty;
+
     /// <summary>In development, the JSON array of the sources the page is composed from, for its plan answers.</summary>
     public string? Sources { get; private init; }
 
@@ -54,7 +57,8 @@ public sealed class DocumentParts
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(options);
         var composed = SourcesJson(options, sources);
-        var plan = (page.Reusable ? "<meta name=\"aioros-plan\" content=\"" + page.Plan.Template.Fingerprint + "\">\n" : string.Empty)
+        var fingerprint = page.Reusable ? PlanFingerprints.Of(page) : string.Empty;
+        var plan = (page.Reusable ? "<meta name=\"aioros-plan\" content=\"" + fingerprint + "\">\n" : string.Empty)
             + SourcesMeta(composed);
         var head = "<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
             + (live ? LiveMeta : string.Empty) + plan + AppMeta(options.AppScheme) + Search.AppIcon.Link(options.Icon) + Scripts.Tag + "<title>";
@@ -64,7 +68,7 @@ public sealed class DocumentParts
         var afterTitle = "</head>\n<body style=\"background:" + page.Background
             + ";color:" + page.Foreground + "\">\n<form method=\"post\"" + (page.Uploads ? " enctype=\"multipart/form-data\"" : string.Empty) + " novalidate class=\"c\" style=\"height:100vh;height:100dvh\">";
         var tail = "</div></form>\n" + (options.Development ? Scripts.Development : string.Empty) + "</body></html>";
-        return new DocumentParts(Encoding.UTF8.GetBytes(head), Encoding.UTF8.GetBytes(css), Encoding.UTF8.GetBytes(afterTitle), Encoding.UTF8.GetBytes(tail), live, plan) { Sources = composed };
+        return new DocumentParts(Encoding.UTF8.GetBytes(head), Encoding.UTF8.GetBytes(css), Encoding.UTF8.GetBytes(afterTitle), Encoding.UTF8.GetBytes(tail), live, plan) { Sources = composed, Fingerprint = fingerprint };
     }
 
     /// <summary>

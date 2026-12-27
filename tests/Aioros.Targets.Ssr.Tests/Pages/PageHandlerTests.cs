@@ -887,7 +887,7 @@ public sealed class PageHandlerTests
         await site.Handler.GetAsync(full, Site.Page(() => new Model("Inbox") { Metadata = new PageMetadata("All mail") }));
 
         var html = Site.Body(navigation);
-        Assert.Matches("^<title>Inbox</title>\n<meta name=\"aioros-plan\" content=\"[0-9a-f]{16}\">\n<style data-css>", html);
+        Assert.Matches("^<title>Inbox</title>\n<meta name=\"aioros-plan\" content=\"[0-9a-f]{32}\">\n<style data-css>", html);
         Assert.EndsWith("<p>Inbox</p></div></form>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
         Assert.DoesNotContain("All mail", html, StringComparison.Ordinal);
@@ -964,6 +964,30 @@ public sealed class PageHandlerTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-962")]
+    public async Task PagesWhoseTemplatesMatchButWhoseStylesDifferAnswerWithTheirDocumentsAsync()
+    {
+        var site = new Site();
+        site.Engine.CssFor = page => page.Route == "/a" ? ".a{}\n" : ".b{}\n";
+        static PageDefinition Route(string route) => Site.Page(() => new Model("Inbox")) with { Route = route };
+        var (a, b) = (Route("/a"), Route("/b"));
+        var first = Site.Http();
+        await site.Handler.GetAsync(first, a);
+        var other = Site.Http();
+        await site.Handler.GetAsync(other, b);
+        var fingerprint = System.Text.RegularExpressions.Regex.Match(Site.Body(first), "name=\"aioros-plan\" content=\"([^\"]+)\"").Groups[1].Value;
+        var same = Site.Http();
+        same.Request.Headers[PageHandler.PlanHeader] = fingerprint;
+        await site.Handler.GetAsync(same, a);
+        var moved = Site.Http();
+        moved.Request.Headers[PageHandler.PlanHeader] = fingerprint;
+        await site.Handler.GetAsync(moved, b);
+
+        Assert.Equal(("application/json", "text/html; charset=utf-8"), (same.Response.ContentType, moved.Response.ContentType));
+        Assert.DoesNotContain(fingerprint, Site.Body(other), StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "SSR-26")]
     public async Task PagesTheBrowserKnowsAnswerWithTheirDynamicsAsync()
     {
@@ -972,7 +996,7 @@ public sealed class PageHandlerTests
         var page = Site.Page(() => new Model("Inbox & co"));
         var document = Site.Http();
         await site.Handler.GetAsync(document, page);
-        var fingerprint = FakeEngine.Page(reusable: true).Plan.Template.Fingerprint;
+        var fingerprint = Documents.PlanFingerprints.Of(FakeEngine.Page(reusable: true));
         var known = Site.Http();
         known.Request.Headers[PageHandler.PlanHeader] = fingerprint;
         await site.Handler.GetAsync(known, page);
@@ -1017,7 +1041,7 @@ public sealed class PageHandlerTests
         var document = Site.Http();
         await site.Handler.GetAsync(document, page);
         var dynamics = Site.Http();
-        dynamics.Request.Headers[PageHandler.PlanHeader] = site.Engine.Plan.Template.Fingerprint;
+        dynamics.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Fingerprint(site.Engine.Plan);
         await site.Handler.GetAsync(dynamics, page);
         var stream = new SignalStream();
         using var abort = new CancellationTokenSource();

@@ -23,7 +23,7 @@ public sealed partial class PageStyleTests
         navigation.Request.Headers[DocumentParts.NavigationHeader] = "1";
         var dynamics = Site.Http();
         dynamics.Request.Headers[DocumentParts.NavigationHeader] = "1";
-        dynamics.Request.Headers[PageHandler.PlanHeader] = site.Engine.Plan.Template.Fingerprint;
+        dynamics.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Fingerprint(site.Engine.Plan);
 
         await site.Handler.GetAsync(document, page);
         await site.Handler.GetAsync(navigation, page);

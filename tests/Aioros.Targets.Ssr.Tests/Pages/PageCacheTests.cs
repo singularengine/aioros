@@ -365,7 +365,7 @@ public sealed partial class PageCacheTests
 
         public int Renders => Volatile.Read(ref _renders);
 
-        public string Fingerprint(PageDefinition page) => Plans.TryGet(page.Route, "light", out var entry) ? entry.Page.Plan.Template.Fingerprint : string.Empty;
+        public string Fingerprint(PageDefinition page) => Plans.TryGet(page.Route, "light", out var entry) ? entry.Parts.Fingerprint : string.Empty;
 
         public PageDefinition Page(bool pageCached = true, bool layoutLoader = true, bool notFound = false) =>
             new("/inbox", "Pages/inbox/Page.axaml", _ => new Model("unloaded"), [new LayoutDefinition("Pages/Layout.axaml", _ => new Model("shell"))

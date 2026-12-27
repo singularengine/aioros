@@ -3205,3 +3205,11 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** a page whose check box with a command (its hidden press button after it) sits inside an element marked `data-change`, followed by another posting button
 - **When** the visitor clicks the box, then, once its post is answered, the other button
 - **Then** two posts are sent, the first the box's press, and neither carries a `_chg` field.
+
+### SSR-962: Two planned pages whose templates match but whose style sheets differ never answer with each other's dynamics
+
+*Precedent: Phoenix LiveView sends a template's statics once and then only its dynamics, keyed by the template, and a page whose assets changed is reloaded whole (`phx-track-static`); a page's style sheet is part of what its dynamics need, as its classes name its rules. Found in the lab's Marquee: once its screening page kept a plan, its body, like the week page's, was all slots, so both templates had the same fingerprint, and a click from the week to a screening rebuilt the screening from its dynamics under the week's style sheet, unstyled.*
+
+- **Given** two planned pages, `/a` and `/b`, whose plans have the same template and whose style sheets differ
+- **When** a browser holding `/a` asks for `/a` and for `/b`, naming the plan `/a` was written with
+- **Then** `/a` answers with its dynamics (`application/json`) and `/b` with its document (`text/html`), and the plan each document names differs.

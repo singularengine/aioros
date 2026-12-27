@@ -121,7 +121,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
 
     private async Task WriteEntryAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded, AnswerFreshness freshness, bool whole, RenderedBody? rendered)
     {
-        if (entry.Page.Reusable && http.Request.Headers[PageHandler.PlanHeader] == entry.Page.Plan.Template.Fingerprint)
+        if (entry.Page.Reusable && http.Request.Headers[PageHandler.PlanHeader] == entry.Parts.Fingerprint)
         {
             await WriteDynamicsAsync(http, page, entry, loaded, freshness, rendered);
             return;

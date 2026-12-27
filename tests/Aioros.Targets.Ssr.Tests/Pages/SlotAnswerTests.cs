@@ -27,7 +27,7 @@ public sealed partial class SlotAnswerTests
     public async Task APostThatChangedOnlyItsSlotIsAnsweredWithTheRegionAsync()
     {
         var (document, hashes) = await DocumentAsync();
-        var dynamics = await AnswerAsync("GET", null, Plan.Template.Fingerprint, null, Moved);
+        var dynamics = await AnswerAsync("GET", null, FakeEngine.Fingerprint(Plan), null, Moved);
         var changed = await AnswerAsync("POST", "_chg=0&f0=5", null, hashes, Moved);
         var pressed = await AnswerAsync("POST", "_btn=1%7Cx&f0=5", null, hashes, Moved);
         var whole = await AnswerAsync("POST", "_chg=0&f0=5", null, null, Moved);
@@ -54,7 +54,7 @@ public sealed partial class SlotAnswerTests
         var stale = await AnswerAsync("POST", "_chg=0&f0=5", null, "0000000000000000", Moved);
         var plain = await AnswerAsync("POST", "_chg=0&f0=5", null, hashes, Moved, navigation: false);
         var elsewhere = await AnswerAsync("POST", "_chg=2&f2=a", null, hashes, Moved);
-        var planned = await AnswerAsync("POST", "_btn=1%7Cx&f0=5", Plan.Template.Fingerprint, hashes, static (dial, _) => dial.Outside = "changed");
+        var planned = await AnswerAsync("POST", "_btn=1%7Cx&f0=5", FakeEngine.Fingerprint(Plan), hashes, static (dial, _) => dial.Outside = "changed");
 
         Assert.All(new[] { outside, stale, plain, elsewhere, planned }, answer => Assert.False(answer.Http.Response.Headers.ContainsKey(SlotAnswers.Header)));
         Assert.Contains("<p id=\"outside\">changed</p>", Site.Body(outside.Http), StringComparison.Ordinal);
@@ -69,7 +69,7 @@ public sealed partial class SlotAnswerTests
     [Trait("AC", "SSR-196")]
     public async Task ADynamicsAnswerToAPostNamesItsRegionsWithTheNonceItsHashesCarryAsync()
     {
-        var planned = await AnswerAsync("POST", "_chg=0&f0=5", Plan.Template.Fingerprint, null, Moved);
+        var planned = await AnswerAsync("POST", "_chg=0&f0=5", FakeEngine.Fingerprint(Plan), null, Moved);
         var hashes = planned.Http.Response.Headers[SlotAnswers.HashesHeader].ToString();
         var nonce = hashes[..hashes.IndexOf(':', StringComparison.Ordinal)];
 

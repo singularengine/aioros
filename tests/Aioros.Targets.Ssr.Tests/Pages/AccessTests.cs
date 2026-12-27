@@ -127,7 +127,7 @@ public sealed class AccessTests
                 await client.GetAsync(new Uri(route + "?as=owner", UriKind.Relative), TestContext.Current.CancellationToken);
             }
 
-            return site.Engine.Plan.Template.Fingerprint;
+            return FakeEngine.Fingerprint(site.Engine.Plan);
         }
 
         var vault = await PlanAsync("<p>Vault</p>", "/vault");
@@ -199,8 +199,8 @@ public sealed class AccessTests
             site.Engine.Plan = new RenderPlan([], [new LiteralNode(text)], []);
             using var page = await client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
             var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-            Assert.Contains($"<meta name=\"aioros-plan\" content=\"{site.Engine.Plan.Template.Fingerprint}\">", html, StringComparison.Ordinal);
-            return site.Engine.Plan.Template.Fingerprint;
+            Assert.Contains($"<meta name=\"aioros-plan\" content=\"{FakeEngine.Fingerprint(site.Engine.Plan)}\">", html, StringComparison.Ordinal);
+            return FakeEngine.Fingerprint(site.Engine.Plan);
         }
 
         var notFound = await PlanAsync("<p>Not found</p>", "/nope?as=owner");

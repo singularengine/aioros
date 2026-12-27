@@ -289,7 +289,7 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
         body.ResetWrittenCount();
         styles = new PageStyles();
-        if (entry.Page.Reusable && http.Request.Query["plan"] == entry.Page.Plan.Template.Fingerprint)
+        if (entry.Page.Reusable && http.Request.Query["plan"] == entry.Parts.Fingerprint)
         {
             Dynamics(body, entry, styles);
             LiveUpdates.Event(message, body.WrittenSpan);

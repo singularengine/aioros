@@ -23,7 +23,7 @@ public sealed class NavigatorTests
         known.Engine.Command = Mover.Command("/inbox/8");
         known.Engine.Outcome = new PostOutcome(PostStatus.Rendered, FakeEngine.Page(reusable: true));
         var script = Http(form: "_btn=1%7Cx");
-        script.Request.Headers[PageHandler.PlanHeader] = FakeEngine.Page(reusable: true).Plan.Template.Fingerprint;
+        script.Request.Headers[PageHandler.PlanHeader] = Documents.PlanFingerprints.Of(FakeEngine.Page(reusable: true));
         await known.Handler.PostAsync(script, MoverPage());
 
         Assert.Equal((303, "/inbox/7", string.Empty), (posted.Response.StatusCode, posted.Response.Headers.Location.ToString(), Site.Body(posted)));

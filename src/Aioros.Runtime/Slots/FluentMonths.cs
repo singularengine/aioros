@@ -42,7 +42,7 @@ public static class FluentMonths
         {
             "fluent-state" => scope => string.Create(CultureInfo.InvariantCulture, $"{Shown(display(scope)).ToString(Day, CultureInfo.InvariantCulture)}|Month|||{(selected(scope) is DateTime day ? day.Date.ToString(Day, CultureInfo.InvariantCulture) : string.Empty)}"),
             "fluent-caption" => scope => Shown(display(scope)).ToString("Y", CultureInfo.CurrentCulture.DateTimeFormat),
-            "fluent-weeks" => scope => Weeks(Shown(display(scope)), (selected(scope) as DateTime?)?.Date, first, today, disabled),
+            "fluent-weeks" => scope => Weeks(scope, Shown(display(scope)), (selected(scope) as DateTime?)?.Date, (first, today, disabled)),
             _ => throw new InvalidOperationException($"Unknown Fluent calendar part '{spec.Argument}'."),
         };
     }
@@ -61,26 +61,25 @@ public static class FluentMonths
         return _ => value;
     }
 
-    private static DateTime Shown(object? value) => value is DateTime date ? date.Date : DateTime.Today;
+    internal static DateTime Shown(object? value) => value is DateTime date ? date.Date : DateTime.Today;
 
-    private static List<List<FluentDay>> Weeks(DateTime display, DateTime? selected, DayOfWeek first, bool highlighted, string disabled)
+    private static List<List<FluentDay>> Weeks(object? owner, DateTime display, DateTime? selected, (DayOfWeek First, bool Highlighted, string Disabled) look)
     {
+        var (first, highlighted, disabled) = look;
         var start = CalendarMonths.FirstShown(display, first);
         bool InMonth(DateTime date) => date.Month == display.Month && date.Year == display.Year;
         var days = Enumerable.Range(0, 42).Select(offset => start.AddDays(offset)).ToList();
         var shown = disabled.Length > 0 ? [] : days.Where(InMonth).ToList();
         var stop = shown.Cast<DateTime?>().FirstOrDefault(date => date == selected) ?? shown.Cast<DateTime?>().FirstOrDefault(date => highlighted && date == DateTime.Today) ?? shown.Cast<DateTime?>().FirstOrDefault();
-        return [.. days.Chunk(7).Select(week => week.Select(date => Of(date, !InMonth(date), highlighted && date == DateTime.Today, date == selected, date == stop, disabled)).ToList())];
+        return [.. days.Chunk(7).Select(week => week.Select(date => Of(owner, date, (!InMonth(date), highlighted && date == DateTime.Today, date == selected, date == stop), disabled)).ToList())];
     }
 
-    private static FluentDay Of(DateTime date, bool other, bool today, bool chosen, bool stop, string disabled)
+    private static FluentDay Of(object? owner, DateTime date, (bool Other, bool Today, bool Chosen, bool Stop) state, string disabled)
     {
+        var (other, today, chosen, stop) = state;
         var states = string.Join(' ', new[] { other ? "o" : null, today ? "t" : null, chosen ? "s" : null }.OfType<string>());
         var open = $"<td{(states.Length == 0 ? string.Empty : $" class=\"{states}\"")}{(chosen ? " aria-selected=\"true\"" : string.Empty)}><button type=\"submit\" name=\"_btn\" value=\"";
         var close = $"|\"{(stop ? string.Empty : " tabindex=\"-1\"")}{disabled}>{date.Day.ToString(CultureInfo.CurrentCulture)}</button></td>";
-        return new FluentDay(open, close);
+        return new FluentDay(open, close, date, other, owner);
     }
-
-    /// <summary>A shown day's markup around its button's number.</summary>
-    private sealed record FluentDay(string Open, string Close);
 }

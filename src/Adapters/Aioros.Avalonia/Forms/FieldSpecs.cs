@@ -79,6 +79,7 @@ internal static class FieldSpecs
         TabbedPage tabbed => Tabs(plan, tabbed),
         SelectingItemsControl list => Choice(plan, list),
         DataGrid grid => Rows(plan, grid),
+        CalendarDayButton or CalendarButton or Button { TemplatedParent: CalendarItem } => null,
         Button { TemplatedParent: PipsPager pager } button when PagerWriters.IsStep(button) => Step(plan, pager, button),
         Button button when !PagerWriters.IsStep(button) => ActionFieldSpecs.Command(plan, button),
         _ => null,

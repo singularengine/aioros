@@ -267,6 +267,8 @@ public sealed class AdapterSlotResolver(bool generated = true) : ISlotResolver, 
 
     public IDisposable? Follow(SlotSpec field, object? scope) => _slots.Follow(field, scope);
 
+    public bool Holds(SlotSpec field, object? scope, string? value) => _slots.Holds(field, scope, value);
+
     public ValueGetter Getter(SlotSpec spec) => _slots.Getter(spec);
 
     public ValueFormatter? Formatter(SlotSpec? spec) => _slots.Formatter(spec);

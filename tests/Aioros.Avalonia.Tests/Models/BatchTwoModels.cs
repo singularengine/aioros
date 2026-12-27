@@ -174,3 +174,19 @@ public sealed class LabTurnedExpander : global::Avalonia.Controls.Expander
         }
     }
 }
+
+public static class LabStores
+{
+    private static readonly IBrush Low = new SolidColorBrush(Color.Parse("#C8553D"));
+    private static readonly IBrush Middle = new SolidColorBrush(Color.Parse("#E0A526"));
+    private static readonly IBrush Good = new SolidColorBrush(Color.Parse("#5E9C4A"));
+
+    public static readonly IValueConverter Brush = new FuncValueConverter<int, IBrush>(stores => stores < 30 ? Low : stores < 60 ? Middle : Good);
+}
+
+public sealed record LabStoredHive(string Name, int Stores);
+
+public sealed class LabStoredYard(params int[] stores)
+{
+    public IReadOnlyList<LabStoredHive> Hives { get; } = [.. stores.Select((value, index) => new LabStoredHive("Hive " + index.ToString(CultureInfo.InvariantCulture), value))];
+}

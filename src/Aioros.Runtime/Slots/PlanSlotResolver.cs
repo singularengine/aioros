@@ -49,6 +49,11 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     public ValueGetter Getter(SlotSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        return spec.Kind == KeptConversions.Kind ? KeptConversions.Getter(spec, this) : Resolved(spec);
+    }
+
+    private ValueGetter Resolved(SlotSpec spec)
+    {
         switch (spec.Kind)
         {
             case "self":
@@ -144,7 +149,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         }
     }
 
-    public FieldBinding? Binding(SlotSpec field) => FieldSlots.Binding(field, this);
+    public FieldBinding? Binding(SlotSpec field) => field?.Kind == FluentCalendarFields.StateKind ? FluentCalendarFields.Kept : FieldSlots.Binding(field!, this);
 
     /// <summary>
     /// Looks up, without writing, the setter each field of the plan rendered for these models would write through, so
@@ -171,6 +176,12 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     }
 
     public FieldCommand? Command(SlotSpec field) => FieldSlots.Command(field, this);
+
+    public bool Holds(SlotSpec field, object? scope, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Kind != FluentCalendarFields.StateKind || FluentCalendarFields.Holds(field, scope, value, Paths);
+    }
 
     /// <summary>Reads the value at each path the field writes, and puts them back through the same setters a post binds through.</summary>
     public Action? Kept(SlotSpec field, object? scope)

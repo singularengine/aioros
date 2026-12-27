@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Runtime.Rendering;
 using Aioros.Avalonia.Tests.Models;
 
 namespace Aioros.Avalonia.Tests.Controls;
@@ -35,6 +36,129 @@ public sealed partial class BatchTwoInteractionTests(EngineFixture fixture)
         Assert.Matches("<td class=\"s\" aria-selected=\"true\"><button[^>]*>11</button></td>", picked);
         Assert.Contains(new DateTime(2025, 4, 1, 0, 0, 0, DateTimeKind.Unspecified).ToString("Y", CultureInfo.CurrentCulture), april, StringComparison.Ordinal);
         Assert.Equal(March(11), agenda.Day);
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-177")]
+    public async Task ADayClickOnACalendarWithABoundMonthAndDayIsAnsweredByThePlanAsync()
+    {
+        const string Body = """<Calendar SelectedDate="{Binding Day}" DisplayDate="{Binding Month}" SelectionMode="SingleDate" HorizontalAlignment="Left" />""";
+        static DateTime Local(int month, int day) => new(2025, month, day, 0, 0, 0, DateTimeKind.Local);
+        static LabPractice March() => new(Local(3, 1), Local(3, 18));
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, March());
+        var resolver = new Plans.AdapterSlotResolver();
+        static string Day(string html, string cell, string day) => Regex.Match(html, $"<td{cell}><button type=\"submit\" name=\"_btn\" value=\"([0-9]+)\\|\" tabindex=\"-1\">{day}</button></td>").Groups[1].Value;
+        var html = ControlHarness.OrdinalBody(planned, March());
+        var (eleventh, april) = (Day(html, string.Empty, "11"), Day(html, " class=\"o\"", "2"));
+        var buttons = Regex.Matches(html, "<button type=\"submit\" name=\"_btn\" value=\"([0-9]+)\\|\"");
+        const string Shown = "2025-03-01|Month|||2025-03-18";
+
+        async Task<(LabPractice Planned, LabPractice Engine, PostStatus? Status, string Answer)> PressAsync(string state, string button)
+        {
+            var (mine, theirs) = (March(), March());
+            var status = await PlanForms.ApplyAsync(planned.Plan, [mine], Names.On(planned, mine, ("f0", state), ("_btn", button + "|")), resolver);
+            await fixture.PostInOrderAsync(Body, theirs, ("f0", state), ("_btn", button + "|"));
+            return (mine, theirs, status, ControlHarness.OrdinalBody(planned, mine));
+        }
+
+        var picked = await PressAsync(Shown, eleventh);
+        var next = await PressAsync(Shown, april);
+        var year = March();
+        var yearForm = Names.On(planned, year, ("f0", "2025-03-01|Year|||2025-03-18"), ("_btn", eleventh + "|"));
+        var yearStatus = await PlanForms.ApplyAsync(planned.Plan, [year], yearForm, resolver);
+        var held = March();
+        var heldStatus = await PlanForms.ApplyAsync(planned.Plan, [held], Names.On(planned, held, ("f0", "2025-03-01|Month||c|2025-03-18"), ("_btn", eleventh + "|")), resolver);
+        var header = March();
+        var headerStatus = await PlanForms.ApplyAsync(planned.Plan, [header], Names.On(planned, header, ("f0", Shown), ("_btn", buttons[0].Groups[1].Value + "|")), resolver);
+
+        Assert.Equal(PostStatus.Rendered, picked.Status);
+        Assert.Equal((Local(3, 1), Local(3, 11)), (picked.Planned.Month, picked.Planned.Day));
+        Assert.Equal((picked.Engine.Month, picked.Engine.Day), (picked.Planned.Month, picked.Planned.Day));
+        Assert.Equal((picked.Engine.Month.Kind, picked.Engine.Day.GetValueOrDefault().Kind), (picked.Planned.Month.Kind, picked.Planned.Day.GetValueOrDefault().Kind));
+        Assert.Matches("<td class=\"s\" aria-selected=\"true\"><button[^>]*>11</button></td>", picked.Answer);
+        Assert.Equal(PostStatus.Rendered, next.Status);
+        Assert.Equal((next.Engine.Month, next.Engine.Day), (next.Planned.Month, next.Planned.Day));
+        Assert.Equal((next.Engine.Month.Kind, next.Engine.Day.GetValueOrDefault().Kind), (next.Planned.Month.Kind, next.Planned.Day.GetValueOrDefault().Kind));
+        Assert.Equal((4, 2, 4), (next.Planned.Day!.Value.Month, next.Planned.Day.Value.Day, next.Planned.Month.Month));
+        Assert.Matches("<td class=\"s\" aria-selected=\"true\"><button[^>]*>2</button></td>", next.Answer);
+        Assert.Null(yearStatus);
+        Assert.Equal("fields whose posted state it does not write: f0", Names.Rename(EngineFixture.Body(planned, year), PlanForms.Refusal(planned.Plan, [year], yearForm, resolver)));
+        Assert.Equal((Local(3, 1), Local(3, 18)), (year.Month, year.Day));
+        Assert.Null(heldStatus);
+        Assert.Equal(Local(3, 18), held.Day);
+        Assert.Null(headerStatus);
+    }
+
+    [Fact]
+    [Trait("AC", "RANGES-178")]
+    public async Task ThePreviousAndNextButtonsOfACalendarWithABoundMonthAndDayAreAnsweredByThePlanAsync()
+    {
+        const string Body = """<Calendar SelectedDate="{Binding Day}" DisplayDate="{Binding Month}" SelectionMode="SingleDate" HorizontalAlignment="Left" />""";
+        static DateTime Local(int month, int day) => new(2025, month, day, 0, 0, 0, DateTimeKind.Local);
+        static LabPractice January() => new(Local(1, 31), Local(1, 18));
+        static LabPractice March() => new(Local(3, 1), Local(1, 18));
+        var february = new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, January());
+        var resolver = new Plans.AdapterSlotResolver();
+        var buttons = Regex.Matches(ControlHarness.OrdinalBody(planned, January()), "<button type=\"submit\" name=\"_btn\" value=\"([0-9]+)\\|\"");
+        var (previous, next) = (buttons[1].Groups[1].Value + "|", buttons[2].Groups[1].Value + "|");
+
+        async Task<(LabPractice Planned, LabPractice Engine, PostStatus? Status, string Answer)> PressAsync(Func<LabPractice> model, string state, string button)
+        {
+            var (mine, theirs) = (model(), model());
+            var status = await PlanForms.ApplyAsync(planned.Plan, [mine], Names.On(planned, mine, ("f0", state), ("_btn", button)), resolver);
+            await fixture.PostInOrderAsync(Body, theirs, ("f0", state), ("_btn", button));
+            return (mine, theirs, status, ControlHarness.OrdinalBody(planned, mine));
+        }
+
+        var forward = await PressAsync(January, "2025-01-31|Month|||2025-01-18", next);
+        var back = await PressAsync(March, "2025-03-01|Month|||2025-01-18", previous);
+        var stale = January();
+        var staleForm = Names.On(planned, stale, ("f0", "2025-02-01|Month|||2025-01-18"), ("_btn", next));
+        var staleStatus = await PlanForms.ApplyAsync(planned.Plan, [stale], staleForm, resolver);
+
+        Assert.Equal(PostStatus.Rendered, forward.Status);
+        Assert.Equal((february, Local(1, 18)), (forward.Planned.Month, forward.Planned.Day));
+        Assert.Equal((forward.Engine.Month, forward.Engine.Day), (forward.Planned.Month, forward.Planned.Day));
+        Assert.Equal(forward.Engine.Month.Kind, forward.Planned.Month.Kind);
+        Assert.Contains(february.ToString("Y", CultureInfo.CurrentCulture.DateTimeFormat), forward.Answer, StringComparison.Ordinal);
+        Assert.Equal(PostStatus.Rendered, back.Status);
+        Assert.Equal((back.Engine.Month, back.Engine.Day), (back.Planned.Month, back.Planned.Day));
+        Assert.Equal((february, DateTimeKind.Unspecified), (back.Planned.Month, back.Planned.Month.Kind));
+        Assert.Equal(back.Engine.Month.Kind, back.Planned.Month.Kind);
+        Assert.Null(staleStatus);
+        Assert.Equal("fields whose posted state it does not write: f0", Names.Rename(EngineFixture.Body(planned, stale), PlanForms.Refusal(planned.Plan, [stale], staleForm, resolver)));
+        Assert.Equal((Local(1, 31), Local(1, 18)), (stale.Month, stale.Day));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-973")]
+    public async Task ABrushAConverterKeepsIsLearnedForAnyValueThatGivesOneOfTheLearnedBrushesAsync()
+    {
+        const string Body = """
+            <ItemsControl ItemsSource="{Binding Hives}" Width="200">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:LabStoredHive">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{Binding Stores, Converter={x:Static m:LabStores.Brush}}" /><TextBlock Text="{Binding Name}" /></StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var resolver = new Plans.AdapterSlotResolver();
+        static CompiledPage Saved(CompiledPage page, Plans.AdapterSlotResolver resolver) => PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", page)]).Json, resolver).Single().Page;
+        var all = await fixture.CompileAsync(Body, new LabStoredYard(22, 45, 80));
+        var two = await fixture.CompileAsync(Body, new LabStoredYard(22, 45));
+        Assert.True(all.Reusable, all.Failure);
+        var (saved, fewer) = (Saved(all, resolver), Saved(two, resolver));
+        var (fed, low, green) = (new LabStoredYard(37, 45, 80), new LabStoredYard(22, 5, 80), new LabStoredYard(22, 90));
+
+        var fedBody = await Task.Run(() => EngineFixture.Body(saved, fed), TestContext.Current.CancellationToken);
+        var lowBody = await Task.Run(() => EngineFixture.Body(saved, low), TestContext.Current.CancellationToken);
+        var missed = await Task.Run(() => Record.Exception(() => EngineFixture.Body(fewer, green)), TestContext.Current.CancellationToken);
+
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, fed), fed), fedBody);
+        Assert.Equal(EngineFixture.Body(await fixture.CompileAsync(Body, low), low), lowBody);
+        Assert.Contains("the value '90' of 'Stores', which the compiled page did not hold", Assert.IsType<PlanMissException>(missed).Message, StringComparison.Ordinal);
     }
 
     [Fact]

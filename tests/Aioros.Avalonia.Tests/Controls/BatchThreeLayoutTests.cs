@@ -262,4 +262,30 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
             () => [...document.querySelectorAll('thead th')].filter(h => !h.hasAttribute('data-fill')).map(h => Math.round(h.getBoundingClientRect().width)).join(',')
             """));
     }
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-145")]
+    public async Task AnEdgeAlignedFlyoutWithoutRoomOnItsSideFlipsAcrossAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top" Margin="0,100,0,0">
+              <Button Content="Water" Margin="10,0,0,0">
+                <Button.Flyout><Flyout Placement="BottomEdgeAlignedRight"><Border Width="220" Height="60" /></Flyout></Button.Flyout>
+              </Button>
+              <Button Grid.Column="2" Content="Water" Margin="0,0,10,0">
+                <Button.Flyout><Flyout Placement="BottomEdgeAlignedRight"><Border Width="220" Height="60" /></Flyout></Button.Flyout>
+              </Button>
+            </Grid>
+            """);
+
+        Assert.Equal("0 0", await BrowserLayout.EvaluateAsync(page, 1600, 600, """
+            () => {
+              const [a, b] = [...document.querySelectorAll('[popover]')], [x, y] = [...document.querySelectorAll('button')].filter(e => e.textContent === 'Water');
+              a.showPopover();
+              const left = Math.round(a.getBoundingClientRect().left - x.getBoundingClientRect().left);
+              b.showPopover();
+              return left + ' ' + Math.round(b.getBoundingClientRect().right - y.getBoundingClientRect().right);
+            }
+            """));
+    }
 }

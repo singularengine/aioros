@@ -632,3 +632,11 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** an `Inline` `SplitView` with its 260 px pane open and no `a:Web.CollapseBelow`, its content a text `Reading`
 - **When** Avalonia renders it at 390 × 300 and the page is written and laid out in Chromium at the same size
 - **Then** `Reading` starts 260 px from the left on both.
+
+### NAVIGATION-145: An edge-aligned flyout without room on its side flips across
+
+*Precedent: Avalonia's popup positioner flips a popup on X and on Y apart when it leaves the screen (the default `PopupPositionerConstraintAdjustment` holds `FlipX` and `FlipY`; `ManagedPopupPositioner`, Avalonia 12.2.1), so a `BottomEdgeAlignedRight` flyout whose anchor is near the window's left edge opens with its left edge at the anchor's. Found in the lab's Fern, whose watering flyout opened pushed against the window's left side on the web.*
+
+- **Given** a 1600 px window holding a button 10 px from its left edge and another 10 px from its right edge, each with a 220 px `Flyout` placed `BottomEdgeAlignedRight`
+- **When** each flyout opens in Chromium
+- **Then** the first flyout's left edge is at its button's left edge, and the second's right edge at its button's right edge.

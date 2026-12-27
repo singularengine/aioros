@@ -433,8 +433,9 @@ internal static class BoxStyles
 
     /// <summary>
     /// The mark of the only child of a column centered in it with margins of its own (LAYOUT-212): Avalonia's
-    /// <c>Layoutable.ArrangeCore</c> centers it in its slot less its margins, which CSS's auto margins replace, so they
-    /// place it alike only for equal margins in a slot that never grows past the viewport (LAYOUT-213).
+    /// <c>Layoutable.ArrangeCore</c> centers it in its slot less its margins, which CSS's auto margins replace. In a scroll
+    /// viewer, whose slot grows past the viewport, the parent centers the margin box (LAYOUT-213); elsewhere auto margins
+    /// and a relative shift of half the margins' difference place it, at a page's root too (LAYOUT-214).
     /// </summary>
     private const string CenteredMark = "--aioros-centered:1;";
 
@@ -559,7 +560,8 @@ internal static class BoxStyles
             VerticalAlignment.Stretch when double.IsNaN(control.Height) => Scrolled(control) ? Grows : Fills,
             VerticalAlignment.Top => string.Empty,
             VerticalAlignment.Bottom => "margin-top:auto;",
-            _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 || BoundStyles.Margin(control) || (control.Margin.Top != 0 && Scrolled(control)) => CenteredMark,
+            _ when Scrolled(control) && (control.Margin.Top != 0 || control.Margin.Bottom != 0 || BoundStyles.Margin(control)) => CenteredMark,
+            _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 && !BoundStyles.Margin(control) => $"margin-top:auto;margin-bottom:auto;position:relative;top:{CssValues.Px((control.Margin.Top - control.Margin.Bottom) / 2)};",
             _ => "margin-top:auto;margin-bottom:auto;",
         });
     }

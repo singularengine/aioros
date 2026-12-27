@@ -312,6 +312,45 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             """));
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-214")]
+    public async Task ACenteredControlWithMarginsThatDifferStandsWhereAvaloniaPutsItAsync()
+    {
+        await SamePlacesAsync("""
+            <Border Width="200" Height="100" VerticalAlignment="Center" Margin="0,80,0,0" Background="Gray"><TextBlock Text="Root" VerticalAlignment="Top" /></Border>
+            """, 500, 400, "Root");
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-215")]
+    public async Task ARelativePanelClipsItsChildrenToItsBoundsAsync()
+    {
+        const string body = """
+            <StackPanel HorizontalAlignment="Left">
+              <RelativePanel Width="300" Height="100" Margin="60">
+                <Border Name="Mid" Width="50" Height="50" Background="Blue" RelativePanel.AlignHorizontalCenterWithPanel="True" />
+                <Border Width="200" Height="50" Background="Red" RelativePanel.LeftOf="Mid" />
+              </RelativePanel>
+              <RelativePanel Width="300" Height="100" Margin="60" ClipToBounds="False">
+                <Border Name="Free" Width="50" Height="50" Background="Blue" RelativePanel.AlignHorizontalCenterWithPanel="True" />
+                <Border Width="200" Height="50" Background="Green" RelativePanel.LeftOf="Free" />
+              </RelativePanel>
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(body);
+        string Rule(string name) => Regex.Match(page.Css, $@"\.{name}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value;
+        var panels = Regex.Matches(EngineFixture.Body(page), "class=\"(?<classes>[^\"]+)\"")
+            .SelectMany(static match => match.Groups["classes"].Value.Split(' '))
+            .Select(Rule)
+            .Where(static rule => rule.Contains("width:300px;height:100px;", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(2, panels.Count);
+        Assert.Contains("overflow:clip;", panels[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("overflow:clip;", panels[1], StringComparison.Ordinal);
+        Assert.InRange(Pixels.Differing(await fixture.CaptureAsync(body, null, 500, 500), await BrowserLayout.ScreenshotAsync(page, 500, 500), 500, 500), 0, 0.01);
+    }
+
     private const string Desk = """
         <DockPanel Classes="desk" Container.Name="desk" Container.Sizing="Width">
           <DockPanel.Styles>

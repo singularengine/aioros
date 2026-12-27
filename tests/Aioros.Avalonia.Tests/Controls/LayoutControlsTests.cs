@@ -171,7 +171,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </RelativePanel>
             """);
 
-        Assert.Contains("position:relative;anchor-scope:all;min-height:44px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("position:relative;anchor-scope:all;overflow:clip;min-height:44px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;anchor-name:--A;left:0;top:0;background:#ff0000;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:anchor(--A right);top:anchor(--A top);background:#0000ff;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;right:0;top:anchor(--A bottom);background:#008000;", page.Css, StringComparison.Ordinal);

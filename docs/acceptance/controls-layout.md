@@ -914,6 +914,22 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** it is laid out in Chromium
 - **Then** the text starts where the desktop puts it, 40 px from the viewer's top, and the viewer scrolls 680 px, both margins included.
 
+### LAYOUT-214: A centered control with margins that differ stands where Avalonia puts it, at the page's root too
+
+*Precedent: `Layoutable.ArrangeCore` puts a centered control at `margin.Top + (slot - margins - height) / 2` (LAYOUT-212), half the difference of its margins below the place auto margins give. A page's root sits in the document's `display:contents` wrapper, which a parent's `justify-content` cannot reach, so outside a scroll viewer the control keeps its auto margins and moves itself by that half with `position:relative;top`, which leaves the layout of what follows alone.*
+
+- **Given** a 500 × 400 page whose root is a 200 × 100 border aligned `Center` with a `0,80,0,0` margin and a text at its top
+- **When** it is laid out in Chromium
+- **Then** the text starts where the desktop puts it, 190 px from the top.
+
+### LAYOUT-215: A relative panel clips its children to its bounds
+
+*Precedent: Avalonia's `RelativePanel` clips to its bounds by default (`ClipToBoundsProperty.OverrideDefaultValue<RelativePanel>(true)` in its static constructor), so a child placed left of a centered one and wider than the room there is cut at the panel's left edge. Found by the compatibility bench on the ControlCatalog's RelativePanel page, whose Rect15 the web drew 27 px past the panel.*
+
+- **Given** a 300 × 100 relative panel with a 60 px margin, a 50 px box centered in it and a red border left of the box, wider than the 125 px left of it, and the same panel with `ClipToBounds="False"`
+- **When** they are laid out in Chromium
+- **Then** the first panel is written with `overflow:clip` and the second without, and the page matches the desktop render within 1% of its pixels.
+
 ### LAYOUT-142: A repeater with a layout of its own is written where the layout places its items
 
 *Precedent: LAYOUT-121 writes a panel of the app's that arranges its children where Avalonia arranged them; a repeater laid out by the app's own `VirtualizingLayout` is the same. Found in the lab's Patchwork, whose 10-column quilt became a single column of 100 patches.*

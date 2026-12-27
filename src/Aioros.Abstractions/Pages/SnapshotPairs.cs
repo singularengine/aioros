@@ -16,7 +16,7 @@ internal static class SnapshotPairs
     public static SnapshotDrift Drifted(ModelGraph now, SnapshotBaseline baseline)
     {
         var (reshaped, changed) = SnapshotBases.Drifted(now, baseline.Members);
-        if (changed.IsEmpty || now.Page is not { } page)
+        if (changed.IsEmpty || now.Page is null)
         {
             return new SnapshotDrift(reshaped, changed);
         }
@@ -29,16 +29,17 @@ internal static class SnapshotPairs
         var lost = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         foreach (var (member, wanted) in anchors)
         {
-            Pair(page, now, wanted, nodes.GetValueOrDefault(member) ?? [], reshaped.Contains(member), paired, lost);
+            Pair(now, wanted, nodes.GetValueOrDefault(member) ?? [], reshaped.Contains(member), paired, lost);
         }
 
         return new SnapshotDrift(reshaped, changed) { Paired = paired.ToImmutable(), Lost = lost.ToImmutable() };
     }
 
-    private static void Pair(PageSnapshot page, ModelGraph now, List<KeyValuePair<string, string>> wanted, List<GraphNode> nodes, bool reshaped,
+    private static void Pair(ModelGraph now, List<KeyValuePair<string, string>> wanted, List<GraphNode> nodes, bool reshaped,
         ImmutableDictionary<string, string>.Builder paired, ImmutableHashSet<string>.Builder lost)
     {
-        var identities = nodes.ToDictionary(static node => node.Place, node => SnapshotBases.Identity(page, node), StringComparer.Ordinal);
+        var known = new Dictionary<GraphNode, string>(ReferenceEqualityComparer.Instance);
+        var identities = nodes.ToDictionary(static node => node.Place, node => SnapshotBases.Identity(now, node, known), StringComparer.Ordinal);
         var claimed = new HashSet<string>(StringComparer.Ordinal);
         var pending = new List<KeyValuePair<string, string>>();
         foreach (var anchor in wanted)

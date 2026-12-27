@@ -74,6 +74,22 @@ public sealed class KeptBaselineTests
     }
 
     [Fact]
+    [Trait("AC", "SSR-968")]
+    public void AnObjectWhoseIdentityAnotherSharedWhenTheSnapshotWasTakenIsFoundOnlyAtItsPlace()
+    {
+        using var seal = StateSeals.Use(new OpenSeal());
+        var page = Boards.Page(keyed: false);
+        List<(string, string)> store = [("a", "Apples"), ("a", "Apples"), ("c", "Cheese")];
+        var kept = Boards.Post(page, Boards.Load(store), null, static board => board.Cards[0].Done = true);
+        store[0] = ("a", "Apples, sliced");
+        var next = Boards.Load(store);
+
+        Boards.Post(page, next, kept, static _ => { });
+
+        Assert.Equal("Apples, sliced+,Apples,Cheese", Boards.Labels(next));
+    }
+
+    [Fact]
     [Trait("AC", "SSR-967")]
     public void ABaselineThatDoesNotParseIsRefusedAndOneThatDoesNotMatchRestoresNothingUnderItsMembers()
     {

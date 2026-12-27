@@ -2904,6 +2904,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a post ticks Apples and picks Bread, the store then swaps Apples and Bread (and, with a key, relabels Apples "Green apples"), and the next post restores that post's kept state
 - **Then** the tick is on Apples (or Green apples), now second, not on Bread, now first, and the picked card is Bread: each object is found by its key, or by its type and its values when it has none.
 
+### SSR-968: An object whose identity another shared when the snapshot was taken is found only at its place
+
+*Found in the lab's Cellar on this branch's pack: a wine row has no key field, only the record it wraps and its bottle count, so Barolo and Cuvée Aurore, both at two bottles, had the same identity; opening a Barolo bottle saved one bottle to the stock, and the next post found Barolo's old identity on Cuvée Aurore and took a bottle from it.*
+
+- **Given** the board with no key field whose store holds two identical Apples cards and a Cheese card
+- **When** a post ticks the first Apples card, the store then relabels that card "Apples, sliced", and the next post restores that post's kept state
+- **Then** the tick is on "Apples, sliced", the card at its place, not on the other Apples card: an identity another object under the member shared when the snapshot was taken is not written (`i`), so that object is found only at its place, and an object's identity includes the identities of the objects it references.
+
 ### SSR-967: A baseline that does not parse is refused, one that does not match restores nothing it names
 
 - **Given** the board and a kept state, sealed for it, whose entries tick Bread

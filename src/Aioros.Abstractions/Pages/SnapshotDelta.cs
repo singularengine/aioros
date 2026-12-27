@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 
@@ -134,12 +135,15 @@ public sealed class SnapshotDelta
     {
         ArgumentNullException.ThrowIfNull(baseline);
         var members = SnapshotBases.Of(baseline, Touched().Where(member => !LeftOut(member)));
+        var anchors = Anchors().Where(anchor => Member(anchor.Place) is { } member && members.ContainsKey(member)).ToList();
+        var built = Named(baseline, members);
+        var created = anchors.Exists(static anchor => anchor.Created) ? Named(_current, members) : [];
         var objects = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (place, created) in Anchors())
+        foreach (var (place, made) in anchors)
         {
-            if (Member(place) is { } member && members.ContainsKey(member) && !objects.ContainsKey(place) && (created ? _current : baseline).At(place) is { } node)
+            if ((made ? created : built).TryGetValue(place, out var identity))
             {
-                objects[place] = SnapshotBases.Identity(_page, node);
+                objects.TryAdd(place, identity);
             }
         }
 
@@ -215,6 +219,9 @@ public sealed class SnapshotDelta
             }
         }
     }
+
+    private static Dictionary<string, string> Named(ModelGraph graph, ImmutableDictionary<string, string> members) =>
+        SnapshotBases.Identities(graph, graph.Nodes.Where(node => Member(node.Place) is { } member && members.ContainsKey(member)), new Dictionary<GraphNode, string>(ReferenceEqualityComparer.Instance));
 
     private IEnumerable<(string Place, bool Created)> Anchors()
     {

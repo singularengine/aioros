@@ -41,13 +41,20 @@ internal static class SnapshotBases
     /// <summary>
     /// What names an object across two graphs the loaders built: its key, when its type has a field the way Entity Framework
     /// finds one by convention (<c>Id</c>, <c>Key</c> or the type's name followed by <c>Id</c>) holding a value, or else its
-    /// type and the values it holds itself, so two objects of a type swapped by the loaders are told apart.
+    /// type, the values it holds itself and the identities of the objects it references (a row wrapping a record is named by
+    /// the record's key), so two objects of a type swapped by the loaders are told apart.
     /// </summary>
-    public static string Identity(PageSnapshot page, GraphNode node)
+    public static string Identity(ModelGraph graph, GraphNode node, Dictionary<GraphNode, string> known)
     {
+        if (known.TryGetValue(node, out var found))
+        {
+            return found;
+        }
+
+        known[node] = string.Empty;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Add(hash, node.Type.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|");
-        var type = page.Types[node.Type];
+        var type = graph.Page!.Types[node.Type];
         if (type.Kind == SnapshotKind.Members && Key(type) is var key and >= 0 && key < node.Parts.Length && node.Parts[key].Kind == AtomKind.Text)
         {
             Add(hash, "k" + node.Parts[key].Text);
@@ -56,11 +63,19 @@ internal static class SnapshotBases
         {
             foreach (var part in node.Parts)
             {
-                Value(hash, part);
+                Value(hash, graph, part, known);
             }
         }
 
-        return Convert.ToBase64String(hash.GetHashAndReset(), 0, 6)[..IdentityLength];
+        return known[node] = Convert.ToBase64String(hash.GetHashAndReset(), 0, 6)[..IdentityLength];
+    }
+
+    /// <summary>The identities of the objects under each of <paramref name="members"/>, by place, leaving out those another object there shares.</summary>
+    public static Dictionary<string, string> Identities(ModelGraph graph, IEnumerable<GraphNode> nodes, Dictionary<GraphNode, string> known)
+    {
+        var all = nodes.Select(node => (node.Place, Identity: Identity(graph, node, known), Member: Member(node.Place))).ToList();
+        var shared = all.GroupBy(static found => (found.Member, found.Identity)).Where(static group => group.Count() > 1).Select(static group => group.Key).ToHashSet();
+        return all.Where(found => !shared.Contains((found.Member, found.Identity))).ToDictionary(static found => found.Place, static found => found.Identity, StringComparer.Ordinal);
     }
 
     public static string? Member(string place)
@@ -118,24 +133,27 @@ internal static class SnapshotBases
         return -1;
     }
 
-    private static void Value(IncrementalHash hash, in SnapshotAtom part)
+    private static void Value(IncrementalHash hash, ModelGraph graph, in SnapshotAtom part, Dictionary<GraphNode, string> known)
     {
         switch (part.Kind)
         {
             case AtomKind.Text:
                 Add(hash, "t" + part.Text!.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + part.Text);
                 break;
+            case AtomKind.Node:
+                Add(hash, "r" + (graph.Of(part.Node) is { } child ? Identity(graph, child, known) : string.Empty) + ";");
+                break;
             case AtomKind.Group:
                 Add(hash, "(");
                 foreach (var item in part.Group!)
                 {
-                    Value(hash, item);
+                    Value(hash, graph, item, known);
                 }
 
                 Add(hash, ")");
                 break;
             default:
-                Add(hash, part.Kind switch { AtomKind.Null => "n", AtomKind.Node => "r", _ => "k" });
+                Add(hash, part.Kind == AtomKind.Null ? "n" : "k");
                 break;
         }
     }

@@ -191,4 +191,18 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Equal((true, true), (Pixels.Red(desktop) > 500, Pixels.Red(web) > 500));
     }
+
+    [Fact]
+    [Trait("AC", "RANGES-179")]
+    public async Task ACalendarLeavesTheDaysOutsideItsDisplayRangeBlankAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <Calendar DisplayDate="2027-02-15" DisplayDateStart="2027-02-01" DisplayDateEnd="2027-02-21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            """);
+
+        Assert.Equal("1:visible 21:visible 22:hidden 28:hidden", await BrowserLayout.EvaluateAsync(page, 500, 500, """
+            () => { const days = [...document.querySelectorAll('tbody td')].filter(td => !td.classList.contains('o'));
+              return ['1', '21', '22', '28'].map(n => n + ':' + getComputedStyle(days.find(td => td.textContent === n)).visibility).join(' '); }
+            """));
+    }
 }

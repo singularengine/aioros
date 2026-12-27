@@ -438,3 +438,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Then** the plan answers both (`Rendered`) and leaves the model as the engine's answers to the same posts leave it: 1 February 2025 shown, then 1 February 2025 shown from March, each a date of no kind, the selected day unchanged, the planned answer showing that month's caption.
 - **When** a post presses the next button with a hidden field naming another month than the one the plan writes for the model
 - **Then** the plan leaves it to the engine, naming the calendar's field as one whose posted state it does not write, and the model is left as it was.
+
+## Lab layouts, control batch 3
+
+### RANGES-179: A calendar leaves the days outside its display range blank
+
+*Precedent: Avalonia's `CalendarItem.SetMonthModeCalendarDayButtons` disables a day before `DisplayDateStart` or after `DisplayDateEnd` and sets its button's `Opacity` to 0 (`CalendarItem.cs`, Avalonia 12.2.1). Found in the lab's Lanes, whose calendar showed 22 to 28 February as ordinary days on the web and leaves them blank on the desktop.*
+
+- **Given** a Fluent `Calendar` showing February 2027 with `DisplayDateStart` on the 1st and `DisplayDateEnd` on the 21st
+- **When** the page is written and shown in Chromium
+- **Then** the 1st and the 21st are visible and the 22nd and the 28th are hidden.

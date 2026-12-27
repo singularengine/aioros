@@ -242,7 +242,7 @@ internal sealed class SnapshotPages
 
                 var hooks = _graph.Hooks(field.Declaring);
                 var built = Built(type, index).ToList();
-                if (hooks.Observed(setter.Name) || built.Exists(key => forgotten.Contains(key) || type.Fields[key & 0xFFFF].Shape is { Kind: HeldAs.Keep }))
+                if (hooks.Observed(setter.Name) || built.Exists(key => forgotten.Contains(key) || Rebuilt(type.Fields[key & 0xFFFF])))
                 {
                     replays.Add(Key(type.Index, index));
                 }
@@ -251,6 +251,18 @@ internal sealed class SnapshotPages
 
         return replays;
     }
+
+    /// <summary>
+    /// Whether a field a hook builds is one the snapshot leaves as the new model has it and the model owns: not a given
+    /// object (a service), nor the plumbing of work already pending (a cancellation source, a task, a timer), which
+    /// belongs to the request that started it.
+    /// </summary>
+    private static bool Rebuilt(GraphField field) =>
+        field.Shape is { Kind: HeldAs.Keep } && !field.Given && !Pending(field.Type);
+
+    private static bool Pending(ITypeSymbol type) =>
+        type.OriginalDefinition.ToDisplayString() is "System.Threading.CancellationTokenSource" or "System.Threading.Tasks.Task" or "System.Threading.Tasks.Task<TResult>"
+            or "System.Threading.Tasks.ValueTask" or "System.Threading.Tasks.ValueTask<TResult>" or "System.Threading.ITimer" or "System.Threading.Timer";
 
     /// <summary>The fields each member's hooks build, by member, for those whose built fields a post may leave out for their size.</summary>
     private IEnumerable<(int Key, IReadOnlyList<int> Built)> Builders() =>

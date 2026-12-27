@@ -625,5 +625,101 @@ public sealed class SnapshotLabGeneratorTests
         Assert.Equal(("Find a quiet place", "Cliffside Loft"), ((string)after.T.Title, (string)after.T.Stays["loft"]));
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-721")]
+    public void CellarAHookThatRefreshesAViewTheModelHoldsIsReplayed()
+    {
+        var result = new GeneratorHarness()
+            .Source(ToolkitStubs.Toolkit)
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using System.Linq;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                public sealed class FilteredView<T>(IReadOnlyList<T> items, System.Func<T, bool> filter)
+                {
+                    public IReadOnlyList<T> Shown { get; private set; } = [.. items.Where(filter)];
+                    public void Refresh() => Shown = [.. items.Where(filter)];
+                }
+                public sealed partial class CellarModel : ObservableObject
+                {
+                    private readonly List<string> _rows = ["Clos des Ruelles", "Les Pierres Blanches", "Riesling Kabinett"];
+                    public CellarModel() => Wines = new FilteredView<string>(_rows, Matches);
+                    public FilteredView<string> Wines { get; }
+                    [ObservableProperty] public partial string Search { get; set; } = "";
+                    partial void OnSearchChanged(string value) => Refresh();
+                    private void Refresh() => Wines.Refresh();
+                    private bool Matches(string row) => row.Contains(Search, System.StringComparison.OrdinalIgnoreCase);
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class CellarModel
+                {
+                    public partial string Search { get => field; set { if (field != value) { field = value; OnSearchChanged(value); OnPropertyChanged(nameof(Search)); } } }
+                    partial void OnSearchChanged(string value);
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "CellarModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.CellarModel")!;
+        var (built, fresh) = ((dynamic)Activator.CreateInstance(model)!, (dynamic)Activator.CreateInstance(model)!);
+        Carry(page, (object)built, () => built.Search = "riesling", (object)fresh);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("riesling", (string)fresh.Search);
+        Assert.Equal(["Riesling Kabinett"], (IEnumerable<string>)fresh.Wines.Shown);
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-722")]
+    public void CatalogAHookThatOnlyRestartsPendingWorkIsNotReplayed()
+    {
+        var result = new GeneratorHarness()
+            .Source(ToolkitStubs.Toolkit)
+            .Source("""
+                namespace App.Models;
+                using System.Threading;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                public sealed class Searcher
+                {
+                    public int Begun { get; private set; }
+                    public void Begin(string query, CancellationToken token) => Begun++;
+                }
+                public sealed partial class StoreModel : ObservableObject
+                {
+                    private readonly Searcher _searcher;
+                    private CancellationTokenSource? _pending;
+                    public StoreModel(Searcher searcher) => _searcher = searcher;
+                    [ObservableProperty] public partial string Query { get; set; } = "";
+                    partial void OnQueryChanged(string value)
+                    {
+                        _pending?.Cancel();
+                        _pending = new CancellationTokenSource();
+                        _searcher.Begin(value, _pending.Token);
+                    }
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class StoreModel
+                {
+                    public partial string Query { get => field; set { if (field != value) { field = value; OnQueryChanged(value); OnPropertyChanged(nameof(Query)); } } }
+                    partial void OnQueryChanged(string value);
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "StoreModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var (model, searcher) = (assembly.GetType("App.Models.StoreModel")!, assembly.GetType("App.Models.Searcher")!);
+        var (builtSearcher, freshSearcher) = ((dynamic)Activator.CreateInstance(searcher)!, (dynamic)Activator.CreateInstance(searcher)!);
+        var (built, fresh) = ((dynamic)Activator.CreateInstance(model, (object)builtSearcher)!, (dynamic)Activator.CreateInstance(model, (object)freshSearcher)!);
+        Carry(page, (object)built, () => built.Query = "lamp", (object)fresh);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal((1, "lamp", 0), ((int)builtSearcher.Begun, (string)fresh.Query, (int)freshSearcher.Begun));
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

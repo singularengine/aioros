@@ -1024,6 +1024,23 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a model whose `T` is one of two records static fields hold (`English`, `Arabic`), each with its texts, a dictionary of names and a command the record's owner gave it
 - **When** a command sets `T` to the Arabic record, and the snapshot is restored into a model created anew
 - **Then** the new model's `T` holds the Arabic texts and names and the command of the record the new model built at that place, the static English record and its dictionary still hold their English texts, and a new model created after it shows English: nothing beneath a record a static member holds is written into.
+
+### GENERATOR-721: Cellar: a hook that refreshes a view the model holds is replayed
+
+*Found in the lab's Cellar on the snapshot's pack: its grid shows a `DataGridCollectionView` whose filter reads the model's search and style, and `OnSearchChanged` calls `Wines.Refresh()`. The view is a framework object the model builds anew, the restore wrote the search quietly, and the grid's posted row was read against an unfiltered view, so Clear selected another wine than the desktop.*
+
+- **Given** a model holding a view of a generic type of the app's (built anew, never in the snapshot) over its rows, filtered by the model's `Search`, and a `Search` whose change hook calls a method of the model that calls the view's `Refresh()`
+- **When** a command sets `Search`, and the snapshot is restored into a model created anew
+- **Then** the new model's `Search` holds the change and its view shows only the rows that match it: a call to a method returning nothing on a member a hook reaches counts as building it, so the member is replayed through its setter.
+
+### GENERATOR-722: Catalog: a hook that only restarts pending work is not replayed
+
+*Found in the lab's Catalog on the snapshot's pack: `OnQueryChanged` cancels a `CancellationTokenSource`, makes a new one and starts a debounced search. The source made `Query` a member to replay, so every post started the search again, and when it ended during the post it replaced the results the button's card was read from: `AddToCart` received no card, now and then. The desktop never sets the query again.*
+
+- **Given** a model given a search service by its constructor, holding a `CancellationTokenSource`, and a `Query` whose change hook cancels the source, makes a new one and calls the service's `Begin`
+- **When** a command sets `Query`, and the snapshot is restored into a model created anew with a service of its own
+- **Then** the new model's `Query` holds the change and its service was never called: a given object and the plumbing of pending work (a cancellation source, a task, a timer) built by a hook do not make its member replayed.
+
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

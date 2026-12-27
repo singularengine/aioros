@@ -209,6 +209,9 @@ internal sealed class ChangeHooks
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var verb } access } when Verbs.Contains(verb):
                     Note(access.Expression, written);
                     break;
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } invocation when semantic.GetSymbolInfo(invocation).Symbol is IMethodSymbol { IsStatic: false, IsExtensionMethod: false, ReturnsVoid: true } called && !SymbolEqualityComparer.Default.Equals(called.ContainingType?.OriginalDefinition, _type.OriginalDefinition):
+                    Note(access.Expression, written);
+                    break;
                 case InvocationExpressionSyntax invocation when semantic.GetSymbolInfo(invocation).Symbol is IMethodSymbol called && SymbolEqualityComparer.Default.Equals(called.ContainingType?.OriginalDefinition, _type.OriginalDefinition):
                     Follow(called, written, seen);
                     break;

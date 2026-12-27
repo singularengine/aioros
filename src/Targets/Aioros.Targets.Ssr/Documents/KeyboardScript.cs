@@ -4,7 +4,7 @@ namespace Aioros.Targets.Ssr.Documents;
 
 /// <summary>
 /// The keyboard module of the framework's script, loaded only by pages that declare tabs (<c>data-aioros-tabs</c>), key
-/// shortcuts (<c>data-aioros-key</c>, <c>data-aioros-keys</c>) or calendars (<c>data-aioros-calendar</c>): the WAI-ARIA tabs pattern with
+/// shortcuts (<c>data-aioros-key</c>, <c>data-aioros-keys</c>), calendars (<c>data-aioros-calendar</c>) or trees (<c>data-aioros-tree</c>): the WAI-ARIA tabs pattern with
 /// automatic activation (ids, <c>aria-controls</c> and <c>aria-labelledby</c>, a click or the arrows, Home and End
 /// selecting a tab and showing its panel, wrapping and skipping disabled tabs, the selected index posted through its
 /// hidden input), and shortcuts that click the button they name (or open and close the dialog of a library's overlay
@@ -18,7 +18,9 @@ namespace Aioros.Targets.Ssr.Documents;
 /// button of that region (not of a region inside it) listing it in <c>data-aioros-keys</c> (<c>a:Web.Keys</c>), a key without
 /// Ctrl, Meta or Alt ignored in a text field and an arrow on a radio button, and Enter taken from a choice or a text field
 /// (the browser's implicit submission prevented) but answering only from a checked choice or a filled text field, as
-/// shadcn/ui's questionnaire answers its keys.
+/// shadcn/ui's questionnaire answers its keys; and a tree as the WAI-ARIA tree view (FOCUS-55): one roving tab stop, Down and
+/// Up moving the focus and the selection over the shown items as Avalonia's tree does, Right expanding a collapsed item
+/// or moving on, Left collapsing an expanded one, Enter toggling it and Space selecting it, Home and End to the ends.
 /// </summary>
 public static class KeyboardScript
 {

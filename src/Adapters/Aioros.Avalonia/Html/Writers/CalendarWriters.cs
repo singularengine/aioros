@@ -11,12 +11,17 @@ namespace Aioros.Avalonia.Html.Writers;
 
 internal static class CalendarWriters
 {
-    private const string Chevrons =
-        "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 24 21 15 30 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>"
-        + "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 15 21 24 30 15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
+    private const string Up = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 24 21 15 30 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
+
+    private const string Down = "<svg viewBox=\"0 0 42 40\" width=\"42\" height=\"40\"><path d=\"M12 15 21 24 30 15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>";
 
     private static readonly (string Pseudo, string Class)[] CellStates = [(":inactive", "o"), (":today", "t"), (":selected", "s"), (":blackout", "b")];
 
+    /// <summary>
+    /// Fluent's calendar: its header button, its previous and next buttons and the cells of the view it shows, each a
+    /// posting button in Fluent's look, the view it hides written <c>hidden</c> with a bare button per cell, so every mode
+    /// numbers its buttons alike in the template's order, and the hidden field naming what it shows (<see cref="Forms.CalendarPosts"/>).
+    /// </summary>
     public static void WriteCalendar(HtmlContext context, Calendar calendar, ParentKind parent)
     {
         if (ThemedCalendarWriters.Writes(calendar))
@@ -32,7 +37,8 @@ internal static class CalendarWriters
 
         var month = calendar.DisplayMode == CalendarMode.Month;
         if (calendar.GetVisualDescendants().OfType<CalendarItem>().FirstOrDefault() is not { } item
-            || RangeParts.Part<Grid>(item, month ? "PART_MonthView" : "PART_YearView") is not { } view)
+            || RangeParts.Part<Grid>(item, "PART_MonthView") is not { } days
+            || RangeParts.Part<Grid>(item, "PART_YearView") is not { } year)
         {
             return;
         }
@@ -42,22 +48,59 @@ internal static class CalendarWriters
         BoxStyles.Fill(style, calendar.Background, calendar.BorderBrush, calendar.BorderThickness, calendar.CornerRadius, calendar.Padding);
         style.Append("overflow:hidden;");
         var classes = CssValues.Join(CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), context.Extra(calendar));
-        var html = new StringBuilder();
-        html.Append(CultureInfo.InvariantCulture, $"<div class=\"{context.Sheet.Class(classes, style)}\"><div class=\"ch\"><span>{CssValues.Encode(header?.Content?.ToString())}</span>");
-        html.Append(CultureInfo.InvariantCulture, $"<span class=\"cn\" aria-hidden=\"true\">{Chevrons}</span></div><table>");
-        if (month)
-        {
-            Titles(html, view);
-        }
-
-        Cells(html, view);
-        html.Append("</table></div>");
-        context.Plan.Literal(html.ToString());
+        context.Plan.Literal($"<div data-aioros-calendar class=\"{context.Sheet.Class(classes, style)}\"><input type=\"hidden\" name=\"f");
+        context.Field(calendar);
+        context.Plan.Literal($"\" value=\"{CssValues.Encode(Forms.CalendarPosts.State(calendar))}\"><div class=\"ch\">");
+        Navigation(context, header, "hb", CssValues.Encode(header?.Content?.ToString()));
+        context.Plan.Literal("<span class=\"cn\">");
+        Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", Up);
+        Navigation(context, RangeParts.Part<Button>(item, "PART_NextButton"), "nb", Down);
+        context.Plan.Literal("</span></div>");
+        View(context, days, month, true);
+        View(context, year, !month, false);
+        context.Plan.Literal("</div>");
     }
 
-    private static void Titles(StringBuilder html, Grid view)
+    private static void Navigation(HtmlContext context, Button? button, string name, string content)
     {
-        html.Append("<thead><tr>");
+        if (button is null)
+        {
+            return;
+        }
+
+        context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
+        context.Button(button);
+        context.Plan.Literal($"|\" class=\"{name}\"{RangeParts.Disabled(button)}{(name == "nb" ? " aria-hidden=\"true\" tabindex=\"-1\"" : string.Empty)}>{content}</button>");
+    }
+
+    private static void View(HtmlContext context, Grid view, bool shown, bool month)
+    {
+        var cells = view.Children.OfType<Button>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn).ToList();
+        context.Plan.Literal(shown ? "<table>" : "<table hidden>");
+        if (shown && month)
+        {
+            Titles(context, view);
+        }
+
+        context.Plan.Literal("<tbody>");
+        var stop = shown && month ? ThemedCalendarWriters.Stop([.. cells.OfType<CalendarDayButton>()]) : null;
+        foreach (var row in cells.GroupBy(Grid.GetRow))
+        {
+            context.Plan.Literal("<tr>");
+            foreach (var cell in row)
+            {
+                Cell(context, cell, shown, month ? cell == stop : cell.Classes.Contains(":selected"));
+            }
+
+            context.Plan.Literal("</tr>");
+        }
+
+        context.Plan.Literal("</tbody></table>");
+    }
+
+    private static void Titles(HtmlContext context, Grid view)
+    {
+        var html = new StringBuilder("<thead><tr>");
         foreach (var title in view.Children.Where(child => child is not Button && Grid.GetRow(child) == 0).OrderBy(Grid.GetColumn))
         {
             var text = title switch
@@ -69,27 +112,27 @@ internal static class CalendarWriters
             html.Append(CultureInfo.InvariantCulture, $"<th>{CssValues.Encode(text)}</th>");
         }
 
-        html.Append("</tr></thead>");
+        context.Plan.Literal(html.Append("</tr></thead>").ToString());
     }
 
-    private static void Cells(StringBuilder html, Grid view)
+    /// <summary>A cell: its states as classes on its <c>&lt;td&gt;</c> and its button, the one tab stop of the shown view (SSR-212's roving tab stop) or out of the tab sequence.</summary>
+    private static void Cell(HtmlContext context, Button cell, bool shown, bool stop)
     {
-        html.Append("<tbody>");
-        foreach (var row in view.Children.OfType<Button>().GroupBy(Grid.GetRow).OrderBy(row => row.Key))
+        if (!shown)
         {
-            html.Append("<tr>");
-            foreach (var cell in row.OrderBy(Grid.GetColumn))
-            {
-                var states = string.Join(' ', CellStates.Where(state => cell.Classes.Contains(state.Pseudo)).Select(state => state.Class));
-                var classes = states.Length == 0 ? string.Empty : $" class=\"{states}\"";
-                var selected = cell.Classes.Contains(":selected") ? " aria-selected=\"true\"" : string.Empty;
-                html.Append(CultureInfo.InvariantCulture, $"<td{classes}{selected}>{CssValues.Encode(cell.Content?.ToString())}</td>");
-            }
-
-            html.Append("</tr>");
+            context.Plan.Literal("<td><button type=\"submit\" name=\"_btn\" value=\"");
+            context.Button(cell);
+            context.Plan.Literal("|\" tabindex=\"-1\"></button></td>");
+            return;
         }
 
-        html.Append("</tbody>");
+        var states = string.Join(' ', CellStates.Where(state => cell.Classes.Contains(state.Pseudo)).Select(state => state.Class));
+        var classes = states.Length == 0 ? string.Empty : $" class=\"{states}\"";
+        var selected = cell.Classes.Contains(":selected") ? " aria-selected=\"true\"" : string.Empty;
+        context.Plan.Literal($"<td{classes}{selected}><button type=\"submit\" name=\"_btn\" value=\"");
+        context.Button(cell);
+        var hidden = cell.IsVisible && cell.IsHitTestVisible ? string.Empty : " aria-hidden=\"true\"";
+        context.Plan.Literal($"|\"{(stop ? string.Empty : " tabindex=\"-1\"")}{RangeParts.Disabled(cell)}{hidden}>{CssValues.Encode(cell.Content?.ToString())}</button></td>");
     }
 
     private static string CalendarClass(StyleSheet sheet, Calendar calendar, CalendarItem item, bool month, bool headerEnabled)
@@ -103,7 +146,9 @@ internal static class CalendarWriters
         var layer = RangeParts.Color(RangeParts.Part<Border>(item, "BackgroundLayer")?.Background);
         var css = new StringBuilder();
         css.Append(CultureInfo.InvariantCulture, $"{{color:{foreground}}}$ .ch{{display:flex;align-items:center;height:40px;padding-left:12px;font-size:{size};color:{header}}}");
-        css.Append("$ .ch>span:first-child{flex:1}$ .cn{display:flex;opacity:.8}$ table{border-collapse:collapse;border-spacing:0;table-layout:fixed}");
+        css.Append("$ button{all:unset;box-sizing:border-box}$ button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}$ .hb{flex:1;align-self:stretch;display:flex;align-items:center}$ .hb:disabled{cursor:default}");
+        css.Append("$ .cn{display:flex;opacity:.8}$ .nb{display:flex}$ table{border-collapse:collapse;border-spacing:0;table-layout:fixed}$ td button{display:flex;align-items:center;justify-content:center;width:100%;height:100%}");
+        css.Append(CultureInfo.InvariantCulture, $"$ td button:hover{{box-shadow:inset 0 0 0 2px {Resource("CalendarViewHoverBorderBrush", foreground)}}}$ td button:active{{box-shadow:inset 0 0 0 2px {Resource("CalendarViewPressedBorderBrush", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ th{{height:38px;padding:0;font-size:12px;font-weight:400;text-align:center}}$ tbody{{background:{layer}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td{{width:{(month ? "42px" : "73.5px")};height:{(month ? "42px" : "96.67px")};padding:1px;background-clip:content-box;text-align:center;font-size:{size};color:{Resource("CalendarViewCalendarItemForeground", foreground)}}}");
         css.Append(CultureInfo.InvariantCulture, $"$ td.o{{background-color:{Resource("CalendarViewOutOfScopeBackground", "transparent")};color:{Resource("CalendarViewOutOfScopeForeground", foreground)}}}");

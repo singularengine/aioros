@@ -80,7 +80,7 @@ internal static class ButtonWriters
         BoxStyles.Font(style, button.FontSize, button.FontWeight, option ? button.Foreground : null);
         var parts = Parts(button);
         var opens = ControlIds.OpensPopover(button);
-        var states = option ? OptionStates : opens && button.Flyout is not null ? FlyoutStates : ThemeLooks.PressStates;
+        var states = States(button, option, opens);
         var look = ThemeLooks.Of(button, parts is Border { Name: { Length: > 0 } root } ? root : "PART_ContentPresenter", states);
         style.Append(look.Css);
         Bare(style, parts);
@@ -105,6 +105,12 @@ internal static class ButtonWriters
             return;
         }
 
+        if (!option && Holding(button))
+        {
+            HoldingButtons.Write(context, button, look, style, parts, option);
+            return;
+        }
+
         context.Plan.Literal("<button type=\"submit\" name=\"_btn\" value=\"");
         context.Button(button);
         context.Plan.Literal("|");
@@ -117,8 +123,14 @@ internal static class ButtonWriters
         context.Plan.Literal("</button>");
     }
 
+    private static (string Pseudo, string Selector)[] States(Button button, bool option, bool opens) =>
+        option ? OptionStates : opens && button.Flyout is not null ? FlyoutStates : !opens && Holding(button) ? HoldingButtons.States : ThemeLooks.PressStates;
+
+    /// <summary>Whether the button posts a press and holds interactive content (<see cref="HoldingButtons"/>).</summary>
+    private static bool Holding(Button button) => !(button.Command is null && LinkAddresses.Links(button)) && HoldingButtons.Holds(button);
+
     /// <summary>A repeat button's <c>Delay</c> and <c>Interval</c>, after which the browser clicks it again while it is held, as Avalonia's timer does (BUTTONS-330).</summary>
-    private static string Repeats(Button button) =>
+    internal static string Repeats(Button button) =>
         button is RepeatButton repeat ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-repeat=\"{Math.Max(0, repeat.Delay)} {Math.Max(1, repeat.Interval)}\"") : string.Empty;
 
     /// <summary>
@@ -126,7 +138,7 @@ internal static class ButtonWriters
     /// the tab order as <c>tabindex="-1"</c>, still clicked as Avalonia still clicks it, each render reading a bound value;
     /// a theme's or a type's default is left to the writer of the part it styles (a list's options rove their own).
     /// </summary>
-    private static void Unfocusable(HtmlContext context, Button button)
+    internal static void Unfocusable(HtmlContext context, Button button)
     {
         if (context.Plan.Planning && context.Plan.FlagPath(button, global::Avalonia.Input.InputElement.FocusableProperty) is { } path)
         {

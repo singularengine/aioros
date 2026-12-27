@@ -11,7 +11,7 @@ namespace Aioros.Avalonia.Html.Looks;
 /// <c>TabIndex</c> the page sets orders the control before the ones it leaves at its default, by its value, as Avalonia
 /// orders a container's elements by it (written one higher, since the web keeps 0 for the document's order); in a container
 /// whose <c>KeyboardNavigation.TabNavigation</c> is <c>Once</c> only its first tab stop is one, as Tab enters such a
-/// container once (the WAI-ARIA toolbar's roving tab stop), and in one whose mode is <c>None</c> none is.
+/// container once (the WAI-ARIA toolbar's roving tab stop), as an <c>ItemsRepeater</c> is (FOCUS-56), and in one whose mode is <c>None</c> none is.
 /// </summary>
 internal static class TabOrder
 {
@@ -34,13 +34,18 @@ internal static class TabOrder
     private static string? ListedKey(Control control) =>
         control.Focusable && control.IsTabStop && !control.IsSet(KeyboardNavigation.TabIndexProperty)
         && Scope(control) is { } scope && KeyboardNavigation.GetTabNavigation(scope) == KeyboardNavigationMode.Once
-        && ItemOf(control) is { } item && ItemsControl.ItemsControlFromItemContainer(item) is { } list && list.GetVisualAncestors().Contains(scope)
-        && First(scope) is { } first && ItemOf(first) is { } firstItem && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(firstItem), list) && list.IndexFromContainer(firstItem) == 0
+        && ItemOf(control) is { } item && Listed(item) is { } listed && (ReferenceEquals(listed.Owner, scope) || listed.Owner.GetVisualAncestors().Contains(scope))
+        && First(scope) is { } first && ItemOf(first) is { } firstItem && Listed(firstItem) is { Index: 0 } head && ReferenceEquals(head.Owner, listed.Owner)
             ? "tabs" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope).ToString(CultureInfo.InvariantCulture)
             : null;
 
     private static Control? ItemOf(Control control) =>
-        control.GetVisualAncestors().OfType<Control>().FirstOrDefault(static ancestor => ancestor.GetVisualParent() is Panel { IsItemsHost: true });
+        control.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(static ancestor => ancestor.GetVisualParent() is Panel { IsItemsHost: true } or ItemsRepeater);
+
+    private static (Visual Owner, int Index)? Listed(Control item) =>
+        item.GetVisualParent() is ItemsRepeater repeater ? (repeater, repeater.GetElementIndex(item))
+        : ItemsControl.ItemsControlFromItemContainer(item) is { } list ? (list, list.IndexFromContainer(item))
+        : null;
 
     public static string Attribute(Control control) => Index(control) is { } index ? string.Create(CultureInfo.InvariantCulture, $" tabindex=\"{index}\"") : string.Empty;
 

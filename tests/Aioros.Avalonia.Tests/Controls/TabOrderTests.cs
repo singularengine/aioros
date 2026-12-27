@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 
@@ -38,4 +39,33 @@ public sealed class TabOrderTests(EngineFixture fixture)
 
         Assert.Equal(["Name", "Formula", "grid", "AutoSum", "Last", "body"], focused);
     }
+
+    [Fact]
+    [Trait("AC", "FOCUS-56")]
+    public async Task ARepeatersItemsAreEnteredOnceThroughItsFirstItemAsync()
+    {
+        const string Body = """
+            <ScrollViewer Name="Shelf">
+              <ItemsRepeater ItemsSource="{Binding Patches}">
+                <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="250" MinItemHeight="150" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="m:QuiltPatch">
+                    <Button Command="{Binding #Shelf.((m:Quilt)DataContext).TurnCommand}" CommandParameter="{Binding}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Turn}" />
+                        <RepeatButton Content="+" Command="{Binding #Shelf.((m:Quilt)DataContext).TurnCommand}" CommandParameter="{Binding}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </ScrollViewer>
+            """;
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Quilt());
+        var body = EngineFixture.Body(page, new Quilt());
+
+        Assert.Equal([false, true, true, true, true, true], Regex.Matches(body, "<button type=\"submit\"[^>]*>").Select(static match => match.Value.Contains(" tabindex=\"-1\"", StringComparison.Ordinal)));
+    }
 }
+

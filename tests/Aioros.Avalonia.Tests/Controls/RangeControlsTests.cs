@@ -130,11 +130,11 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var html = await fixture.HtmlAsync("""<Calendar DisplayDate="2024-03-14" SelectedDate="2024-03-14" />""");
         var bound = await fixture.CompileAsync("""<Calendar SelectedDate="{Binding Day}" />""", new Schedule());
 
-        Assert.Matches("<div class=\"ch\"><span>March 2024</span><span class=\"cn\" aria-hidden=\"true\"><svg", html);
+        Assert.Matches("<div class=\"ch\"><button type=\"submit\" name=\"_btn\" value=\"[0-9]+\\|\" class=\"hb\">March 2024</button><span class=\"cn\"><button[^>]* class=\"nb\" aria-hidden=\"true\" tabindex=\"-1\"><svg", html);
         Assert.Contains("<thead><tr><th>Su</th><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th></tr></thead>", html, StringComparison.Ordinal);
-        Assert.Contains("<tbody><tr><td class=\"o\">25</td><td class=\"o\">26</td>", html, StringComparison.Ordinal);
-        Assert.Contains("<td>13</td><td class=\"s\" aria-selected=\"true\">14</td>", html, StringComparison.Ordinal);
-        Assert.Equal(42, Regex.Count(html, "<td"));
+        Assert.Matches("<tbody><tr><td class=\"o\"><button[^>]*>25</button></td><td class=\"o\"><button[^>]*>26</button></td>", html);
+        Assert.Matches("<td><button[^>]*>13</button></td><td class=\"s\" aria-selected=\"true\"><button[^>]*>14</button></td>", html);
+        Assert.Equal(54, Regex.Count(html, "<td"));
         Assert.Contains("Calendar", bound.Failure, StringComparison.Ordinal);
     }
 
@@ -145,12 +145,12 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var year = await fixture.HtmlAsync("""<Calendar DisplayMode="Year" DisplayDate="2024-03-14" SelectedDate="2024-03-14" />""");
         var decade = await fixture.HtmlAsync("""<Calendar DisplayMode="Decade" DisplayDate="2024-03-14" SelectedDate="2024-03-14" />""");
 
-        Assert.Contains("<span>2024</span>", year, StringComparison.Ordinal);
-        Assert.Contains("<tbody><tr><td>Jan</td><td>Feb</td><td class=\"s\" aria-selected=\"true\">Mar</td><td>Apr</td></tr><tr>", year, StringComparison.Ordinal);
-        Assert.Equal(12, Regex.Count(year, "<td"));
-        Assert.Contains("<span>2020-2029</span>", decade, StringComparison.Ordinal);
-        Assert.Contains("<tbody><tr><td class=\"o\">2019</td><td>2020</td>", decade, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"s\" aria-selected=\"true\">2024</td>", decade, StringComparison.Ordinal);
+        Assert.Contains("class=\"hb\">2024</button>", year, StringComparison.Ordinal);
+        Assert.Matches("<table><tbody><tr><td><button[^>]*>Jan</button></td><td><button[^>]*>Feb</button></td><td class=\"s\" aria-selected=\"true\"><button[^>]*>Mar</button></td><td><button[^>]*>Apr</button></td></tr><tr>", year);
+        Assert.Single(Regex.Matches(year, "<table hidden>"));
+        Assert.Contains("class=\"hb\" disabled>2020-2029</button>", decade, StringComparison.Ordinal);
+        Assert.Matches("<table><tbody><tr><td class=\"o\"><button[^>]*>2019</button></td><td><button[^>]*>2020</button></td>", decade);
+        Assert.Matches("<td class=\"s\" aria-selected=\"true\"><button[^>]*>2024</button></td>", decade);
     }
 
     [Fact]

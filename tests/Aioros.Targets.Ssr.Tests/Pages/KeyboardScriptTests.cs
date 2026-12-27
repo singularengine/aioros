@@ -53,6 +53,19 @@ public sealed class KeyboardScriptTests
         </tbody></table></div>
         """;
 
+    private const string Trees = """
+        <ul class="tv" role="tree" data-aioros-tree data-change>
+          <li role="treeitem" aria-selected="false" id="y1"><details open><summary id="s1"><label class="tvl" style="display:contents"><input type="radio" hidden name="f0" value="0">Home yard</label></summary><ul class="tv" role="group">
+            <li role="treeitem" aria-selected="true" id="h1"><div><label class="tvl" style="display:contents"><input type="radio" hidden name="f0" value="1" checked><span id="t1">Heather</span></label></div></li>
+            <li role="treeitem" aria-selected="false" id="h2"><div><label class="tvl" style="display:contents"><input type="radio" hidden name="f0" value="2">Thyme</label></div></li>
+          </ul></details></li>
+        </ul>
+        <ul class="tv" role="tree" data-aioros-tree>
+          <li role="treeitem" id="o1"><div>Leaf</div></li>
+          <li role="treeitem" id="o2"><details><summary>Branch</summary><ul class="tv" role="group"><li role="treeitem" id="o3"><div>Child</div></li></ul></details></li>
+        </ul>
+        """;
+
     private const string Selected = "() => [...document.querySelectorAll('#h [role=tab]')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.id + (t.tabIndex === 0 ? '0' : '')).join() + ':' + [...document.querySelectorAll('#h [role=tabpanel]')].filter(p => !p.hidden).map(p => p.textContent).join() + ':' + document.querySelector('#h input').value";
 
     [Fact]
@@ -176,6 +189,55 @@ public sealed class KeyboardScriptTests
         Assert.Equal("dj", fallen);
         Assert.Equal((string.Empty, "ab"), typing);
         Assert.Equal("sd", onButton);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-55")]
+    public async Task ATreeIsWalkedWithTheKeyboardAsAvaloniasTreeIsAsync()
+    {
+        await using var stage = await Stage.StartAsync(Trees);
+        var page = stage.Page;
+        const string State = "() => document.activeElement.id + ':' + [...document.querySelectorAll('[role=treeitem]')].filter(x => x.tabIndex === 0).map(x => x.id).join() + ':' + document.getElementById('o2').getAttribute('aria-expanded')";
+        var loaded = await page.EvaluateAsync<string>("() => [...document.querySelectorAll('[role=treeitem]')].filter(x => x.tabIndex === 0).map(x => x.id).join() + ':' + document.getElementById('s1').tabIndex + ':' + document.getElementById('y1').getAttribute('aria-expanded') + document.getElementById('o2').getAttribute('aria-expanded')");
+
+        await page.EvaluateAsync("() => document.addEventListener('change', e => window.changed = (window.changed ?? '') + e.target.value, true)");
+        var held = new TaskCompletionSource();
+        await page.RouteAsync("**/*", async route =>
+        {
+            if (route.Request.Method == "POST")
+            {
+                await held.Task;
+            }
+
+            await route.ContinueAsync();
+        });
+        var posted = page.WaitForRequestAsync(request => request.Method == "POST");
+        await page.ClickAsync("#t1");
+        await page.Keyboard.PressAsync("ArrowDown");
+        var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
+        var down = await page.EvaluateAsync<string>("() => document.activeElement.id + ':' + window.changed + ':' + document.getElementById('h2').tabIndex");
+        held.SetResult();
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+
+        var requests = 0;
+        page.Request += (_, request) => requests += request.Method == "POST" ? 1 : 0;
+        await page.FocusAsync("#o1");
+        var moves = new List<string>();
+        foreach (var key in new[] { "ArrowDown", "ArrowRight", "ArrowLeft", "Enter", "ArrowDown", "ArrowUp", "Home", "End" })
+        {
+            await page.Keyboard.PressAsync(key);
+            moves.Add(await page.EvaluateAsync<string>(State));
+            if (key == "Enter")
+            {
+                await page.WaitForFunctionAsync("() => document.querySelector('#o3 div').checkVisibility()");
+            }
+        }
+
+        Assert.Equal("h1,o1:-1:truefalse", loaded);
+        Assert.Equal("h2:2:0", down);
+        Assert.Contains("f0=2", body, StringComparison.Ordinal);
+        Assert.Equal(["o2:h1,o2:false", "o2:h1,o2:true", "o2:h1,o2:false", "o2:h1,o2:true", "o3:h1,o3:true", "o2:h1,o2:true", "o1:h1,o1:true", "o3:h1,o3:true"], moves);
+        Assert.Equal(0, requests);
     }
 
     [Fact]

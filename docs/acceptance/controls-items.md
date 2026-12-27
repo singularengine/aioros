@@ -1048,3 +1048,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a style list and a data grid over a grouped `DataGridCollectionView` the style filters, the grid's selection bound two-way, a text showing the selected wine's name while one is selected, and a model that refreshes the view when the style changes and selects the first wine that matches only when the selected one no longer does
 - **When** a post picks the white wines through the plan and through the engine, Margaux (red) selected, and through the plan with Vermentino (white) selected
 - **Then** the plan and the engine both select Pierres, the view's first white wine, and write the same page; with Vermentino selected the plan keeps Vermentino; and with a model that selects nothing itself, the plan and the engine both select Pierres, which the grid makes current.
+
+## Lab interactions, control batch 2
+
+### ITEMS-349: A tree is written as a WAI-ARIA tree
+
+*Precedent: the WAI-ARIA Authoring Practices' tree view pattern (`role="tree"`, each node a `treeitem` with `aria-selected` and `aria-expanded` on a parent, its children in a `group`); Avalonia's `TreeViewItem` is a focusable selectable container. Found in the lab's Apiary, whose tree rows were hidden radios and could not take the focus.*
+
+- **Given** a `TreeView` whose `SelectedItem` is bound two way, holding a yard with two hives, the second selected, and a tree that selects nothing
+- **When** the page is rendered
+- **Then** each tree's list is a `<ul role="tree" data-aioros-tree>`, each item an `<li role="treeitem">`, a branch's children a `<ul role="group">`; in the selecting tree the selected hive's item is `aria-selected="true"` and every other `aria-selected="false"`, and the tree that selects nothing writes no `aria-selected`.

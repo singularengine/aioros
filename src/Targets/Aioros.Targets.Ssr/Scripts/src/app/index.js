@@ -68,7 +68,7 @@ function morphNode(current, next) {
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
       prior = current.tagName === "TEXTAREA" ? current.defaultValue : current.getAttribute("value"),
-      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && current.hasAttribute("data-aioros-sized") || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name),
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && (current.hasAttribute("data-aioros-sized") || chosenMenu && current.id === chosenMenu) || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name),
       o = morphModule && morphModule.o(current, next);
     tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next, retiredStyles) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
@@ -152,7 +152,14 @@ function morphNodes(current, next) {
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
 let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
-let earlyMenu = 0;
+let earlyMenu = 0,
+  chosenMenu = 0;
+document.addEventListener("contextmenu", e => {
+  const r = e.target.closest?.("label")?.querySelector(":scope>input[type=radio]");
+  if (!r || r.checked || r.disabled) return;
+  chosenMenu = e.target.closest("[data-aioros-context]")?.dataset.aiorosContext || 0;
+  r.click();
+}, true);
 document.addEventListener("contextmenu", e => {
   if (overlayModule || !e.target.closest?.("[data-aioros-context]")) return;
   e.preventDefault();
@@ -209,7 +216,7 @@ const retireStyles = styles => {
       earlyMenu = 0;
       t?.isConnected && t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy }));
     });
-    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar]", "/_aioros/keys.js", x => keysModule = x);
+    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar],[data-aioros-tree]", "/_aioros/keys.js", x => keysModule = x);
     splitModule ? splitModule.i() : importWhenPresent("[data-aioros-split]", "/_aioros/split.js", x => splitModule = x);
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);
@@ -522,7 +529,10 @@ function closeAtOnce(d) {
   d.getAnimations({ subtree: true }).forEach(n => n.finish());
 }
 function resetPopovers() {
+  const kept = chosenMenu;
+  chosenMenu = 0;
   document.querySelectorAll("[popover]:not([data-aioros-deck])").forEach(p => {
+    if (p.id === kept) return;
     if (p.matches(":popover-open")) p.ao = false;
     try {
       p.hidePopover();
@@ -1049,6 +1059,7 @@ async function postPendingFields() {
     changing = [n];
     if (!failed(r)) await applyAnswer(r);
     changing = null;
+    chosenMenu = 0;
     loadModules();
   }
   queueRunning = 0;

@@ -27,7 +27,7 @@ internal static class TreeWriters
         var style = context.Box(tree, parent);
         BoxStyles.Fill(style, tree.Background, tree.BorderBrush, tree.BorderThickness, tree.CornerRadius, tree.Padding);
         context.Sheet.AddRule("tv", "ul.tv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}ul.tv summary>.chev{opacity:1}\n");
-        context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\"{(Selects(tree) ? " data-change" : string.Empty)}>");
+        context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\" role=\"tree\" data-aioros-tree{(Selects(tree) ? " data-change" : string.Empty)}>");
         if (context.Plan.Planning && context.Plan.BoundPath(tree, ItemsControl.ItemsSourceProperty) is { } path)
         {
             Plan(context, tree, path);
@@ -208,7 +208,8 @@ internal static class TreeWriters
         var children = planned is null ? ItemParts.Containers(item) : [];
         if (planned is Leaf || (planned is null && children.Count == 0))
         {
-            context.Plan.Literal("<li><div class=\"");
+            Open(context, item, planned is not null);
+            context.Plan.Literal("><div class=\"");
             Classes(context, item, row, planned is not null);
             context.Plan.Literal("\" style=\"padding-left:");
             Indent(context, item, planned is not null);
@@ -218,7 +219,8 @@ internal static class TreeWriters
             return;
         }
 
-        context.Plan.Literal(Expands(item) ? "<li><details data-change" : "<li><details");
+        Open(context, item, planned is not null);
+        context.Plan.Literal(Expands(item) ? "><details data-change" : "><details");
         WhileExpanded(context, item, " open");
 
         context.Plan.Literal("><summary class=\"");
@@ -229,7 +231,7 @@ internal static class TreeWriters
         WriteSelectable(context, item, header, planned is not null);
         context.Plan.Literal("</summary>");
         WriteExpanded(context, item);
-        context.Plan.Literal("<ul class=\"tv\">");
+        context.Plan.Literal("<ul class=\"tv\" role=\"group\">");
         if (planned is null)
         {
             WriteItems(context, children, key, listed);
@@ -260,6 +262,24 @@ internal static class TreeWriters
     }
 
     private static string Key(TreeView tree) => "tree" + RuntimeHelpers.GetHashCode(tree).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>An item's <c>&lt;li role="treeitem"&gt;</c>, left open, selected or not as its row when its tree posts its selection (ITEMS-349).</summary>
+    private static void Open(HtmlContext context, TreeViewItem item, bool planned)
+    {
+        context.Plan.Literal("<li role=\"treeitem\"");
+        if (item.FindLogicalAncestorOfType<TreeView>() is not { } tree || !Selects(tree))
+        {
+            return;
+        }
+
+        if (planned)
+        {
+            context.Plan.Add(new TreeSelectedNode(" aria-selected=\"true\"", " aria-selected=\"false\""));
+            return;
+        }
+
+        context.Plan.Literal(item.IsSelected ? " aria-selected=\"true\"" : " aria-selected=\"false\"");
+    }
 
     /// <summary>A row's classes: selected while it is the tree's selected item, the model's as a planned tree writes it (<see cref="TreeSelectedNode"/>).</summary>
     private static void Classes(HtmlContext context, TreeViewItem item, string row, bool planned)

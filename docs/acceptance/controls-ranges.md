@@ -42,13 +42,13 @@ Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/A
 
 - **Given** a `Calendar` in month mode
 - **When** it is rendered
-- **Then** it is its month header followed by a `<table>` whose head row holds the day names and whose body holds the six weeks Avalonia computed, with the selected day `aria-selected="true"`, days of other months marked inactive and today marked; a bound `SelectedDate` or `DisplayDate` makes the page render literally.
+- **Then** it is its month header followed by a `<table>` whose head row holds the day names and whose body holds the six weeks Avalonia computed, each day a posting button in its cell (RANGES-176), with the selected day's cell `aria-selected="true"`, days of other months marked inactive and today marked, and the year view a `<table hidden>` of its twelve buttons; a bound `SelectedDate` or `DisplayDate` makes the page render literally.
 
 ### RANGES-07: Year and decade calendars are tables of four
 
 - **Given** a `Calendar` in year or decade mode
 - **When** it is rendered
-- **Then** it is its header followed by a `<table>` of the months or years Avalonia computed, four per row, with the selected one `aria-selected="true"`.
+- **Then** it is its header (disabled in decade mode, as Avalonia's header button is) followed by a `<table>` of the months or years Avalonia computed as posting buttons, four per row, with the selected one's cell `aria-selected="true"`, and the month view a `<table hidden>`.
 
 ### RANGES-08: Calendar date pickers are date inputs
 
@@ -406,3 +406,15 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** two progress bars in `*,Auto` grids, both given `Height="8"` by a class style, one also colored by a second class
 - **When** the page is written from its plan and laid out in Chromium
 - **Then** both bars are 8 px tall: the look's size is under `:where()`.
+
+## Lab interactions, control batch 2
+
+### RANGES-176: A Fluent calendar's days, navigation and header post their clicks
+
+*Precedent: Avalonia's Fluent `CalendarItem` template (`Avalonia.Themes.Fluent/Controls/CalendarItem.xaml`) lays a `PART_HeaderButton`, a `PART_PreviousButton` and a `PART_NextButton` over `PART_MonthView`'s 42 `CalendarDayButton`s and `PART_YearView`'s 12 `CalendarButton`s, and `CalendarItem.Cell_MouseLeftButtonUp` selects the released day in `SingleDate` mode (moving the shown month when it belongs to another); the WAI-ARIA date picker dialog's grid of day buttons; the themed calendar's posts (RANGES-23, ENGINE-246). Found in the lab's Etude, whose practice calendar wrote bare `<td>` cells, so a click on a day did nothing.*
+
+- **Given** a Fluent `Calendar` in `SingleDate` mode showing March 2025, its `SelectedDate` bound to a model's day (18 March)
+- **When** it is rendered
+- **Then** it is an element marked `data-aioros-calendar` holding the hidden field that names what it shows (`2025-03-01|Month|||2025-03-18`, as RANGES-23), its header, previous and next buttons and each of the 42 days a `<button type="submit" name="_btn">` (a day's in its `<td>`, with its number as its text), the selected day the one tab stop, and the year view a `<table hidden>` of its 12 buttons, so the 57 buttons are numbered alike in every mode.
+- **When** a post presses the button of 11 March, and a post from that answer presses the next button
+- **Then** the model's day is 11 March and the answer marks that day `aria-selected="true"`, and the next answer shows April 2025 with 11 March still the model's day, as the same clicks do on the desktop.

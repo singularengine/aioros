@@ -711,3 +711,15 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `SplitButton` with a command, a flyout and `Content="{Binding Label}"`, and a `DropDownButton` with a flyout and `Content="{Binding Label}"`
 - **When** the page is compiled for "Download" and written from its plan for "Downloaded · 42 MB"
 - **Then** the page keeps its plan, also read back from a plans file, writes what Avalonia renders for both, and both buttons show `Downloaded · 42 MB`, none of them `Download`.
+
+## Lab interactions, control batch 2
+
+### BUTTONS-333: A button holding interactive content is written without a button in a button
+
+*Precedent: Avalonia lets a `Button`'s content hold other buttons, each handling its own press (`Button.OnPointerPressed` marks the event handled, so the outer button never sees it) while a press anywhere else presses the outer one; HTML's content model allows no interactive content inside a `<button>` (HTML Standard, "The button element": "there must be no interactive content descendant"), and the parser closes the outer one at the first inner `<button>`. The web's answer is the card whose whole surface is one control under the controls it holds (Inclusive Components' "Cards", Bootstrap's `stretched-link`): a real button stretched under the content. Found in the lab's Bakehouse, whose bake cards with `RepeatButton` steppers spilled out of their cards over the page.*
+
+- **Given** a `Button` with a command and a parameter whose content holds a text and two `RepeatButton`s with commands of their own, beside an ordinary button
+- **When** the page is written and laid out in Chromium
+- **Then** the card is a `<div>` holding no `<button>` around another: its press is a `<button type="submit" name="_btn">` with the card's value stretched under its content (named by that content through `aria-labelledby`), its steppers are buttons of their own inside the content, the ordinary button is still a `<button>`, and the parsed document keeps the steppers inside the card.
+- **When** the visitor clicks the card's text, and then a stepper
+- **Then** the first click posts the card's button and the second the stepper's, never the card's, as the same clicks do on the desktop.

@@ -326,6 +326,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>The control Avalonia focused in an open prompt, which the dialog focuses when it opens.</summary>
     public Control? AutoFocus { get; set; }
 
+    /// <summary>The control whose box takes no place in the tab order, which an element inside it takes (<see cref="Writers.HoldingButtons"/>).</summary>
+    public Control? Untabbed { get; set; }
+
     /// <summary>The element's <c>dir</c> where its flow direction differs from its parent's, as Avalonia mirrors it there.</summary>
     private static string Direction(Control control) =>
         control.FlowDirection == ((control.GetVisualParent() as Control)?.FlowDirection ?? global::Avalonia.Media.FlowDirection.LeftToRight) ? string.Empty
@@ -359,7 +362,10 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         }
 
         Plan.Literal(Focus(control));
-        Looks.TabOrder.Write(Plan, control);
+        if (!ReferenceEquals(control, Untabbed))
+        {
+            Looks.TabOrder.Write(Plan, control);
+        }
 
         Plan.Literal(Direction(control) + AnswerMarks(control));
 

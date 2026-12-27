@@ -162,6 +162,7 @@ public sealed class BatchFourTests(EngineFixture fixture)
         var web = Hall(await BrowserLayout.TextsAsync(page, EngineFixture.Body(page, Errands.Flat), 340, 300));
 
         Assert.True(Math.Abs(desktop - web) <= 1, $"the desktop at {desktop:0}, the web at {web:0}");
+        Assert.DoesNotContain(":focus-visible", page.Css.Split('\n').Single(static rule => rule.StartsWith(".it", StringComparison.Ordinal) && rule.Contains("border-width:1px", StringComparison.Ordinal)), StringComparison.Ordinal);
     }
 
     [Fact]

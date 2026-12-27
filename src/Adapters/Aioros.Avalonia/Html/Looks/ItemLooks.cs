@@ -46,7 +46,7 @@ internal static class ItemLooks
             still.ForEach(release => release?.Dispose());
         }
 
-        Widths(looks);
+        var edge = Widths(looks);
         Paddings(looks);
         var shadowed = looks.Any(look => look.ContainsKey("box-shadow"));
         var css = looks.Select(look => string.Concat(look.Where(entry => entry.Key != "box-shadow" || shadowed).Select(entry => $"{entry.Key}:{entry.Value};"))
@@ -55,7 +55,7 @@ internal static class ItemLooks
         var focus = css[6] == normal ? string.Empty : $"|:focus-visible{{{css[6]}outline:none;}}";
         focus += css[7] == chosen ? string.Empty : $"|{selected}:focus-visible{{{css[7]}outline:none;}}";
         var disabled = css[8] == normal ? string.Empty : string.Concat(new[] { string.Empty, ":hover", ":active" }.Select(state => $"|:has(>input:disabled){state}{{{css[8]}}}"));
-        var rules = $"{{{normal}}}|:hover{{{hover}}}|:active{{{pressed}}}|{selected}{{{chosen}}}|{selected}:hover{{{chosenHover}}}|{selected}:active{{{chosenPressed}}}{focus}{disabled}";
+        var rules = $"{{{edge}{normal}}}|:hover{{{hover}}}|:active{{{pressed}}}|{selected}{{{chosen}}}|{selected}:hover{{{chosenHover}}}|{selected}:active{{{chosenPressed}}}{focus}{disabled}";
         var name = "it" + CssValues.Hash(rules);
         context.Sheet.AddRule(name, string.Concat(rules.Split('|').Select(rule => "." + name + rule)) + "\n");
         return name;
@@ -134,10 +134,11 @@ internal static class ItemLooks
     /// <summary>
     /// Keeps a border width only where the states' widths differ (a <c>:selected</c> style giving the presenter a left
     /// bar): each state's rule then writes its own width, solid, so the rest look has none and the selected one has its bar.
-    /// A width every state shares is written once, in the rest look, solid and transparent unless a state paints it, since
-    /// it takes room in the item's row as it does in Avalonia's border (Fluent's tree item's 1 px, NAVIGATION-146).
+    /// A width every state shares is returned instead, for the rest look to write before its own declarations, solid and
+    /// transparent unless a look paints it, since it takes room in the item's row as it does in Avalonia's border (Fluent's
+    /// tree item's 1 px, NAVIGATION-146).
     /// </summary>
-    private static void Widths(List<Dictionary<string, string>> looks)
+    private static string Widths(List<Dictionary<string, string>> looks)
     {
         var widths = looks.Select(static look => look.GetValueOrDefault(Width) ?? "0px 0px 0px 0px").ToList();
         var shared = widths.Distinct(StringComparer.Ordinal).Count() == 1;
@@ -154,12 +155,7 @@ internal static class ItemLooks
             look.TryAdd("border-color", "transparent");
         }
 
-        if (shared && widths[0] != "0px 0px 0px 0px")
-        {
-            looks[0][Width] = widths[0];
-            looks[0]["border-style"] = "solid";
-            looks[0].TryAdd("border-color", "transparent");
-        }
+        return shared && widths[0] != "0px 0px 0px 0px" ? $"{Width}:{widths[0]};border-style:solid;border-color:transparent;" : string.Empty;
     }
 
     private const string Width = "border-width";

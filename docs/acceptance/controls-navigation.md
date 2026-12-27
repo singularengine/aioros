@@ -649,7 +649,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 - **Given** an expanded tree of two groups whose leaves are a stack of a semibold text and a 12 px text, 1 px apart
 - **When** Avalonia renders it at 340 × 300 and the page is written and laid out in Chromium at the same size
-- **Then** the second group's title starts within 1 px of where the desktop draws it: each leaf row keeps the transparent 1 px border every state of the item shares.
+- **Then** the second group's title starts within 1 px of where the desktop draws it: each leaf row keeps the transparent 1 px border every state of the item shares, written in its rest look alone, so the item writes no focus look of its own, whose background would hide the selected one's (Fluent's focused item looks as it does at rest).
 
 ### NAVIGATION-147: A split view's pane length follows a container query
 

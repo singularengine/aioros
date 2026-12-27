@@ -77,3 +77,52 @@ public sealed class GridSheet
 {
     public ObservableCollection<GridLine> Rows { get; } = [new(new GridItem("A1", "1200", "Desk")), new(new GridItem("A2", "3", "Desk"))];
 }
+
+public sealed record CellarWine(string Name, string Country, string Style);
+
+public sealed partial class CellarRack : ObservableObject
+{
+    private readonly List<CellarWine> _rows =
+    [
+        new("Pierres", "France", "White"), new("Margaux", "France", "Red"), new("Barolo", "Italy", "Red"),
+        new("Vermentino", "Italy", "White"), new("Rioja", "Spain", "Red"), new("Albarino", "Spain", "White"),
+    ];
+
+    public CellarRack()
+        : this("Pierres")
+    {
+    }
+
+    public CellarRack(string selected)
+    {
+        Wines = new DataGridCollectionView(_rows) { Filter = Matches };
+        Wines.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(CellarWine.Country)));
+        Selected = _rows.Find(row => row.Name == selected);
+    }
+
+    public IReadOnlyList<string> Styles { get; } = ["All", "Red", "White"];
+
+    public DataGridCollectionView Wines { get; }
+
+    [ObservableProperty]
+    public partial string StyleFilter { get; set; } = "All";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    public partial CellarWine? Selected { get; set; }
+
+    public bool HasSelection => Selected is not null;
+
+    public bool Reselects { get; init; } = true;
+
+    partial void OnStyleFilterChanged(string value)
+    {
+        Wines.Refresh();
+        if (Reselects && Selected is not null && !Matches(Selected))
+        {
+            Selected = _rows.FirstOrDefault(Matches);
+        }
+    }
+
+    private bool Matches(object item) => item is CellarWine row && (StyleFilter == "All" || row.Style == StyleFilter);
+}

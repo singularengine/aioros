@@ -24,7 +24,7 @@ internal static class FieldSpecs
     /// when its enabled state follows another input, which only the engine settles as the post leaves it (SSR-497).
     /// </summary>
     private static SlotSpec? Lockable(PlanRecorder plan, Control control, SlotSpec? spec) =>
-        spec?.Kind is not ("color" or "slider" or "date" or "date-offset" or "time" or "choice-index" or "choice-item" or "choice-indexes" or "combo" or "page") || !Model(spec) ? spec
+        spec?.Kind is not ("color" or "slider" or "date" or "date-offset" or "time" or "choice-index" or "choice-item" or "row-item" or "choice-indexes" or "combo" or "page") || !Model(spec) ? spec
         : FollowsInput(plan, control) ? null
         : control.IsEffectivelyEnabled ? spec : new SlotSpec(PlanForms.LockedKind);
 
@@ -60,6 +60,7 @@ internal static class FieldSpecs
         FilePicker => null,
         ColorPicker picker => Simple(plan, picker, ColorView.ColorProperty, "color"),
         CheckBox check => Check(plan, check),
+        RadioButton { Command: not null } radio => CommandToggle(plan, radio),
         RadioButton radio => Radios(plan, radio),
         CommandBarToggleButton toggle => Toggle(plan, toggle, "on"),
         ToggleButton toggle => Toggle(plan, toggle, Enabled(toggle)),
@@ -158,6 +159,17 @@ internal static class FieldSpecs
     private static SlotSpec? Tabs(PlanRecorder plan, TabbedPage tabbed) =>
         Written(plan, tabbed, TabbedPage.SelectedIndexProperty) is { } path
             ? new SlotSpec("choice-index", path) { Values = [(tabbed.Pages?.Cast<object>().Count() ?? 0).ToString(CultureInfo.InvariantCulture)] }
+            : null;
+
+    /// <summary>
+    /// A radio button with a command, written as a button that posts its press (BUTTONS-332): its command, which the plan
+    /// runs when its checked state follows the model one way, so the model the command changes checks it as the engine's
+    /// click does (BUTTONS-334); nothing otherwise, so the engine presses it.
+    /// </summary>
+    private static SlotSpec? CommandToggle(PlanRecorder plan, ToggleButton toggle) =>
+        plan.PathOf(toggle, ToggleButton.IsCheckedProperty) is { } path && !LocalPaths.TryRead(NegatedFlags.Source(path), out _)
+        && LocalBindings.Of(toggle, ToggleButton.IsCheckedProperty) is { } binding && !BindingModes.WritesToSource(binding)
+            ? ActionFieldSpecs.Command(plan, toggle)
             : null;
 
     private static SlotSpec? Toggle(PlanRecorder plan, ToggleButton toggle, string enabled) =>
@@ -286,7 +298,7 @@ internal static class FieldSpecs
             return new SlotSpec("choice-index", index, items);
         }
 
-        return items is not null && Written(plan, grid, DataGrid.SelectedItemProperty) is { } item ? new SlotSpec("choice-item", item, items) : null;
+        return items is not null && Written(plan, grid, DataGrid.SelectedItemProperty) is { } item ? new SlotSpec("row-item", item, items) : null;
     }
 
     /// <summary>

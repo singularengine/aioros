@@ -19,7 +19,7 @@ public static class LocalDomain
         {
             "check" or "toggle" => [posted?.Values.FirstOrDefault() ?? "on", null],
             "choice-index" when posted?.Values is not { Length: > 1 } && spec.Values is [var count, ..] => [.. Enumerable.Range(0, int.Parse(count, CultureInfo.InvariantCulture)).Select(static index => index.ToString(CultureInfo.InvariantCulture))],
-            "choice-index" or "combo" or "choice-item" or "page" => [.. posted?.Values ?? []],
+            "choice-index" or "combo" or "choice-item" or "row-item" or "page" => [.. posted?.Values ?? []],
             "choice-indexes" when spec.Values is [var count, ..] && Enumerable.Range(0, int.Parse(count, CultureInfo.InvariantCulture)).ToList() is var all =>
                 [.. all.Select(static index => index.ToString(CultureInfo.InvariantCulture)), FieldValues.Chosen(all), null],
             "page-step" => ["on"],

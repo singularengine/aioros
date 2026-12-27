@@ -1,6 +1,9 @@
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using Aioros.Avalonia.Plans;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -161,5 +164,29 @@ public sealed class StyledChoiceTests(EngineFixture fixture)
         Assert.True(answer[1].Groups[1].Success && answer[1].Groups[3].Success);
         Assert.Equal(["light"], light.Calls);
         Assert.True(light.IsLight);
+    }
+
+    [Fact]
+    [Trait("AC", "BUTTONS-334")]
+    public async Task ARadioButtonWithACommandIsPressedThroughThePlanAsync()
+    {
+        const string Body = """
+            <StackPanel Orientation="Horizontal">
+              <RadioButton GroupName="theme" Content="Light" IsChecked="{Binding IsLight, Mode=OneWay}" Command="{Binding UseThemeCommand}" CommandParameter="light" />
+              <RadioButton GroupName="theme" Content="Dark" IsChecked="{Binding IsDark, Mode=OneWay}" Command="{Binding UseThemeCommand}" CommandParameter="dark" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new ThemeChoice());
+        var dark = Regex.Matches(EngineFixture.Body(page, new ThemeChoice()), "name=\"_btn\" role=\"radio\" value=\"([^\"]+)\"")[1].Groups[1].Value;
+        var form = ImmutableDictionary<string, string>.Empty.Add("_btn", dark);
+        var planned = new ThemeChoice();
+        var status = await PlanForms.ApplyAsync(page.Plan, [planned], form, new AdapterSlotResolver());
+        var engine = new ThemeChoice();
+        var outcome = await fixture.PostAsync(Body, engine, ("_btn", dark));
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal(PostStatus.Rendered, status);
+        Assert.Equal(["dark"], planned.Calls);
+        Assert.Equal(EngineFixture.Body(outcome.Page!, engine), EngineFixture.Body(page, planned));
     }
 }

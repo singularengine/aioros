@@ -169,4 +169,36 @@ public sealed class HelpdeskPlanTests(EngineFixture fixture)
         Assert.Equal(("4", true), (planned.Selected?.Id, planned.Tickets.Contains(planned.Selected!)));
         Assert.Equal("3", kept.Selected?.Id);
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-350")]
+    public async Task AGridWhoseViewAPlannedPostRefreshesSelectsItsCurrentRowAsync()
+    {
+        const string Body = """
+            <DockPanel>
+              <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Styles}" SelectedItem="{Binding StyleFilter}" />
+              <TextBlock DockPanel.Dock="Top" IsVisible="{Binding HasSelection}" Text="{Binding Selected.Name}" />
+              <DataGrid ItemsSource="{Binding Wines}" SelectedItem="{Binding Selected}">
+                <DataGrid.Columns><DataGridTextColumn x:DataType="m:CellarWine" Header="Wine" Binding="{Binding Name}" /></DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new CellarRack());
+        var styles = Regex.Match(EngineFixture.Body(page, new CellarRack()), "name=\"(?<name>f[0-9]+)\"").Groups["name"].Value;
+        var form = ImmutableDictionary<string, string>.Empty.Add(styles, "2").Add("_chg", styles[1..]);
+        var (planned, kept, followed) = (new CellarRack("Margaux"), new CellarRack("Vermentino"), new CellarRack("Margaux") { Reselects = false });
+        var applied = await PlanForms.ApplyAsync(page.Plan, [planned], form, new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [kept], form, new AdapterSlotResolver());
+        await PlanForms.ApplyAsync(page.Plan, [followed], form, new AdapterSlotResolver());
+        var engine = new CellarRack("Margaux");
+        var answer = await fixture.PostAsync(Body, engine, (styles, "2"), ("_chg", styles[1..]));
+        var unaided = new CellarRack("Margaux") { Reselects = false };
+        await fixture.PostAsync(Body, unaided, (styles, "2"), ("_chg", styles[1..]));
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal(PostStatus.Rendered, applied);
+        Assert.Equal(("Pierres", "Pierres", "Vermentino"), (engine.Selected?.Name, planned.Selected?.Name, kept.Selected?.Name));
+        Assert.Equal(("Pierres", "Pierres"), (unaided.Selected?.Name, followed.Selected?.Name));
+        Assert.Equal(EngineFixture.Body(answer.Page!, engine), EngineFixture.Body(page, planned));
+    }
 }

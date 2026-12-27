@@ -206,7 +206,7 @@ public sealed class LimitPlanTests(EngineFixture fixture)
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(searched, "data-aioros-group"));
         Assert.Contains("aria-label=\"Monday\"", searched, StringComparison.Ordinal);
         var picked = MailGrid.Searched("Offsite");
-        var field = PlanForms.Fields(planned.Plan, [picked]).Fields.Single(field => field.Field is { Kind: "choice-item" });
+        var field = PlanForms.Fields(planned.Plan, [picked]).Fields.Single(field => field.Field is { Kind: "row-item" });
         var form = new Dictionary<string, string> { [PlanForms.FieldName(field.Id)] = "0" }.ToImmutableDictionary();
         Assert.Null(PlanForms.Refusal(planned.Plan, [picked], form, new Plans.AdapterSlotResolver()));
         Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(planned.Plan, [picked], form, new Plans.AdapterSlotResolver()));

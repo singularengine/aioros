@@ -408,6 +408,29 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         }
     }
 
+    /// <summary>Whether the app's generated code can name the type.</summary>
+    public bool Nameable(ITypeSymbol type) => type switch
+    {
+        IArrayTypeSymbol array => Nameable(array.ElementType),
+        INamedTypeSymbol named => Accessible(named),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether every field of an object type is read-only and its first base the app does not own is <c>object</c>, so
+    /// nothing it holds can change once it is built (a record).
+    /// </summary>
+    public bool Immutable(GraphType type)
+    {
+        var foreign = type.Symbol.BaseType;
+        while (foreign is not null && Own(foreign))
+        {
+            foreign = foreign.BaseType;
+        }
+
+        return type.Fields is { Count: > 0 } fields && fields.TrueForAll(static field => field.ReadOnly) && foreign?.SpecialType is null or SpecialType.System_Object;
+    }
+
     private bool Accessible(INamedTypeSymbol type)
     {
         for (var current = type; current is not null; current = current.ContainingType)

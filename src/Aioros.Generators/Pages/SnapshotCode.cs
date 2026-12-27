@@ -190,7 +190,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
         }
 
         return "new() { Name = " + SymbolDisplay.FormatLiteral(type.Symbol.ToDisplayString(), true) + ", Kind = global::Aioros.Pages.SnapshotKind.Members, Fields = ["
-            + string.Join(", ", type.Fields.Select(static field => SymbolDisplay.FormatLiteral(field.Member, true))) + "], Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + " }";
+            + string.Join(", ", type.Fields.Select(static field => SymbolDisplay.FormatLiteral(field.Member, true))) + "], Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + Lend(type) + " }";
     }
 
     private string Collection(GraphType type)
@@ -224,6 +224,27 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
             _ => "new " + type.Name + "()",
         };
         return "new() { Name = " + name + ", Kind = global::Aioros.Pages.SnapshotKind.Collection, " + (type.Items == ItemsKind.Array ? "Fixed = true, " : string.Empty) + "Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + " }";
+    }
+
+    private string Lend(GraphType type)
+    {
+        if (!graph.Immutable(type))
+        {
+            return string.Empty;
+        }
+
+        var index = Number(type.Index);
+        var copies = new StringBuilder();
+        foreach (var field in type.Fields!.Where(field => field.Shape is not { Kind: not HeldAs.Keep } && graph.Nameable(field.Type)))
+        {
+            if (Field(field) is { } accessor)
+            {
+                copies.Append(accessor).Append("(b) = ").Append(accessor).Append("(a); ");
+            }
+        }
+
+        Add("internal static void Ld" + index + "(object from, object to) { var a = (" + type.Name + ")from; var b = (" + type.Name + ")to; " + copies + "}");
+        return ", Immutable = true, Lend = static (a, b) => Ld" + index + "(a, b)";
     }
 
     /// <summary>The accessor of a field, declared once, or nothing when the generated code cannot name its declaring type.</summary>

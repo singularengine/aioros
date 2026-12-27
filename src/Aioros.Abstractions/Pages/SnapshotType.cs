@@ -44,6 +44,16 @@ public sealed class SnapshotType
 
     /// <summary>Whether an instance holds a fixed number of items (an array), so one of another length is never filled in its place.</summary>
     public bool Fixed { get; init; }
+
+    /// <summary>
+    /// Whether every field of the type is read-only (a record): an object of it that replaces another is never written
+    /// into the instance the new model holds at its place, which may be shared (a static field's), but created anew and
+    /// lent that instance's environment fields (<see cref="Lend"/>).
+    /// </summary>
+    public bool Immutable { get; init; }
+
+    /// <summary>Copies the fields the snapshot keeps as the new model has them (a command, a delegate) from the first object to the second.</summary>
+    public Action<object, object>? Lend { get; init; }
 }
 
 /// <summary>

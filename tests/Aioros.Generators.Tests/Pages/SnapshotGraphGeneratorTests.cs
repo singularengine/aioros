@@ -140,7 +140,8 @@ public sealed class SnapshotGraphGeneratorTests
         Assert.Equal((1, 2, "three", 5, 4, "four"), ((int)fresh.Plains[0].N, (int)fresh.Hiddens[0].N, (string)fresh.Tags[0].Tag, (int)fresh.Tags[0].Rank, (int)fresh.Tickets[0].Number, (string)fresh.Tickets[0].Note));
         Assert.Equal(1, constructed);
         Assert.Equal([true, true], ((IEnumerable<dynamic>)chosen.Choices).Select(static choice => (bool)choice.On));
-        Assert.Same(made[0], chosen.Choices[0]);
+        Assert.NotSame(made[0], chosen.Choices[0]);
+        Assert.False((bool)((dynamic)made[0]!).On);
         Assert.Same(chosen.Pick, chosen.Choices[1].Pick);
     }
 

@@ -840,7 +840,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: Laravel Livewire dehydrates a component into a snapshot of its data and a checksum on every request and hydrates a new instance from it on the next, through synthesizers that know how to build each type again, without running its `updated` hooks and treating the snapshot as untrusted input; ASP.NET Web Forms' view state carried the page's state in a hidden field with a mandatory MAC; Blazor's `PersistentComponentState` serializes what a component keeps across prerendering. System.Text.Json's source generator writes a serializer per type at build time, and its `ReferenceHandler.Preserve` (`$id`, `$ref`) and MessagePack's and MemoryPack's reference formatters keep a graph's shared objects and cycles one object. Here the generator writes the readers and writers of every type the pages' models can reach, closed over the compilation, and a snapshot carries only what changed since the models were built for the post (decision "The framework snapshots a page's view-model graph").*
 
-*Retired: GENERATOR-412, GENERATOR-414, GENERATOR-415, GENERATOR-440, GENERATOR-451, GENERATOR-460 to GENERATOR-471, GENERATOR-655, GENERATOR-683, GENERATOR-684, GENERATOR-686 and GENERATOR-689 to GENERATOR-696, which carried a model's state member by member; the behaviors they covered are GENERATOR-697 to GENERATOR-719.*
+*Retired: GENERATOR-412, GENERATOR-414, GENERATOR-415, GENERATOR-440, GENERATOR-451, GENERATOR-460 to GENERATOR-471, GENERATOR-655, GENERATOR-683, GENERATOR-684, GENERATOR-686 and GENERATOR-689 to GENERATOR-696, which carried a model's state member by member; the behaviors they covered are GENERATOR-697 to GENERATOR-720.*
 
 ### GENERATOR-697: A page's whole view-model graph is snapshotted, with no a:Web.Keep
 
@@ -878,7 +878,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 - **Given** a model whose command adds to its list an item with a public parameterless constructor, an item with only a private one, an item with a primary constructor and no parameterless one, and an item whose `required init` members its initializer sets; and a model whose constructor builds a list of records each holding the model's command, which a command replaces with copies (`row with { On = true }`)
 - **When** the snapshot is restored into models created anew
-- **Then** the new items hold the state they had, their `init` and `readonly` fields included, the item without a parameterless constructor built without running one; each copied record is the record the new model built at its place, holding the copy's data and the new model's command.
+- **Then** the new items hold the state they had, their `init` and `readonly` fields included, the item without a parameterless constructor built without running one; each copied record is a new record holding the copy's data and the command of the record the new model built at its place, which is left as it was (a record is never written into, GENERATOR-720).
 
 ### GENERATOR-702: A value of an abstract type or an interface travels as its concrete type
 
@@ -1016,6 +1016,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** a command makes `C7` current and writes a formula into it, and the snapshot is restored into a model created anew
 - **Then** the new model's current cell is its own `C7` holding the formula, its `B2` is unchanged, and the snapshot holds two entries in under 1 KiB.
 
+
+### GENERATOR-720: Babel: a record a model swaps for another is never written into
+
+*Found in the lab's Babel on the snapshot's first pack: its translations are records held by static fields, the model's `T` swapped from English to Arabic, and the restore adopted the new model's `T` (the static English record) and filled it with the Arabic texts, so every visitor's English turned Arabic.*
+
+- **Given** a model whose `T` is one of two records static fields hold (`English`, `Arabic`), each with its texts and a command the record's owner gave it
+- **When** a command sets `T` to the Arabic record, and the snapshot is restored into a model created anew
+- **Then** the new model's `T` holds the Arabic texts and the command of the record the new model built at that place, the static English record still holds its English texts, and a new model created after it shows English.
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

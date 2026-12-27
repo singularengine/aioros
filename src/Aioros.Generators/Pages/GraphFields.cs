@@ -61,7 +61,9 @@ internal static class GraphFields
             var handed = captured || Either(field, given.Given);
             var shared = Either(field, given.Shared);
             var symbol = field.AssociatedSymbol ?? (field.IsImplicitlyDeclared ? null : field);
-            fields.Add(Field(field.Name, member, field.Type, symbol, (handed, shared), Setter(graph, declaring, source, field)));
+            var made = Field(field.Name, member, field.Type, symbol, (handed, shared), Setter(graph, declaring, source, field));
+            made.ReadOnly = field.IsReadOnly;
+            fields.Add(made);
         }
 
         foreach (var property in source.GetMembers().OfType<IPropertySymbol>().Where(static property => !property.IsStatic && property.IsPartialDefinition && property.PartialImplementationPart is null && Marked(property, Observable)))

@@ -184,7 +184,7 @@ The walk is depth first from each slot's model, and a place names every object b
 *Writing back.* A post captures the graph its loaders built (the baseline), opens the snapshot, and restores it into that graph before its fields are bound and its command runs. Then it writes only what differs from the baseline:
 - A changed object of the same type at the same place carries its changed parts alone. A collection carries all its items.
 - An object found at another place is moved (`=place`). A new one is created by type: through its public parameterless constructor, an `[UnsafeAccessor]` constructor, or `RuntimeHelpers.GetUninitializedObject` when it has none (as MemoryPack and Orleans create objects).
-- When the baseline's object at that place is no longer reachable and has the same type, the fresh instance there is adopted. It keeps what its constructor wired (Lanes' slots' subscriptions, a record's command), and an array of another length is never adopted.
+- When the baseline's object at that place is no longer reachable and has the same type, the fresh instance there is adopted. It keeps what its constructor wired (Lanes' slots' subscriptions), and an array of another length is never adopted. A type whose fields are all read-only (a record) is never written into: it may be shared (Babel's translations are records static fields hold, and filling the new model's English one with Arabic turned every visitor's page Arabic), so a new one is created and lent the fresh instance's environment fields (a record's command), as Web Forms' view state never touched an object it did not create (GENERATOR-720).
 
 Restoring writes every field through `[UnsafeAccessor]` into its storage, `readonly` and `init` fields included, and runs no setter and no change hook, as Livewire hydrates without its `updated` hooks and the desktop never sets the values again. An observable collection is edited in place with the fewest moves. A field whose change hooks build what the snapshot does not hold is written through its setter after the rest of the graph, and the quiet pass runs again so the snapshot's values win over what the hook wrote:
 - a field whose hooks build a forgotten or held-out field;
@@ -208,6 +208,7 @@ The next delta audit covers this ([docs/audits](audits/2026-12-26-carried-state-
 - State held by a base class of a library (CommunityToolkit's `ObservableValidator` errors) is the new model's.
 - A model whose construction is not deterministic (a shuffled deck) differs from the baseline only where its commands changed it, so its fresh state shows elsewhere.
 - Restore writes into a given shared object only the values this visitor's commands changed, and only when the page keeps it.
+- A mutable object of the app's that a static field shares, swapped into a model by a command, is adopted at its place like any other and written into: hold shared objects as records, or have the model take them as given (a constructor parameter, a static member it reads).
 
 Phoenix LiveView keeps a socket's state on the server instead, which Aioros measured and set aside on 2026-12-11. Carrying everything was set aside in the [design audit](audits/2026-12-12-ui-state-across-posts.md) for its size and its trust; the delta, compression and the closed type list answer both.
 

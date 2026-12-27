@@ -166,10 +166,9 @@ public sealed class SnapshotRestore : IDisposable
     private object? Created(Entry entry, int type)
     {
         var shape = _page.Types[type];
-        if (entry.Adopts && _fresh!.At(entry.Place) is { } at && at.Type == type && !_claimed.Contains(at.Instance))
+        if (entry.Adopts && _fresh!.At(entry.Place) is { } at && at.Type == type && !_claimed.Contains(at.Instance) && Adopted(entry, shape, at.Instance) is { } adopted)
         {
-            _claimed.Add(at.Instance);
-            return at.Instance;
+            return adopted;
         }
 
         if (!entry.Place.Contains('.', StringComparison.Ordinal))
@@ -195,6 +194,24 @@ public sealed class SnapshotRestore : IDisposable
         }
 
         return shape.Create(entry.Parts.GetArrayLength());
+    }
+
+    private object? Adopted(Entry entry, SnapshotType shape, object fresh)
+    {
+        if (!shape.Immutable)
+        {
+            _claimed.Add(fresh);
+            return fresh;
+        }
+
+        if (shape.Create is null || entry.Parts.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var created = shape.Create(entry.Parts.GetArrayLength());
+        shape.Lend?.Invoke(fresh, created);
+        return created;
     }
 
     private bool Pass(bool quiet) =>

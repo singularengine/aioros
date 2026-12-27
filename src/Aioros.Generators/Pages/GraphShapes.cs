@@ -136,6 +136,9 @@ internal sealed class GraphField(string name, string member, INamedTypeSymbol de
 
     /// <summary>Whether the field is given but a page names it in <c>a:Web.Keep</c>, so it is held on the pages that keep it and kept on the others.</summary>
     public bool Lent { get; set; }
+
+    /// <summary>Whether the field is <c>readonly</c> (an <c>init</c> property's or a positional record's included).</summary>
+    public bool ReadOnly { get; set; }
 }
 
 /// <summary>The collections, scalars and environment types the graph knows by name.</summary>

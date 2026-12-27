@@ -581,5 +581,49 @@ public sealed class SnapshotLabGeneratorTests
         Assert.True(System.Text.Encoding.UTF8.GetByteCount(entries) < 1024, entries);
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-720")]
+    public void BabelARecordAModelSwapsForAnotherIsNeverWrittenInto()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                public sealed class Go : System.Windows.Input.ICommand
+                {
+                    public event System.EventHandler? CanExecuteChanged { add { } remove { } }
+                    public bool CanExecute(object? parameter) => true;
+                    public void Execute(object? parameter) { }
+                }
+                public sealed record UiText(string Title, string Book, System.Windows.Input.ICommand Pick);
+                public static class Translations
+                {
+                    public static readonly Go Shared = new();
+                    public static readonly UiText English = new("Find a quiet place", "Book now", Shared);
+                    public static readonly UiText Arabic = new("اعثر على مكان هادئ", "احجز الآن", Shared);
+                    public static UiText For(string code) => code == "ar" ? Arabic : English;
+                }
+                public sealed class BabelModel
+                {
+                    public UiText T { get; private set; } = Translations.For("en");
+                    public void Speak() => T = Translations.For("ar");
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "BabelModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.BabelModel")!;
+        var english = assembly.GetType("App.Models.Translations")!.GetField("English")!;
+        var (built, fresh) = ((dynamic)Activator.CreateInstance(model)!, (dynamic)Activator.CreateInstance(model)!);
+        var pick = fresh.T.Pick;
+        Carry(page, (object)built, () => built.Speak(), (object)fresh);
+        var after = (dynamic)Activator.CreateInstance(model)!;
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(("اعثر على مكان هادئ", "احجز الآن"), ((string)fresh.T.Title, (string)fresh.T.Book));
+        Assert.Same(pick, fresh.T.Pick);
+        Assert.Equal("Find a quiet place", (string)((dynamic)english.GetValue(null)!).Title);
+        Assert.Equal("Find a quiet place", (string)after.T.Title);
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

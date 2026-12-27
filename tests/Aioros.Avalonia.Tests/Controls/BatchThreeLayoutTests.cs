@@ -1,4 +1,5 @@
 using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
@@ -141,5 +142,53 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Equal(260, Math.Round(desktop.First(laid => laid.Text == "Reading").X));
         Assert.Equal(260, Math.Round(web.First(laid => laid.Text == "Reading").X));
+    }
+
+    private const string Lanes = """
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Top">
+          <ItemsControl ItemsSource="{Binding Lanes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:LabLane">
+                <Grid ColumnDefinitions="86,*">
+                  <TextBlock Text="{Binding Number, StringFormat='Lane {0}'}" VerticalAlignment="Center" />
+                  <ListBox Grid.Column="1" Classes="slots" ItemsSource="{Binding Slots}" Background="Transparent">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBox.Styles>
+                      <Style Selector="ListBox.slots > ListBoxItem" x:DataType="m:LabSlot"><Setter Property="IsEnabled" Value="{Binding IsFree}" /></Style>
+                      <Style Selector="ListBox.slots > ListBoxItem"><Setter Property="Width" Value="70" /><Setter Property="Padding" Value="0,10" /><Setter Property="Background" Value="#CCE5FF" /><Setter Property="HorizontalContentAlignment" Value="Center" /></Style>
+                      <Style Selector="ListBox.slots > ListBoxItem:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#FF0000" /></Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate><DataTemplate x:DataType="m:LabSlot"><TextBlock Text="{Binding Label}" /></DataTemplate></ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        """;
+
+    [Fact]
+    [Trait("AC", "ITEMS-374")]
+    public async Task ItemsOfAFixedWidthInAHorizontalScrollViewerKeepTheirWidthAndScrollAsync()
+    {
+        var page = await fixture.CompileAsync(Lanes, new LabPool());
+        var desktop = (await fixture.CaptureInAsync(Lanes, new CaptureOptions("light", 390, 300), new LabPool())).Texts;
+        var web = await BrowserLayout.TextsAsync(page, EngineFixture.Body(page, new LabPool()), 390, 300);
+
+        Assert.Equal(Math.Round(desktop.First(laid => laid.Text == "09:00").X), Math.Round(web.First(laid => laid.Text == "09:00").X));
+        Assert.Equal("true", await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, new LabPool()), 390, 300, """
+            () => { const scroller = [...document.querySelectorAll('div')].find(e => getComputedStyle(e).overflowX === 'auto'); return String(scroller.scrollWidth >= 86 + 8 * 76 - 6); }
+            """));
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-375")]
+    public async Task ADisabledListItemTakesItsDisabledStylesLookAsync()
+    {
+        var page = await fixture.CompileAsync(Lanes, new LabPool());
+        var desktop = await fixture.CaptureAsync(Lanes, new LabPool(), 1200, 300);
+        var web = await BrowserLayout.ScreenshotAsync(page, EngineFixture.Body(page, new LabPool()), 1200, 300);
+
+        Assert.Equal((true, true), (Pixels.Red(desktop) > 500, Pixels.Red(web) > 500));
     }
 }

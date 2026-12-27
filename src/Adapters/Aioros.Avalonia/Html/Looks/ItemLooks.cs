@@ -26,13 +26,15 @@ internal static class ItemLooks
 
     private const string Focused = ":focus-visible";
 
+    private const string Disabled = ":disabled";
+
     private const string Padding = "padding";
 
-    private static readonly string[] Toggled = [Hover, Pressed, Selected, Focused];
+    private static readonly string[] Toggled = [Hover, Pressed, Selected, Focused, Disabled];
 
     public static string Class(HtmlContext context, TemplatedControl item, Control part, Control text, string selected, bool hoverOnPart = false)
     {
-        string[][] states = [[], [Hover], [Hover, Pressed], [Selected], [Selected, Hover], [Selected, Hover, Pressed], [Focused], [Selected, Focused]];
+        string[][] states = [[], [Hover], [Hover, Pressed], [Selected], [Selected, Hover], [Selected, Hover, Pressed], [Focused], [Selected, Focused], [Disabled]];
         var still = Still(item);
         List<Dictionary<string, string>> looks;
         try
@@ -52,7 +54,8 @@ internal static class ItemLooks
         var (normal, hover, pressed, chosen, chosenHover, chosenPressed) = (css[0], css[1], css[2], css[3], css[4], css[5]);
         var focus = css[6] == normal ? string.Empty : $"|:focus-visible{{{css[6]}outline:none;}}";
         focus += css[7] == chosen ? string.Empty : $"|{selected}:focus-visible{{{css[7]}outline:none;}}";
-        var rules = $"{{{normal}}}|:hover{{{hover}}}|:active{{{pressed}}}|{selected}{{{chosen}}}|{selected}:hover{{{chosenHover}}}|{selected}:active{{{chosenPressed}}}{focus}";
+        var disabled = css[8] == normal ? string.Empty : string.Concat(new[] { string.Empty, ":hover", ":active" }.Select(state => $"|:has(>input:disabled){state}{{{css[8]}}}"));
+        var rules = $"{{{normal}}}|:hover{{{hover}}}|:active{{{pressed}}}|{selected}{{{chosen}}}|{selected}:hover{{{chosenHover}}}|{selected}:active{{{chosenPressed}}}{focus}{disabled}";
         var name = "it" + CssValues.Hash(rules);
         context.Sheet.AddRule(name, string.Concat(rules.Split('|').Select(rule => "." + name + rule)) + "\n");
         return name;

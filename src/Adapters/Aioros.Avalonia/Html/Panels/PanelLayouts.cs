@@ -43,7 +43,7 @@ internal static class PanelLayouts
                 style.Append(ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? "overflow-x:auto;" : string.Empty);
                 style.Append(ScrollSnaps.Type(scroll));
                 style.Append(ScrollFrames.Barless(scroll) ? "scrollbar-width:none;" : string.Empty);
-                return (CssValues.Join(CssValues.Join("c", ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
+                return (CssValues.Join(CssValues.Join(CssValues.Join("c", Across(scroll, sheet)), ScrollEnds.Layout(scroll, sheet)), ScrollFades.Mark(scroll, sheet)), ParentKind.Single);
             case Canvas:
                 style.Append("position:relative;isolation:isolate;");
                 return (string.Empty, ParentKind.Canvas);
@@ -65,6 +65,22 @@ internal static class PanelLayouts
             default:
                 return ("c", ParentKind.Single);
         }
+    }
+
+    /// <summary>
+    /// The class of a scroll viewer that scrolls sideways, whose content is at least as wide as it desires to be: Avalonia's
+    /// <c>ScrollContentPresenter</c> measures the content with an unbounded width and arranges it at the larger of that
+    /// width and the viewport's, so a row of fixed-width items scrolls instead of being squeezed (Lanes, ITEMS-374).
+    /// </summary>
+    private static string? Across(ScrollViewer scroll, StyleSheet sheet)
+    {
+        if (!ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility))
+        {
+            return null;
+        }
+
+        sheet.AddRule("hscroll", ".c.sx>*{min-width:max-content}\n");
+        return "sx";
     }
 
     private static string GridTracks(Grid grid, StringBuilder style, StyleSheet sheet)
@@ -117,6 +133,13 @@ internal static class PanelLayouts
     {
         sheet.AddRule("vstack", KeptRows);
         return "c ks";
+    }
+
+    /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them across at their width, as a horizontal stack panel's own children are kept (Lanes' hours, ITEMS-374).</summary>
+    public static string KeepsColumns(StyleSheet sheet)
+    {
+        sheet.AddRule("hstack", KeptChildren);
+        return "c hs";
     }
 
     /// <summary>

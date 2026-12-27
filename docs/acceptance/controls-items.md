@@ -1092,3 +1092,19 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a `DataGrid` with a 44 px column headed `#` and a 120 px column headed `Boat`
 - **When** the page is written and shown in Chromium at 400 × 200, and Avalonia renders it at the same size
 - **Then** neither shows ink in the first header cell, and both draw the second header's text.
+
+### ITEMS-374: Items of a fixed width in a horizontal scroll viewer keep their width and scroll
+
+*Precedent: Avalonia's `ScrollContentPresenter` measures its content with an unbounded width when the horizontal bar is not `Disabled` and arranges it at the larger of its desired width and the viewport's, and a horizontal `StackPanel` arranges each item at its desired width (`ScrollContentPresenter.cs`, `StackPanel.cs`, Avalonia 12.2.1). Found in the lab's Lanes, whose 70 px hours shrank to about 20 px each at 390 px on the web and scroll sideways on the desktop.*
+
+- **Given** a scroll viewer with `HorizontalScrollBarVisibility="Auto"` around lanes, each an `86,*` grid of its number and a list of eight 70 px hours on a horizontal `StackPanel` with 6 px spacing
+- **When** Avalonia renders it at 390 × 300 and the page is written and laid out in Chromium at the same size
+- **Then** the fourth hour starts at the same place on both, and the scroll viewer scrolls the whole row: it is at least 86 px and eight hours with their spacing wide.
+
+### ITEMS-375: A disabled list item takes its disabled style's look
+
+*Precedent: Avalonia's `ListBoxItem` takes the `:disabled` pseudo-class while it is not effectively enabled, so an app's `ListBoxItem:disabled /template/ ContentPresenter` style colours it (`Styles` matching on pseudo-classes, Avalonia 12.2.1). Found in the lab's Lanes, whose taken hours, disabled through a style setter's binding, kept the free colour on the web.*
+
+- **Given** the lanes of ITEMS-374 whose 08:00 hour of the first lane is disabled by a style setter bound to `IsFree`, with a red background for `ListBoxItem:disabled /template/ ContentPresenter`
+- **When** Avalonia renders it at 1200 × 300 and the page is written and shown in Chromium at the same size
+- **Then** both draw the disabled hour red.

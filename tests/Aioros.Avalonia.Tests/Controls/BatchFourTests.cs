@@ -102,11 +102,12 @@ public sealed class BatchFourTests(EngineFixture fixture)
             """;
         var page = await fixture.CompileAsync(Body);
 
-        Assert.Equal("400 true", await BrowserLayout.EvaluateAsync(page, 600, 400, """
+        Assert.Equal("400 true 0", await BrowserLayout.EvaluateAsync(page, 600, 400, """
             () => {
               const last = [...document.querySelectorAll("*")].find(e => e.childElementCount === 0 && e.textContent === "Last");
               let scroller = last; while (scroller && getComputedStyle(scroller).overflowY !== "auto") scroller = scroller.parentElement;
-              return document.scrollingElement.scrollHeight + " " + (!!scroller && scroller.scrollHeight > scroller.clientHeight);
+              const grown = [...document.querySelectorAll("[role=tab]")].filter(tab => getComputedStyle(tab).flexGrow !== "0").length;
+              return document.scrollingElement.scrollHeight + " " + (!!scroller && scroller.scrollHeight > scroller.clientHeight) + " " + grown;
             }
             """));
     }

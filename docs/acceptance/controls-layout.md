@@ -1123,7 +1123,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a window-filling dock panel with a 40 px top bar and a tab control whose selected item holds a dock panel of a top text and a scroll viewer over 800 px of content ending in `Last`
 - **When** the page is written and laid out in Chromium at 600 × 400
-- **Then** the document is 400 px tall and the viewer around `Last` scrolls its content, overflowing its own height.
+- **Then** the document is 400 px tall and the viewer around `Last` scrolls its content, overflowing its own height, while the tabs keep their own widths in the strip (no tab grows).
 
 ### LAYOUT-239: A left-aligned grid's star column takes its content's width
 

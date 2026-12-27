@@ -12,8 +12,8 @@ namespace Aioros.Avalonia.Html.Panels;
 /// <summary>
 /// A window-filling layout whose <c>ScrollViewer</c> Avalonia gives the window's height: every parent from the window down
 /// to it hands its children a bounded height (a split view, a dock panel's fill or side, a grid's star rows, a panel, a
-/// border or a content control, a tab control's selected item, which Fluent's template fills the rest of the control with
-/// (LAYOUT-238), each child stretched without its own height), so the viewer scrolls its content while
+/// border or a content control, a tab control's selected item, which Fluent's template fills the rest of the control with,
+/// the item itself being its header in the strip and left out (LAYOUT-238), each child stretched without its own height), so the viewer scrolls its content while
 /// the rest of the window stays, or a library's control that says it does (<c>a:Web.Layout="Dock"</c> for a panel,
 /// <c>"Fill"</c> for a content control), or a layout's outlet. On the web the document takes the viewport's height and that chain fills it, so the
 /// viewer is the scroll container instead of the document. A vertical <c>StackPanel</c> or another scroll viewer measures
@@ -122,6 +122,9 @@ internal static class ViewportShells
                     return chain;
                 case Control parent when ReferenceEquals(parent, top):
                     return chain;
+                case TabItem item when Passes(item, child):
+                    child = item;
+                    break;
                 case Control parent when Passes(parent, child):
                     chain.Add(parent);
                     child = parent;

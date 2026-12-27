@@ -38,16 +38,18 @@ internal static class FieldSpecs
     private static SlotSpec? Pressable(Control control, SlotSpec? spec) =>
         spec is { Kind: "command" or "drop" } && DisabledPresses.Refuses(control) ? DisabledButtons.Of(spec) : spec;
 
-    /// <summary>Whether the engine posts the control: a library's command runs inside it, the page's code handles its change, or the page's code brings an element into view (ENGINE-600).</summary>
+    /// <summary>Whether the engine posts the control: a library's command runs inside it, the page's code handles its change or a toggle's click (BUTTONS-337), or the page's code brings an element into view (ENGINE-600).</summary>
     private static bool Engines(Control control) =>
-        LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) || Html.Panels.IntoView.Brings(control);
+        LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) || Clicked(control) || Html.Panels.IntoView.Brings(control);
+
+    private static bool Clicked(Control control) => control is ToggleButton && Events.HandledEvents.Calls(control, Events.HandledEvents.Clicked);
 
     /// <summary>
     /// The field of a toggle of the page's own state whose change the page's code handles: bound as a switch's field, and
     /// answered by the plan only on a post that leaves it as the visitor left it, the engine running the handler on the others (ENGINE-887).
     /// </summary>
     private static SlotSpec? Handled(PlanRecorder plan, Control control) =>
-        control is ToggleButton toggle && !LibraryCommands.Inside(control) && !Html.Panels.IntoView.Brings(control)
+        control is ToggleButton toggle && !LibraryCommands.Inside(control) && !Clicked(control) && !Html.Panels.IntoView.Brings(control)
         && plan.PathOf(toggle, ToggleButton.IsCheckedProperty) is { } path && LocalPaths.TryRead(path, out _)
             ? new SlotSpec(HandledFields.Kind, path, "on")
             : null;
@@ -326,7 +328,7 @@ internal static class FieldSpecs
     /// </summary>
     public static bool IsLocal(Control control) => string.IsNullOrEmpty(control.Name) && control switch
     {
-        ToggleButton toggle => toggle.Command is null && Unwritten(toggle, ToggleButton.IsCheckedProperty),
+        ToggleButton toggle => !Html.Writers.ToggleWriters.Presses(toggle) && Unwritten(toggle, ToggleButton.IsCheckedProperty),
         TextBox box => Unwritten(box, TextBox.TextProperty),
         AutoCompleteBox box => Unwritten(box, AutoCompleteBox.TextProperty, AutoCompleteBox.SelectedItemProperty),
         NumericUpDown number => Unwritten(number, NumericUpDown.ValueProperty),

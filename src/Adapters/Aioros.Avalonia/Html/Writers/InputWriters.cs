@@ -54,7 +54,7 @@ internal static partial class InputWriters
     }
 
     /// <summary>Whether a check box runs a command as it is clicked, as Avalonia's toggle button does.</summary>
-    private static bool Presses(CheckBox check) => check.Command is not null || LocalBindings.HasBinding(check, Button.CommandProperty);
+    private static bool Presses(CheckBox check) => ToggleWriters.Presses(check) || LocalBindings.HasBinding(check, Button.CommandProperty);
 
     /// <summary>
     /// The hidden submit button of a check box with a command, after its input: the script presses it as the box

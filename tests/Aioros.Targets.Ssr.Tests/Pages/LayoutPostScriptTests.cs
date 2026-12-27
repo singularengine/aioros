@@ -65,6 +65,51 @@ public sealed class LayoutPostScriptTests
         Assert.Null(site.Engine.Posted);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-971")]
+    public async Task ANavigationAfterAPostThatChangedTheLayoutBringsTheLayoutAsTheServerRendersItAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var site = new Site(fields: new FakeFields());
+        site.Engine.Fields = true;
+        site.Engine.PlanFor = page => new RenderPlan([], [
+            new LiteralNode("<nav><span id=\"mode\">"), new ValueNode(static model => ((Model)model!).Title), new LiteralNode("</span><a id=\"go\" href=\"/other\">Other</a></nav>" + PageRegion.Open),
+            .. page.Route == "/inbox"
+                ? (IPlanNode[])[new LiteralNode("<input id=\"field\" data-change name=\"f"), new IdNode { Field = new SlotSpec("text", "Title") }, new LiteralNode("\" value=\"\">")]
+                : [new LiteralNode("<p id=\"other\">Other</p>")],
+            new LiteralNode(PageRegion.Close),
+        ], []);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
+        await using var app = builder.Build();
+        app.MapAiorosPages([
+            new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => new Model("start"), [new LayoutDefinition("Pages/Layout.axaml", _ => new Model("start"))]),
+            new PageDefinition("/other", "Pages/other/Page.axaml", _ => new Model("start"), [new LayoutDefinition("Pages/Layout.axaml", _ => new Model("start"))]),
+        ]);
+        await app.StartAsync(cancellationToken);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+
+        await page.GotoAsync(Address(app) + "/inbox");
+        await page.WaitForFunctionAsync("() => [...performance.getEntriesByType('resource')].some(entry => entry.name.includes('/plan/'))").WaitAsync(cancellationToken);
+        var posted = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.FillAsync("#field", "moved");
+        await page.DispatchEventAsync("#field", "change");
+        var post = await posted.WaitAsync(cancellationToken);
+        await page.WaitForFunctionAsync("() => document.querySelector('#mode').textContent === 'moved' && !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
+        var navigated = page.WaitForResponseAsync(response => response.Url.EndsWith("/other", StringComparison.Ordinal));
+        await page.ClickAsync("#go");
+        var navigation = await navigated.WaitAsync(cancellationToken);
+        await page.WaitForSelectorAsync("#other").WaitAsync(cancellationToken);
+
+        Assert.Contains("application/json", await post.HeaderValueAsync("content-type") ?? string.Empty, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(await post.HeaderValueAsync("x-aioros-layout")));
+        Assert.Null(await navigation.HeaderValueAsync("x-aioros-partial"));
+        Assert.Equal("start", await page.TextContentAsync("#mode"));
+    }
+
     private static RenderPlan Plan(IdNode field) => new([], [
         new LiteralNode("<nav><a id=\"home\" href=\"/\">Home</a></nav>" + PageRegion.Open + "<p id=\"title\">"),
         new ValueNode(static model => ((Model)model!).Title),

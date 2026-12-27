@@ -189,6 +189,62 @@ public sealed class SlotScriptTests
         Assert.Equal("6", await page.GetAttributeAsync("#chart", "data-from"));
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-970")]
+    public async Task APageAnsweredInsideItsKeptLayoutCarriesItsOwnKeptStateAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var site = new Site();
+        var restored = new List<int>();
+        const string Layout = "<nav><a id=\"to-other\" href=\"/other\">Other</a><a id=\"to-inbox\" href=\"/inbox\">Inbox</a></nav>";
+        static RenderPlan Around(IEnumerable<IPlanNode> page) => new([], [new LiteralNode(Layout + PageRegion.Open), .. page, new LiteralNode(PageRegion.Close), KeepNode.Instance], []);
+        site.Engine.Plan = Around(Plan.Body);
+        site.Engine.PlanFor = page => page.Route == "/inbox" ? site.Engine.Plan : Around([new LiteralNode("<p id=\"other\">Other</p>")]);
+        site.Engine.Fields = true;
+        site.Engine.Command = models =>
+        {
+            var dial = (Dial)models[0]!;
+            var form = site.Engine.Posted!;
+            restored.Add(dial.From);
+            dial.From = form.GetValueOrDefault("_chg") == "0" ? int.Parse(form["f0"], CultureInfo.InvariantCulture) : dial.From;
+            return ValueTask.CompletedTask;
+        };
+        var from = FlatSnapshots.Of(0, 1, new FlatMember<Dial>("From", static model => KeptValues.Format(model.From), static (model, text) => KeptValues.TryValue<int>(text, out var value) && Set(model, value)));
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
+        DataProtectionStateSeal.AddStateSeal(builder.Services);
+        await using var app = builder.Build();
+        app.MapAiorosPages([
+            new PageDefinition("/inbox", "Pages/inbox/Page.axaml", _ => new Dial(), []) { Snapshot = from },
+            new PageDefinition("/other", "Pages/other/Page.axaml", _ => new Dial(), []) { Snapshot = from },
+        ]);
+        await app.StartAsync(cancellationToken);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        var navigations = new List<(string? Partial, string? Keep)>();
+
+        await page.GotoAsync(Address(app) + "/other");
+        await page.GotoAsync(Address(app) + "/inbox");
+        await ChangeAsync(page, "5", cancellationToken);
+        foreach (var (link, shown) in new[] { ("#to-other", "#other"), ("#to-inbox", "#from") })
+        {
+            var navigated = page.WaitForResponseAsync(response => response.Request.Method == "GET" && response.Request.Headers.ContainsKey("x-aioros-navigation"));
+            await page.ClickAsync(link);
+            var navigation = await navigated.WaitAsync(cancellationToken);
+            navigations.Add((await navigation.HeaderValueAsync("x-aioros-partial"), await navigation.HeaderValueAsync("x-aioros-keep")));
+            await page.WaitForSelectorAsync(shown).WaitAsync(cancellationToken);
+        }
+
+        var held = await page.EvaluateAsync<string>("() => document.querySelector('form').elements._k?.value ?? ''");
+        await ChangeAsync(page, "7", cancellationToken);
+
+        Assert.Equal([("1", string.Empty), ("1", string.Empty)], navigations);
+        Assert.Equal(string.Empty, held);
+        Assert.Equal([10, 10], restored);
+    }
+
     private static bool Set(Dial dial, int value)
     {
         dial.From = value;

@@ -226,6 +226,23 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "RANGES-180")]
+    public async Task ACalendarWithABoundDisplayRangeIsPlannedForEachRenderAsync()
+    {
+        const string Body = """
+            <Calendar SelectedDate="{Binding Day}" DisplayDate="{Binding Month}" DisplayDateStart="{Binding Opens}" DisplayDateEnd="{Binding Closes}" HorizontalAlignment="Left" />
+            """;
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, LabLaneDays.First, LabLaneDays.Other);
+        var body = EngineFixture.Body(planned, LabLaneDays.Other);
+
+        Assert.Contains("value=\"2026-03-01|Month|||2026-03-14\"", EngineFixture.Body(planned, LabLaneDays.First), StringComparison.Ordinal);
+
+        Assert.Matches("<td class=\"z\"><button type=\"submit\" name=\"_btn\" value=\"\\d+\\|\" tabindex=\"-1\" disabled>9</button></td>", body);
+        Assert.Equal([false, true], System.Text.RegularExpressions.Regex.Matches(body, "class=\"nb\"( disabled)?").Select(static match => match.Groups[1].Length > 0));
+    }
+
+    [Fact]
     [Trait("AC", "RANGES-179")]
     public async Task ACalendarLeavesTheDaysOutsideItsDisplayRangeBlankAsync()
     {

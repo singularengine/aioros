@@ -448,3 +448,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Given** a Fluent `Calendar` showing February 2027 with `DisplayDateStart` on the 1st and `DisplayDateEnd` on the 21st
 - **When** the page is written and shown in Chromium
 - **Then** the 1st and the 21st are visible and the 22nd and the 28th are hidden, their cells still showing the calendar's background behind them as the desktop shows it behind a transparent button.
+
+## Lab plans, control batch 3
+
+### RANGES-180: A Fluent calendar with a bound month, day and display range is planned for each render
+
+*Precedent: Avalonia's `CalendarItem.SetButtonState` disables a day outside `DisplayDateRangeStart` and `DisplayDateRangeEnd`, clears its today and selected states and sets its `Opacity` to 0, leaving its other states as they were; `SetMonthModePreviousButton` enables the previous button only when the range starts before the shown month's first day, and `SetMonthModeNextButton` the next button only when it ends on or after the next month's first day; `Calendar.UpdateDisplayDate` keeps a shown date set after the range inside it, while a range set after the shown date moves it only when it is of an earlier or later month (`CompareYearMonth`), and a selected day outside it widens the range (`OnDisplayDateStartChanged`, `OnDisplayDateEndChanged`, Avalonia 12.2.1). Found in the lab's Lanes, whose calendar binds its range to the bookable weeks and was answered by the engine on every request.*
+
+- **Given** a Fluent `Calendar` whose `DisplayDate`, `SelectedDate`, `DisplayDateStart` and `DisplayDateEnd` are bound, to a model showing 1 March 2026 with 14 March selected in a range from 2 March to 30 April 2026, and to one showing April 2026 with 10 April selected in the same range
+- **When** the page is compiled
+- **Then** the plan is reusable and writes each model as Avalonia renders it: for March, the shown date left on the 1st, of the range's first month, and its 1st blank; for April, the days of May blank and disabled (`class="z"`) and the next button disabled, the previous one enabled; a blank day carries no other state, whichever states its button held before.

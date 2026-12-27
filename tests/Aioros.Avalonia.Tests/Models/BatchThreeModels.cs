@@ -76,3 +76,18 @@ public sealed class LabGarden(LabPlant? picked)
 {
     public LabPlant? Picked { get; } = picked;
 }
+
+public sealed class LabLaneDays(DateTime month, DateTime? day)
+{
+    public static LabLaneDays First { get; } = new(new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Local), new DateTime(2026, 3, 14, 0, 0, 0, DateTimeKind.Local));
+
+    public static LabLaneDays Other { get; } = new(new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Local), new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Local));
+
+    public DateTime Month { get; set; } = month;
+
+    public DateTime? Day { get; set; } = day;
+
+    public DateTime? Opens { get; set; } = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Local);
+
+    public DateTime? Closes { get; set; } = new DateTime(2026, 4, 30, 0, 0, 0, DateTimeKind.Local);
+}

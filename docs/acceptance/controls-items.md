@@ -1126,3 +1126,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a 390 px `DataGrid` with columns of 90 px, `*`, 200 px and 150 px
 - **When** the page is written and laid out in Chromium
 - **Then** its headers are 90, 20, 200 and 150 px wide.
+
+### ITEMS-378: An answer to a sorted grid leaves the menu open in its rows open
+
+*Precedent: a desktop data grid's view sorts the items it shows, so an answer that changes the model changes the very rows it shows, and the context menu a row opened stays open; the DOM's `Element.moveBefore` moves a node keeping its state (an open popover, the focus), where removing and inserting it again closes its popover (WHATWG DOM, "state-preserving atomic move"). The browser sorts a grid's rows itself and the page's answers come in the model's order, which the answer is morphed into row by row, so the sorted rows are put back in the model's order before it and sorted again after it, each moved keeping its state. Found in the lab's Spoke: a right click on a sorted board selected the job, and the answer gave the row holding the open menu another job's content, closing it.*
+
+- **Given** a served page with a `DataGrid` whose `SelectedItem` is bound, sorted by its Hours column in the browser, whose ticket cells have a context menu
+- **When** the visitor right-clicks the ticket of J1, a row the sort moved, and the selection's answer arrives
+- **Then** J1 is the model's selected item, J1's menu ("Hold J1") is the one open, and the rows are still in the order of their hours.

@@ -294,6 +294,30 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ITEMS-378")]
+    public async Task AnAnswerToASortedGridLeavesTheMenuOpenInItsRowsOpenAsync()
+    {
+        var model = new LabShop();
+        await using var app = await PageServer.StartServedAsync(fixture, PageServer.Page("/shop", "Shopped", _ => model));
+        await using var browser = await DataGridTests.LaunchAsync();
+        var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 600, Height = 500 } });
+        await tab.GotoAsync(PageServer.Address(app) + "/shop");
+        await tab.ClickAsync("thead th:nth-child(2)");
+        await tab.WaitForFunctionAsync("() => document.querySelector('th[aria-sort=ascending]')");
+
+        var posted = tab.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await tab.Locator("tbody tr", new() { HasText = "J1" }).Locator("td:nth-child(2)").ClickAsync(new() { Button = global::Microsoft.Playwright.MouseButton.Right });
+        await posted.WaitAsync(TestContext.Current.CancellationToken);
+        await tab.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var open = await tab.Locator("[popover]:popover-open").AllInnerTextsAsync();
+        var order = await tab.EvaluateAsync<string>("() => [...document.querySelectorAll('tbody tr')].map(r => r.cells[2].textContent).join()");
+
+        Assert.Same(model.Jobs[0], model.Selected);
+        Assert.Equal("Hold J1", Assert.Single(open).Trim());
+        Assert.Equal("0.5,0.5,1,2", order);
+    }
+
+    [Fact]
     [Trait("AC", "ITEMS-377")]
     public async Task AStarColumnSqueezedByFixedColumnsKeepsTheGridsMinimumColumnWidthAsync()
     {

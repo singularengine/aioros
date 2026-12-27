@@ -91,3 +91,16 @@ public sealed class LabLaneDays(DateTime month, DateTime? day)
 
     public DateTime? Closes { get; set; } = new DateTime(2026, 4, 30, 0, 0, 0, DateTimeKind.Local);
 }
+
+public sealed partial class LabShop : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public System.Collections.ObjectModel.ObservableCollection<LabJob> Jobs { get; } = [.. LabBoard.Seed];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial LabJob? Selected { get; set; }
+
+    public LabJob? Held { get; private set; }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Hold(LabJob job) => Held = job;
+}

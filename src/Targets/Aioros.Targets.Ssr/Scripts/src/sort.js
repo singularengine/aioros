@@ -100,7 +100,20 @@ function order(b, s, kinds) {
     ordered = changed ? kept(rows, b.p, by) : [...rows].sort((x, y) => by(x, y) || x.o - y.o);
   b.p = s.length ? ordered.map(r => r.textContent) : null;
   const placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
-  if (placed.some((r, i) => r !== all[i])) placed.forEach(r => b.appendChild(r));
+  if (placed.some((r, i) => r !== all[i])) placed.forEach(r => place(b, r));
+}
+function place(b, r) {
+  b.moveBefore ? b.moveBefore(r, null) : b.appendChild(r);
+}
+function unsort() {
+  doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(t => sorts.get(t)?.length && [...t.tBodies].forEach(b => {
+    const all = [...b.rows],
+      rows = all.filter(r => !r.hasAttribute(detailAttribute));
+    if (rows.some(r => r.hasAttribute(headAttribute) || r.o === void 0)) return;
+    const placed = [...rows].sort((x, y) => x.o - y.o).flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]);
+    if (placed.some((r, i) => r !== all[i])) placed.forEach(r => place(b, r));
+    observer.takeRecords();
+  }));
 }
 function init() {
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(apply);
@@ -122,4 +135,4 @@ doc.addEventListener("click", e => {
   apply(t);
 });
 init();
-export default { i: init };
+export default { i: init, u: unsort };

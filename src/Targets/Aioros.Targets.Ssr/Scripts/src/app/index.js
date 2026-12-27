@@ -17,6 +17,7 @@ function holdingFocus(update) {
   } finally {
     morphDepth--;
   }
+  sortModule && sortModule.u();
   const a = document.activeElement,
     name = a && a !== document.body && a.name,
     range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;

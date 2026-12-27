@@ -794,5 +794,54 @@ public sealed class SnapshotLabGeneratorTests
         Assert.Equal((true, "Bee", "f11"), ((bool)fourth.Fields[0].Open, (string)fourth.Fields[2].Label, (string)fourth.Selected.Id));
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-724")]
+    public void StrataAListAHookBuildsWithDrawingsIsBuiltAgainNotRestored()
+    {
+        var result = new GeneratorHarness()
+            .Source(ToolkitStubs.Avalonia)
+            .Source(ToolkitStubs.Toolkit)
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                using System.Collections.ObjectModel;
+                using CommunityToolkit.Mvvm.ComponentModel;
+                public sealed record Interval(int Metres);
+                public sealed record ContourLevel(int Elevation, Avalonia.Media.SolidColorBrush Ink);
+                public sealed partial class StrataModel : ObservableObject
+                {
+                    public StrataModel() => SelectedInterval = Intervals[1];
+                    public IReadOnlyList<Interval> Intervals { get; } = [new(50), new(100), new(200)];
+                    public ObservableCollection<ContourLevel> Contours { get; } = [];
+                    [ObservableProperty] public partial Interval? SelectedInterval { get; set; }
+                    partial void OnSelectedIntervalChanged(Interval? value)
+                    {
+                        Contours.Clear();
+                        for (var level = 200; level <= 600; level += value?.Metres ?? 100) Contours.Add(new ContourLevel(level, new(default)));
+                    }
+                }
+                """)
+            .Generated("""
+                namespace App.Models;
+                public sealed partial class StrataModel
+                {
+                    public partial Interval? SelectedInterval { get => field; set { if (field != value) { field = value; OnSelectedIntervalChanged(value); OnPropertyChanged(nameof(SelectedInterval)); } } }
+                    partial void OnSelectedIntervalChanged(Interval? value);
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "StrataModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.StrataModel")!;
+        var (built, fresh) = ((dynamic)Activator.CreateInstance(model)!, (dynamic)Activator.CreateInstance(model)!);
+        Carry(page, (object)built, () => built.SelectedInterval = At(built.Intervals, 0), (object)fresh);
+        var contours = ((IEnumerable<dynamic>)fresh.Contours).ToList();
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Same(At(fresh.Intervals, 0), fresh.SelectedInterval);
+        Assert.Equal([200, 250, 300, 350, 400, 450, 500, 550, 600], contours.Select(static level => (int)level.Elevation));
+        Assert.All(contours, static level => Assert.NotNull(level.Ink));
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

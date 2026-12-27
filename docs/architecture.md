@@ -189,6 +189,7 @@ The walk is depth first from each slot's model, and a place names every object b
 
 Restoring writes every field through `[UnsafeAccessor]` into its storage, `readonly` and `init` fields included, and runs no setter and no change hook, as Livewire hydrates without its `updated` hooks and the desktop never sets the values again. An observable collection is edited in place with the fewest moves. A field whose change hooks build what the snapshot does not hold is written through its setter after the rest of the graph, and the quiet pass runs again so the snapshot's values win over what the hook wrote:
 - a field whose hooks build a forgotten or held-out field, a call to a method returning nothing on a member counting as building it (Cellar's `Wines.Refresh()` on a `DataGridCollectionView` the model builds anew, GENERATOR-721), never a given object nor the plumbing of pending work, a cancellation source, a task or a timer, so a debounced search is not started again by a restore (Catalog, GENERATOR-722);
+- a field whose hooks build a field holding drawings, an Avalonia object such as a geometry or a brush the snapshot never writes, which is then left out of the snapshot and built again (Strata's contours, GENERATOR-724);
 - a field a ReactiveUI pipeline of the model observes (`WhenAnyValue`);
 - a field whose hooks build a field an answer left out for its size, named in `o`.
 

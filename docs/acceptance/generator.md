@@ -1049,6 +1049,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** one post opens a field and drops an Email field at index 1, the next post, whose models are built from the changed store, restores the first one's snapshot and drops a Rating field at the end, a third post restores the second one's snapshot, opens the first field and renames the third in the store, and a fourth post restores the third one's snapshot
 - **Then** every restore is taken back; the third post's fields are the store's five rows in its order, once each, its `Selected` is the Rating field and its `Status` reads "Added rating"; the fourth post's first field is open, its third field has the store's new label and its `Selected` is still the Rating field: a snapshot carries a digest of the shape and of the values the loaders built under each root member it names (`SnapshotDelta.Bases`); a post whose loaders built another shape there (`ModelGraph.Drifted`) restores nothing under that member, and one whose loaders built other values in the same shape restores only the parts the post changed on objects that kept their place.
 
+### GENERATOR-724: Strata: a list a hook builds with drawings is built again, not restored
+
+*Found in the lab's Strata on the snapshot's pack: `OnSelectedIntervalChanged` rebuilds `Contours`, records holding a `StreamGeometry` each. The restore wrote the 50 m contours into records lent the geometries the new model had built for 100 m, or none past their count, so the map kept the old contours under the new interval. The desktop runs the hook once and keeps its drawings.*
+
+- **Given** a model whose `SelectedInterval` is one of its own `Intervals` records, and whose change hook clears `Contours` and adds a record per level, each holding a new brush (an Avalonia object the snapshot never writes)
+- **When** a command selects the 50 m interval, and the snapshot is restored into a model created anew
+- **Then** the new model's `SelectedInterval` is its own 50 m record, and its contours are the nine levels of 50 m, each with a brush: a field a member's hooks build whose objects hold an Avalonia object is left out of the snapshot and the member is replayed through its setter.
+
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

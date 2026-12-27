@@ -70,6 +70,7 @@ internal sealed class SnapshotPages
 
         forgotten.UnionWith(_graph.Types.Where(static type => type.IsObject).SelectMany(type => type.Fields!.Select((field, index) => (field, Key: Key(type.Index, index))))
             .Where(found => found.field.Lent && !kept.Contains(found.Key)).Select(static found => found.Key));
+        forgotten.UnionWith(Drawn());
         Reach(roots, forgotten, slots);
         var replays = Replays(forgotten);
         return "Page([" + string.Join(", ", roots.Select(static root => root is null ? "null" : SnapshotCode.Root(root))) + "], ["
@@ -251,6 +252,32 @@ internal sealed class SnapshotPages
 
         return replays;
     }
+
+    /// <summary>
+    /// The fields a member's change hooks build whose objects hold drawings (an Avalonia object such as a geometry or a
+    /// brush, which the snapshot never writes): restoring them would leave their drawings as the new model built them for
+    /// other values, so they are left out of the snapshot and built again by replaying the member.
+    /// </summary>
+    private IEnumerable<int> Drawn() =>
+        _graph.Types.Where(static type => type.IsObject)
+            .SelectMany(type => Enumerable.Range(0, type.Fields!.Count).SelectMany(index => Built(type, index)).Where(key => Draws(type.Fields[key & 0xFFFF].Shape, [])))
+            .Distinct();
+
+    private static bool Draws(ValueShape? shape, HashSet<GraphType> seen)
+    {
+        if (shape is null || shape.Kind == HeldAs.Keep)
+        {
+            return false;
+        }
+
+        var types = shape.Fallback is { } fallback ? shape.Nodes.Append(fallback.Type) : shape.Nodes;
+        return types.Any(type => seen.Add(type) && (type.Fields?.Exists(field => Drawing(field) || Draws(field.Shape, seen)) == true || Draws(type.Item, seen)))
+            || Draws(shape.Inner, seen) || (shape.Pair is { } pair && (Draws(pair.Key, seen) || Draws(pair.Value, seen))) || shape.Members.Exists(member => Draws(member.Shape, seen));
+    }
+
+    private static bool Drawing(GraphField field) =>
+        field.Shape is { Kind: HeldAs.Keep } && !field.Given && field.Type is INamedTypeSymbol { TypeKind: TypeKind.Class } type
+        && type.ContainingNamespace?.ToDisplayString().StartsWith("Avalonia", StringComparison.Ordinal) == true;
 
     /// <summary>
     /// Whether a field a hook builds is one the snapshot leaves as the new model has it and the model owns: not a given

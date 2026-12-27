@@ -308,6 +308,7 @@ internal static class ToggleWriters
             }
             else
             {
+                context.Fields.Member(leader, radio);
                 context.Plan.Add(new SameIdNode(GroupKey(leader)));
             }
 

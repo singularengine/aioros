@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aioros.Avalonia.Html.Looks;
 using Avalonia;
 using Avalonia.Controls;
@@ -63,20 +64,40 @@ internal sealed partial class BrowserFlags
         try
         {
             frame.Probe = width;
-            Settled.Change(frame.Panel, () => probe = frame.Panel.SetValue(Layoutable.WidthProperty, width, BindingPriority.Animation));
-            Settled.Rebuilt(frame.Panel);
-            context.Plan.Begin(context.Plan.Scope);
-            write();
-            context.Plan.End();
+            if (LaidOut(frame, width, () => probe = frame.Panel.SetValue(Layoutable.WidthProperty, width, BindingPriority.Animation)))
+            {
+                context.Plan.Begin(context.Plan.Scope);
+                write();
+                context.Plan.End();
+            }
         }
         finally
         {
             frame.State = Current;
-            Settled.Change(frame.Panel, () => probe?.Dispose());
-            Settled.Rebuilt(frame.Panel);
+            LaidOut(frame, frame.Width, () => probe?.Dispose());
             context.Fields.Rewind(fields);
             context.Popovers = popovers;
             context.Plan.ForgetPopovers(reserved);
+        }
+    }
+
+    /// <summary>
+    /// Lays the container out after a change of its width, as a window resized to it would; a layout that throws leaves the
+    /// state unwritten and the page to the engine, the plan failing with the container's place in the XAML, so the page is
+    /// still answered in the state it has.
+    /// </summary>
+    private bool LaidOut(Frame frame, double width, Action change)
+    {
+        try
+        {
+            Settled.Change(frame.Panel, change);
+            Settled.Rebuilt(frame.Panel);
+            return true;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            context.Plan.Fail(string.Create(CultureInfo.InvariantCulture, $"the layout threw as the container query {frame.Query?.Style.Name} was traced at {width}px: {error.GetType().Name} in {error.TargetSite?.DeclaringType?.Name}.{error.TargetSite?.Name}: {error.Message}"));
+            return false;
         }
     }
 }

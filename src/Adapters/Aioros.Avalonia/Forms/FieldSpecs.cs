@@ -42,9 +42,19 @@ internal static class FieldSpecs
     private static bool Engines(Control control) =>
         LibraryCommands.Inside(control) || Html.Writers.ChangedFields.Handled(control) || Html.Panels.IntoView.Brings(control);
 
+    /// <summary>
+    /// The field of a toggle of the page's own state whose change the page's code handles: bound as a switch's field, and
+    /// answered by the plan only on a post that leaves it as the visitor left it, the engine running the handler on the others (ENGINE-887).
+    /// </summary>
+    private static SlotSpec? Handled(PlanRecorder plan, Control control) =>
+        control is ToggleButton toggle && !LibraryCommands.Inside(control) && !Html.Panels.IntoView.Brings(control)
+        && plan.PathOf(toggle, ToggleButton.IsCheckedProperty) is { } path && LocalPaths.TryRead(path, out _)
+            ? new SlotSpec(HandledFields.Kind, path, "on")
+            : null;
+
     private static SlotSpec? Describe(PlanRecorder plan, Control control) => control switch
     {
-        _ when Engines(control) => null,
+        _ when Engines(control) => Handled(plan, control),
         _ when Html.Variants.BrowserModals.Property(control) is { } open => WrittenFlag(plan, control, open) is { } path ? new SlotSpec("toggle", path, "on") : null,
         _ when Drag.IsTarget(control) => ActionFieldSpecs.Drop(plan, control),
         FilePicker => null,

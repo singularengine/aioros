@@ -241,7 +241,7 @@ public static class PlanForms
         var undescribed = fields.Fields.Where(field => Undescribed(field, form)).Select(FieldName).ToList();
         var unbound = fields.Fields.Where(field => field.Field is { } spec && spec.Kind != KeptKind && resolver.Binding(spec) is null && resolver.Command(spec) is null)
             .Select(field => FieldName(field) + " (" + field.Field!.Kind + ")").ToList();
-        return PostedSelections.Refusal(form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states.Select(name => PlanScan.Placed(plan, name)))
+        return PostedSelections.Refusal(form) ?? HandledFields.Refusal(fields, form) ?? (states.Count > 0 ? "travelling states it cannot restore: " + string.Join(", ", states.Select(name => PlanScan.Placed(plan, name)))
             : undescribed.Count > 0 ? "fields it holds no description of: " + string.Join(", ", undescribed)
             : unbound.Count > 0 ? "fields it cannot bind: " + string.Join(", ", unbound)
             : Shows(fields, form) ? "it carries fields whose values only the engine shows: " + string.Join(", ", fields.Fields.Where(field => !field.Button && field.Field?.Kind == KeptKind && form.ContainsKey(FieldName(field))).Select(FieldName))
@@ -501,7 +501,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (PostedSelections.Of(form) is not null || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (PostedSelections.Of(form) is not null || HandledFields.Changed(fields, form).Count > 0 || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }

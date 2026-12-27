@@ -2897,3 +2897,37 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a list box of meters whose `SelectedItem` is bound to the model's selected meter, and a self-drawn bar whose `Portions` is bound to the selected meter's portions
 - **When** the page is compiled with the first meter selected and rendered with the second selected, and with a list whose meter the plan never met
 - **Then** the plan is reusable and writes the second meter's bar as Avalonia draws it, and the unmet meter's portions are a plan miss the engine answers.
+
+## Lab plans, control batch 2
+
+### ENGINE-884: A repeater a container query's trace lays out at another width is laid out as a resized window lays it out
+
+*Precedent: `ItemsRepeater.GetOrCreateElement` makes the element it returns the layout's anchor (`ViewportManager.OnMakeAnchor`), which the next measure starts from; the anchor is let go only once a frame has rendered (`OnCompositionTargetRendering`, posted at `DispatcherPriority.Loaded`), and until then `FlowLayoutAlgorithm.Measure` generates from it. The desktop never asks for elements outside a layout pass, so a resize measures from the first item in view. The page's writer realizes the repeater's items through that call, last item last, and no frame renders between it and the trace's next layout, so `RaiseLineArranged` read the bounds of an item the reflowed pass had let go (`ElementManager.GetLayoutBoundsForDataIndex`). Found in the lab's Meeple, whose `UniformGridLayout` shelf inside a `max-width:640` container answered every GET with a 500; the desktop survives resizes across the threshold.*
+
+- **Given** a dock panel with a `max-width:640` container query holding a scroll viewer and an `ItemsRepeater` of nine items laid out by a `UniformGridLayout` (`MinItemWidth="250"`, `ItemsStretch="Fill"`)
+- **When** the page is compiled at the page's width, which the query's trace narrows to 640 and widens back
+- **Then** the compile answers, the plan is reusable and writes the nine items, as the desktop shows them at either width.
+
+### ENGINE-885: A layout that throws while a container query is traced is a plan miss that names its place
+
+*Precedent: ENGINE-306 names the place that kept a plan from being kept; a page whose layout throws at a width the visitor's browser may never have still has an answer at the width it has, as a desktop window shows its page until it is resized.*
+
+- **Given** a container with a `max-width:640` query holding a panel of the app's whose `MeasureOverride` throws when it is offered less than 700 pixels
+- **When** the page is compiled with the container 800 pixels wide, which the query's trace narrows
+- **Then** the compile answers with the page written in its own state, the plan is not reusable, and its failure says the layout threw as the query was traced at the narrow width, names the exception, the method that threw and its message, and is placed at the container in the page's XAML.
+
+### ENGINE-886: A radio group inside a flyout binds every member of the group
+
+*Precedent: Avalonia's `RadioButton` unchecks the other members of its `GroupName` as one is checked (`RadioButtonGroupManager`), and each member's `IsChecked` binding writes its own source, which a flyout's content reaches through the presenter's data context while it is open. On the web the post is bound after the flyout's content left the presenter, so only the group's field, which the post restores its data context to, wrote its source. Found in the lab's Crux, whose "Second go" radio in a `Button.Flyout` unchecked "Flash" and left itself unchecked, so its Save logged the wrong send.*
+
+- **Given** a button whose `Flyout` holds three radio buttons of one `GroupName`, each `IsChecked` bound two way to one of the model's flags, the second set
+- **When** a post picks the third
+- **Then** the model's flags are the first and second unset and the third set, as the same post binds them when the radios stand outside the flyout.
+
+### ENGINE-887: A post that leaves a theme switch as the visitor left it is answered by the plan
+
+*Precedent: Avalonia raises `IsCheckedChanged` only when `IsChecked` changes, so the desktop runs a theme switch's handler on a flip and on nothing else; ASP.NET Web Forms raises a control's change event only when the posted value differs from the one its view state carried, and answers the rest of the page's posts without it. The theme the handler sets already travels as the visitor's (ENGINE-581, the `theme` cookie), and the plan is compiled per theme; what kept the plan from the page's other posts was the switch's own state (ENGINE-582), which it had no node for. Found in the lab's Stargazer, Ferry and Kennel (Trailhead in batch 1), whose every post of `/` after the GET went to the engine with "travelling states it cannot restore: _s0".*
+
+- **Given** a page whose code-behind handles an unbound `ToggleSwitch`'s `IsCheckedChanged` by setting `Application.Current.RequestedThemeVariant` from the switch (`sender`), beside a button bound to a command, the page's code declaring nothing else
+- **When** a post flips the switch on (the engine answers it in the dark theme), and a post from that answer presses the button, the switch left on and its sealed state carried, against the page's dark plan
+- **Then** the plan answers the press, binding nothing into the switch and running the command, and writes what the engine writes for the same post (the switch checked, its state `True`, no theme chosen); a post from the same answer that turns the switch off is refused by the plan with "it changes fields whose change the page's code handles", so the engine runs the handler.

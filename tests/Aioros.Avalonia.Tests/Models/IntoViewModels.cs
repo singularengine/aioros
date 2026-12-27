@@ -39,3 +39,9 @@ public sealed class TwoColumns : global::Avalonia.Layout.VirtualizingLayout
         return finalSize;
     }
 }
+
+public sealed class NarrowFault : global::Avalonia.Controls.Panel
+{
+    protected override global::Avalonia.Size MeasureOverride(global::Avalonia.Size availableSize) =>
+        availableSize.Width < 700 ? throw new InvalidOperationException("narrower than 700") : base.MeasureOverride(availableSize);
+}

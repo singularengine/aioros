@@ -70,6 +70,8 @@ public sealed class LabBakeWeek
     public LabBakeWeek(IReadOnlyList<LabBakeDay> days) => Days = days;
 
     public IReadOnlyList<LabBakeDay> Days { get; }
+
+    public int DayIndex { get; set; }
 }
 
 public sealed record LabTally(string Id, string Name, int Count);
@@ -151,4 +153,24 @@ public sealed class LabCrag(params LabRoute[] routes)
     public static LabCrag First { get; } = new(new("a", "Slab", "4a"), new("b", "Roof", "7a"), new("c", "Arete", "6a"), new("d", "Crack", "5c"), new("e", "Wall", "6c+"));
 
     public static LabCrag Other { get; } = new(new("d", "Crack", "5c"), new("e", "Wall", "6c+"), new("a", "Slab", "4a"));
+}
+
+public sealed class LabTurnedExpander : global::Avalonia.Controls.Expander
+{
+    protected override Type StyleKeyOverride => typeof(global::Avalonia.Controls.Expander);
+
+    protected override void OnApplyTemplate(global::Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (e.NameScope.Find("ExpanderHeader") is global::Avalonia.Controls.Primitives.ToggleButton header)
+        {
+            header.TemplateApplied += static (_, applied) =>
+            {
+                if (applied.NameScope.Find("ExpandCollapseChevron") is global::Avalonia.Controls.Control chevron)
+                {
+                    chevron.RenderTransform = new global::Avalonia.Media.RotateTransform(180);
+                }
+            };
+        }
+    }
 }

@@ -3019,3 +3019,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a scrolled `ItemsRepeater` of ten buttons whose elements a container query's trace recycles
 - **When** the page is written
 - **Then** the first item's button is the repeater's tab stop, written without a `tabindex`, and the nine others carry `tabindex="-1"`.
+
+### ENGINE-970: A list box's template selector gives each item its own template
+
+*Precedent: an app's `IDataTemplate` that picks a template per item is Avalonia's `DataTemplateSelector` pattern (MAUI's and WinUI's `DataTemplateSelector`), which the plan already maps for an items control (ENGINE-132); a list box writes its own containers, and its planned item was learned from its first container alone, so every item took the first item's template (the lab's Crux, whose lead routes were drawn with the boulders' rounded tag). Each template the selector holds is now learned from the container of the first item that takes it, and each item asks the rebuilt selector.*
+
+- **Given** a list box whose item template is an app's selector of two keyed templates, the second giving its tag a class whose style rounds it less
+- **When** the page is planned and rendered for items of both kinds, in two orders
+- **Then** the plan reproduces Avalonia's render, each item with its own template's tag.
+
+### ENGINE-971: A Fluent expander's chevron is turned by its open state alone
+
+*Precedent: Fluent's expander turns its chevron half a turn as it opens, which the page writes as the `xfc` rule on `details[open]` (NAVIGATION-129); the rotation the template sets could be left at another angle while the page was written (a turn restarted at its first frame, the lab's Bakehouse), so a closed chevron's own class carried a half turn and lifted its siblings, unlike the same expander built afresh in a hidden tab, and the page fell back to the engine. The chevron is held at rest while the summary is written.*
+
+- **Given** a closed Fluent expander whose chevron was left turned half a turn when the page is written
+- **When** the page is written
+- **Then** the chevron's own class carries no `transform`, the `xfc` rule turns it while the expander is open, and no part of the summary is lifted with a `z-index`.

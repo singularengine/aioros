@@ -431,4 +431,46 @@ public sealed class BatchTwoLayoutTests(EngineFixture fixture)
         Assert.DoesNotContain("tabindex", buttons[0], StringComparison.Ordinal);
         Assert.All(buttons.Skip(1), button => Assert.Contains("tabindex=\"-1\"", button, StringComparison.Ordinal));
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-970")]
+    public async Task AListBoxsTemplateSelectorGivesEachItemItsOwnTemplateAsync()
+    {
+        const string Body = """
+            <ListBox ItemsSource="{Binding Items}" Width="300">
+              <ListBox.Styles>
+                <Style Selector="Border.tag"><Setter Property="Width" Value="12" /><Setter Property="Height" Value="36" /><Setter Property="CornerRadius" Value="6" /></Style>
+                <Style Selector="Border.tag.rope"><Setter Property="CornerRadius" Value="2" /></Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <m:NoticeTemplates>
+                  <DataTemplate x:Key="info" x:DataType="m:Notice"><StackPanel Orientation="Horizontal"><Border Classes="tag" Background="Blue" /><TextBlock Text="{Binding Text}" /></StackPanel></DataTemplate>
+                  <DataTemplate x:Key="warn" x:DataType="m:Notice"><StackPanel Orientation="Horizontal"><Border Classes="tag rope" Background="Blue" /><TextBlock Text="{Binding Text}" /></StackPanel></DataTemplate>
+                </m:NoticeTemplates>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            """;
+
+        await fixture.PlansLikeAvaloniaAsync(Body, new Notices(new Notice("info", "a"), new Notice("warn", "b"), new Notice("info", "c")), new Notices(new Notice("warn", "x"), new Notice("info", "y"), new Notice("warn", "z")));
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-971")]
+    public async Task AFluentExpandersChevronIsTurnedByItsOpenStateAloneAsync()
+    {
+        const string Body = """
+            <StackPanel Width="400">
+              <m:LabTurnedExpander Header="Method" HorizontalAlignment="Stretch"><TextBlock Text="Inside" /></m:LabTurnedExpander>
+            </StackPanel>
+            """;
+
+        var page = await fixture.CompileAsync(Body);
+
+        var svg = Regex.Match(EngineFixture.Body(page), "<svg [^>]*class=\"[^\"]*xfc ([a-z0-9]+)\"");
+        Assert.True(svg.Success);
+        var rule = Regex.Match(page.Css, $"\\.{svg.Groups[1].Value}\\{{[^}}]*\\}}").Value;
+        Assert.DoesNotContain("transform", rule, StringComparison.Ordinal);
+        Assert.Contains("details>summary .xfc{transition:transform 62.5ms;transform:none}details[open]>summary .xfc{transform:rotate(180deg)}", page.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("z-index", Regex.Match(EngineFixture.Body(page), "<summary.*</summary>").Value, StringComparison.Ordinal);
+    }
 }

@@ -91,6 +91,7 @@ internal static class ExpanderWriters
         context.Plan.Literal($"{Marks(context, expander)}><summary class=\"{context.Sheet.Class(CssValues.Join(context.Sheet.States(look), FluentCorners(context, expander)), summary)}\">");
         OpenLooks(context, expander, toggle);
         FluentLooks(context, expander, toggle);
+        using var rested = Rested(expander, toggle);
         if (top is Border root)
         {
             if (root.Child is { } parts)
@@ -151,6 +152,17 @@ internal static class ExpanderWriters
             context.AddStateClass(chevron, "xfc", expander);
         }
     }
+
+    /// <summary>
+    /// Holds the chevron of Fluent's header at rest while the summary is written, as its turn is the open state's alone
+    /// (<see cref="FluentLooks"/>, ENGINE-971): the rotation its template sets may be left at any angle while the page is
+    /// written (a turn restarted at its first frame), which left a closed chevron upside down in its own class, different
+    /// from one built afresh (a hidden tab's).
+    /// </summary>
+    private static IDisposable? Rested(Expander expander, ToggleButton toggle) =>
+        Fluent(expander) && toggle.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => part.Name == "ExpandCollapseChevron") is { } chevron
+            ? chevron.SetValue(Visual.RenderTransformProperty, null, global::Avalonia.Data.BindingPriority.Animation)
+            : null;
 
     /// <summary>A look without its corners, which Fluent's header takes from the expander's state (<see cref="FluentCorners"/>) rather than its toggle's.</summary>
     private static string Unrounded(string css) =>

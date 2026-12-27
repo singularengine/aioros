@@ -1,0 +1,99 @@
+using System.Collections.Immutable;
+using System.ComponentModel;
+
+namespace Aioros.Runtime.Rendering;
+
+/// <summary>
+/// The lists a post's code replaced under the data grids showing them: Avalonia's <c>DataGrid</c> builds a new collection
+/// view, with no sort, when its <c>ItemsSource</c> binding gives it another list (its model raised the property and the
+/// property gave another instance), and keeps its sort while the list it shows changes in place, so the web's grid drops
+/// the sort its visitor chose in the answer to a post that replaced its list (ITEMS-380). The plan notes each list a render
+/// reads before the post's code runs, with the change notifications of its owner, and answers, after it ran, whether the
+/// owner raised the property and the property gives another list; the engine marks the grids whose list Avalonia replaced.
+/// </summary>
+public sealed class ReplacedLists
+{
+    private ImmutableDictionary<object, ImmutableDictionary<string, Seen>> _seen = ImmutableDictionary.Create<object, ImmutableDictionary<string, Seen>>(ReferenceEqualityComparer.Instance);
+    private ImmutableHashSet<object> _marked = ImmutableHashSet.Create<object>(ReferenceEqualityComparer.Instance);
+    private bool _ran;
+
+    /// <summary>The lists of the current flow's post, none outside a post.</summary>
+    public static ReplacedLists? Current => PostClock.Current?.Lists;
+
+    /// <summary>Notes that the post's code runs now: what a render reads from here on is the answer's.</summary>
+    public void Run() => Volatile.Write(ref _ran, true);
+
+    /// <summary>Marks a control whose list the post replaced, as the engine saw it.</summary>
+    public void Mark(object control) => ImmutableInterlocked.Update(ref _marked, static (marked, control) => marked.Add(control), control);
+
+    /// <summary>Whether the post replaced the list of a control the engine marked.</summary>
+    public bool Marked(object control) => _marked.Contains(control);
+
+    /// <summary>
+    /// Whether the post replaced the list <paramref name="path"/> gives in <paramref name="scope"/>, now <paramref name="list"/>:
+    /// before the post's code runs, notes the list and starts following its owner's notifications; after, answers.
+    /// </summary>
+    internal bool Replaced(object? scope, string path, object? owner, string member, object? list)
+    {
+        if (scope is null)
+        {
+            return false;
+        }
+
+        var held = _seen.GetValueOrDefault(scope) ?? ImmutableDictionary<string, Seen>.Empty;
+        if (!Volatile.Read(ref _ran))
+        {
+            if (!held.ContainsKey(path))
+            {
+                var first = new Seen(list, owner as INotifyPropertyChanged, member);
+                ImmutableInterlocked.Update(ref _seen, static (all, entry) => all.SetItem(entry.Scope, (all.GetValueOrDefault(entry.Scope) ?? ImmutableDictionary<string, Seen>.Empty).SetItem(entry.Path, entry.Seen)), (Scope: scope, Path: path, Seen: first));
+            }
+
+            return false;
+        }
+
+        if (held.GetValueOrDefault(path) is not { } before)
+        {
+            return false;
+        }
+
+        before.Stop();
+        return before.Raised && !ReferenceEquals(before.List, list);
+    }
+
+    private sealed class Seen
+    {
+        private readonly INotifyPropertyChanged? _owner;
+        private readonly string _member;
+        private bool _raised;
+
+        public Seen(object? list, INotifyPropertyChanged? owner, string member)
+        {
+            (List, _owner, _member) = (list, owner, member);
+            if (_owner is not null)
+            {
+                _owner.PropertyChanged += Changed;
+            }
+        }
+
+        public object? List { get; }
+
+        public bool Raised => Volatile.Read(ref _raised);
+
+        public void Stop()
+        {
+            if (_owner is not null)
+            {
+                _owner.PropertyChanged -= Changed;
+            }
+        }
+
+        private void Changed(object? sender, PropertyChangedEventArgs change)
+        {
+            if (string.IsNullOrEmpty(change.PropertyName) || change.PropertyName == _member)
+            {
+                Volatile.Write(ref _raised, true);
+            }
+        }
+    }
+}

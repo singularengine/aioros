@@ -308,7 +308,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page);
 
         Assert.Matches(
-            "<div data-aioros-carousel data-aioros-strip role=\"region\" aria-roledescription=\"carousel\" class=\"k[0-9a-f]+\"><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs\"><div[^>]*>First</div></div><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs sel\"><div[^>]*>Second</div></div><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs\"><div[^>]*>Third</div></div></div>",
+            "<div data-aioros-carousel data-aioros-strip role=\"region\" aria-roledescription=\"carousel\" class=\"k[0-9a-f]+ cso\"><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs\"><div[^>]*>First</div></div><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs sel\"><div[^>]*>Second</div></div><div role=\"group\" aria-roledescription=\"slide\" class=\"c cs\"><div[^>]*>Third</div></div></div>",
             html);
         Assert.Contains("display:flex;flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".cs{flex:0 0 100%;min-width:0;scroll-snap-align:start}.cs.sel{scroll-initial-target:nearest}", page.Css, StringComparison.Ordinal);

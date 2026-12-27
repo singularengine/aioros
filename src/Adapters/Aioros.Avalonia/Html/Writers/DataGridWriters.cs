@@ -45,7 +45,9 @@ internal static class DataGridWriters
         var table = TableClass(context, grid, columns, headers, sorts.Exists(sort => sort is not null));
         context.Fields.Add(grid);
         context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\" data-aioros-grid tabindex=\"{(grid.IsTabStop ? TabOrder.Index(grid) ?? 0 : -1).ToString(CultureInfo.InvariantCulture)}\"{DataGridPosts.Change(grid, columns)}{top}>");
-        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\"{Least(grid, columns)}>{ColumnGroup(grid, columns)}");
+        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\"{Least(grid, columns)}");
+        DataGridHeaders.Unsorted(context, grid, sorts.Exists(sort => sort is not null));
+        context.Plan.Literal($">{ColumnGroup(grid, columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
             DataGridHeaders.Write(context, grid, columns, headers, sorts);

@@ -1487,6 +1487,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** a visitor changes the field in a browser
 - **Then** the answer (the page's dynamics, or the page alone inside its layout) is shown in place with the layout kept, the change shown and no reload.
 
+### SSR-971: A navigation after a post that changed the layout brings the layout as the server renders it
+
+*Precedent: SSR-172 keeps a layout only while it renders the same; the desktop builds the layout's view model anew on each navigation (`DesktopNavigator`), so a layout a post changed is shown as its new model draws it on the next page. Found in the lab's Bib, whose layout turned dark on a runner's page by a post answered with the page's dynamics kept its dark look and its pressed toggle after "← All results", with the results drawn light inside it, while the desktop showed the whole window light.*
+
+- **Given** two pages inside one layout whose element shows the model's `Dark`, both planned, and a field that posts it
+- **When** a visitor posts `Dark` on, answered with the page's dynamics, then follows the link to the second page, whose fresh model is not dark
+- **Then** the dynamics answer names the layouts' new signature (`X-Aioros-Layout`), the navigation is answered with the whole body rather than the page alone (no `X-Aioros-Partial`), and the layout shows `Dark` off, as the server renders it.
+
 ### SSR-180: A page answer keeps the pages own elements
 
 - **Given** a page inside a layout
@@ -2874,6 +2882,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a post's `_k` restores the value the setter now refuses
 - **Then** the post is answered `303` back to the page instead of `500`, a warning names the page and the exception, and the page loaded anew answers its next post `200`.
 
+### SSR-970: A page answered inside its kept layout carries its own kept state
+
+*Precedent: the desktop builds a page's view models anew on each navigation (`DesktopNavigator`), so nothing a visit changed is back after the visitor leaves and returns; a region answer carries its kept state in `X-Aioros-Keep` (SSR-682), since the page's `_k` field is written after the page, in the part of the body a partial answer leaves out. Found in the lab's Catch, whose logbook, left after a catch was logged and opened again by its link, showed the earlier visit's "Logged a tench on the lake." on its next post.*
+
+- **Given** a page inside a layout, its model's `From` kept in `_k` under a seal, whose field posts a new `From` answered with the region it sits in, and a second page in the same layout linked from it and linking back
+- **When** a visitor posts `5`, opens the second page, comes back to the first by its link (both answered as the page alone inside the kept layout, `X-Aioros-Partial`), and posts again
+- **Then** each partial answer carries `X-Aioros-Keep` (empty for a navigation), the form's `_k` is empty after the navigations, and the last post restores the fresh model (`From` 10) rather than the first visit's `5`.
+
 ### SSR-963: A snapshot holding nested groups opens
 
 *Found in the lab's Apiary on the snapshot's first pack: its graph holds structs and tuples inside entries, and the `_k` wrapper was parsed four levels deep, so its second post was refused as stale.*
@@ -2987,6 +3003,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the pointing sends one fetch marked `X-Aioros-Prefetch: 1`, answered `204`, and the click sends an unmarked navigation fetch whose answer is shown in place (the document is not reloaded and the address is the linked page's), instead of the script taking the empty prefetch for the answer and reloading the document.
 
 *Precedent: SSR-511; Next.js's router falls back to a fetch on navigation when a prefetch holds no page.*
+
+### SSR-969: A post forgets the pages fetched ahead
+
+*Precedent: React Router revalidates every loader on the page after an action, and Next.js's Server Actions invalidate the client's Router Cache, so a page prefetched before a mutation is never shown after it. Found in the lab's Bib, whose runner page, prefetched as the pointer passed over its link, showed "4 of 8" after a finisher was added, where the desktop and a fresh load show "4 of 9".*
+
+- **Given** a page whose link to a second page, planned, shows the model's title, and a field that posts the title
+- **When** the link is pointed at, so the second page is fetched ahead with the title it had, then the field posts a new title, then the link is clicked
+- **Then** the click sends a navigation fetch of its own, not marked as a prefetch, and the second page shows the posted title, where it showed the title fetched ahead.
 
 ### SSR-513: A page that cannot keep its plan is a warning in the log, once
 
@@ -3251,3 +3275,21 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** two planned pages, `/a` and `/b`, whose plans have the same template and whose style sheets differ
 - **When** a browser holding `/a` asks for `/a` and for `/b`, naming the plan `/a` was written with
 - **Then** `/a` answers with its dynamics (`application/json`) and `/b` with its document (`text/html`), and the plan each document names differs.
+
+## Lab interactions, control batch 4
+
+### SSR-972: A label focuses its target when pressed or by its access key
+
+*Precedent: Avalonia's `Label.LabelActivated` focuses its `Target` on a left press or its access key (Avalonia 12.2.1 `src/Avalonia.Controls/Label.cs:44-72`); a `<label>` without `for` labels nothing, and its access key clicks it (HTML, 6.7.2, the access key's "activation behavior" of an element with no other is a synthetic click), so the page's script does the focusing (TEXT-231). Found in the lab's Ladder.*
+
+- **Given** a page with a `<label data-aioros-for="volume" accesskey="v">` before a range input `volume`, and a `<label data-aioros-for="wrap">` whose text is in a span, naming a `<div id="wrap">` that holds a check box
+- **When** the first label is clicked, then the second's span, then another button is focused and the first label is clicked by its access key (a synthetic `click()`)
+- **Then** the focus is on `volume`, then on the check box inside `wrap`, then on `volume` again, and the check box stays unchecked.
+
+### SSR-973: An Enter while an auto complete box's suggestions show does not press the default button
+
+*Precedent: Avalonia's `AutoCompleteBox.OnKeyDown` closes its open drop-down on Enter and marks the key handled (Avalonia 12.2.1 `src/Avalonia.Controls/AutoCompleteBox/AutoCompleteBox.cs:739-744`), so the window's default button does not run; an `<input list>`'s suggestions are the browser's, which no script can read the state of, and an Enter with none of them highlighted submits the form (HTML, 4.10.21.2, implicit submission). The page's script follows when Avalonia's box would show its drop-down: its text typed at least `MinimumPrefixLength` long with a suggestion its filter keeps (`data-aioros-suggest`), until Escape, a picked suggestion or the focus leaving. Found in the lab's Catch, whose Enter in the species box logged the catch at once on the web.*
+
+- **Given** a text box with suggestions `Tench` and `Perch` (`data-aioros-suggest="1 s"`) beside a default button `Log`
+- **When** `Te` is typed and Enter pressed, then `Log` is clicked, then the box is emptied, `Zz` typed and Enter pressed
+- **Then** the first Enter posts nothing, so only the click has posted (one post), and the Enter with no suggestion kept posts (two posts).

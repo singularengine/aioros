@@ -1201,13 +1201,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** a control's code asks the storage provider first whether it can open a file or pick a folder (`CanOpen`, `CanSave`, `CanPickFolder`), as Avalonia's documentation asks, and calls the dialog only if it can
 - **Then** that call reports nothing: the server's provider answers that it cannot, so the code already takes the web's path.
 
-### GENERATOR-454: A menu item's click is named at build time, and a native menu item's is reported
+### GENERATOR-454: A menu item's and a toggle's click is named at build time, and a native menu item's is reported
 
-*Precedent: Avalonia raises `MenuItem.Click` as the item is pressed, as `Button.Click`, which the web posts and the server raises; `NativeMenuItem` belongs to the desktop's native menus; found in the lab's StudioShell, whose `Click` items were written as inert rows and whose tray menu was silent.*
+*Precedent: Avalonia raises `MenuItem.Click` as the item is pressed, as `Button.Click`, which the web posts and the server raises, and `ToggleButton.OnClick` flips a toggle before it raises `Click` (Avalonia 12.2.1 `src/Avalonia.Controls/Primitives/ToggleButton.cs:73-81`, `Button.cs:352-367`); `NativeMenuItem` belongs to the desktop's native menus; found in the lab's StudioShell, whose `Click` items were written as inert rows and whose tray menu was silent, and in the lab's Pitch, whose "Night" toggle, handled by a code-behind `Click`, was a check box the browser kept to itself.*
 
-- **Given** an app page whose XAML handles `Click` on a `MenuItem` and on a `Button`, and whose code subscribes to a `NativeMenuItem`'s `Click`
+- **Given** an app page whose XAML handles `Click` on a `MenuItem`, a `Button`, a `ToggleButton` and a `CheckBox`, and whose code subscribes to a `NativeMenuItem`'s `Click`
 - **When** the page registry is generated
-- **Then** `AiorosHandlers.All` holds one site of kind `'l'` at the menu item's place in the XAML and none for the button, whose press is posted already, and the native item's subscription is one `warning AIOROS066` saying that a native menu is the desktop's.
+- **Then** `AiorosHandlers.All` holds one site of kind `'l'` at the menu item's place in the XAML, one at the toggle's and one at the check box's, and none for the button, whose press is posted already, and the native item's subscription is one `warning AIOROS066` saying that a native menu is the desktop's.
 
 ### GENERATOR-622: A routed handler added on an element's name that Avalonia's generator declares is followed
 

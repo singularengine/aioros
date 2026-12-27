@@ -150,8 +150,8 @@ public sealed class TextControlsTests(EngineFixture fixture)
             """);
 
         var html = ControlHarness.OrdinalBody(page);
-        Assert.Matches("<label for=\"email\" accesskey=\"e\" class=\"k[0-9a-f]+\">Email</label>", html);
-        Assert.Matches("<input type=\"text\" id=\"email\" name=\"f0\"", html);
+        Assert.Matches("<label id=\"label-of-0\" data-aioros-for=\"email\" accesskey=\"e\" class=\"k[0-9a-f]+\">Email</label>", html);
+        Assert.Matches("<input type=\"text\" aria-labelledby=\"label-of-0\" id=\"email\" name=\"f0\"", html);
         Assert.Matches("<label class=\"k[0-9a-f]+\">Plain</label>", html);
         Assert.Contains("padding:3px 3px 3px 3px;", page.Css, StringComparison.Ordinal);
     }
@@ -397,8 +397,8 @@ public sealed class TextControlsTests(EngineFixture fixture)
 
         var html = ControlHarness.OrdinalBody(page, new Order { Fruit = "Pear" });
         Assert.Null(page.Failure);
-        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"(dl[0-9a-f]+)\" data-change data-delay=\"300\" placeholder=\"Fruit\" value=\"Pear\"><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
-        Assert.Matches("<input type=\"text\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"dl[0-9a-f]+\" value=\"\">(?!<datalist)", html);
+        Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"(dl[0-9a-f]+)\" data-aioros-suggest=\"1 s\" data-change data-delay=\"300\" placeholder=\"Fruit\" value=\"Pear\"><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
+        Assert.Matches("<input type=\"text\" name=\"f1\"(?: data-aioros-local=\"\")? class=\"[^\"]+\" list=\"dl[0-9a-f]+\" data-aioros-suggest=\"1 s\" value=\"\">(?!<datalist)", html);
     }
 
     [Fact]
@@ -529,7 +529,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
             new Order { Phone = "_Call" }, new Order { Phone = "555" });
 
         Assert.Matches(">Call</label><label class=\"k[0-9a-f]+\">a_b</label></div>$", EngineFixture.Body(planned, new Order { Phone = "_Call", Customer = "a__b" }));
-        Assert.Matches("^<div class=\"[^\"]+\"><label for=\"phone\" class=\"k[0-9a-f]+\">555</label>", EngineFixture.Body(targeted, new Order { Phone = "555" }));
+        Assert.Matches("^<div class=\"[^\"]+\"><label id=\"label-of-0\" data-aioros-for=\"phone\" class=\"k[0-9a-f]+\">555</label>", EngineFixture.Body(targeted, new Order { Phone = "555" }));
         Assert.DoesNotContain("accesskey", EngineFixture.Body(targeted, new Order { Phone = "_Call" }), StringComparison.Ordinal);
     }
 

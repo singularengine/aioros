@@ -368,6 +368,8 @@ const reportFault = r => {
     url: x.url,
     part: x.headers.get("X-Aioros-Partial") === "1",
     k: x.headers.get("X-Aioros-Slots"),
+    kp: x.headers.get("X-Aioros-Keep"),
+    layout: x.headers.get("X-Aioros-Layout"),
     fault: x.headers.has("X-Aioros-Fault"),
     text: await x.text()
   }));
@@ -433,6 +435,7 @@ async function showAnswer(r, push, keep) {
     }
     document.title = j.t;
     setSlotsKey(r.k);
+    setLayoutSignature(r.layout);
     j.o && showSources(j.o);
     j.s && parseFragment(j.s);
     await swapOutlets(keep, () => morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d))));
@@ -471,6 +474,7 @@ async function showAnswer(r, push, keep) {
       morphChildren(pg, parser.parseFromString("<div><!--p-->" + d.querySelector(".aioros-body").innerHTML + "<!--/p--></div>", "text/html").body.firstChild);
     } else morph(currentForm(), d.querySelector("form"));
   });
+  if (pg) keepState(r.kp);
   if (push) {
     pendingFields.length = 0;
     history.pushState({ aiorosIndex: ++historyIndex, aiorosFrom: location.href }, "", r.url);
@@ -571,6 +575,35 @@ document.addEventListener("cancel", e => {
 }, true);
 document.addEventListener("click", e => {
   if (e.target.matches && e.target.matches("dialog.prompt>.pm")) dismissPrompt("outside");
+}, true);
+document.addEventListener("click", e => {
+  const l = e.target.closest && e.target.closest("label[data-aioros-for]"),
+    t = l && document.getElementById(l.dataset.aiorosFor);
+  t && (t.matches(":is(input,select,textarea,button,[tabindex])") ? t : t.querySelector("input,select,textarea,button,[tabindex]") || t).focus();
+});
+const suggesting = new WeakSet(),
+  suggests = (i, v) => {
+    const [least, mode] = i.dataset.aiorosSuggest.split(" "), t = v.toLowerCase();
+    return +least >= 0 && v.length >= +least && [...(i.list?.options || [])].some(o => {
+      const x = o.value.toLowerCase();
+      return mode === "n" || (mode === "c" ? x.includes(t) : x.startsWith(t));
+    });
+  };
+document.addEventListener("input", e => {
+  const i = e.target;
+  if (!i.matches?.("input[data-aioros-suggest]")) return;
+  /^(insert|delete)/.test(e.inputType || "") && e.inputType !== "insertReplacementText" && suggests(i, i.value) ? suggesting.add(i) : suggesting.delete(i);
+}, true);
+document.addEventListener("focusout", e => suggesting.delete(e.target), true);
+document.addEventListener("keydown", e => {
+  const i = e.target;
+  if (!suggesting.has(i) || e.key !== "Enter" && e.key !== "Escape") return;
+  suggesting.delete(i);
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const l = i.getAttribute("list");
+  i.removeAttribute("list");
+  requestAnimationFrame(() => i.setAttribute("list", l));
 }, true);
 document.addEventListener("close", e => {
   if (isPromptEvent(e) && !e.target.open) e.target.remove();
@@ -715,6 +748,7 @@ function setSlotsKey(v) {
   document.head.appendChild(n);
 }
 async function send(form, data) {
+  prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
   posting = true;
@@ -750,6 +784,7 @@ async function send(form, data) {
       s: x.headers.get("X-Aioros-Slot"),
       k: x.headers.get("X-Aioros-Slots"),
       kp: x.headers.get("X-Aioros-Keep"),
+      layout: x.headers.get("X-Aioros-Layout"),
       kept: x.headers.has("X-Aioros-Live-Kept"),
       at: +x.headers.get("X-Aioros-Live-Kept"),
       c,
@@ -757,6 +792,7 @@ async function send(form, data) {
       lang: x.headers.get("Content-Language"),
       text: await x.text()
     };
+    prefetched.clear();
     if (e === epoch) reportFault(r);
   } catch (x) {
     e === epoch && console.error(x);
@@ -795,6 +831,15 @@ async function recoverTyped(to) {
   recovering++;
   pendingFields.length || typedFields(currentForm()).forEach(e => pendingFields.includes(e.name) || pendingFields.push(e.name));
 }
+const outsidePage = e => {
+    const g = document.querySelector("[data-aioros-page]");
+    return !!g && !g.contains(e);
+  },
+  setLayoutSignature = v => {
+    const m = document.querySelector("meta[name=aioros-layout]");
+    if (!m) return;
+    v ? m.setAttribute("content", v) : m.remove();
+  };
 const failed = r => !r || !r.to && !r.back && (!r.ok || !isPageAnswer(r.ct));
 const keepState = v => {
   const f = currentForm();
@@ -837,6 +882,7 @@ async function applyAnswer(r) {
       return;
     }
     morphChildren(x, parseFragment("<!--s-->" + r.text + "<!--/s-->"));
+    outsidePage(x) && setLayoutSignature(r.layout);
     keepState(r.kp);
     const k = (r.k || "").split(":")[0];
     xs.forEach(e => e.setAttribute("data-aioros-slot", k));
@@ -852,6 +898,7 @@ async function applyAnswer(r) {
     }
     setSlotsKey();
     ns.forEach((n, i) => morph(xs[i], n));
+    xs.some(outsidePage) && setLayoutSignature(r.layout);
     keepState(r.kp);
     return;
   }

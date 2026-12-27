@@ -55,15 +55,18 @@ internal sealed class FormFields : IReadOnlyList<Control>
 
     /// <summary>
     /// Adds a control's field and gives back its structural id (<see cref="FieldIdentity"/>) when it has one: a field outside
-    /// a bound list that no other field of its region already holds; numbered in write order otherwise.
+    /// a bound list that no other field of its region already holds; numbered in write order otherwise. A field held by a
+    /// control that has left the window no longer holds its id: the plan writes a content's cases one after the other, each
+    /// built anew by its presenter in the place of the last (a template selector's), and only one of them is ever on a page (ENGINE-980).
     /// </summary>
     public int? Add(Control control, SlotField? slot = null, bool button = false, KeyBinding? key = null, uint command = 0, bool structural = true)
     {
         int? fixedId = null;
         if (structural && key is null && slot is null && _shape.Depth == 0 && _plannedItems == 0 && FieldIdentity.Of(control, _root) is { } candidate
-            && (_taken.TryAdd((_view, _item, candidate, button), control) || ReferenceEquals(_taken[(_view, _item, candidate, button)], control)))
+            && Free((_view, _item, candidate, button), control))
         {
             fixedId = candidate;
+            _taken[(_view, _item, candidate, button)] = control;
             _fixed[control] = candidate;
             _fixedCount++;
         }
@@ -87,6 +90,10 @@ internal sealed class FormFields : IReadOnlyList<Control>
         _inert.Add(Inert);
         return fixedId;
     }
+
+    private bool Free((int View, string? Item, int Id, bool Button) id, Control control) =>
+        !_taken.TryGetValue(id, out var holder) || ReferenceEquals(holder, control)
+        || (TopLevel.GetTopLevel(holder) is null && TopLevel.GetTopLevel(control) is not null);
 
     /// <summary>The choice node with the structural id its control's group field took.</summary>
     public ChoiceNode Fixing(Control control, ChoiceNode choice) => choice with { Fixed = FixedOf(control) };

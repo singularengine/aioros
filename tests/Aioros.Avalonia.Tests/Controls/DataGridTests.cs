@@ -456,7 +456,7 @@ public sealed partial class DataGridTests(EngineFixture fixture)
         await other.WaitForFunctionAsync("() => document.querySelector('th[aria-sort=ascending]')");
         var sorted = await other.EvaluateAsync<string>("() => [...document.querySelectorAll('tbody tr')].map(r => r.hasAttribute('data-aioros-detail') ? r.textContent.trim() : r.cells[1].textContent).join()");
 
-        Assert.Equal(5, Regex.Count(selectedHtml, "data-aioros-detail><td colspan=\"1\">"));
+        Assert.Equal(5, Regex.Count(selectedHtml, "data-aioros-detail><td colspan=\"1\" style=\"padding:8px 0 8px\">"));
         Assert.Equal("About 3", whenSelected);
         Assert.Equal("About 1200", afterClick);
         Assert.Equal("About 1200,About 3,About 500,About 12,About 7", everyRow);

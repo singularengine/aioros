@@ -10,10 +10,13 @@ namespace Aioros.Avalonia.Html.Writers;
 
 internal static class CompositeWriters
 {
-    public static string PaneCss(string pane, double width, double breakpoint, string background) =>
-        $".{pane}{{background:{background};color:inherit;margin:0;border:0;padding:0;flex-direction:column;overflow:auto;width:{CssValues.Px(width)}}}\n" +
-        $"@media (min-width:{CssValues.Px(breakpoint)}){{.{pane}{{display:flex;position:sticky;top:0;height:auto;align-self:stretch;max-height:100vh;flex:0 0 {CssValues.Px(width)};inset:auto}}}}\n" +
-        $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{pane}{{position:fixed;inset:0 auto 0 0;height:100dvh;width:min({CssValues.Px(width)},85vw);transform:translateX(-100%);" +
+    public static string PaneCss(string pane, double width, double breakpoint, string background) => PaneCss(pane, CssValues.Px(width), breakpoint, background);
+
+    /// <summary>The pane's rules at a width given as CSS, a split view's custom property its own look sets (NAVIGATION-147).</summary>
+    public static string PaneCss(string pane, string width, double breakpoint, string background) =>
+        $".{pane}{{background:{background};color:inherit;margin:0;border:0;padding:0;flex-direction:column;overflow:auto;width:{width}}}\n" +
+        $"@media (min-width:{CssValues.Px(breakpoint)}){{.{pane}{{display:flex;position:sticky;top:0;height:auto;align-self:stretch;max-height:100vh;flex:0 0 {width};inset:auto}}}}\n" +
+        $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{pane}{{position:fixed;inset:0 auto 0 0;height:100dvh;width:min({width},85vw);transform:translateX(-100%);" +
         "transition:transform .26s cubic-bezier(.33,1,.68,1),display .26s allow-discrete,overlay .26s allow-discrete;box-shadow:0 0 40px rgba(0,0,0,.25)}" +
         $".{pane}:popover-open{{display:flex;transform:none}}.{pane}::backdrop{{background:rgba(0,0,0,.35)}}}}\n" +
         $"@starting-style{{.{pane}:popover-open{{transform:translateX(-100%)}}}}\n";

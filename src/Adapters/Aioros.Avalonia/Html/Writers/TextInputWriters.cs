@@ -154,7 +154,7 @@ internal static class TextInputWriters
         var items = (box.ItemsSource ?? Array.Empty<object>()).Cast<object?>().Select(PlanValues.Format).ToList();
         var list = "dl" + CssValues.Hash(path ?? string.Join('\n', items));
         Open(context, box, "<input type=\"text\"", FieldLooks.Classes(context, box, parent, field, null, null));
-        context.Plan.Literal($" list=\"{list}\"");
+        context.Plan.Literal($" list=\"{list}\" data-aioros-suggest=\"{box.MinimumPrefixLength.ToString(CultureInfo.InvariantCulture)} {Suggested(box.FilterMode)}\"");
         context.Plan.Literal(ChangedFields.Delayed(box, AutoCompleteBox.TextProperty));
         Flags(context, box, box.PlaceholderText, box.MaxLength, null);
         context.Plan.Literal(" value=\"");
@@ -172,6 +172,19 @@ internal static class TextInputWriters
         WriteOptions(context, box, items);
         context.Plan.Literal("</datalist>");
     }
+
+    /// <summary>
+    /// How the page's script tells the suggestions are open, as Avalonia's box opens its drop-down once its text is
+    /// <c>MinimumPrefixLength</c> long and its filter keeps an item: by its items' starts (<c>s</c>), anywhere in them
+    /// (<c>c</c>), or every item (<c>n</c>); an Enter while they are open closes them and is handled, so it does not press
+    /// the default button (<c>AutoCompleteBox.OnKeyDown</c>, TEXT-232).
+    /// </summary>
+    private static char Suggested(AutoCompleteFilterMode mode) => mode switch
+    {
+        AutoCompleteFilterMode.None => 'n',
+        AutoCompleteFilterMode.StartsWith or AutoCompleteFilterMode.StartsWithCaseSensitive or AutoCompleteFilterMode.StartsWithOrdinal or AutoCompleteFilterMode.StartsWithOrdinalCaseSensitive => 's',
+        _ => 'c',
+    };
 
     private static void WriteOptions(HtmlContext context, AutoCompleteBox box, List<string> items)
     {

@@ -741,3 +741,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a 120 px wide stack holding a `HyperlinkButton` whose content is `A pendulum that keeps time`, then a text `Below`
 - **When** Avalonia renders it at 400 × 200 and the page is written and laid out in Chromium at the same size
 - **Then** the link is one line no wider than the stack, and `Below` starts at the same height on both.
+
+## Lab interactions, control batch 4
+
+### BUTTONS-337: A toggle whose click the page's code handles posts its press
+
+*Precedent: Avalonia's `ToggleButton.OnClick` flips the toggle and then raises `Click` (Avalonia 12.2.1 `src/Avalonia.Controls/Primitives/ToggleButton.cs:73-81`, `src/Avalonia.Controls/Button.cs:352-367`), so a handler in the page's code-behind reads the new state, as a menu item's `Click` does (NAVIGATION-125); the code-behind decision posts a discrete event to the server's handler, as Blazor Server's `@onclick` and LiveView's `phx-click` do. Found in the lab's Pitch, whose "Night" toggle, with no binding and no command and a code-behind `Click` setting the theme, was written as a check box kept in the browser (`data-aioros-local`), so the web never turned dark.*
+
+- **Given** a page whose code-behind handles `Click` on a `ToggleButton` (`Night`), a `CheckBox` (`Wrap`) and a `RadioButton` (`Wide`), none bound and none with a command, each handler logging the control's name and `IsChecked`
+- **When** the page is rendered, then a post presses `Night`, a second post presses it with its checked field posted as the first answer left it, a post presses `Wide`, and two posts press `Wrap` as the browser does, with its field ticked, then unticked
+- **Then** no control is marked `data-aioros-local`; each is written with a submit button that posts its press (the toggle and the radio button over the control, the check box's after it, pressed as it changes); the handler logs `Night True` then `Night False`, flipping from the state the post carried, `Wide True`, and `Wrap True` then `Wrap False`, the check box keeping the state the browser's click gave it.

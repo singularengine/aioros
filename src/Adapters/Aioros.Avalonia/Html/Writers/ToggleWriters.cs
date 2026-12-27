@@ -46,12 +46,12 @@ internal static class ToggleWriters
         });
         var look = ToggleLooks.Of(context, toggle);
         style.Append(look?.Css ?? ToggleStyle(toggle, context.MinHeight(toggle)));
-        style.Append(toggle.Command is null ? string.Empty : "position:relative;");
+        style.Append(Presses(toggle) ? "position:relative;" : string.Empty);
         var nested = Nested(toggle);
         context.Plan.Literal(nested ? "<span" : "<label");
         context.Root(toggle, CssValues.Join(look?.States ?? ToggleStates(context, toggle, "ToggleButton"), own is null ? null : context.Sheet.Rules(own.Rules.Select(static rule => (rule.Selector, string.Concat(rule.Rule.Select(static entry => $"{entry.Key}:{entry.Value};")))))), style, attributes: false);
         context.Plan.Literal(">");
-        if (toggle.Command is not null)
+        if (Presses(toggle))
         {
             WriteCommandCheck(context, toggle);
         }
@@ -71,6 +71,13 @@ internal static class ToggleWriters
 
         context.Plan.Literal(nested ? "</span>" : "</label>");
     }
+
+    /// <summary>
+    /// Whether a press of the toggle runs something on the server, so it is posted: its command, or a <c>Click</c> the
+    /// page's code handles (a site of kind <c>l</c>), which Avalonia's click raises after it flips the toggle
+    /// (<c>ToggleButton.OnClick</c>) (BUTTONS-337).
+    /// </summary>
+    public static bool Presses(ToggleButton toggle) => toggle.Command is not null || Events.HandledEvents.Calls(toggle, Events.HandledEvents.Clicked);
 
     /// <summary>
     /// Whether the toggle is written inside another label (a list item's, a toggle's), which HTML forbids a label in: it is
@@ -169,15 +176,23 @@ internal static class ToggleWriters
     }
 
     /// <summary>
-    /// A toggle with a command: its checked state shown by a check box the visitor does not reach, and a submit button
-    /// over the toggle that posts its press, which flips it and runs its command as Avalonia's click does, so a state bound
-    /// one way follows the model the command changes (BUTTONS-303).
+    /// A toggle with a command or a handled click: its checked state shown by a check box the visitor does not reach,
+    /// posted as its field when no binding holds it, and a submit button over the toggle that posts its press, which flips
+    /// it and runs its command as Avalonia's click does, so a state bound one way follows the model the command changes
+    /// (BUTTONS-303) and a state of its own flips from what it was (BUTTONS-337).
     /// </summary>
     private static void WriteCommandCheck(HtmlContext context, ToggleButton toggle)
     {
         AddHidden(context);
         context.Sheet.AddRule("vc", ".vh.vc{inset:0;width:100%;height:100%;pointer-events:auto;cursor:pointer}\n");
         context.Plan.Literal("<input type=\"checkbox\" tabindex=\"-1\" aria-hidden=\"true\"");
+        if (!LocalBindings.HasBinding(toggle, ToggleButton.IsCheckedProperty))
+        {
+            context.Plan.Literal(" name=\"f");
+            context.Field(toggle);
+            context.Plan.Literal("\" value=\"on\"");
+        }
+
         Condition(context, toggle, ToggleButton.IsCheckedProperty, "true", " checked");
         context.Plan.Literal(" class=\"vh\"><button type=\"submit\" name=\"_btn\" value=\"");
         context.Button(toggle);
@@ -247,12 +262,12 @@ internal static class ToggleWriters
         }
 
         style.Append(mark is not null ? string.Empty : context.MinHeight(radio) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(radio))};" : "min-height:32px;");
-        style.Append(radio.Command is null ? string.Empty : "position:relative;");
+        style.Append(Presses(radio) ? "position:relative;" : string.Empty);
         context.Plan.Literal("<label");
         context.Root(radio, mark, style, attributes: false);
         context.Plan.Literal(">");
         var look = mark is null ? $" class=\"{RadioLook(context, radio)}\"" : string.Empty;
-        if (radio.Command is null)
+        if (!Presses(radio))
         {
             WriteRadioInput(context, radio, look);
         }

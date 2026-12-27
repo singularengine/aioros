@@ -207,7 +207,6 @@ public sealed class FieldLog
 
 public static class PlanForms
 {
-
     public const string ButtonField = "_btn";
 
     /// <summary>The hidden field that marks the lists a region wrote (<see cref="ItemKeys.ShapeText"/>): its name for a region.</summary>
@@ -527,6 +526,7 @@ public static class PlanForms
         }
 
         using var followed = FollowedFields.Of(held.Fields, resolver);
+        ReplacedLists.Current?.Run();
         if (held.ChangedOnly)
         {
             Bind(bindings, target, form, field => field.Named(form[ChangeField]));

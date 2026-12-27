@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Aioros.Markup;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
@@ -10,7 +12,8 @@ namespace Aioros.Avalonia.Html.Panels;
 /// <summary>
 /// A window-filling layout whose <c>ScrollViewer</c> Avalonia gives the window's height: every parent from the window down
 /// to it hands its children a bounded height (a split view, a dock panel's fill or side, a grid's star rows, a panel, a
-/// border or a content control, each child stretched without its own height), so the viewer scrolls its content while
+/// border or a content control, a tab control's selected item, which Fluent's template fills the rest of the control with,
+/// the item itself being its header in the strip and left out (LAYOUT-238), each child stretched without its own height), so the viewer scrolls its content while
 /// the rest of the window stays, or a library's control that says it does (<c>a:Web.Layout="Dock"</c> for a panel,
 /// <c>"Fill"</c> for a content control), or a layout's outlet. On the web the document takes the viewport's height and that chain fills it, so the
 /// viewer is the scroll container instead of the document. A vertical <c>StackPanel</c> or another scroll viewer measures
@@ -51,6 +54,39 @@ internal static class ViewportShells
         }
 
         var roles = new Dictionary<Control, string>();
+        _ = Mark(roles, root, null);
+        return roles;
+    }
+
+    /// <summary>
+    /// The role of a control in an unselected tab's content, which the tab control's writer builds in a hidden presenter
+    /// after the shell's roles were read: the tab fills the window when it is selected as the selected one does, so its
+    /// chain is read up to that presenter, then from the tab control up, once per presenter (LAYOUT-238).
+    /// </summary>
+    public static bool Hosted(Dictionary<Control, string> roles, Control control, [NotNullWhen(true)] out string? role)
+    {
+        role = null;
+        for (var at = control; at.Parent is Control parent; at = parent)
+        {
+            if (parent is ContentPresenter { IsVisible: false, Parent: Panel panel } hosted
+                && panel.Children.OfType<ContentPresenter>().FirstOrDefault(static host => host.Name == "PART_SelectedContentHost")?.TemplatedParent is TabControl tabs)
+            {
+                if (roles.TryAdd(hosted, string.Empty) && tabs.VerticalContentAlignment == VerticalAlignment.Stretch && Chain(tabs, null) is { } up && Mark(roles, hosted, hosted))
+                {
+                    roles.TryAdd(tabs, Fill);
+                    up.ForEach(element => roles.TryAdd(element, Fill));
+                }
+
+                return roles.TryGetValue(control, out role) && role.Length > 0;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Mark(Dictionary<Control, string> roles, Control root, Control? top)
+    {
+        var marked = false;
         foreach (var scroll in root.GetLogicalDescendants().Prepend(root).OfType<ScrollViewer>())
         {
             if (scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
@@ -59,20 +95,21 @@ internal static class ViewportShells
             }
 
             var scrolls = ScrollFrames.Scrolls(scroll.HorizontalScrollBarVisibility) ? ScrollBoth : Scroll;
-            if (Chain(scroll) is { } chain)
+            if (Chain(scroll, top) is { } chain)
             {
                 roles[scroll] = Fill + " " + scrolls + (scroll.AllowAutoHide && scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Hidden ? " " + Overlay : string.Empty);
                 chain.ForEach(element => roles.TryAdd(element, Fill));
+                marked = true;
             }
         }
 
-        return roles;
+        return marked;
     }
 
-    private static List<Control>? Chain(ScrollViewer scroll)
+    private static List<Control>? Chain(Control start, Control? top)
     {
         var chain = new List<Control>();
-        for (Control child = scroll; ; )
+        for (var child = start; ; )
         {
             if (!Stretched(child))
             {
@@ -83,6 +120,11 @@ internal static class ViewportShells
             {
                 case null or TopLevel:
                     return chain;
+                case Control parent when ReferenceEquals(parent, top):
+                    return chain;
+                case TabItem item when Passes(item, child):
+                    child = item;
+                    break;
                 case Control parent when Passes(parent, child):
                     chain.Add(parent);
                     child = parent;
@@ -138,6 +180,8 @@ internal static class ViewportShells
         Grid grid => grid.RowDefinitions.Count == 0 || grid.RowDefinitions
             .Skip(Math.Clamp(Grid.GetRow(child), 0, grid.RowDefinitions.Count - 1)).Take(Math.Max(1, Grid.GetRowSpan(child)))
             .All(row => row.Height.IsStar),
+        TabControl tabs => tabs.VerticalContentAlignment == VerticalAlignment.Stretch,
+        TabItem => true,
         StackPanel or ScrollViewer or ItemsControl => false,
         Panel => parent.GetType() == typeof(Panel),
         Decorator or UserControl or TransitioningContentControl => true,

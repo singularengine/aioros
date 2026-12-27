@@ -123,10 +123,15 @@ public sealed class WebEventGeneratorTests
                 public static readonly Avalonia.Interactivity.RoutedEvent<Avalonia.Interactivity.RoutedEventArgs> ClickEvent = new();
                 public event System.EventHandler<Avalonia.Interactivity.RoutedEventArgs>? Click;
             }
+            public class CheckBox : Avalonia.Controls.Primitives.ToggleButton { }
             public class NativeMenuItem : Avalonia.AvaloniaObject
             {
                 public event System.EventHandler? Click;
             }
+        }
+        namespace Avalonia.Controls.Primitives
+        {
+            public class ToggleButton : Avalonia.Controls.Button { }
         }
         namespace Avalonia.Controls.ApplicationLifetimes
         {
@@ -839,7 +844,7 @@ public sealed class WebEventGeneratorTests
 
     [Fact]
     [Trait("AC", "GENERATOR-454")]
-    public void AMenuItemsClickIsNamedAtBuildTimeAndANativeMenuItemsIsReported()
+    public void AMenuItemsAndATogglesClickIsNamedAtBuildTimeAndANativeMenuItemsIsReported()
     {
         var result = new GeneratorHarness()
             .Source(Avalonia)
@@ -858,12 +863,16 @@ public sealed class WebEventGeneratorTests
                     private void OnOpen(object? sender, RoutedEventArgs e) { }
 
                     private void OnSave(object? sender, RoutedEventArgs e) { }
+
+                    private void OnNight(object? sender, RoutedEventArgs e) { }
                 }
                 """, "Pages/Page.axaml.cs")
             .Xaml("Pages/Page.axaml", """
                 <StackPanel>
                   <MenuItem Header="Open" Click="OnOpen" />
                   <Button Click="OnSave" />
+                  <ToggleButton Content="Night" Click="OnNight" />
+                  <CheckBox Content="Wrap" Click="OnNight" />
                 </StackPanel>
                 """, extra: " x:Class=\"App.Pages.HomePage\"")
             .Run();
@@ -872,7 +881,13 @@ public sealed class WebEventGeneratorTests
         var warnings = result.Diagnostics.Where(static diagnostic => diagnostic.Id is "AIOROS066" or "AIOROS067")
             .Select(static diagnostic => (diagnostic.Id, Line: diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1, Message: diagnostic.GetMessage(CultureInfo.InvariantCulture))).ToList();
 
-        Assert.Equal(["new(typeof(global::App.Pages.HomePage), 'l') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },"], sites);
+        Assert.Equal(
+            [
+                "new(typeof(global::App.Pages.HomePage), 'l') { File = @\"/app/Pages/Page.axaml\", Line = 4, Column = 4 },",
+                "new(typeof(global::App.Pages.HomePage), 'l') { File = @\"/app/Pages/Page.axaml\", Line = 6, Column = 4 },",
+                "new(typeof(global::App.Pages.HomePage), 'l') { File = @\"/app/Pages/Page.axaml\", Line = 7, Column = 4 },",
+            ],
+            sites);
         Assert.Equal([("AIOROS066", 10)], warnings.Select(static warning => (warning.Id, warning.Line)));
         Assert.StartsWith("'NativeMenuItem.Click' is handled here, but its handler does not run on the web and Aioros does not translate it: a native menu", warnings[0].Message, StringComparison.Ordinal);
     }

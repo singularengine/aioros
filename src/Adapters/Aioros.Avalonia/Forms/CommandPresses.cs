@@ -35,7 +35,7 @@ internal static class CommandPresses
         {
             radio.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
         }
-        else if (button is global::Avalonia.Controls.Primitives.ToggleButton toggle)
+        else if (button is global::Avalonia.Controls.Primitives.ToggleButton toggle && !BrowserFlipped(toggle))
         {
             toggle.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, toggle.IsChecked switch { true => toggle.IsThreeState ? null : false, null => false, false => true });
         }
@@ -50,6 +50,13 @@ internal static class CommandPresses
 
         return click.Handled ? Task.CompletedTask : AwaitedCommands.RunAsync(command, button.CommandParameter).AsTask();
     }
+
+    /// <summary>
+    /// Whether the browser flipped the toggle before its press was posted: a check box of its own state, written as the
+    /// browser's check box, whose field the post carries as the click left it (BUTTONS-337).
+    /// </summary>
+    private static bool BrowserFlipped(global::Avalonia.Controls.Primitives.ToggleButton toggle) =>
+        toggle is CheckBox && !Plans.LocalBindings.HasBinding(toggle, global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty);
 
     /// <summary>
     /// Clicks a menu item as Avalonia's menu does (<c>DefaultMenuInteractionHandler.Click</c>): a toggle item without

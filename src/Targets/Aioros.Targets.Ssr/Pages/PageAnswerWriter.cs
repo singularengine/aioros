@@ -51,11 +51,16 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         http.Response.ContentType = "application/json";
         Vary(http, PageHandler.PlanHeader);
         var path = http.Request.Path.Value + http.Request.QueryString.Value;
-        var (dynamics, styles, hashes) = await PageModels.ReadAsync(page, loaded, () => Dynamics(entry, loaded, path, rendered), http.RequestAborted);
+        var (dynamics, styles, hashes, layout) = await PageModels.ReadAsync(page, loaded, () => Dynamics(entry, loaded, path, rendered, page.Layouts.Length > 0), http.RequestAborted);
         using var written = dynamics;
         if (hashes is not null)
         {
             http.Response.Headers[SlotAnswers.HashesHeader] = hashes;
+        }
+
+        if (layout is not null)
+        {
+            http.Response.Headers[PageHandler.LayoutHeader] = layout;
         }
 
         using var json = new PooledBuffer(dynamics.WrittenSpan.Length + 256);
@@ -73,27 +78,31 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
     private static ValueTask<RenderedBody> BodyAsync(HttpContext http, PageDefinition page, CachedPage entry, LoadedPage loaded) =>
         PageModels.ReadAsync(page, loaded, () => RenderedBody.Render(http, entry, loaded), http.RequestAborted);
 
-    private static (PooledBuffer Dynamics, PageStyles Styles, string? Hashes) Dynamics(CachedPage entry, LoadedPage loaded, string path, RenderedBody? rendered)
+    /// <summary>
+    /// The page's dynamics, the hashes of its slot regions and, for a page inside layouts, the signature of the layouts as
+    /// these dynamics fill them (SSR-971), from the body the dynamics walk writes as it goes or the body a post rendered.
+    /// </summary>
+    private static (PooledBuffer Dynamics, PageStyles Styles, string? Hashes, string? Layout) Dynamics(CachedPage entry, LoadedPage loaded, string path, RenderedBody? rendered, bool layouts)
     {
         var dynamics = new PooledBuffer();
         var styles = new PageStyles();
         try
         {
-            if (!entry.Page.Plan.HasSlotRegions)
-            {
-                entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles);
-                return (dynamics, styles, null);
-            }
-
             if (rendered is not null)
             {
                 entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles, rendered.Regions?.Nonce);
-                return (dynamics, styles, rendered.Hashes);
+                return (dynamics, styles, entry.Page.Plan.HasSlotRegions ? rendered.Hashes : null, layouts ? PageRegion.Of(rendered.Body.WrittenSpan)?.Signature : null);
+            }
+
+            if (!entry.Page.Plan.HasSlotRegions && !layouts)
+            {
+                entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, styles);
+                return (dynamics, styles, null, null);
             }
 
             using var body = new PooledBuffer();
             var regions = entry.Page.Plan.WriteDynamics(dynamics, loaded.Models, path, body, styles);
-            return (dynamics, styles, SlotAnswers.Hashes(body.WrittenSpan, regions));
+            return (dynamics, styles, entry.Page.Plan.HasSlotRegions ? SlotAnswers.Hashes(body.WrittenSpan, regions) : null, layouts ? PageRegion.Of(body.WrittenSpan)?.Signature : null);
         }
         catch
         {
@@ -140,6 +149,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
         if (partial)
         {
             http.Response.Headers[PageHandler.PartialHeader] = "1";
+            SlotAnswers.Keep(http, loaded.Models);
         }
 
         using var start = new PooledBuffer();

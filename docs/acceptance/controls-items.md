@@ -1134,3 +1134,21 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a served page with a `DataGrid` whose `SelectedItem` is bound, sorted by its Hours column in the browser, whose ticket cells have a context menu
 - **When** the visitor right-clicks the ticket of J1, a row the sort moved, and the selection's answer arrives
 - **Then** J1 is the model's selected item, J1's menu ("Hold J1") is the one open, and the rows are still in the order of their hours.
+
+## Lab layouts, control batch 4
+
+### ITEMS-379: A row's details keep their text's margins as the desktop counts them
+
+*Precedent: Avalonia's data grid row gives its details presenter the height of its content's `DesiredSize`, which holds the content's margin, plus the content's top and bottom margins again (`DataGridRow.DetailsContent_LayoutUpdated` in Avalonia.Controls.DataGrid 12.1.2, `newValue = DesiredSize.Height + margin.Top + margin.Bottom`), so a details text with a 10 px bottom margin takes 10 px more than its margin box. Found in the lab's Platen, whose selected row's details were 37 px on the desktop and 27 px on the web, lifting every row under it.*
+
+- **Given** a data grid whose row details template is a text with a `12,0,12,10` margin and whose second row is selected
+- **When** Avalonia renders it at 400 × 440 and the page is written and laid out in Chromium at the same size
+- **Then** the third row's text starts within 1 px of where the desktop draws it: the details cell pads its content by its vertical margins.
+
+### ITEMS-380: A grid whose list a post replaced drops its visitor's sort
+
+*Precedent: Avalonia's data grid shows a new `ItemsSource` through a view it creates for it (`DataGrid.OnItemsSourcePropertyChanged` in Avalonia.Controls.DataGrid 12.1.2, `DataGridDataConnection.CreateView(enumerable)`), which holds no sort description, so its rows come back in the list's order and no header shows an arrow; a list changed in place keeps its view and its sort (ITEMS-376). A binding reads the list again only when its owner raises the property (Avalonia 12.2.1 `src/Avalonia.Base/Data/Core/Plugins/InpcPropertyAccessorPlugin.cs`). Found in the lab's Bib, whose results sorted by Runner kept that sort on the web after a finisher was added (a computed `Shown` raised by the command), where the desktop shows them in finishing order again.*
+
+- **Given** a sortable data grid over a computed list `Shown` and two buttons, `Add`, whose command adds a finisher and raises `Shown`, and `Note`, whose command raises nothing
+- **When** each button is posted to the engine and to the plan, and in Chromium the grid is sorted by its first column and then given the answer to `Add`
+- **Then** the answers to `Add` mark the table `data-aioros-unsort` and those to `Note` do not, the first render neither; and the sort module drops the sort on the marked table: the rows are in the list's order (`Cara,Abe,Bo,Dee`) and no header has `aria-sort`.

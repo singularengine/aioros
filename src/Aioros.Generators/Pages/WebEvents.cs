@@ -23,8 +23,8 @@ namespace Aioros.Generators.Pages;
 /// one on a control the build cannot name (<c>AIOROS067</c>), since its handler would never run on the web, silently: the
 /// handlers an app's own XAML behavior (<c>Behavior&lt;T&gt;</c>) subscribes on its <c>AssociatedObject</c> among them
 /// (GENERATOR-624). A menu
-/// item's <c>Click</c> is a site too, so an item without a command posts its press, as a button's does; a native menu item's
-/// is reported, since the web has no native menu.
+/// item's or a toggle's <c>Click</c> is a site too, so an item or a toggle without a command posts its press, as a button's
+/// does; a native menu item's is reported, since the web has no native menu.
 /// </summary>
 internal static class WebEvents
 {
@@ -171,7 +171,7 @@ internal static class WebEvents
         "PointerPressed" => 'g',
         "DragEnter" or "DragOver" or "DragLeave" => 'h',
         "Drop" => 'r',
-        "MenuItem.Click" => 'l',
+        "MenuItem.Click" or "ToggleButton.Click" => 'l',
         _ when Array.IndexOf(Changes, kind) >= 0 => 'C',
         _ => null,
     };
@@ -297,12 +297,16 @@ internal static class WebEvents
         return owner is null || Declares(owner, kind) ? kind : null;
     }
 
-    /// <summary>The click of a menu item (<c>MenuItem.Click</c>, <c>NativeMenuItem.Click</c>) by the type it is raised on, or nothing for another control's, a button's being posted as its press.</summary>
+    /// <summary>
+    /// The click of a menu item (<c>MenuItem.Click</c>, <c>NativeMenuItem.Click</c>) or of a toggle (<c>ToggleButton.Click</c>,
+    /// a check box's and a radio button's among them, whose press the web keeps in the browser unless it runs something)
+    /// by the type it is raised on, or nothing for another control's, a button's being posted as its press.
+    /// </summary>
     private static string? Clicked(INamedTypeSymbol? owner)
     {
         for (var type = owner; type is not null; type = type.BaseType)
         {
-            if (type.Name is "MenuItem" or "NativeMenuItem" && OfAvalonia(type))
+            if (type.Name is "MenuItem" or "NativeMenuItem" or "ToggleButton" && OfAvalonia(type))
             {
                 return type.Name + ".Click";
             }

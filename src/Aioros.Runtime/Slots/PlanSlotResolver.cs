@@ -49,7 +49,17 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     public ValueGetter Getter(SlotSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Kind == KeptConversions.Kind ? KeptConversions.Getter(spec, this) : Resolved(spec);
+        return spec.Kind == KeptConversions.Kind ? KeptConversions.Getter(spec, this) : spec.Kind == "replaced" ? Replaced(spec.Path!) : Resolved(spec);
+    }
+
+    /// <summary>Whether the current post replaced the list a path gives (<see cref="ReplacedLists"/>): its owner, the path but its last member, raised that member and gives another list.</summary>
+    private ValueGetter Replaced(string path)
+    {
+        var list = Paths.Getter(path);
+        var dot = path.LastIndexOf('.');
+        var owner = dot < 0 ? static scope => scope : Paths.Getter(path[..dot]);
+        var member = path[(dot + 1)..];
+        return scope => Boxed(ReplacedLists.Current is { } lists && lists.Replaced(scope, path, owner(scope), member, list(scope)));
     }
 
     private ValueGetter Resolved(SlotSpec spec)

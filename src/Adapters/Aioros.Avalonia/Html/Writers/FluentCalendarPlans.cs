@@ -26,7 +26,7 @@ internal static class FluentCalendarPlans
         }
 
         context.Plan.Literal($"<div data-aioros-calendar class=\"{classes}\"><input type=\"hidden\" name=\"f");
-        context.Field(calendar);
+        State(context, calendar, spec with { Kind = Runtime.Slots.FluentCalendarFields.StateKind });
         context.Plan.Literal("\" value=\"");
         context.Plan.Add(Value(spec));
         context.Plan.Literal("\"><div class=\"ch\">");
@@ -34,7 +34,7 @@ internal static class FluentCalendarPlans
         context.Plan.Literal("<table>");
         CalendarWriters.Titles(context, views.Days);
         context.Plan.Literal("<tbody>");
-        Weeks(context, cells, spec);
+        Weeks(context, cells, spec, Day(context, calendar, spec));
         context.Plan.Literal("</tbody></table>");
         CalendarWriters.View(context, views.Year, false, false);
         context.Plan.Literal("</div>");
@@ -80,11 +80,28 @@ internal static class FluentCalendarPlans
         context.Plan.Literal("</span></div>");
     }
 
+    /// <summary>
+    /// Writes the id of the calendar's hidden field, described as the state the plan answers a post on only as it wrote it
+    /// (<see cref="FluentCalendarFields"/>): a calendar's own given its slot, one the plan does not compute the state it wrote.
+    /// </summary>
+    public static void State(HtmlContext context, Calendar calendar, SlotSpec state) =>
+        context.Plan.Id(context.Plan.Planning ? state : null, fixedId: context.Fields.Add(calendar), overlaid: context.Opener is not null);
+
+    /// <summary>
+    /// A day's press, planned as Avalonia selects a day in <c>SingleDate</c> mode when both the shown month and the selected
+    /// day are written back to the model; nothing otherwise, so the engine answers the press.
+    /// </summary>
+    private static SlotSpec? Day(HtmlContext context, Calendar calendar, SlotSpec spec) =>
+        calendar.SelectionMode == CalendarSelectionMode.SingleDate && spec.Values[4].Length == 0
+        && Forms.FieldSpecs.Written(context.Plan, calendar, Calendar.DisplayDateProperty) is { } display
+        && Forms.FieldSpecs.Written(context.Plan, calendar, Calendar.SelectedDateProperty) is { } selected
+            ? new SlotSpec(Runtime.Slots.FluentCalendarFields.DayKind, $"{display}|{selected}")
+            : null;
+
     /// <summary>The six weeks, each day's button numbered with the buttons as the engine numbers the day buttons it writes.</summary>
-    private static void Weeks(HtmlContext context, List<CalendarDayButton> cells, SlotSpec spec)
+    private static void Weeks(HtmlContext context, List<CalendarDayButton> cells, SlotSpec spec, SlotSpec? field)
     {
         var command = Forms.ButtonCommands.Mark(cells[0]);
-        var field = Forms.FieldSpecs.Of(context.Plan, cells[0]);
         cells.ForEach(cell => context.Fields.Add(cell, button: true, command: command));
         var open = new SlotSpec("calendar", null, "fluent-open");
         var week = open with { Argument = "fluent-week" };

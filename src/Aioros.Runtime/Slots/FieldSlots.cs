@@ -154,6 +154,7 @@ internal static class FieldSlots
         {
             CompositeFields.Kind => CompositeFields.Members(field).Select(Written).OfType<string>(),
             RadioFields.Kind => RadioFields.Radios(field).Select(radio => radio.Path).OfType<string>().Select(NegatedFlags.Source).Distinct(StringComparer.Ordinal),
+            FluentCalendarFields.DayKind => FluentCalendarFields.Written(field),
             _ => Written(field) is { } path ? [path] : [],
         };
 
@@ -195,6 +196,11 @@ internal static class FieldSlots
                 set(scope, current(scope) is not true);
                 return ValueTask.CompletedTask;
             });
+        }
+
+        if (field.Kind == FluentCalendarFields.DayKind)
+        {
+            return FluentCalendarFields.Day(field, slots.Paths);
         }
 
         if (field.Kind != "command")

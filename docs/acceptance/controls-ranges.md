@@ -418,3 +418,13 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 - **Then** it is an element marked `data-aioros-calendar` holding the hidden field that names what it shows (`2025-03-01|Month|||2025-03-18`, as RANGES-23), its header, previous and next buttons and each of the 42 days a `<button type="submit" name="_btn">` (a day's in its `<td>`, with its number as its text), the selected day the one tab stop, and the year view a `<table hidden>` of its 12 buttons, so the 57 buttons are numbered alike in every mode.
 - **When** a post presses the button of 11 March, and a post from that answer presses the next button
 - **Then** the model's day is 11 March and the answer marks that day `aria-selected="true"`, and the next answer shows April 2025 with 11 March still the model's day, as the same clicks do on the desktop.
+
+### RANGES-177: A day click on a Fluent calendar with a bound month and day is answered by the plan
+
+*Precedent: ASP.NET Web Forms raised a calendar's `SelectionChanged` only for a post whose view state named the month it showed, and LiveView binds a `phx-click` only against the assigns it rendered; Avalonia's `CalendarItem.Cell_MouseLeftButtonUp` selects the released day in `SingleDate` mode and `Calendar.OnDayClick` moves the shown month to the first of the day's month when the day belongs to another (RANGES-176). Found in the lab's Etude: the plan wrote the calendar's hidden field (#308) with no description, so every post on the page, a tempo button's as much as a day's, went to the engine.*
+
+- **Given** a Fluent `Calendar` in `SingleDate` mode whose `DisplayDate` and `SelectedDate` are bound two way to a model showing March 2025 with 18 March selected, planned for each render (ENGINE-965)
+- **When** a post carrying the hidden field as the plan wrote it presses the button of 11 March, and another presses the button of 2 April, a day of the next month the grid shows
+- **Then** the plan answers both (`Rendered`) and leaves the model as the engine's answers to the same posts leave it: 11 March selected in March, then 2 April selected with April 2025 shown, the planned answer marking that day `aria-selected="true"`.
+- **When** a post carries a hidden field that names another view than the one the plan writes for the model (the year view after a header click, or a day clicked with Ctrl held)
+- **Then** the plan leaves it to the engine, naming the calendar's field as one whose posted state it does not write, and the model is left as it was; a press of the header, previous or next button is left to the engine too, as a button the plan holds no command of.

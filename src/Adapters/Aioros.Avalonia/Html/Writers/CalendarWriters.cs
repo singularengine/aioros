@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
+using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
@@ -49,9 +50,10 @@ internal static class CalendarWriters
             return;
         }
 
+        var state = Forms.CalendarPosts.State(calendar);
         context.Plan.Literal($"<div data-aioros-calendar class=\"{context.Sheet.Class(classes, style)}\"><input type=\"hidden\" name=\"f");
-        context.Field(calendar);
-        context.Plan.Literal($"\" value=\"{CssValues.Encode(Forms.CalendarPosts.State(calendar))}\"><div class=\"ch\">");
+        FluentCalendarPlans.State(context, calendar, new SlotSpec(Runtime.Slots.FluentCalendarFields.StateKind) { Values = [state] });
+        context.Plan.Literal($"\" value=\"{CssValues.Encode(state)}\"><div class=\"ch\">");
         Navigation(context, header, "hb", CssValues.Encode(header?.Content?.ToString()));
         context.Plan.Literal("<span class=\"cn\">");
         Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", Up);

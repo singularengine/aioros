@@ -344,4 +344,24 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
 
         Assert.Equal("rgb(107, 107, 107),rgb(200, 16, 46),rgb(107, 107, 107)", colors);
     }
+
+    [Fact]
+    [Trait("AC", "ENGINE-977")]
+    public async Task ADataGridsRowLooksArePlannedWhicheverRowIsSelectedAsync()
+    {
+        const string Body = """
+            <DataGrid ItemsSource="{Binding Finishes}" SelectedItem="{Binding Picked}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowBackground="Transparent" Height="200">
+              <DataGrid.Columns>
+                <DataGridTextColumn x:DataType="m:LabFinish" Header="#" Binding="{Binding Place}" Width="44" />
+                <DataGridTextColumn x:DataType="m:LabFinish" Header="Boat" Binding="{Binding Name}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+            """;
+        var finishes = new LabFinish[] { new(1, "Kestrel"), new(2, "Puffin"), new(3, "Tern") };
+
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, new LabRace("Race 1", finishes, 0), new LabRace("Race 2", finishes, 1));
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(EngineFixture.Body(planned, new LabRace("Race 2", finishes, 1)), "<tr class=\"(dr[0-9a-f]+)\"").Select(static match => match.Groups[1].Value).Distinct());
+    }
 }

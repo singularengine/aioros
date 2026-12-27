@@ -46,3 +46,14 @@ public sealed class LabWeek(int index)
 
     public int DayIndex { get; set; } = index;
 }
+
+public sealed record LabFinish(int Place, string Name);
+
+public sealed class LabRace(string name, IReadOnlyList<LabFinish> finishes, int picked)
+{
+    public string Name { get; } = name;
+
+    public IReadOnlyList<LabFinish> Finishes { get; } = finishes;
+
+    public LabFinish? Picked { get; set; } = finishes[picked];
+}

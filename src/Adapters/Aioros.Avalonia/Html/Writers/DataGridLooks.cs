@@ -72,18 +72,20 @@ internal static class DataGridLooks
     {
         var classes = (IPseudoClasses)row.Classes;
         var css = new StringBuilder();
+        var resting = Rest(row, classes, ":selected", ":pointerover");
         foreach (var (pseudo, selector) in new[] { (new[] { ":pointerover" }, ":hover"), (new[] { ":selected" }, Selected), (new[] { ":selected", ":pointerover" }, Selected + ":hover") })
         {
-            var held = pseudo.Where(state => !row.Classes.Contains(state)).ToList();
-            held.ForEach(classes.Add);
+            pseudo.ToList().ForEach(classes.Add);
             var look = Fill(row);
-            held.ForEach(state => classes.Remove(state));
+            pseudo.ToList().ForEach(state => classes.Remove(state));
             if (look is not null)
             {
                 css.Append(CultureInfo.InvariantCulture, $"|{selector}{{--dgr:linear-gradient({look},{look})}}");
             }
         }
 
+        resting.ForEach(classes.Add);
+        ThemeLooks.ExpandTemplates(row);
         return css.ToString();
     }
 
@@ -102,18 +104,28 @@ internal static class DataGridLooks
     {
         var classes = (IPseudoClasses)cell.Classes;
         var css = new StringBuilder();
+        var resting = Rest(cell, classes, ":current", ":focus");
         foreach (var (pseudo, selector) in new[] { (new[] { ":current" }, ">td[data-current]"), (new[] { ":current", ":focus" }, ">td[data-current]") })
         {
-            var held = pseudo.Where(state => !cell.Classes.Contains(state)).ToList();
-            held.ForEach(classes.Add);
+            pseudo.ToList().ForEach(classes.Add);
             ThemeLooks.ExpandTemplates(cell);
             var rings = Rings(cell);
-            held.ForEach(state => classes.Remove(state));
+            pseudo.ToList().ForEach(state => classes.Remove(state));
             var focus = pseudo.Length > 1 ? "[data-aioros-grid]:focus " : string.Empty;
             css.Append(CultureInfo.InvariantCulture, $"|{focus}{selector}{{box-shadow:{(rings.Count == 0 ? "none" : string.Join(",", rings))}}}");
         }
 
+        resting.ForEach(classes.Add);
+        ThemeLooks.ExpandTemplates(cell);
         return css.ToString();
+    }
+
+    /// <summary>Clears the states the control is in among <paramref name="states"/>, so each state's look is measured from its rest look whichever row the grid has selected (ENGINE-977); the cleared states, to put back.</summary>
+    private static List<string> Rest(Control control, IPseudoClasses classes, params string[] states)
+    {
+        var resting = states.Where(control.Classes.Contains).ToList();
+        resting.ForEach(state => classes.Remove(state));
+        return resting;
     }
 
     private static List<string> Rings(DataGridCell cell)

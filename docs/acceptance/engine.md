@@ -3081,3 +3081,11 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `TabControl` whose tabs come from a bound list with a bound `SelectedIndex`, styled `TabControl.days TabItem TextBlock` grey and `TabControl.days TabItem:selected TextBlock` red, planned with the first tab selected
 - **When** the plan renders the model with the second tab selected, shown in Chromium
 - **Then** it writes the same page as Avalonia, and the first and third headers' text is grey and the second's red.
+
+### ENGINE-977: A data grid's row looks are planned whichever row is selected
+
+*Precedent: Avalonia's Fluent `DataGridRow` paints its `BackgroundRectangle` for `:pointerover`, `:selected` and both, and its current cell's `FocusVisual` for `:current` and `:focus`, each from the row's or cell's rest state (`DataGridRow` and `DataGridCell` themes, Avalonia.Controls.DataGrid 12.1.2); the row's class measured each state on the row the plan learned from, so a selected first row gave every row its selected-hovered look and its focus ring. Found in the lab's Regatta, whose results grid's unselected rows hovered with the selected row's brush in the plan.*
+
+- **Given** a `DataGrid` whose `SelectedItem` is bound, planned with its first row selected
+- **When** the plan renders a model whose second row is selected
+- **Then** it writes the same page as Avalonia, every row with the same row class.

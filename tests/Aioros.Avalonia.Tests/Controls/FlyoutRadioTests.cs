@@ -56,7 +56,7 @@ public sealed class FlyoutRadioTests(EngineFixture fixture)
         var picked = Changed(Names.Form(shown, ("f0", "on"), ("f1", "2")), Names.Form(shown, ("f1", "2")).Keys.Single());
         var cleared = Changed(Names.Form(shown, ("f1", "1")), Names.Form(shown, ("f0", "on")).Keys.Single());
         var engined = new Choices();
-        var engine = await fixture.PostAsync(Body, engined, [.. picked.Select(field => (field.Key, field.Value))]);
+        var engine = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Body, nameof(Choices)), [engined], picked, [], "light", TestContext.Current.CancellationToken, planAnswers: true);
 
         Assert.StartsWith("it changes a field inside a flyout, which its answer writes open: f", PlanForms.Refusal(page.Plan, [new Choices()], picked, new AdapterSlotResolver()), StringComparison.Ordinal);
         Assert.Null(await PlanForms.ApplyAsync(page.Plan, [new Choices()], picked, new AdapterSlotResolver()));

@@ -78,7 +78,7 @@ internal static class EnginePosts
             shown = prompts.Shown();
         }
 
-        if (planAnswers && shown.IsEmpty && !Html.Panels.IntoView.Requested(window))
+        if (planAnswers && shown.IsEmpty && !Html.Panels.IntoView.Requested(window) && !Forms.FlyoutPosts.KeptIn(window))
         {
             return new PostOutcome(status, null);
         }

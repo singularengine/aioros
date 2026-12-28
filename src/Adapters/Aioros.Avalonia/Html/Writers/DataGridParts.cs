@@ -19,7 +19,8 @@ namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
 /// The parts of a data grid's rows besides their cells: the hidden cell that holds the row's radio, the headers of its
-/// groups (Avalonia's <c>DataGridRowGroupHeader</c>: a chevron that folds the group's rows in the browser, its key and its
+/// groups (Avalonia's <c>DataGridRowGroupHeader</c>: a chevron that folds the group's rows in the browser and makes the
+/// header the current slot, as the desktop's fold does, through the header's radio in the grid's field; its key and its
 /// count of items), each row's details (<c>RowDetailsTemplate</c>) in a row of its own under it, shown always or only
 /// while the row is selected as <c>RowDetailsVisibilityMode</c> says, the text an editable cell's editing template starts
 /// from, and the context menu a row's style gives it.
@@ -171,7 +172,7 @@ internal static class DataGridParts
             .DefaultIfEmpty(key);
         return new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"</tbody><tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group style=\"background:{CssValues.Brush(header.Background) ?? "transparent"};color:{CssValues.Brush(header.Foreground) ?? "inherit"};font-size:{CssValues.Px(header.FontSize)};height:{CssValues.Px(Math.Max(header.MinHeight, header.Bounds.Height))}\">")
-            .Append(CultureInfo.InvariantCulture, $"<th colspan=\"{columns}\"><label><input type=\"checkbox\" checked hidden aria-label=\"{key}\"></label><span>{string.Join(" ", texts)}</span></th></tr>")
+            .Append(CultureInfo.InvariantCulture, $"<th colspan=\"{columns}\"><input type=\"radio\" hidden value=\"{DataGridPosts.Header}\" data-aioros-head><label><input type=\"checkbox\" checked hidden data-aioros-fold aria-label=\"{key}\"></label><span>{string.Join(" ", texts)}</span></th></tr>")
             .ToString();
     }
 
@@ -217,7 +218,7 @@ internal static class DataGridParts
         }
 
         var indent = Indent(grid);
-        var css = new StringBuilder("| tbody.dgb:has(>tr.dgh input:not(:checked))>tr:not(.dgh){display:none}| tr.dgh>th{text-align:left;font-weight:inherit;padding:0}| tr.dgh label{display:inline-block;width:12px;height:12px;margin:0 0 0 12px;vertical-align:middle;cursor:pointer;background:currentColor}| tr.dgh span{margin-left:16px}");
+        var css = new StringBuilder("| tbody.dgb:has(>tr.dgh input[type=checkbox]:not(:checked))>tr:not(.dgh){display:none}| tr.dgh>th{text-align:left;font-weight:inherit;padding:0}| tr.dgh label{display:inline-block;width:12px;height:12px;margin:0 0 0 12px;vertical-align:middle;cursor:pointer;background:currentColor}| tr.dgh span{margin-left:16px}");
         css.Append(indent > 0 ? $"| tbody>tr:not(.dgh)>td[hidden]:first-child{{display:table-cell;padding:0}}| thead th:first-child{{padding-left:{CssValues.Px(padding.Left + indent)}}}" : string.Empty);
         foreach (var (state, key) in new[] { (":has(>input:not(:checked))", "DataGridRowGroupHeaderIconClosedPath"), (":has(>input:checked)", "DataGridRowGroupHeaderIconOpenedPath") })
         {

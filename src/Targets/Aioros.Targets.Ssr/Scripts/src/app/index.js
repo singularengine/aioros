@@ -69,7 +69,7 @@ function morphNode(current, next) {
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
       prior = current.tagName === "TEXTAREA" ? current.defaultValue : current.getAttribute("value"),
-      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && (current.hasAttribute("data-aioros-sized") || chosenMenu && current.id === chosenMenu) || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name),
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && (current.hasAttribute("data-aioros-sized") || chosenMenu && current.id === chosenMenu) || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name) || t.name === "name" && current.hasAttribute("data-aioros-head"),
       o = morphModule && morphModule.o(current, next);
     tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next, retiredStyles) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
@@ -106,7 +106,7 @@ function forgetFiles(input) {
 function morphValue(current, next, was, prior) {
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
-  if (field && pendingFields.includes(field.name) || current.dl || current.tl || current === heldRange) return;
+  if (field && pendingFields.includes(field.name) || current.dl || current.tl || current === heldRange || tag === "INPUT" && (current.hasAttribute("data-aioros-fold") || current.hasAttribute("data-aioros-head") && current.checked)) return;
   if (tag === "OPTION") {
     const s = next.hasAttribute("selected");
     if (current.selected !== s && !(field && field.kp)) current.selected = s;

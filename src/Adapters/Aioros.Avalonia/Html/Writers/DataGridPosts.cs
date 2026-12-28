@@ -39,8 +39,18 @@ internal static class DataGridPosts
                 ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-top=\"{top.Index}\"")
                 : string.Empty;
 
+    /// <summary>What a group header's radio posts when a fold made the header the current slot: no row is selected.</summary>
+    public const string Header = Runtime.Slots.FieldValues.NoRow;
+
     public static void Bind(DataGrid grid, string? value)
     {
+        if (value == Header)
+        {
+            grid.SelectedItem = null;
+            Dispatcher.UIThread.RunJobs();
+            return;
+        }
+
         var parts = (value ?? string.Empty).Split(',', 4);
         var items = DataGridWriters.Items(grid);
         if (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var row) || row >= items.Count)

@@ -66,7 +66,7 @@ internal static class FieldSlots
             "combo" => Combo(field, set, slots),
             "choice-index" => Choice(field, set, paths, (_, index) => index),
             "choice-item" => Choice(field, set, paths, (items, index) => items[index]),
-            "row-item" => Choice(field, set, paths, (items, index) => items[index]),
+            "row-item" => Choice(field, set, paths, Row),
             "choice-value" => Choice(field with { Values = [] }, set, paths, ValueOf(paths.Getter(field.Values[0]))),
             "choice-indexes" => Chosen(field, set),
             "page" => Page(field, set, slots),
@@ -378,12 +378,19 @@ internal static class FieldSlots
         {
             var list = items is null ? [] : (items(scope) as IEnumerable)?.Cast<object?>().ToList() ?? [];
             var total = items is null ? count : list.Count;
-            if (FieldValues.Indices(value).Where(index => index < total).ToList() is [var first, ..])
+            if (value == FieldValues.NoRow && field.Kind is "row-item" or "choice-index")
+            {
+                set(scope, pick(list, -1));
+            }
+            else if (FieldValues.Indices(value).Where(index => index < total).ToList() is [var first, ..])
             {
                 set(scope, pick(list, first));
             }
         };
     }
+
+    /// <summary>A grid's picked row, or none when a group's header is its current slot (<see cref="FieldValues.NoRow"/>).</summary>
+    private static object? Row(IList<object?> items, int index) => index < 0 ? null : items[index];
 
     /// <summary>The value of the picked item a list selected by value writes (its <c>SelectedValueBinding</c>'s member), as Avalonia's <c>SelectedValue</c> follows its selection.</summary>
     private static Func<IList<object?>, int, object?> ValueOf(ValueGetter member) => (items, index) => member(items[index]);

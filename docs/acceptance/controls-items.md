@@ -1069,7 +1069,7 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 
 ### ITEMS-372: A uniform grid layout's rows keep their items' height in a taller viewer
 
-*Precedent: Avalonia's `UniformGridLayout` gives every row the items' height (the larger of `MinItemHeight` and the first item's desired height) and leaves the room below its last row empty; a CSS grid's `align-content` defaults to stretching its auto rows over the height the scroll viewer gives the repeater. Found in the lab's Meeple, whose 150 px game cards grew to about 260 px on the web.*
+*Precedent: Avalonia's `UniformGridLayout` gives every row the items' height (`MinItemHeight` once it is set, else the first item's desired height; ITEMS-382) and leaves the room below its last row empty; a CSS grid's `align-content` defaults to stretching its auto rows over the height the scroll viewer gives the repeater. Found in the lab's Meeple, whose 150 px game cards grew to about 260 px on the web.*
 
 - **Given** a scroll viewer 340 px wide and 600 px tall holding a repeater of forty items in a uniform grid layout of items at least 50 px wide and 50 px tall, 8 px apart, whose seven rows need less than its height
 - **When** it is laid out in Chromium
@@ -1162,3 +1162,32 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a data grid over a computed list `Shown`, its `SelectedItem` bound two way to `Selected`, the second finisher, a `ComboBox` whose bound `SelectedIndex` sets a group and raises `Shown`, and a button whose command raises `Shown`
 - **When** the combo box's change is posted, with the grid's row as the page wrote it, and the button is pressed, each to the engine and to the plan
 - **Then** after each post the model's `Selected` is `null`.
+
+## Lab interactions, control batch 6
+
+### ITEMS-382: A uniform grid layout's set item height holds its rows to it
+
+*Precedent: Avalonia's `UniformGridLayout` passes `MinItemHeight` to its state as the items' height once it is set (its field starts as `NaN`, Avalonia.Controls.ItemsRepeater 12.0.0 `UniformGridLayout.cs:30` and `:396`, decompiled with ILSpy), and `UniformGridLayoutState.SetSize` takes that height as the effective item height without looking at the item's desired size (`UniformGridLayoutState.cs:97-106`), so a card that wants more than it is arranged at that height and every row stays that tall; only an unset height comes from the first item's desired size. Despite its name the value is the items' height, not a lower bound. Found in the lab's Donor, whose 150 px chair cards grew to 158 px on the web.*
+
+- **Given** a repeater of forty items in a uniform grid layout of items at least 100 px wide and exactly 40 px tall, 8 px apart, whose item is a bordered text with 20 px of padding that wants about 59 px
+- **When** it is laid out in Chromium
+- **Then** the first item is 40 px tall and the second row starts 48 px below the first, as on the desktop.
+
+### ITEMS-383: A selected item's border thickness is drawn and sizes its row
+
+*Precedent: Avalonia applies every setter of a `ListBoxItem:selected Border.card` style when the item is selected, and a `Border`'s `BorderThickness` is part of its desired size (`Border.MeasureOverride` measures its child inside `Padding` and `BorderThickness` through `LayoutHelper.MeasureChild`, Avalonia 12.2.1 `Avalonia.Controls` `Border.cs:223-226`, decompiled with ILSpy), so a thicker selected border is drawn and its row grows by the difference; ITEMS-301 writes the colour and background such a style changes. Found in the lab's Burrow, whose selected card kept its 1 px border on the web.*
+
+- **Given** a list box of two items whose card is a border 1 px thick, and a `ListBoxItem:selected Border.card` style setting a 2 px border and a brush, with the second item selected
+- **When** it is laid out in Chromium
+- **Then** the selected card's border is 2 px wide in the brush's colour, the other card's 1 px, and the selected card is 2 px taller, as on the desktop.
+
+### ITEMS-384: Folding a grid's group by its chevron moves the current slot to the group's header
+
+*Precedent: Avalonia's `DataGridRowGroupHeader` folds its group through `ToggleExpandCollapse(…, setCurrent: true)` when its expander button is toggled (Avalonia.Controls.DataGrid 12.1.2 `DataGridRowGroupHeader.cs:452-457` and `:504-519`, decompiled with ILSpy), and `DataGrid.OnRowGroupHeaderToggled` first moves the current slot to the header's with `UpdateSelectionAndCurrency(…, DataGridSelectionAction.SelectCurrent, …)` (`DataGrid.cs:9364-9379`), so folding or unfolding a group clears the row selection, `SelectedItem` becomes `null` and a two-way binding writes it to the model; the grid then keeps no row selected until the visitor picks one. Found in the lab's Loft, whose web grid kept its row selected with a focus box on its first cell after a fold.*
+
+- **Given** a data grid over a view grouped by country, its `SelectedItem` bound two way to the model's `Selected`, a wine
+- **When** the visitor folds the first group by its chevron in Chromium, then unfolds it
+- **Then** the fold posts and the unfold does not, the header being the current slot already; after each the model's `Selected` is `null`, no row is checked and no cell is current; the post the header's radio makes (`-1`) clears the selection on the engine and on the plan alike.
+- **Given** a grouped data grid whose selection nothing binds, its first row selected as it was written, and a button whose command posts
+- **When** the visitor folds the first group, then presses the button
+- **Then** the fold clears the row's selection without a post, and after the button's post no row is checked, no cell is current the header's radio is still the grid's checked one (`-1`) and the group stays folded, as the desktop's grid keeps both.

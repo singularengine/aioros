@@ -130,9 +130,9 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 
 ### HANDLERS-24: What a button's click handler changed is kept on the next post
 
-*Precedent: Avalonia keeps a local value a handler sets until something sets it again (`AvaloniaObject.SetValue` at `BindingPriority.LocalValue`, Avalonia 12.2.1 `src/Avalonia.Base/AvaloniaObject.cs:313`), so a button whose `Click` renames it keeps its new name through every later input. A press posts the button rather than an event (`_btn`), and only a raised event's changes travelled. Found in the lab's Dojo, whose "Lights off" button read "Lights on" after its press and "Lights off" again once a row of its grid was picked.*
+*Precedent: Avalonia keeps a local value a handler sets until something sets it again (`AvaloniaObject.SetValue` at `BindingPriority.LocalValue`, Avalonia 12.2.1 `src/Avalonia.Base/AvaloniaObject.cs:313`), so a button whose `Click` renames it keeps its new name through every later input. A press posts the button rather than an event (`_btn`), and only a raised event's changes travelled; a button with no command is pressed only for its handlers. Found in the lab's Dojo, whose "Lights off" button read "Lights on" after its press and "Lights off" again once a row of its grid was picked.*
 
-- **Given** a page whose "Lights" button's `Click` handler renames it "Lights on", and whose "Idle" button's `Click` handler only logs
+- **Given** a page whose "Lights" button, with no command, has a `Click` handler that renames it "Lights on", and whose "Idle" button's `Click` handler only logs; the build names no handler site for a button's click (GENERATOR-454)
 - **When** "Lights" is pressed, then "Idle" is pressed carrying the answer's `_se`
 - **Then** the first answer carries `_se` holding the button's new text, and the second runs the idle handler and still writes "Lights on".
 

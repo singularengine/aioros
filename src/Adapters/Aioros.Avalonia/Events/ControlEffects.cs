@@ -67,10 +67,14 @@ internal static class ControlEffects
         root.SetValue(RecordedProperty, recorded);
     }
 
-    /// <summary>Runs a press, recording what the pressed control's own click handlers changed on the page, as a raised event's changes are (HANDLERS-24).</summary>
+    /// <summary>
+    /// Runs a press, recording what the pressed control's own click handlers changed on the page, as a raised event's changes
+    /// are (HANDLERS-24): a button with no command, whose press runs only its handlers, or a control whose click the app's
+    /// code handles.
+    /// </summary>
     public static async ValueTask<T> PressedAsync<T>(Control root, Control? pressed, Func<ValueTask<T>> press)
     {
-        var before = pressed is not null && HandledEvents.Calls(pressed, HandledEvents.Clicked) ? Snapshot(root) : null;
+        var before = pressed is Button { Command: null } || (pressed is not null && HandledEvents.Calls(pressed, HandledEvents.Clicked)) ? Snapshot(root) : null;
         var pressedResult = await press();
         if (before is not null)
         {

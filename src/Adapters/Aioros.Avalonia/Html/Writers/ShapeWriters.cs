@@ -205,6 +205,12 @@ internal static class ShapeWriters
         var gradient = shape.StrokeThickness > 0 && CssValues.Brush(shape.Stroke) is null ? CssGradients.Of(shape.Stroke, size) : null;
         var ring = gradient is not null && fill is null && Rounded(shape);
         style.Append((BoxStyles.Layered(fill, gradient) ?? fill ?? (ring ? $"{gradient} border-box" : null)) is { } background ? $"background:{background};" : string.Empty);
+        if (SeeThroughEdges.SeeThrough(shape.Stroke, shape.StrokeThickness, shape.StrokeDashArray is { Count: > 0 }, shape is Ellipse ? CssValues.Brush(shape.Fill) : null) is { } inset)
+        {
+            style.Append(inset);
+            return true;
+        }
+
         if ((shape.StrokeThickness > 0 ? CssValues.Brush(shape.Stroke) ?? (gradient is null ? null : "transparent") : null) is not { } stroke)
         {
             return false;

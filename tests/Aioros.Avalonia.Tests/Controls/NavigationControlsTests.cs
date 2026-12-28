@@ -229,7 +229,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync("""<Button Content="Save" ToolTip.Tip="Saves the file" ToolTip.ShowDelay="250" />""");
 
         var html = ControlHarness.OrdinalBody(page);
-        Assert.Matches("^<span class=\"tip\" data-aioros-overlay data-between=\"100\"><button type=\"submit\" name=\"_btn\" value=\"0\\|\" aria-describedby=\"m1\"[^>]*>Save</button><span role=\"tooltip\" id=\"m1\" class=\"tt k[0-9a-f]+ k[0-9a-f]+\" style=\"[^\"]+\">Saves the file</span></span>$", html);
+        Assert.Matches("^<span class=\"tip\" data-aioros-overlay data-between=\"100\"><button type=\"submit\" name=\"_btn\" value=\"0\\|\" aria-describedby=\"m1\"[^>]*>Save</button><span role=\"tooltip\" id=\"m1\" class=\"tt k[0-9a-f]+ k[0-9a-f]+\" style=\"[^\"]+\" data-aioros-tip-at=\"[0-9.]+ [0-9.]+\">Saves the file</span></span>$", html);
         Assert.Contains(".tip{display:contents;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".tip:hover>.tt,.tip:has(:focus-visible)>.tt{opacity:1;visibility:visible;", page.Css, StringComparison.Ordinal);
         Assert.Matches("\\.k[0-9a-f]+\\{--tip-delay:250ms;\\}", page.Css);
@@ -969,7 +969,21 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             return EngineFixture.Body(outcome.Page!, choice).Contains("data-aioros-open", StringComparison.Ordinal);
         }
 
+        const string Hiding = """
+            <Border IsVisible="{Binding IsHeld}">
+              <Button Content="Hand over">
+                <Button.Flyout>
+                  <Flyout><Button Content="Yes" Command="{Binding ReleaseCommand}" /></Flyout>
+                </Button.Flyout>
+              </Button>
+            </Border>
+            """;
+        var handed = new HandOver();
+        var hidden = await fixture.PostInOrderAsync(Hiding, handed, ("_btn", System.Text.RegularExpressions.Regex.Match(await fixture.OrdinalHtmlAsync(Hiding, new HandOver()), "value=\"([0-9]+)\\|\"[^>]*>(<[^>]+>)*Yes").Groups[1].Value + "|"));
+
         Assert.Equal((true, true, false, true), (await OpenAsync(("f0", "1"), ("_btn", Id("Step"))), await OpenAsync(("f0", "1"), ("_chg", "0")), await OpenAsync(("f0", "1"), ("_btn", Id("Outside"))), await OpenAsync(("f0", "1"), ("_btn", Id("Apply")))));
+        Assert.False(handed.IsHeld);
+        Assert.Contains("data-aioros-open", EngineFixture.Body(hidden.Page!, handed), StringComparison.Ordinal);
     }
 
     [Fact]

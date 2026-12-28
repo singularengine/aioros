@@ -1191,3 +1191,16 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a grouped data grid whose selection nothing binds, its first row selected as it was written, and a button whose command posts
 - **When** the visitor folds the first group, then presses the button
 - **Then** the fold clears the row's selection without a post, and after the button's post no row is checked, no cell is current the header's radio is still the grid's checked one (`-1`) and the group stays folded, as the desktop's grid keeps both.
+
+## Lab drawings, control batch 8
+
+### ITEMS-385: A combo box's options show what its item template draws
+
+*Precedent: Avalonia's `ComboBoxItem` presents its item through the combo's `ItemTemplate` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ComboBoxItem.xaml:25`, `PART_ContentPresenter`), and the closed combo shows the selected item through its `SelectionBoxItemTemplate` (`src/Avalonia.Themes.Fluent/Controls/ComboBox.xaml:117`), which is the item template unless it is set (`src/Avalonia.Controls/ComboBox.cs:100-105`). HTML's customizable select (`appearance:base-select`) holds any phrasing content in an `<option>` and shows the selected option's content in `<selectedcontent>`. Found in the lab's Baize, whose table picker, with a colored dot and two texts per table, showed each record's `ToString()` on the web.*
+
+- **Given** a combo box bound to a list of texts and its selected one, whose item template draws a 10 px dot, the item's text and a grey "ft", compiled into a plan
+- **When** the plan writes it for another model, and the page is laid out in Chromium beside Avalonia's render
+- **Then** the plan stays reusable and each option holds the template's dot and both texts for its own item, not the item's text alone; the closed select shows the selected item's dot and texts, the texts within 3 px of where the desktop draws them.
+- **Given** a combo box whose item template writes one text
+- **When** it is rendered
+- **Then** its options are still plain text options, as before.

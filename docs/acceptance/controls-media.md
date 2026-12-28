@@ -701,3 +701,13 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a 42 × 42 `Border` holding a `Path` with `Stretch="Uniform"`, `Margin="10"`, no size, and an 18 × 12 rectangle for data
 - **When** the page is written and laid out in Chromium at 400 × 300
 - **Then** the path is drawn at 10, 10 and 22 × 15, the 22 px slot inside the margin scaled uniformly, not at the box's full 42 px width.
+
+## Lab drawings, control batch 8
+
+### MEDIA-279: A stroke the fill shows through insets the fill by half its thickness
+
+*Precedent: Avalonia fills a box shape's geometry inset by half its stroke (Avalonia 12.2.1 `src/Avalonia.Controls/Shapes/Ellipse.cs:14` and `Rectangle.cs:48`, `new Rect(Bounds.Size).Deflate(StrokeThickness / 2)`) and centers the pen on that edge, so a transparent stroke still takes its thickness and the fill reaches only half way under it. Found in the lab's Jack, whose 22 px bowls with a 3 px `Transparent` stroke were filled 19 px wide on the desktop and 22 px on the web, where a transparent stroke wrote no border.*
+
+- **Given** a red 22 × 22 `Ellipse` and a red 40 × 40 `Rectangle`, each with a `Transparent` stroke 3 and 4 px thick, and a red 40 × 40 `Rectangle` with a half-transparent blue 8 px stroke, on white
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each shape's red area is the desktop's within 4%: the fill is inset by half the stroke, the inner half of a translucent stroke drawn over it and its outer half over the page.

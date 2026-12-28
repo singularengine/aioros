@@ -23,7 +23,7 @@ public sealed class BrowserTests
     {
         var chromium = await Browsers.LaunchAsync();
         var process = Process.GetProcessById(chromium.ProcessId);
-        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split('\0');
+        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split("\0 ".ToCharArray());
         var profile = chromium.Profile;
         var version = await chromium.Browser.VersionAsync(Browsers.Cancel);
 
@@ -48,7 +48,7 @@ public sealed class BrowserTests
         await using var chromium = await Browsers.LaunchAsync();
         var browser = chromium.Browser;
         var target = await browser.CreateTargetAsync(await browser.CreateContextAsync(Browsers.Cancel), new TargetOptions(new Uri("about:blank"), 200, 100), Browsers.Cancel);
-        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split('\0');
+        var arguments = (await File.ReadAllTextAsync($"/proc/{chromium.ProcessId}/cmdline", Browsers.Cancel)).Split("\0 ".ToCharArray());
         var activePort = Path.Combine(chromium.Profile.FullName, "DevToolsActivePort");
 
         string? read = null;

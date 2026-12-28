@@ -52,12 +52,12 @@ internal static class TipWriters
         var content = tip is ToolTip box ? box.Content : tip;
         if (content is Control child)
         {
-            WriteInside(context, control, tip as ToolTip, child, open);
+            WriteInside(context, control, tip as ToolTip, child, open, Pointer(control, room));
             context.Plan.Literal($"{around}</span>");
             return;
         }
 
-        context.Plan.Literal(open + "\">");
+        context.Plan.Literal(open + "\"" + Pointer(control, room) + ">");
         if (tip is ToolTip)
         {
             context.Plan.Text(content?.ToString());
@@ -74,8 +74,20 @@ internal static class TipWriters
         context.Plan.Literal($"{around}</span>");
     }
 
+    /// <summary>
+    /// The offsets of a tip placed at the pointer, Avalonia's default: its positioner anchors the popup's top left to a
+    /// 1 × 1 rectangle at the pointer, offset by the tip's offsets (<c>PopupPositionerExtensions.Update</c> for <c>PlacementMode.Pointer</c>),
+    /// and its bubble stands inside the room its template keeps around it; the overlay module places the tip there until
+    /// it shows, flipped where it would leave the view, and leaves it where it showed (NAVIGATION-155). Nothing for any
+    /// other placement.
+    /// </summary>
+    private static string Pointer(Control control, Thickness room) =>
+        ToolTip.GetPlacement(control) == PlacementMode.Pointer
+            ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-tip-at=\"{CssValues.Num(ToolTip.GetHorizontalOffset(control) + room.Left)} {CssValues.Num(ToolTip.GetVerticalOffset(control) + room.Top)}\"")
+            : string.Empty;
+
     /// <summary>Writes a tip's control content inside the <c>ToolTip</c> Avalonia shows it in, so the styles and templates that reach it there apply.</summary>
-    private static void WriteInside(HtmlContext context, Control control, ToolTip? own, Control child, string open)
+    private static void WriteInside(HtmlContext context, Control control, ToolTip? own, Control child, string open, string pointer)
     {
         var shown = own ?? new ToolTip { Theme = control.FindResource(typeof(ToolTip)) as global::Avalonia.Styling.ControlTheme, Content = child };
         var written = false;
@@ -83,7 +95,7 @@ internal static class TipWriters
         {
             if (realized is ToolTip probe)
             {
-                context.Plan.Literal(open + Fit(probe) + "\">");
+                context.Plan.Literal(open + Fit(probe) + "\"" + pointer + ">");
                 context.Write(child, ParentKind.Column);
                 written = true;
             }
@@ -95,7 +107,7 @@ internal static class TipWriters
 
         if (!written)
         {
-            context.Plan.Literal(open + "\">");
+            context.Plan.Literal(open + "\"" + pointer + ">");
             context.Write(child, ParentKind.Column);
         }
     }

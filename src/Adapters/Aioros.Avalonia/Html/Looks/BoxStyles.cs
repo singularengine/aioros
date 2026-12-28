@@ -131,6 +131,7 @@ internal static class BoxStyles
         {
             style.Append(CultureInfo.InvariantCulture, $"border-color:{CssValues.Brush(border) ?? "transparent"};border-width:{Rounded(thickness)};border-style:solid;");
             style.Append(gradient is not null && fill is null && !(ringed && radius != default) ? $"border-image:{gradient} 1;" : string.Empty);
+            style.Append(SeeThroughEdges.HalfInset(background, border, thickness));
         }
         else if (resetBorder)
         {

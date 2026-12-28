@@ -143,6 +143,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             PlaceholderSource = Spec(element, "ps"),
             Labels = Strings("l"),
             Kinds = Strings("kd"),
+            Bodies = element.TryGetProperty("bs", out var bodies) ? [.. bodies.EnumerateArray().Select(body => Nodes(body))] : [],
         };
     }
 

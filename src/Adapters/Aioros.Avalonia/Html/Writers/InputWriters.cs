@@ -119,6 +119,7 @@ internal static partial class InputWriters
         var options = items is null ? (Slot?)null : Slots.Path(items);
         var shown = OptionMember(combo);
         var text = options is null || shown is null ? (Slot?)null : Slots.Path(shown);
+        var bodies = SelectBodies.Drawn(combo, shown) ? SelectBodies.Of(context, combo) : [];
         return new SelectNode(path is null ? null : PropertyPaths.Getter(path), combo.SelectedIndex, [.. combo.Items.Select(OptionText)])
         {
             Source = path is null ? null : SlotSpec.Bound(path),
@@ -133,6 +134,7 @@ internal static partial class InputWriters
             PlaceholderSource = placeholder is null ? null : SlotSpec.Bound(placeholder),
             Labels = [.. combo.Items.Select(item => OptionLabel(item, shown))],
             Kinds = [.. combo.Items.Select(OptionKind)],
+            Bodies = bodies,
         };
     }
 
@@ -158,8 +160,10 @@ internal static partial class InputWriters
         context.Invalid(combo);
         context.Root(combo, look, style);
         context.Plan.Literal(OutsidePresses.Closes + (combo.IsEffectivelyEnabled ? ">" : " disabled>"));
+        var options = Options(context, combo, items);
+        context.Plan.Literal(SelectBodies.Selected(context, !options.Bodies.IsDefaultOrEmpty));
         context.Plan.Literal(SelectButtons.Element(combo, "Up"));
-        context.Plan.Add(Options(context, combo, items));
+        context.Plan.Add(options);
         context.Plan.Literal(SelectButtons.Element(combo, "Down"));
         context.Plan.Literal("</select>");
     }

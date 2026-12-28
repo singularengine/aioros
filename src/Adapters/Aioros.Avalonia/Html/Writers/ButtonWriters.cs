@@ -158,8 +158,12 @@ internal static class ButtonWriters
         StateStyles.Register(context, button);
         style.Append(look.Css.Contains("text-decoration:", StringComparison.Ordinal) ? string.Empty : "text-decoration:none;");
         style.Append(style.ToString().Contains("display:", StringComparison.Ordinal) ? string.Empty : "display:inline-flex;align-items:center;justify-content:center;");
-        context.Plan.Literal("<a");
-        LinkAddresses.Write(context.Plan, button);
+        if (!OpenedDisabled(context, button))
+        {
+            context.Plan.Literal("<a");
+            LinkAddresses.Write(context.Plan, button);
+        }
+
         Unfocusable(context, button);
         context.Root(button, CssValues.Join("lk", context.Sheet.States(look)), style);
         context.Plan.Literal(">");
@@ -366,8 +370,29 @@ internal static class ButtonWriters
         }
     }
 
+    /// <summary>
+    /// Opens a disabled link as a link with no address (<c>aria-disabled</c>), which the browser neither follows nor
+    /// focuses, as Avalonia's disabled button takes no press and no focus (<c>InputElement.IsEffectivelyEnabled</c>);
+    /// false for an enabled one (BUTTONS-341).
+    /// </summary>
+    private static bool OpenedDisabled(HtmlContext context, Button button)
+    {
+        if (button.IsEffectivelyEnabled)
+        {
+            return false;
+        }
+
+        context.Plan.Literal("<a aria-disabled=\"true\"");
+        return true;
+    }
+
     private static void OpenLink(HtmlContext context, HyperlinkButton link)
     {
+        if (OpenedDisabled(context, link))
+        {
+            return;
+        }
+
         if (LinkAddresses.Links(link))
         {
             context.Plan.Literal("<a");
@@ -397,7 +422,7 @@ internal static class ButtonWriters
         var target = Web.GetToggles(button) is { } toggles && (CssValues.Name(toggles) is not null || Plans.PopoverMarks.Is(toggles)) ? toggles : context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"{Hover(button)}{HotKeys.Attributes(button)}");
         context.Root(button, context.Sheet.States(look), style, button.Flyout is not null ? $"anchor-name:--{target}" : null);
-        context.Plan.Literal(">");
+        context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
         if (button.Flyout is not null)
         {
             OpenParts(context, button);

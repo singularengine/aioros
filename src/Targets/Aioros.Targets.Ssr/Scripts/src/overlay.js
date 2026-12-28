@@ -68,6 +68,32 @@ const placeAt = (p, x, y) => {
     clearTimeout(r.t);
     r.t = setTimeout(() => r.removeAttribute("data-aioros-tip-skip"), +w.dataset.between);
   };
+const tipAt = (t, e) => {
+  const [h, v] = attribute(t, "data-aioros-tip-at").split(" ").map(Number),
+    s = t.style,
+    x = e.clientX,
+    y = e.clientY;
+  s.setProperty("position-area", "none");
+  s.setProperty("position-try-fallbacks", "none");
+  s.margin = "0";
+  s.left = x + h + "px";
+  s.top = y + v + "px";
+  const r = t.getBoundingClientRect();
+  r.right > innerWidth && (s.left = Math.max(0, x + 1 - h - r.width) + "px");
+  r.bottom > innerHeight && (s.top = Math.max(0, y + 1 - v - r.height) + "px");
+};
+doc.addEventListener("pointerover", e => {
+  const w = closest(e.target, ".tip"),
+    t = w?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  if (!t || w.contains(e.relatedTarget)) return;
+  const d = getComputedStyle(t).getPropertyValue("--tip-delay").trim();
+  t.until = e.timeStamp + (d ? (parseFloat(d) || 0) * (d.endsWith("ms") ? 1 : 1000) : 400);
+  tipAt(t, e);
+}, { passive: true });
+doc.addEventListener("pointermove", e => {
+  const t = closest(e.target, ".tip")?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  t && e.timeStamp < t.until && tipAt(t, e);
+}, { passive: true });
 doc.addEventListener("toggle", e => {
   const m = e.target;
   if (e.newState == "closed") {

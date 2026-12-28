@@ -83,6 +83,7 @@ function stretched(c, own) {
   return align === "stretch" || align === "normal";
 }
 function lines(e) {
+  if (e.getAttribute(shrinkAttribute) === "items") return [...e.children].map(c => c.getBoundingClientRect()).filter(r => r.width > 0);
   const range = document.createRange();
   range.selectNodeContents(e);
   return [...range.getClientRects()].filter(r => r.width > 0);

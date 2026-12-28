@@ -26,6 +26,11 @@ internal static class FlyoutPosts
     public static bool KeptIn(Visual root) =>
         root.GetVisualDescendants().OfType<Control>().Any(static control => Flyouts(control).Any(static flyout => flyout is not null && Kept(flyout)));
 
+    /// <summary>The flyouts a post kept open whose owners are in a part of the page that is hidden now, with their owners.</summary>
+    public static IEnumerable<(Control Owner, FlyoutBase Flyout)> KeptUnder(Control hidden) =>
+        hidden.GetSelfAndVisualDescendants().OfType<Control>()
+            .SelectMany(static owner => Flyouts(owner).OfType<FlyoutBase>().Where(Kept).Select(flyout => (owner, flyout)));
+
     private static IEnumerable<FlyoutBase?> Flyouts(Control control) =>
         [control.ContextFlyout, FlyoutBase.GetAttachedFlyout(control), (control as Button)?.Flyout, (control as SplitButton)?.Flyout];
 

@@ -1112,7 +1112,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   for (let p = e.target instanceof Element ? e.target : null; p; p = p.parentElement) {
     const l = p.firstElementChild,
-      c2 = l && l.matches("label[data-aioros-dismiss]") && l.querySelector(":scope>input[type=checkbox][hidden]");
+      c2 = l && l.matches("label[data-aioros-dismiss]") && getComputedStyle(l).display !== "none" && l.querySelector(":scope>input[type=checkbox][hidden]");
     if (c2 && c2.checked) {
       e.preventDefault();
       c2.checked = false;

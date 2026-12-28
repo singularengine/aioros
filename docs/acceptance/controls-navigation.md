@@ -321,6 +321,8 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Then** the answer writes it open too, as Avalonia's flyout stays open after its content's command
 - **When** a post presses the button outside
 - **Then** the popover is written closed.
+- **When** a post presses a button in the flyout whose command hides the part of the page holding the flyout's button
+- **Then** the answer writes the flyout open on its own, as Avalonia's flyout stays open while its target is hidden: it closes when it is dismissed or its target leaves the visual tree (Avalonia 12.2.1 `src/Avalonia.Controls/Flyouts/PopupFlyoutBase.cs:312` and `:336`), never when the target is hidden. Found in the lab's Claim (control batch 8), whose "Yes, hand it over" hid the panel the flyout's button stood in: the engine's answer skipped the hidden panel and the flyout with it.
 
 *Precedent: Radix's `Popover` (it stays open while its content is used) and Aioros's own date picker, whose popup a post from its month buttons keeps open (RANGES-24).*
 
@@ -713,3 +715,23 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a left-placed `TabControl` with three tabs whose `PART_ItemsPresenter` has the margin `12,16,0,0`
 - **When** the page is laid out on both targets
 - **Then** the tab headers start at the same places on the web as on the desktop: the first 16 px down and 12 px in, the next ones as close to it as the tabs' own margins put them.
+
+## Lab layouts, control batch 8
+
+### NAVIGATION-154: A split view's display mode follows a container query
+
+*Precedent: `DisplayMode` is a styled property (Avalonia 12.2.1 `src/Avalonia.Controls/SplitView/SplitView.cs:48`), so a `ContainerQuery`'s setter gives it while the query holds (`src/Avalonia.Base/Styling/ContainerQuery.cs`), and the template's `:overlay` and `:inline` pseudo-classes, which the mode sets (`SplitView.UpdateVisualStateForDisplayMode`, `SplitView.cs:519`, called on its change at `:333`), place the pane over the content or beside it. Found in the lab's Baize, whose pane, set to `Overlay` by a container query at 390 px, lay over the full-width grid on the desktop and stayed inline on the web beside a 90 px content column: the pane's state rules were keyed on the mode at the compile width.*
+
+- **Given** a width container holding an open split view with a 200 px pane, `Inline` by a style and `Overlay` by a container query below 500 px
+- **When** Avalonia renders it at 400 and 1000 px and the page is written and laid out in Chromium at both widths
+- **Then** the content starts at 0 and at 200 px on both targets: under the pane in the narrow container, beside it in the wide one.
+
+## Lab interactions, control batch 8
+
+### NAVIGATION-155: A tool tip placed at the pointer opens beside the pointer
+
+*Precedent: `ToolTip.Placement` defaults to `Pointer` (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTip.cs:42`) and `VerticalOffset` to 20 (`:54`); for that placement the positioner anchors the popup's top left to a 1 × 1 rectangle at the pointer's last position, offset by the tip's offsets, with the bottom-right gravity (`src/Avalonia.Controls/Primitives/PopupPositioning/IPopupPositioner.cs:480-488`), and the tip stays where it opened. Found in the lab's Punch, whose shift tips opened below and right of the pointer on the desktop and above their row on the web.*
+
+- **Given** a 300 × 100 border with a text tool tip shown at once and Avalonia's default placement, and the overlay module
+- **When** the pointer rests on it at 100, 40 in Chromium until the tip shows, then moves to 200, 70
+- **Then** the tip's bubble starts right of the pointer and 20 px below it, within the room its theme keeps around the bubble (up to 12 px), and stays there after the move.

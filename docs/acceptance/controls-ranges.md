@@ -480,3 +480,13 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** a `Slider` from 0 to 30 with `TickFrequency="5"` and `IsSnapToTickEnabled`, bound to a speed of 12, and the same slider set to 12 in the XAML
 - **When** they are rendered, and the second is shown in Chromium, where the visitor presses the right arrow, the left arrow twice and Page Up, and drags its thumb to 12.4, to 12.5 and to 29
 - **Then** the first input is written `step="any"`, its value 12, with `data-aioros-tick="5"`, `data-aioros-small="1"` and `data-aioros-large="10"`; the browser keeps the second at 12, so a post sends the value the model holds; the keys move it to 15, 10, 5 and 15, and the drags snap it to 10, 15 and 30.
+
+## Lab layouts, control batch 7
+
+### RANGES-183: A stretched progress bar keeps its margins inside its cell
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` arranges a stretched control in its slot less its margins (`Layoutable.cs:685-693`). Found in the lab's Rind, whose ripeness bar with `Margin="10,0"` in a 160 px grid cell is 140 px on the desktop and overflowed the cell by 20 px on the web, its `<progress>` 100% wide plus its margins.*
+
+- **Given** a grid's 160 px column holding a progress bar with `MinWidth="100"` and `Margin="10,0"`
+- **When** the page is written and laid out in Chromium
+- **Then** the bar starts 10 px into the cell and is 140 px wide.

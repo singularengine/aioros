@@ -26,6 +26,13 @@ public sealed record PageDefinition(
     /// </summary>
     public PageSnapshot? Snapshot { get; init; }
 
+    /// <summary>
+    /// The types of the models <see cref="Snapshot"/> restores a visitor's state into, its layouts' first: the website
+    /// refuses to start when the container holds one of them for every request (<c>AddSingleton</c>), since each visitor's
+    /// post would then write into the model every other visitor is shown.
+    /// </summary>
+    public ImmutableArray<Type> Models { get; init; } = [];
+
     /// <summary>The page's design data when it binds a view contract, in design builds only.</summary>
     public PageDesign? Design { get; init; }
 

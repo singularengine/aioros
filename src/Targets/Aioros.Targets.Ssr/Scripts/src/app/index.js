@@ -19,20 +19,36 @@ function holdingFocus(update) {
   }
   sortModule && sortModule.u();
   const a = document.activeElement,
-    name = a && a !== document.body && a.name,
-    range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
+    held = a && a !== document.body ? a : null,
+    name = held && held.name,
+    range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null,
+    place = held && placeOf(held),
+    stop = held && held.hasAttribute("tabindex");
   try {
     return update();
   } finally {
     morphDepth--;
-    const n = name && !a.isConnected && currentForm()?.querySelector(`[name="${CSS.escape(name)}"]`);
+    const named = name && !a.isConnected && currentForm()?.querySelector(`[name="${CSS.escape(name)}"]`),
+      lost = held && !named && (!document.activeElement || document.activeElement === document.body),
+      n = named || lost && (held.isConnected ? held : held.id ? document.getElementById(held.id) : placed(place, held));
     if (n && n !== document.activeElement) {
+      stop && !n.hasAttribute("tabindex") && n.setAttribute("tabindex", "-1");
       n.focus({
         preventScroll: true
       });
       range && n.setSelectionRange && n.setSelectionRange(...range);
     }
   }
+}
+function placeOf(e) {
+  const path = [];
+  for (; e.parentElement && !e.id; e = e.parentElement) path.unshift([...e.parentElement.children].indexOf(e));
+  return [e.id, path];
+}
+function placed([id, path], was) {
+  let e = id ? document.getElementById(id) : document.documentElement;
+  for (const i of path) e = e?.children[i];
+  return e && e.tagName === was.tagName && e.getAttribute("role") === was.getAttribute("role") ? e : null;
 }
 const morph = (current, next) => holdingFocus(() => morphNode(current, next));
 function morphNode(current, next) {

@@ -48,7 +48,8 @@ public sealed partial class FilteredListTests(EngineFixture fixture)
         Assert.Contains("role=\"option\" data-value=\"Profile settings\"", html, StringComparison.Ordinal);
         Assert.Matches("<hr class=\"[^\"]+\">", html);
         Assert.Matches("data-aioros-empty hidden class=\"[^\"]+\"><div class=\"[^\"]+\">No results found.</div>", html);
-        Assert.Equal(4, options.Count(name => name == options[0]));
+        Assert.Equal(3, options.Count(name => name == options[1]));
+        Assert.Contains("white-space:pre", Rule(page.Css, options[1]), StringComparison.Ordinal);
         Assert.Contains("color:#0a0a0a", rest, StringComparison.Ordinal);
         Assert.DoesNotContain("background:#f5f5f5", rest, StringComparison.Ordinal);
         Assert.Matches(@":not\(:disabled\):is\(\[aria-selected=true\]\)\{background:#f5f5f5!important;color:#171717!important;\}", page.Css);

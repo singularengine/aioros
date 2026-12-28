@@ -592,3 +592,14 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** three auto complete boxes: one with Avalonia's defaults, one with `MinimumPrefixLength="2"` and `FilterMode="Contains"`, one with `MinimumPrefixLength="0"` and `FilterMode="None"`
 - **When** the page is rendered
 - **Then** their inputs carry `data-aioros-suggest="1 s"`, `"2 c"` and `"0 n"`.
+
+## Lab plans, control batch 7
+
+### TEXT-233: A number box whose limits are bound is planned
+
+*Precedent: Avalonia's `NumericUpDown` clamps its value to `Minimum` and `Maximum` whatever sets them, a binding included, and the web's `<input type="number">` takes them as its `min` and `max`. Found in the lab's Lock, whose boat page holds the crew to the boat's berths (`Maximum="{Binding Berths}"`) and was left to the engine ("not reusable: NumericUpDown.Maximum is bound").*
+
+- **Given** a `NumericUpDown` with `Minimum="1"` and `Maximum="{Binding Berths}"`, for a boat of six berths and one of four
+- **When** the page is planned and written for each boat
+- **Then** the plan is reusable and writes what Avalonia writes, `min="1" max="6"` for the first boat and `max="4"` for the second.
+

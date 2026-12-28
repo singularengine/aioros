@@ -607,7 +607,7 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 - **Given** a desktop capture of a page whose animation starts after a begin delay (Pictor's pie, 400 ms), so its first frames are the same blank frame while Avalonia still has animation work pending
 - **When** the capture runs
-- **Then** frames taken while animation work is pending never count as settled: it keeps the first frame that the next five frames leave unchanged once no animation work is pending (the drawn pie), not the blank frame the delay repeats; a page whose animation work never ends is kept after 600 frames.
+- **Then** no frame is taken while animation work is pending, so none of them counts as settled: it keeps the first frame that the next five frames leave unchanged once no animation work is pending (the drawn pie), not the blank frame the delay repeats; a page whose animation work never ends (an infinite keyframe animation) is taken once, at the 600th frame. Taking and copying every frame of such a page made the lab's Surf, whose flag swings forever, wait about a hundred seconds for its capture (control batch 7).
 
 *Precedent: Playwright's `animations: "disabled"` and Storybook test-runner's `waitForPageReady`, which wait for the running and pending animations (`document.getAnimations`) before comparing shots.*
 

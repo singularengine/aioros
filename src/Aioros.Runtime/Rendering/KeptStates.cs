@@ -201,6 +201,7 @@ public sealed partial class KeptStates : IDisposable
         {
             if (pending.Apply(models))
             {
+                _baseline = _baseline.Rebased(pending);
                 return true;
             }
 

@@ -31,7 +31,9 @@ public sealed class SnapshotRestore : IDisposable
     private readonly HashSet<string> _building = new(StringComparer.Ordinal);
     private readonly List<Action> _later = [];
     private readonly SnapshotDrift _drifted;
+    private readonly HashSet<string> _shared = new(StringComparer.Ordinal);
     private ModelGraph? _fresh;
+    private SnapshotCopies? _copies;
     private bool _raised;
 
     private SnapshotRestore(PageSnapshot page, JsonDocument document, ImmutableArray<string> dropped, SnapshotDrift drifted)
@@ -113,7 +115,7 @@ public sealed class SnapshotRestore : IDisposable
         try
         {
             if (_entries.Where(static entry => entry.Type is null).Concat(_entries.Where(static entry => entry.Type is not null)).Any(entry => Resolve(entry.Place) is null && Refusal is not null)
-                || !Pass(quiet: false))
+                || !Own() || !Pass(quiet: false))
             {
                 return false;
             }
@@ -132,7 +134,22 @@ public sealed class SnapshotRestore : IDisposable
     }
 
     /// <inheritdoc/>
-    public void Dispose() => _document.Dispose();
+    public void Dispose()
+    {
+        _copies?.Release();
+        _document.Dispose();
+    }
+
+    /// <summary>Whether the restore wrote into copies of objects the request did not create.</summary>
+    public bool Copies => _copies?.Any == true;
+
+    internal object Target(object instance) => _copies?.Target(instance) ?? instance;
+
+    internal string Hold(object target, string key)
+    {
+        _targets[key] = target;
+        return key;
+    }
 
     internal object? Resolve(string place)
     {
@@ -237,7 +254,7 @@ public sealed class SnapshotRestore : IDisposable
 
     private object? Adopted(Entry entry, SnapshotType shape, object fresh)
     {
-        if (!shape.Immutable && !shape.Shared)
+        if (!shape.Immutable && !shape.Shared && _fresh!.Owned(fresh))
         {
             _claimed.Add(fresh);
             return fresh;
@@ -248,22 +265,86 @@ public sealed class SnapshotRestore : IDisposable
             return null;
         }
 
+        if (shape.Lend is null && shape.Kind == SnapshotKind.Members)
+        {
+            return SnapshotCopies.Cloned(fresh);
+        }
+
         var created = shape.Create(entry.Parts.GetArrayLength());
         shape.Lend?.Invoke(fresh, created);
         return created;
     }
 
-    private bool Pass(bool quiet) =>
-        _entries.Where(static entry => entry.Parts.ValueKind is JsonValueKind.Array or JsonValueKind.Object).All(entry => Filled(entry, quiet));
-
-    private bool Filled(Entry entry, bool quiet)
+    /// <summary>
+    /// Sends every entry that would write into an object the request does not own into a copy of it, and leaves out those
+    /// that would write into an object a model was given; whether every copy could be made.
+    /// </summary>
+    private bool Own()
     {
-        if (_targets[entry.Place] is not { } target)
+        var copies = new SnapshotCopies(this, _page, _fresh!);
+        var changed = new List<object>();
+        foreach (var entry in _entries.Where(static entry => entry.Type is null && entry.Parts.ValueKind is JsonValueKind.Array or JsonValueKind.Object))
+        {
+            if (_targets[entry.Place] is { } target && _fresh!.Of(target) is not null && Changes(entry, target, copies))
+            {
+                changed.Add(target);
+            }
+        }
+
+        if (changed.Count == 0)
         {
             return true;
         }
 
-        var shape = _page.Types[entry.Type ?? _fresh!.Of(target)!.Type];
+        _copies = copies;
+        foreach (var target in changed)
+        {
+            copies.Copy(target);
+        }
+
+        if (!copies.Close())
+        {
+            return false;
+        }
+
+        foreach (var (place, target) in _targets.Where(pair => pair.Value is { } target && copies.Copied(target)).ToList())
+        {
+            _targets[place] = copies.Target(target!);
+        }
+
+        return true;
+    }
+
+    private bool Changes(Entry entry, object target, SnapshotCopies copies)
+    {
+        if (_fresh!.Shared(target))
+        {
+            _shared.Add(entry.Place);
+            return false;
+        }
+
+        copies.Writes(target, entry.Parts);
+        return !_fresh.Owned(target) && copies.Changes(target, entry.Parts, entry.Place);
+    }
+
+    private bool Pass(bool quiet) =>
+        _entries.Where(static entry => entry.Parts.ValueKind is JsonValueKind.Array or JsonValueKind.Object).All(entry => Filled(entry, quiet))
+        && (_copies is null || _copies.Patches.All(patch => Patched(patch, quiet)));
+
+    private bool Patched((object Target, int Type, JsonElement Parts, string Place) patch, bool quiet)
+    {
+        _page.Types[patch.Type].Fill!(patch.Target, new SnapshotFill(this, patch.Parts, patch.Place) { Quiet = quiet });
+        return Refusal is null;
+    }
+
+    private bool Filled(Entry entry, bool quiet)
+    {
+        if (_targets[entry.Place] is not { } target || _shared.Contains(entry.Place))
+        {
+            return true;
+        }
+
+        var shape = _page.Types[entry.Type ?? (_fresh!.Of(target) ?? _copies!.Original(target))!.Type];
         if (shape.Kind == SnapshotKind.Built || (shape.Fill is null && entry.Type is null))
         {
             return true;

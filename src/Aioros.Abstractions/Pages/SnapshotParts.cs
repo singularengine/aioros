@@ -9,7 +9,7 @@ internal enum AtomKind : byte
     Group,
 }
 
-internal readonly record struct SnapshotAtom(AtomKind Kind, string? Text = null, object? Node = null, int Type = -1, SnapshotAtom[]? Group = null)
+internal readonly record struct SnapshotAtom(AtomKind Kind, string? Text = null, object? Node = null, int Type = -1, SnapshotAtom[]? Group = null, bool Given = false)
 {
     public static SnapshotAtom Kept { get; } = new(AtomKind.Keep);
 
@@ -78,6 +78,20 @@ public sealed class SnapshotParts
 
         var index = type(value);
         _current.Add(index < 0 ? SnapshotAtom.Kept : new SnapshotAtom(AtomKind.Node, Node: value, Type: index));
+    }
+
+    /// <summary>
+    /// Writes an object the model was given (a service the container hands its constructor, an object a static member
+    /// holds) by reference: the graph walks it so the model's own members can name the objects it holds by their places,
+    /// but nothing reachable from it is ever carried in a snapshot or written by a restore, since another request may hold it.
+    /// </summary>
+    /// <param name="value">The object, or nothing.</param>
+    /// <param name="type">The index of an object's runtime type.</param>
+    public void Given(object? value, Func<object, int> type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var index = value is null ? -1 : type(value);
+        _current.Add(index < 0 ? SnapshotAtom.Kept : new SnapshotAtom(AtomKind.Node, Node: value, Type: index, Given: true));
     }
 
     /// <summary>Writes a part the graph does not hold, which a restore leaves as the model has it.</summary>

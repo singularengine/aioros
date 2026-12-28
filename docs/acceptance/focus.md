@@ -154,7 +154,7 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **When** the page loads
 - **Then** exactly one item of each tree is in the tab sequence (`tabindex="0"`), the selected one or else the first, a branch's summary is out of it, and each branch carries `aria-expanded` as its details are open
 - **When** the visitor clicks the first hive and presses Down
-- **Then** the focus is on the second hive, whose radio is checked and posted as the tree's change, and it holds the roving tab stop
+- **Then** the focus is on the second hive, whose radio is checked and posted as the tree's change, and it holds the roving tab stop, which it keeps once the answer is morphed in, as Avalonia's tree tabs back into the item that last held the focus (`KeyboardNavigation.TabOnceActiveElement`; FOCUS-58)
 - **When** the visitor focuses the leaf of the other tree and presses Down, Right, Left, Enter, Down, Up, Home and End
 - **Then** the focus goes to the branch, Right expands it (`aria-expanded="true"`), Left collapses it, Enter expands it again, Down focuses its child, Up the branch, Home the leaf and End the child, without posting.
 
@@ -165,4 +165,20 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **Given** an `ItemsRepeater` of three patches in a `ScrollViewer`, each a button holding a repeat button
 - **When** the page is planned and written
 - **Then** the plan writes what Avalonia writes, and only the first card's button is a tab stop: the other card buttons and every repeat button are written with `tabindex="-1"`.
+
+### FOCUS-57: The focus stays on the element that held it when a post redraws it
+
+*Precedent: on the desktop a post is no redraw: `TreeView.OnKeyDown` moves the focus to the next item (`TreeView.cs:616-631`, `next.Focus(NavigationMethod.Directional)`) and the item keeps it while the selection changes the model, so a second Down moves on from there. The web's answer is morphed into the page, and an element the morph replaces or moves loses the focus to `<body>`. The focus was kept only for a field with a `name`; found in the lab's Sow, whose tree selection posts on Down, so a second Down did nothing.*
+
+- **Given** a page in Chromium holding a tree written as ITEMS-349 whose selection posts as it changes, its items with neither an id nor a name, inside a wrapper the post's answer writes as another element, so the morph replaces the tree
+- **When** the visitor clicks the first item, presses Down, waits for the answer, and presses Down again
+- **Then** after the first answer the focus is on the second item of the new tree, the second Down focuses the third item and posts its selection, and the posts carry the second item's value, then the third's.
+
+### FOCUS-58: The focus stays on a row whose post takes its tab stop
+
+*Precedent: a click on a desktop `TreeViewItem` focuses it, a focusable element pressed by the pointer, and selects it (`TreeViewItem.cs:322-333`, `TreeView.UpdateSelectionFromEvent`), and it keeps the focus while the model changes. The web writes the tree's tab stops for its selection, so the answer to a click's post writes the clicked row without the `tabindex="-1"` it had, and the browser takes the focus from an element that is no longer focusable. Found in the lab's Sow, whose rows lost the focus to `<body>` after each click, so Down did nothing.*
+
+- **Given** a page in Chromium holding a tree whose selection posts as it changes, its unselected items written with `tabindex="-1"` and the selected one without
+- **When** the visitor clicks the second item and the answer is morphed in
+- **Then** one post was made and the focus is on the second item, now selected.
 

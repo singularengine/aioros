@@ -91,10 +91,14 @@ internal sealed class ContainerWriter(HtmlContext context)
         Plan.Literal($"</{tag}>");
     }
 
-    /// <summary>The only child of a wrapper that adds no box, no web hint, no bound style and no class of its owner's to it, written in its place; or nothing.</summary>
+    /// <summary>
+    /// The only child of a wrapper that adds no box, no web hint, no bound style and no class of its owner's to it, written in
+    /// its place; or nothing. A minimum height is a box of its own (<see cref="Write"/> writes it): an empty items control
+    /// held to <c>MinHeight</c> keeps that room, as Avalonia's <c>Layoutable.MeasureCore</c> clamps its desired size to it.
+    /// </summary>
     public Control? PassThrough(Control control, ParentKind parent)
     {
-        if (!PanelSurfaces.IsWrapper(control) || HasWebHints(control) || context.PartClasses.ContainsKey(control) || context.Adorned.ContainsKey(control))
+        if (!PanelSurfaces.IsWrapper(control) || control.MinHeight > 0 || HasWebHints(control) || context.PartClasses.ContainsKey(control) || context.Adorned.ContainsKey(control))
         {
             return null;
         }

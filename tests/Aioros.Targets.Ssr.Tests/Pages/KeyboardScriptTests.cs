@@ -53,6 +53,8 @@ public sealed class KeyboardScriptTests
         </tbody></table></div>
         """;
 
+    private static readonly string[] Crops = ["Cabbage", "Kale", "Leek"];
+
     private const string Trees = """
         <ul class="tv" role="tree" data-aioros-tree data-change>
           <li role="treeitem" aria-selected="false" id="y1"><details open><summary id="s1"><label class="tvl" style="display:contents"><input type="radio" hidden name="f0" value="0">Home yard</label></summary><ul class="tv" role="group">
@@ -236,8 +238,97 @@ public sealed class KeyboardScriptTests
         Assert.Equal("h1,o1:-1:truefalse", loaded);
         Assert.Equal("h2:2:0", down);
         Assert.Contains("f0=2", body, StringComparison.Ordinal);
-        Assert.Equal(["o2:h1,o2:false", "o2:h1,o2:true", "o2:h1,o2:false", "o2:h1,o2:true", "o3:h1,o3:true", "o2:h1,o2:true", "o1:h1,o1:true", "o3:h1,o3:true"], moves);
+        Assert.Equal(["o2:h2,o2:false", "o2:h2,o2:true", "o2:h2,o2:false", "o2:h2,o2:true", "o3:h2,o3:true", "o2:h2,o2:true", "o1:h2,o1:true", "o3:h2,o3:true"], moves);
         Assert.Equal(0, requests);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-57")]
+    public async Task TheFocusStaysOnTheElementThatHeldItWhenAPostRedrawsItAsync()
+    {
+        var posts = 0;
+        IPlanNode Selected(int index) => new ValueNode(_ => posts == index ? "true" : "false");
+        var wrapper = new ValueNode(_ => posts % 2 == 1 ? "section" : "div");
+        List<IPlanNode> tree = [new LiteralNode("<"), wrapper, new LiteralNode(" id=\"w\"><ul class=\"tv\" role=\"tree\" data-aioros-tree data-change>")];
+        foreach (var (name, index) in Crops.Select(static (name, index) => (name, index)))
+        {
+            tree.AddRange([
+                new LiteralNode("<li role=\"treeitem\" aria-selected=\""), Selected(index),
+                new LiteralNode($"\"><div><label class=\"tvl\" style=\"display:contents\"><input type=\"radio\" hidden name=\"f0\" value=\"{index}\"><span>{name}</span></label></div></li>"),
+            ]);
+        }
+
+        tree.AddRange([new LiteralNode("</ul></"), wrapper, new LiteralNode(">")]);
+        await using var stage = await Stage.StartAsync(string.Empty, site =>
+        {
+            site.Engine.Plan = new RenderPlan([], [.. tree], []);
+            site.Engine.Command = _ =>
+            {
+                posts++;
+                return ValueTask.CompletedTask;
+            };
+        });
+        var page = stage.Page;
+        const string Focused = "() => document.activeElement.tagName + ':' + document.activeElement.textContent + ':' + document.activeElement.isConnected";
+        var bodies = new List<string>();
+        page.Request += (_, request) => bodies.Add(request.Method == "POST" ? Uri.UnescapeDataString(request.PostData ?? string.Empty) : string.Empty);
+
+        await page.FocusAsync("#w li");
+        var answered = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await answered;
+        await page.WaitForFunctionAsync("() => document.querySelector('section#w') && !document.querySelector('form').hasAttribute('aria-busy')");
+        var first = await page.EvaluateAsync<string>(Focused);
+        var again = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await again;
+        await page.WaitForFunctionAsync("() => document.querySelector('div#w') && !document.querySelector('form').hasAttribute('aria-busy')");
+        var second = await page.EvaluateAsync<string>(Focused);
+        var posted = bodies.Where(static body => body.Length > 0).ToList();
+
+        Assert.Equal("LI:Kale:true", first);
+        Assert.Equal("LI:Leek:true", second);
+        Assert.Equal(2, posted.Count);
+        Assert.Contains("f0=1", posted[0], StringComparison.Ordinal);
+        Assert.Contains("f0=2", posted[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-58")]
+    public async Task TheFocusStaysOnARowWhosePostTakesItsTabStopAsync()
+    {
+        var posts = 0;
+        IPlanNode Stop(int index) => new ValueNode(_ => posts > 0 && index == 1 ? string.Empty : " tabindex=\"-1\"");
+        IPlanNode Selected(int index) => new ValueNode(_ => posts > 0 && index == 1 ? "true" : "false");
+        List<IPlanNode> tree = [new LiteralNode("<div id=\"w\"><ul class=\"tv\" role=\"tree\" data-aioros-tree data-change>")];
+        foreach (var (name, index) in Crops.Select(static (name, index) => (name, index)))
+        {
+            tree.AddRange([
+                new LiteralNode("<li role=\"treeitem\""), Stop(index), new LiteralNode(" aria-selected=\""), Selected(index),
+                new LiteralNode($"\"><div><label class=\"tvl\" style=\"display:contents\"><input type=\"radio\" hidden name=\"f0\" value=\"{index}\"><span>{name}</span></label></div></li>"),
+            ]);
+        }
+
+        tree.Add(new LiteralNode("</ul></div>"));
+        await using var stage = await Stage.StartAsync(string.Empty, site =>
+        {
+            site.Engine.Plan = new RenderPlan([], [.. tree], []);
+            site.Engine.Command = _ =>
+            {
+                posts++;
+                return ValueTask.CompletedTask;
+            };
+        });
+        var page = stage.Page;
+
+        var answered = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.ClickAsync("text=Kale");
+        await answered;
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var focused = await page.EvaluateAsync<string>("() => document.activeElement.tagName + ':' + document.activeElement.textContent + ':' + document.activeElement.getAttribute('aria-selected')");
+
+        Assert.Equal(1, posts);
+        Assert.Equal("LI:Kale:true", focused);
     }
 
     [Fact]
@@ -425,10 +516,11 @@ public sealed class KeyboardScriptTests
     {
         public IPage Page => page;
 
-        public static async Task<Stage> StartAsync(string markup)
+        public static async Task<Stage> StartAsync(string markup, Action<Site>? arrange = null)
         {
             var site = new Site();
             site.Engine.Plan = new RenderPlan([], [new LiteralNode(markup)], []);
+            arrange?.Invoke(site);
             var app = await HostAsync(site, [new PageDefinition("/keys", "Pages/keys/Page.axaml", _ => new Keyed(), [])]);
             var playwright = await Playwright.CreateAsync();
             var browser = await LaunchAsync(playwright);

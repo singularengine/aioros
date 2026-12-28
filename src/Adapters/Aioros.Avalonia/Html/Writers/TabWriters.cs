@@ -19,7 +19,7 @@ namespace Aioros.Avalonia.Html.Writers;
 /// the strip its theme draws around its items presenter, as shadcn's <c>TabsList</c> in Aioros.Cosmo), the selected
 /// one holding the hidden field that names its index, then one <c>role="tabpanel"</c> per tab, all but the selected one
 /// <c>hidden</c>. The framework's keyboard module selects a tab on a click or with the keys, without a request. The list
-/// takes its items panel's spacing as its gap and the panels take the content host's margin, whatever panel the template
+/// takes its items panel's spacing as its gap and its items presenter's margin once, around it (NAVIGATION-153), and the panels take the content host's margin, whatever panel the template
 /// lays them in.
 /// </summary>
 internal static class TabWriters
@@ -75,12 +75,14 @@ internal static class TabWriters
         }
 
         box.Append(strip is null && padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
+        var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
+        box.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
         var (flow, uniform) = Flow(tabs, strip is null, vertical);
         box.Append(flow);
+        box.Append(vertical ? "flex:none;max-width:100%;" : string.Empty);
         var orientation = vertical ? " aria-orientation=\"vertical\"" : string.Empty;
         context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class(uniform ? null : "c", box)}\">");
-        var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
-        var each = containers.Select(container => Tab(context, container, margin)).ToImmutableArray();
+        var each = containers.Select(container => Tab(context, container)).ToImmutableArray();
         var markup = each.FirstOrDefault() ?? Tab("button type=\"button\"", null, string.Empty);
         WriteHeaders(context, tabs, containers, choices, (markup, each));
         context.Plan.Literal("</div>");
@@ -95,11 +97,12 @@ internal static class TabWriters
     private static void WritePanels(HtmlContext context, TabControl tabs, IReadOnlyList<Control> containers, TabChoices choices, Thickness padding)
     {
         var panel = new StringBuilder();
-        var host = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost")?.Margin ?? default;
+        var content = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost");
+        var host = content?.Margin ?? default;
         var margin = new Thickness(padding.Left + host.Left, padding.Top + host.Top, padding.Right + host.Right, padding.Bottom + host.Bottom);
         panel.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
         panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : "flex:1 1 auto;min-height:0;");
-        var name = context.Sheet.Class("c", panel);
+        var name = content is null ? context.Sheet.Class("c", panel) : Hosted(context, content, panel);
         if (HidesEmpty(tabs))
         {
             var empty = "te" + CssValues.Hash(name);
@@ -110,6 +113,17 @@ internal static class TabWriters
         var (_, panels) = ItemParts.Bodies(context, tabs, containers, container => ListWriters.WriteTabContent(context, tabs, (TabItem)container));
         var markup = new ChoiceMarkup($"<div role=\"tabpanel\" hidden class=\"{name}\">", $"<div role=\"tabpanel\" class=\"{name}\">", null, "</div>");
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(choices.Items?.Getter, choices.Selected, markup, panels) { ItemsSource = choices.Items?.Spec, Selection = choices.Selection }, tabs, containers));
+    }
+
+    /// <summary>
+    /// The class of the panels' look, kept as the content host's, so a container query's setter on the tab control's
+    /// <c>Padding</c> or on the host's <c>Margin</c> is written under its <c>@container</c> as any control's look is
+    /// (Quiver's narrow side tabs, NAVIGATION-152).
+    /// </summary>
+    private static string Hosted(HtmlContext context, ContentPresenter content, StringBuilder panel)
+    {
+        context.Flags.Visit(content);
+        return context.Classes(content, "c", panel);
     }
 
     /// <summary>
@@ -148,7 +162,7 @@ internal static class TabWriters
         return (flow + (panel is StackPanel { Spacing: > 0 } items ? $"gap:{CssValues.Px(items.Spacing)};" : string.Empty), false);
     }
 
-    private static ChoiceMarkup Tab(HtmlContext context, Control container, Thickness margin)
+    private static ChoiceMarkup Tab(HtmlContext context, Control container)
     {
         var shown = container.IsVisible || context.Flags.ShownInOther(container);
         if (shown)
@@ -162,8 +176,8 @@ internal static class TabWriters
 
         var hidden = shown ? null : " hidden";
         return Holds(container)
-            ? Tab("div", (container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"") + hidden, ListWriters.TabClass(context, container, margin, SelectedLook))
-            : Tab("button type=\"button\"", (container.IsEffectivelyEnabled ? null : " disabled") + hidden, ListWriters.TabClass(context, container, margin, SelectedLook));
+            ? Tab("div", (container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"") + hidden, ListWriters.TabClass(context, container, SelectedLook))
+            : Tab("button type=\"button\"", (container.IsEffectivelyEnabled ? null : " disabled") + hidden, ListWriters.TabClass(context, container, SelectedLook));
     }
 
     private static ChoiceMarkup Tab(string element, string? disabled, string name) =>

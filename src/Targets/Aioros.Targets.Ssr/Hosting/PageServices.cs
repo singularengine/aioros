@@ -20,6 +20,7 @@ public static class PageServices
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton(options);
+        SingletonModelRefusal.Add(services);
         services.AddProxiedRequests();
         services.AddEngineCapacity();
         Development.DesignUser.AddPageUsers(services);

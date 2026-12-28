@@ -136,6 +136,14 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **When** "Lights" is pressed, then "Dock" is pressed carrying the answer's `_se`
 - **Then** the first answer carries `_se` holding the button's new content, and the second runs the dock handler and still writes "Lights on".
 
+### HANDLERS-25: A value a multi-binding shows is not kept as a handler's change
+
+*Precedent: a binding at `LocalValue` priority stays the property's source when a value is set over it, so the next value the binding produces replaces the one set (Avalonia 12.2.1 `src/Avalonia.Base/PropertyStore/ValueStore.cs:162-189`, `:202-232`), and a multi-binding's expression is a `MultiBindingExpression` (`src/Avalonia.Base/Data/Core/MultiBindingExpression.cs:11`), not the `BindingExpression` the plan follows; what a handler changed is what no binding gives. Found in the lab's Hall, whose calendar day press recorded the title its `MultiBinding` showed ("Tuesday 9 March · Evening") as a change of the press, so a later post that ran the page's code-behind (the lights switch) put it back over the session picked in between.*
+
+- **Given** a page whose title is a `MultiBinding` of the model's day and session, a "Tuesday" button with no command whose `Click` handler sets the day, and an "Afternoon" button whose command sets the session; the engine answers every post
+- **When** "Tuesday" is pressed, then "Afternoon", then "Tuesday" again, each post carrying the answer's `_se`
+- **Then** the answers show "Tuesday · Evening", "Tuesday · Afternoon" and "Tuesday · Afternoon", and the last carries no `_se` entry: the title's text is never recorded.
+
 ## Script
 
 ### HANDLERS-11: Sections a page's code reveals become visible as they scroll into view

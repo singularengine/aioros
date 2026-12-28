@@ -58,6 +58,14 @@ public sealed class SnapshotType
     /// </summary>
     public bool Shared { get; init; }
 
+    /// <summary>
+    /// For an object, what the type's own code proves of each field's value, by field: 1 when every value its code puts in
+    /// the field is an object it creates there, so the object is as new as the instance holding it, 2 when the items it
+    /// puts in that collection are such objects too, 0 otherwise. A restore writes only into objects this proves were
+    /// created for the request (<see cref="SnapshotRestore"/>); an empty array proves nothing.
+    /// </summary>
+    public ImmutableArray<byte> Owns { get; init; } = [];
+
     /// <summary>Copies the fields the snapshot keeps as the new model has them (a command, a delegate) from the first object to the second.</summary>
     public Action<object, object>? Lend { get; init; }
 }

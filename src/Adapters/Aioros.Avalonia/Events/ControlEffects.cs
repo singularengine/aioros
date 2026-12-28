@@ -14,7 +14,7 @@ namespace Aioros.Avalonia.Events;
 /// <summary>
 /// What the page's handlers changed on its controls, which the web keeps across posts as it keeps a library's travelling
 /// state: every post builds the page anew, so the classes a handler added or removed, the plain values it set (a number, a
-/// flag, a text, an enum; never a bound one) and the viewport handlers it released travel sealed in <c>_se</c> and are put
+/// flag, a text, an enum; never one a binding of any kind, a multi-binding included, gives the property) and the viewport handlers it released travel sealed in <c>_se</c> and are put
 /// back on the next post's page before anything else, as Blazor Server keeps a component's state and Web Forms its view
 /// state. Controls are named by their place in the logical tree, inside their keyed list item when they stand in one; what
 /// a post changed and put back stays with the control it was put on, named by the place it has when the answer is written,
@@ -100,7 +100,7 @@ internal static class ControlEffects
         foreach (var (scope, was) in before)
         {
             if (Equals(scope.RequestedThemeVariant, was) || scope.GetDiagnostic(ThemeVariantScope.RequestedThemeVariantProperty).Priority != BindingPriority.LocalValue
-                || Plans.LocalBindings.Of(scope, ThemeVariantScope.RequestedThemeVariantProperty) is not null)
+                || Plans.LocalBindings.HasBinding(scope, ThemeVariantScope.RequestedThemeVariantProperty))
             {
                 continue;
             }
@@ -173,7 +173,7 @@ internal static class ControlEffects
             {
                 control.SetValue(ContentControl.ContentProperty, text);
             }
-            else if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && Plans.LocalBindings.Of(control, property) is null)
+            else if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && !Plans.LocalBindings.HasBinding(control, property))
             {
                 control.SetValue(property, value.Value);
             }
@@ -253,7 +253,7 @@ internal static class ControlEffects
                 }
             }
             else if (!property.IsReadOnly && !property.IsDirect && Forms.ControlStates.Parses(property.PropertyType) && control.GetDiagnostic(property).Priority == BindingPriority.LocalValue
-                && Plans.LocalBindings.Of(control, property) is null && Convert.ToString(control.GetValue(property), CultureInfo.InvariantCulture) is { } text)
+                && !Plans.LocalBindings.HasBinding(control, property) && Convert.ToString(control.GetValue(property), CultureInfo.InvariantCulture) is { } text)
             {
                 values[property.IsAttached ? property.OwnerType.Name + "." + property.Name : property.Name] = text;
             }
@@ -263,7 +263,7 @@ internal static class ControlEffects
     }
 
     private static string? Content(Control control) =>
-        control is ContentControl { Content: string content } && control.GetDiagnostic(ContentControl.ContentProperty).Priority == BindingPriority.LocalValue && Plans.LocalBindings.Of(control, ContentControl.ContentProperty) is null ? content : null;
+        control is ContentControl { Content: string content } && control.GetDiagnostic(ContentControl.ContentProperty).Priority == BindingPriority.LocalValue && !Plans.LocalBindings.HasBinding(control, ContentControl.ContentProperty) ? content : null;
 
     private static string Text(Control root, Recorded recorded)
     {

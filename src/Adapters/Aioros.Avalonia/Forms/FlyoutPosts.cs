@@ -30,17 +30,13 @@ internal static class FlyoutPosts
         [control.ContextFlyout, FlyoutBase.GetAttachedFlyout(control), (control as Button)?.Flyout, (control as SplitButton)?.Flyout];
 
     /// <summary>
-    /// Keeps open the flyout whose content holds the control a post pressed or changed, unless the control is a button
-    /// running a command, which closes it as a menu item closes Avalonia's <c>MenuFlyout</c> and a link closes Radix's
-    /// navigation menu (Aioros.Cosmo's closes on a chosen link).
+    /// Keeps open the flyout whose content holds the control a post pressed or changed, a button running a command
+    /// included: Avalonia's <c>Flyout</c> closes only when it is dismissed or hidden (<c>PopupFlyoutBase.Hide</c>), never
+    /// on a press inside it, where a <c>MenuFlyout</c>'s and a <c>ContextMenu</c>'s item closes its menu
+    /// (<c>DefaultMenuInteractionHandler.Click</c>), which a menu's popover does on the web as well.
     /// </summary>
     public static void From(Control control)
     {
-        if (control is Button { Command: not null })
-        {
-            return;
-        }
-
         for (ILogical? node = control; node is not null; node = node.LogicalParent)
         {
             if (node is Control part && part.GetValue(OwnerProperty) is { } flyout)

@@ -5,7 +5,6 @@ using Aioros.Avalonia.Html.Panels;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
@@ -279,17 +278,6 @@ internal static class BoxStyles
     /// </summary>
     private static string Centered(Thickness margin, double maxWidth) =>
         Math.Abs(margin.Left - margin.Right) < 0.01 ? "auto" : $"max({CssValues.Px(margin.Left)},calc((100% - {CssValues.Px(maxWidth + margin.Right - margin.Left)}) / 2))";
-
-    /// <summary>
-    /// Keeps a button's text on one line, clipped by its box, when its content is a value its presenter shows as a text
-    /// that does not wrap: Avalonia's <c>ContentPresenter</c> builds a <c>TextBlock</c> for it (<c>CreateChild</c>, with
-    /// the presenter's <c>TextWrapping</c>, <c>NoWrap</c> unless a theme sets it, as Fluent's check box does), and a
-    /// button narrower than its text clips it (Trestle's "Seat here" in a narrow card, Rota's "Pass it on").
-    /// </summary>
-    public static string OneLine(ContentControl? control) =>
-        control is { Content: not null and not Control, ContentTemplate: null } && ItemLooks.Part<ContentPresenter>(control, "PART_ContentPresenter") is { Child: TextBlock { TextWrapping: TextWrapping.NoWrap } }
-            ? "white-space:pre;"
-            : string.Empty;
 
     public static void Size(StringBuilder style, Control control)
     {

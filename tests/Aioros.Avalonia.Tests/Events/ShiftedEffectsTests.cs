@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
@@ -27,6 +28,30 @@ public sealed class ShiftedEffectsTests(EngineFixture fixture)
             Assert.DoesNotContain("opacity", Rule(answer.Page, answer.Body, "name=\"_btn\""), StringComparison.Ordinal);
             Assert.Matches("^[0-9]+\tc\tlit\t1\n$", Effects(answer.Body));
         });
+    }
+
+    [Fact]
+    [Trait("AC", "HANDLERS-25")]
+    public async Task AValueAMultiBindingShowsIsNotKeptAsAHandlersChangeAsync()
+    {
+        var page = PageServer.Page("/titled", "Titled", _ => new Booking());
+        var first = new Booking();
+        var tuesday = await PressAsync(page, first, EngineFixture.Body(await fixture.RenderAsync(page, "light", first), first), "0|");
+        var second = new Booking { Day = "Tuesday" };
+        var afternoon = await PressAsync(page, second, tuesday, "1|Afternoon");
+        var third = new Booking { Day = "Tuesday", Session = "Afternoon" };
+        var again = await PressAsync(page, third, afternoon, "0|");
+
+        Assert.Contains("Tuesday · Evening", tuesday, StringComparison.Ordinal);
+        Assert.Contains("Tuesday · Afternoon", afternoon, StringComparison.Ordinal);
+        Assert.Contains("Tuesday · Afternoon", again, StringComparison.Ordinal);
+        Assert.Empty(Effects(again));
+    }
+
+    private async Task<string> PressAsync(Aioros.Pages.PageDefinition page, Booking model, string shown, string button)
+    {
+        var outcome = await fixture.Engine.PostAsync(page, [model], Names.Form(shown, ("_btn", button), ("_se", Effects(shown))), [], "light", planAnswers: false, TestContext.Current.CancellationToken);
+        return EngineFixture.Body(outcome.Page!, model);
     }
 
     private async Task<(CompiledPage Page, string Body)> AnswerAsync(Shifting model, params (string Key, string Value)[] fields)

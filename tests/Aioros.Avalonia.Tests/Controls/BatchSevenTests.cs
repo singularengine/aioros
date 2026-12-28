@@ -152,6 +152,18 @@ public sealed class BatchSevenTests(EngineFixture fixture)
         Assert.InRange(web["Afternoon"].Y - desktop["Afternoon"].Y, -2, 2);
     }
 
+    [Fact]
+    [Trait("AC", "TEXT-233")]
+    public async Task ANumberBoxWhoseMaximumIsBoundIsPlannedAsync()
+    {
+        const string Body = """<NumericUpDown Value="{Binding Crew}" Minimum="1" Maximum="{Binding Berths}" Width="140" HorizontalAlignment="Left" />""";
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Mooring(6), new Mooring(4));
+
+        Assert.Contains(" min=\"1\" max=\"6\"", EngineFixture.Body(page, new Mooring(6)), StringComparison.Ordinal);
+        Assert.Contains(" min=\"1\" max=\"4\"", EngineFixture.Body(page, new Mooring(4)), StringComparison.Ordinal);
+    }
+
     private async Task<(ImmutableDictionary<string, LaidOutText> Desktop, ImmutableDictionary<string, LaidOutText> Web)> TextsAsync(string body, CompiledPage page, int width, int height, object? model)
     {
         static ImmutableDictionary<string, LaidOutText> Keyed(IEnumerable<LaidOutText> texts) =>

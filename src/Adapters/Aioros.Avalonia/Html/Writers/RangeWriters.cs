@@ -211,7 +211,8 @@ internal static class RangeWriters
     /// <summary>
     /// The length a stretched native bar keeps inside its margins: its look fills its parent (<c>width:100%</c>), which a
     /// replaced element's margins are added to, so a bar with margins in a grid cell would pass the cell's edge, where
-    /// Avalonia arranges it in the cell less its margins (<c>Layoutable.ArrangeCore</c>); nothing for a bar without them.
+    /// Avalonia arranges it in the cell less its margins (<c>Layoutable.ArrangeCore</c>); nothing for a bar without them, or
+    /// whose margin is bound, which the plan writes in the element's own style for each render.
     /// </summary>
     private static string Inset(ProgressBar bar)
     {
@@ -219,7 +220,7 @@ internal static class RangeWriters
         var (stretched, length, margins) = vertical
             ? (bar.VerticalAlignment == VerticalAlignment.Stretch, bar.Height, bar.Margin.Top + bar.Margin.Bottom)
             : (bar.HorizontalAlignment == HorizontalAlignment.Stretch, bar.Width, bar.Margin.Left + bar.Margin.Right);
-        return stretched && double.IsNaN(length) && margins != 0 ? $"{(vertical ? "height" : "width")}:calc(100% - {CssValues.Px(margins)});" : string.Empty;
+        return stretched && double.IsNaN(length) && margins != 0 && !LocalBindings.IsBound(bar, Layoutable.MarginProperty) ? $"{(vertical ? "height" : "width")}:calc(100% - {CssValues.Px(margins)});" : string.Empty;
     }
 
     private static Format ProgressText(ProgressBar bar) =>

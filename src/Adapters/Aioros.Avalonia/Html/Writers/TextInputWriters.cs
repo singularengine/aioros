@@ -129,21 +129,45 @@ internal static class TextInputWriters
 
     public static void WriteNumericUpDown(HtmlContext context, NumericUpDown number, ParentKind parent)
     {
-        RequireLiteral(context, number, NumericUpDown.MinimumProperty, NumericUpDown.MaximumProperty, NumericUpDown.IncrementProperty, NumericUpDown.FormatStringProperty);
+        RequireLiteral(context, number, NumericUpDown.IncrementProperty, NumericUpDown.FormatStringProperty);
         ThemeLooks.ExpandTemplates(number);
         var field = number.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() ?? new TextBox();
         var frame = new Frame(number.Background, number.BorderBrush, number.BorderThickness, number.CornerRadius, number.Padding);
         var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
         var text = NumberTexts.Typed(number);
         Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
-        context.Plan.Literal(!text && number.Minimum != decimal.MinValue ? $" min=\"{Invariant(number.Minimum)}\"" : string.Empty);
-        context.Plan.Literal(!text && number.Maximum != decimal.MaxValue ? $" max=\"{Invariant(number.Maximum)}\"" : string.Empty);
+        Limit(context, number, text, ("min", NumericUpDown.MinimumProperty), decimal.MinValue);
+        Limit(context, number, text, ("max", NumericUpDown.MaximumProperty), decimal.MaxValue);
         context.Plan.Literal(text ? string.Empty : number.Increment is > 0 and not 1 ? $" step=\"{Invariant(number.Increment)}\"" : " step=\"any\"");
         Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
         context.Plan.Literal(ChangedFields.Checked(number, NumericUpDown.ValueProperty));
         context.Plan.Literal(" value=\"");
         TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, NumberTexts.Format(number));
         context.Plan.Literal("\">");
+    }
+
+    /// <summary>
+    /// A number input's limit: the model's value through a slot when the page binds it (Lock's crew count, whose maximum is
+    /// the boat's berths), so the plan writes each render's limit as Avalonia's box clamps to it; the literal value when it
+    /// is set; nothing for Avalonia's default, which no number reaches. A text input has none.
+    /// </summary>
+    private static void Limit(HtmlContext context, NumericUpDown number, bool text, (string Name, StyledProperty<decimal> Property) limit, decimal none)
+    {
+        if (text)
+        {
+            return;
+        }
+
+        if (LocalBindings.IsBound(number, limit.Property))
+        {
+            context.Plan.Literal($" {limit.Name}=\"");
+            TextWriters.WriteValue(context, number, limit.Property, Slots.FormatOf("invariant", null));
+            context.Plan.Literal("\"");
+            return;
+        }
+
+        var value = number.GetValue(limit.Property);
+        context.Plan.Literal(value != none ? $" {limit.Name}=\"{Invariant(value)}\"" : string.Empty);
     }
 
     public static void WriteAutoCompleteBox(HtmlContext context, AutoCompleteBox box, ParentKind parent)

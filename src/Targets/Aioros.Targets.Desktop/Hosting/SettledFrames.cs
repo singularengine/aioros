@@ -17,7 +17,8 @@ public static class SettledFrames
     /// <summary>
     /// Takes frames, each after <paramref name="next"/> has moved the page on by one, until <see cref="Stable"/> frames in
     /// a row, taken while <paramref name="animating"/> is false, are the same as the one before them, and gives back the
-    /// settled one; the frames left behind are disposed.
+    /// settled one; the frames left behind are disposed. No frame is taken while <paramref name="animating"/> is true but
+    /// the last, so a page whose animation never ends costs one capture.
     /// </summary>
     public static async Task<T?> WaitAsync<T>(Func<T?> capture, Func<T, T, bool> same, Func<bool> animating, Func<Task> next)
         where T : class, IDisposable
@@ -31,12 +32,14 @@ public static class SettledFrames
         for (var frame = 0; frame < Limit && unchanged < Stable; frame++)
         {
             await next();
-            if (capture() is not { } current)
+            var pending = animating();
+            if ((pending && frame < Limit - 1) || capture() is not { } current)
             {
+                unchanged = pending ? 0 : unchanged;
                 continue;
             }
 
-            if (animating())
+            if (pending)
             {
                 last?.Dispose();
                 (last, unchanged) = (current, 0);

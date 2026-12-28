@@ -46,7 +46,7 @@ internal static class ToggleWriters
         });
         var look = ToggleLooks.Of(context, toggle);
         style.Append(look?.Css ?? ToggleStyle(toggle, context.MinHeight(toggle)));
-        style.Append(BoxStyles.OneLine(toggle));
+        style.Append(OneLineTexts.Of(toggle));
         style.Append(Presses(toggle) ? "position:relative;" : string.Empty);
         var nested = Nested(toggle);
         context.Plan.Literal(nested ? "<span" : "<label");

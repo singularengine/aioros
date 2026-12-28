@@ -242,6 +242,14 @@ internal static class ControlStates
         [typeof(decimal?)] = static text => Nullable(text, static text => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? (amount, true) : null),
         [typeof(bool)] = static text => bool.TryParse(text, out var flag) ? (flag, true) : null,
         [typeof(bool?)] = static text => Nullable(text, static text => bool.TryParse(text, out var flag) ? (flag, true) : null),
+        [typeof(global::Avalonia.Styling.ThemeVariant)] = static text => text switch
+        {
+            "Light" => (global::Avalonia.Styling.ThemeVariant.Light, true),
+            "Dark" => (global::Avalonia.Styling.ThemeVariant.Dark, true),
+            "Default" => (global::Avalonia.Styling.ThemeVariant.Default, true),
+            "" => (null, true),
+            _ => null,
+        },
     };
 
     private static (object? Value, bool Parsed)? Nullable(string text, Func<string, (object? Value, bool Parsed)?> parse) => text.Length == 0 ? (null, true) : parse(text);

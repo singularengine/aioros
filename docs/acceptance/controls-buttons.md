@@ -751,3 +751,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a page whose code-behind handles `Click` on a `ToggleButton` (`Night`), a `CheckBox` (`Wrap`) and a `RadioButton` (`Wide`), none bound and none with a command, each handler logging the control's name and `IsChecked`
 - **When** the page is rendered, then a post presses `Night`, a second post presses it with its checked field posted as the first answer left it, a post presses `Wide`, and two posts press `Wrap` as the browser does, with its field ticked, then unticked
 - **Then** no control is marked `data-aioros-local`; each is written with a submit button that posts its press (the toggle and the radio button over the control, the check box's after it, pressed as it changes); the handler logs `Night True` then `Night False`, flipping from the state the post carried, `Wide True`, and `Wrap True` then `Wrap False`, the check box keeping the state the browser's click gave it.
+
+## Lab layouts, control batch 5
+
+### BUTTONS-338: A button spinner's content takes the room its template leaves it
+
+*Precedent: Fluent's `ButtonSpinner` docks its two 34 px repeat buttons in a `DockPanel` and gives the rest of its box to the `ContentPresenter`, which stretches its content across it (`HorizontalContentAlignment` `Stretch`, Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ButtonSpinner.xaml:83`, `:95-137`), and a text block clips to the box it is arranged in (`ClipToBoundsProperty.OverrideDefaultValue<TextBlock>(true)`, `src/Avalonia.Controls/TextBlock.cs:179`); the web's content box took its content's own width, so a text wider than the room was shown whole. Found in the lab's Press, whose 120 px crates spinner clips its number to a sliver on the desktop.*
+
+- **Given** a `ButtonSpinner` 120 px wide holding a bold 18 px text block "12800" with `12,4` margins, a second as wide holding a centered text, and a third with no width
+- **When** Avalonia renders them at 260 × 170 and the page is written and shown in Chromium at the same size
+- **Then** the web's pixels are the desktop's within 2%: the first number clipped to the room its margins leave, its repeat buttons whole, the second centered in its room and the third shown whole.

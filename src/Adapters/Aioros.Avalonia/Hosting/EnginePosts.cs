@@ -10,7 +10,8 @@ namespace Aioros.Avalonia.Hosting;
 /// <summary>
 /// A post the engine binds and runs on its thread: the page is realized, the form bound and its command run, then the
 /// page is written again with the prompts or notices the command left open, or, when the page's plan answers and the
-/// post left none, not written at all: the plan writes the answer from the models the command left. A post whose command
+/// post left none, not written at all: the plan writes the answer from the models the command left, unless its code chose a
+/// theme on the application, the window or a theme scope, which no model holds (ENGINE-991, ENGINE-992). A post whose command
 /// asked for another page (<c>leaves</c>) is not written either: its answer is a redirect. A page whose command waits on
 /// a prompt it opened stays realized when <c>keep</c> names it (<see cref="LivePrompts"/>).
 /// </summary>
@@ -33,9 +34,11 @@ internal static class EnginePosts
             Realization.Realize(window);
             page = new LivePage(window, root, models, Prompts.Watch(window));
             var watched = ChosenThemes.Watch(window);
+            var scopes = Events.ControlEffects.Scopes(root);
             var copy = Events.WebClipboard.Watch();
             PostStatus status;
             string? theme;
+            bool scoped;
             try
             {
                 Html.Panels.IntoView.Show(window);
@@ -46,11 +49,12 @@ internal static class EnginePosts
             finally
             {
                 theme = ChosenThemes.Taken(window, watched);
+                scoped = Events.ControlEffects.RecordScopes(root, scopes);
             }
 
             PageCultures.Following?.Adopt();
             ListWindows.Grow();
-            return Answer(page, status, planAnswers && theme is null, leaves, keep) with { Theme = theme, Copied = await copy.TextAsync() };
+            return Answer(page, status, planAnswers && theme is null && !scoped, leaves, keep) with { Theme = theme, Copied = await copy.TextAsync() };
         }
         finally
         {

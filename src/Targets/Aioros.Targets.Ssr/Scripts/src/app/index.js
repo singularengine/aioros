@@ -922,6 +922,7 @@ document.addEventListener("submit", async e => {
     return;
   }
   if (form !== currentForm() || e.defaultPrevented || s && s.getAttribute("formmethod") === "get") return;
+  chosenMenu = 0;
   if (posting) {
     e.preventDefault();
     if (queueRunning && s && s.name && !heldPress) heldPress = [s.name, s.value, shapeMarks(form)];
@@ -963,6 +964,21 @@ document.addEventListener("submit", async e => {
   markBusy(form);
 });
 let heldRange = null;
+const snapTick = (t, x) => {
+    const f = +t.dataset.aiorosTick,
+      lo = +t.min,
+      hi = +t.max,
+      p = lo + Math.floor((x - lo) / f) * f,
+      q = Math.min(hi, p + f);
+    return x >= (p + q) / 2 ? q : p;
+  },
+  nextTick = (t, by) => {
+    const v = +t.value,
+      lo = +t.min,
+      hi = +t.max,
+      n = snapTick(t, Math.min(hi, Math.max(lo, v + by)));
+    return Math.abs(n - v) > 1e-9 || (by > 0 ? v >= hi : v <= lo) ? n : Math.min(hi, Math.max(lo, lo + (Math.round((v - lo) / +t.dataset.aiorosTick) + Math.sign(by)) * +t.dataset.aiorosTick));
+  };
 document.addEventListener("keydown", e => {
   const t = e.target,
     c = t.dataset && t.type === "range" && t.dataset.aiorosSmall,
@@ -979,7 +995,7 @@ document.addEventListener("keydown", e => {
     by = d ? d * +c : p ? p * +t.dataset.aiorosLarge : 0;
   if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   e.preventDefault();
-  const x = Math.min(+t.max, Math.max(+t.min, +t.value + by));
+  const x = t.dataset.aiorosTick ? nextTick(t, by) : Math.min(+t.max, Math.max(+t.min, +t.value + by));
   if (x === +t.value) return;
   t.value = x;
   t.dispatchEvent(new Event("input", {
@@ -1006,6 +1022,7 @@ document.addEventListener("input", e => {
   const t = e.target,
     d = t.dataset && t.dataset.delay,
     th = t.dataset && t.dataset.throttle;
+  if (t.type === "range" && t.dataset.aiorosTick && +t.value !== snapTick(t, +t.value)) t.value = snapTick(t, +t.value);
   if (t.type === "range") t.style.setProperty("--v", t.value);
   if (th && t.name && !t.tl) t.tl = setTimeout(() => {
     t.tl = 0;

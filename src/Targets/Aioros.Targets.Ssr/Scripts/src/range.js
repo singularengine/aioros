@@ -2,12 +2,13 @@ const doc = document,
   rangeSelector = "[data-aioros-range]",
   rangeOf = g => {
     const [a, b] = g.querySelectorAll(":scope>input[type=range]"),
-      s = a.step === "any" ? 0 : +a.step;
+      t = a.dataset.aiorosTick || a.step,
+      s = t === "any" ? 0 : +t;
     return {
       a,
       b,
       s,
-      w: (a.step.split(".")[1] || "").length,
+      w: (t.split(".")[1] || "").length,
       lo: +a.min,
       hi: +a.max,
       v: getComputedStyle(a).writingMode.startsWith("vertical")

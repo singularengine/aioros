@@ -14,6 +14,39 @@ internal sealed class StyleSheet
     private readonly SortedSet<double> _hideAbove = [];
     private readonly SortedSet<double> _hideBelow = [];
 
+    /// <summary>The translucent control whose state rules are being written, which carry the custom properties its spread opacity reads (<see cref="Opacities"/>).</summary>
+    public Opacities? Spreading { get; set; }
+
+    /// <summary>Starts marking the looks of a control whose opacity can be spread over what it draws, unless another one's are being marked; the properties its motion animates, as given.</summary>
+    public IReadOnlySet<string> Begin(global::Avalonia.Controls.Control control, IReadOnlySet<string> animated)
+    {
+        if (Spreading is null && Opacities.Spreads(control, animated))
+        {
+            Spreading = new Opacities(control);
+        }
+
+        return animated;
+    }
+
+    /// <summary>A control's classes once its looks are marked, its spread opacity's with them and its look given the custom properties they read when one dims it.</summary>
+    public string? Spread(global::Avalonia.Controls.Control control, string? classes, StringBuilder style)
+    {
+        if (Spreading is not { } spreading || !ReferenceEquals(spreading.Owner, control))
+        {
+            return classes;
+        }
+
+        Spreading = null;
+        var marked = spreading.Mark(style.ToString());
+        if (spreading.Classes(this) is not { } spread)
+        {
+            return classes;
+        }
+
+        style.Clear().Append(marked);
+        return CssValues.Join(classes, spread);
+    }
+
     /// <summary>Where the rules the sheet is given are logged, in order, for a page the engine keeps (<see cref="WriteLog"/>).</summary>
     public WriteLog? Log { get; init; }
 
@@ -61,7 +94,7 @@ internal sealed class StyleSheet
             return string.Empty;
         }
 
-        var rules = string.Concat(look.States.Select(state => $":{state.Selector}{{{state.Rule.Replace(";", "!important;", StringComparison.Ordinal)}}}\n"));
+        var rules = string.Concat(look.States.Select(state => $":{state.Selector}{{{Spread(state.Rule).Replace(";", "!important;", StringComparison.Ordinal)}}}\n"));
         var name = "s" + CssValues.Hash(rules);
         AddRule(name, string.Concat(rules.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(rule => $".{name}{rule}\n")));
         return name;
@@ -73,7 +106,7 @@ internal sealed class StyleSheet
     /// </summary>
     public string Rules(IEnumerable<(string Selector, string Rule)> rules)
     {
-        var css = string.Concat(rules.Where(rule => rule.Rule.Length > 0).Select(rule => $"{rule.Selector}{{{rule.Rule.Replace(";", "!important;", StringComparison.Ordinal)}}}\n"));
+        var css = string.Concat(rules.Where(rule => rule.Rule.Length > 0).Select(rule => $"{rule.Selector}{{{Spread(rule.Rule).Replace(";", "!important;", StringComparison.Ordinal)}}}\n"));
         if (css.Length == 0)
         {
             return string.Empty;
@@ -83,6 +116,8 @@ internal sealed class StyleSheet
         AddRule(name, string.Concat(css.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(rule => $".{name}{rule}\n")));
         return name;
     }
+
+    private string Spread(string rule) => Spreading is { } spreading ? spreading.Mark(rule) : rule;
 
     private const string Contents = "[style*=\"display:contents\"]";
 

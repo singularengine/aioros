@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.LitPage">
+  <StackPanel>
+    <Button Name="Lights" Content="Lights off" Click="OnLights" />
+    <CheckBox Name="Dark" Content="Dark" IsCheckedChanged="OnDarkChanged" />
+  </StackPanel>
+</UserControl>

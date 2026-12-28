@@ -268,3 +268,13 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **Given** a served page holding a `DataGrid` whose `SelectedItem` is bound and whose rows have a context flyout, no row selected
 - **When** the visitor right-clicks a cell of the third row
 - **Then** the selection posts and the model's selected item is the third item, and the row's context menu is open once the page has answered.
+
+## Lab interactions, control batch 5
+
+### OVERLAY-32: A context menu closes once its item's press is answered
+
+*Precedent: Avalonia's menu closes when one of its items is clicked, unless the item stays open on click (`DefaultMenuInteractionHandler.Click`, Avalonia 12.2.1 `src/Avalonia.Controls/Platform/DefaultMenuInteractionHandler.cs:371-391`, closing the `MenuFlyoutPresenter`); the right click that opens a context menu over an item it selects keeps the menu open through the answer to that selection's post only (OVERLAY-23). When the selection posted nothing, the script still held the menu as chosen, and kept it open through the answer to its item's press. Found in the lab's Mend, whose repair menu stayed open after "Mark fixed", so the next click only closed it and what the visitor typed next was lost.*
+
+- **Given** a page in Chromium holding a list of labels with radios that post nothing as they change, the first checked and the second holding an element with a context menu whose item is a submit button
+- **When** the visitor right-clicks the second item and then presses the menu's item
+- **Then** the menu opens and its item's press is posted, and once the page has answered the menu is closed.

@@ -10,7 +10,7 @@ Sliders, progress bars, scroll bars, calendars and date and time pickers (`src/A
 
 - **Given** a `Slider`
 - **When** it is rendered
-- **Then** it is an `<input type="range" name="f{id}">` with its `min`, `max` and `value` (a slot when `Value` is bound), `step="any"` unless it snaps to ticks (then its `TickFrequency`), its value also as the `--v` property its fill is drawn from (which the framework's script follows while the thumb moves), and `disabled` when it is not enabled.
+- **Then** it is an `<input type="range" name="f{id}">` with its `min`, `max` and `value` (a slot when `Value` is bound), `step="any"` (a slider snapping to ticks carries its `TickFrequency` as `data-aioros-tick`, RANGES-182), its value also as the `--v` property its fill is drawn from (which the framework's script follows while the thumb moves), and `disabled` when it is not enabled.
 
 ### RANGES-02: Posted numbers move sliders
 
@@ -395,7 +395,7 @@ Given that range in Chromium with the framework's script, the sliders from 0 to 
 
 - **Given** a `Slider` from 0 to 100 with `SmallChange="5"` and `LargeChange="20"`, one with the default changes (1 and 10), and one snapping to ticks every 10
 - **When** they are rendered
-- **Then** the first keeps `step="any"` and carries `data-aioros-small="5"` and `data-aioros-large="20"`; the others carry neither, the snapping one stepping by its ticks (`step="10"`), as its keys do on the desktop.
+- **Then** the first keeps `step="any"` and carries `data-aioros-small="5"` and `data-aioros-large="20"`; the second carries neither; the snapping one keeps `step="any"` and carries its ticks and changes (`data-aioros-tick="10"`, `data-aioros-small="5"`, `data-aioros-large="10"`), which its keys step through as on the desktop (RANGES-182).
 
 ## Lab layouts, control batch 1
 
@@ -470,3 +470,13 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** a data grid whose 170 px template column holds a stack with `12,0` margins of a text and a red progress bar at 50, and a grid of `Auto` columns whose first holds a stack of a text and a red progress bar at 50
 - **When** Avalonia renders each at 400 × 240 and the page is written and shown in Chromium at the same size
 - **Then** the visible red fill of each is the desktop's within 5%: the grid's bar overhangs its stack by 27 px on each side, and the bar in the `Auto` column starts at the column's left edge as on the desktop.
+
+## Lab interactions, control batch 5
+
+### RANGES-182: A snapping slider keeps a value off its ticks until the visitor moves it
+
+*Precedent: Avalonia's `Slider` snaps only what the visitor's input gives it, a press or drag on its track (`MoveToPoint`, Avalonia 12.2.1 `src/Avalonia.Controls/Slider.cs:393`) and its arrow and page keys, which move to the next tick (`MoveToNextTick`, `:288-341`), through `SnapToTick` (`:434-476`), which picks the nearer of the ticks around the value and the upper one on a tie; a value its binding sets stays where it is, between ticks. A range input whose `step` is the tick frequency sanitizes its value to the nearest step at once (HTML's value sanitization of `input type=range`), so the first post wrote the snapped value into the model. Found in the lab's Winch, whose wind slider bound to 12 knots with ticks every 5 read 10 knots after a tab click.*
+
+- **Given** a `Slider` from 0 to 30 with `TickFrequency="5"` and `IsSnapToTickEnabled`, bound to a speed of 12, and the same slider set to 12 in the XAML
+- **When** they are rendered, and the second is shown in Chromium, where the visitor presses the right arrow, the left arrow twice and Page Up, and drags its thumb to 12.4, to 12.5 and to 29
+- **Then** the first input is written `step="any"`, its value 12, with `data-aioros-tick="5"`, `data-aioros-small="1"` and `data-aioros-large="10"`; the browser keeps the second at 12, so a post sends the value the model holds; the keys move it to 15, 10, 5 and 15, and the drags snap it to 10, 15 and 30.

@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
+             x:Class="Aioros.Avalonia.Tests.Pages.ScopedPage">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="Sheet" Color="#F4F1EA" /></ResourceDictionary>
+        <ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="Sheet" Color="#101418" /></ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <ThemeVariantScope Name="Scope" RequestedThemeVariant="Light">
+      <Border Background="{DynamicResource Sheet}" Height="20" />
+    </ThemeVariantScope>
+    <Button Name="Night" Content="Night" Click="OnNight" />
+    <Button Name="Idle" Content="Idle" Click="OnIdle" />
+  </StackPanel>
+</UserControl>

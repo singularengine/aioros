@@ -66,6 +66,10 @@ internal sealed class HtmlTreeWriter
         }
 
         WriteLogged(control, parent);
+        if (ReferenceEquals(_context.Sheet.Spreading?.Owner, control))
+        {
+            _context.Sheet.Spreading = null;
+        }
     }
 
     private void WriteLogged(Control control, ParentKind parent)

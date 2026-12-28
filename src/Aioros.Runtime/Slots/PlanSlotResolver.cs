@@ -273,6 +273,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             "path" => Paths.Getter(spec.Values[1]),
             "text" => _ => spec.Values[1],
             "int" or "long" or "double" or "bool" => Fixed(ConstantParameters.Read(spec.Values[1], spec.Values[0])),
+            var kind when ConstantParameters.IsEnum(kind) => Fixed(ConstantParameters.Read(spec.Values[1], kind)),
             _ => static _ => null,
         };
         var negate = spec.Values.Length > 2;

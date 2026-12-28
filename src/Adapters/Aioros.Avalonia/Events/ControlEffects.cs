@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.LogicalTree;
+using Avalonia.Styling;
 
 namespace Aioros.Avalonia.Events;
 
@@ -64,6 +65,34 @@ internal static class ControlEffects
         }
 
         root.SetValue(RecordedProperty, recorded);
+    }
+
+    /// <summary>The variant each theme scope of the page holds before a post's handlers run.</summary>
+    public static Dictionary<ThemeVariantScope, ThemeVariant?> Scopes(Control root) =>
+        root.GetLogicalDescendants().Prepend(root).OfType<ThemeVariantScope>().ToDictionary(static scope => scope, static scope => scope.RequestedThemeVariant);
+
+    /// <summary>
+    /// Records the variant the post's handlers set on a theme scope as its own value, which the plan cannot write since it is
+    /// no model's and which the page's later posts put back (ENGINE-992); whether they set any.
+    /// </summary>
+    public static bool RecordScopes(Control root, Dictionary<ThemeVariantScope, ThemeVariant?> before)
+    {
+        var recorded = root.GetValue(RecordedProperty) ?? new Recorded();
+        var set = false;
+        foreach (var (scope, was) in before)
+        {
+            if (Equals(scope.RequestedThemeVariant, was) || scope.GetDiagnostic(ThemeVariantScope.RequestedThemeVariantProperty).Priority != BindingPriority.LocalValue
+                || Plans.LocalBindings.Of(scope, ThemeVariantScope.RequestedThemeVariantProperty) is not null)
+            {
+                continue;
+            }
+
+            recorded.Entry(scope).Values[ThemeVariantScope.RequestedThemeVariantProperty.Name] = scope.RequestedThemeVariant?.ToString() ?? string.Empty;
+            set = true;
+        }
+
+        root.SetValue(RecordedProperty, recorded);
+        return set;
     }
 
     /// <summary>Puts back on a fresh page, laid out as the page that recorded it was, what the handlers of earlier posts changed, when the post carries it; whether it carried any.</summary>

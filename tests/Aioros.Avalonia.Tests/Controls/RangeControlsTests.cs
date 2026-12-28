@@ -22,7 +22,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         var html = ControlHarness.OrdinalBody(page, new Levels { Volume = 75 });
         Assert.Null(page.Failure);
         Assert.Matches("<input type=\"range\" name=\"f0\"(?: data-aioros-local=\"\")? min=\"0\" max=\"100\" step=\"any\" value=\"75\" data-change data-throttle=\"100\" class=\"[^\"]+\" style=\"--v:75\">", html);
-        Assert.Matches("<input type=\"range\" name=\"f1\"(?: data-aioros-local=\"\")? min=\"-5\" max=\"5\" step=\"0.5\" value=\"2.5\" class=\"[^\"]+\" style=\"--v:2.5\" disabled>", html);
+        Assert.Matches("<input type=\"range\" name=\"f1\"(?: data-aioros-local=\"\")? min=\"-5\" max=\"5\" step=\"any\" value=\"2.5\" data-aioros-tick=\"0.5\" data-aioros-small=\"1\" data-aioros-large=\"10\" class=\"[^\"]+\" style=\"--v:2.5\" disabled>", html);
     }
 
     [Fact]

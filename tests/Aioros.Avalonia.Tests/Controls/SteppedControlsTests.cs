@@ -40,8 +40,8 @@ public sealed class SteppedControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(await fixture.CompileAsync(Body));
 
         Assert.Matches("<input type=\"range\"[^>]* step=\"any\"[^>]* data-aioros-small=\"5\" data-aioros-large=\"20\"", html);
-        Assert.Single(Regex.Matches(html, "data-aioros-small"));
-        Assert.Matches("<input type=\"range\"[^>]* step=\"10\"", html);
+        Assert.Equal(2, Regex.Count(html, "data-aioros-small"));
+        Assert.Matches("<input type=\"range\"[^>]* step=\"any\"[^>]* data-aioros-tick=\"10\" data-aioros-small=\"5\" data-aioros-large=\"10\"", html);
     }
 
     [Fact]

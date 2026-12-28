@@ -84,6 +84,54 @@ public sealed class ThemedPageTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-991")]
+    public async Task AThemeThePagesCodeSetsOnItsWindowBecomesTheVisitorsThemeAsync()
+    {
+        var page = PageServer.Page("/lit", "Lit", _ => new Handling());
+        async Task<(string? Theme, string? Body)> PostAsync(string theme, bool planAnswers, bool check)
+        {
+            var model = new Handling();
+            var html = EngineFixture.Body(await fixture.RenderAsync(page, theme, model), model);
+            var form = check ? Names.Form(html, ("f0", "on")) : Names.Form(html, ("_btn", "0|"));
+            var outcome = await fixture.Engine.PostAsync(page, [model], form, [], theme, planAnswers, TestContext.Current.CancellationToken);
+            return (outcome.Theme, outcome.Page is { } answer ? EngineFixture.Body(answer, model) : null);
+        }
+
+        var planned = await PostAsync("light", planAnswers: true, check: false);
+        var engine = await PostAsync("light", planAnswers: false, check: false);
+        var back = await PostAsync("dark", planAnswers: true, check: false);
+        var checkedBox = await PostAsync("light", planAnswers: true, check: true);
+
+        Assert.Equal(["dark", "dark", "light", "dark"], [planned.Theme, engine.Theme, back.Theme, checkedBox.Theme]);
+        Assert.Contains("Lights on", planned.Body, StringComparison.Ordinal);
+        Assert.Contains("Lights on", engine.Body, StringComparison.Ordinal);
+        Assert.Contains("Lights off", back.Body, StringComparison.Ordinal);
+        Assert.NotNull(checkedBox.Body);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-992")]
+    public async Task AThemeVariantThePagesCodeSetsOnAThemeScopeIsWrittenAndKeptAsync()
+    {
+        var page = PageServer.Page("/scoped", "Scoped", _ => new Handling());
+        var first = new Handling();
+        var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", first), first);
+        var night = await fixture.Engine.PostAsync(page, [first], Names.Form(html, ("_btn", "0|")), [], "light", planAnswers: true, TestContext.Current.CancellationToken);
+        var shown = night.Page is { } answer ? EngineFixture.Body(answer, first) : string.Empty;
+        var effects = Regex.Match(shown, "name=\"_se\" value=\"([^\"]*)\"");
+        var second = new Handling();
+        var idle = await fixture.Engine.PostAsync(page, [second], Names.Form(shown, ("_btn", "1|"), ("_se", System.Net.WebUtility.HtmlDecode(effects.Groups[1].Value))), [], "light", planAnswers: true, TestContext.Current.CancellationToken);
+        var kept = idle.Page is { } again ? EngineFixture.Body(again, second) : string.Empty;
+
+        Assert.Null(night.Theme);
+        Assert.Contains("color-scheme:dark", night.Page!.Css + shown, StringComparison.Ordinal);
+        Assert.Contains("#101418", night.Page.Css + shown, StringComparison.Ordinal);
+        Assert.Contains("RequestedThemeVariant", System.Net.WebUtility.HtmlDecode(effects.Groups[1].Value), StringComparison.Ordinal);
+        Assert.Equal(["idle"], second.Log);
+        Assert.Contains("#101418", idle.Page!.Css + kept, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-582")]
     public async Task AFieldWhoseChangeThePagesCodeHandlesChangesFromTheValueTheVisitorLeftAsync()
     {

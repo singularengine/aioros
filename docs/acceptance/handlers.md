@@ -2,7 +2,7 @@
 
 A page's own handlers of discrete input events (its code-behind, a control of the app's) run on the server: the browser sends the event and Avalonia's arguments for it, the engine raises it on the page instance it renders, so the same handler runs as on the desktop, and the page is answered and morphed as a command's post is (`src/Adapters/Aioros.Avalonia/Events`, the `events` script module). What a handler changes on its controls travels sealed with the page, so the next post's fresh page shows it too.
 
-21 criteria. Each has an identifier and exactly one test.
+22 criteria. Each has an identifier and exactly one test.
 
 ## Marks
 
@@ -127,6 +127,14 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **Given** a page whose tile's tap handler lights the tile (adds the class `lit`) and adds a note to the list above it, and whose button's command takes a note away
 - **When** a tap is posted, then the button is pressed carrying the answer's `_se`, then pressed again carrying that answer's `_se`
 - **Then** each answer writes the tile lit and the button and the caption below it unchanged, and each `_se` names one change: the tile's class. The notes the list box holds do not move the tile's name, and a control in an item of a list without keys travels no change.
+
+### HANDLERS-24: What a button's click handler changed is kept on the next post
+
+*Precedent: Avalonia keeps a local value a handler sets until something sets it again (`AvaloniaObject.SetValue` at `BindingPriority.LocalValue`, Avalonia 12.2.1 `src/Avalonia.Base/AvaloniaObject.cs:313`), so a button whose `Click` renames it keeps its new name through every later input; the text a content presenter shows for content that is no control is built anew from the content whenever the presenter is attached again or the content changes (`src/Avalonia.Controls/Presenters/ContentPresenter.cs:475-481`, `:591-595`, `:774-787`), so it is the content that is the button's name. A tab control hosts its selected content presenter, so the selected tab's content is a logical child of both the tab and the tab control (`src/Avalonia.Controls/TabControl.cs:184`, `ContentPresenter.cs:587-588`) and is named once. A press posts the button rather than an event (`_btn`), and only a raised event's changes travelled; a button with no command is pressed only for its handlers. Found in the lab's Dojo, whose "Lights off" button read "Lights on" after its press and "Lights off" again once a row of its grid was picked, and in Tailor, whose "Lights" press, above a tab control, failed while the change was in review.*
+
+- **Given** a page whose "Lights" button, with no command, has a `Click` handler that renames it "Lights on", and whose "Dock" button's `Click` handler logs and moves "Lights" into another panel, above a tab control whose tabs hold text; the build names no handler site for a button's click (GENERATOR-454)
+- **When** "Lights" is pressed, then "Dock" is pressed carrying the answer's `_se`
+- **Then** the first answer carries `_se` holding the button's new content, and the second runs the dock handler and still writes "Lights on".
 
 ## Script
 

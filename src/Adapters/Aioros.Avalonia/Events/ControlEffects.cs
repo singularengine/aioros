@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.LogicalTree;
+using Avalonia.Styling;
 
 namespace Aioros.Avalonia.Events;
 
@@ -66,6 +67,52 @@ internal static class ControlEffects
         root.SetValue(RecordedProperty, recorded);
     }
 
+    /// <summary>
+    /// Runs a press, recording what the pressed control's own click handlers changed on the page, as a raised event's changes
+    /// are (HANDLERS-24): a button with no command, whose press runs only its handlers, or a control whose click the app's
+    /// code handles.
+    /// </summary>
+    public static async ValueTask<T> PressedAsync<T>(Control root, Control? pressed, Func<ValueTask<T>> press)
+    {
+        var before = pressed is Button { Command: null } || (pressed is not null && HandledEvents.Calls(pressed, HandledEvents.Clicked)) ? Snapshot(root) : null;
+        var pressedResult = await press();
+        if (before is not null)
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Record(root, before);
+        }
+
+        return pressedResult;
+    }
+
+    /// <summary>The variant each theme scope of the page holds before a post's handlers run.</summary>
+    public static Dictionary<ThemeVariantScope, ThemeVariant?> Scopes(Control root) =>
+        root.GetLogicalDescendants().Prepend(root).OfType<ThemeVariantScope>().ToDictionary(static scope => scope, static scope => scope.RequestedThemeVariant);
+
+    /// <summary>
+    /// Records the variant the post's handlers set on a theme scope as its own value, which the plan cannot write since it is
+    /// no model's and which the page's later posts put back (ENGINE-992); whether they set any.
+    /// </summary>
+    public static bool RecordScopes(Control root, Dictionary<ThemeVariantScope, ThemeVariant?> before)
+    {
+        var recorded = root.GetValue(RecordedProperty) ?? new Recorded();
+        var set = false;
+        foreach (var (scope, was) in before)
+        {
+            if (Equals(scope.RequestedThemeVariant, was) || scope.GetDiagnostic(ThemeVariantScope.RequestedThemeVariantProperty).Priority != BindingPriority.LocalValue
+                || Plans.LocalBindings.Of(scope, ThemeVariantScope.RequestedThemeVariantProperty) is not null)
+            {
+                continue;
+            }
+
+            recorded.Entry(scope).Values[ThemeVariantScope.RequestedThemeVariantProperty.Name] = scope.RequestedThemeVariant?.ToString() ?? string.Empty;
+            set = true;
+        }
+
+        root.SetValue(RecordedProperty, recorded);
+        return set;
+    }
+
     /// <summary>Puts back on a fresh page, laid out as the page that recorded it was, what the handlers of earlier posts changed, when the post carries it; whether it carried any.</summary>
     public static bool Restore(Window window, Control root, IReadOnlyDictionary<string, string> form)
     {
@@ -122,7 +169,11 @@ internal static class ControlEffects
 
         foreach (var (name, text) in entry.Values)
         {
-            if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && Plans.LocalBindings.Of(control, property) is null)
+            if (control is ContentControl && name == ContentControl.ContentProperty.Name)
+            {
+                control.SetValue(ContentControl.ContentProperty, text);
+            }
+            else if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && Plans.LocalBindings.Of(control, property) is null)
             {
                 control.SetValue(property, value.Value);
             }
@@ -143,7 +194,7 @@ internal static class ControlEffects
     {
         var numbers = new Dictionary<UInt128, int>();
         var outside = 0;
-        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null))
+        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null && !Presented(control)).Distinct())
         {
             var item = Html.Templating.ItemIdentity.Around(control);
             int number;
@@ -165,6 +216,10 @@ internal static class ControlEffects
         }
     }
 
+    /// <summary>Whether the control is what a content control's presenter built for content that is no control, which it builds anew from the content.</summary>
+    private static bool Presented(Control control) =>
+        control.Parent is ContentControl { Content: not Control, Presenter: { } presenter } && ReferenceEquals(presenter.Child, control);
+
     /// <summary>Whether the control is an item a bound list generated, or stands in one.</summary>
     private static bool Listed(Control control, Control root)
     {
@@ -182,6 +237,11 @@ internal static class ControlEffects
     private static State StateOf(Control control)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Content(control) is { } content)
+        {
+            values[ContentControl.ContentProperty.Name] = content;
+        }
+
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in AvaloniaPropertyRegistry.Instance.GetRegistered(control).Concat(AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(control.GetType())))
         {
@@ -201,6 +261,9 @@ internal static class ControlEffects
 
         return new State([.. control.Classes.Where(name => !name.StartsWith(':') && !bound.Contains(name))], values, WebViewports.Listens(control));
     }
+
+    private static string? Content(Control control) =>
+        control is ContentControl { Content: string content } && control.GetDiagnostic(ContentControl.ContentProperty).Priority == BindingPriority.LocalValue && Plans.LocalBindings.Of(control, ContentControl.ContentProperty) is null ? content : null;
 
     private static string Text(Control root, Recorded recorded)
     {

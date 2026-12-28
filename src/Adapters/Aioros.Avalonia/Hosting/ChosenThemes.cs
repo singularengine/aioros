@@ -7,7 +7,8 @@ namespace Aioros.Avalonia.Hosting;
 
 /// <summary>
 /// The theme a post's code sets on the application (<c>Application.Current.RequestedThemeVariant</c>, a desktop app's
-/// theme switch). Every visitor's page is hosted by one application, and each page's window names its own variant, so
+/// theme switch) or on its window (<c>TopLevel.RequestedThemeVariant</c>, the same property added to the top level), which
+/// is the visitor's page here (ENGINE-991). Every visitor's page is hosted by one application, and each page's window names its own variant, so
 /// while a post runs the application holds the posting visitor's variant, which the code reads as the desktop's reads
 /// its own (<c>Application.ActualThemeVariant</c>) and any set of another variant changes; the set is taken as the posting
 /// visitor's (the post's own execution context names it), the visitor's variant is held again, and once no post runs the
@@ -51,13 +52,13 @@ internal static class ChosenThemes
             _own = application.RequestedThemeVariant;
         }
 
-        var box = new Choice(window.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light);
+        var box = new Choice(window.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light, window.RequestedThemeVariant);
         Chosen.Value = box;
         Hold(application, box.Visitor);
         return box;
     }
 
-    /// <summary>The theme the post chose, its window restyled with it; null when it chose none. The application's variant is put back once no watched post runs.</summary>
+    /// <summary>The theme the post chose on the application or on its window, the window restyled with it; null when it chose none. The application's variant is put back once no watched post runs.</summary>
     public static string? Taken(Window window, StrongBox<ThemeVariant?>? watched)
     {
         if (watched is null || Application.Current is not { } application)
@@ -71,7 +72,7 @@ internal static class ChosenThemes
             Hold(application, _own);
         }
 
-        if (watched.Value is not { } chosen)
+        if ((watched.Value ?? (watched is Choice { } choice && !Equals(window.RequestedThemeVariant, choice.Window) ? window.RequestedThemeVariant : null)) is not { } chosen)
         {
             return null;
         }
@@ -94,8 +95,11 @@ internal static class ChosenThemes
         }
     }
 
-    private sealed class Choice(ThemeVariant visitor) : StrongBox<ThemeVariant?>
+    private sealed class Choice(ThemeVariant visitor, ThemeVariant? window) : StrongBox<ThemeVariant?>
     {
         public ThemeVariant Visitor { get; } = visitor;
+
+        /// <summary>The variant the visitor's window held as the post began, which a handler's set on the window changes.</summary>
+        public ThemeVariant? Window { get; } = window;
     }
 }

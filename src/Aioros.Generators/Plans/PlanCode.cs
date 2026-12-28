@@ -43,10 +43,11 @@ internal static class PlanCode
     public static bool EmitsConverters(Compilation compilation) =>
         compilation.GetTypeByMetadataName(ConverterEntry) is not null && compilation.GetTypeByMetadataName(ValueConverter) is not null;
 
-    /// <summary>The types the XAML names as data types and the binding target types converters are given, each returned only when asked for.</summary>
-    public static string Types(Compilation compilation, IEnumerable<string> dataTypes)
+    /// <summary>The types the XAML names as data types, the enums whose members it names with <c>x:Static</c> (GENERATOR-725) and the binding target types converters are given, each returned only when asked for.</summary>
+    public static string Types(Compilation compilation, IEnumerable<string> dataTypes, IEnumerable<string> staticTypes)
     {
-        var types = dataTypes.Concat(TargetTypes).Distinct(StringComparer.Ordinal)
+        var enums = staticTypes.Select(compilation.GetTypeByMetadataName).OfType<INamedTypeSymbol>().Where(static type => type.TypeKind == TypeKind.Enum).Select(MetadataName);
+        var types = dataTypes.Concat(TargetTypes).Concat(enums).Distinct(StringComparer.Ordinal)
             .Select(compilation.GetTypeByMetadataName).OfType<INamedTypeSymbol>()
             .Where(type => !type.IsUnboundGenericType && type.TypeParameters.IsEmpty && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
             .OrderBy(MetadataName, StringComparer.Ordinal);

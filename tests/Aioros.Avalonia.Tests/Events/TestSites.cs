@@ -34,6 +34,7 @@ internal static class TestSites
         .. At<MenuedPage>("Menued", "Archive", 'l'),
         .. At<ThemedPage>("Themed", "Light", 'C'),
         .. At<SwitchedPage>("Switched", "Dark", 'C'),
+        .. At<LitPage>("Lit", "Dark", 'C'),
         .. At<GriddedPage>("Gridded", "Editable", 'C'),
         .. At<GriddedPage>("Gridded", "Jump", 't'),
         new(typeof(IntoViewPage), 'B'),

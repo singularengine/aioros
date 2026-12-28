@@ -3123,3 +3123,29 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a content control bound to a notice whose template selector holds an `info` and a `warn` template, each with a button whose command parameter is the notice
 - **When** the page is planned and rendered for an `info` notice and for a `warn` notice, from the plan and from the plans file
 - **Then** each render is byte for byte Avalonia's, both buttons named by their structural id.
+
+## Lab interactions, control batch 5
+
+### ENGINE-991: A theme the page's code sets on its window becomes the visitor's theme
+
+*Precedent: Avalonia's `TopLevel.RequestedThemeVariant` is `ThemeVariantScope.RequestedThemeVariantProperty` added to the top level (Avalonia 12.2.1 `src/Avalonia.Controls/TopLevel.cs:85-86`), as `Application.RequestedThemeVariant` is (`src/Avalonia.Controls/Application.cs:58-59`), so a handler's `TopLevel.GetTopLevel(this).RequestedThemeVariant = ThemeVariant.Dark` restyles the desktop's one window as the application's variant does (ENGINE-581); on the web each page's window is the visitor's, so the variant the handler sets on it is the visitor's choice. Found in the lab's Carpool (a `CheckBox`'s `IsCheckedChanged`) and Dojo (a `Button`'s `Click`, which also renames the button), whose posts the engine ran and then left to the plan, which wrote the light page with the button's old text; batch 4's Cipher and Rinse turned dark only because their posts went to the engine for other reasons.*
+
+- **Given** a page whose button's `Click` handler sets `TopLevel.RequestedThemeVariant` to `Light` when the top level's `ActualThemeVariant` is `Dark` and to `Dark` otherwise and renames the button `Lights on` or `Lights off`, and whose `CheckBox`'s `IsCheckedChanged` handler sets the top level's variant to `Dark` when it is checked and `Light` when it is not
+- **When** a visitor in the light theme presses the button, once with the page's plan answering and once with the engine answering, a visitor in the dark theme presses it with the plan answering, and a post checks the box with the plan answering
+- **Then** the outcomes name `dark`, `dark`, `light` and `dark`, and none is left to the plan: the engine writes each answer in the theme chosen, the button reading `Lights on` in the first two and `Lights off` in the third.
+
+### ENGINE-992: A theme variant the page's code sets on a theme scope is written and kept
+
+*Precedent: Avalonia restyles a `ThemeVariantScope`'s subtree with the variant set on it (`ThemeVariantScope.RequestedThemeVariantProperty`, Avalonia 12.2.1 `src/Avalonia.Controls/ThemeVariantScope.cs:15-16`, resolved by `StyledElement.ActualThemeVariant`), and keeps a local value until something sets another; the value a handler sets is not the model's, so the plan, which writes a scope from its binding or its XAML, cannot write it, and the next post's page, built anew, loses it unless it travels with what the page's code changed (`_se`, HANDLERS-22). Raised with ENGINE-991: a theme set by code on the application, the window or a scope must all reach the answer.*
+
+- **Given** a page whose `ThemeVariantScope`, `Light` in the XAML, holds a border whose background is a `DynamicResource` its light and dark dictionaries give, a button whose `Click` handler sets the scope's `RequestedThemeVariant` to `Dark`, and a second button whose handler changes nothing
+- **When** the first button is pressed with the page's plan answering, and the second from that answer with the plan answering
+- **Then** the first outcome names no theme and is written by the engine, the scope `color-scheme:dark` with the dark background, carrying the scope's variant in `_se`; the second answer still writes the scope dark.
+
+### ENGINE-993: A command parameter given as an enum member is planned
+
+*Precedent: Avalonia's `{x:Static m:Wind.East}` gives the button's `CommandParameter` the enum value at load, and the button passes it to `CanExecute` and `Execute` (Avalonia 12.2.1 `src/Avalonia.Controls/Button.cs:371-373`, `:623`), so a `RelayCommand<Wind>` gets a `Wind`; the plan carried a constant parameter only as text, a number or a flag (ENGINE-781), and an enum kept the page off the plan. A converter's enum parameter is already carried by its type's name and found among the generated plan types (`PlanConverters.TryParameter`). Found while building the lab's Winch, whose wind buttons kept `/` on the engine.*
+
+- **Given** a page whose buttons pass `{x:Static m:Wind.East}` and `{x:Static m:Wind.West}` to a `RelayCommand<Wind>` that cannot execute for the wind already set (`West`), with the enum's type among the plan types, and the same page with it not listed
+- **When** each is planned, and `East` is pressed through the plan
+- **Then** the first is reusable, `East` written enabled and `West` disabled, and the press sets the wind to `East` through the plan; the second fails, naming the parameter the plan cannot follow, so the engine answers it.

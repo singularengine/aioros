@@ -110,6 +110,31 @@ internal sealed class XamlPage
             .OfType<string>();
 
     /// <summary>
+    /// The CLR names of the types whose members the file names with <c>{x:Static prefix:Type.Member}</c> in any attribute,
+    /// also inside a binding, each resolved from the namespaces in scope there.
+    /// </summary>
+    public IEnumerable<string> StaticTypes() => _root is null
+        ? []
+        : _root.DescendantsAndSelf()
+            .SelectMany(element => element.Attributes().SelectMany(attribute => Statics(attribute.Value)).Select(text => StaticMember(element, text)))
+            .OfType<string>()
+            .Select(member => member.Substring(8, member.LastIndexOf('.') - 8));
+
+    private static IEnumerable<string> Statics(string value)
+    {
+        for (var start = value.IndexOf("{x:Static ", StringComparison.Ordinal); start >= 0; start = value.IndexOf("{x:Static ", start + 1, StringComparison.Ordinal))
+        {
+            var end = value.IndexOf('}', start);
+            if (end < 0)
+            {
+                yield break;
+            }
+
+            yield return value.Substring(start, end - start + 1);
+        }
+    }
+
+    /// <summary>
     /// The member paths of every binding in the file: a <c>{Binding}</c> or <c>{CompiledBinding}</c> attribute and a
     /// <c>Binding</c> element's <c>Path</c>, whatever their scope.
     /// </summary>

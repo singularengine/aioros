@@ -1132,3 +1132,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a scroll viewer holding a left-aligned `*,320` grid with a `MaxWidth` of 1100, whose star column holds a card with a carousel of a wide first slide and a narrow second one, and whose second column holds `Booking`
 - **When** Avalonia renders it at 1400 × 400 and the page is written and laid out in Chromium at the same size
 - **Then** `Booking` starts within 2 px of where the desktop draws it, under 900 px: the slides not shown add nothing to the carousel's width.
+
+## Lab looks, control batch 5
+
+### LAYOUT-240: A translucent control blends its content over its own dimmed fill
+
+*Precedent: Avalonia's Skia renderer applies a visual's opacity to each thing it draws, multiplying it into the paint, and draws no layer for it unless `SkiaOptions.UseOpacitySaveLayer` is set (Avalonia 12.2.1 `src/Skia/Avalonia.Skia/DrawingContextImpl.cs:719-748`, `SkiaOptions.cs:26`), so a dimmed control's content is drawn translucent over its dimmed fill; CSS `opacity` composites the element as one group, so the content hid the fill under it before the group was dimmed. The web writes a translucent control whose content is written as elements with its own fill and border dimmed and the opacity on its content, each state's opacity included. Found in the lab's Peal, whose absent ringers' badges, inside a toggle at `Opacity="0.55"`, were nearly white on the web and the toggle's grey on the desktop.*
+
+- **Given** a toggle button at `Opacity="0.55"`, `1` while checked, holding a light badge, unchecked, a second one checked, a border at `Opacity="0.5"` with no child, and a slider at 80 of 100 below them
+- **When** Avalonia renders them at 300 × 220 and the page is written and shown in Chromium at the same size
+- **Then** the two toggles' elements carry the `ao` class and the childless border keeps its plain `opacity:0.5`; the web's pixels are the desktop's within 3%, and the middle of the unchecked badge is the dimmed toggle's grey and the slider's track is filled up to its thumb, each channel within 4 of the desktop's: the dimming's own CSS properties leave the other controls' properties alone (found in the lab's Wavelength, whose speed slider lost its fill while the change was in review).

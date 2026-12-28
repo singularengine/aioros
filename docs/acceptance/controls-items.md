@@ -1152,3 +1152,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a sortable data grid over a computed list `Shown` and two buttons, `Add`, whose command adds a finisher and raises `Shown`, and `Note`, whose command raises nothing
 - **When** each button is posted to the engine and to the plan, and in Chromium the grid is sorted by its first column and then given the answer to `Add`
 - **Then** the answers to `Add` mark the table `data-aioros-unsort` and those to `Note` do not, the first render neither; and the sort module drops the sort on the marked table: the rows are in the list's order (`Cara,Abe,Bo,Dee`) and no header has `aria-sort`.
+
+## Lab interactions, control batch 5
+
+### ITEMS-381: A grid whose list a post replaced drops its selection
+
+*Precedent: Avalonia's data grid sets `SelectedItem = null` after it builds the view of a new `ItemsSource` (`DataGrid.OnItemsSourcePropertyChanged`, Avalonia.Controls.DataGrid 12.1.2 `src/Avalonia.Controls.DataGrid/DataGrid.cs:932`), selecting the view's current item only for a list that is already a collection view, and its two-way binding writes `null` back to the model, so a filter that replaces the list leaves nothing selected; ITEMS-380 drops the visitor's sort for the same replacement. Found in the lab's Dojo, whose group filter left the web with the old candidate selected and Pass enabled, where the desktop's side panel emptied and Pass disabled.*
+
+- **Given** a data grid over a computed list `Shown`, its `SelectedItem` bound two way to `Selected`, the second finisher, a `ComboBox` whose bound `SelectedIndex` sets a group and raises `Shown`, and a button whose command raises `Shown`
+- **When** the combo box's change is posted, with the grid's row as the page wrote it, and the button is pressed, each to the engine and to the plan
+- **Then** after each post the model's `Selected` is `null`.

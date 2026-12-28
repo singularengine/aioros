@@ -119,7 +119,7 @@ internal static class SplitWriters
         BoxStyles.Fill(style, spinner.Background, spinner.BorderBrush, spinner.BorderThickness, spinner.CornerRadius, default);
         style.Append("display:inline-flex;flex-direction:row;align-items:stretch;overflow:hidden;");
         style.Append(spinner.MinHeight > 0 ? $"min-height:{CssValues.Px(spinner.MinHeight)};" : string.Empty);
-        var content = new StringBuilder("flex:1 1 auto;display:flex;align-items:center;");
+        var content = new StringBuilder("flex:1 1 auto;min-width:0;display:flex;flex-direction:column;");
         content.Append(spinner.Padding != default ? $"padding:{BoxStyles.Edges(spinner.Padding)};" : string.Empty);
         var left = spinner.ButtonSpinnerLocation == Location.Left;
         context.Plan.Literal("<div");
@@ -131,7 +131,15 @@ internal static class SplitWriters
         }
 
         context.Plan.Literal($"<div class=\"{context.Sheet.Class(null, content)}\">");
-        context.Content(spinner.Content);
+        if (spinner.Content is Control shown)
+        {
+            context.Write(shown, ParentKind.Single);
+        }
+        else
+        {
+            context.Content(spinner.Content);
+        }
+
         context.Plan.Literal("</div>");
         if (!left)
         {

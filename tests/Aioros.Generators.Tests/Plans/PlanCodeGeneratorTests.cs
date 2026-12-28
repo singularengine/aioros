@@ -338,6 +338,29 @@ public sealed class PlanCodeGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-725")]
+    public void EnumTypesTheXamlNamesWithXStaticArePlanTypes()
+    {
+        const string Models = """
+            namespace App.Models;
+
+            public sealed class Board { }
+            public enum Wind { West, East }
+            public enum Mood { Calm, Stormy }
+            public static class Shapes { public const string Round = "round"; }
+            """;
+        var assembly = new GeneratorHarness()
+            .Source(Models)
+            .Xaml("Pages/Page.axaml", """<StackPanel><Button CommandParameter="{x:Static vm:Wind.East}" /><TextBlock Text="{Binding Path=., ConverterParameter={x:Static vm:Shapes.Round}}" /></StackPanel>""", "Board")
+            .Run()
+            .Load();
+        var all = (ImmutableArray<PlanType>)assembly.GetType("Aioros.Generated.AiorosTypes")!.GetProperty("All")!.GetValue(null)!;
+
+        Assert.Equal(["App.Models.Board", "App.Models.Wind"], all.Select(type => type.Name));
+        Assert.Equal(assembly.GetType("App.Models.Wind"), all.Single(type => type.Name == "App.Models.Wind").Resolve());
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-58")]
     public async Task CommandShapesAreGeneratedAndAwaitedAsync()
     {

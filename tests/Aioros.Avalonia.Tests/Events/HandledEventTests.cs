@@ -190,6 +190,23 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
         Assert.All(["s1", "s2", "s3"], name => Assert.Matches("opacity:0[;}]", Style(revealed, null, name)));
     }
 
+    [Fact]
+    [Trait("AC", "HANDLERS-24")]
+    public async Task WhatAButtonsClickHandlerChangedIsKeptOnTheNextPostAsync()
+    {
+        var page = PageServer.Page("/lit", "Lit", _ => new Handling());
+        var first = new Handling();
+        var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", first), first);
+        var lit = await fixture.Engine.PostAsync(page, [first], Controls.Names.Form(html, ("_btn", "0|")), [], "light", planAnswers: true, TestContext.Current.CancellationToken);
+        var shown = lit.Page is { } answer ? EngineFixture.Body(answer, first) : string.Empty;
+        var second = new Handling();
+        var idle = await fixture.Engine.PostAsync(page, [second], Controls.Names.Form(shown, ("_btn", "1|"), ("_se", Effects(shown))), [], "dark", planAnswers: false, TestContext.Current.CancellationToken);
+
+        Assert.Contains("Lights on", Effects(shown), StringComparison.Ordinal);
+        Assert.Equal(["dock"], second.Log);
+        Assert.Contains("Lights on", idle.Page is { } again ? EngineFixture.Body(again, second) : string.Empty, StringComparison.Ordinal);
+    }
+
     private static List<string> Input(Handling model) => [.. model.Log.Where(static line => !line.StartsWith("viewport ", StringComparison.Ordinal))];
 
     private static string Button(string body) => System.Net.WebUtility.HtmlDecode(Regex.Match(body, "name=\"_btn\" value=\"([^\"]+)\"").Groups[1].Value);

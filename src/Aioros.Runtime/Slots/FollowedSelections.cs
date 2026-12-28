@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using Aioros.Runtime.Rendering;
 
 namespace Aioros.Runtime.Slots;
@@ -12,28 +13,80 @@ namespace Aioros.Runtime.Slots;
 /// row (<c>row-item</c>) follows the collection view Avalonia's <c>DataGrid</c> keeps current with its selection: a reset
 /// clears the selection, then the view's <c>ResetCurrencyValues</c> makes current the selected item if the view still
 /// holds it, or else its first item, and the grid selects the current item, all inside the code that refreshed the view
-/// (ITEMS-350).
+/// (ITEMS-350). A grid whose list's owner raises the list and gives another instance builds a view of the new list and
+/// selects nothing (<c>DataGrid.OnItemsSourcePropertyChanged</c>), so the row's path is written <c>null</c> (ITEMS-381).
 /// </summary>
 internal sealed class FollowedSelections : IDisposable
 {
-    private readonly INotifyCollectionChanged _items;
     private readonly object? _scope;
     private readonly ValueGetter _selected;
     private readonly Action<object?, object?> _select;
     private readonly bool _rows;
+    private readonly ValueGetter _list;
+    private readonly INotifyPropertyChanged? _owner;
+    private readonly string _member;
+    private object? _shown;
 
-    private FollowedSelections(INotifyCollectionChanged items, object? scope, ValueGetter selected, Action<object?, object?> select, bool rows)
+    private FollowedSelections(object? scope, (ValueGetter Selected, Action<object?, object?> Select, bool Rows) selection, (ValueGetter List, object? Owner, string Member) source)
     {
-        (_items, _scope, _selected, _select, _rows) = (items, scope, selected, select, rows);
-        _items.CollectionChanged += Changed;
+        (_scope, (_selected, _select, _rows), (_list, _, _member)) = (scope, selection, source);
+        _owner = _rows ? source.Owner as INotifyPropertyChanged : null;
+        Watch(_list(scope));
+        if (_owner is not null)
+        {
+            _owner.PropertyChanged += Raised;
+        }
     }
 
-    public static IDisposable? Of(SlotSpec field, object? scope, MemberPaths paths) =>
-        field is { Kind: "choice-item" or "row-item", Path: { } path, Argument: { } items } && paths.Getter(items)(scope) is INotifyCollectionChanged and IEnumerable list
-            ? new FollowedSelections((INotifyCollectionChanged)list, scope, paths.Getter(path), paths.Setter(path), field.Kind == "row-item")
-            : null;
+    public static IDisposable? Of(SlotSpec field, object? scope, MemberPaths paths)
+    {
+        if (field is not { Kind: "choice-item" or "row-item", Path: { } path, Argument: { } items })
+        {
+            return null;
+        }
 
-    public void Dispose() => _items.CollectionChanged -= Changed;
+        var list = paths.Getter(items);
+        var rows = field.Kind == "row-item";
+        var dot = items.LastIndexOf('.');
+        var owner = dot < 0 ? scope : paths.Getter(items[..dot])(scope);
+        return list(scope) is INotifyCollectionChanged || (rows && owner is INotifyPropertyChanged)
+            ? new FollowedSelections(scope, (paths.Getter(path), paths.Setter(path), rows), (list, owner, items[(dot + 1)..]))
+            : null;
+    }
+
+    public void Dispose()
+    {
+        Watch(null);
+        if (_owner is not null)
+        {
+            _owner.PropertyChanged -= Raised;
+        }
+    }
+
+    private void Watch(object? list)
+    {
+        if (_shown is INotifyCollectionChanged before)
+        {
+            before.CollectionChanged -= Changed;
+        }
+
+        _shown = list;
+        if (list is INotifyCollectionChanged after)
+        {
+            after.CollectionChanged += Changed;
+        }
+    }
+
+    private void Raised(object? sender, PropertyChangedEventArgs change)
+    {
+        if ((!string.IsNullOrEmpty(change.PropertyName) && change.PropertyName != _member) || _list(_scope) is var list && ReferenceEquals(list, _shown))
+        {
+            return;
+        }
+
+        Watch(list);
+        _select(_scope, null);
+    }
 
     private void Changed(object? sender, NotifyCollectionChangedEventArgs change)
     {
@@ -42,7 +95,7 @@ internal sealed class FollowedSelections : IDisposable
             return;
         }
 
-        var held = ((IEnumerable)_items).Cast<object?>().ToList();
+        var held = ((IEnumerable)sender!).Cast<object?>().ToList();
         if (_rows && change.Action == NotifyCollectionChangedAction.Reset)
         {
             _select(_scope, null);

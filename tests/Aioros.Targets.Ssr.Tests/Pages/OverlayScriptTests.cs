@@ -280,6 +280,31 @@ public sealed class OverlayScriptTests
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-32")]
+    public async Task AContextMenuClosesOnceItsItemsPressIsAnsweredAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <div role="radiogroup">
+              <label id="l1"><input type="radio" name="f0" value="0" checked>One</label>
+              <label id="l2"><input type="radio" name="f0" value="1"><span class="ctx" data-aioros-overlay data-aioros-context="m1"><span id="two">Two</span>
+                <div popover id="m1" role="menu" data-aioros-overlay class="menu cm" style="width:150px;height:80px;padding:0;border:0"><button type="submit" name="_btn" value="0|" role="menuitem" tabindex="-1" id="c1">Mark fixed</button></div></span></label>
+            </div>
+            """);
+        var page = stage.Page;
+
+        await page.ClickAsync("#two", new() { Button = MouseButton.Right });
+        await page.WaitForFunctionAsync("() => document.getElementById('m1').matches(':popover-open')");
+        var posted = page.WaitForRequestAsync(request => request.Method == "POST");
+        await page.ClickAsync("#c1");
+        var body = Uri.UnescapeDataString((await posted.WaitAsync(TestContext.Current.CancellationToken)).PostData ?? string.Empty);
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var open = await page.EvaluateAsync<bool>("() => document.getElementById('m1').matches(':popover-open')");
+
+        Assert.Contains("_btn=0|", body, StringComparison.Ordinal);
+        Assert.False(open);
+    }
+
+    [Fact]
     [Trait("AC", "OVERLAY-22")]
     public async Task AContextMenuOpenedBeforeTheOverlayModuleLoadsOpensOnceItHasAsync()
     {

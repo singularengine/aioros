@@ -1314,3 +1314,13 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a page whose bindings read `Feed^.Counted` (with a `StringFormat` holding braces), `Path=ExitPoll^` (with a `FallbackValue`), a plain `Title` whose `StringFormat` holds a caret, and a `MultiBinding`'s `<Binding Path="Feed^.Declared" />`, a desktop-only page binding `Feed^`, and a page marked `a:Web.Live="True"` binding `Feed^`
 - **When** the page registry is generated
 - **Then** each of the three stream paths is one `warning AIOROS093` at its file, line and column naming the path, saying the web writes the value the stream holds as the page is written and that marking the page `a:Web.Live` pushes each value the stream gives; the plain binding, the desktop-only page and the live page report nothing, since a live page's stream follows the streams its plan reads (SSR-920).
+
+## Lab plans, control batch 5
+
+### GENERATOR-725: The enum types the XAML names with x:Static are plan types
+
+*Precedent: a plan names the types it needs by name and finds them among the generated plan types, never through `Type.GetType` (GENERATOR-57); a command parameter given as `{x:Static m:Wind.East}` is a value of `Wind` the plan has to give the command (ENGINE-993).*
+
+- **Given** an app whose page passes `{x:Static m:Wind.East}` as a command parameter, `{x:Static m:Shapes.Round}` as a converter parameter, where `Shapes` is a static class, and whose models declare an enum `Mood` the XAML never names
+- **When** the plan types are generated
+- **Then** `App.Models.Wind` is among them and resolves to the enum; `Shapes` and `Mood` are not.

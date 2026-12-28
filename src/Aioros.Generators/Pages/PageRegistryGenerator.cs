@@ -209,7 +209,8 @@ public sealed class PageRegistryGenerator : IIncrementalGenerator
 
         if (Plans.PlanCode.EmitsTypes(compilation))
         {
-            output.AddSource("AiorosTypes.g.cs", Plans.PlanCode.Types(compilation, files.SelectMany(file => XamlPage.Parse(file.Text).DataTypes())));
+            var pages = files.Select(file => XamlPage.Parse(file.Text)).ToList();
+            output.AddSource("AiorosTypes.g.cs", Plans.PlanCode.Types(compilation, pages.SelectMany(page => page.DataTypes()), pages.SelectMany(page => page.StaticTypes())));
         }
 
         if (Plans.PlanCode.EmitsCommands(compilation))

@@ -705,3 +705,11 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** the page is laid out at 500 and at 1000 px on both targets
 - **Then** the content starts 36 px further from its tab header at 1000 px than at 500 px, at the same places on the web as on the desktop.
 
+
+### NAVIGATION-153: A tab strip's items presenter margin is kept once, around the strip
+
+*Precedent: Fluent's `TabControl` template lays its tabs in one `ItemsPresenter` (`TabControl.xaml:35-37`), so a `Margin` a style gives `PART_ItemsPresenter`, or Fluent's own `TabControlTopPlacementItemMargin` (`TabControl.xaml:60-62`), is laid around the whole strip, once (`Layoutable.ArrangeCore`). Found in the lab's Conductor, whose left tabs take a `12,16,0,0` presenter margin: the web added it to every tab, so each row stood 16 px further from the one above than on the desktop.*
+
+- **Given** a left-placed `TabControl` with three tabs whose `PART_ItemsPresenter` has the margin `12,16,0,0`
+- **When** the page is laid out on both targets
+- **Then** the tab headers start at the same places on the web as on the desktop: the first 16 px down and 12 px in, the next ones as close to it as the tabs' own margins put them.

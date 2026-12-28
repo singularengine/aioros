@@ -92,7 +92,7 @@ internal static class ListWriters
         BoxStyles.Fill(style, strip.Background, strip.BorderBrush, strip.BorderThickness, strip.CornerRadius, strip.Padding);
         style.Append("flex-direction:row;flex-wrap:wrap;");
         context.Plan.Literal($"<div role=\"radiogroup\"{ItemParts.PostsChange(strip)} class=\"{context.Classes(strip, "c", style)}\">");
-        var tab = containers.Count > 0 ? TabClass(context, containers[0], default) : string.Empty;
+        var tab = containers.Count > 0 ? TabClass(context, containers[0]) : string.Empty;
         var markup = new ChoiceMarkup($"<label class=\"{tab}\">", $"<label class=\"{tab}\">", ItemParts.Input(context, multiple: false), "</label>");
         WriteChoices(context, strip, containers, markup, container => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Row, Looked(container)));
         context.Plan.Literal("</div>");
@@ -304,7 +304,7 @@ internal static class ListWriters
         style.Append(double.IsFinite(line) && line > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
     }
 
-    public static string TabClass(HtmlContext context, Control container, Thickness strip, string selected = ItemLooks.Checked)
+    public static string TabClass(HtmlContext context, Control container, string selected = ItemLooks.Checked)
     {
         var button = selected != ItemLooks.Checked;
         var style = new StringBuilder("position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;");
@@ -317,8 +317,7 @@ internal static class ListWriters
         var padding = item.Padding + (ItemLooks.Part<ContentPresenter>(item, "PART_ContentPresenter")?.Margin ?? default);
         style.Append(padding != default ? $"padding:{BoxStyles.Edges(padding)};" : button ? "padding:0;" : string.Empty);
         Sizing(style, item);
-        var margin = new Thickness(item.Margin.Left + strip.Left, item.Margin.Top + strip.Top, item.Margin.Right + strip.Right, item.Margin.Bottom + strip.Bottom);
-        style.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
+        style.Append(item.Margin != default ? $"margin:{BoxStyles.Edges(item.Margin)};" : string.Empty);
         style.Append(root.CornerRadius != default ? $"border-radius:{CssValues.Px(root.CornerRadius.TopLeft)};" : string.Empty);
         style.Append(root.BorderThickness != default ? $"border-width:{BoxStyles.Edges(root.BorderThickness)};border-style:solid;" : button ? "border-width:0;" : string.Empty);
         style.Append(!item.IsEffectivelyEnabled && item.Opacity < 1 ? $"opacity:{CssValues.Num(item.Opacity)};" : string.Empty);

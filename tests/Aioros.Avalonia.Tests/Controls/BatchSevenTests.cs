@@ -180,6 +180,28 @@ public sealed class BatchSevenTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-153")]
+    public async Task ATabStripsItemsPresenterMarginIsKeptOnceAroundTheStripAsync()
+    {
+        const string Body = """
+            <TabControl TabStripPlacement="Left">
+              <TabControl.Styles>
+                <Style Selector="TabControl /template/ ItemsPresenter#PART_ItemsPresenter"><Setter Property="Margin" Value="12,16,0,0" /></Style>
+                <Style Selector="TabItem"><Setter Property="Margin" Value="0,2" /><Setter Property="MinHeight" Value="0" /></Style>
+              </TabControl.Styles>
+              <TabItem Header="Release"><TextBlock Text="Board" /></TabItem>
+              <TabItem Header="Nightly"><TextBlock Text="Night" /></TabItem>
+              <TabItem Header="Docs"><TextBlock Text="Site" /></TabItem>
+            </TabControl>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var (desktop, web) = await TextsAsync(Body, page, 600, 400, null);
+        string[] tabs = ["Release", "Nightly", "Docs"];
+
+        Assert.Equal(tabs.Select(tab => (Math.Round(desktop[tab].X), Math.Round(desktop[tab].Y))), tabs.Select(tab => (Math.Round(web[tab].X), Math.Round(web[tab].Y))));
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-233")]
     public async Task ANumberBoxWhoseMaximumIsBoundIsPlannedAsync()
     {

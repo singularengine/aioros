@@ -21,7 +21,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             """);
 
         var html = EngineFixture.Body(page);
-        Assert.Matches("<aside popover id=\"side\" class=\"pv[0-9a-f]+\"><div[^>]*>Pane</div></aside><div class=\"c\" style=\"flex:1 1 0;min-width:0;isolation:isolate\"><div[^>]*>Main</div>", html);
+        Assert.Matches("<aside popover id=\"side\" class=\"pv[0-9a-f]+\"><div[^>]*>Pane</div></aside><div class=\"c\" style=\"flex:1 1 0;min-width:0\"><div[^>]*>Main</div>", html);
         Assert.Contains("@media (max-width:699.98px)", page.Css, StringComparison.Ordinal);
     }
 

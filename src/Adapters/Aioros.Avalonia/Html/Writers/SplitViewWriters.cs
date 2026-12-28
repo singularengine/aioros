@@ -59,7 +59,7 @@ internal static class SplitViewWriters
             context.Write(content, ParentKind.Single);
         }
 
-        context.Plan.Literal("</aside><div class=\"c\" style=\"flex:1 1 0;min-width:0;isolation:isolate\">");
+        context.Plan.Literal($"</aside><div class=\"c\" style=\"flex:1 1 0;min-width:0{(MayOverlay(split) ? ";isolation:isolate" : string.Empty)}\">");
         if (split.Content is Control main)
         {
             context.Write(main, ParentKind.Single);

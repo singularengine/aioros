@@ -736,7 +736,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 - **Given** an open overlay split view with a white 150 px pane over content holding a red border raised with `ZIndex="5"`
 - **When** it is laid out in Chromium beside Avalonia's render
-- **Then** the pane's area shows no red on either target: the content is a stacking context of its own under the pane.
+- **Then** the pane's area shows no red on either target: the content of a split view whose pane can overlay it is a stacking context of its own under the pane, and an inline one is written as before.
 
 ### NAVIGATION-155: A tool tip placed at the pointer opens beside the pointer
 

@@ -249,6 +249,8 @@ doc.addEventListener("focusout", e => {
   v && !v.contains(e.relatedTarget) && delete v.dataset.off;
 });
 doc.addEventListener("pointerdown", e => {
+  const v = closest(e.target, ".tip");
+  v && e.pointerType == "mouse" && (v.dataset.off = "");
   const w = closest(e.target, "[data-aioros-click]");
   w && (w.o = byId(w.dataset.aiorosClick)?.matches(":popover-open"));
 }, true);

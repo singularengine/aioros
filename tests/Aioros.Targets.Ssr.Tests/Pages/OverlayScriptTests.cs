@@ -435,6 +435,10 @@ public sealed class OverlayScriptTests
         await page.Clock.RunForAsync(301);
         await page.HoverAsync("#one");
         var delayed = (await page.EvaluateAsync<bool>(Skipping), await page.EvaluateAsync<string>(Delay, "t1"));
+        var rested = await page.EvaluateAsync<bool>(Shown, "t1");
+        await page.Mouse.DownAsync(new() { Button = MouseButton.Right });
+        await page.Mouse.UpAsync(new() { Button = MouseButton.Right });
+        var pressed = await page.EvaluateAsync<bool>(Shown, "t1");
         await page.ClickAsync("#two");
         await page.HoverAsync("#three");
         var clicked = await page.EvaluateAsync<bool>(Shown, "t2");
@@ -447,6 +451,7 @@ public sealed class OverlayScriptTests
         Assert.Equal((true, "0s, 0s", true), skipped);
         Assert.False(escaped);
         Assert.Equal((false, "0.4s, 0.4s"), delayed);
+        Assert.Equal((true, false), (rested, pressed));
         Assert.False(clicked);
         Assert.True(tabbed);
     }

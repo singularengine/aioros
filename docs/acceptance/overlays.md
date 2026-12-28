@@ -77,7 +77,7 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **When** the mouse rests on the first
 - **Then**
   - Its tip shows after the delay
-  - Escape hides it while the pointer stays; leaving it and resting on the second within 300 ms shows the second's tip at once, and after more than 300 ms with no tip shown the delay applies again; a click's focus does not show a tip and Tab's focus does.
+  - Escape hides it while the pointer stays, and so does a press of any mouse button on its control (a right press opening a context menu included), as Avalonia's `ToolTipService` closes the tip on every button down (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTipService.cs:96-102`); leaving it and resting on the second within 300 ms shows the second's tip at once, and after more than 300 ms with no tip shown the delay applies again; a click's focus does not show a tip and Tab's focus does.
 
 ### OVERLAY-09: Hover triggers open their popovers after their delays
 

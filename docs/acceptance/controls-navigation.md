@@ -728,6 +728,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ## Lab interactions, control batch 8
 
+### NAVIGATION-156: An overlay pane covers the content's raised parts
+
+*Precedent: Fluent's split view draws its pane in `PART_PaneRoot` with `ZIndex="100"` beside `ContentRoot`, which holds the content (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/SplitView.xaml:40-60`), and a `ZIndex` orders a control only among its panel's children, so nothing in the content draws over an open pane. Found in the lab's Baize, whose data grid's sticky header showed through the overlay pane at 390 px.*
+
+- **Given** an open overlay split view with a white 150 px pane over content holding a red border raised with `ZIndex="5"`
+- **When** it is laid out in Chromium beside Avalonia's render
+- **Then** the pane's area shows no red on either target: the content is a stacking context of its own under the pane.
+
 ### NAVIGATION-155: A tool tip placed at the pointer opens beside the pointer
 
 *Precedent: `ToolTip.Placement` defaults to `Pointer` (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTip.cs:42`) and `VerticalOffset` to 20 (`:54`); for that placement the positioner anchors the popup's top left to a 1 × 1 rectangle at the pointer's last position, offset by the tip's offsets, with the bottom-right gravity (`src/Avalonia.Controls/Primitives/PopupPositioning/IPopupPositioner.cs:480-488`), and the tip stays where it opened. Found in the lab's Punch, whose shift tips opened below and right of the pointer on the desktop and above their row on the web.*

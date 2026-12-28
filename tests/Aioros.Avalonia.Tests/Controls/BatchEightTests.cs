@@ -211,6 +211,25 @@ public sealed class BatchEightTests(EngineFixture fixture)
         Assert.All(desktop.Zip(web), pair => Assert.InRange(pair.Second, pair.First - 3, pair.First + 3));
     }
 
+    [Fact]
+    [Trait("AC", "NAVIGATION-156")]
+    public async Task AnOverlayPaneCoversTheContentsRaisedPartsAsync()
+    {
+        const string Body = """
+            <SplitView DisplayMode="Overlay" IsPaneOpen="True" OpenPaneLength="150" PaneBackground="White" Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <SplitView.Pane><TextBlock Text="Pane" /></SplitView.Pane>
+              <Grid><Border Background="Red" ZIndex="5" /></Grid>
+            </SplitView>
+            """;
+
+        var (desktop, web) = await RedAreasAsync(Body, 320, 220, [(20, 40, 100, 100), (200, 40, 80, 100)]);
+
+        Assert.InRange(desktop[0], 0, 50);
+        Assert.InRange(web[0], 0, 50);
+        Assert.InRange(desktop[1], 7000, 8000);
+        Assert.InRange(web[1], 7000, 8000);
+    }
+
     private async Task<(double[] Desktop, double[] Web)> RedAreasAsync(string body, int width, int height, (int X, int Y, int Width, int Height)[] regions)
     {
         var page = await fixture.CompileAsync(body);

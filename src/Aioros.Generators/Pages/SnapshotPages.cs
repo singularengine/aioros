@@ -22,6 +22,8 @@ internal sealed class SnapshotPages
     private readonly List<IReadOnlyList<(string Source, INamedTypeSymbol? Model)>> _pages = [];
     private readonly Dictionary<string, (List<string> Forgotten, List<(string Path, Location At)> Kept)> _files = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Location> _shown = [];
+    private readonly Dictionary<int, Location> _closures = [];
+    private readonly HashSet<int> _rebuilt = [];
     private ViewModelGraph _graph = null!;
 
     public SnapshotPages(GeneratorOutput output, Compilation compilation, ReferencedProjects? referenced, IReadOnlyDictionary<string, (string Path, string Text)> sources)
@@ -73,6 +75,7 @@ internal sealed class SnapshotPages
         forgotten.UnionWith(Drawn());
         Reach(roots, forgotten, slots);
         var replays = Replays(forgotten);
+        _rebuilt.UnionWith(replays.SelectMany(replay => Built(_graph.Types[replay >> 16], replay & 0xFFFF)));
         return "Page([" + string.Join(", ", roots.Select(static root => root is null ? "null" : SnapshotCode.Root(root))) + "], ["
             + string.Join(", ", forgotten.OrderBy(static key => key).Select(Number)) + "], [" + string.Join(", ", replays.Select(Number)) + "])";
     }
@@ -107,6 +110,12 @@ internal sealed class SnapshotPages
             var type = _graph.Types[key >> 16];
             var field = type.Fields![key & 0xFFFF];
             _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UncarriedState, Declared(field.Symbol) ?? at, field.Declaring.Name + "." + field.Member, field.Type.ToDisplayString(), field.Shape!.Why, field.Member));
+        }
+
+        foreach (var closure in _closures.Where(closure => !_rebuilt.Contains(closure.Key)).OrderBy(static closure => closure.Key))
+        {
+            var field = _graph.Types[closure.Key >> 16].Fields![closure.Key & 0xFFFF];
+            _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UncarriedClosures, Declared(field.Symbol) ?? closure.Value, field.Declaring.Name + "." + field.Member, field.Type.ToDisplayString(), field.Member));
         }
     }
 
@@ -200,6 +209,11 @@ internal sealed class SnapshotPages
             yield return item;
         }
 
+        foreach (var (_, part) in type.Parts ?? [])
+        {
+            yield return part;
+        }
+
         for (var index = 0; index < (type.Fields?.Count ?? 0); index++)
         {
             var field = type.Fields![index];
@@ -214,8 +228,37 @@ internal sealed class SnapshotPages
                 _shown[key] = at;
             }
 
+            if (!_closures.ContainsKey(key) && field.Symbol is IFieldSymbol or IPropertySymbol && Closures(field.Type) && Rewritten(field))
+            {
+                _closures[key] = at;
+            }
+
             yield return held;
         }
+    }
+
+    /// <summary>Whether a value of the type is a delegate or holds delegates: a lambda, a method group, a list or a dictionary of them.</summary>
+    private static bool Closures(ITypeSymbol type) => type switch
+    {
+        { TypeKind: TypeKind.Delegate } or { SpecialType: SpecialType.System_Delegate or SpecialType.System_MulticastDelegate } => true,
+        IArrayTypeSymbol array => Closures(array.ElementType),
+        INamedTypeSymbol { IsGenericType: true } named when !GraphTypes.Environment(named) && !named.ToDisplayString().StartsWith("System.Threading.Tasks.", StringComparison.Ordinal) => named.TypeArguments.Any(Closures),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether the model's own code writes a field after the instance is built, as a view's code-behind handing it a
+    /// callback does not: the property it backs is assigned or changed, or the field is changed in place or, without a
+    /// property, assigned (a property's own setter writing its field is no write).
+    /// </summary>
+    private bool Rewritten(GraphField field)
+    {
+        var writes = _graph.Writes(field.Declaring);
+        var property = field.Member == field.Name ? null : field.Declaring.GetMembers(field.Member).OfType<IPropertySymbol>().FirstOrDefault();
+        return property is not null && (writes.Assigns(property) || writes.Changes(property))
+            || field.Symbol is IFieldSymbol symbol && (writes.Changes(symbol) || property is null && writes.Assigns(symbol))
+            || field.Symbol is IPropertySymbol own && (writes.Assigns(own) || writes.Changes(own))
+            || writes.AssignsNamed(field.Member) || writes.ChangesNamed(field.Member);
     }
 
     /// <summary>Whether the model's code or a binding writes a field after the instance is built.</summary>
@@ -238,6 +281,12 @@ internal sealed class SnapshotPages
                 var field = type.Fields[index];
                 if (field.Setter is not { } setter)
                 {
+                    continue;
+                }
+
+                if (field.Library)
+                {
+                    replays.Add(Key(type.Index, index));
                     continue;
                 }
 

@@ -10,6 +10,9 @@ public static class FieldValues
     /// <summary>The time formats a time field posts and shows, without and with seconds.</summary>
     public static IReadOnlyList<string> TimeFormats => Times;
 
+    /// <summary>What a grid's field posts when a group's header is its current slot, as a fold makes it: no row is selected.</summary>
+    public const string NoRow = "-1";
+
     /// <summary>The indexes a list or pager field posts, comma-separated, dropping what is not an index.</summary>
     public static IReadOnlyList<int> Indices(string? value)
     {

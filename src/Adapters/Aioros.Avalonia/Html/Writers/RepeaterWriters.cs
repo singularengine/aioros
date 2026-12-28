@@ -151,7 +151,7 @@ internal static class RepeaterWriters
                 var columns = grid.MaximumRowsOrColumns is > 0 and < int.MaxValue && horizontal
                     ? string.Create(CultureInfo.InvariantCulture, $"repeat(auto-fill,minmax(max({width},calc((100% - {grid.MaximumRowsOrColumns - 1} * {CssValues.Px(grid.MinColumnSpacing)}) / {grid.MaximumRowsOrColumns})),1fr))")
                     : $"repeat(auto-fill,minmax({width},{(grid.ItemsStretch == UniformGridLayoutItemsStretch.None ? width : "1fr")}))";
-                style.Append(CultureInfo.InvariantCulture, $"display:grid;grid-template-columns:{columns};grid-auto-rows:minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto);column-gap:{CssValues.Px(grid.MinColumnSpacing)};row-gap:{CssValues.Px(grid.MinRowSpacing)};align-content:start;");
+                style.Append(CultureInfo.InvariantCulture, $"display:grid;grid-template-columns:{columns};grid-auto-rows:{Rows(grid)};column-gap:{CssValues.Px(grid.MinColumnSpacing)};row-gap:{CssValues.Px(grid.MinRowSpacing)};align-content:start;");
                 return ParentKind.Uniform;
             case WrapLayout wrap:
                 style.Append(CultureInfo.InvariantCulture, $"display:flex;flex-wrap:wrap;flex-direction:{(wrap.Orientation == Orientation.Horizontal ? "row" : "column")};column-gap:{CssValues.Px(wrap.HorizontalSpacing)};row-gap:{CssValues.Px(wrap.VerticalSpacing)};align-items:flex-start;");
@@ -169,6 +169,16 @@ internal static class RepeaterWriters
                 return ParentKind.Arranged;
         }
     }
+
+    /// <summary>
+    /// The rows of a uniform grid: <c>MinItemHeight</c>, once set, is the items' height and holds every row to it, as
+    /// Avalonia's <c>UniformGridLayoutState.SetSize</c> does; a uniformly stretched item grows with its width, and an unset
+    /// height follows the items.
+    /// </summary>
+    private static string Rows(UniformGridLayout grid) =>
+        grid.IsSet(UniformGridLayout.MinItemHeightProperty) && grid.ItemsStretch != UniformGridLayoutItemsStretch.Uniform
+            ? CssValues.Px(Math.Max(grid.MinItemHeight, 0))
+            : $"minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto)";
 
     /// <summary>
     /// A repeater laid out by a layout of the app's (a <c>VirtualizingLayout</c> or <c>NonVirtualizingLayout</c> of its

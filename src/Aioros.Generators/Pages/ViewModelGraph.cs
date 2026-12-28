@@ -22,7 +22,10 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
     private readonly Dictionary<string, ChangeHooks> _hooks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StateWrites> _writes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<INamedTypeSymbol>> _concrete = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _data = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _probing = new(StringComparer.Ordinal);
     private HashSet<string>? _shared;
+    private readonly LibraryTypes _library = new(compilation);
     private int _next;
 
     /// <summary>The graph's types, in the order their indices give.</summary>
@@ -170,7 +173,71 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
             return Keep(name, named.IsValueType && named.ContainingNamespace?.ToDisplayString().StartsWith("Avalonia", StringComparison.Ordinal) == true ? "it is an Avalonia value the snapshot does not write as text" : null);
         }
 
-        return Collection(named) ? new ValueShape(_next++, HeldAs.Node, name) : Keep(name);
+        return Collection(named) || Data(named) ? new ValueShape(_next++, HeldAs.Node, name) : Keep(name);
+    }
+
+    /// <inheritdoc cref="LibraryTypes.Imported"/>
+    public INamedTypeSymbol? Imported(INamedTypeSymbol type) => _library.Imported(type);
+
+    /// <inheritdoc cref="LibraryTypes.Mapped"/>
+    public ITypeSymbol? Mapped(ITypeSymbol type) => _library.Mapped(type);
+
+    /// <summary>
+    /// Whether a library's class is data the graph holds by its public properties, as System.Text.Json reads a type it has
+    /// no converter for: a public, concrete, non-generic class that runs nothing and is only its properties (no public
+    /// method of its own but equality, text and deconstruction), whose public constructor takes a public property of the
+    /// same name and type for each of its parameters, and every one of whose properties it is built from or can set holds
+    /// a value the graph holds (<c>ValidationResult</c>'s message and member names).
+    /// </summary>
+    private bool Data(INamedTypeSymbol named)
+    {
+        var name = named.ToDisplayString();
+        if (_data.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        if (!_probing.Add(name))
+        {
+            return true;
+        }
+
+        var data = named is { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false, IsGenericType: false } && Accessible(named) && !GraphTypes.Environment(named) && LibraryTypes.Plain(named)
+            && LibraryTypes.Members(named) is { Parts.Count: > 0 } built && built.Parts.TrueForAll(part => Holdable(part.Type));
+        _probing.Remove(name);
+        _data[name] = data;
+        return data;
+    }
+
+    /// <summary>Whether the graph holds a value of the type: a scalar, an object of the app's, a library's data, or a collection of them.</summary>
+    private bool Holdable(ITypeSymbol type)
+    {
+        if (GraphTypes.Scalar(type) is not null)
+        {
+            return true;
+        }
+
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            return Holdable(nullable.TypeArguments[0]);
+        }
+
+        if (type is IArrayTypeSymbol { Rank: 1 } array)
+        {
+            return Holdable(array.ElementType);
+        }
+
+        if (type is not INamedTypeSymbol named || !Accessible(named) || GraphTypes.Environment(named))
+        {
+            return false;
+        }
+
+        if (Own(named))
+        {
+            return !named.IsGenericType;
+        }
+
+        return Map(named) is { } map ? Holdable(map.Key) && Holdable(map.Value) : Element(named) is { } element ? Holdable(element) : Data(named);
     }
 
     private void Complete(ValueShape shape, ITypeSymbol type)
@@ -198,6 +265,12 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
                 shape.Nodes.Add(Object(concrete));
             }
 
+            return;
+        }
+
+        if (!Collection(named) && Data(named))
+        {
+            shape.Nodes.Add(LibraryData(named));
             return;
         }
 
@@ -325,6 +398,27 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         foreach (var field in type.Fields)
         {
             field.Shape = field.Given && !field.Type.IsValueType && field.Type.SpecialType != SpecialType.System_String ? Keep(GraphTypes.Name(field.Type)) : Of(field.Type);
+        }
+
+        return type;
+    }
+
+    /// <summary>A library's data class, read by its public properties and built again through its public constructor.</summary>
+    private GraphType LibraryData(INamedTypeSymbol named)
+    {
+        var name = GraphTypes.Name(named);
+        if (_types.TryGetValue(name, out var type))
+        {
+            return type;
+        }
+
+        var (parts, constructed) = LibraryTypes.Members(named)!.Value;
+        type = new GraphType(_ordered.Count, named, name) { Items = ItemsKind.Built, Parts = [], Constructed = constructed };
+        _types[name] = type;
+        _ordered.Add(type);
+        foreach (var part in parts)
+        {
+            type.Parts.Add((part.Name, Of(part.Type)));
         }
 
         return type;
@@ -480,7 +574,8 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
 
     private ValueShape Keep(string name, string? why = null) => new(_next++, HeldAs.Keep, name) { Why = why };
 
-    private static string Metadata(INamedTypeSymbol type) =>
+    /// <summary>The type's name as its assembly's metadata gives it, nested types after a <c>+</c>.</summary>
+    public static string Metadata(INamedTypeSymbol type) =>
         type.ContainingType is { } outer ? Metadata(outer) + "+" + type.MetadataName
         : type.ContainingNamespace is { IsGlobalNamespace: false } space ? space.ToDisplayString() + "." + type.MetadataName
         : type.MetadataName;

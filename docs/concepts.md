@@ -513,6 +513,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`, `AIOROS043` | A member in `a:Web.Keep` (or, for `AIOROS041`, in `a:Web.Forget`) that does not exist, or has a type the snapshot cannot hold |
 | `AIOROS044` | State of a page's view-model graph the snapshot cannot hold across posts, at its declaration, unless every page that reaches it names it in `a:Web.Forget` |
+| `AIOROS106` | Delegates a page's view model stores after it is built (a `Stack<Action>` of undo steps), at their declaration: a closure is not kept across posts, so keep a history of records the model applies, or name the member in `a:Web.Forget` |
 | `AIOROS045`–`AIOROS063` | Plan fallbacks, access rules and the client and server boundary: see [their table](#what-the-build-checks-on-the-boundary) |
 
 For how all of this works underneath, read the [architecture](architecture.md).

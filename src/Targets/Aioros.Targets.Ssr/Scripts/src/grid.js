@@ -184,12 +184,27 @@ doc.addEventListener("keydown", e => {
     move(g, keys[e.key](), true);
   }
 });
+doc.addEventListener("change", e => {
+  const t = e.target,
+    head = t.hasAttribute && t.hasAttribute("data-aioros-fold") && t.closest("tr.dgh"),
+    g = head && head.closest(gridSelector),
+    radio = g && head.querySelector("input[data-aioros-head]"),
+    row = g && rowsOf(g).map(radioOf).find(r => r.name);
+  if (!radio || !row) return;
+  editing && editing.g === g && end(false, "n");
+  mark(g, null, false);
+  remembered.delete(g);
+  const changed = !radio.checked;
+  radio.name = row.name;
+  radio.checked = true;
+  if (changed && posts(g)) radio.dispatchEvent(new Event("change", { bubbles: true }));
+});
 doc.addEventListener("focusout", e => {
   editing && e.target === editing.input && !editing.box.contains(e.relatedTarget) && end(true, "n");
 });
 function init() {
   doc.querySelectorAll(gridSelector).forEach(g => {
-    if (editing && editing.g === g && editing.input.isConnected) return;
+    if (editing && editing.g === g && editing.input.isConnected || g.querySelector("input[data-aioros-head]:checked")) return;
     const had = remembered.get(g),
       server = written(g, had),
       ours = asked.get(g),

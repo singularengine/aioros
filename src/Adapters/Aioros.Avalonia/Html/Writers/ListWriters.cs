@@ -190,6 +190,7 @@ internal static class ListWriters
 
         hosted.Content = item.Content;
         ThemeLooks.ExpandTemplates(hosted);
+        LayOut(hosted, host);
         if (hosted.Child is { } child)
         {
             context.Write(child, ParentKind.Single);
@@ -201,6 +202,19 @@ internal static class ListWriters
         }
 
         panel.Children.Remove(hosted);
+    }
+
+    /// <summary>
+    /// Lays an unselected tab's content out in the room the selected content host has, as Avalonia's host lays out the
+    /// content of whichever tab is selected, so what reads its arranged size (a shape filling its cell) is written at it.
+    /// </summary>
+    private static void LayOut(ContentPresenter hosted, ContentPresenter host)
+    {
+        var room = host.Bounds.Size;
+        hosted.IsVisible = true;
+        hosted.Measure(room);
+        hosted.Arrange(new Rect(room));
+        hosted.IsVisible = false;
     }
 
     public static bool Looked(Control container) => ItemLooks.Part<Border>(container, "PART_LayoutRoot") is not null;

@@ -354,11 +354,9 @@ internal static class StateStyles
         };
         values["background"] = CssValues.Paint(background) ?? "transparent";
         values[Display] = Base(control, Visual.IsVisibleProperty) ? Visible : "none";
-        if (control is Border)
+        if (control is Border border)
         {
-            values["border-color"] = CssValues.Brush(Base(control, Border.BorderBrushProperty)) ?? "transparent";
-            var shadow = Base(control, Border.BoxShadowProperty);
-            values["box-shadow"] = shadow.Count == 0 ? "none" : BoxStyles.Shadow(shadow);
+            Edged(border, values);
         }
 
         if (control is global::Avalonia.Controls.Shapes.Shape box && Writers.ShapeWriters.FillsBox(box))
@@ -379,6 +377,16 @@ internal static class StateStyles
         return values;
     }
 
+    private static void Edged(Border border, Dictionary<string, string> values)
+    {
+        values["border-color"] = CssValues.Brush(Base(border, Border.BorderBrushProperty)) ?? "transparent";
+        var thickness = Base(border, Border.BorderThicknessProperty);
+        values["border-width"] = thickness == default ? "0px" : BoxStyles.Rounded(thickness);
+        values["border-style"] = thickness == default ? "none" : "solid";
+        var shadow = Base(border, Border.BoxShadowProperty);
+        values["box-shadow"] = shadow.Count == 0 ? "none" : BoxStyles.Shadow(shadow);
+    }
+
     private static T Base<T>(AvaloniaObject owner, StyledProperty<T> property) =>
         owner.GetBaseValue(property) is T value ? value : owner.GetValue(property);
 
@@ -386,7 +394,7 @@ internal static class StateStyles
     public static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
     {
         var css = new StringBuilder();
-        foreach (var property in (string[])["background", "border", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
+        foreach (var property in (string[])["background", "border", "border-width", "border-style", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
         {
             if (changed.TryGetValue(property, out var value) && normal.GetValueOrDefault(property) != value)
             {

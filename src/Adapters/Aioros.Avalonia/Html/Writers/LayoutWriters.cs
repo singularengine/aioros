@@ -128,7 +128,7 @@ internal static class LayoutWriters
 
         var inner = child.DesiredSize;
         var matrix = control.LayoutTransform!.Value;
-        var style = context.Box(control, parent, size: false);
+        var style = Transformed(context, control, parent);
         if (scaled is not null)
         {
             WriteScaled(context, control, child, scaled, style);
@@ -164,7 +164,7 @@ internal static class LayoutWriters
 
         var inner = child.DesiredSize;
         var size = string.Create(CultureInfo.InvariantCulture, $"{inner.Width},{inner.Height}");
-        var style = context.Box(control, parent, size: false);
+        var style = Transformed(context, control, parent);
         var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;");
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"");
         context.Plan.Value(control, LayoutTransformControl.LayoutTransformProperty, ValueFormat.LayoutBox, size);
@@ -174,6 +174,14 @@ internal static class LayoutWriters
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }
+
+    /// <summary>
+    /// The box of a layout transform, which carries its transformed size: Avalonia's <c>LayoutTransformControl</c> wants the
+    /// bounds of its transformed child and is never arranged smaller, so an only child stretched in its parent grows from
+    /// that size into its slot rather than from none, which would size it by its child's untransformed box.
+    /// </summary>
+    private static System.Text.StringBuilder Transformed(HtmlContext context, LayoutTransformControl control, ParentKind parent) =>
+        context.Box(control, parent, size: false).Replace(BoxStyles.Fills, BoxStyles.Grows);
 
     /// <summary>The box of a child of this size (<c>width,height</c>) under a bound layout transform: the bounds of its transformed rectangle.</summary>
     public static ValueFormatter Box(string? size) => value =>

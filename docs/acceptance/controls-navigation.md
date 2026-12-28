@@ -658,3 +658,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a width container holding an inline split view whose open pane is 260 px by a style and 150 px by a container query below 760 px
 - **When** Avalonia renders it at 600 and 1000 px and the page is written and laid out in Chromium at both widths
 - **Then** the content starts at 150 px and at 260 px on both targets.
+
+## Lab plans, control batch 6
+
+### NAVIGATION-148: An unselected tab's content is laid out in the room the selected one has
+
+*Precedent: Avalonia's `TabControl` shows the selected tab's content in its `PART_SelectedContentHost` and lays it out there (Avalonia 12.2.1 `Avalonia.Controls` `TabControl.UpdateSelectedContent`, `TabControl.cs:320-363`, decompiled with ILSpy, sets `SelectedContent`, which the host shows), so an `Arc` filling a 140 × 140 grid is 140 px whichever tab shows it; `Shape.ArrangeOverride` (`Shape.cs:345`) sizes a box shape with no size of its own by the room it is arranged in. The web writes every tab's panel, the unselected ones from a hidden presenter the host's panel holds, which nothing laid out, so a shape there fell back to 100 × 100 and the plan, which writes every tab from the selected one, did not reproduce the page. Found in the lab's Rink, whose session gauge left its page to the engine.*
+
+- **Given** a tab control over two sessions whose content template holds a 140 × 140 grid with two arcs, one of them sweeping by the session's bound angle
+- **When** the page is compiled
+- **Then** every tab's arcs are written as 140 × 140 `<svg>`s and the plan is reusable.

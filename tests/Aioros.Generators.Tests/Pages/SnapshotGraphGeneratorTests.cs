@@ -281,7 +281,7 @@ public sealed class SnapshotGraphGeneratorTests
         var entries = Carry(page, (object)built, () => built.Run(), (object)fresh);
         fresh.Fire();
 
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["AIOROS106"], result.Diagnostics.Select(static diagnostic => diagnostic.Id));
         Assert.True(Entries(entries) == 0, entries);
         Assert.Same(save, fresh.Save);
         Assert.Same(cts, fresh.Cts);

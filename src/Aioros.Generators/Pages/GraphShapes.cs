@@ -104,6 +104,12 @@ internal sealed class GraphType(int index, ITypeSymbol symbol, string name)
     /// <summary>For an immutable collection, the expression that builds one from <c>items</c>.</summary>
     public string? Build { get; set; }
 
+    /// <summary>For a library's data object, its parts: each public property it is read by and its shape, the constructor's first.</summary>
+    public List<(string Property, ValueShape Shape)>? Parts { get; set; }
+
+    /// <summary>For a library's data object, how many of its parts its public constructor takes, in order; the others are set after it.</summary>
+    public int Constructed { get; set; }
+
     /// <summary>For an object, the type that gives the accessors their declared names, by field.</summary>
     public bool IsObject => Fields is not null;
 }
@@ -139,6 +145,9 @@ internal sealed class GraphField(string name, string member, INamedTypeSymbol de
 
     /// <summary>Whether the field is <c>readonly</c> (an <c>init</c> property's or a positional record's included).</summary>
     public bool ReadOnly { get; set; }
+
+    /// <summary>Whether a library's base class declares the field, read from its assembly's metadata, so its change hooks are the library's.</summary>
+    public bool Library { get; set; }
 }
 
 /// <summary>The collections, scalars and environment types the graph knows by name.</summary>

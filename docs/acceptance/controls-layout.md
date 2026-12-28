@@ -1142,3 +1142,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a toggle button at `Opacity="0.55"`, `1` while checked, holding a light badge, unchecked, a second one checked, a border at `Opacity="0.5"` with no child, and a slider at 80 of 100 below them
 - **When** Avalonia renders them at 300 × 220 and the page is written and shown in Chromium at the same size
 - **Then** the two toggles' elements carry the `ao` class and the childless border keeps its plain `opacity:0.5`; the web's pixels are the desktop's within 3%, and the middle of the unchecked badge is the dimmed toggle's grey and the slider's track is filled up to its thumb, each channel within 4 of the desktop's: the dimming's own CSS properties leave the other controls' properties alone (found in the lab's Wavelength, whose speed slider lost its fill while the change was in review).
+
+## Lab layouts, control batch 6
+
+### LAYOUT-241: A layout transform's scale grows the box it is the only child of
+
+*Precedent: Avalonia's `LayoutTransformControl.MeasureOverride` returns the bounds of its transformed child as its desired size (Avalonia 12.2.1 `Avalonia.Controls` `LayoutTransformControl.cs:127-139`, decompiled with ILSpy), so a `Border` holding it measures to the scaled size, and its `ArrangeOverride` never arranges the child smaller than its desired size (`:99-120`); a `RenderTransform` is applied after arrange (`Visual.RenderTransform`, drawn by the compositor) and changes no size, as a CSS `transform` changes no box. The web wrote the scaled box's size but also the stretched only child's `flex:1 1 0%;min-height:0`, whose zero basis sizes it by its content, which a CSS transform does not grow. Found in the lab's Easel, whose 125% sketch was cut at the paper's unscaled 260 px.*
+
+- **Given** a border with 10 px of padding around a `LayoutTransformControl` whose `ScaleTransform` takes `ScaleX` and `ScaleY` from the model's 1.25, around a 220 × 260 canvas, and beside it a border around the same canvas scaled by a `RenderTransform` of 1.25
+- **When** the page is laid out in Chromium
+- **Then** the first border is 345 px tall (260 × 1.25 and its padding), as on the desktop, and the second stays 280 px tall.

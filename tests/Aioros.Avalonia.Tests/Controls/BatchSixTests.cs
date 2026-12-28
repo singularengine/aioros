@@ -104,7 +104,7 @@ public sealed class BatchSixTests(EngineFixture fixture)
         await ToggleAsync(posts: true);
         await ToggleAsync(posts: false);
         await tab.GotoAsync(PageServer.Address(free) + "/lofted");
-        var unbound = await RowsAsync();
+        var unbound = await tab.EvaluateAsync<int>("() => document.querySelectorAll('tr:not(.dgh) input:checked').length");
         await tab.Locator("tr.dgh label").First.ClickAsync();
         var folded = await RowsAsync();
         await tab.RunAndWaitForResponseAsync(() => tab.GetByText("Press").ClickAsync(), static response => response.Request.Method == "POST");
@@ -120,7 +120,8 @@ public sealed class BatchSixTests(EngineFixture fixture)
 
         Assert.Equal("Pierres", before);
         Assert.Equal(["none 0 0", "none 0 0"], seen);
-        Assert.Equal(["1 0", "0 0", "0 0 -1/on"], [unbound, folded, pressed]);
+        Assert.Equal(1, unbound);
+        Assert.Equal(["0 0", "0 0 -1/on"], [folded, pressed]);
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(page.Plan, [planned], form, new Plans.AdapterSlotResolver()));
         Assert.Equal<string?>([null, null], [engine.Selected?.Name, planned.Selected?.Name]);

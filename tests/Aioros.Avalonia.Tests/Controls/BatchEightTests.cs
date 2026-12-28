@@ -151,6 +151,7 @@ public sealed class BatchEightTests(EngineFixture fixture)
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
               <ListBox>
                 <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Margin" Value="0,0,8,8" /></Style></ListBox.Styles>
                 <TextBlock Text="Bags" Width="70" />
                 <TextBlock Text="Keys" Width="70" />
                 <TextBlock Text="Phones" Width="70" />

@@ -1177,6 +1177,6 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 *Precedent: Avalonia's `WrapPanel` desires the length of its longest line (Avalonia 12.2.1 `src/Avalonia.Controls/WrapPanel.cs:254-280`, `MeasureOverride` keeps the widest line's `U`), unless it stretches or justifies its items (`:236-237`, `:272-274`), so a left-aligned stack holding a list of wrapped chips is as wide as the chips' lines and the controls stretched beside them take that width. CSS gives a box of wrapped items the room it wrapped in, as it does a wrapped text, which the fit module narrows to its widest line (LAYOUT-235). Found in the lab's Claim, whose left-aligned stack of category chips was 276 px wide at 390 px on the desktop and 366 px on the web.*
 
-- **Given** a left-aligned stack holding a `ListBox` whose `WrapPanel` wraps five 70 px items on a 390 px window, and a right-aligned text under it
+- **Given** a left-aligned stack holding a `ListBox` whose `WrapPanel` wraps five 70 px items, each with an 8 px right and bottom margin, on a 390 px window, and a right-aligned text under it
 - **When** the page is written and laid out with the fit module in Chromium beside Avalonia's render
 - **Then** the text ends where the desktop ends it, within 2 px: the stack is as wide as the list's widest line, not the window.

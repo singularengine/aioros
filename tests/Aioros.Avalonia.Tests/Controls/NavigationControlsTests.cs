@@ -979,11 +979,15 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </Border>
             """;
         var handed = new HandOver();
-        var hidden = await fixture.PostInOrderAsync(Hiding, handed, ("_btn", System.Text.RegularExpressions.Regex.Match(await fixture.OrdinalHtmlAsync(Hiding, new HandOver()), "value=\"([0-9]+)\\|\"[^>]*>(<[^>]+>)*Yes").Groups[1].Value + "|"));
+        var yes = System.Text.RegularExpressions.Regex.Match(await fixture.OrdinalHtmlAsync(Hiding, new HandOver()), "value=\"([0-9]+)\\|\"[^>]*>(<[^>]+>)*Yes").Groups[1].Value + "|";
+        var hidden = await fixture.PostInOrderAsync(Hiding, handed, ("_btn", yes));
+        var planned = await fixture.CompileAsync(Hiding, new HandOver());
+        var pressed = System.Text.RegularExpressions.Regex.Match(EngineFixture.Body(planned, new HandOver()), "value=\"([0-9]+)\\|\"[^>]*>Yes").Groups[1].Value + "|";
 
         Assert.Equal((true, true, false, true), (await OpenAsync(("f0", "1"), ("_btn", Id("Step"))), await OpenAsync(("f0", "1"), ("_chg", "0")), await OpenAsync(("f0", "1"), ("_btn", Id("Outside"))), await OpenAsync(("f0", "1"), ("_btn", Id("Apply")))));
         Assert.False(handed.IsHeld);
         Assert.Contains("data-aioros-open", EngineFixture.Body(hidden.Page!, handed), StringComparison.Ordinal);
+        Assert.Equal("it presses a button inside a flyout, which its answer writes open: " + pressed, PlanForms.Refusal(planned.Plan, [new HandOver()], ImmutableDictionary<string, string>.Empty.Add("_btn", pressed), new Aioros.Avalonia.Plans.AdapterSlotResolver()));
     }
 
     [Fact]

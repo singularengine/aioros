@@ -366,7 +366,7 @@ public sealed record IdNode : IPlanNode
     /// <summary>Whether a post may leave the field out with its control kept as it is (a submit button not pressed, no file chosen, a disabled input), so a post without it needs no description of it.</summary>
     public bool Optional { get; init; }
 
-    /// <summary>Whether the field is written inside a flyout's content, which a post that changes it keeps open (<see cref="OverlaidFields"/>).</summary>
+    /// <summary>Whether the field or button is written inside a flyout's content, which a post that changes or presses it keeps open (<see cref="OverlaidFields"/>).</summary>
     public bool Overlaid { get; init; }
 
     /// <summary>
@@ -386,7 +386,7 @@ public sealed record IdNode : IPlanNode
             return;
         }
 
-        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid);
+        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed, overlaid: Overlaid) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid);
         if (Key is not null)
         {
             output.Remember(Key, id);

@@ -509,7 +509,7 @@ public static class PlanForms
 
         var fields = SettledFields.Of(plan, models, form, resolver);
         form = SettledFields.Form(fields, form);
-        if (PostedSelections.Of(form) is not null || HandledFields.Changed(fields, form).Count > 0 || OverlaidFields.Changed(fields, form) is not null || HeldFields.Unheld(fields, form, resolver).Count > 0 || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
+        if (PostedSelections.Of(form) is not null || HandledFields.Changed(fields, form).Count > 0 || OverlaidFields.Refusal(fields, form) is not null || HeldFields.Unheld(fields, form, resolver).Count > 0 || !fields.DescribedFor(form) || Bindings(fields, resolver) is not { } bindings || Shows(fields, form))
         {
             return null;
         }
@@ -702,7 +702,7 @@ public static class PlanForms
     }
 
     /// <summary>The button a post names, looked up among its view's buttons.</summary>
-    private static PlannedField? Pressed(FieldLog fields, (ViewTarget Target, int Id) button) =>
+    internal static PlannedField? Pressed(FieldLog fields, (ViewTarget Target, int Id) button) =>
         fields.Fields.FirstOrDefault(field => field.Button && field.Target == button.Target && field.Id == button.Id);
 
     /// <summary>

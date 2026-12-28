@@ -22,7 +22,8 @@ function holdingFocus(update) {
     held = a && a !== document.body ? a : null,
     name = held && held.name,
     range = name && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null,
-    place = held && placeOf(held);
+    place = held && placeOf(held),
+    stop = held && held.hasAttribute("tabindex");
   try {
     return update();
   } finally {
@@ -31,7 +32,7 @@ function holdingFocus(update) {
       lost = held && !named && (!document.activeElement || document.activeElement === document.body),
       n = named || lost && (held.isConnected ? held : held.id ? document.getElementById(held.id) : placed(place, held));
     if (n && n !== document.activeElement) {
-      n !== held && held.hasAttribute("tabindex") && !n.hasAttribute("tabindex") && (n.tabIndex = held.tabIndex);
+      stop && !n.hasAttribute("tabindex") && n.setAttribute("tabindex", "-1");
       n.focus({
         preventScroll: true
       });

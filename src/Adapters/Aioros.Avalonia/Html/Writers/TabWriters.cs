@@ -96,11 +96,12 @@ internal static class TabWriters
     private static void WritePanels(HtmlContext context, TabControl tabs, IReadOnlyList<Control> containers, TabChoices choices, Thickness padding)
     {
         var panel = new StringBuilder();
-        var host = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost")?.Margin ?? default;
+        var content = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost");
+        var host = content?.Margin ?? default;
         var margin = new Thickness(padding.Left + host.Left, padding.Top + host.Top, padding.Right + host.Right, padding.Bottom + host.Bottom);
         panel.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
         panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : "flex:1 1 auto;min-height:0;");
-        var name = context.Sheet.Class("c", panel);
+        var name = content is null ? context.Sheet.Class("c", panel) : Hosted(context, content, panel);
         if (HidesEmpty(tabs))
         {
             var empty = "te" + CssValues.Hash(name);
@@ -111,6 +112,17 @@ internal static class TabWriters
         var (_, panels) = ItemParts.Bodies(context, tabs, containers, container => ListWriters.WriteTabContent(context, tabs, (TabItem)container));
         var markup = new ChoiceMarkup($"<div role=\"tabpanel\" hidden class=\"{name}\">", $"<div role=\"tabpanel\" class=\"{name}\">", null, "</div>");
         context.Plan.Add(ItemIdentity.Keyed(context.Plan, new ChoiceNode(choices.Items?.Getter, choices.Selected, markup, panels) { ItemsSource = choices.Items?.Spec, Selection = choices.Selection }, tabs, containers));
+    }
+
+    /// <summary>
+    /// The class of the panels' look, kept as the content host's, so a container query's setter on the tab control's
+    /// <c>Padding</c> or on the host's <c>Margin</c> is written under its <c>@container</c> as any control's look is
+    /// (Quiver's narrow side tabs, NAVIGATION-152).
+    /// </summary>
+    private static string Hosted(HtmlContext context, ContentPresenter content, StringBuilder panel)
+    {
+        context.Flags.Visit(content);
+        return context.Classes(content, "c", panel);
     }
 
     /// <summary>

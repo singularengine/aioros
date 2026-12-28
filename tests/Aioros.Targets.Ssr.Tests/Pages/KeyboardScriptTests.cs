@@ -238,7 +238,7 @@ public sealed class KeyboardScriptTests
         Assert.Equal("h1,o1:-1:truefalse", loaded);
         Assert.Equal("h2:2:0", down);
         Assert.Contains("f0=2", body, StringComparison.Ordinal);
-        Assert.Equal(["o2:h1,o2:false", "o2:h1,o2:true", "o2:h1,o2:false", "o2:h1,o2:true", "o3:h1,o3:true", "o2:h1,o2:true", "o1:h1,o1:true", "o3:h1,o3:true"], moves);
+        Assert.Equal(["o2:h2,o2:false", "o2:h2,o2:true", "o2:h2,o2:false", "o2:h2,o2:true", "o3:h2,o3:true", "o2:h2,o2:true", "o1:h2,o1:true", "o3:h2,o3:true"], moves);
         Assert.Equal(0, requests);
     }
 
@@ -291,6 +291,44 @@ public sealed class KeyboardScriptTests
         Assert.Equal(2, posted.Count);
         Assert.Contains("f0=1", posted[0], StringComparison.Ordinal);
         Assert.Contains("f0=2", posted[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "FOCUS-58")]
+    public async Task TheFocusStaysOnARowWhosePostTakesItsTabStopAsync()
+    {
+        var posts = 0;
+        IPlanNode Stop(int index) => new ValueNode(_ => posts > 0 && index == 1 ? string.Empty : " tabindex=\"-1\"");
+        IPlanNode Selected(int index) => new ValueNode(_ => posts > 0 && index == 1 ? "true" : "false");
+        List<IPlanNode> tree = [new LiteralNode("<div id=\"w\"><ul class=\"tv\" role=\"tree\" data-aioros-tree data-change>")];
+        foreach (var (name, index) in Crops.Select(static (name, index) => (name, index)))
+        {
+            tree.AddRange([
+                new LiteralNode("<li role=\"treeitem\""), Stop(index), new LiteralNode(" aria-selected=\""), Selected(index),
+                new LiteralNode($"\"><div><label class=\"tvl\" style=\"display:contents\"><input type=\"radio\" hidden name=\"f0\" value=\"{index}\"><span>{name}</span></label></div></li>"),
+            ]);
+        }
+
+        tree.Add(new LiteralNode("</ul></div>"));
+        await using var stage = await Stage.StartAsync(string.Empty, site =>
+        {
+            site.Engine.Plan = new RenderPlan([], [.. tree], []);
+            site.Engine.Command = _ =>
+            {
+                posts++;
+                return ValueTask.CompletedTask;
+            };
+        });
+        var page = stage.Page;
+
+        var answered = page.WaitForResponseAsync(response => response.Request.Method == "POST");
+        await page.ClickAsync("text=Kale");
+        await answered;
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
+        var focused = await page.EvaluateAsync<string>("() => document.activeElement.tagName + ':' + document.activeElement.textContent + ':' + document.activeElement.getAttribute('aria-selected')");
+
+        Assert.Equal(1, posts);
+        Assert.Equal("LI:Kale:true", focused);
     }
 
     [Fact]

@@ -696,3 +696,12 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a tree whose branch template is a `Grid ColumnDefinitions="*,Auto"` with a `ContextFlyout`, holding a title and a count
 - **When** the page is written and laid out in Chromium beside the desktop render
 - **Then** each count ends where the desktop's does, at the row's right edge, within 2 px.
+
+### NAVIGATION-152: A tab control's padding follows a container query
+
+*Precedent: Avalonia applies a `ContainerQuery`'s setters whenever the container's width matches, the tab control's `Padding` among them, which Fluent's template gives its content hosts as their `Margin` (`TabControl.xaml:38-52`). Found in the lab's Quiver, whose side tabs drop their padding from 8 to 2 below 600 px: the web kept 8, so its score buttons wrapped four to a row where the desktop holds five.*
+
+- **Given** a container holding a left-placed `TabControl` whose `Padding` is `40,0,0,0`, and `4,0,0,0` under a container query below 700 px
+- **When** the page is laid out at 500 and at 1000 px on both targets
+- **Then** the content starts 36 px further from its tab header at 1000 px than at 500 px, at the same places on the web as on the desktop.
+

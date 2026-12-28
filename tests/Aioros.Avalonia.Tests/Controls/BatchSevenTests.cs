@@ -153,6 +153,33 @@ public sealed class BatchSevenTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "NAVIGATION-152")]
+    public async Task ATabControlsPaddingFollowsAContainerQueryAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="side" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <Style Selector="TabControl.side"><Setter Property="Padding" Value="40,0,0,0" /></Style>
+                <ContainerQuery Name="side" Query="max-width:700">
+                  <Style Selector="TabControl.side"><Setter Property="Padding" Value="4,0,0,0" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <TabControl Classes="side" TabStripPlacement="Left">
+                <TabItem Header="Score"><TextBlock Text="Target" /></TabItem>
+              </TabControl>
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        static double Target(IEnumerable<LaidOutText> texts) => texts.Single(static text => text.Text == "Target").X - texts.Single(static text => text.Text == "Score").X;
+
+        var desktop = new[] { Target((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 500, 300))).Texts), Target((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 1000, 300))).Texts) };
+        var web = new[] { Target(await BrowserLayout.TextsAsync(page, 500, 300)), Target(await BrowserLayout.TextsAsync(page, 1000, 300)) };
+
+        Assert.Equal(36, desktop[1] - desktop[0], 0.5);
+        Assert.Equal(desktop.Select(static x => Math.Round(x)), web.Select(static x => Math.Round(x)));
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-233")]
     public async Task ANumberBoxWhoseMaximumIsBoundIsPlannedAsync()
     {

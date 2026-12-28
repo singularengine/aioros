@@ -11,6 +11,7 @@ let stream = null,
   pushes = 0,
   answeredPushes = 0;
 let morphDepth = 0;
+let heldPlaces = new Map();
 function holdingFocus(update) {
   if (morphDepth++) try {
     return update();
@@ -214,6 +215,20 @@ const retireStyles = styles => {
   }), {
     rootMargin: "1200px"
   }),
+  stayPut = p => {
+    const a = p.style.positionAnchor,
+      at = heldPlaces.get(p.id),
+      s = p.style;
+    if (!a || !at || [...document.querySelectorAll("[style*=anchor-name]")].some(x => x.style.anchorName === a && x.checkVisibility())) {
+      p.pin !== undefined && (s.cssText = p.pin, p.pin = undefined);
+      return;
+    }
+    p.pin ??= s.cssText;
+    s.positionArea = "none";
+    s.position = "fixed";
+    s.left = at.left + "px";
+    s.top = at.top + "px";
+  },
   loadModules = () => {
     moreObserver && document.querySelectorAll("[data-aioros-more]").forEach(s => moreObserver.observe(s));
     document.querySelectorAll("details").forEach(d => d.so ??= d.open);
@@ -226,6 +241,7 @@ const retireStyles = styles => {
           v ? p.showPopover() : p.hidePopover();
         } catch {}
       }
+      v && stayPut(p);
     });
     pointerModule || importWhenPresent("[data-aioros-pointer]", "/_aioros/pointer.js", x => pointerModule = x);
     morphModule || importWhenPresent("[data-aioros-morph]", "/_aioros/morph.js", x => morphModule = x);
@@ -767,6 +783,7 @@ async function send(form, data) {
   prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
+  heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()]));
   posting = true;
   const e = epoch;
   form.setAttribute("aria-busy", "true");

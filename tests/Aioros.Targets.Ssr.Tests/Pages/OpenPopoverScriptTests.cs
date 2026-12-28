@@ -83,6 +83,49 @@ public sealed class OpenPopoverScriptTests
         Assert.Equal([false, true], open);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-975")]
+    public async Task AKeptPopoverWhoseAnchorTheAnswerHidStaysWhereItWasAsync()
+    {
+        static string Anchored(bool shown, int step) =>
+            "<style>[popover]{position:fixed;inset:auto;margin:0;padding:0;border:0;width:120px;height:40px}</style>"
+            + $"<p id=\"step\">{step}</p><div style=\"height:200px\"></div>"
+            + (shown ? $"<button type=\"button\" style=\"anchor-name:--p;display:block;width:80px;margin-left:{150 + (step * 50)}px\">Owner</button>" : string.Empty)
+            + "<div popover id=\"p\" data-aioros-open style=\"position-anchor:--p;position-area:bottom\">Inside</div>"
+            + "<button type=\"submit\" name=\"_btn\" value=\"0|\" id=\"go\">Go</button>";
+        var site = new Site();
+        var posts = 0;
+        bool[] shown = [false, true];
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode(Anchored(true, 0))], []);
+        site.Engine.Command = _ =>
+        {
+            var step = ++posts;
+            site.Engine.Outcome = new PostOutcome(PostStatus.Rendered, FakeEngine.Page(reusable: false) with { Plan = new RenderPlan([], [new LiteralNode(Anchored(shown[step - 1], step))], []) });
+            return ValueTask.CompletedTask;
+        };
+        await using var app = await StartAsync(site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        var bound = TestContext.Current.CancellationToken;
+        const string Place = "() => { const p = document.getElementById('p'), r = p.getBoundingClientRect(); return [p.matches(':popover-open') ? 1 : 0, Math.round(r.left), Math.round(r.top)]; }";
+
+        await page.GotoAsync(Address(app) + "/open");
+        await page.WaitForFunctionAsync("() => document.getElementById('p').matches(':popover-open')").WaitAsync(bound);
+        var before = await page.EvaluateAsync<int[]>(Place);
+        var places = new List<int[]>();
+        foreach (var step in (int[])[1, 2])
+        {
+            await page.EvaluateAsync("() => document.getElementById('go').click()");
+            await page.WaitForFunctionAsync($"() => document.getElementById('step').textContent === '{step}'").WaitAsync(bound);
+            places.Add(await page.EvaluateAsync<int[]>(Place));
+        }
+
+        Assert.True(before[1] >= 100 && before[2] >= 200);
+        Assert.Equal(before, places[0]);
+        Assert.Equal([1, before[1] + 100, before[2]], places[1]);
+    }
+
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
     private static Task<WebApplication> StartAsync(Site site) => StartAsync(site, () => new Opened());

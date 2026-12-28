@@ -1707,6 +1707,12 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the answer is applied
 - **Then** the visitor's popover is closed and the marked one open, as SSR-198 does for an answer in HTML.Cosmo's navigation menu, whose link closed its menu while the engine answered and stayed open once step A answered it from the plan.
 
+### SSR-975: A kept popover whose anchor the answer hid stays where it was
+
+- **Given** a page in Chromium whose open popover is anchored to a button (`position-anchor`, the button's `anchor-name`)
+- **When** a post's answer keeps the popover open (`data-aioros-open`) but no longer shows its anchor, as a flyout a command kept open while hiding its opener (NAVIGATION-98)
+- **Then** the popover stays open at the place it had before the post, as Avalonia's popup keeps its position while its target is hidden; an answer that still shows the anchor leaves the popover to the anchor.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

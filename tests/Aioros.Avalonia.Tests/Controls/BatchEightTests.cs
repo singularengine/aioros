@@ -138,9 +138,23 @@ public sealed class BatchEightTests(EngineFixture fixture)
             return (shown, await tab.EvaluateAsync<double[]>(Box));
         });
 
+        var scaled = await fixture.CompileAsync("""
+            <Viewbox Width="450" Height="150" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Border Width="300" Height="100" Background="LightGray" ToolTip.Tip="Early shift" ToolTip.ShowDelay="0" />
+            </Viewbox>
+            """);
+        var inScaled = await BrowserLayout.ClockedAsync(scaled, 500, 300, [Aioros.Targets.Ssr.Documents.OverlayScript.Bytes], static async tab =>
+        {
+            await tab.Mouse.MoveAsync(100, 40);
+            await tab.WaitForFunctionAsync("getComputedStyle(document.querySelector('[role=tooltip]')).visibility === 'visible'");
+            return await tab.EvaluateAsync<double[]>("(() => { const r = document.querySelector('[role=tooltip]').getBoundingClientRect(); return [r.left, r.top]; })()");
+        });
+
         Assert.InRange(shown[0], 100, 112);
         Assert.InRange(shown[1], 60, 72);
         Assert.Equal(shown, kept);
+        Assert.InRange(inScaled[0], 100, 118);
+        Assert.InRange(inScaled[1], 60, 80);
     }
 
     [Fact]

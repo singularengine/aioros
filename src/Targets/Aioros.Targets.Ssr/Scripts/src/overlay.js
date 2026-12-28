@@ -76,11 +76,21 @@ const tipAt = (t, e) => {
   s.setProperty("position-area", "none");
   s.setProperty("position-try-fallbacks", "none");
   s.margin = "0";
-  s.left = x + h + "px";
-  s.top = y + v + "px";
+  s.left = s.top = "100px";
+  const g = t.getBoundingClientRect();
+  s.left = s.top = "0px";
+  const o = t.getBoundingClientRect(),
+    k = (g.left - o.left) / 100 || 1,
+    at = (l, u) => {
+      s.left = (l - o.left) / k + "px";
+      s.top = (u - o.top) / k + "px";
+      const q = t.getBoundingClientRect();
+      s.left = parseFloat(s.left) + (l - q.left) / k + "px";
+      s.top = parseFloat(s.top) + (u - q.top) / k + "px";
+    };
+  at(x + h, y + v);
   const r = t.getBoundingClientRect();
-  r.right > innerWidth && (s.left = Math.max(0, x + 1 - h - r.width) + "px");
-  r.bottom > innerHeight && (s.top = Math.max(0, y + 1 - v - r.height) + "px");
+  at(r.right > innerWidth ? Math.max(0, x + 1 - h - r.width) : x + h, r.bottom > innerHeight ? Math.max(0, y + 1 - v - r.height) : y + v);
 };
 doc.addEventListener("pointerover", e => {
   const w = closest(e.target, ".tip"),

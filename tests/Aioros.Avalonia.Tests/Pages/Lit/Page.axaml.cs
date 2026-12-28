@@ -22,8 +22,11 @@ public sealed partial class LitPage : UserControl
     {
         if (DataContext is Models.Handling model)
         {
-            model.Log.Add("idle");
+            model.Log.Add("dock");
         }
+
+        Top.Children.Remove(Lights);
+        Bottom.Children.Add(Lights);
     }
 
     private void OnDarkChanged(object? sender, RoutedEventArgs e)

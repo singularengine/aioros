@@ -169,7 +169,11 @@ internal static class ControlEffects
 
         foreach (var (name, text) in entry.Values)
         {
-            if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && Plans.LocalBindings.Of(control, property) is null)
+            if (control is ContentControl && name == ContentControl.ContentProperty.Name)
+            {
+                control.SetValue(ContentControl.ContentProperty, text);
+            }
+            else if (Forms.ControlStates.Find(control, name) is { } property && Forms.ControlStates.Parse(property.PropertyType, text) is { } value && Plans.LocalBindings.Of(control, property) is null)
             {
                 control.SetValue(property, value.Value);
             }
@@ -190,7 +194,7 @@ internal static class ControlEffects
     {
         var numbers = new Dictionary<UInt128, int>();
         var outside = 0;
-        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null))
+        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null && !Presented(control)))
         {
             var item = Html.Templating.ItemIdentity.Around(control);
             int number;
@@ -212,6 +216,10 @@ internal static class ControlEffects
         }
     }
 
+    /// <summary>Whether the control is what a content control's presenter built for content that is no control, which it builds anew from the content.</summary>
+    private static bool Presented(Control control) =>
+        control.Parent is ContentControl { Content: not Control, Presenter: { } presenter } && ReferenceEquals(presenter.Child, control);
+
     /// <summary>Whether the control is an item a bound list generated, or stands in one.</summary>
     private static bool Listed(Control control, Control root)
     {
@@ -229,6 +237,11 @@ internal static class ControlEffects
     private static State StateOf(Control control)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Content(control) is { } content)
+        {
+            values[ContentControl.ContentProperty.Name] = content;
+        }
+
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in AvaloniaPropertyRegistry.Instance.GetRegistered(control).Concat(AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(control.GetType())))
         {
@@ -248,6 +261,9 @@ internal static class ControlEffects
 
         return new State([.. control.Classes.Where(name => !name.StartsWith(':') && !bound.Contains(name))], values, WebViewports.Listens(control));
     }
+
+    private static string? Content(Control control) =>
+        control is ContentControl { Content: string content } && control.GetDiagnostic(ContentControl.ContentProperty).Priority == BindingPriority.LocalValue && Plans.LocalBindings.Of(control, ContentControl.ContentProperty) is null ? content : null;
 
     private static string Text(Control root, Recorded recorded)
     {

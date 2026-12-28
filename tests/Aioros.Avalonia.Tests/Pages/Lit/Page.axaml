@@ -2,8 +2,11 @@
              xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:Handling"
              x:Class="Aioros.Avalonia.Tests.Pages.LitPage">
   <StackPanel>
-    <Button Name="Lights" Content="Lights off" Click="OnLights" />
+    <StackPanel Name="Top">
+      <Button Name="Lights" Content="Lights off" Click="OnLights" />
+    </StackPanel>
     <CheckBox Name="Dark" Content="Dark" IsCheckedChanged="OnDarkChanged" />
-    <Button Name="Idle" Content="Idle" Click="OnIdle" />
+    <Button Name="Idle" Content="Dock" Click="OnIdle" />
+    <StackPanel Name="Bottom" />
   </StackPanel>
 </UserControl>

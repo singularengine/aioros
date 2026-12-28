@@ -203,7 +203,7 @@ public sealed partial class HandledEventTests(EngineFixture fixture)
         var idle = await fixture.Engine.PostAsync(page, [second], Controls.Names.Form(shown, ("_btn", "1|"), ("_se", Effects(shown))), [], "dark", planAnswers: false, TestContext.Current.CancellationToken);
 
         Assert.Contains("Lights on", Effects(shown), StringComparison.Ordinal);
-        Assert.Equal(["idle"], second.Log);
+        Assert.Equal(["dock"], second.Log);
         Assert.Contains("Lights on", idle.Page is { } again ? EngineFixture.Body(again, second) : string.Empty, StringComparison.Ordinal);
     }
 

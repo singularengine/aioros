@@ -12,7 +12,7 @@ namespace Aioros.Avalonia.Html.Looks;
 /// 12.2.1 <c>src/Skia/Avalonia.Skia/DrawingContextImpl.cs:719-748</c>, a layer only with <c>SkiaOptions.UseOpacitySaveLayer</c>),
 /// where CSS <c>opacity</c> dims the element as one group, its content hiding its fill. A control a style dims, whose
 /// content is written as elements, keeps each look's opacity, plain fill and border color as custom properties beside
-/// them (<c>--o</c>, <c>--f</c>, <c>--bc</c>), and its <c>ao</c> class draws its fill and border dimmed and its children
+/// them (<c>--aio-o</c>, <c>--aio-f</c>, <c>--aio-bc</c>), and its <c>ao</c> class draws its fill and border dimmed and its children
 /// at its opacity (LAYOUT-240). A look the custom properties cannot carry (a gradient, a shadow, a filter) keeps CSS
 /// <c>opacity</c>.
 /// </summary>
@@ -57,14 +57,14 @@ internal sealed class Opacities(Control owner)
             {
                 case "opacity":
                     _dimmed |= value is not ("1" or "unset" or "initial");
-                    marked.Append("--o:").Append(value).Append(';');
+                    marked.Append("--aio-o:").Append(value).Append(';');
                     break;
                 case "background" or "background-color" when Plain(value):
-                    marked.Append("--f:").Append(value).Append(';');
+                    marked.Append("--aio-f:").Append(value).Append(';');
                     break;
                 case "border-color" when Plain(value):
                     _bordered = true;
-                    marked.Append("--bc:").Append(value).Append(';');
+                    marked.Append("--aio-bc:").Append(value).Append(';');
                     break;
                 case var other when Unsupported(other):
                     _unsupported = true;
@@ -117,14 +117,14 @@ internal sealed class Opacities(Control owner)
     private const string Content = ":not(input,[popover],dialog)";
 
     private const string Rules =
-        "@property --o{syntax:\"<number>\";inherits:false;initial-value:1}\n"
-        + "@property --po{syntax:\"<number>\";inherits:false;initial-value:1}\n"
-        + "@property --f{syntax:\"<color>\";inherits:false;initial-value:transparent}\n"
-        + "@property --bc{syntax:\"<color>\";inherits:false;initial-value:transparent}\n"
+        "@property --aio-o{syntax:\"<number>\";inherits:false;initial-value:1}\n"
+        + "@property --aio-po{syntax:\"<number>\";inherits:false;initial-value:1}\n"
+        + "@property --aio-f{syntax:\"<color>\";inherits:false;initial-value:transparent}\n"
+        + "@property --aio-bc{syntax:\"<color>\";inherits:false;initial-value:transparent}\n"
         + "@supports (color:rgb(from red r g b)){"
-        + ".ao{--po:var(--o)}"
-        + ".ao.ao.ao{opacity:1!important;background-color:rgb(from var(--f) r g b/calc(alpha*var(--o)))!important}"
-        + ".aob.aob.aob{border-color:rgb(from var(--bc) r g b/calc(alpha*var(--o)))!important}"
-        + ".ao>" + Content + ",.ao>:is(.ctx,.hv,.li,.mf,.tip,.tvl,.vw)>" + Content + "{--po:inherit;opacity:var(--po)}"
+        + ".ao{--aio-po:var(--aio-o)}"
+        + ".ao.ao.ao{opacity:1!important;background-color:rgb(from var(--aio-f) r g b/calc(alpha*var(--aio-o)))!important}"
+        + ".aob.aob.aob{border-color:rgb(from var(--aio-bc) r g b/calc(alpha*var(--aio-o)))!important}"
+        + ".ao>" + Content + ",.ao>:is(.ctx,.hv,.li,.mf,.tip,.tvl,.vw)>" + Content + "{--aio-po:inherit;opacity:var(--aio-po)}"
         + "}\n";
 }

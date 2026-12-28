@@ -8,5 +8,13 @@
     <CheckBox Name="Dark" Content="Dark" IsCheckedChanged="OnDarkChanged" />
     <Button Name="Idle" Content="Dock" Click="OnIdle" />
     <StackPanel Name="Bottom" />
+    <TabControl>
+      <TabItem Header="Notes">
+        <TextBlock Text="No notes." />
+      </TabItem>
+      <TabItem Header="Work">
+        <TextBlock Text="Hem" />
+      </TabItem>
+    </TabControl>
   </StackPanel>
 </UserControl>

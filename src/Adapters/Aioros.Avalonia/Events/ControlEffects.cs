@@ -194,7 +194,7 @@ internal static class ControlEffects
     {
         var numbers = new Dictionary<UInt128, int>();
         var outside = 0;
-        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null && !Presented(control)))
+        foreach (var control in root.GetLogicalDescendants().Prepend(root).OfType<Control>().Where(static control => control.TemplatedParent is null && !Presented(control)).Distinct())
         {
             var item = Html.Templating.ItemIdentity.Around(control);
             int number;

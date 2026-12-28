@@ -166,16 +166,17 @@ public sealed class BatchFiveTests(EngineFixture fixture)
                 </StackPanel>
               </ToggleButton>
               <Border Opacity="0.5" Background="Teal" Width="60" Height="16" HorizontalAlignment="Left" />
+              <Slider Minimum="0" Maximum="100" Value="80" Width="200" HorizontalAlignment="Left" />
             </StackPanel>
             """;
         var page = await fixture.CompileAsync(Body);
         var html = EngineFixture.Body(page);
-        var desktop = await fixture.CaptureAsync(Body, null, 300, 160);
-        var web = await BrowserLayout.ServedScreenshotAsync(page, 300, 160);
+        var desktop = await fixture.CaptureAsync(Body, null, 300, 220);
+        var web = await BrowserLayout.ServedScreenshotAsync(page, 300, 220);
 
         Assert.Equal(2, Regex.Count(html, "class=\"[^\"]*\\bao\\b"));
         Assert.Matches("\\.k[0-9a-f]+\\{[^}]*opacity:0\\.5;[^}]*background:#008080", page.Css);
-        Assert.InRange(Pixels.Differing(desktop, web, 300, 160), 0, 0.03);
-        Assert.Equal(Pixels.At(desktop, 50, 37), Pixels.At(web, 50, 37), static (first, second) => Math.Abs(first.R - second.R) <= 4 && Math.Abs(first.G - second.G) <= 4 && Math.Abs(first.B - second.B) <= 4);
+        Assert.InRange(Pixels.Differing(desktop, web, 300, 220), 0, 0.03);
+        Assert.All([(50, 37), (40, 188)], point => Assert.Equal(Pixels.At(desktop, point.Item1, point.Item2), Pixels.At(web, point.Item1, point.Item2), static (first, second) => Math.Abs(first.R - second.R) <= 4 && Math.Abs(first.G - second.G) <= 4 && Math.Abs(first.B - second.B) <= 4));
     }
 }

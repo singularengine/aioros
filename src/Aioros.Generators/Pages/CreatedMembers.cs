@@ -279,6 +279,7 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
     public static bool Created(ExpressionSyntax value, CreatingCalls? calls = null) => value switch
     {
         InvocationExpressionSyntax call => calls?.Created(call) == true,
+        IdentifierNameSyntax name => calls?.Local(name) == true,
         BaseObjectCreationExpressionSyntax or ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or CollectionExpressionSyntax or AnonymousObjectCreationExpressionSyntax => true,
         LiteralExpressionSyntax literal => literal.IsKind(SyntaxKind.NullLiteralExpression) || literal.IsKind(SyntaxKind.DefaultLiteralExpression),
         DefaultExpressionSyntax or ThrowExpressionSyntax => true,

@@ -162,7 +162,17 @@ public sealed class SnapshotIsolationGeneratorTests
                     public List<Lane> Seed()
                     {
                         Lane Make(string name) => new(name);
-                        return [Make("x"), new("y")];
+                        var made = new Lane("t");
+                        made.Open = true;
+                        return [made, Make("x"), new("y")];
+                    }
+                    public List<Lane> Filled()
+                    {
+                        var first = new Lane("v");
+                        first.Open = true;
+                        var shared = new Lane("u");
+                        _all.Add(shared);
+                        return [first, shared];
                     }
                     public List<Lane> Kept() => _kept = [new("z")];
                     public List<Lane> All() => _all;
@@ -172,11 +182,13 @@ public sealed class SnapshotIsolationGeneratorTests
                     public Holder(Yard yard, ILanes lanes)
                     {
                         Seeded = yard.Seed();
+                        Filled = yard.Filled();
                         Kept = yard.Kept();
                         Shared = yard.All();
                         Faced = lanes.Make();
                     }
                     public List<Lane> Seeded { get; }
+                    public List<Lane> Filled { get; }
                     public List<Lane> Kept { get; }
                     public List<Lane> Shared { get; }
                     public List<Lane> Faced { get; }
@@ -189,7 +201,7 @@ public sealed class SnapshotIsolationGeneratorTests
         var owns = holder.Fields.Select((name, index) => (name, index < holder.Owns.Length ? holder.Owns[index] : (byte)0)).ToDictionary(static pair => pair.name, static pair => pair.Item2);
 
         Assert.Empty(result.Diagnostics);
-        Assert.Equal((2, 0, 0, 0), (owns["Seeded"], owns["Kept"], owns["Shared"], owns["Faced"]));
+        Assert.Equal((2, 1, 0, 0, 0), (owns["Seeded"], owns["Filled"], owns["Kept"], owns["Shared"], owns["Faced"]));
     }
 
     [Fact]

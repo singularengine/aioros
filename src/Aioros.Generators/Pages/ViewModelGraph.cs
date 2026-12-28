@@ -22,7 +22,10 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
     private readonly Dictionary<string, ChangeHooks> _hooks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StateWrites> _writes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<INamedTypeSymbol>> _concrete = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _data = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _probing = new(StringComparer.Ordinal);
     private HashSet<string>? _shared;
+    private Compilation? _imported;
     private int _next;
 
     /// <summary>The graph's types, in the order their indices give.</summary>
@@ -170,7 +173,135 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
             return Keep(name, named.IsValueType && named.ContainingNamespace?.ToDisplayString().StartsWith("Avalonia", StringComparison.Ordinal) == true ? "it is an Avalonia value the snapshot does not write as text" : null);
         }
 
-        return Collection(named) ? new ValueShape(_next++, HeldAs.Node, name) : Keep(name);
+        return Collection(named) || Data(named) ? new ValueShape(_next++, HeldAs.Node, name) : Keep(name);
+    }
+
+    /// <summary>
+    /// The library's type as its assembly's metadata declares it, private members included (a reference compiled as an
+    /// implementation, as a NuGet package's <c>lib</c> folder holds it), or nothing when the build cannot read it.
+    /// </summary>
+    public INamedTypeSymbol? Imported(INamedTypeSymbol type)
+    {
+        _imported ??= compilation.WithOptions(compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All));
+        return Find(_imported, type.OriginalDefinition);
+    }
+
+    /// <summary>A type of the metadata <see cref="Imported"/> reads, as the app's compilation names it, or nothing for one the app cannot name.</summary>
+    public ITypeSymbol? Mapped(ITypeSymbol type)
+    {
+        switch (type)
+        {
+            case IArrayTypeSymbol array:
+                return Mapped(array.ElementType) is { } element ? compilation.CreateArrayTypeSymbol(element, array.Rank) : null;
+            case INamedTypeSymbol { IsGenericType: false, SpecialType: not SpecialType.None } special:
+                return compilation.GetSpecialType(special.SpecialType);
+            case INamedTypeSymbol named when Find(compilation, named.OriginalDefinition) is { } found:
+                if (!named.IsGenericType)
+                {
+                    return found;
+                }
+
+                var arguments = named.TypeArguments.Select(Mapped).ToList();
+                return arguments.TrueForAll(static argument => argument is not null) ? found.Construct([.. arguments!]) : null;
+            default:
+                return null;
+        }
+    }
+
+    private static INamedTypeSymbol? Find(Compilation within, INamedTypeSymbol type) =>
+        type.ContainingAssembly is { } assembly
+            ? within.GetTypesByMetadataName(Metadata(type)).FirstOrDefault(found => found.ContainingAssembly?.Identity.Equals(assembly.Identity) == true)
+            : null;
+
+    /// <summary>
+    /// Whether a library's class is data the graph holds by its public properties, as System.Text.Json reads a type it has
+    /// no converter for: a public, concrete, non-generic class that runs nothing and is only its properties (no public
+    /// method of its own but equality, text and deconstruction), whose public constructor takes a public property of the
+    /// same name and type for each of its parameters, and every one of whose properties it is built from or can set holds
+    /// a value the graph holds (<c>ValidationResult</c>'s message and member names).
+    /// </summary>
+    private bool Data(INamedTypeSymbol named)
+    {
+        var name = named.ToDisplayString();
+        if (_data.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        if (!_probing.Add(name))
+        {
+            return true;
+        }
+
+        var data = named is { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false, IsGenericType: false } && Accessible(named) && !GraphTypes.Environment(named) && Plain(named)
+            && Members(named) is { Parts.Count: > 0 } built && built.Parts.TrueForAll(part => Holdable(part.Type));
+        _probing.Remove(name);
+        _data[name] = data;
+        return data;
+    }
+
+    /// <summary>A library data class's parts, its chosen constructor's first, and how many that constructor takes.</summary>
+    private static (List<IPropertySymbol> Parts, int Constructed)? Members(INamedTypeSymbol named)
+    {
+        var properties = Chain(named).SelectMany(static type => type.GetMembers().OfType<IPropertySymbol>())
+            .Where(static property => property is { IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public, GetMethod.DeclaredAccessibility: Accessibility.Public })
+            .GroupBy(static property => property.Name, StringComparer.Ordinal).Select(static group => group.First()).ToList();
+        var constructor = named.InstanceConstructors.Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public)
+            .Select(constructor => (constructor, Taken: constructor.Parameters.Select(parameter => properties.Find(property => string.Equals(property.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)
+                && SymbolEqualityComparer.Default.Equals(property.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), parameter.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)))).ToList()))
+            .Where(static candidate => candidate.Taken.TrueForAll(static property => property is not null))
+            .OrderByDescending(static candidate => candidate.Taken.Count).FirstOrDefault();
+        if (constructor.constructor is null)
+        {
+            return null;
+        }
+
+        var taken = constructor.Taken.OfType<IPropertySymbol>().ToList();
+        var set = properties.Where(property => !taken.Contains(property, SymbolEqualityComparer.Default) && property.SetMethod is { IsInitOnly: false, DeclaredAccessibility: Accessibility.Public });
+        return ([.. taken, .. set], taken.Count);
+    }
+
+    private static bool Plain(INamedTypeSymbol named) =>
+        !Chain(named).SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
+            .Any(static method => method is { IsStatic: false, MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Public } && method.Name is not ("Equals" or "GetHashCode" or "ToString" or "Deconstruct"));
+
+    private static IEnumerable<INamedTypeSymbol> Chain(INamedTypeSymbol type)
+    {
+        for (var current = type; current is { SpecialType: SpecialType.None }; current = current.BaseType)
+        {
+            yield return current;
+        }
+    }
+
+    /// <summary>Whether the graph holds a value of the type: a scalar, an object of the app's, a library's data, or a collection of them.</summary>
+    private bool Holdable(ITypeSymbol type)
+    {
+        if (GraphTypes.Scalar(type) is not null)
+        {
+            return true;
+        }
+
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            return Holdable(nullable.TypeArguments[0]);
+        }
+
+        if (type is IArrayTypeSymbol { Rank: 1 } array)
+        {
+            return Holdable(array.ElementType);
+        }
+
+        if (type is not INamedTypeSymbol named || !Accessible(named) || GraphTypes.Environment(named))
+        {
+            return false;
+        }
+
+        if (Own(named))
+        {
+            return !named.IsGenericType;
+        }
+
+        return Map(named) is { } map ? Holdable(map.Key) && Holdable(map.Value) : Element(named) is { } element ? Holdable(element) : Data(named);
     }
 
     private void Complete(ValueShape shape, ITypeSymbol type)
@@ -198,6 +329,12 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
                 shape.Nodes.Add(Object(concrete));
             }
 
+            return;
+        }
+
+        if (!Collection(named) && Data(named))
+        {
+            shape.Nodes.Add(LibraryData(named));
             return;
         }
 
@@ -325,6 +462,27 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         foreach (var field in type.Fields)
         {
             field.Shape = field.Given && !field.Type.IsValueType && field.Type.SpecialType != SpecialType.System_String ? Keep(GraphTypes.Name(field.Type)) : Of(field.Type);
+        }
+
+        return type;
+    }
+
+    /// <summary>A library's data class, read by its public properties and built again through its public constructor.</summary>
+    private GraphType LibraryData(INamedTypeSymbol named)
+    {
+        var name = GraphTypes.Name(named);
+        if (_types.TryGetValue(name, out var type))
+        {
+            return type;
+        }
+
+        var (parts, constructed) = Members(named)!.Value;
+        type = new GraphType(_ordered.Count, named, name) { Items = ItemsKind.Built, Parts = [], Constructed = constructed };
+        _types[name] = type;
+        _ordered.Add(type);
+        foreach (var part in parts)
+        {
+            type.Parts.Add((part.Name, Of(part.Type)));
         }
 
         return type;

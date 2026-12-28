@@ -37,6 +37,11 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
                 text.Append(field.Declaring.ToDisplayString()).Append('.').Append(field.Name).Append(':').Append(field.Shape?.Kind).Append(field.Shape?.Type).Append(';');
             }
 
+            foreach (var (property, shape) in type.Parts ?? [])
+            {
+                text.Append(property).Append(':').Append(shape.Kind).Append(shape.Type).Append(';');
+            }
+
             text.Append('}');
         }
 
@@ -66,7 +71,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
         var types = new List<string>();
         foreach (var type in graph.Types)
         {
-            types.Add(type.IsObject ? Object(type) : Collection(type));
+            types.Add(type.IsObject ? Object(type) : type.Parts is not null ? Data(type) : Collection(type));
         }
 
         Add("internal static bool Parsed<T>(global::System.Func<T> parse, out T x) { try { x = parse(); return true; } catch (global::System.Exception) { x = default; return false; } }");
@@ -193,6 +198,20 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
             + string.Join(", ", type.Fields.Select(static field => SymbolDisplay.FormatLiteral(field.Member, true))) + "], Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + Lend(type) + " }";
     }
 
+    /// <summary>A library's data object: its parts read by its public properties, and built again through its constructor with the ones it takes, the others set after.</summary>
+    private string Data(GraphType type)
+    {
+        var index = Number(type.Index);
+        var parts = type.Parts!;
+        var reads = string.Concat(parts.Select(part => Write(part.Shape, "m." + part.Property)));
+        var locals = string.Concat(parts.Select((part, at) => "var a" + Number(at) + " = default(" + part.Shape.Type + "); " + Read(part.Shape, "ref a" + Number(at))));
+        var arguments = string.Join(", ", Enumerable.Range(0, type.Constructed).Select(static at => "a" + Number(at)));
+        var settings = string.Concat(parts.Skip(type.Constructed).Select((part, at) => "m." + part.Property + " = a" + Number(at + type.Constructed) + "; "));
+        Add("internal static void Rd" + index + "(object o, " + Parts + " p) { var m = (" + type.Name + ")o; " + reads + "}");
+        Add("internal static object Bd" + index + "(" + Fill + " f) { " + locals + "var m = new " + type.Name + "(" + arguments + "); " + settings + "return m; }");
+        return "new() { Name = " + SymbolDisplay.FormatLiteral(type.Symbol.ToDisplayString(), true) + ", Kind = global::Aioros.Pages.SnapshotKind.Built, Read = static (o, p) => Rd" + index + "(o, p), Build = static f => Bd" + index + "(f) }";
+    }
+
     private string Collection(GraphType type)
     {
         var index = Number(type.Index);
@@ -236,7 +255,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
 
         var index = Number(type.Index);
         var copies = new StringBuilder();
-        foreach (var field in type.Fields!.Where(field => field.Shape is not { Kind: not HeldAs.Keep } && graph.Nameable(field.Type)))
+        foreach (var field in type.Fields!.Where(field => !field.Library && field.Shape is not { Kind: not HeldAs.Keep } && graph.Nameable(field.Type)))
         {
             if (Field(field) is { } accessor)
             {

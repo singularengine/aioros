@@ -900,7 +900,7 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 - **Given** a model holding a command, an `Action`, an event its constructor subscribes, a `Task`, a `CancellationTokenSource` a command replaces, an `IObservable<T>`, an Avalonia brush and a `[RelayCommand]`
 - **When** the page registry is generated, commands run and the snapshot is restored into a model created anew
-- **Then** nothing is reported, the snapshot holds none of them, and the new model's are its own, its subscription still raised by its own event.
+- **Then** nothing is reported but the `Action` a command stores (`AIOROS106`, GENERATOR-727), the snapshot holds none of them, and the new model's are its own, its subscription still raised by its own event.
 
 ### GENERATOR-705: State the snapshot cannot hold is AIOROS044 at its declaration
 
@@ -1056,6 +1056,22 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a model whose `SelectedInterval` is one of its own `Intervals` records, and whose change hook clears `Contours` and adds a record per level, each holding a new brush (an Avalonia object the snapshot never writes)
 - **When** a command selects the 50 m interval, and the snapshot is restored into a model created anew
 - **Then** the new model's `SelectedInterval` is its own 50 m record, and its contours are the nine levels of 50 m, each with a brush: a field a member's hooks build whose objects hold an Avalonia object is left out of the snapshot and the member is replayed through its setter.
+
+### GENERATOR-726: Donor: a library base class's state is the model's
+
+*Found in the lab's Donor in control batch 6: its form's model is an `ObservableValidator`, whose errors live in the library's private fields. The graph stopped at the first base class the app does not declare, so a post that left a field empty showed its error, and the next post's model, created anew, had none: the desktop keeps the error until the field is valid. Avalonia's own view models and CommunityToolkit.Mvvm keep that state in the object, so the object is what the desktop keeps between clicks.*
+
+- **Given** a library (CommunityToolkit.Mvvm, compiled as a referenced assembly) whose `ObservableValidator` keeps its errors in private fields (a validation context built for the instance, a dictionary of `ValidationResult` lists and a count) and whose `ObservableRecipient` keeps `isActive` behind an `IsActive` setter that calls `OnActivated`; a `DonorModel` deriving from `ObservableValidator` whose `Name` setter validates, and an `InboxModel` deriving from `ObservableRecipient` whose `OnActivated` counts in a static member, as a registration with a messenger lives outside the model
+- **When** a command sets `Name` to an empty text, another sets `IsActive`, and each page's snapshot is restored into a model created anew
+- **Then** the generator reports nothing; the new donor model has errors, one for `Name` whose message is "The Name field is required." and whose member names are `Name`, and its validation context is still its own; the new inbox model is active and `OnActivated` ran for it, twice in all: a library base class's fields are read from its assembly's metadata as the app's own are, a field named after a property the library can set is restored through that setter, a library class that is only data (a public constructor taking public properties, as System.Text.Json builds it) is held by those properties and built again, and what is the environment's (the validation context, a messenger, events) is the new model's.
+
+### GENERATOR-727: Wicket: delegates a model stores are AIOROS106 at their declaration
+
+*Found in the lab's Wicket in control batch 6: its Undo pops an `Action` from a `Stack<Action>` that each move pushed, a closure over the cell and its old value. A delegate is code with captured state, which the snapshot never holds (GENERATOR-704), so the web's model, created anew for the next post, had an empty stack and Undo did nothing, without a word at build time. Livewire refuses closures as component state, React Server Components refuse functions as props to client components, and Blazor's persisted state is JSON: none carries code across requests.*
+
+- **Given** a model whose `_undo` is a `Stack<Action>` its move command pushes a lambda onto, whose `_rules` is a `Dictionary<string, Func<int>>` a command fills, whose `Pick` is a `Func<string>` only a view hands it, whose `_ready` is an `Action` its constructor sets, and whose `_later` is a `List<Action>` a command fills and the page names in `a:Web.Forget`
+- **When** the page registry is generated
+- **Then** `_undo` and `_rules` are each one `warning AIOROS106` at their declaration, naming the member and its type, saying delegates are not kept across web posts, offering a stack of records the model applies as the plain C# alternative and naming the member in `a:Web.Forget`; `Pick`, `_ready` and `_later` report nothing: only delegates the model's own code stores after it is built, on a page that does not forget them, are lost; one a replayed member's change hook builds is built again by the restore (GENERATOR-707) and reports nothing.
 
 ## Forgotten and kept members
 

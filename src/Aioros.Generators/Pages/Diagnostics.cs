@@ -260,6 +260,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor UncarriedClosures = new(
+        "AIOROS106",
+        "A page's view model keeps delegates the web cannot carry",
+        "'{0}' ({1}) holds delegates the model's code stores after it is built: a lambda's or a method's closure is code and captured state, not data, so it is not kept across web posts, and the web's view model, created again for every post, holds what its constructor gave it while the desktop keeps every delegate stored. Keep the state they would act on instead, as data the model applies: an undo history as a stack of records (the move, the cell, the value it replaced) that Undo pops and reverses, a pending action as an enum or a record a method switches on; or, if each post may build it again, name it in the page's a:Web.Forget (a:Web.Forget=\"{2}\").",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor UnanimatedKeyFrame = new(
         "AIOROS064",
         "A key frame sets a property Avalonia cannot animate",

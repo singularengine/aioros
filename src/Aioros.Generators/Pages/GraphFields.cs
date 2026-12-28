@@ -25,7 +25,7 @@ internal static class GraphFields
     public static List<GraphField> Of(ViewModelGraph graph, INamedTypeSymbol type, Func<INamedTypeSymbol, string, bool> kept, Func<ITypeSymbol, bool> service)
     {
         var chain = new List<INamedTypeSymbol>();
-        for (var current = type; current is not null && graph.Own(current) && current.SpecialType == SpecialType.None; current = current.BaseType)
+        for (var current = type; current is not null && current.SpecialType == SpecialType.None && !Avalonia(current); current = current.BaseType)
         {
             chain.Insert(0, current);
         }
@@ -33,10 +33,60 @@ internal static class GraphFields
         var fields = new List<GraphField>();
         foreach (var declaring in chain.Where(static declaring => !declaring.IsGenericType))
         {
-            Declared(graph, declaring, (kept, service), fields);
+            if (graph.Own(declaring))
+            {
+                Declared(graph, declaring, (kept, service), fields);
+            }
+            else
+            {
+                Inherited(graph, declaring, fields);
+            }
         }
 
         return fields;
+    }
+
+    private static string Stem(string field)
+    {
+        if (field.StartsWith("<", StringComparison.Ordinal) && field.IndexOf(">k__BackingField", StringComparison.Ordinal) is var end and > 1)
+        {
+            return field.Substring(1, end - 1);
+        }
+
+        var name = field.TrimStart('_');
+        return name.StartsWith("m_", StringComparison.Ordinal) ? name.Substring(2) : name;
+    }
+
+    private static bool Avalonia(INamedTypeSymbol type) =>
+        type.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal));
+
+    /// <summary>
+    /// The fields a library's base class declares, read from its assembly's metadata, private ones included: its state is
+    /// the model's as much as the app's own fields are (<c>ObservableValidator</c>'s error store and count). A field is
+    /// restored through the property the library names after it when that property can be set, since only the library
+    /// knows what its setter does (<c>ObservableRecipient.IsActive</c> registers the recipient's messages), and written into
+    /// its storage otherwise; a field of a type the app cannot name is the model built anew's.
+    /// </summary>
+    private static void Inherited(ViewModelGraph graph, INamedTypeSymbol declaring, List<GraphField> fields)
+    {
+        if (graph.Imported(declaring) is not { } imported)
+        {
+            return;
+        }
+
+        var properties = imported.GetMembers().OfType<IPropertySymbol>().Where(static property => property is { IsStatic: false, IsIndexer: false, SetMethod.IsInitOnly: false }).ToList();
+        foreach (var field in imported.GetMembers().OfType<IFieldSymbol>().Where(static field => !field.IsStatic && !field.IsConst && !field.IsFixedSizeBuffer))
+        {
+            if (graph.Mapped(field.Type) is not { } type)
+            {
+                continue;
+            }
+
+            var stem = Stem(field.Name);
+            var property = properties.Find(candidate => string.Equals(candidate.Name, stem, StringComparison.OrdinalIgnoreCase) && SymbolEqualityComparer.Default.Equals(candidate.Type, field.Type));
+            var setter = property is null ? ((string, bool)?)null : (property.Name, property.SetMethod!.DeclaredAccessibility == Accessibility.Public);
+            fields.Add(new GraphField(field.Name, property?.Name ?? field.Name, declaring, type, null) { Setter = setter, ReadOnly = field.IsReadOnly, Library = true });
+        }
     }
 
     private static void Declared(ViewModelGraph graph, INamedTypeSymbol declaring, (Func<INamedTypeSymbol, string, bool> Kept, Func<ITypeSymbol, bool> Service) rules, List<GraphField> fields)

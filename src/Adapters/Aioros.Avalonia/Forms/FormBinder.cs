@@ -229,7 +229,7 @@ internal static class FormBinder
             Dispatcher.UIThread.RunJobs();
         }
 
-        var (status, running) = await PressAsync(window, fields, pressed, token, pressedValue!);
+        var (status, running) = await Events.ControlEffects.PressedAsync(root, fields.ElementAtOrDefault(pressed), () => PressAsync(window, fields, pressed, token, pressedValue!));
         return (status, running, fields);
     }
 

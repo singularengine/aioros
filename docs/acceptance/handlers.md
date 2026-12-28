@@ -2,7 +2,7 @@
 
 A page's own handlers of discrete input events (its code-behind, a control of the app's) run on the server: the browser sends the event and Avalonia's arguments for it, the engine raises it on the page instance it renders, so the same handler runs as on the desktop, and the page is answered and morphed as a command's post is (`src/Adapters/Aioros.Avalonia/Events`, the `events` script module). What a handler changes on its controls travels sealed with the page, so the next post's fresh page shows it too.
 
-21 criteria. Each has an identifier and exactly one test.
+22 criteria. Each has an identifier and exactly one test.
 
 ## Marks
 
@@ -127,6 +127,14 @@ A page's own handlers of discrete input events (its code-behind, a control of th
 - **Given** a page whose tile's tap handler lights the tile (adds the class `lit`) and adds a note to the list above it, and whose button's command takes a note away
 - **When** a tap is posted, then the button is pressed carrying the answer's `_se`, then pressed again carrying that answer's `_se`
 - **Then** each answer writes the tile lit and the button and the caption below it unchanged, and each `_se` names one change: the tile's class. The notes the list box holds do not move the tile's name, and a control in an item of a list without keys travels no change.
+
+### HANDLERS-24: What a button's click handler changed is kept on the next post
+
+*Precedent: Avalonia keeps a local value a handler sets until something sets it again (`AvaloniaObject.SetValue` at `BindingPriority.LocalValue`, Avalonia 12.2.1 `src/Avalonia.Base/AvaloniaObject.cs:313`), so a button whose `Click` renames it keeps its new name through every later input. A press posts the button rather than an event (`_btn`), and only a raised event's changes travelled. Found in the lab's Dojo, whose "Lights off" button read "Lights on" after its press and "Lights off" again once a row of its grid was picked.*
+
+- **Given** a page whose "Lights" button's `Click` handler renames it "Lights on", and whose "Idle" button's `Click` handler only logs
+- **When** "Lights" is pressed, then "Idle" is pressed carrying the answer's `_se`
+- **Then** the first answer carries `_se` holding the button's new text, and the second runs the idle handler and still writes "Lights on".
 
 ## Script
 

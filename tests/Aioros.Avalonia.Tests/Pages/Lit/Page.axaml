@@ -4,5 +4,6 @@
   <StackPanel>
     <Button Name="Lights" Content="Lights off" Click="OnLights" />
     <CheckBox Name="Dark" Content="Dark" IsCheckedChanged="OnDarkChanged" />
+    <Button Name="Idle" Content="Idle" Click="OnIdle" />
   </StackPanel>
 </UserControl>

@@ -18,6 +18,14 @@ public sealed partial class LitPage : UserControl
         }
     }
 
+    private void OnIdle(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Models.Handling model)
+        {
+            model.Log.Add("idle");
+        }
+    }
+
     private void OnDarkChanged(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } top)

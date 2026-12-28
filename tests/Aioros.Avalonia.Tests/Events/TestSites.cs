@@ -36,6 +36,7 @@ internal static class TestSites
         .. At<SwitchedPage>("Switched", "Dark", 'C'),
         .. At<LitPage>("Lit", "Lights", 'l'),
         .. At<LitPage>("Lit", "Dark", 'C'),
+        .. At<LitPage>("Lit", "Idle", 'l'),
         .. At<ScopedPage>("Scoped", "Night", 'l'),
         .. At<ScopedPage>("Scoped", "Idle", 'l'),
         .. At<GriddedPage>("Gridded", "Editable", 'C'),

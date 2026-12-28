@@ -71,8 +71,9 @@ const placeAt = (p, x, y) => {
 const tipAt = (t, e) => {
   const [h, v] = attribute(t, "data-aioros-tip-at").split(" ").map(Number),
     s = t.style,
-    x = e.clientX,
-    y = e.clientY;
+    x = t.px = e.clientX,
+    y = t.py = e.clientY;
+  t.css ??= s.cssText;
   s.setProperty("position-area", "none");
   s.setProperty("position-try-fallbacks", "none");
   s.margin = "0";
@@ -104,6 +105,17 @@ doc.addEventListener("pointermove", e => {
   const t = closest(e.target, ".tip")?.querySelector(":scope>.tt[data-aioros-tip-at]");
   t && e.timeStamp < t.until && tipAt(t, e);
 }, { passive: true });
+doc.addEventListener("pointerout", e => {
+  const w = closest(e.target, ".tip"),
+    t = w?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  if (!t || t.css === undefined || w.contains(e.relatedTarget)) return;
+  t.style.cssText = t.css;
+  t.css = t.px = undefined;
+}, { passive: true });
+doc.addEventListener("transitionstart", e => {
+  const t = e.target;
+  e.propertyName == "visibility" && t.matches?.(".tt[data-aioros-tip-at]") && t.px !== undefined && tipAt(t, { clientX: t.px, clientY: t.py });
+}, true);
 doc.addEventListener("toggle", e => {
   const m = e.target;
   if (e.newState == "closed") {

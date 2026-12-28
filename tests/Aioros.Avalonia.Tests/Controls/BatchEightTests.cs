@@ -150,11 +150,27 @@ public sealed class BatchEightTests(EngineFixture fixture)
             return await tab.EvaluateAsync<double[]>("(() => { const r = document.querySelector('[role=tooltip]').getBoundingClientRect(); return [r.left, r.top]; })()");
         });
 
+        var delayed = await fixture.CompileAsync("""
+            <Border Width="300" Height="100" Background="LightGray" HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="Early shift" ToolTip.ShowDelay="300" />
+            """);
+        var (moved, left) = await BrowserLayout.ClockedAsync(delayed, 500, 300, [Aioros.Targets.Ssr.Documents.OverlayScript.Bytes], static async tab =>
+        {
+            await tab.Mouse.MoveAsync(100, 40);
+            await tab.EvaluateAsync("document.body.style.transform = 'translateX(50px)'");
+            await tab.WaitForFunctionAsync("getComputedStyle(document.querySelector('[role=tooltip]')).visibility === 'visible'");
+            var moved = await tab.EvaluateAsync<double[]>("(() => { const r = document.querySelector('[role=tooltip]').getBoundingClientRect(); return [r.left, r.top]; })()");
+            await tab.Mouse.MoveAsync(450, 250);
+            return (moved, await tab.EvaluateAsync<string>("document.querySelector('[role=tooltip]').style.left"));
+        });
+
         Assert.InRange(shown[0], 100, 112);
         Assert.InRange(shown[1], 60, 72);
         Assert.Equal(shown, kept);
         Assert.InRange(inScaled[0], 100, 118);
         Assert.InRange(inScaled[1], 60, 80);
+        Assert.InRange(moved[0], 100, 112);
+        Assert.InRange(moved[1], 60, 72);
+        Assert.Equal(string.Empty, left);
     }
 
     [Fact]

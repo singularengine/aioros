@@ -97,25 +97,44 @@ internal static class ItemLooks
         var frame = Part<Border>(item, "PART_LayoutRoot")?.BorderThickness ?? default;
         var inside = new Thickness(origin.X - frame.Left, origin.Y - frame.Top, item.Bounds.Width - origin.X - parent.Bounds.Width - frame.Right, item.Bounds.Height - origin.Y - parent.Bounds.Height - frame.Bottom);
         var style = new StringBuilder();
-        Axis(style, "left", "right", "width", across == HorizontalAlignment.Stretch ? null : across == HorizontalAlignment.Right, width, inside.Left + margin.Left, inside.Right + margin.Right);
-        Axis(style, "top", "bottom", "height", along == VerticalAlignment.Stretch ? null : along == VerticalAlignment.Bottom, double.IsNaN(height) && along != VerticalAlignment.Stretch ? 2 : height, inside.Top + margin.Top, inside.Bottom + margin.Bottom);
+        Axis(style, ("left", "right", "width"), (int)across, width, inside.Left + margin.Left, inside.Right + margin.Right);
+        Axis(style, ("top", "bottom", "height"), (int)along, double.IsNaN(height) && along != VerticalAlignment.Stretch ? 2 : height, inside.Top + margin.Top, inside.Bottom + margin.Bottom);
         style.Append(CultureInfo.InvariantCulture, $"border-radius:{CssValues.Px(radius.TopLeft)};background:{fill};");
         style.Append(opacity < 1 ? $"opacity:{CssValues.Num(opacity)};" : string.Empty);
         return style.ToString();
     }
 
-    /// <summary>One axis of the pipe: both edges when it stretches (its size unset), else its size from the edge it is aligned to.</summary>
-    private static void Axis(StringBuilder style, string start, string end, string size, bool? toEnd, double length, double before, double after)
+    /// <summary>
+    /// One axis of the pipe, from its alignment on that axis (stretch, start, centre, end, as Avalonia's alignments number
+    /// them): both edges when it stretches with its size unset, both edges and auto margins around its size when it is
+    /// centred (Fluent's left and right tab strips centre a 24 px pipe beside the header), else its size from the edge it is
+    /// aligned to.
+    /// </summary>
+    private static void Axis(StringBuilder style, (string Start, string End, string Size) names, int alignment, double length, double before, double after)
     {
-        if (toEnd is null && double.IsNaN(length))
+        var (start, end, size) = names;
+        if (alignment == 0 && double.IsNaN(length))
         {
             style.Append(CultureInfo.InvariantCulture, $"{start}:{CssValues.Px(before)};{end}:{CssValues.Px(after)};");
             return;
         }
 
-        style.Append(toEnd == true ? $"{end}:{CssValues.Px(after)};" : $"{start}:{CssValues.Px(before)};");
+        style.Append(alignment switch
+        {
+            2 => $"{start}:{CssValues.Px(before)};{end}:{CssValues.Px(after)};margin-{start}:auto;margin-{end}:auto;",
+            3 => $"{end}:{CssValues.Px(after)};",
+            _ => $"{start}:{CssValues.Px(before)};",
+        });
         style.Append(double.IsNaN(length) ? string.Empty : $"{size}:{CssValues.Px(length)};");
     }
+
+    /// <summary>
+    /// A selector of an element at a place in its parent's flow, and of the control a menu or flyout wrapper holds there (<see cref="Writers.AttachedWriters"/>):
+    /// the wrappers take no box (<c>display:contents</c>), so the control is the flex item a rule for that place means
+    /// (Sow's tree row whose template has a <c>ContextFlyout</c>, stretched as Fluent's header presenter stretches it).
+    /// </summary>
+    public static string Through(string selector) =>
+        $"{selector},{selector}:is(.ctx,.hv)>:first-child,{selector}:is(.ctx,.hv)>:is(.ctx,.hv):first-child>:first-child";
 
     public static T? Part<T>(Control control, string name)
         where T : Control =>

@@ -166,3 +166,11 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **When** the page is planned and written
 - **Then** the plan writes what Avalonia writes, and only the first card's button is a tab stop: the other card buttons and every repeat button are written with `tabindex="-1"`.
 
+### FOCUS-57: The focus stays on the element that held it when a post redraws it
+
+*Precedent: on the desktop a post is no redraw: `TreeView.OnKeyDown` moves the focus to the next item (`TreeView.cs:616-631`, `next.Focus(NavigationMethod.Directional)`) and the item keeps it while the selection changes the model, so a second Down moves on from there. The web's answer is morphed into the page, and an element the morph replaces or moves loses the focus to `<body>`. The focus was kept only for a field with a `name`; found in the lab's Sow, whose tree selection posts on Down, so a second Down did nothing.*
+
+- **Given** a page in Chromium holding a tree written as ITEMS-349 whose selection posts as it changes, its items with neither an id nor a name, inside a wrapper the post's answer writes as another element, so the morph replaces the tree
+- **When** the visitor clicks the first item, presses Down, waits for the answer, and presses Down again
+- **Then** after the first answer the focus is on the second item of the new tree, the second Down focuses the third item and posts its selection, and the posts carry the second item's value, then the third's.
+

@@ -77,6 +77,7 @@ internal static class TabWriters
         box.Append(strip is null && padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
         var (flow, uniform) = Flow(tabs, strip is null, vertical);
         box.Append(flow);
+        box.Append(vertical ? "flex:none;max-width:100%;" : string.Empty);
         var orientation = vertical ? " aria-orientation=\"vertical\"" : string.Empty;
         context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class(uniform ? null : "c", box)}\">");
         var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;

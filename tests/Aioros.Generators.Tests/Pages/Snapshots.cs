@@ -49,7 +49,10 @@ internal static class Snapshots
         var baseline = ModelGraph.Capture(snapshot, [fresh]);
         if (entries is not null)
         {
-            Assert.Null(Restored(page, entries, fresh));
+            using var restore = SnapshotRestore.Read(snapshot, Encoding.UTF8.GetBytes(entries), [], out var why);
+            Assert.Null(why);
+            Assert.True(restore!.Apply([fresh]), restore.Refusal);
+            baseline = baseline.Rebased(restore);
         }
 
         act();
@@ -69,6 +72,7 @@ internal static class Snapshots
             using var restore = SnapshotRestore.Read(snapshot, Encoding.UTF8.GetBytes(posted.Entries), [], baseline.Drifted(posted.Bases), out var why);
             Assert.Null(why);
             Assert.True(restore!.Apply([fresh]), restore.Refusal);
+            baseline = baseline.Rebased(restore);
         }
 
         act();

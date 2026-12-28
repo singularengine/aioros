@@ -140,11 +140,20 @@ internal sealed class GraphField(string name, string member, INamedTypeSymbol de
     /// <summary>Whether the type's code only gives the field what it was handed (a service, the loaders' data), so the graph keeps it.</summary>
     public bool Given { get; set; }
 
+    /// <summary>Whether a static member gives the field its value, an object every request shares.</summary>
+    public bool Static { get; set; }
+
     /// <summary>Whether the field is given but a page names it in <c>a:Web.Keep</c>, so it is held on the pages that keep it and kept on the others.</summary>
     public bool Lent { get; set; }
 
     /// <summary>Whether the field is <c>readonly</c> (an <c>init</c> property's or a positional record's included).</summary>
     public bool ReadOnly { get; set; }
+
+    /// <summary>What the app's code proves of the field's value (<see cref="CreatedMembers"/>): 1 an object created there, 2 its items too, 0 nothing.</summary>
+    public byte Owns { get; set; }
+
+    /// <summary>Whether the field is given and the graph walks what it holds, so the model's own members can name those objects by their places.</summary>
+    public bool Walked { get; set; }
 
     /// <summary>Whether a library's base class declares the field, read from its assembly's metadata, so its change hooks are the library's.</summary>
     public bool Library { get; set; }

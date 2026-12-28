@@ -90,6 +90,12 @@ internal sealed class SnapshotPages
             .SelectMany(static model => model.InstanceConstructors.Concat(model.GetMembers("Receive").OfType<IMethodSymbol>()))
             .SelectMany(static method => method.Parameters).Select(static parameter => parameter.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), SymbolEqualityComparer.Default);
 
+    /// <summary>The types the container hands the pages' and layouts' models: their constructors' parameters.</summary>
+    private HashSet<ITypeSymbol> Constructed() =>
+        new(_pages.SelectMany(static slots => slots).Select(static slot => slot.Model).OfType<INamedTypeSymbol>()
+            .SelectMany(static model => model.InstanceConstructors).SelectMany(static method => method.Parameters)
+            .Select(static parameter => parameter.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), SymbolEqualityComparer.Default);
+
     /// <summary>Adds the generated code for every page added, and reports the state pages show that the snapshot cannot hold.</summary>
     public void Emit()
     {
@@ -102,6 +108,8 @@ internal sealed class SnapshotPages
         var services = Services();
         _graph = new ViewModelGraph(_compilation, _referenced, (_, member) => named.Contains(member), type => services.Contains(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)), _output.CancellationToken);
         var descriptors = _pages.ConvertAll(Descriptor);
+        var container = Constructed();
+        GivenWalks.Walk(_graph, type => container.Contains(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)));
         _output.AddSource("AiorosSnapshot.g.cs", new SnapshotCode(_graph).Emit(Builders(), descriptors));
         foreach (var shown in _shown.OrderBy(static shown => shown.Key))
         {

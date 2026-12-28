@@ -34,7 +34,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
             text.Append(type.Name).Append('|').Append(type.Items).Append('|').Append(type.Item?.Type).Append('{');
             foreach (var field in type.Fields ?? [])
             {
-                text.Append(field.Declaring.ToDisplayString()).Append('.').Append(field.Name).Append(':').Append(field.Shape?.Kind).Append(field.Shape?.Type).Append(';');
+                text.Append(field.Declaring.ToDisplayString()).Append('.').Append(field.Name).Append(':').Append(field.Shape?.Kind).Append(field.Shape?.Type).Append(field.Walked ? "~" : string.Empty).Append(field.Owns).Append(';');
             }
 
             foreach (var (property, shape) in type.Parts ?? [])
@@ -176,6 +176,13 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
                 continue;
             }
 
+            if (field.Walked)
+            {
+                reads.Append("p.Given(").Append(accessor).Append("(m), K").Append(Number(shape.Id)).Append("); ");
+                fills.Append("f.Text(out _); ");
+                continue;
+            }
+
             reads.Append(Write(shape, accessor + "(m)"));
             var quiet = accessor + "(m) = v";
             fills.Append("{ var v = ").Append(accessor).Append("(m); if (R").Append(Number(shape.Id)).Append("(f, ref v)) ");
@@ -194,8 +201,9 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
             create = "C" + index + "()";
         }
 
+        var owns = type.Fields.Exists(static field => field.Owns > 0) ? ", Owns = [" + string.Join(", ", type.Fields.Select(static field => Number(field.Owns))) + "]" : string.Empty;
         return "new() { Name = " + SymbolDisplay.FormatLiteral(type.Symbol.ToDisplayString(), true) + ", Kind = global::Aioros.Pages.SnapshotKind.Members, Fields = ["
-            + string.Join(", ", type.Fields.Select(static field => SymbolDisplay.FormatLiteral(field.Member, true))) + "], Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + Lend(type) + " }";
+            + string.Join(", ", type.Fields.Select(static field => SymbolDisplay.FormatLiteral(field.Member, true))) + "], Read = static (o, p) => Rd" + index + "(o, p), Fill = static (o, f) => Fl" + index + "(o, f), Create = static n => " + create + owns + Lend(type) + " }";
     }
 
     /// <summary>A library's data object: its parts read by its public properties, and built again through its constructor with the ones it takes, the others set after.</summary>
@@ -255,7 +263,7 @@ internal sealed class SnapshotCode(ViewModelGraph graph)
 
         var index = Number(type.Index);
         var copies = new StringBuilder();
-        foreach (var field in type.Fields!.Where(field => !field.Library && field.Shape is not { Kind: not HeldAs.Keep } && graph.Nameable(field.Type)))
+        foreach (var field in type.Fields!.Where(field => !field.Library && (field.Walked || field.Shape is not { Kind: not HeldAs.Keep }) && graph.Nameable(field.Type)))
         {
             if (Field(field) is { } accessor)
             {

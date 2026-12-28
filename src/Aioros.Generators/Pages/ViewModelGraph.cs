@@ -25,6 +25,7 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
     private readonly Dictionary<string, bool> _data = new(StringComparer.Ordinal);
     private readonly HashSet<string> _probing = new(StringComparer.Ordinal);
     private HashSet<string>? _shared;
+    private CreatedMembers? _created;
     private readonly LibraryTypes _library = new(compilation);
     private int _next;
 
@@ -67,6 +68,12 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
 
         return referenced.Compilation(assembly.Name, cancellationToken)?.GetTypeByMetadataName(Metadata(type.OriginalDefinition)) ?? type;
     }
+
+    /// <summary>Whether the graph has a type of this name.</summary>
+    public bool Holds(string name) => _types.ContainsKey(name);
+
+    /// <summary>Which fields hold only objects their own type creates.</summary>
+    public CreatedMembers Created => _created ??= new CreatedMembers(compilation, Owning);
 
     /// <summary>What the change hooks of a type its sources declare write.</summary>
     public ChangeHooks Hooks(INamedTypeSymbol type) => Cached(_hooks, type, source => ChangeHooks.Of(source, Owning));
@@ -456,7 +463,8 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         return pair is not null && Of(key).Kind != HeldAs.Keep && Of(value).Kind != HeldAs.Keep ? Of(pair) : null;
     }
 
-    private List<INamedTypeSymbol> Concrete(INamedTypeSymbol declared)
+    /// <summary>The concrete types a value of <paramref name="declared"/> may be: itself, or its own derived types.</summary>
+    public List<INamedTypeSymbol> Concrete(INamedTypeSymbol declared)
     {
         var key = declared.OriginalDefinition.ToDisplayString();
         if (!_concrete.TryGetValue(key, out var found))

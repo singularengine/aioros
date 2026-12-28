@@ -440,7 +440,7 @@ internal static class TreeWriters
             return null;
         }
 
-        context.Sheet.AddRule("tvg", ".tvg>:last-child,.tvg>.tvl>:last-child{flex:1 1 0%;min-width:0}\n");
+        context.Sheet.AddRule("tvg", $"{ItemLooks.Through(".tvg>:last-child")},{ItemLooks.Through(".tvg>.tvl>:last-child")}{{flex:1 1 0%;min-width:0}}\n");
         return "tvg";
     }
 }

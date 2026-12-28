@@ -761,3 +761,21 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `ButtonSpinner` 120 px wide holding a bold 18 px text block "12800" with `12,4` margins, a second as wide holding a centered text, and a third with no width
 - **When** Avalonia renders them at 260 × 170 and the page is written and shown in Chromium at the same size
 - **Then** the web's pixels are the desktop's within 2%: the first number clipped to the room its margins leave, its repeat buttons whole, the second centered in its room and the third shown whole.
+
+## Lab layouts, control batch 7
+
+### BUTTONS-339: A button's text stays on one line in a narrow box
+
+*Precedent: Avalonia's `ContentPresenter` shows a button's string content as a `TextBlock` it builds (`ContentPresenter.cs:646-670`) with the presenter's `TextWrapping`, `NoWrap` unless a theme sets it, so a button narrower than its text clips it on one line. Found in the lab's Trestle, whose "Seat here" button with a `Flyout` wrapped onto two lines at 390 px; LAYOUT-211 had kept a horizontal stack's buttons at their width, but every button-like control still wrapped in a narrow column.*
+
+- **Given** a 90 px column holding a button, a button with a `Flyout`, a drop-down button, a split button, a toggle button and a repeat button whose texts are wider than the column, and a text after them
+- **When** the page is written and laid out in Chromium beside the desktop render
+- **Then** every text starts where the desktop draws it, within 3 px: no button's text wraps.
+
+### BUTTONS-340: A drop-down button's content keeps Fluent's padding
+
+*Precedent: Fluent's `DropDownButton` pads its content presenter by the button's `Padding` and places its 12 px glyph 10 px from the right edge (`DropDownButton.xaml:46-60`). Found in the lab's Hall, whose drop-down's text touched its left edge on the web, which wrote only `padding-right:10px`.*
+
+- **Given** a `DropDownButton` with the content "Afternoon"
+- **When** the page is written and laid out in Chromium beside the desktop render
+- **Then** its text starts where the desktop draws it, within 1 px across and 2 px down.

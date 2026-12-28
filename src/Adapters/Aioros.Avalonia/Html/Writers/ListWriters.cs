@@ -314,7 +314,8 @@ internal static class ListWriters
         }
 
         BoxStyles.Font(style, item.FontSize, item.FontWeight, null);
-        style.Append(item.Padding != default ? $"padding:{BoxStyles.Edges(item.Padding)};" : button ? "padding:0;" : string.Empty);
+        var padding = item.Padding + (ItemLooks.Part<ContentPresenter>(item, "PART_ContentPresenter")?.Margin ?? default);
+        style.Append(padding != default ? $"padding:{BoxStyles.Edges(padding)};" : button ? "padding:0;" : string.Empty);
         Sizing(style, item);
         var margin = new Thickness(item.Margin.Left + strip.Left, item.Margin.Top + strip.Top, item.Margin.Right + strip.Right, item.Margin.Bottom + strip.Bottom);
         style.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
@@ -324,7 +325,7 @@ internal static class ListWriters
         var look = ItemLooks.Class(context, item, root, root, selected);
         if (item is HeaderedContentControl { HorizontalContentAlignment: HorizontalAlignment.Stretch, Header: Control { HorizontalAlignment: HorizontalAlignment.Stretch } header } && double.IsNaN(header.Width))
         {
-            context.Sheet.AddRule("tbs", ".tbs>:last-child{flex:1 1 auto;min-width:0}\n");
+            context.Sheet.AddRule("tbs", $"{ItemLooks.Through(".tbs>:last-child")}{{flex:1 1 auto;min-width:0}}\n");
             look = CssValues.Join(look, "tbs");
         }
 

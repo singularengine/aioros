@@ -1073,6 +1073,38 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** `_undo` and `_rules` are each one `warning AIOROS106` at their declaration, naming the member and its type, saying delegates are not kept across web posts, offering a stack of records the model applies as the plain C# alternative and naming the member in `a:Web.Forget`; `Pick`, `_ready` and `_later` report nothing: only delegates the model's own code stores after it is built, on a page that does not forget them, are lost; one a replayed member's change hook builds is built again by the restore (GENERATOR-707) and reports nothing.
 
+### GENERATOR-728: Fold: a run the model points to inside a service stays the service's run
+
+*Found in the lab's Fold in control batch 7: its page model is given the app's singleton `Trial` and starts at `trial.Runs[0]`. One visitor picked Tom's run, the restore adopted the new model's current run, which was the singleton's first run, and filled it with Tom's, so every later visitor's first tab was Tom's. The desktop has one window and the app owns its singleton; a request owns only what it creates.*
+
+- **Given** a singleton `Trial` holding three runs and a model given it by its constructor, whose `Current` starts as `trial.Runs[0]` and whose `Pick` command sets it to another of the trial's runs
+- **When** one visitor picks the second run, the snapshot is restored into that visitor's next model, and another visitor's model is built on the same trial
+- **Then** the restored model's `Current` is the trial's second run itself, the trial still holds Gwen's, Tom's and Iona's runs in order, the other visitor's model starts at Gwen's run, and the snapshot holds one entry, naming the run by its place under the trial: what a model is given by the container is walked, so its objects are named by their places there, and never written. The page's definition names `FoldModel` among the models its snapshot restores into, for the website to refuse a singleton one (SSR-974).
+
+### GENERATOR-729: An object the request did not create is restored into a copy
+
+*The rest of Fold's hole: a model can reach a shared object through a static member's method, a list copied from a service, a loader's cache, where no given field shows it. ASP.NET's guidance keeps a singleton's state shared by every request, Blazor scopes a circuit's state to its circuit, and Livewire hydrates a component into objects it builds anew.*
+
+- **Given** a singleton trial a static member holds, and a model whose `Runs` list is copied from the trial's runs and whose `Current` is `Trial.Instance.First()`, with commands that advance the current run and start it again
+- **When** one visitor advances the run twice, another visitor starts it again, and the first visitor's snapshot is restored into a model built anew
+- **Then** the restored model's current run has done two legs and is not the trial's run, its `Runs` list holds that same copy in the run's place, the trial's run still reads Gwen with no legs done, and a model built after it starts at the trial's run with none: the restore writes only into objects the build proves were created for the request, and copies any other the snapshot changes, then copies each holder of it the request does not own, up to the model.
+
+### GENERATOR-730: A field is the request's own only when every value its code puts there is created there
+
+*The proof GENERATOR-729 rests on. An object is as new as the instance holding it when every value any of the app's code puts into the field is an object created there and nothing else can set it; a collection's items are when every item added is too.*
+
+- **Given** a model whose fields are a list built from a collection expression of new lanes, an observable collection its command adds new lanes to, a list mapped from names to new lanes, a list it is handed, a list spread from a service's runs, a run a service's method returns, a publicly settable lane, a list a method it passes the list to adds a static lane to, and a private lane it creates that a property returns
+- **When** the page registry is generated
+- **Then** the first three are proved with their items (2), the spread list and the private lane are proved without their items (1), and the handed list, the service's run, the settable lane are not (0), nor are the items of the list passed away (1): a parameter, a static member, a method's result, a public setter a binding can write and a collection that flows into other code prove nothing.
+
+### GENERATOR-731: A library base class's state of an object the request did not create is written into a copy
+
+*The library-field writes of GENERATOR-726 go through the same rule: `ObservableValidator`'s error store is a field of the object, so an object a service holds keeps its errors in an object every visitor shares.*
+
+- **Given** a library's `ObservableValidator` keeping its errors in a private dictionary and count, a `Donor` deriving from it held by a singleton `Desk`, and a model whose `Donor` is the desk's
+- **When** one visitor empties the donor's name, another fixes it on the desk, and the first visitor's snapshot is restored into a model built anew
+- **Then** the restored model's donor is not the desk's, has an empty name and the required error; the desk's donor is still Grace with no error: a library's fields are written only into objects the request owns, and the dictionary and its lists are copied with the object that holds them.
+
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

@@ -969,7 +969,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             return EngineFixture.Body(outcome.Page!, choice).Contains("data-aioros-open", StringComparison.Ordinal);
         }
 
-        Assert.Equal((true, true, false, false), (await OpenAsync(("f0", "1"), ("_btn", Id("Step"))), await OpenAsync(("f0", "1"), ("_chg", "0")), await OpenAsync(("f0", "1"), ("_btn", Id("Outside"))), await OpenAsync(("f0", "1"), ("_btn", Id("Apply")))));
+        Assert.Equal((true, true, false, true), (await OpenAsync(("f0", "1"), ("_btn", Id("Step"))), await OpenAsync(("f0", "1"), ("_chg", "0")), await OpenAsync(("f0", "1"), ("_btn", Id("Outside"))), await OpenAsync(("f0", "1"), ("_btn", Id("Apply")))));
     }
 
     [Fact]

@@ -43,6 +43,7 @@ public static class PageEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         var applied = pages.Select(page => conventions?.Apply(page) ?? page).ToList();
         ClientLoaderRefusal.Check(applied);
+        SingletonModelRefusal.Check(endpoints.ServiceProvider, applied);
         var options = endpoints.ServiceProvider.GetService<SsrOptions>();
         ApplyConventions(endpoints.ServiceProvider, conventions, pages, options);
 

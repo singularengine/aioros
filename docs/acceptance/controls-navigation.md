@@ -312,12 +312,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ### NAVIGATION-98: A post from a flyout keeps it open
 
+*Precedent: Avalonia's `Flyout` closes when it is dismissed or hidden (`PopupFlyoutBase.Hide`, light dismiss), never on a press inside it: `Flyout.cs` handles no click of its content, so a button's command leaves it open on the desktop; a `MenuFlyout`'s and a `ContextMenu`'s item closes its menu (`DefaultMenuInteractionHandler.Click`, `Platform/DefaultMenuInteractionHandler.cs:371-390`, unless `StaysOpenOnClick`). The criterion first closed the flyout on a command, as a menu item does; the lab's Trestle, whose "Seat them" command in a `Button.Flyout` left it open on the desktop, showed that was wrong for a `Flyout` (control batch 7).*
+
 - **Given** a `Button` whose `Flyout` holds a `ComboBox`, a `Step` button without a command and an `Apply` button with one, beside a `Button` outside it
 - **When** a post presses `Step`
 - **Then** the answer writes the flyout's popover open (`data-aioros-open`), as the visitor could press it only while the browser showed it
-- **When** a post comes from the combo box's change (`_chg` naming its field)
-- **Then** the answer writes it open too
-- **When** a post presses the button outside, or `Apply`, whose command closes the flyout as a menu item closes Avalonia's `MenuFlyout` and a link closes Radix's navigation menu
+- **When** a post comes from the combo box's change (`_chg` naming its field), or presses `Apply`
+- **Then** the answer writes it open too, as Avalonia's flyout stays open after its content's command
+- **When** a post presses the button outside
 - **Then** the popover is written closed.
 
 *Precedent: Radix's `Popover` (it stays open while its content is used) and Aioros's own date picker, whose popup a post from its month buttons keeps open (RANGES-24).*
@@ -668,3 +670,29 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a tab control over two sessions whose content template holds a 140 × 140 grid with two arcs, one of them sweeping by the session's bound angle
 - **When** the page is compiled
 - **Then** every tab's arcs are written as 140 × 140 `<svg>`s and the plan is reusable.
+
+## Lab layouts, control batch 7
+
+### NAVIGATION-149: A left tab strip's selected pipe is centred beside its header
+
+*Precedent: Fluent's `TabItem` theme sizes `PART_SelectedPipe` 2 by 24 px with `HorizontalAlignment="Left"` and `VerticalAlignment="Center"` when `TabStripPlacement` is `Left` (`TabItem.xaml:122-128`). Found in the lab's Quiver, whose pipe the web drew at the top of the header over its first letter: a centred pipe was placed from its start edge.*
+
+- **Given** a `TabControl` with `TabStripPlacement="Left"` and two tabs, the first selected
+- **When** the page is written and laid out in Chromium
+- **Then** the selected tab's pipe (`::after`) is 2 px wide and 24 px high, at the left of the tab's padding (12 px) and centred on the tab's height.
+
+### NAVIGATION-150: A left tab strip keeps its headers' width in a narrow window
+
+*Precedent: Avalonia's `DockPanel.ArrangeOverride` gives a left docked child its desired width before the rest (`DockPanel.cs:233-238`), and Fluent's `TabControl` docks its strip (`TabControl.xaml:34-37`), so the content is squeezed, never the headers; Fluent's `TabItem` indents a left strip's header by its presenter's `Margin="8,0,0,0"` (`TabItem.xaml:129-131`). Found in the lab's Quiver, whose strip shrank to 42 px at 390 px under its content.*
+
+- **Given** a 390 px `TabControl` with `TabStripPlacement="Left"` whose first tab shows a text wider than the room left
+- **When** the page is written and laid out in Chromium at 390 px beside the desktop render
+- **Then** each header's text ends where the desktop's does and the content's text starts where the desktop's does, within 2 px.
+
+### NAVIGATION-151: A tree row whose template has a context flyout stretches across its row
+
+*Precedent: as NAVIGATION-142, Fluent's tree item lays its header in the star column of its row; a `ContextFlyout` changes nothing of the layout. Found in the lab's Sow, whose variety's `*,Auto` grid stayed at its content's width on the web, the row's stretching rule landing on the menu's wrapper, which takes no box.*
+
+- **Given** a tree whose branch template is a `Grid ColumnDefinitions="*,Auto"` with a `ContextFlyout`, holding a title and a count
+- **When** the page is written and laid out in Chromium beside the desktop render
+- **Then** each count ends where the desktop's does, at the row's right edge, within 2 px.

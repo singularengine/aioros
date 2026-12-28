@@ -146,6 +146,11 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         if (Snapshot?.Invoke([.. layouts.Select(static layout => (layout.Source, layout.Model.Type)), (route.Source, page.Type)]) is { } snapshot)
         {
             initializers.Add("Snapshot = " + snapshot);
+            var models = layouts.Select(static layout => layout.Model.Type).Append(page.Type).OfType<INamedTypeSymbol>().Select(model => "typeof(" + Name(model) + ")").ToList();
+            if (models.Count > 0)
+            {
+                initializers.Add("Models = [" + string.Join(", ", models) + "]");
+            }
         }
 
         initializers.Add("DataContract = \"" + Contract(layouts.Select(layout => layout.Model.Loader).Append(page.Loader), views) + "\"");

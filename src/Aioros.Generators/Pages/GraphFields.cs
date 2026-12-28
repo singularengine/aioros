@@ -100,6 +100,7 @@ internal static class GraphFields
             {
                 Given = shared && !rules.Kept(declaring, member),
                 Lent = shared && rules.Kept(declaring, member),
+                Static = from.Static,
                 Setter = setter,
             };
         }
@@ -113,6 +114,7 @@ internal static class GraphFields
             var symbol = field.AssociatedSymbol ?? (field.IsImplicitlyDeclared ? null : field);
             var made = Field(field.Name, member, field.Type, symbol, (handed, shared), Setter(graph, declaring, source, field));
             made.ReadOnly = field.IsReadOnly;
+            made.Owns = Owns(graph, source, field);
             fields.Add(made);
         }
 
@@ -120,9 +122,22 @@ internal static class GraphFields
         foreach (var property in source.GetMembers().OfType<IPropertySymbol>().Where(property => !property.IsStatic && property.IsPartialDefinition && property.PartialImplementationPart is null && !backed.Contains(property) && Marked(property, Observable)))
         {
             var setter = (property.Name, property.SetMethod is { DeclaredAccessibility: Accessibility.Public or Accessibility.Internal });
-            fields.Add(Field("<" + property.Name + ">k__BackingField", property.Name, property.Type, property, (given.Given(property), given.Shared(property)), setter));
+            var made = Field("<" + property.Name + ">k__BackingField", property.Name, property.Type, property, (given.Given(property), given.Shared(property)), setter);
+            made.Owns = graph.Created.Of(source, property.Type, [property]);
+            fields.Add(made);
         }
 
+    }
+
+    private static byte Owns(ViewModelGraph graph, INamedTypeSymbol source, IFieldSymbol field)
+    {
+        if (Generated(field) is not null)
+        {
+            return 0;
+        }
+
+        var returning = field.AssociatedSymbol is null ? source.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(candidate => Returns(graph, candidate, field)) : null;
+        return graph.Created.Of(source, field.Type, new ISymbol?[] { field, field.AssociatedSymbol, returning }.OfType<ISymbol>().ToList());
     }
 
     /// <summary>The expression that creates an object of <paramref name="type"/> for a snapshot that holds one the models built anew do not.</summary>

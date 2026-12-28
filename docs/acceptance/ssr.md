@@ -2890,6 +2890,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **When** a visitor posts `5`, opens the second page, comes back to the first by its link (both answered as the page alone inside the kept layout, `X-Aioros-Partial`), and posts again
 - **Then** each partial answer carries `X-Aioros-Keep` (empty for a navigation), the form's `_k` is empty after the navigations, and the last post restores the fresh model (`From` 10) rather than the first visit's `5`.
 
+### SSR-974: A website whose page model is a singleton does not start
+
+*The root of a page's graph is the one object a restore always writes into, since the request builds it. A model the container holds for every request (`AddSingleton`) would take every visitor's post, so each visitor would be shown the last one's state; ASP.NET Core's guidance keeps per-request state out of singletons, and Blazor scopes a circuit's state to its circuit. The desktop has one window, where a singleton model is one model.*
+
+- **Given** a page that keeps its visitors' state, whose model type the app registers with `AddSingleton`, beside the same page with its model registered with `AddScoped` and with no registration
+- **When** the website maps its pages
+- **Then** the singleton refuses to start with `InvalidOperationException` naming the route and the model, saying every visitor would be shown the state the last one posted and offering `AddScoped`, `AddTransient` or no registration, and the other two start.
+
 ### SSR-963: A snapshot holding nested groups opens
 
 *Found in the lab's Apiary on the snapshot's first pack: its graph holds structs and tuples inside entries, and the `_k` wrapper was parsed four levels deep, so its second post was refused as stale.*

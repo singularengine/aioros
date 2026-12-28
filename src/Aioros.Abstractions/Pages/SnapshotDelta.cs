@@ -8,7 +8,8 @@ namespace Aioros.Pages;
 /// <summary>
 /// What a page's view-model graph holds that differs from a graph built anew, as entries by place: for an object built
 /// anew too (the same instance, or one the restore finds at another place), the parts that changed; for an object
-/// created since, its type and all its parts. An object at its place with nothing changed is left out.
+/// created since, its type and all its parts. An object at its place with nothing changed is left out, and so is every
+/// object reachable from one a model was given, which is named only by its place.
 /// </summary>
 public sealed class SnapshotDelta
 {
@@ -44,6 +45,11 @@ public sealed class SnapshotDelta
         var delta = new SnapshotDelta(page, current);
         foreach (var node in current.Nodes)
         {
+            if (current.Shared(node.Instance))
+            {
+                continue;
+            }
+
             if (baseline.Of(node.Instance) is { } built && built.Type == node.Type)
             {
                 delta.Paired(node, built);

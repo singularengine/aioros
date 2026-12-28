@@ -19,6 +19,8 @@ public sealed class ModelGraph
     private readonly Dictionary<object, GraphNode> _byInstance = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, GraphNode> _byPlace = new(StringComparer.Ordinal);
     private readonly List<GraphNode> _nodes = [];
+    private HashSet<object>? _shared;
+    private HashSet<object>? _owned;
 
     private ModelGraph()
     {
@@ -79,6 +81,39 @@ public sealed class ModelGraph
         return graph;
     }
 
+    /// <summary>
+    /// This graph with each object a restore copied (<see cref="SnapshotRestore.Copies"/>) standing in for the object it
+    /// copies, so what the post changes is measured against what the loaders built and the copy is named where they put it.
+    /// </summary>
+    /// <param name="restore">The restore that wrote into the models.</param>
+    /// <returns>The graph, or this one when nothing was copied.</returns>
+    public ModelGraph Rebased(SnapshotRestore restore)
+    {
+        ArgumentNullException.ThrowIfNull(restore);
+        if (!restore.Copies)
+        {
+            return this;
+        }
+
+        var graph = new ModelGraph { Problem = Problem, Page = Page };
+        foreach (var node in _nodes)
+        {
+            var rebased = new GraphNode(restore.Target(node.Instance), node.Type, node.Place, [.. node.Parts.Select(atom => Rebased(atom, restore))]);
+            graph._nodes.Add(rebased);
+            graph._byInstance[rebased.Instance] = rebased;
+            graph._byPlace[rebased.Place] = rebased;
+        }
+
+        return graph;
+    }
+
+    private static SnapshotAtom Rebased(SnapshotAtom atom, SnapshotRestore restore) => atom.Kind switch
+    {
+        AtomKind.Node when atom.Node is { } node => atom with { Node = restore.Target(node) },
+        AtomKind.Group => atom with { Group = [.. atom.Group!.Select(part => Rebased(part, restore))] },
+        _ => atom,
+    };
+
     private void Walk(PageSnapshot page, Stack<(object Instance, int Type, string Place)> pending)
     {
         var parts = new SnapshotParts();
@@ -106,7 +141,8 @@ public sealed class ModelGraph
             _byInstance[next.Instance] = node;
             _byPlace[next.Place] = node;
             found.Clear();
-            Children(read, next.Place, found);
+            Children(read, next.Place, found, given: true);
+            Children(read, next.Place, found, given: false);
             for (var index = found.Count - 1; index >= 0; index--)
             {
                 pending.Push(found[index]);
@@ -169,20 +205,111 @@ public sealed class ModelGraph
         return read;
     }
 
-    private void Children(SnapshotAtom[] parts, string place, List<(object Instance, int Type, string Place)> found)
+    private void Children(SnapshotAtom[] parts, string place, List<(object Instance, int Type, string Place)> found, bool given)
     {
         for (var index = 0; index < parts.Length; index++)
         {
             var part = parts[index];
-            if (part.Kind == AtomKind.Node && !_byInstance.ContainsKey(part.Node!))
+            if (part.Kind == AtomKind.Node && part.Given == given && !_byInstance.ContainsKey(part.Node!))
             {
                 found.Add((part.Node!, part.Type, Place(place, index)));
             }
             else if (part.Kind == AtomKind.Group)
             {
-                Children(part.Group!, Place(place, index), found);
+                Children(part.Group!, Place(place, index), found, given);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the object is reachable from one a model was given (<see cref="SnapshotParts.Given"/>), by any path: it may
+    /// be another request's, so a snapshot never carries it and a restore never writes into it. The models themselves are
+    /// the request's, whatever holds them.
+    /// </summary>
+    internal bool Shared(object instance) => (_shared ??= Given()).Contains(instance);
+
+    /// <summary>
+    /// Whether the object was created for the models this graph was walked from: a model itself, or an object reached from
+    /// one only through fields whose type's own code creates every value it puts there (<see cref="SnapshotType.Owns"/>),
+    /// and reachable from no object a model was given.
+    /// </summary>
+    internal bool Owned(object instance) => !Shared(instance) && (_owned ??= Created()).Contains(instance);
+
+    private HashSet<object> Given()
+    {
+        var given = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<GraphNode>();
+        void Visit(SnapshotAtom part, bool all)
+        {
+            if (part.Kind == AtomKind.Group)
+            {
+                foreach (var inner in part.Group!)
+                {
+                    Visit(inner, all);
+                }
+            }
+            else if (part.Kind == AtomKind.Node && (all || part.Given) && Of(part.Node) is { } node && node.Place.Contains('.', StringComparison.Ordinal) && given.Add(node.Instance))
+            {
+                pending.Push(node);
+            }
+        }
+
+        foreach (var part in _nodes.SelectMany(static node => node.Parts))
+        {
+            Visit(part, all: false);
+        }
+
+        while (pending.TryPop(out var node))
+        {
+            foreach (var part in node.Parts)
+            {
+                Visit(part, all: true);
+            }
+        }
+
+        return given;
+    }
+
+    private HashSet<object> Created()
+    {
+        var owned = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var filled = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<GraphNode>(_nodes.Where(static node => !node.Place.Contains('.', StringComparison.Ordinal)));
+        foreach (var root in pending)
+        {
+            owned.Add(root.Instance);
+        }
+
+        while (pending.TryPop(out var node))
+        {
+            for (var index = 0; index < node.Parts.Length; index++)
+            {
+                Own(node, index, owned, filled, pending);
+            }
+        }
+
+        return owned;
+    }
+
+    private void Own(GraphNode node, int index, HashSet<object> owned, HashSet<object> filled, Stack<GraphNode> pending)
+    {
+        if (Proof(node, index, filled) is not (var proof and > 0) || node.Parts[index] is not { Kind: AtomKind.Node, Given: false, Node: { } child })
+        {
+            return;
+        }
+
+        var made = owned.Add(child);
+        var items = proof > 1 && filled.Add(child);
+        if ((made || items) && Of(child) is { } next)
+        {
+            pending.Push(next);
+        }
+    }
+
+    private int Proof(GraphNode node, int index, HashSet<object> filled)
+    {
+        var type = Page!.Types[node.Type];
+        return type.Kind != SnapshotKind.Members ? (filled.Contains(node.Instance) ? 1 : 0) : index < type.Owns.Length ? type.Owns[index] : 0;
     }
 }
 

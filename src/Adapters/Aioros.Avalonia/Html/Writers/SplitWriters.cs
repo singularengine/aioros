@@ -23,7 +23,8 @@ internal static class SplitWriters
         BoxStyles.Font(style, button.FontSize, button.FontWeight, button.Foreground);
         var look = ThemeLooks.Of(button, "RootBorder", ThemeLooks.PressStates);
         style.Append(look.Css);
-        style.Append(CultureInfo.InvariantCulture, $"padding-right:10px;display:inline-flex;align-items:center;justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};");
+        style.Append(CultureInfo.InvariantCulture, $"padding:{CssValues.Px(button.Padding.Top)} 10px {CssValues.Px(button.Padding.Bottom)} {CssValues.Px(button.Padding.Left)};display:inline-flex;align-items:center;justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
+        style.Append(BoxStyles.OneLine(button));
         style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
         var states = context.Sheet.States(look);
         if (button.Flyout is null || !button.IsEffectivelyEnabled)
@@ -72,6 +73,7 @@ internal static class SplitWriters
         var style = context.Box(split, parent);
         BoxStyles.Font(style, split.FontSize, split.FontWeight, null);
         style.Append("display:inline-flex;flex-direction:row;align-items:stretch;");
+        style.Append(BoxStyles.OneLine(primary as ContentControl));
         style.Append(split.MinHeight > 0 ? $"min-height:{CssValues.Px(split.MinHeight)};" : string.Empty);
         var states = ToggleWriters.ToggleStates(context, split, "SplitButton");
         var group = GroupLook(context, split);

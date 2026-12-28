@@ -1152,3 +1152,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a border with 10 px of padding around a `LayoutTransformControl` whose `ScaleTransform` takes `ScaleX` and `ScaleY` from the model's 1.25, around a 220 × 260 canvas, and beside it a border around the same canvas scaled by a `RenderTransform` of 1.25
 - **When** the page is laid out in Chromium
 - **Then** the first border is 345 px tall (260 × 1.25 and its padding), as on the desktop, and the second stays 280 px tall.
+
+## Lab layouts, control batch 7
+
+### LAYOUT-242: An empty items control keeps its minimum height
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` clamps a control's desired size to its `MinHeight` (`Layoutable.cs:580-581`), so an items control with no items still takes that room. Found in the lab's Quiver, whose empty arrows row (`MinHeight="36"`) kept a 36 px gap on the desktop and collapsed on the web, where the items control was written through as a wrapper whose box the check read without its minimum height.*
+
+- **Given** a stack holding a text, an `ItemsControl` with no items and `MinHeight="36"` and another text
+- **When** the page is written and laid out in Chromium beside the desktop render
+- **Then** the second text starts where the desktop draws it, within 2 px: the items control keeps a box with `min-height:36px`.

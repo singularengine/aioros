@@ -414,7 +414,7 @@ public sealed partial class DataGridTests(EngineFixture fixture)
 
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(2, Regex.Count(html, "<tbody class=\"dgb\"><tr class=\"dgh\" data-aioros-group"));
-        Assert.Matches("<th colspan=\"2\"><label><input type=\"checkbox\" checked hidden aria-label=\"Desk\"></label><span>Desk</span>", html);
+        Assert.Matches("<th colspan=\"2\"><input type=\"radio\" hidden value=\"-1\" data-aioros-head><label><input type=\"checkbox\" checked hidden data-aioros-fold aria-label=\"Desk\"></label><span>Desk</span>", html);
         Assert.Equal("Pens,Ink,Clips,Paper,Glue", all);
         Assert.Equal("Paper,Glue", folded);
         Assert.Equal(all, unfolded);

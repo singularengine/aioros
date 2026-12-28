@@ -25,7 +25,7 @@ internal static class GraphFields
     public static List<GraphField> Of(ViewModelGraph graph, INamedTypeSymbol type, Func<INamedTypeSymbol, string, bool> kept, Func<ITypeSymbol, bool> service)
     {
         var chain = new List<INamedTypeSymbol>();
-        for (var current = type; current is not null && current.SpecialType == SpecialType.None && !Avalonia(current); current = current.BaseType)
+        for (var current = type; current is not null && current.SpecialType == SpecialType.None && !Drawing(current); current = current.BaseType)
         {
             chain.Insert(0, current);
         }
@@ -57,7 +57,7 @@ internal static class GraphFields
         return name.StartsWith("m_", StringComparison.Ordinal) ? name.Substring(2) : name;
     }
 
-    private static bool Avalonia(INamedTypeSymbol type) =>
+    private static bool Drawing(INamedTypeSymbol type) =>
         type.ContainingNamespace?.ToDisplayString() is { } space && (space == "Avalonia" || space.StartsWith("Avalonia.", StringComparison.Ordinal));
 
     /// <summary>

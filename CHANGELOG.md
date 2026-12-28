@@ -6,7 +6,7 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ### Security
 
-- A page's restored view-model state is written only into objects the request created: a field the model is given (a service, a shared catalog, a cache) is walked read only, and what a post would change in an object the request did not create is copied first and the copy put in its place, so one visitor's post can no longer change what another visitor is shown (decision "A request restores only into what it created", lab's Fold, GENERATOR-728 to GENERATOR-731).
+- A page's restored view-model state is written only into objects the request created: a field the model is given (a service, a shared catalog, a cache) is walked read only, and what a post would change in an object the request did not create is copied first and the copy put in its place, so one visitor's post can no longer change what another visitor is shown; a call of the app's own method that always returns objects it creates counts as creating them (decision "A request restores only into what it created", lab's Fold and Boxlot, GENERATOR-728 to GENERATOR-732).
 - The repository pins YamlDotNet 18.1.2, which the Showcase sample's Aspire host reaches, past GHSA-r5w3-c3gf-w53h (recursive node hashing could exhaust the stack); 18.1.0 failed the build as a known high severity vulnerability.
 
 ### Breaking

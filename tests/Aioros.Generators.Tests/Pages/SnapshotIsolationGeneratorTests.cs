@@ -146,6 +146,53 @@ public sealed class SnapshotIsolationGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-732")]
+    public void AMethodThatAlwaysReturnsObjectsItCreatesProvesItsResult()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Collections.Generic;
+                public sealed class Lane(string name) { public string Name { get; } = name; public bool Open { get; set; } }
+                public interface ILanes { List<Lane> Make(); }
+                public sealed class Yard
+                {
+                    private List<Lane>? _kept;
+                    private readonly List<Lane> _all = [new("w")];
+                    public List<Lane> Seed()
+                    {
+                        Lane Make(string name) => new(name);
+                        return [Make("x"), new("y")];
+                    }
+                    public List<Lane> Kept() => _kept = [new("z")];
+                    public List<Lane> All() => _all;
+                }
+                public sealed class Holder
+                {
+                    public Holder(Yard yard, ILanes lanes)
+                    {
+                        Seeded = yard.Seed();
+                        Kept = yard.Kept();
+                        Shared = yard.All();
+                        Faced = lanes.Make();
+                    }
+                    public List<Lane> Seeded { get; }
+                    public List<Lane> Kept { get; }
+                    public List<Lane> Shared { get; }
+                    public List<Lane> Faced { get; }
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "Holder")
+            .Run();
+        var page = result.Pages(out _).Single();
+        var holder = page.Snapshot!.Types.Single(static type => type.Name == "App.Models.Holder");
+        var owns = holder.Fields.Select((name, index) => (name, index < holder.Owns.Length ? holder.Owns[index] : (byte)0)).ToDictionary(static pair => pair.name, static pair => pair.Item2);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal((2, 0, 0, 0), (owns["Seeded"], owns["Kept"], owns["Shared"], owns["Faced"]));
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-731")]
     public void ALibraryBaseClassesStateOfAnObjectTheRequestDidNotCreateIsWrittenIntoACopy()
     {

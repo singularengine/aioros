@@ -1097,6 +1097,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** the first three are proved with their items (2), the spread list and the private lane are proved without their items (1), and the handed list, the service's run, the settable lane are not (0), nor are the items of the list passed away (1): a parameter, a static member, a method's result, a public setter a binding can write and a collection that flows into other code prove nothing.
 
+### GENERATOR-732: A method that always returns objects it creates proves its result
+
+*GENERATOR-730 counted a method's result as proving nothing, so the lab's Boxlot, whose model takes its rooms from its singleton inventory's `Seed()`, which builds them anew on every call, had each room it restored copied: the copy lost the handler the model's constructor subscribed on the original, and the detail panel stopped following the picked box. A call is as new as a `new` written in place when the method cannot be replaced (no virtual, abstract or interface method) and every value it returns is an object it creates; a return that also stores the value, as a cache does, could hand it to another visitor and proves nothing. Livewire and Blazor build a component's state in the component; the proof follows the app's code only as far as it can see it, four calls deep.*
+
+- **Given** a model whose fields take a yard's `Seed()`, which returns a collection expression of new lanes and of lanes a local function creates, its `Kept()`, which stores the new list it returns, its `All()`, which returns a list the yard holds, and an interface's `Make()`
+- **When** the page registry is generated
+- **Then** the seeded field is proved with its items (2), and the kept, the yard's and the interface's are not (0).
+
 ### GENERATOR-731: A library base class's state of an object the request did not create is written into a copy
 
 *The library-field writes of GENERATOR-726 go through the same rule: `ObservableValidator`'s error store is a field of the object, so an object a service holds keeps its errors in an object every visitor shares.*

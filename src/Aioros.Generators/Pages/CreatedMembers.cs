@@ -54,7 +54,7 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
         }
 
         var all = members.ToList();
-        var proof = new Proof(GraphTypes.Item(type) is not null || Map(type));
+        var proof = new Proof(GraphTypes.Item(type) is not null || Map(type), new CreatingCalls(owning, 0));
         foreach (var member in all)
         {
             Initializer(member, all, proof);
@@ -262,7 +262,7 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
             var item = arguments[arguments.Count - 1].Expression;
             if (Ranges.Contains(name))
             {
-                proof.Items &= Fresh(item, semantic);
+                proof.Items &= Fresh(item, semantic, proof.Calls);
             }
             else
             {
@@ -276,42 +276,43 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
     }
 
     /// <summary>Whether an expression's value is always an object it creates, or no object.</summary>
-    public static bool Created(ExpressionSyntax value) => value switch
+    public static bool Created(ExpressionSyntax value, CreatingCalls? calls = null) => value switch
     {
+        InvocationExpressionSyntax call => calls?.Created(call) == true,
         BaseObjectCreationExpressionSyntax or ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or CollectionExpressionSyntax or AnonymousObjectCreationExpressionSyntax => true,
         LiteralExpressionSyntax literal => literal.IsKind(SyntaxKind.NullLiteralExpression) || literal.IsKind(SyntaxKind.DefaultLiteralExpression),
         DefaultExpressionSyntax or ThrowExpressionSyntax => true,
-        ParenthesizedExpressionSyntax parenthesized => Created(parenthesized.Expression),
-        CastExpressionSyntax cast => Created(cast.Expression),
-        PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression) => Created(suppressed.Operand),
-        ConditionalExpressionSyntax conditional => Created(conditional.WhenTrue) && Created(conditional.WhenFalse),
-        SwitchExpressionSyntax switched => switched.Arms.All(static arm => Created(arm.Expression)),
-        AssignmentExpressionSyntax assigned when assigned.IsKind(SyntaxKind.SimpleAssignmentExpression) => Created(assigned.Right),
+        ParenthesizedExpressionSyntax parenthesized => Created(parenthesized.Expression, calls),
+        CastExpressionSyntax cast => Created(cast.Expression, calls),
+        PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression) => Created(suppressed.Operand, calls),
+        ConditionalExpressionSyntax conditional => Created(conditional.WhenTrue, calls) && Created(conditional.WhenFalse, calls),
+        SwitchExpressionSyntax switched => switched.Arms.All(arm => Created(arm.Expression, calls)),
+        AssignmentExpressionSyntax assigned when assigned.IsKind(SyntaxKind.SimpleAssignmentExpression) => Created(assigned.Right, calls),
         _ => false,
     };
 
     /// <summary>Whether every item of a collection an expression builds is an object it creates.</summary>
-    public static bool Fresh(ExpressionSyntax value, SemanticModel semantic) => value switch
+    public static bool Fresh(ExpressionSyntax value, SemanticModel semantic, CreatingCalls? calls = null) => value switch
     {
         CollectionExpressionSyntax collection => collection.Elements.All(element => element switch
         {
-            ExpressionElementSyntax item => Created(item.Expression),
-            SpreadElementSyntax spread => Fresh(spread.Expression, semantic),
+            ExpressionElementSyntax item => Created(item.Expression, calls),
+            SpreadElementSyntax spread => Fresh(spread.Expression, semantic, calls),
             _ => false,
         }),
-        BaseObjectCreationExpressionSyntax creation => Initialized(creation.Initializer) && (creation.ArgumentList?.Arguments ?? default).All(argument => !Sequence(argument.Expression, semantic) || Fresh(argument.Expression, semantic)),
-        ArrayCreationExpressionSyntax array => array.Initializer is null || array.Initializer.Expressions.All(Created),
-        ImplicitArrayCreationExpressionSyntax implicitArray => implicitArray.Initializer.Expressions.All(Created),
+        BaseObjectCreationExpressionSyntax creation => Initialized(creation.Initializer, calls) && (creation.ArgumentList?.Arguments ?? default).All(argument => !Sequence(argument.Expression, semantic) || Fresh(argument.Expression, semantic, calls)),
+        ArrayCreationExpressionSyntax array => array.Initializer is null || array.Initializer.Expressions.All(item => Created(item, calls)),
+        ImplicitArrayCreationExpressionSyntax implicitArray => implicitArray.Initializer.Expressions.All(item => Created(item, calls)),
         LiteralExpressionSyntax or DefaultExpressionSyntax or ThrowExpressionSyntax => Created(value),
-        ParenthesizedExpressionSyntax parenthesized => Fresh(parenthesized.Expression, semantic),
-        CastExpressionSyntax cast => Fresh(cast.Expression, semantic),
-        PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression) => Fresh(suppressed.Operand, semantic),
-        ConditionalExpressionSyntax conditional => Fresh(conditional.WhenTrue, semantic) && Fresh(conditional.WhenFalse, semantic),
-        InvocationExpressionSyntax call => Chained(call, semantic),
+        ParenthesizedExpressionSyntax parenthesized => Fresh(parenthesized.Expression, semantic, calls),
+        CastExpressionSyntax cast => Fresh(cast.Expression, semantic, calls),
+        PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression) => Fresh(suppressed.Operand, semantic, calls),
+        ConditionalExpressionSyntax conditional => Fresh(conditional.WhenTrue, semantic, calls) && Fresh(conditional.WhenFalse, semantic, calls),
+        InvocationExpressionSyntax call => Chained(call, semantic, calls) || calls?.Fresh(call) == true,
         _ => false,
     };
 
-    private static bool Chained(InvocationExpressionSyntax call, SemanticModel semantic)
+    private static bool Chained(InvocationExpressionSyntax call, SemanticModel semantic, CreatingCalls? calls)
     {
         if (call.Expression is not MemberAccessExpressionSyntax access)
         {
@@ -328,30 +329,32 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
         {
             return call.ArgumentList.Arguments[0].Expression switch
             {
-                SimpleLambdaExpressionSyntax { ExpressionBody: { } body } => Created(body),
-                ParenthesizedLambdaExpressionSyntax { ExpressionBody: { } body } => Created(body),
+                SimpleLambdaExpressionSyntax { ExpressionBody: { } body } => Created(body, calls),
+                ParenthesizedLambdaExpressionSyntax { ExpressionBody: { } body } => Created(body, calls),
                 _ => false,
             };
         }
 
-        return Passing.Contains(name) && Fresh(access.Expression, semantic);
+        return Passing.Contains(name) && Fresh(access.Expression, semantic, calls);
     }
 
     private static bool Sequence(ExpressionSyntax argument, SemanticModel semantic) =>
         semantic.GetTypeInfo(argument).Type is { SpecialType: not SpecialType.System_String } type
         && type.AllInterfaces.Append(type as INamedTypeSymbol).OfType<INamedTypeSymbol>().Any(static face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T || face.SpecialType == SpecialType.System_Collections_IEnumerable);
 
-    private static bool Initialized(InitializerExpressionSyntax? initializer) =>
-        initializer is null || initializer.Expressions.All(static expression => expression switch
+    private static bool Initialized(InitializerExpressionSyntax? initializer, CreatingCalls? calls) =>
+        initializer is null || initializer.Expressions.All(expression => expression switch
         {
-            InitializerExpressionSyntax pair when pair.IsKind(SyntaxKind.ComplexElementInitializerExpression) => pair.Expressions.Count > 0 && Created(pair.Expressions[pair.Expressions.Count - 1]),
-            AssignmentExpressionSyntax { Left: ImplicitElementAccessSyntax } indexed => Created(indexed.Right),
+            InitializerExpressionSyntax pair when pair.IsKind(SyntaxKind.ComplexElementInitializerExpression) => pair.Expressions.Count > 0 && Created(pair.Expressions[pair.Expressions.Count - 1], calls),
+            AssignmentExpressionSyntax { Left: ImplicitElementAccessSyntax } indexed => Created(indexed.Right, calls),
             AssignmentExpressionSyntax => true,
-            _ => Created(expression),
+            _ => Created(expression, calls),
         });
 
-    private sealed class Proof(bool collection)
+    private sealed class Proof(bool collection, CreatingCalls calls)
     {
+        public CreatingCalls Calls { get; } = calls;
+
         public bool Collection { get; } = collection;
 
         public bool Made { get; set; } = true;
@@ -363,11 +366,11 @@ internal sealed class CreatedMembers(Compilation app, Func<SyntaxTree, Compilati
         public void Put(ExpressionSyntax value, SemanticModel semantic)
         {
             Values++;
-            Made &= Created(value) || (Collection && Materialized(value, semantic));
-            Items &= Collection && Fresh(value, semantic);
+            Made &= Created(value, Calls) || (Collection && Materialized(value, semantic));
+            Items &= Collection && Fresh(value, semantic, Calls);
         }
 
-        public void Item(ExpressionSyntax value) => Items &= Created(value);
+        public void Item(ExpressionSyntax value) => Items &= Created(value, Calls);
 
         /// <summary>Whether an expression is a new collection LINQ fills from a sequence (<c>ToList</c>, <c>ToArray</c>, <c>ToHashSet</c>).</summary>
         private static bool Materialized(ExpressionSyntax value, SemanticModel semantic) =>

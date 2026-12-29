@@ -114,14 +114,14 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.DockPanel` | Layout | CSS grid with a track per docked child | done | LAYOUT-08 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | Layout | Material colors with `backdrop-filter:blur()` | done | LAYOUT-18 |
 | `Avalonia.Controls.Grid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-02, LAYOUT-55, LAYOUT-111, LAYOUT-112, LAYOUT-114, LAYOUT-115 |
-| `Avalonia.Controls.GridSplitter` | Layout | The WAI-ARIA window splitter: a focusable `role="separator"` with its value and limits, holding its template's parts, resized by the split module with the pointer and the keys and kept across answers | done | LAYOUT-11, LAYOUT-59, LAYOUT-62, LAYOUT-61 |
+| `Avalonia.Controls.GridSplitter` | Layout | The WAI-ARIA window splitter: a focusable `role="separator"` with its value and limits, holding its template's parts, resized by the split module with the pointer and the keys and kept across answers | done | LAYOUT-11, LAYOUT-59, LAYOUT-62, LAYOUT-61, LAYOUT-249 |
 | `Avalonia.Controls.GroupBox` | Layout | `<fieldset>` with a `<legend>` | done | LAYOUT-15 |
-| `Avalonia.Controls.LayoutTransformControl` | Layout | A box of the transformed size with the child transformed inside | done | LAYOUT-13, LAYOUT-109 |
+| `Avalonia.Controls.LayoutTransformControl` | Layout | A box of the transformed size with the child transformed inside | done | LAYOUT-13, LAYOUT-109, LAYOUT-248 |
 | `Avalonia.Controls.Panel` | Layout | One-cell CSS grid overlaying its children, painted in their order over a transformed one, a focused one's ring above them | done | LAYOUT-07, LAYOUT-104, LAYOUT-105 |
 | `Avalonia.Controls.Primitives.HeaderedContentControl` | Layout | Its Fluent template (header row above content) | done | LAYOUT-16 |
 | `Avalonia.Controls.Primitives.TemplatedControl` | Layout | Any control: its template is rendered, its clipping parts with their radius | done | LAYOUT-20, LAYOUT-57 |
 | `Avalonia.Controls.Primitives.UniformGrid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-03 |
-| `Avalonia.Controls.RelativePanel` | Layout | Absolute positioning with CSS anchors; anchors precede their dependents | done | LAYOUT-09 |
+| `Avalonia.Controls.RelativePanel` | Layout | Absolute positioning with CSS anchors; anchors precede their dependents | done | LAYOUT-09, LAYOUT-246 |
 | `Avalonia.Controls.ReversibleStackPanel` | Layout | Flex with a reversed direction | done | LAYOUT-10 |
 | `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60, LAYOUT-110, LAYOUT-113, SSR-650 |
 | `Avalonia.Controls.Separator` | Layout | `<hr>` with the theme stroke | done | LAYOUT-14 |

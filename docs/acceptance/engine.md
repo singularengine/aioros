@@ -694,7 +694,7 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 
 - **Given** an `Ellipse` and a `Rectangle` with a stroke whose `Fill` is bound to a color text of the model, and an `ItemsControl` whose item template holds an 8 px `Ellipse` whose `Fill` is bound to its row's color text beside the row's label
 - **When** the page is compiled with one model and rendered with another
-- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, whose model gives a gradient at an angle across the shape's box, the plan is not reusable and its failure names `Ellipse.Fill` and that its brush's SVG paint depends on the shape's geometry ([#117](https://github.com/singularengine/aioros/issues/117)); a solid one is followed as MEDIA-53 states.
+- **Then** the plan is reusable and each render writes the model's color as the shape's inline `background`, its class without one, the same HTML as a page compiled with that model, also after the plans file, as a bound `Border.Background` is written (ENGINE-159); given a bound `Fill` on an `Ellipse` inside a `Canvas`, which is drawn as SVG, whose model gives a gradient at an angle across the shape's box, the plan is reusable and writes the gradient on the shape's bounds in user space, from 0,0 to 8,8 (MEDIA-283; it was a limit, [#117](https://github.com/singularengine/aioros/issues/117)); a solid one is followed as MEDIA-53 states.
 
 *Precedent: `docs/controls.md` draws an `Ellipse` as a CSS box with `border-radius:50%` and a `Rectangle` as a box whose fill is its background, so a bound fill is that box's bound background.*
 
@@ -3159,3 +3159,21 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** an items repeater of sessions, each a `Border` classed `session` with `Classes.full` bound to `IsFull` and a hold `Button` whose command, bound to the page's model with the session as its parameter, can hold any session not held yet, and a style `Border.session.full Button.hold` setting `IsEnabled` to `False`
 - **When** the page is planned with one full session, written from the plan for another model with two full sessions, and a post presses a full session's hold button through the plan
 - **Then** the plan is reusable and writes what Avalonia writes for both models, each full session's button `disabled` in its disabled look and the others enabled by their command; the press holds nothing.
+
+## Lab plans, control batch 10
+
+### ENGINE-995: A hidden field under a bound data context travels in that context
+
+*Precedent: a field whose visibility a page binds keeps its value in the model while it is hidden on the desktop, which the web carries as a sealed state (ENGINE-577); a `DataContext` bound to a path of the page's model (`DataContext="{Binding Current}"`) is a scope the page's tree enters (`PlanExpansions`, a repeat of one over the path), and the states, written after the tree, read the field from the page's model instead, so the plan failed with "the data context is not the current scope". The state now enters each bound data context between the page's model, or the model a layout's outlet gives the page, and the field, as the tree does; an `AutoCompleteBox`'s suggestion list is named by its binding's own text, which is the same in the render and the plan, where the path the plan resolves differs inside such a scope. Found in the lab's Quire, whose detail form's `AutoCompleteBox` and `MaskedTextBox` took the page off its plan.*
+
+- **Given** a `StackPanel` whose `DataContext` is bound to `Current`, a commission or none, and whose visibility is bound to the page's `HasCurrent`, holding an `AutoCompleteBox` that suggests the page's cloths, a `MaskedTextBox` and a `TextBox` bound to its cloth, job ref and note
+- **When** the page is planned with no commission, written from the plan with none and with one, planned again under a layout whose outlet gives it its model, and a post of the second render's states, the cloth changed to `Silk`, is applied through the plan to a model with another commission
+- **Then** both plans are reusable and the first writes what Avalonia writes for both models: three empty states with none, `Linen`, `QR-1234` and `Rush` with one; the post renders through the plan and leaves the commission's cloth `Silk`, its job ref `QR-1234` and its note `Rush`.
+
+### ENGINE-996: A binding the plan cannot follow names its own element
+
+*Precedent: a plan miss names its place in the XAML (ENGINE-306), which was the element being written, not the binding's own: an inline's binding named its text block, and a state written after the page's tree named nothing (Quire's "`AutoCompleteBox.Text`: the data context is not the current scope" came with no file and line). A failure in a binding now names the element the binding is on, a state's failure its field, and any other failure while the page is written at least the page's root, as Razor and the XAML compilers name the element of a binding they reject.*
+
+- **Given** a page whose second `Run` in a `TextBlock` is bound through an indexer of a text, `Name[0]`, which the plan cannot follow
+- **When** the page is compiled from its XAML file
+- **Then** it is not reusable, its failure names `Run.Text` at the `Run`'s line and column, not the `TextBlock`'s, and every failure it records has a place.

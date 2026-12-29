@@ -136,6 +136,9 @@ internal static class ItemLooks
     public static string Through(string selector) =>
         $"{selector},{selector}:is(.ctx,.hv)>:first-child,{selector}:is(.ctx,.hv)>:is(.ctx,.hv):first-child>:first-child";
 
+    /// <summary>An item's text on one line, clipped at its content box, when its presenter shows its content as a text that does not wrap (<see cref="OneLineTexts"/>).</summary>
+    public static string OneLine(ContentControl item) => OneLineTexts.Of(item);
+
     public static T? Part<T>(Control control, string name)
         where T : Control =>
         global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(control).OfType<T>().FirstOrDefault(part => part.Name == name);

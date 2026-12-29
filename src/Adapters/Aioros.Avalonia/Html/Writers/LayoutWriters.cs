@@ -117,7 +117,7 @@ internal static class LayoutWriters
         var scaled = control.LayoutTransform is ScaleTransform scale && (LocalBindings.IsBound(scale, ScaleTransform.ScaleXProperty) || LocalBindings.IsBound(scale, ScaleTransform.ScaleYProperty)) ? scale : null;
         if (scaled is null && control.LayoutTransform is not { Value: { IsIdentity: false } })
         {
-            context.Write(child, parent);
+            WriteUntransformed(context, control, child, parent);
             return;
         }
 
@@ -143,6 +143,23 @@ internal static class LayoutWriters
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, transform)}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
+    }
+
+    /// <summary>
+    /// A layout transform that transforms nothing: its child in its place, or, when the control has a size of its own or
+    /// clips its child as it does by default (LAYOUT-248), the control's box around it.
+    /// </summary>
+    private static void WriteUntransformed(HtmlContext context, LayoutTransformControl control, Control child, ParentKind parent)
+    {
+        if (!control.ClipToBounds && double.IsNaN(control.Width) && double.IsNaN(control.Height))
+        {
+            context.Write(child, parent);
+            return;
+        }
+
+        context.Plan.Literal($"<div class=\"{context.Classes(control, "c", context.Box(control, parent))}\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div>");
     }
 
     /// <summary>

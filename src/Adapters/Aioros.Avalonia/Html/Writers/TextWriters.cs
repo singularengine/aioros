@@ -57,6 +57,8 @@ internal static class TextWriters
         BoxStyles.Fill(style, label.Background, label.BorderBrush, label.BorderThickness, label.CornerRadius, label.Padding);
         ThemeLooks.ExpandTemplates(label);
         style.Append(ItemParts.Presenter(label, "PART_ContentPresenter")?.GetValue(TextBlock.LineHeightProperty) is { } line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
+        style.Append(OneLineTexts.Of(label));
+        style.Append(OneLineTexts.Writes(label) ? ButtonWriters.ContentAlignment(context, label, null) : string.Empty);
         context.Plan.Literal("<label");
         context.Attributes(label);
         var bound = context.Plan.Planning && label.Content is not Control && context.Plan.ReadsModel(label, ContentControl.ContentProperty);

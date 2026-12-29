@@ -36,9 +36,8 @@ internal static class DockAreas
 
     public static void Layout(Panel panel, StringBuilder style)
     {
-        var (top, left, right, bottom) = Counts(panel, panel.Children.Count);
-        var columns = Tracks(left, right);
-        var rows = Tracks(top, bottom);
+        var columns = Tracks(panel, Dock.Left, Dock.Right, ViewportShells.Claimant(panel, down: false));
+        var rows = Tracks(panel, Dock.Top, Dock.Bottom, ViewportShells.Claimant(panel, down: true));
         style.Append(CultureInfo.InvariantCulture, $"display:grid;min-width:0;grid-template-columns:{columns};grid-template-rows:{rows};");
         if (panel is DockPanel dock)
         {
@@ -121,6 +120,17 @@ internal static class DockAreas
         return (sides.Count(side => side == Dock.Top), sides.Count(side => side == Dock.Left), sides.Count(side => side == Dock.Right), sides.Count(side => side == Dock.Bottom));
     }
 
-    private static string Tracks(int before, int after) =>
-        string.Join(' ', Enumerable.Repeat("auto", before).Append("minmax(0,1fr)").Concat(Enumerable.Repeat("auto", after)));
+    /// <summary>
+    /// The tracks on one axis: one per child docked at its start, the free track, one per child docked at its end from the
+    /// innermost out; a child that claims the rest (<see cref="ViewportShells.Claimant"/>) takes the free room, and the
+    /// children after it, the free track included, get none, as Avalonia measures them with the room left.
+    /// </summary>
+    private static string Tracks(Panel panel, Dock start, Dock end, int claimant)
+    {
+        string Track(int index) => claimant < 0 ? "auto" : index < claimant ? "auto" : index == claimant ? "1fr" : "0px";
+        var sides = Enumerable.Range(0, panel.Children.Count).Select(index => (Index: index, Side: Side(panel, index))).ToList();
+        return string.Join(' ', sides.Where(entry => entry.Side == start).Select(entry => Track(entry.Index))
+            .Append(claimant < 0 ? "minmax(0,1fr)" : "0px")
+            .Concat(sides.Where(entry => entry.Side == end).Reverse().Select(entry => Track(entry.Index))));
+    }
 }

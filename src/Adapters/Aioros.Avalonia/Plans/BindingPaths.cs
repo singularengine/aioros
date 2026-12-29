@@ -9,16 +9,16 @@ namespace Aioros.Avalonia.Plans;
 /// <summary>
 /// The paths a plan reads bound values through, from the scope that holds the data context each binding reads: paths of
 /// the current scope, of an outer scope (<c>^depth.path</c>), through another element or a template, or through an explicit
-/// source. A binding the plan cannot follow fails the plan with its reason.
+/// source. A binding the plan cannot follow fails the plan with its reason, at its target's place in the XAML (ENGINE-996).
 /// </summary>
 internal sealed class BindingPaths
 {
     private readonly PlanScopes _scopes;
     private readonly FollowedBindings _followed;
-    private readonly Action<string> _fail;
+    private readonly Action<string, AvaloniaObject> _fail;
     private readonly Func<AvaloniaObject, AvaloniaProperty, string?> _local;
 
-    public BindingPaths(PlanScopes scopes, FollowedBindings followed, Action<string> fail, Func<AvaloniaObject, AvaloniaProperty, string?> local)
+    public BindingPaths(PlanScopes scopes, FollowedBindings followed, Action<string, AvaloniaObject> fail, Func<AvaloniaObject, AvaloniaProperty, string?> local)
     {
         _scopes = scopes;
         _followed = followed;
@@ -40,7 +40,7 @@ internal sealed class BindingPaths
         var path = (binding as IDescription)?.Description;
         if (BindingSources.Explicit(binding, control, out var source) && !ReferenceEquals(source, _scopes.Current))
         {
-            _fail(ThroughSource(control, StyledElement.DataContextProperty, source));
+            _fail(ThroughSource(control, StyledElement.DataContextProperty, source), control);
             return null;
         }
 
@@ -51,7 +51,7 @@ internal sealed class BindingPaths
 
         if (path is null || !ElementBindings.IsSimplePath(path) || control.Parent is not { } parent || !ReferenceEquals(parent.DataContext, _scopes.Current))
         {
-            _fail($"{control.GetType().Name}.DataContext is bound to '{path}', which the plan cannot follow");
+            _fail($"{control.GetType().Name}.DataContext is bound to '{path}', which the plan cannot follow", control);
             return null;
         }
 
@@ -106,7 +106,7 @@ internal sealed class BindingPaths
                 return false;
             }
 
-            _fail($"{target.GetType().Name}.{property.Name}: the data context is not the current scope");
+            _fail($"{target.GetType().Name}.{property.Name}: the data context is not the current scope", target);
             return false;
         }
 
@@ -125,7 +125,7 @@ internal sealed class BindingPaths
         var path = (expression as IDescription)?.Description;
         if (path is null || !ElementBindings.IsSimplePath(path) || BindingFormats.Converter(expression) is not null || target is not StyledElement element || !ReferenceEquals(element.DataContext, _scopes.Current))
         {
-            _fail($"{target.GetType().Name}.{property.Name} is bound by a style to '{path}', which the plan does not read from its item");
+            _fail($"{target.GetType().Name}.{property.Name} is bound by a style to '{path}', which the plan does not read from its item", target);
             return null;
         }
 
@@ -165,7 +165,7 @@ internal sealed class BindingPaths
 
         if (path is null || !ElementBindings.IsSimplePath(path))
         {
-            _fail($"{target.GetType().Name}.{property.Name} is bound to '{path}'");
+            _fail($"{target.GetType().Name}.{property.Name} is bound to '{path}'", target);
             return null;
         }
 
@@ -177,7 +177,7 @@ internal sealed class BindingPaths
                 return null;
             }
 
-            _fail($"{target.GetType().Name}.{property.Name}: the data context is not the current scope");
+            _fail($"{target.GetType().Name}.{property.Name}: the data context is not the current scope", target);
             return null;
         }
 
@@ -194,7 +194,7 @@ internal sealed class BindingPaths
         {
             if (path is not null)
             {
-                _fail($"{target.GetType().Name}.{property.Name} is bound through an indexer ('{path}') that is not an integer index of a list, which the plan cannot follow");
+                _fail($"{target.GetType().Name}.{property.Name} is bound through an indexer ('{path}') that is not an integer index of a list, which the plan cannot follow", target);
             }
 
             return path is null;
@@ -219,7 +219,7 @@ internal sealed class BindingPaths
                 return Aioros.Runtime.Slots.StreamedPaths.Of(path, unset);
             }
 
-            _fail($"{target.GetType().Name}.{property.Name} is bound to '{silent}', a stream that gives no value when subscribed, which the plan cannot follow");
+            _fail($"{target.GetType().Name}.{property.Name} is bound to '{silent}', a stream that gives no value when subscribed, which the plan cannot follow", target);
             return null;
         }
 
@@ -299,7 +299,7 @@ internal sealed class BindingPaths
         var depth = source is AvaloniaObject || path is null || !ElementBindings.IsSimplePath(path) ? null : _scopes.Depth(source);
         if (depth is not { } scope || scope < 0)
         {
-            _fail(ThroughSource(target, property, source, depth == -1 ? "the data context of its view's host" : path is null || ElementBindings.IsSimplePath(path) ? null : $"the path '{path}'"));
+            _fail(ThroughSource(target, property, source, depth == -1 ? "the data context of its view's host" : path is null || ElementBindings.IsSimplePath(path) ? null : $"the path '{path}'"), target);
             return true;
         }
 
@@ -375,7 +375,7 @@ internal sealed class BindingPaths
         var depth = _scopes.Depth(source.DataContext);
         if (depth == -1)
         {
-            _fail($"{target.GetType().Name} is bound to '{description}', which reaches across the boundary of its view into its host; a view reads only its own view model");
+            _fail($"{target.GetType().Name} is bound to '{description}', which reaches across the boundary of its view into its host; a view reads only its own view model", target);
             return null;
         }
 
@@ -405,7 +405,7 @@ internal sealed class BindingPaths
 
         if (bound.Length > 0 && !Computes(target, path))
         {
-            _fail($"{target.GetType().Name}.{property.Name} is bound to '{path}', a property of an element whose {bound} reads the model");
+            _fail($"{target.GetType().Name}.{property.Name} is bound to '{path}', a property of an element whose {bound} reads the model", target);
             return true;
         }
 
@@ -469,7 +469,7 @@ internal sealed class BindingPaths
             return false;
         }
 
-        _fail($"{target.GetType().Name}.{property.Name} is bound to its own {own.Name}, which is not bound to a path of the model");
+        _fail($"{target.GetType().Name}.{property.Name} is bound to its own {own.Name}, which is not bound to a path of the model", target);
         return false;
     }
 

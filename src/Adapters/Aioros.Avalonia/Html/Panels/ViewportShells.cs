@@ -103,10 +103,82 @@ internal static class ViewportShells
             }
         }
 
+        foreach (var panel in root.GetLogicalDescendants().Prepend(root).OfType<RelativePanel>())
+        {
+            if (Chain(panel, top, sides: true) is { } chain)
+            {
+                roles.TryAdd(panel, Fill);
+                chain.ForEach(element => roles.TryAdd(element, Fill));
+                marked = true;
+            }
+        }
+
         return marked;
     }
 
-    private static List<Control>? Chain(Control start, Control? top)
+    /// <summary>
+    /// The docked child of a dock panel that takes all the room left to it on one axis, or -1: Avalonia's <c>DockPanel</c>
+    /// measures each docked child with the room the earlier ones left (<c>DockPanel.MeasureOverride</c>), and a
+    /// <c>RelativePanel</c> that stretches with no size of its own desires all the room it is given
+    /// (<c>RelativePanel.MeasureOverride</c>, <c>GetBoundingSize</c>), so a docked child holding one takes the rest and leaves
+    /// none to the children after it (LAYOUT-246). Down, the panel itself is given a bounded height only on a chain from the window.
+    /// </summary>
+    public static int Claimant(Panel dock, bool down)
+    {
+        if (down && Chain(dock, null, sides: true) is null)
+        {
+            return -1;
+        }
+
+        for (var index = 0; index < dock.Children.Count; index++)
+        {
+            var child = dock.Children[index];
+            var side = DockPanel.GetDock(child);
+            if ((dock as DockPanel)?.LastChildFill != false && index == dock.Children.Count - 1)
+            {
+                break;
+            }
+
+            if ((side is Dock.Top or Dock.Bottom) == down
+                && child.GetLogicalDescendants().Prepend(child).OfType<RelativePanel>().Any(panel => down ? Chain(panel, dock, sides: true) is not null : Across(panel, dock)))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Whether a relative panel stretches across with no width of its own up to <paramref name="top"/>, every parent between handing its children the room it has.</summary>
+    private static bool Across(Control start, Control top)
+    {
+        for (var child = start; ; )
+        {
+            if (!child.IsVisible || child.HorizontalAlignment != HorizontalAlignment.Stretch || !double.IsNaN(child.Width) || !double.IsPositiveInfinity(child.MaxWidth))
+            {
+                return false;
+            }
+
+            switch (child.Parent)
+            {
+                case Control parent when ReferenceEquals(parent, top):
+                    return true;
+                case Control parent when parent is DockPanel or StackPanel { Orientation: Orientation.Vertical } or Decorator or ContentControl and not ScrollViewer:
+                    child = parent;
+                    break;
+                case Grid grid when grid.ColumnDefinitions.Count == 0 || !grid.ColumnDefinitions[Math.Clamp(Grid.GetColumn(child), 0, grid.ColumnDefinitions.Count - 1)].Width.IsAuto:
+                    child = grid;
+                    break;
+                case Panel panel when panel.GetType() == typeof(Panel):
+                    child = panel;
+                    break;
+                default:
+                    return false;
+            }
+        }
+    }
+
+    private static List<Control>? Chain(Control start, Control? top, bool sides = false)
     {
         var chain = new List<Control>();
         for (var child = start; ; )
@@ -125,7 +197,7 @@ internal static class ViewportShells
                 case TabItem item when Passes(item, child):
                     child = item;
                     break;
-                case Control parent when Passes(parent, child):
+                case Control parent when Passes(parent, child) || (sides && parent is Panel docked && DockAreas.Docks(docked)):
                     chain.Add(parent);
                     child = parent;
                     break;

@@ -175,7 +175,8 @@ internal static class TextInputWriters
     {
         ThemeLooks.ExpandTemplates(box);
         var field = box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() ?? new TextBox();
-        var path = context.Plan.PathOf(box, AutoCompleteBox.ItemsSourceProperty) ?? (LocalBindings.Of(box, AutoCompleteBox.ItemsSourceProperty) as IDescription)?.Description;
+        var followed = context.Plan.PathOf(box, AutoCompleteBox.ItemsSourceProperty);
+        var path = (LocalBindings.Of(box, AutoCompleteBox.ItemsSourceProperty) as IDescription)?.Description ?? followed;
         var items = (box.ItemsSource ?? Array.Empty<object>()).Cast<object?>().Select(PlanValues.Format).ToList();
         var list = "dl" + CssValues.Hash(path ?? string.Join('\n', items));
         Open(context, box, "<input type=\"text\"", FieldLooks.Classes(context, box, parent, field, null, null));

@@ -51,7 +51,8 @@ internal sealed partial class BrowserFlags
         frame.State = Current;
         var traced = states.Select(static state => state.Item1.Style).ToHashSet();
         var kept = states.Concat(ContainerQueries.All(frame.Panel).Where(query => !traced.Contains(query.Style)).Select(query => (query, query.Holds(Probed(frame.Panel) ?? frame.Width)))).ToList();
-        if ((ContainerQueries.Probe(frame.Panel, kept) ?? ContainerQueries.Probe(frame.Panel, states)) is not { } width)
+        var near = Probed(frame.Panel) ?? frame.Width;
+        if ((ContainerQueries.Probe(frame.Panel, kept, near) ?? ContainerQueries.Probe(frame.Panel, states, near)) is not { } width)
         {
             return;
         }

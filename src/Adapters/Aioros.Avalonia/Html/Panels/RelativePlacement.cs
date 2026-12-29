@@ -3,6 +3,7 @@ using System.Text;
 using Aioros.Avalonia.Html.Looks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Panels;
@@ -19,15 +20,28 @@ internal static class RelativePlacement
     /// <summary>
     /// A relative panel's own box: the place its children are positioned in, clipped to its bounds unless it says
     /// otherwise, as Avalonia's <c>RelativePanel</c> clips by default (LAYOUT-215); a panel without a height of its own as
-    /// tall as Avalonia measures its children.
+    /// tall as Avalonia measures its children, and one without a width that does not stretch across, or is given an unbounded
+    /// width, as wide as they are (<c>RelativePanel.MeasureOverride</c> desires its children's bounds on an axis where it has
+    /// no size and does not stretch, LAYOUT-246); a panel that stretches is given its room by its parent's chain
+    /// (<see cref="ViewportShells"/>, <see cref="DockAreas"/>).
     /// </summary>
     public static void Layout(RelativePanel panel, StringBuilder style)
     {
         style.Append(panel.ClipToBounds ? "position:relative;anchor-scope:all;overflow:clip;" : "position:relative;anchor-scope:all;");
+        if (!double.IsNaN(panel.Height) && !double.IsNaN(panel.Width))
+        {
+            return;
+        }
+
+        panel.Measure(new Size(double.IsNaN(panel.Width) ? double.PositiveInfinity : panel.Width, double.IsNaN(panel.Height) ? double.PositiveInfinity : panel.Height));
         if (double.IsNaN(panel.Height))
         {
-            panel.Measure(new Size(double.IsNaN(panel.Width) ? double.PositiveInfinity : panel.Width, double.PositiveInfinity));
             style.Append(CultureInfo.InvariantCulture, $"min-height:{CssValues.Px(panel.DesiredSize.Height - panel.Margin.Top - panel.Margin.Bottom)};");
+        }
+
+        if (double.IsNaN(panel.Width) && (panel.HorizontalAlignment != HorizontalAlignment.Stretch || panel.GetVisualParent() is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel or Canvas))
+        {
+            style.Append(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(panel.DesiredSize.Width - panel.Margin.Left - panel.Margin.Right)};");
         }
     }
 

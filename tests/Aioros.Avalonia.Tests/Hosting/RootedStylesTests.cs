@@ -114,9 +114,8 @@ public sealed class RootedStylesTests(EngineFixture fixture)
 
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(await fixture.CompileAsync(Xaml, Legend.Warm), Legend.Cool), "style=\"background:#0090ff\""));
         var drawn = await fixture.CompileAsync("""<Canvas Width="20" Height="20"><Ellipse Width="8" Height="8" Fill="{Binding Fill}" /></Canvas>""", new Painted(new global::Avalonia.Media.Immutable.ImmutableLinearGradientBrush([new(0, global::Avalonia.Media.Colors.Red), new(1, global::Avalonia.Media.Colors.Blue)])));
-        Assert.False(drawn.Reusable);
-        Assert.Contains("Ellipse.Fill is bound", drawn.Failure, StringComparison.Ordinal);
-        Assert.Contains("a gradient at an angle across the shape's box", drawn.Failure, StringComparison.Ordinal);
+        Assert.True(drawn.Reusable, drawn.Failure);
+        Assert.Contains("gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"0\" x2=\"8\" y2=\"8\"", EngineFixture.Body(drawn, new Painted(new global::Avalonia.Media.Immutable.ImmutableLinearGradientBrush([new(0, global::Avalonia.Media.Colors.Red), new(1, global::Avalonia.Media.Colors.Blue)]))), StringComparison.Ordinal);
     }
 
     [Fact]

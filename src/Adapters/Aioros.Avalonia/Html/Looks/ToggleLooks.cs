@@ -89,11 +89,14 @@ internal static class ToggleLooks
         };
         if (across is not "stretch" && down is not "stretch")
         {
-            return $"display:inline-flex;align-items:{(down is "center" ? "center" : "flex-" + down)};{(across is "start" ? string.Empty : $"justify-content:{(across is "center" ? "center" : "flex-end")};")}";
+            return $"display:inline-flex;align-items:{(down is "center" ? "safe center" : down is "end" ? "safe flex-end" : "flex-start")};{(across is "start" ? string.Empty : $"justify-content:{(across is "center" ? "safe center" : "safe flex-end")};")}";
         }
 
-        return $"display:inline-grid;{(across is "stretch" ? string.Empty : "grid-template-columns:minmax(0,1fr);")}justify-items:{across};align-items:{down};";
+        return $"display:inline-grid;{(across is "stretch" ? string.Empty : "grid-template-columns:minmax(0,1fr);")}justify-items:{Safe(across)};align-items:{Safe(down)};";
     }
+
+    /// <summary>A content alignment that never moves a content wider than its room past the room's start, as Avalonia's presenter arranges it (BUTTONS-344).</summary>
+    private static string Safe(string alignment) => alignment is "center" or "end" ? "safe " + alignment : alignment;
 
     /// <summary>The browser's focus outline on the label while its input has the keyboard focus, unless the theme draws no focus adorner.</summary>
     private static string Focus(HtmlContext context, TemplatedControl toggle)

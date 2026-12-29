@@ -32,7 +32,7 @@ internal sealed class PlanRecorder
         _planning = planning;
         _scopes = new PlanScopes(root);
         _followed = new FollowedBindings(LocalPath);
-        _paths = new BindingPaths(_scopes, _followed, Fail, LocalPath);
+        _paths = new BindingPaths(_scopes, _followed, FailAt, LocalPath);
     }
 
     /// <summary>Whether bindings become slots: true while a plan is recorded, outside the parts that only read constants.</summary>

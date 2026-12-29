@@ -98,3 +98,23 @@ public sealed partial class SectionLine : CommunityToolkit.Mvvm.ComponentModel.O
         return line;
     }
 }
+
+/// <summary>A desk that books the commission picked, if any, as the lab's Quire books one in.</summary>
+public sealed class BookingDesk
+{
+    public Commission? Current { get; set; }
+
+    public bool HasCurrent => Current is not null;
+
+    public IReadOnlyList<string> Cloths { get; } = ["Linen", "Buckram", "Silk"];
+}
+
+/// <summary>A commission's cloth, job ref and note, which a booking desk's fields edit.</summary>
+public sealed class Commission
+{
+    public string Cloth { get; set; } = "Linen";
+
+    public string Ref { get; set; } = "QR-1234";
+
+    public string Note { get; set; } = "Rush";
+}

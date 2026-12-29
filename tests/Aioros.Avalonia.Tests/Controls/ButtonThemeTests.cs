@@ -463,8 +463,8 @@ public sealed class ButtonThemeTests(EngineFixture fixture)
             """);
 
         Assert.Contains("display:grid;justify-items:stretch;align-items:stretch;text-align:start;", Rules(page, 0), StringComparison.Ordinal);
-        Assert.Contains("display:grid;justify-items:end;align-items:end;text-align:end;", Rules(page, 1), StringComparison.Ordinal);
-        Assert.DoesNotContain("display:grid", Rules(page, 2), StringComparison.Ordinal);
+        Assert.Contains("display:grid;justify-items:safe end;align-items:safe end;text-align:end;", Rules(page, 1), StringComparison.Ordinal);
+        Assert.Contains("display:grid;justify-items:safe center;align-items:safe center;text-align:center;", Rules(page, 2), StringComparison.Ordinal);
         Assert.Contains("display:grid;justify-items:stretch;align-items:stretch;text-align:start;", Rules(page, 3), StringComparison.Ordinal);
     }
 
@@ -534,8 +534,8 @@ public sealed class ButtonThemeTests(EngineFixture fixture)
         var html = EngineFixture.Body(page);
         string Rule(int index) => string.Concat(Regex.Matches(html, "<button [^>]*class=\"(?<class>[^\"]+)\"")[index].Groups["class"].Value.Split(' ').Select(name => Regex.Match(page.Css, $@"\.{name}\{{(?<rule>[^}}]*)\}}").Groups["rule"].Value));
 
-        Assert.Contains("display:grid;justify-items:start;align-items:center;text-align:start;", Rule(0), StringComparison.Ordinal);
-        Assert.DoesNotContain("display:grid", Rule(1), StringComparison.Ordinal);
+        Assert.Contains("display:grid;justify-items:start;align-items:safe center;text-align:start;", Rule(0), StringComparison.Ordinal);
+        Assert.Contains("display:grid;justify-items:safe center;align-items:safe center;text-align:center;", Rule(1), StringComparison.Ordinal);
         Assert.Contains("display:grid;justify-items:stretch;align-items:stretch;text-align:start;", Rule(2), StringComparison.Ordinal);
     }
     [Fact]

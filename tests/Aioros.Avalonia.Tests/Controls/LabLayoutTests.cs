@@ -86,7 +86,7 @@ public sealed class LabLayoutTests(EngineFixture fixture)
             """);
 
         Assert.Contains("display:inline-grid;justify-items:stretch;align-items:stretch;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("display:inline-flex;align-items:flex-end;justify-content:flex-end;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("display:inline-flex;align-items:safe flex-end;justify-content:safe flex-end;", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]

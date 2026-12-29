@@ -9,7 +9,8 @@ const doc = document,
       n = k.reduce((m, x2, i2) => x2 == "s" ? m + t[i2] : m, 0),
       x = (s.dataset.aiorosPx || "0 Infinity 0 Infinity").split(" ").map(Number),
       w = t[b] + t[c],
-      v = q => +s.getAttribute(q) * n / 100;
+      r = k[b] == "s" && k[c] == "s" ? -1 : k[b] != "s" ? b : c,
+      v = q => r < 0 ? +s.getAttribute(q) * n / 100 : q == "aria-valuemin" ? 0 : w;
     return {
       b,
       c,
@@ -19,6 +20,7 @@ const doc = document,
       k,
       n,
       w,
+      r,
       lo: Math.max(v("aria-valuemin"), x[0], w - x[3]),
       hi: Math.min(v("aria-valuemax"), x[1], w - x[2])
     };
@@ -39,9 +41,11 @@ const doc = document,
     const z = splitOf(s),
       t = z.t;
     v = f ? Math.min(Math.max(v, 0), z.w) : Math.min(Math.max(v, z.lo), Math.max(z.lo, z.hi));
-    t[z.c] = z.w - v;
-    t[z.b] = v;
-    z.g.style[z.p] = z.k.map((x, i2) => x == "s" ? "minmax(0," + t[i2] + "fr)" : x == "a" ? "auto" : x).join(" ");
+    if (z.r < 0) {
+      t[z.c] = z.w - v;
+      t[z.b] = v;
+    } else t[z.r] = z.r == z.b ? v : z.w - v;
+    z.g.style[z.p] = z.k.map((x, i2) => i2 == z.r ? t[i2] + "px" : x == "s" ? "minmax(0," + t[i2] + "fr)" : x == "a" ? "auto" : x).join(" ");
     z.g.setAttribute("data-aioros-sized", "");
     updateValues(z.g);
   },

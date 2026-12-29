@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 
@@ -135,4 +136,15 @@ public sealed class Gauges(int selected, params Meter[] meters)
     public IReadOnlyList<Meter> Meters { get; } = meters;
 
     public Meter Selected { get; set; } = meters[selected];
+}
+
+/// <summary>A stone's face as a diagonal gradient from its light to its dark color, as the lab's Chisel draws a sample.</summary>
+public static class StoneFaces
+{
+    public static readonly IValueConverter Face = new FuncValueConverter<string, IBrush>(style => new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+        GradientStops = style == "Red" ? [new GradientStop(Colors.White, 0), new GradientStop(Colors.DarkRed, 1)] : [new GradientStop(Colors.Yellow, 0), new GradientStop(Colors.Navy, 1)],
+    });
 }

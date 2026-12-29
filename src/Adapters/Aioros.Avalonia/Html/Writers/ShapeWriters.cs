@@ -160,9 +160,14 @@ internal static class ShapeWriters
         && (!double.IsNaN(shape.Width) && !double.IsNaN(shape.Height) || shape is Ellipse { StrokeDashArray.Count: > 0 } && Sized(shape) is { Width: > 0, Height: > 0 });
 
     /// <summary>Whether an ellipse or a square rectangle drawn as SVG, its stroke solid and undashed, has a width or a height the model gives (ENGINE-961).</summary>
-    private static bool Resized(Shape shape) =>
-        shape is Ellipse or Rectangle { RadiusX: 0, RadiusY: 0 } && !SvgPaints.IsGradient(shape.Stroke) && shape.StrokeDashArray is not { Count: > 0 }
-        && (LocalBindings.IsBound(shape, Layoutable.WidthProperty) || LocalBindings.IsBound(shape, Layoutable.HeightProperty));
+    public static bool Resized(Shape shape) =>
+        shape is Ellipse or Rectangle { RadiusX: 0, RadiusY: 0 }
+        && ((!SvgPaints.IsGradient(shape.Stroke) && shape.StrokeDashArray is not { Count: > 0 } && (LocalBindings.IsBound(shape, Layoutable.WidthProperty) || LocalBindings.IsBound(shape, Layoutable.HeightProperty)))
+            || Styled(shape, Layoutable.WidthProperty) || Styled(shape, Layoutable.HeightProperty));
+
+    /// <summary>Whether a shape's size comes from a style, which a container query or a state may change on the web where the drawing must follow it (MEDIA-280).</summary>
+    private static bool Styled(Shape shape, AvaloniaProperty property) =>
+        shape.GetDiagnostic(property).Priority is BindingPriority.Style or BindingPriority.StyleTrigger;
 
     /// <summary>
     /// A box shape drawn as SVG whose size the model gives (Crux's holds, sized from the model with a radial gradient): its

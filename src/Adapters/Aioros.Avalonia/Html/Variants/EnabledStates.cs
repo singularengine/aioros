@@ -27,7 +27,7 @@ internal static class EnabledStates
     {
         expanding.Add((control, InputElement.IsEnabledProperty));
         var negated = NegatesLocal(plan, control);
-        if (StyleDisables(control) || (negated is { } inverse ? new SlotSpec("enabled", inverse) { Values = ["none", string.Empty] } : Spec(plan, control)) is not { } spec)
+        if (Disabled(control) || (negated is { } inverse ? new SlotSpec("enabled", inverse) { Values = ["none", string.Empty] } : Spec(plan, control)) is not { } spec)
         {
             write();
             expanding.Remove((control, InputElement.IsEnabledProperty));
@@ -54,13 +54,12 @@ internal static class EnabledStates
     }
 
     /// <summary>
-    /// Whether a style disables the control as it is written (<c>Border.session.full Button.hold</c> under a bound class's
-    /// case, ENGINE-994): Avalonia's control is then disabled whatever its command answers, so it is written once, disabled,
-    /// as an override of its own value would outrank the style.
+    /// Whether the control is disabled as it is written by a value no binding gives, its own, its template's or a style's
+    /// (<c>Border.session.full Button.hold</c> under a bound class's case, ENGINE-994): Avalonia's control is then disabled
+    /// whatever its command answers, as <c>IsEffectivelyEnabled</c> needs both, so it is written once, disabled.
     /// </summary>
-    private static bool StyleDisables(Control control) =>
-        !control.IsEnabled && !LocalBindings.IsBound(control, InputElement.IsEnabledProperty)
-        && control.GetDiagnostic(InputElement.IsEnabledProperty).Priority is BindingPriority.Style or BindingPriority.StyleTrigger;
+    private static bool Disabled(Control control) =>
+        !control.IsEnabled && !LocalBindings.IsBound(control, InputElement.IsEnabledProperty);
 
     /// <summary>The local path of a negated binding to a local input (<c>IsEnabled="{Binding !#a.IsChecked}"</c>), which enables the control while the input's value is false.</summary>
     private static string? NegatesLocal(PlanRecorder plan, Control control) =>

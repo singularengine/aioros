@@ -218,22 +218,6 @@ internal static partial class InputWriters
 
     public static string OptionText(object? item) => PlanValues.Format(item is ComboBoxItem container ? container.Content : item);
 
-    public static void WriteIcon(HtmlContext context, Icon icon, ParentKind parent)
-    {
-        var style = context.Box(icon, parent, size: false);
-        style.Append(CultureInfo.InvariantCulture, $"flex-shrink:0;fill:none;stroke:currentColor;stroke-width:{CssValues.Num(icon.StrokeWidth)};stroke-linecap:round;stroke-linejoin:round;");
-        if (icon.IsSet(TextElement.ForegroundProperty) && !LocalBindings.IsBound(icon, TextElement.ForegroundProperty) && CssValues.Brush(icon.Foreground) is { } foreground)
-        {
-            style.Append(CultureInfo.InvariantCulture, $"color:{foreground};");
-        }
-
-        context.Plan.Literal($"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" width=\"{CssValues.Num(icon.Size)}\" height=\"{CssValues.Num(icon.Size)}\"");
-        context.Root(icon, null, style, attributes: false);
-        context.Plan.Literal(">");
-        context.Plan.Value(icon, Icon.KindProperty, ValueFormat.Icon);
-        context.Plan.Literal("</svg>");
-    }
-
     public static string IconSvg(string? kind, double size, double stroke, string? cssClass = null) =>
         $"<svg{(cssClass is null ? string.Empty : $" class=\"{cssClass}\"")} viewBox=\"0 0 24 24\" aria-hidden=\"true\" width=\"{CssValues.Num(size)}\" height=\"{CssValues.Num(size)}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{CssValues.Num(stroke)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{Runtime.Slots.IconSet.Markup(kind)}</svg>";
 }

@@ -27,7 +27,7 @@ internal static class RelativePlacement
     /// </summary>
     public static void Layout(RelativePanel panel, StringBuilder style)
     {
-        style.Append(panel.ClipToBounds ? "position:relative;anchor-scope:all;overflow:clip;" : "position:relative;anchor-scope:all;");
+        style.Append("position:relative;anchor-scope:all;");
         if (!double.IsNaN(panel.Height) && !double.IsNaN(panel.Width))
         {
             return;

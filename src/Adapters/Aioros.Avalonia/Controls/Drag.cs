@@ -62,12 +62,15 @@ public sealed class Drag : AvaloniaObject
         _ => value.ToString() ?? string.Empty,
     };
 
-    /// <summary>Whether a control is a drop target.</summary>
+    /// <summary>Whether a control is a drop target: its <see cref="TargetProperty"/> is set or bound, whatever value a binding gives it, since the page marks it the same for every model.</summary>
     public static bool IsTarget(Control control) => control.IsSet(TargetProperty);
+
+    /// <summary>Whether a control is a draggable item: its <see cref="ItemProperty"/> is set or bound, whatever value a binding gives it, since the page marks it the same for every model.</summary>
+    public static bool IsItem(Control control) => control.IsSet(ItemProperty);
 
     /// <summary>The target's items, in order: the elements with an item key whose nearest target is this one.</summary>
     public static IReadOnlyList<Control> Items(Control target) =>
-        [.. target.GetVisualDescendants().OfType<Control>().Where(control => control.IsSet(ItemProperty) && NearestTarget(control) == target)];
+        [.. target.GetVisualDescendants().OfType<Control>().Where(control => IsItem(control) && NearestTarget(control) == target)];
 
     /// <summary>
     /// The index an item dropped at a point of the target takes: the number of the target's other items that lie before

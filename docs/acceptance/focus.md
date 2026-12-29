@@ -182,3 +182,21 @@ Focus declared in the markup a control writer or a library's slot renderer write
 - **When** the visitor clicks the second item and the answer is morphed in
 - **Then** one post was made and the focus is on the second item, now selected.
 
+
+## Focus rings
+
+### FOCUS-60: A focus ring is drawn inside the focused control, so a clip does not cut it
+
+*Precedent: Avalonia arranges the focus adorner at the focused control's own size (Avalonia 12.2.1 `src/Avalonia.Controls/Primitives/AdornerLayer.cs:259`), with Fluent's `SystemControlFocusVisualMargin` of 0 (`src/Avalonia.Themes.Fluent/Controls/AdornerLayer.xaml:4`), and clips it only by its ancestors' clips (`AdornerHelper.CalculateAdornerClip`), so a button that fills a clipping user control and a check box or radio button that fills a clipping border show their whole ring, around the whole control. The browser drew its outline outside the focused element, or around a toggle's mark alone, which a clipping parent cut.*
+
+- **Given** a button stretched in a 160 by 40 user control, which clips by default, and a check box and a radio button each in a 160 px wide border with `ClipToBounds="True"`
+- **When** the visitor presses Tab three times in Chromium
+- **Then** each control's focus ring shows along all four inner edges of the control's box: its top, right, bottom and left.
+
+### FOCUS-61: A list box is one tab stop, as its type makes it
+
+*Precedent: `ListBox` and `Menu` override the default of `KeyboardNavigation.TabNavigation` to `Once` (Avalonia 12.2.1 `src/Avalonia.Controls/ListBox.cs:67-69`, `Menu.cs:40-42`), so Tab enters a list box once, at its item, and leaves it with the next press, whatever its items hold. The web read the mode only where the page set it, so a button inside a list's item was a tab stop of its own.*
+
+- **Given** a button, a list box whose two items each hold a text and a button, and a button after it
+- **When** the visitor focuses the first button and presses Tab twice in Chromium
+- **Then** the focus goes to the list's radio and then to the button after the list, never to a button inside an item.

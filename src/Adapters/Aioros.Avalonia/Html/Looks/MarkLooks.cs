@@ -79,9 +79,9 @@ internal static class MarkLooks
         var look = StateLooks.Resolve(control, states, () => Snapshot(control, rect, mark));
         var transition = control is ToggleSwitch { KnobTransitions: { } moves } ? KnobTransition(moves) : null;
         var line = presenter?.GetValue(TextBlock.LineHeightProperty) is { } height and > 0 ? height : 0;
-        var color = presenter is not null && presenter.IsSet(ContentPresenter.ForegroundProperty) ? CssValues.Brush(presenter.Foreground) : null;
-        var noOutline = control.IsSet(Control.FocusAdornerProperty) && control.FocusAdorner is null;
-        var colors = presenter is null || !presenter.IsSet(ContentPresenter.ForegroundProperty) ? null : StateLooks.Resolve(control, states, () => new Dictionary<string, string>(StringComparer.Ordinal) { ["color"] = CssValues.Brush(presenter.Foreground) ?? "inherit" });
+        var color = presenter is not null && InheritedValues.Own(presenter, ContentPresenter.ForegroundProperty) ? CssValues.Brush(presenter.Foreground) : null;
+        var noOutline = FocusRings.Hidden(control);
+        var colors = presenter is null || !InheritedValues.Own(presenter, ContentPresenter.ForegroundProperty) ? null : StateLooks.Resolve(control, states, () => new Dictionary<string, string>(StringComparer.Ordinal) { ["color"] = CssValues.Brush(presenter.Foreground) ?? "inherit" });
         var rest = colors is { Rules.Count: > 0 } ? colors.Rest["color"] : color;
 
         return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors };
@@ -236,7 +236,7 @@ internal static class MarkLooks
         css.Append(look.States.Css("$$", target));
         css.Append(look.Colors?.Css("$$", string.Empty) ?? string.Empty);
         css.Append(own?.Css("$$", string.Empty) ?? string.Empty);
-        css.Append(look.NoOutline || !control.IsEffectivelyEnabled ? string.Empty : $".$$:has(>{input}:focus-visible){target}{{outline:2px solid;outline-offset:1px}}");
+        css.Append(look.NoOutline || !control.IsEffectivelyEnabled ? string.Empty : $".$$:has(>{input}:focus-visible){{outline:2px solid;{FocusRings.Inside}}}");
         var name = "mk" + CssValues.Hash(css.ToString());
         context.Sheet.AddRule(name, css.ToString().Replace("$$", name, StringComparison.Ordinal) + "\n");
         style.Append(look.Above ? "display:inline-flex;flex-direction:column;align-items:flex-start;" : "display:flex;flex-direction:row;align-items:center;");

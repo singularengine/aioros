@@ -34,7 +34,7 @@ internal static class TabOrder
     /// <summary>Starts the count of a repeater's tab stops again where the plan writes it, when Tab enters it once, so the first item of each of its renders is its tab stop (ENGINE-962).</summary>
     public static void Restart(Plans.PlanRecorder plan, Control list)
     {
-        if (list.IsSet(KeyboardNavigation.TabNavigationProperty) && KeyboardNavigation.GetTabNavigation(list) == KeyboardNavigationMode.Once)
+        if (KeyboardNavigation.GetTabNavigation(list) == KeyboardNavigationMode.Once)
         {
             plan.Add(new Runtime.Rendering.MembersRestartNode(Key(list)));
         }
@@ -43,12 +43,19 @@ internal static class TabOrder
     private static string Key(InputElement scope) => "tabs" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope).ToString(CultureInfo.InvariantCulture);
 
     private static string? ListedKey(Control control) =>
-        control.Focusable && control.IsTabStop && !control.IsSet(KeyboardNavigation.TabIndexProperty)
+        control.Focusable && control.IsTabStop && KeyboardNavigation.GetTabIndex(control) == int.MaxValue
         && Scope(control) is { } scope && KeyboardNavigation.GetTabNavigation(scope) == KeyboardNavigationMode.Once
         && ItemOf(control) is { } item && Listed(item) is { } listed && (ReferenceEquals(listed.Owner, scope) || listed.Owner.GetVisualAncestors().Contains(scope))
         && First(scope) is { } first && ItemOf(first) is { } firstItem && Listed(firstItem) is { Index: 0 } head && ReferenceEquals(head.Owner, listed.Owner)
+        && Path(item, control).SequenceEqual(Path(firstItem, first))
             ? Key(scope)
             : null;
+
+    /// <summary>The child indices from an item down to one of its elements, which find the same element in every item the template writes.</summary>
+    private static IEnumerable<int> Path(Control item, Control element) =>
+        element.GetSelfAndVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, item))
+            .Select(static ancestor => ancestor.GetVisualParent() is { } parent ? parent.GetVisualChildren().ToList().IndexOf(ancestor) : -1)
+            .Reverse();
 
     private static Control? ItemOf(Control control) =>
         control.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(static ancestor => ancestor.GetVisualParent() is Panel { IsItemsHost: true } or ItemsRepeater);
@@ -77,12 +84,11 @@ internal static class TabOrder
             }
         }
 
-        return control.IsSet(KeyboardNavigation.TabIndexProperty) ? KeyboardNavigation.GetTabIndex(control) + 1 : null;
+        return KeyboardNavigation.GetTabIndex(control) is var index and not int.MaxValue ? index + 1 : null;
     }
 
     private static InputElement? Scope(Control control) =>
-        control.GetVisualAncestors().OfType<InputElement>().FirstOrDefault(ancestor => ancestor.IsSet(KeyboardNavigation.TabNavigationProperty)
-            && KeyboardNavigation.GetTabNavigation(ancestor) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None);
+        control.GetVisualAncestors().OfType<InputElement>().FirstOrDefault(ancestor => KeyboardNavigation.GetTabNavigation(ancestor) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None);
 
     private static Control? First(InputElement scope) =>
         Descendants(scope).OfType<Control>().Where(item => item.Focusable && item.IsTabStop && item.IsVisible && item.TemplatedParent is null)

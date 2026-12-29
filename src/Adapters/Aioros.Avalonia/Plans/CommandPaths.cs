@@ -68,7 +68,7 @@ internal static partial class CommandPaths
         : $"a {Value(control, command)?.GetType().Name ?? "missing"} command";
 
     /// <summary>The command set on the control, under the value a variant of its enabled state puts above it.</summary>
-    private static object? Value(Control control, AvaloniaProperty command) => control.GetBaseValue(command) is var local && local != AvaloniaProperty.UnsetValue ? local : control.GetValue(command);
+    private static object? Value(Control control, AvaloniaProperty command) => Html.Looks.SettledValues.Of(control, command);
 
     /// <summary>Whether a path's last member is a method of its owner rather than a property or a field, as a compiled binding to a method reads it.</summary>
     private static bool Method(PlanRecorder plan, string path)

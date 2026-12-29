@@ -42,7 +42,7 @@ internal static class TransformMembers
         string Read(AvaloniaProperty property, string name, string unit)
         {
             var variable = Variable(index, name);
-            var basis = part.GetBaseValue(property) is double value ? value : (double)part.GetValue(property)!;
+            var basis = Convert.ToDouble(SettledValues.Of(part, property), CultureInfo.InvariantCulture);
             sheet.AddRule(variable, string.Create(CultureInfo.InvariantCulture, $"@property {variable}{{syntax:\"<number>\";inherits:false;initial-value:{CssValues.Num(basis)}}}\n"));
             return unit.Length == 0 ? $"var({variable})" : $"calc(var({variable})*1{unit})";
         }

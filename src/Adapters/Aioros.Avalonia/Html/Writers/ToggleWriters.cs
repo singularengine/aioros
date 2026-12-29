@@ -152,7 +152,7 @@ internal static class ToggleWriters
             css.Append(CultureInfo.InvariantCulture, $".{name}.{name}{selector}{{{rule}}}");
         }
 
-        css.Append(CultureInfo.InvariantCulture, $".{name}:has(>input:focus-visible){{outline:2px solid;outline-offset:1px}}\n");
+        css.Append(CultureInfo.InvariantCulture, $".{name}:has(>input:focus-visible){{outline:2px solid;{FocusRings.Inside}}}\n");
         context.Sheet.AddRule(name, css.ToString());
         return name;
     }
@@ -449,7 +449,7 @@ internal static class ToggleWriters
         context.Sheet.AddRule("tri", ".tri>label{display:none;position:relative;flex-direction:row;align-items:center;cursor:pointer;user-select:none}.tri:not(.trm)>label{gap:8px;min-height:32px}"
             + ".tri:has(input[value=false]:checked)>.u3,.tri:has(input[value=true]:checked)>.c3,.tri:has(input[value=null]:checked)>.i3{display:flex}"
             + ".tri:not(.trm) .box{width:20px;height:20px;flex:0 0 20px;display:flex;align-items:center;justify-content:center;border:1px solid;border-radius:4px}"
-            + ".tri:not(.trm) label:has(>input:focus-visible) .box{outline:2px solid;outline-offset:1px}\n");
+            + $".tri:not(.trm):has(input:focus-visible){{outline:2px solid;{FocusRings.Inside}}}\n");
         AddHidden(context);
         var labelStyle = new StringBuilder();
         var mark = MarkLooks.Class(context, check, labelStyle, target: ">.box", states: ThreeStates(check));
@@ -543,7 +543,7 @@ internal static class ToggleWriters
             css.Append(CultureInfo.InvariantCulture, $".{name}:checked{selector}{{{Ring(state)}}}");
         }
 
-        css.Append(CultureInfo.InvariantCulture, $".{name}:focus-visible{{outline:2px solid;outline-offset:1px}}\n");
+        css.Append(CultureInfo.InvariantCulture, $":has(>.{name}:focus-visible){{outline:2px solid;{FocusRings.Inside}}}\n");
         context.Sheet.AddRule(name, css.ToString());
         return name;
     }
@@ -566,7 +566,7 @@ internal static class ToggleWriters
             css.Append(CultureInfo.InvariantCulture, $".{name} input:checked{selector}{{{Track(state, true)}}}");
         }
 
-        css.Append(CultureInfo.InvariantCulture, $".{name} input:focus-visible{{outline:2px solid;outline-offset:2px}}");
+        css.Append(CultureInfo.InvariantCulture, $".{name}:has(input:focus-visible){{outline:2px solid;{FocusRings.Inside}}}");
         css.Append(CultureInfo.InvariantCulture, $".{name} input:checked~.off,.{name} input:not(:checked)~.on{{display:none}}\n");
         context.Sheet.AddRule(name, css.ToString());
         return name;

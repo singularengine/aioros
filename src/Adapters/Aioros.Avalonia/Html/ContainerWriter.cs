@@ -99,7 +99,8 @@ internal sealed class ContainerWriter(HtmlContext context)
 
     /// <summary>
     /// The only child of a wrapper that adds no box, no web hint, no bound style and no class of its owner's to it, written in
-    /// its place; or nothing. A minimum height is a box of its own (<see cref="Write"/> writes it): an empty items control
+    /// its place; or nothing. A wrapper that clips adds no element either where its child fills it: the child's element
+    /// carries the clip (<see cref="Clipping.InPlace"/>). A minimum height is a box of its own (<see cref="Write"/> writes it): an empty items control
     /// held to <c>MinHeight</c> keeps that room, as Avalonia's <c>Layoutable.MeasureCore</c> clamps its desired size to it.
     /// A wrapper a container query gives a box in another state keeps its element in every state (LAYOUT-257).
     /// </summary>
@@ -117,8 +118,26 @@ internal sealed class ContainerWriter(HtmlContext context)
             return null;
         }
 
+        var clip = Clipping.Clips(control) ? Clipping.Box(control) : context.ClippedInPlace.Contains(control) ? Clipping.InPlace(control) : string.Empty;
         var box = context.Box(control, parent).ToString();
-        return box.Length == 0 || (parent == ParentKind.Single && box is BoxStyles.Fills or BoxStyles.Grows) ? children[0] : null;
+        var unclipped = clip.Length > 0 ? box.Replace(clip, string.Empty, StringComparison.Ordinal) : box;
+        if (unclipped.Length > 0 && !(parent == ParentKind.Single && unclipped is BoxStyles.Fills or BoxStyles.Grows))
+        {
+            return null;
+        }
+
+        if (clip.Length == 0)
+        {
+            return children[0];
+        }
+
+        if (!Clipping.FillsWrapper(control, children[0]))
+        {
+            return null;
+        }
+
+        context.ClippedInPlace.Add(children[0]);
+        return children[0];
     }
 
     private string SemanticTag(Control control) => WebTags.Container(control, context.Sheet) ?? AutomationSemantics.Landmark(control) ?? "div";

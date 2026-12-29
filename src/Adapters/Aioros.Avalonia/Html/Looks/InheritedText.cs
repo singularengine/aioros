@@ -28,7 +28,7 @@ internal static class InheritedText
     public static bool FromBound(Control control, AvaloniaProperty property)
     {
         AvaloniaObject? element = control;
-        while (element is not null && element.GetDiagnostic(property).Priority == BindingPriority.Inherited)
+        while (element is not null && InheritedValues.FromAncestor(element, property))
         {
             element = (element as Visual)?.GetVisualParent() ?? (element as ILogical)?.GetLogicalParent() as AvaloniaObject;
         }

@@ -60,7 +60,7 @@ internal static class GradientMotion
             registered.Append(CultureInfo.InvariantCulture, $"@property --{moved.Key}c{index}{{syntax:\"<color>\";inherits:false;initial-value:transparent}}\n@property --{moved.Key}p{index}{{syntax:\"<percentage>\";inherits:false;initial-value:0%}}\n");
         }
 
-        var rest = control.GetBaseValue(moved.Property) is { HasValue: true, Value: IGradientBrush settled } && Frame(moved, control, settled) is { } own
+        var rest = SettledValues.Of(control, moved.Property) is IGradientBrush settled && Frame(moved, control, settled) is { } own
             ? own
             : string.Empty;
         var stops = string.Join(',', Enumerable.Range(0, moved.Count).Select(index => $"var(--{moved.Key}c{index}) var(--{moved.Key}p{index})"));
@@ -88,7 +88,7 @@ internal static class GradientMotion
 
         var key = "g" + CssValues.Hash(property.Name + string.Join('|', parts.Select(part => part!.Value.Open + string.Join(',', part.Value.Stops))));
         var count = parts.Max(part => part!.Value.Stops.Count);
-        if (control.GetBaseValue(property) is { HasValue: true, Value: IGradientBrush settled } && CssGradients.Parts(settled, BoxStyles.Sized(control)) is { } own && own.Open == parts[0]!.Value.Open)
+        if (SettledValues.Of(control, property) is IGradientBrush settled && CssGradients.Parts(settled, BoxStyles.Sized(control)) is { } own && own.Open == parts[0]!.Value.Open)
         {
             count = Math.Max(count, own.Stops.Count);
         }

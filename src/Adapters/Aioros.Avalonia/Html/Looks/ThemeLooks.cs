@@ -138,7 +138,7 @@ internal static class ThemeLooks
             css.Append(Decorated(control, part, states) ? $"text-decoration:{rest["text-decoration"]};" : string.Empty);
             css.Append(rest["text-underline-offset"] == "auto" ? string.Empty : $"text-underline-offset:{rest["text-underline-offset"]};");
             css.Append(transitions is null ? string.Empty : $"transition:{transitions};");
-            css.Append(control.IsSet(Control.FocusAdornerProperty) && control.FocusAdorner is null && states.Any(state => state.Pseudo == ":focus-visible") ? "outline:none;" : string.Empty);
+            css.Append(FocusRings.Hidden(control) && states.Any(state => state.Pseudo == ":focus-visible") ? "outline:none;" : string.Empty);
             return new Look(css.ToString(), control.IsEffectivelyEnabled ? States(control, part, states, rest) : []);
         }
         finally

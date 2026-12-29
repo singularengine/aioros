@@ -18,5 +18,11 @@ public static class ExpectedViolations
             ["no-type-over-600-lines"] = ["Bad.Feature: HugeType is longer than 600 lines"],
             ["projects-target-every-supported-runtime"] = ["Bad.Feature: declares net11.0 instead of the runtimes in src/Directory.Build.props"],
             ["no-avalonia-namespace-outside-the-adapter"] = ["Bad.Target: namespace Bad.Avalonia.Controls shadows Avalonia in Shadowing.cs"],
+            ["value-sources-only-where-documented"] =
+            [
+                "Bad.Target: BindingPriority in Target.cs (Target.Local) reads a value's source outside the documented sites",
+                "Bad.Target: GetDiagnostic in Target.cs (Target.Local) reads a value's source outside the documented sites",
+                "Bad.Target: IsSet in Target.cs (Target.Styled) reads a value's source outside the documented sites",
+            ],
         }.ToImmutableDictionary();
 }

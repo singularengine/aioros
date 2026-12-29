@@ -235,16 +235,16 @@ internal static class TextWriters
 
     /// <summary>
     /// How a text is cut: a wrapping text with <c>MaxLines</c> after that many lines, with an ellipsis where it trims
-    /// (Tailwind's <c>line-clamp</c>), else its trimming on its one line, or, a line that does not wrap, clipped to its box
-    /// across, as Avalonia clips a text block by default (<c>ClipToBoundsProperty.OverrideDefaultValue&lt;TextBlock&gt;(true)</c>)
-    /// where a browser lets the line run on over its neighbours (a star column's title under its Auto column's badge).
+    /// (Tailwind's <c>line-clamp</c>), else its trimming on its one line; a text is clipped to its box as every control
+    /// whose <c>ClipToBounds</c> is true (<see cref="Clipping"/>), a text block's by default, so a line that does not wrap
+    /// does not run on over its neighbours (a star column's title under its Auto column's badge).
     /// </summary>
     private static string Clamp(TextBlock text)
     {
         var trims = text.TextTrimming != TextTrimming.None;
         if (text.MaxLines <= 0 || text.TextWrapping == TextWrapping.NoWrap)
         {
-            return trims ? "overflow:hidden;text-overflow:ellipsis;" : text.ClipToBounds && text.TextWrapping == TextWrapping.NoWrap ? "overflow-x:clip;" : string.Empty;
+            return trims ? "overflow:hidden;text-overflow:ellipsis;" : string.Empty;
         }
 
         return trims
@@ -408,7 +408,7 @@ internal static class TextWriters
 
     private static StringBuilder InlineStyle(Inline inline, AvaloniaProperty? implied, StyleSheet sheet)
     {
-        bool Set(AvaloniaProperty property) => property != implied && inline.IsSet(property);
+        bool Set(AvaloniaProperty property) => property != implied && InheritedValues.Own(inline, property);
         var style = new StringBuilder();
         style.Append(Set(TextElement.FontSizeProperty) ? $"font-size:{CssValues.Px(inline.FontSize)};" : string.Empty);
         style.Append(Set(TextElement.FontWeightProperty) ? string.Create(CultureInfo.InvariantCulture, $"font-weight:{(int)inline.FontWeight};") : string.Empty);
@@ -418,7 +418,7 @@ internal static class TextWriters
         style.Append(Set(TextElement.BackgroundProperty) && CssValues.Brush(inline.Background) is { } background ? $"background:{background};" : string.Empty);
         style.Append(Set(Inline.TextDecorationsProperty) ? $"text-decoration:{Decorations(inline.TextDecorations)};" : string.Empty);
         style.Append(Set(Inline.TextDecorationsProperty) && Underlines.Offset(inline, inline.TextDecorations) is not "auto" and var offset ? $"text-underline-offset:{offset};" : string.Empty);
-        style.Append(Set(Inline.BaselineAlignmentProperty) ? Standing(inline.BaselineAlignment) : string.Empty);
+        style.Append(inline.BaselineAlignment == BaselineAlignment.Baseline ? string.Empty : Standing(inline.BaselineAlignment));
         style.Append(Lined(inline, style.Length > 0));
         return style;
     }
@@ -429,7 +429,7 @@ internal static class TextWriters
 
     /// <summary>The family of a run whose own style or weight Avalonia draws by slanting an upright face (<see cref="FontFaces.Upright"/>).</summary>
     private static string? Slanted(Inline inline, AvaloniaProperty? implied, StyleSheet sheet) =>
-        (implied != TextElement.FontStyleProperty && inline.IsSet(TextElement.FontStyleProperty)) || (implied != TextElement.FontWeightProperty && inline.IsSet(TextElement.FontWeightProperty))
+        (implied != TextElement.FontStyleProperty && InheritedValues.Own(inline, TextElement.FontStyleProperty)) || (implied != TextElement.FontWeightProperty && InheritedValues.Own(inline, TextElement.FontWeightProperty))
             ? FontFaces.Upright(inline.FontFamily, inline.FontStyle, inline.FontWeight, inline.FontStretch, sheet)
             : null;
 

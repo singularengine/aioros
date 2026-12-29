@@ -64,7 +64,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
 
         Assert.Matches("<svg width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" fill=\"currentColor\" class=\"k[0-9a-f]+\"><path d=\"M0 0L10 0L10 10L0 0Z\" fill-rule=\"evenodd\"/></svg>", html);
         var colored = Assert.Single(Regex.Matches(html, "<svg width=\"20\" height=\"20\" viewBox=\"0 0 10 5\" fill=\"currentColor\" class=\"(k[0-9a-f]+)\">"));
-        Assert.Contains($".{colored.Groups[1].Value}{{align-self:center;flex-shrink:0;color:#ff0000;}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains($".{colored.Groups[1].Value}{{overflow:clip;align-self:center;flex-shrink:0;color:#ff0000;}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -771,7 +771,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         var clipped = await fixture.CompileAsync("""<Canvas Width="10" Height="10" ClipToBounds="True"><Rectangle Width="20" Height="20" Fill="Red" /></Canvas>""");
         var clip = Regex.Match(EngineFixture.Body(clipped), "<div class=\"(k[0-9a-f]+)\"><svg ");
         Assert.True(clip.Success, EngineFixture.Body(clipped));
-        Assert.Matches($$"""\.{{clip.Groups[1].Value}}\{[^}]*overflow:hidden;""", clipped.Css);
+        Assert.Matches($$"""\.{{clip.Groups[1].Value}}\{[^}]*overflow:clip;""", clipped.Css);
         var templated = await fixture.HtmlAsync("""
             <TemplatedControl HorizontalAlignment="Left">
               <TemplatedControl.Template>

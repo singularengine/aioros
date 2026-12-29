@@ -236,7 +236,7 @@ internal static partial class MotionStyles
     private static string FrameTransform(Transform transform, Dictionary<AvaloniaProperty, object?> frame)
     {
         double Value(AvaloniaObject owner, AvaloniaProperty property) =>
-            frame.TryGetValue(property, out var value) ? Convert.ToDouble(value, CultureInfo.InvariantCulture) : owner.GetBaseValue(property) is double basis ? basis : (double)owner.GetValue(property)!;
+            frame.TryGetValue(property, out var value) ? Convert.ToDouble(value, CultureInfo.InvariantCulture) : Convert.ToDouble(SettledValues.Of(owner, property), CultureInfo.InvariantCulture);
         IEnumerable<Transform> parts = transform is TransformGroup group ? group.Children : [transform];
         return string.Join(' ', parts.Select(part => part switch
         {

@@ -59,7 +59,7 @@ internal static class TemplateBindings
     public static bool ShownByTemplate(Control control, AvaloniaProperty property) =>
         control.GetVisualDescendants().OfType<Control>().Any(part => ReferenceEquals(part.TemplatedParent, control)
             && AvaloniaPropertyRegistry.Instance.GetRegistered(part).Any(read => Bound(part, read) is { } shown && shown.Property == property))
-        && (!property.Inherits || !control.GetVisualDescendants().OfType<TextBlock>().Any(text => text.GetDiagnostic(property).Priority == BindingPriority.Inherited));
+        && (!property.Inherits || !control.GetVisualDescendants().OfType<TextBlock>().Any(text => Html.Looks.InheritedValues.FromAncestor(text, property)));
 
     /// <summary>Whether a binding reads the property of its templated control, alone or in a <c>MultiBinding</c>.</summary>
     public static bool Reads(BindingExpressionBase expression, StyledElement control, AvaloniaProperty property) =>

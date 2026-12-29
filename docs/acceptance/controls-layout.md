@@ -150,7 +150,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a control with `Opacity`, `ClipToBounds` and `ZIndex`
 - **When** it is rendered
-- **Then** its element has `opacity`, `overflow:hidden` and `z-index`.
+- **Then** its element has `opacity`, `overflow:clip` and `z-index`.
 
 ### LAYOUT-23: Self drawn controls are SVG of their render
 
@@ -254,7 +254,7 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a templated control whose template's `Border` part has `ClipToBounds="True"` and the control's `CornerRadius` of 16 and holds an `Image` (Aioros.Cosmo's `c:Avatar`), and a templated control whose part does not clip
 - **When** the page is rendered
-- **Then** the clipping part's element has `overflow:hidden` with `border-radius:16px 16px 16px 16px`, so its content is cut at the rounded corners as Avalonia clips a border's children to its rounded bounds, and the other part has no `overflow:hidden`.
+- **Then** the clipping part's element has `overflow:clip` with `border-radius:16px 16px 16px 16px`, so its content is cut at the rounded corners as Avalonia clips a border's children to its rounded bounds, and the other part has no `overflow:hidden`.
 
 ### LAYOUT-58: Stretched controls keep their margins within their max width
 
@@ -400,9 +400,9 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 ### LAYOUT-105: A focused control's ring is not covered by a later sibling
 
-- **Given** a row holding a `Button` with `RenderTransform="scale(1)"` (Motion Lab's primary button) and, right after it, a lime `Border` as tall as the row
+- **Given** a row holding a `Button` with `RenderTransform="scale(1)"` (Motion Lab's primary button) and, right after it, a lime `Border` as tall as the row that overlaps the button's last 6 px (`Margin="-6,0,0,0"`)
 - **When** the button is focused from the keyboard in Chromium
-- **Then** its focus ring is painted over the border beside it, as Avalonia draws focus in its adorner layer above the panel's children: a lifted child that is or holds the focused element (`:focus-visible`, `:has(:focus-visible)`) takes the registered `--aioros-focus` property's 1 instead of 0 (`@property` without inheritance, so its siblings keep 0), and the page writes that rule once.
+- **Then** its focus ring, drawn inside the button's edge (FOCUS-60), is painted over the border that overlaps it, as Avalonia draws focus in its adorner layer above the panel's children: a lifted child that is or holds the focused element (`:focus-visible`, `:has(:focus-visible)`) takes the registered `--aioros-focus` property's 1 instead of 0 (`@property` without inheritance, so its siblings keep 0), and the page writes that rule once.
 
 *Precedent: WCAG 2.2 2.4.11 Focus Not Obscured, Avalonia's `AdornerLayer` (the focus adorner over the visual tree), CSS Properties and Values API (`@property` with `inherits: false`).*
 
@@ -775,7 +775,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a dialog's vertical stack holding a border `Height="200"` around a Fluent scroll viewer of a long wrapped text, followed by a button, and, in the same stack, a scroll viewer around a short text with no bounded ancestor below the stack
 - **When** the page is laid out in the browser
-- **Then** the first viewer's box scrolls vertically (`overflow-y:auto`, its scroll height above its client height) and the border stays 200 px tall, so the button below it is what the pointer finds; the second viewer does not scroll (`overflow-y:visible`), as Avalonia measures it with an infinite height.
+- **Then** the first viewer's box scrolls vertically (`overflow-y:auto`, its scroll height above its client height) and the border stays 200 px tall, so the button below it is what the pointer finds; the second viewer does not scroll (`overflow-y:clip`, the clip every templated control has, LAYOUT-260), as Avalonia measures it with an infinite height.
 
 ### LAYOUT-120: A scroll viewer's offset the page's code sets as it loads scrolls the browser's viewer
 
@@ -867,7 +867,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a `ListBox` whose item holds a border with a 20 px red `BoxShadow`
 - **When** the page is rendered
-- **Then** the item's `<label>` has `overflow:hidden` in its classes, so the glow is cut at the item.
+- **Then** the item's `<label>` has `overflow:clip` in its classes, so the glow is cut at the item.
 
 ### LAYOUT-191: A text with a maximum width in a row stays at its start
 
@@ -1340,3 +1340,29 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** three 400 by 160 grids each holding a stretched layout transform: one scaling a 100 by 50 border by 1.5, one the same with the border aligned right and bottom, one scaling a border with no size and a 10 px margin by 2 across and 0.5 down; and, on another page, one rotating a 120 by 40 border by 90 degrees
 - **When** the pages are written and the first laid out in Chromium beside Avalonia's render
 - **Then** the web's pixels are the desktop's within 1% and the first page has no warning: the first border sits 83 px from the left and 28 px from the top, the second 167 px and 57 px, the third fills its slot; the rotated page warns, with the control's place, that it rotates its child and stretches in its slot.
+
+## Effective values
+
+### LAYOUT-260: A templated control clips what its template draws at its bounds, whatever its size
+
+*Precedent: `TemplatedControl` overrides the default of `ClipToBounds` to true (Avalonia 12.2.1 `src/Avalonia.Controls/Primitives/TemplatedControl.cs:133`), and the compositor clips a visual to its rectangle from its effective value (`src/Avalonia.Base/Visual.Composition.cs:141`, `ServerCompositionVisual.Render.cs:113`), whatever gives it. The web clipped a templated control only where the page set `ClipToBounds`, or where a content host had a size of its own (LAYOUT-248), so a content-sized control showed its child's shadow and a control in a narrow column showed its wider content past its edge.*
+
+- **Given** a content control sized by its content around a shadowed border of a fixed size, a user control and a content control in 120 px columns around 200 px wide borders, a content control around a shadowed border that fills it (the wrapper writes no element, its child's carries the clip), and a content control with `ClipToBounds="False"` around a shadowed border
+- **When** the page is written and laid out in Chromium at 300 by 440 beside Avalonia's render
+- **Then** the web's pixels are the desktop's within 1%: each control cuts its child at its edge, but the last, whose shadow shows.
+
+### LAYOUT-261: A box that clips never scrolls what it clips into view
+
+*Precedent: Avalonia's clip is not a viewport: `ClipToBounds` only clips what a visual draws (`ServerCompositionVisual.Render.cs:113`), and only a scroll viewer brings a focused element into view (`ScrollContentPresenter.BringDescendantIntoView`), so a button below a clipping border's edge stays hidden when it takes the focus. CSS's `overflow:hidden` makes the box a scroll container, which the browser scrolls to show a focused element (CSSOM View, "scroll an element into view"); `overflow:clip` clips without making one (CSS Overflow 3, "clip").*
+
+- **Given** a 40 px tall border with `ClipToBounds="True"` and a 40 px tall content control, which clips by default, each holding a 40 px text and, below its edge, a button
+- **When** the visitor presses Tab twice in Chromium, the focus moving to each button
+- **Then** no element of the page has scrolled: every `scrollTop` and `scrollLeft` is 0.
+
+### LAYOUT-262: A translucent template part blends its content over its own dimmed fill
+
+*Precedent: Avalonia's Skia renderer multiplies a visual's opacity into each thing it draws, whatever gives the opacity (Avalonia 12.2.1 `src/Skia/Avalonia.Skia/DrawingContextImpl.cs:719-748`, LAYOUT-240), and the compositor copies the effective `Opacity` (`src/Avalonia.Base/Visual.Composition.cs:141`). The web spread a control's opacity over its content only where its own value or a style set it, so a template's part at `Opacity="0.5"` was dimmed as one CSS group, its child hiding its fill.*
+
+- **Given** a content control whose theme's template is a red border at `Opacity="0.5"` holding a blue border inset by 10 px
+- **When** Avalonia renders it at 140 by 140 and the page is written and shown in Chromium at the same size
+- **Then** the red border's element carries the `ao` class, the middle of the blue border is the desktop's color within 4 on each channel, and at most 1% of the pixels differ.

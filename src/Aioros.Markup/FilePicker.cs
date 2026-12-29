@@ -136,7 +136,7 @@ public sealed class FilePicker : Button
         }
 
         _name.ClearValue(TextBlock.TextProperty);
-        if (!_name.IsSet(TextBlock.TextProperty))
+        if (_name.Text is null)
         {
             _name.Text = _none;
         }

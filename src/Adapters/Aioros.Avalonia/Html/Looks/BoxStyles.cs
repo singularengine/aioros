@@ -323,7 +323,7 @@ internal static class BoxStyles
             style.Append(control.RenderTransformOrigin == RelativePoint.Center ? string.Empty : $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
         }
 
-        style.Append(Clips(control) ? "overflow:hidden;" + ShadowClip(control) : TypeClips.Applies(control) ? "overflow:clip;" : string.Empty);
+        style.Append(Clipping.Box(control));
         style.Append(Layer(control));
     }
 
@@ -458,20 +458,6 @@ internal static class BoxStyles
         sheet.AddRule("mc", ":has(>.mc){justify-content:safe center}\n");
         return "mc";
     }
-
-    /// <summary>
-    /// The clip of a clipping border's own shadow: Avalonia clips a visual's whole drawing to its bounds, the shadow Skia
-    /// draws outside the border included (<c>ClipToBounds</c> is applied to the visual's content in the compositor), while
-    /// CSS's <c>overflow:hidden</c> clips only the children, so a border that casts or eases a shadow is clipped as a whole.
-    /// </summary>
-    private static string ShadowClip(Control control) =>
-        control is Border border && (border.BoxShadow.Count > 0 || (border.Transitions ?? []).OfType<global::Avalonia.Animation.TransitionBase>().Any(static transition => transition.Property == Border.BoxShadowProperty))
-            ? $"clip-path:inset(0 round {Corners(border.CornerRadius)});"
-            : string.Empty;
-
-    private static bool Clips(Control control) =>
-        control.ClipToBounds
-        && control.GetDiagnostic(Visual.ClipToBoundsProperty).Priority is BindingPriority.LocalValue or BindingPriority.StyleTrigger or BindingPriority.Template or BindingPriority.Style;
 
     private static void Placement(StringBuilder style, Control control, ParentKind parent)
     {

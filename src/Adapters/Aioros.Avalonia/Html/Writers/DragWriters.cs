@@ -27,7 +27,7 @@ internal static class DragWriters
             context.Plan.Literal("\"");
         }
 
-        if (control.IsSet(Drag.ItemProperty))
+        if (Drag.IsItem(control))
         {
             context.Plan.Literal(" data-drag=\"");
             context.Plan.Value(control, Drag.ItemProperty);
@@ -36,11 +36,11 @@ internal static class DragWriters
     }
 
     /// <summary>Whether a control's own element carries drag marks, so it is written even when it only wraps a child.</summary>
-    public static bool Marks(Control control) => control.IsSet(Drag.ItemProperty) || (Drag.IsTarget(control) && control is not ItemsControl);
+    public static bool Marks(Control control) => Drag.IsItem(control) || (Drag.IsTarget(control) && control is not ItemsControl);
 
     public static void Close(HtmlContext context, Control control)
     {
-        if (!control.IsSet(Drag.ItemProperty))
+        if (!Drag.IsItem(control))
         {
             return;
         }

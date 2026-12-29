@@ -119,6 +119,6 @@ public sealed class TreeAndListPostTests(EngineFixture fixture)
             }
             """);
 
-        Assert.Equal("true,auto:true,auto:false,visible:true", laid);
+        Assert.Equal("true,auto:true,auto:false,clip:true", laid);
     }
 }

@@ -139,6 +139,9 @@ internal static class ItemLooks
     /// <summary>An item's text on one line, clipped at its content box, when its presenter shows its content as a text that does not wrap (<see cref="OneLineTexts"/>).</summary>
     public static string OneLine(ContentControl item) => OneLineTexts.Of(item);
 
+    /// <summary>The clip of an item's own box (<see cref="Clipping"/>), unless its one line of text already clips it, at its content box, the tighter of the two (BUTTONS-344).</summary>
+    public static string Clip(ContentControl item) => OneLineTexts.Writes(item) ? string.Empty : Clipping.Box(item);
+
     public static T? Part<T>(Control control, string name)
         where T : Control =>
         global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(control).OfType<T>().FirstOrDefault(part => part.Name == name);

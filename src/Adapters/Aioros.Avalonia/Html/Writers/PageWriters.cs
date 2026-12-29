@@ -138,7 +138,7 @@ internal static class PageWriters
 
     public static void WriteCarouselPage(HtmlContext context, CarouselPage carousel, ParentKind parent)
     {
-        context.Sheet.AddRule("cp", ".cp{display:flex;flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-marker-group:after}" +
+        context.Sheet.AddRule("cp", ".cp{display:flex;flex-direction:row;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-marker-group:after}" +
             ".cp>.cpp{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}.cp>.cpi{scroll-initial-target:nearest}" +
             ".cp::scroll-marker-group{display:flex;justify-content:center;gap:8px;padding:8px}.cp>.cpp::scroll-marker{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.3}" +
             ".cp>.cpp::scroll-marker:target-current{opacity:.9}\n");
@@ -147,7 +147,7 @@ internal static class PageWriters
             context.Plan.Fail("a CarouselPage with a bound SelectedIndex");
         }
 
-        var style = context.Box(carousel, parent);
+        var style = context.Box(carousel, parent).Append("overflow-x:auto;");
         context.Plan.Literal($"<div class=\"{context.Classes(carousel, "cp", style)}\">");
         var index = 0;
         foreach (var page in carousel.Pages ?? [])
@@ -191,7 +191,7 @@ internal static class PageWriters
         var style = context.Box(control, parent);
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
         style.Append(control.Padding != default ? $"padding:{BoxStyles.Edges(control.Padding)};" : string.Empty);
-        style.Append(transition is null ? string.Empty : transition.Split(';').All(part => part.StartsWith("turn", StringComparison.Ordinal)) ? "position:relative;" : "position:relative;overflow:hidden;");
+        style.Append(transition is null ? string.Empty : "position:relative;");
         context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         ThemeLooks.ExpandTemplates(control);
         var shown = control.GetVisualDescendants().OfType<ContentPresenter>()

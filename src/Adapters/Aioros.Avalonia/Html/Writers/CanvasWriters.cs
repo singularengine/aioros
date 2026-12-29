@@ -59,7 +59,6 @@ internal static class CanvasWriters
         var background = CssValues.Paint(canvas.Background, size);
         var style = context.Box(canvas, parent);
         style.Append("display:flow-root;contain:size;");
-        style.Append(canvas.ClipToBounds && !style.ToString().Contains("overflow:hidden", StringComparison.Ordinal) ? "overflow:hidden;" : string.Empty);
         style.Append(background is not null ? $"background:{background};" : "pointer-events:none;");
         style.Append(Sized(canvas, parent, filled));
         context.Plan.Literal("<div");

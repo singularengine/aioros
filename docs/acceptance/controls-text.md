@@ -612,7 +612,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 - **Given** a 13 px `TextBlock` 200 px wide with `TextWrapping="Wrap"`, `MaxHeight="36"` and four lines of text, above another text
 - **When** the page is written and laid out in Chromium beside Avalonia's render
-- **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:hidden`).
+- **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:clip`).
 
 ## Lab interactions, control batch 9
 

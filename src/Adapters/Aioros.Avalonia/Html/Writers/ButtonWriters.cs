@@ -85,7 +85,6 @@ internal static class ButtonWriters
         style.Append(look.Css);
         Bare(style, parts);
         MinHeight(style, button);
-        style.Append("overflow:clip;");
         style.Append(OneLineTexts.Of(button));
         if (opens)
         {
@@ -135,18 +134,24 @@ internal static class ButtonWriters
         button is RepeatButton repeat ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-repeat=\"{Math.Max(0, repeat.Delay)} {Math.Max(1, repeat.Interval)}\"") : string.Empty;
 
     /// <summary>
-    /// Takes a button the page makes unfocusable (<c>Focusable="False"</c> on it, or bound to a model that says so) out of
-    /// the tab order as <c>tabindex="-1"</c>, still clicked as Avalonia still clicks it, each render reading a bound value;
-    /// a theme's or a type's default is left to the writer of the part it styles (a list's options rove their own).
+    /// Takes a button that is not focusable (<c>Focusable="False"</c> on it, from a style or its template, or bound to a model
+    /// that says so) out of the tab order as <c>tabindex="-1"</c>, still clicked as Avalonia still clicks it, each render
+    /// reading a bound value; a filtered list's option, which its list writes out of the tab order itself
+    /// (<see cref="FilteredLists"/>), is left to it.
     /// </summary>
     internal static void Unfocusable(HtmlContext context, Button button)
     {
+        if (FilteredLists.IsOption(button))
+        {
+            return;
+        }
+
         if (context.Plan.Planning && context.Plan.FlagPath(button, global::Avalonia.Input.InputElement.FocusableProperty) is { } path)
         {
             var focusable = Flags.Logical(path, fallback: true, complement: true);
             context.Plan.Add(new Aioros.Runtime.Rendering.ConditionNode(focusable.Getter, [new Aioros.Runtime.Rendering.LiteralNode(" tabindex=\"-1\"")]) { Source = focusable.Spec });
         }
-        else if (!button.Focusable && button.GetDiagnostic(global::Avalonia.Input.InputElement.FocusableProperty).Priority == BindingPriority.LocalValue)
+        else if (!button.Focusable)
         {
             context.Plan.Literal(" tabindex=\"-1\"");
         }

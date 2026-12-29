@@ -213,12 +213,12 @@ internal static class RepeaterWriters
     }
 
     /// <summary>
-    /// The rows of a uniform grid: <c>MinItemHeight</c>, once set, is the items' height and holds every row to it, as
-    /// Avalonia's <c>UniformGridLayoutState.SetSize</c> does; a uniformly stretched item grows with its width, and an unset
+    /// The rows of a uniform grid: <c>MinItemHeight</c>, once it is not 0, is the items' height and holds every row to it, as
+    /// Avalonia's <c>UniformGridLayoutState.SetSize</c> does; a uniformly stretched item grows with its width, and a zero
     /// height follows the items.
     /// </summary>
     private static string Rows(UniformGridLayout grid) =>
-        grid.IsSet(UniformGridLayout.MinItemHeightProperty) && grid.ItemsStretch != UniformGridLayoutItemsStretch.Uniform
+        grid.MinItemHeight != 0 && grid.ItemsStretch != UniformGridLayoutItemsStretch.Uniform
             ? CssValues.Px(Math.Max(grid.MinItemHeight, 0))
             : $"minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto)";
 

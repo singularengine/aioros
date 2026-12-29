@@ -613,3 +613,31 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a 13 px `TextBlock` 200 px wide with `TextWrapping="Wrap"`, `MaxHeight="36"` and four lines of text, above another text
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:hidden`).
+
+## Lab interactions, control batch 9
+
+### TEXT-235: A number box whose format the number input cannot show steps with its spinner
+
+*Precedent: Avalonia's `NumericUpDown` steps through its template's `ButtonSpinner` (`PART_Spinner`): its increase and decrease `RepeatButton`s and its Up and Down keys raise `Spin` (Avalonia 12.2.1 `src/Avalonia.Controls/ButtonSpinner.cs:158-197`), which the box turns into its value plus or minus `Increment`, clamped to `Minimum` and `Maximum`, from `Minimum` or `Maximum` when it holds no value (`src/Avalonia.Controls/NumericUpDown/NumericUpDown.cs:1012-1025`, `:756-795`), and a direction past a limit, or any for a read-only box or a zero increment, is not valid (`SetValidSpinDirection`, `:797`). A format whose text is not an HTML number (`+0;-0;0`) keeps the box a text input (TEXT-105), which has no step, no limits and no spinner (HTML, the `input` element's `step` applies to number inputs only), so it is written as a spin button (WAI-ARIA `spinbutton`, `aria-valuenow`, `aria-valuemin`, `aria-valuemax`) beside the template's two spinner buttons, which post their press, as a pager's step buttons do (ITEMS-10). Found in the lab's Temper, whose cents box went from -18 to -16 on two presses of Up on the desktop and stayed at -18 on the web.*
+
+- **Given** a `NumericUpDown` with `FormatString="+0;-0;0"`, `Minimum="-50"`, `Maximum="50"`, `Increment="1"` and its value bound to `-18`, the same box at `50`, the same box with `IsReadOnly="True"`, and the same box with `ShowButtonSpinner="False"`
+- **When** each is written, and the first box's increase button is posted twice, its decrease button once, and the second box's increase button once, each post carrying the box's text as the page wrote it
+- **Then**
+  - The first box is `<input type="text" inputmode="decimal" role="spinbutton" aria-valuenow="-18" aria-valuemin="-50" aria-valuemax="50">` followed by an increase and a decrease `<button type="submit">` of its spinner, each posting its field with `tabindex="-1"`; the box at `50` writes its increase button `disabled`; the read-only box both; the box without a spinner writes them hidden.
+  - The value is `-16` after the two increases and `-17` after the decrease, and the box shows `-16` then `-17`; the box at `50` stays at `50`, as Avalonia's spinner does not spin past its limit; a post of the read-only box's increase button leaves its value as it was.
+
+### TEXT-236: The arrow keys step a formatted number box
+
+*Precedent: a focused `NumericUpDown`'s Up and Down keys spin it as its spinner's buttons do (Avalonia 12.2.1 `src/Avalonia.Controls/ButtonSpinner.cs:166-185`), whether its spinner shows or not, and the key is handled; the WAI-ARIA spin button pattern gives Up Arrow and Down Arrow the same meaning. Found in the lab's Temper.*
+
+- **Given** the planned page of TEXT-235's first box, laid out in Chromium with the framework's keyboard module
+- **When** the visitor focuses the box and presses Up, Down and a letter
+- **Then** Up clicks its increase button and Down its decrease button, each once, the keys' default prevented, the focus staying in the box; the letter clicks nothing.
+
+### TEXT-237: A field with no width that is not stretched is as wide as its text
+
+*Precedent: Avalonia measures a text box by its text (`src/Avalonia.Controls/Presenters/TextPresenter.cs:686`), up to the width its limits leave it, and arranges a control that is not stretched at the smaller of its slot and that width (`src/Avalonia.Base/Layout/Layoutable.cs:665-707`), so a multi-line box with `MaxWidth="520"` and `HorizontalAlignment="Left"` is as wide as its longest line and grows as one types; CSS's `field-sizing:content` sizes a field by its content only while its width is `auto` (CSS Basic User Interface 4, `field-sizing`), and the page's base style stretches every input and text area (`width:stretch`). Found in the lab's Cornet, whose notes box was 333 px on the desktop and 520 px on the web.*
+
+- **Given** a column holding a left-aligned multi-line `TextBox` with `TextWrapping="Wrap"`, `MaxWidth="520"`, `Height="160"` and a short line of text, a left-aligned single-line `TextBox` with no width and a short text, and a stretched single-line `TextBox` with no width
+- **When** the page is written and laid out in Chromium beside Avalonia's render at 900 px
+- **Then** the two left-aligned boxes are as wide as the desktop draws them, within 4 px, under 520 px; the stretched box fills the column on both; and a text longer than 520 px makes the multi-line box 520 px wide on the web and wraps, where Avalonia, which measures the wrapped lines, makes it as wide as the widest of them, at most 8 px less (CSS sizes a wrapping box at the width it wraps at).

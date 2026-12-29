@@ -268,6 +268,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor LateSubscription = new(
+        "AIOROS107",
+        "A page's view model subscribes to an event after it is built",
+        "'{0}' is subscribed in '{1}' after the view model is built: the web creates the view model again for every post and restores its graph as data, so the handler, code with captured state, is not subscribed there while the desktop keeps it, and what it updates goes stale. Subscribe where every instance subscribes as it is built: in the constructor, or in a handler the constructor attaches to the list's CollectionChanged, which runs again as the web adds the list's items back; or let the item call its owner from its own change hook (partial void OnChosenChanged(bool value) => owner.Refresh()).",
+        "Aioros",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor UnanimatedKeyFrame = new(
         "AIOROS064",
         "A key frame sets a property Avalonia cannot animate",

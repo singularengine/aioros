@@ -117,6 +117,7 @@ internal static partial class InputWriters
         var index = context.Plan.Planning ? context.Plan.BoundPath(combo, SelectingItemsControl.SelectedIndexProperty) : null;
         var placeholder = context.Plan.Planning ? context.Plan.BoundPath(combo, ComboBox.PlaceholderTextProperty) : null;
         var options = items is null ? (Slot?)null : Slots.Path(items);
+        SelectBodies.RequireOneTemplate(context, combo, items);
         var shown = OptionMember(combo);
         var text = options is null || shown is null ? (Slot?)null : Slots.Path(shown);
         var bodies = SelectBodies.Drawn(combo, shown) ? SelectBodies.Of(context, combo) : [];
@@ -170,7 +171,7 @@ internal static partial class InputWriters
 
     /// <summary>
     /// The member each item shows: the path of the combo's <c>DisplayMemberBinding</c>, or of the one text its item
-    /// template binds; nothing when the item shows its own text or what its template writes cannot be named by a path.
+    /// template, or the data template its items find (ITEMS-388), binds; nothing when the item shows its own text or what its template writes cannot be named by a path.
     /// </summary>
     private static string? OptionMember(ComboBox combo)
     {
@@ -185,7 +186,7 @@ internal static partial class InputWriters
             return display;
         }
 
-        if (combo.ItemTemplate is not { } template || combo.Items.FirstOrDefault(item => item is not (null or Control)) is not { } first || template.Build(first) is not { } built)
+        if (combo.Items.FirstOrDefault(item => item is not (null or Control)) is not { } first || SelectBodies.Template(combo, first) is not { } template || template.Build(first) is not { } built)
         {
             return null;
         }

@@ -30,7 +30,8 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     public async Task<LoadedPage> AnswerAsync(HttpContext http, PageDefinition page, PostedValues posted, ImmutableDictionary<string, string> values, LoadedPage? held = null, IServiceProvider? scope = null)
     {
         using var locals = LocalValues.Use();
-        var chosen = Begin(http, ref values);
+        var chosen = Begin(http, ref values, out var post);
+        using var ended = post;
         var theme = ThemeSwitch.Of(http);
         var own = held is null ? Own(http, values) : null;
         var modelsScope = (held is null ? own?.Services : scope) ?? http.RequestServices;
@@ -82,11 +83,11 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
             : await AnswerPageAsync(http, page, entry, loaded, theme, values, thread);
     }
 
-    /// <summary>Follows the culture the post's view models choose (SSR-651) and takes the window its lists are written in (<see cref="ListWindows"/>) out of its form.</summary>
-    private static ChosenCulture Begin(HttpContext http, ref ImmutableDictionary<string, string> values)
+    /// <summary>Follows the culture the post's view models choose (SSR-651), takes the window its lists are written in (<see cref="ListWindows"/>) out of its form, and starts the post's clock, ended once the post is answered.</summary>
+    private static ChosenCulture Begin(HttpContext http, ref ImmutableDictionary<string, string> values, out IDisposable post)
     {
         values = ListWindows.Use(values);
-        PostClock.Watch(http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
+        post = PostClock.Watch(http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
         return PageCultures.Follow();
     }
 

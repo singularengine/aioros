@@ -14,6 +14,10 @@ namespace Aioros.Avalonia.Html.Writers;
 internal static class SplitWriters
 {
     private const string Chevron = "<svg viewBox=\"0 0 2048 2048\" width=\"12\" height=\"12\" fill=\"currentColor\" style=\"flex-shrink:0\"><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg>";
+    public const string IncreaseGlyph = Increase;
+
+    public const string DecreaseGlyph = Decrease;
+
     private const string Increase = "<svg viewBox=\"0 0 20 10\" width=\"16\" height=\"8\" fill=\"currentColor\"><path d=\"M0,9 L10,0 20,9 19,10 10,2 1,10 z\"/></svg>";
     private const string Decrease = "<svg viewBox=\"0 0 20 10\" width=\"16\" height=\"8\" fill=\"currentColor\"><path d=\"M0,1 L10,10 20,1 19,0 10,8 1,0 z\"/></svg>";
 
@@ -21,7 +25,7 @@ internal static class SplitWriters
     {
         var style = context.Box(button, parent);
         BoxStyles.Font(style, button.FontSize, button.FontWeight, button.Foreground);
-        var look = ThemeLooks.Of(button, "RootBorder", ThemeLooks.PressStates);
+        var look = ThemeLooks.Of(button, "RootBorder", button.Flyout is not null && button.IsEffectivelyEnabled ? ButtonWriters.FlyoutStates : ThemeLooks.PressStates);
         style.Append(look.Css);
         style.Append(CultureInfo.InvariantCulture, $"padding:{CssValues.Px(button.Padding.Top)} 10px {CssValues.Px(button.Padding.Bottom)} {CssValues.Px(button.Padding.Left)};display:inline-flex;align-items:center;justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
         style.Append(OneLineTexts.Of(button));
@@ -80,7 +84,7 @@ internal static class SplitWriters
         var enabled = split.IsEffectivelyEnabled;
         var target = split.Flyout is not null && enabled ? context.NextPopover() : null;
         context.Plan.Literal("<div");
-        context.Root(split, group, style, target is null ? null : $"anchor-name:--{target}", attributes: false);
+        context.Root(split, CssValues.Join(group, OpenLook(context, split, primary, target)), style, target is null ? null : $"anchor-name:--{target}", attributes: false);
         context.Plan.Literal(">");
         var part = split is ToggleSplitButton checkable ? TogglePart(context, checkable, primary, states, false) : context.Sheet.Class(states, PartStyle(primary, false));
         if (split is ToggleSplitButton toggle)
@@ -166,7 +170,7 @@ internal static class SplitWriters
     }
 
     private static bool CanSpin(ButtonSpinner spinner, SpinDirection direction) =>
-        spinner.IsEffectivelyEnabled && spinner.AllowSpin && spinner.ShowButtonSpinner
+        spinner.IsEffectivelyEnabled && spinner.AllowSpin
         && spinner.ValidSpinDirection.HasFlag(direction == SpinDirection.Increase ? ValidSpinDirections.Increase : ValidSpinDirections.Decrease);
 
     private static void WriteSpinButtons(HtmlContext context, ButtonSpinner spinner, bool left)
@@ -176,19 +180,51 @@ internal static class SplitWriters
             return;
         }
 
-        var edge = $"{CssValues.Px(spinner.BorderThickness.Left)} solid {CssValues.Brush(spinner.BorderBrush) ?? "transparent"}";
-        var hover = ThemeResources.Paint(spinner, "RepeatButtonBackgroundPointerOver") ?? "transparent";
-        var pressed = ThemeResources.Paint(spinner, "RepeatButtonBackgroundPressed") ?? "transparent";
-        var disabled = $"color:{ThemeResources.Paint(spinner, "RepeatButtonForegroundDisabled") ?? "GrayText"};background:{ThemeResources.Paint(spinner, "RepeatButtonBackgroundDisabled") ?? "transparent"}";
-        var name = "sp" + CssValues.Hash($"{edge}{hover}{pressed}{disabled}{left}");
-        context.Sheet.AddRule(name, $".{name}{{min-width:34px;padding:0;border:0;border-{(left ? "right" : "left")}:{edge};background:transparent;display:flex;align-items:center;justify-content:center}}"
-            + $".{name}:hover:enabled{{background:{hover}}}.{name}:active:enabled{{background:{pressed}}}.{name}:disabled{{{disabled};cursor:default}}\n");
+        var name = SpinClass(context, spinner, left);
         foreach (var (value, glyph, direction) in new[] { ("increase", Increase, SpinDirection.Increase), ("decrease", Decrease, SpinDirection.Decrease) })
         {
             context.Plan.Literal("<button type=\"submit\" name=\"f");
             context.Field(spinner);
             context.Plan.Literal($"\" value=\"{value}\" class=\"{name}\"{(CanSpin(spinner, direction) ? string.Empty : " disabled")}>{glyph}</button>");
         }
+    }
+
+    /// <summary>The class of a spinner's step buttons: Fluent's repeat buttons beside the content, edged on the content's side, in their hover, pressed and disabled looks.</summary>
+    public static string SpinClass(HtmlContext context, ButtonSpinner spinner, bool left)
+    {
+        var edge = $"{CssValues.Px(spinner.BorderThickness.Left)} solid {CssValues.Brush(spinner.BorderBrush) ?? "transparent"}";
+        var hover = ThemeResources.Paint(spinner, "RepeatButtonBackgroundPointerOver") ?? "transparent";
+        var pressed = ThemeResources.Paint(spinner, "RepeatButtonBackgroundPressed") ?? "transparent";
+        var disabled = $"color:{ThemeResources.Paint(spinner, "RepeatButtonForegroundDisabled") ?? "GrayText"};background:{ThemeResources.Paint(spinner, "RepeatButtonBackgroundDisabled") ?? "transparent"}";
+        var name = "sp" + CssValues.Hash($"{edge}{hover}{pressed}{disabled}{left}");
+        context.Sheet.AddRule(name, $".{name}{{min-width:34px;padding:0;border:0;border-{(left ? "right" : "left")}:{edge};background:transparent;display:flex;align-items:center;justify-content:center}}"
+            + $".{name}:hover:enabled{{background:{hover}}}.{name}:active:enabled{{background:{pressed}}}.{name}:disabled{{{disabled};cursor:default}}.{name}[hidden]{{display:none}}\n");
+        return name;
+    }
+
+    /// <summary>
+    /// The class that draws a split button's two parts in their open look while its flyout, written right after it, is
+    /// open: Fluent tags both parts <c>flyout-open</c> (or <c>checked-flyout-open</c>) while the button is
+    /// <c>:flyout-open</c> (BUTTONS-342), which the theme and the page's styles resolve on the primary part.
+    /// </summary>
+    private static string? OpenLook(HtmlContext context, SplitButton split, Button primary, string? target)
+    {
+        if (target is null || primary.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(static presenter => presenter.Name == "PART_ContentPresenter") is not { } presenter)
+        {
+            return null;
+        }
+
+        WebState[] states = split is ToggleSplitButton ? [new(":checked", ":has(>label>input:checked)"), new(":flyout-open", ":has(+:popover-open)")] : [new(":flyout-open", ":has(+:popover-open)")];
+        var look = StateLooks.Resolve(split, states, () => ThemeLooks.Snapshot(split, presenter));
+        var rules = look.Rules.Where(static rule => rule.Selector.Contains(":popover-open", StringComparison.Ordinal)).ToList();
+        if (rules.Count == 0)
+        {
+            return null;
+        }
+
+        var name = "so" + CssValues.Hash(string.Concat(rules.Select(static rule => rule.Selector + string.Concat(rule.Rule.Select(static declaration => declaration.Key + declaration.Value)))));
+        context.Sheet.AddRule(name, string.Concat(rules.Select(rule => $".{name}.{name}.{name}{rule.Selector}>:is(button,label){{{string.Concat(rule.Rule.Select(static declaration => $"{declaration.Key}:{declaration.Value};"))}}}")) + "\n");
+        return name;
     }
 
     /// <summary>

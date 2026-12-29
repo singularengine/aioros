@@ -16,6 +16,14 @@ internal sealed class StyleSheet
     private readonly SortedSet<string> _passed = new(StringComparer.Ordinal);
     private bool _dismisses;
 
+    private readonly AlignedContents _aligned = new();
+
+    /// <summary>Marks a content its presenter aligns across its box without stretching it (<see cref="AlignedContents"/>).</summary>
+    public void Align(global::Avalonia.Controls.Control? content) => _aligned.Add(content);
+
+    /// <summary>The bounds of a content its presenter aligns without stretching it (<see cref="AlignedContents.Of"/>).</summary>
+    public string Aligned(global::Avalonia.Controls.Control control) => _aligned.Of(control);
+
     /// <summary>The translucent control whose state rules are being written, which carry the custom properties its spread opacity reads (<see cref="Opacities"/>).</summary>
     public Opacities? Spreading { get; set; }
 

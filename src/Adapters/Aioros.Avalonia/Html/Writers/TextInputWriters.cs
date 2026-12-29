@@ -33,7 +33,7 @@ internal static class TextInputWriters
 
     public static void WriteTextBox(HtmlContext context, TextBox box, ParentKind parent)
     {
-        var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}\n")
+        var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}textarea:where(.ta){width:auto}\n")
             : Sized(context, box);
         var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
         if (!box.AcceptsReturn && Placed(box) is { } placed)
@@ -133,13 +133,19 @@ internal static class TextInputWriters
         ThemeLooks.ExpandTemplates(number);
         var field = number.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() ?? new TextBox();
         var frame = new Frame(number.Background, number.BorderBrush, number.BorderThickness, number.CornerRadius, number.Padding);
-        var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
         var text = NumberTexts.Typed(number);
-        Open(context, number, text ? "<input type=\"text\" inputmode=\"decimal\"" : "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
-        Limit(context, number, text, ("min", NumericUpDown.MinimumProperty), decimal.MinValue);
-        Limit(context, number, text, ("max", NumericUpDown.MaximumProperty), decimal.MaxValue);
-        context.Plan.Literal(text ? string.Empty : number.Increment is > 0 and not 1 ? $" step=\"{Invariant(number.Increment)}\"" : " step=\"any\"");
-        Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
+        if (text)
+        {
+            SpinningNumbers.Write(context, number, parent, field, frame, Sized(context, number));
+            return;
+        }
+
+        var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
+        Open(context, number, "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
+        Limit(context, number, ("min", NumericUpDown.MinimumProperty), decimal.MinValue);
+        Limit(context, number, ("max", NumericUpDown.MaximumProperty), decimal.MaxValue);
+        context.Plan.Literal(number.Increment is > 0 and not 1 ? $" step=\"{Invariant(number.Increment)}\"" : " step=\"any\"");
+        WriteFlags(context, number);
         context.Plan.Literal(ChangedFields.Checked(number, NumericUpDown.ValueProperty));
         context.Plan.Literal(" value=\"");
         TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, NumberTexts.Format(number));
@@ -149,15 +155,10 @@ internal static class TextInputWriters
     /// <summary>
     /// A number input's limit: the model's value through a slot when the page binds it (Lock's crew count, whose maximum is
     /// the boat's berths), so the plan writes each render's limit as Avalonia's box clamps to it; the literal value when it
-    /// is set; nothing for Avalonia's default, which no number reaches. A text input has none.
+    /// is set; nothing for Avalonia's default, which no number reaches.
     /// </summary>
-    private static void Limit(HtmlContext context, NumericUpDown number, bool text, (string Name, StyledProperty<decimal> Property) limit, decimal none)
+    private static void Limit(HtmlContext context, NumericUpDown number, (string Name, StyledProperty<decimal> Property) limit, decimal none)
     {
-        if (text)
-        {
-            return;
-        }
-
         if (LocalBindings.IsBound(number, limit.Property))
         {
             context.Plan.Literal($" {limit.Name}=\"");
@@ -263,6 +264,9 @@ internal static class TextInputWriters
         context.Root(control, look.Classes, look.Style, attributes: false);
     }
 
+    /// <summary>A number box's placeholder, read-only and disabled flags.</summary>
+    public static void WriteFlags(HtmlContext context, NumericUpDown number) => Flags(context, number, number.PlaceholderText, 0, NumericUpDown.IsReadOnlyProperty);
+
     private static void Flags(HtmlContext context, Control control, string? placeholder, int maxLength, AvaloniaProperty<bool>? readOnly)
     {
         var hint = control is MaskedTextBox ? null : new[] { TextBox.PlaceholderTextProperty, NumericUpDown.PlaceholderTextProperty, AutoCompleteBox.PlaceholderTextProperty }.FirstOrDefault(property => LocalBindings.Of(control, property) is IDescription { Description: { } path } && !ElementBindings.Parse(path.TrimStart('!')).Success);
@@ -302,9 +306,11 @@ internal static class TextInputWriters
 
     /// <summary>
     /// The class that sizes a field without a width of its own to its text or its placeholder, as Avalonia measures a text
-    /// box, a masked one and a number box's text (TEXT-107), rather than at the browser's twenty characters.
+    /// box, a masked one and a number box's text (TEXT-107), rather than at the browser's twenty characters; its width is
+    /// <c>auto</c>, which <c>field-sizing</c> needs and the page's base style's <c>stretch</c> is not, so a field that is not
+    /// stretched is as wide as its text and a stretched one still fills its slot (TEXT-237), a width the box's class sets winning.
     /// </summary>
-    private static string? Sized(HtmlContext context, Control field) => double.IsNaN(field.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}\n") : null;
+    private static string? Sized(HtmlContext context, Control field) => double.IsNaN(field.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}input:where(.fs){width:auto}\n") : null;
 
     private static string Rule(HtmlContext context, string name, string css)
     {

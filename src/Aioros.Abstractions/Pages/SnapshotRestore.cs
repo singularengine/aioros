@@ -327,9 +327,16 @@ public sealed class SnapshotRestore : IDisposable
         return !_fresh.Owned(target) && copies.Changes(target, entry.Parts, entry.Place);
     }
 
+    /// <summary>
+    /// Fills every entry, the deepest places first, so an object the restore creates holds its members, its lists
+    /// included, before a list that raises its changes adds it (<see cref="SnapshotFill.Edit"/>): a handler the model's
+    /// constructor attached to that list then sees the item the desktop's code added, whole (GENERATOR-734).
+    /// </summary>
     private bool Pass(bool quiet) =>
-        _entries.Where(static entry => entry.Parts.ValueKind is JsonValueKind.Array or JsonValueKind.Object).All(entry => Filled(entry, quiet))
+        _entries.Where(static entry => entry.Parts.ValueKind is JsonValueKind.Array or JsonValueKind.Object).OrderByDescending(static entry => Depth(entry.Place)).All(entry => Filled(entry, quiet))
         && (_copies is null || _copies.Patches.All(patch => Patched(patch, quiet)));
+
+    private static int Depth(string place) => place.Count(static c => c == '.');
 
     private bool Patched((object Target, int Type, JsonElement Parts, string Place) patch, bool quiet)
     {

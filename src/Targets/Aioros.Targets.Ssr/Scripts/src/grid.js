@@ -16,6 +16,9 @@ const doc = document,
   editable = (g, c) => !!columnsOf(g)[c]?.hasAttribute(editAttribute),
   rowAt = (g, i) => rowsOf(g).find(r => indexOf(r) === i),
   posts = g => g.hasAttribute("data-change"),
+  currencies = new WeakMap(),
+  itemsOf = g => [...g.querySelectorAll(":scope>table>tbody>tr")].filter(radioOf),
+  chosenOf = g => itemsOf(g).find(r => radioOf(r).checked),
   interactive = "button,a[href],input,select,textarea,label,[contenteditable],[tabindex]:not(td)";
 let editing = null;
 doc.head.appendChild(Object.assign(doc.createElement("style"), {
@@ -202,7 +205,23 @@ doc.addEventListener("change", e => {
 doc.addEventListener("focusout", e => {
   editing && e.target === editing.input && !editing.box.contains(e.relatedTarget) && end(true, "n");
 });
+function follow(g) {
+  const was = currencies.get(g);
+  currencies.set(g, chosenOf(g) ? "chosen" : was === "chosen" ? null : was === void 0 ? (itemsOf(g).length ? "first" : null) : was);
+}
+doc.addEventListener("aioros-view", e => {
+  const g = e.target.parentElement;
+  if (!g || !g.matches(gridSelector) || e.detail > 0) return;
+  currencies.set(g, chosenOf(g) ? "chosen" : e.detail < 0 && itemsOf(g).length ? "first" : null);
+});
+doc.addEventListener("aioros-sorted", e => {
+  const g = e.target.parentElement;
+  if (!g || !g.matches(gridSelector) || chosenOf(g) || currencies.get(g) !== "first") return;
+  const r = itemsOf(g).reduce((a, b) => (a && indexOf(a) <= indexOf(b) ? a : b), null);
+  r && move(g, { r: indexOf(r), c: 0 }, true);
+});
 function init() {
+  doc.querySelectorAll(gridSelector).forEach(follow);
   doc.querySelectorAll(gridSelector).forEach(g => {
     if (editing && editing.g === g && editing.input.isConnected || g.querySelector("input[data-aioros-head]:checked")) return;
     const had = remembered.get(g),

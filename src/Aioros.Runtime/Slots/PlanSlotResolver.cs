@@ -49,7 +49,23 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     public ValueGetter Getter(SlotSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Kind == KeptConversions.Kind ? KeptConversions.Getter(spec, this) : spec.Kind == "replaced" ? Replaced(spec.Path!) : Resolved(spec);
+        return spec.Kind switch
+        {
+            KeptConversions.Kind => KeptConversions.Getter(spec, this),
+            "replaced" => Replaced(spec.Path!),
+            "reset" => Reset(spec.Path!),
+            "spin-top" or "spin-bottom" => SpinEnd(spec),
+            _ => Resolved(spec),
+        };
+    }
+
+    /// <summary>Whether a number box's value reached the limit its spinner does not step past: its maximum for <c>spin-top</c>, its minimum for <c>spin-bottom</c>.</summary>
+    private ValueGetter SpinEnd(SlotSpec spec)
+    {
+        var number = Paths.Getter(spec.Path!);
+        var limit = Number(spec.Argument!);
+        var top = spec.Kind == "spin-top";
+        return scope => Boxed(Decimal(number(scope)) is { } value && (top ? value >= limit(scope) : value <= limit(scope)));
     }
 
     /// <summary>Whether the current post replaced the list a path gives (<see cref="ReplacedLists"/>): its owner, the path but its last member, raised that member and gives another list.</summary>
@@ -60,6 +76,13 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         var owner = dot < 0 ? static scope => scope : Paths.Getter(path[..dot]);
         var member = path[(dot + 1)..];
         return scope => Boxed(ReplacedLists.Current is { } lists && lists.Replaced(scope, path, owner(scope), member, list(scope)));
+    }
+
+    /// <summary>The mark of a list the current post reset (<see cref="ReplacedLists"/>): <c>data-aioros-reset</c> with the number of items it then held, empty without a reset.</summary>
+    private ValueGetter Reset(string path)
+    {
+        var list = Paths.Getter(path);
+        return scope => ReplacedLists.Current?.Reset(list(scope)) is { } held ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-reset=\"{held}\"") : string.Empty;
     }
 
     private ValueGetter Resolved(SlotSpec spec)
@@ -249,6 +272,28 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         var get = Paths.Getter(operand);
         return scope => get(scope) is int value ? value : 0;
     }
+
+    /// <summary>A number operand: a literal after <c>#</c>, or the member at a path.</summary>
+    private Func<object?, decimal> Number(string operand)
+    {
+        if (operand.StartsWith('#'))
+        {
+            var constant = decimal.Parse(operand.AsSpan(1), NumberStyles.Float, CultureInfo.InvariantCulture);
+            return _ => constant;
+        }
+
+        var get = Paths.Getter(operand);
+        return scope => Decimal(get(scope)) ?? 0;
+    }
+
+    private static decimal? Decimal(object? value) => value switch
+    {
+        decimal number => number,
+        int number => number,
+        long number => number,
+        double number when double.IsFinite(number) && Math.Abs(number) < 7.9e28 => (decimal)number,
+        _ => null,
+    };
 
     private ISlotFallback Fallback(SlotSpec spec) =>
         fallback ?? throw new InvalidOperationException($"The '{spec.Kind}' slot{(spec.Path is null ? string.Empty : " of '" + spec.Path + "'")} needs a fallback that evaluates it, and none was given.");

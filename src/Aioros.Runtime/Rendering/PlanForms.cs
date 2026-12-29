@@ -526,7 +526,7 @@ public static class PlanForms
         }
 
         using var followed = FollowedFields.Of(held.Fields, resolver);
-        ReplacedLists.Current?.Run();
+        ReplacedLists.Current?.Run(plan, models);
         if (held.ChangedOnly)
         {
             Bind(bindings, target, form, field => field.Named(form[ChangeField]));

@@ -27,7 +27,7 @@ public sealed class PostClock(TimeProvider inner) : TimeProvider
     }
 
     /// <summary>Starts noting the timers the current flow's post starts, and the asynchronous work it holds, waited for through <paramref name="clock"/>.</summary>
-    public static void Watch(TimeProvider? clock = null) => Watched.Value = new PostTimers(clock is PostClock post ? post.Inner : clock);
+    public static PostTimers Watch(TimeProvider? clock = null) => Watched.Value = new PostTimers(clock is PostClock post ? post.Inner : clock);
 
     /// <summary>
     /// Waits until the timers the current flow's post started have fired, and the ones those started, for at most
@@ -118,7 +118,7 @@ public sealed class PostClock(TimeProvider inner) : TimeProvider
 }
 
 /// <summary>The timers a post started that its answer waits for (<see cref="PostClock"/>), and the asynchronous work it holds.</summary>
-public sealed class PostTimers(TimeProvider? clock = null)
+public sealed class PostTimers(TimeProvider? clock = null) : IDisposable
 {
     private readonly TaskCompletionSource _waited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -126,6 +126,9 @@ public sealed class PostTimers(TimeProvider? clock = null)
 
     /// <summary>The lists the post's code replaced (<see cref="ReplacedLists"/>).</summary>
     public ReplacedLists Lists { get; } = new();
+
+    /// <summary>Ends the post once it is answered: stops following its lists (<see cref="ReplacedLists.Dispose"/>).</summary>
+    public void Dispose() => Lists.Dispose();
 
     /// <summary>Completes once the post's answer waits for one of its timers.</summary>
     public Task Waited => _waited.Task;

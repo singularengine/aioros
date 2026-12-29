@@ -3149,3 +3149,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose buttons pass `{x:Static m:Wind.East}` and `{x:Static m:Wind.West}` to a `RelayCommand<Wind>` that cannot execute for the wind already set (`West`), with the enum's type among the plan types, and the same page with it not listed
 - **When** each is planned, and `East` is pressed through the plan
 - **Then** the first is reusable, `East` written enabled and `West` disabled, and the press sets the wind to `East` through the plan; the second fails, naming the parameter the plan cannot follow, so the engine answers it.
+
+## Lab plans, control batch 9
+
+### ENGINE-994: A button a style disables under a bound class is planned disabled there
+
+*Precedent: a control is effectively enabled only while its own `IsEnabled`, its ancestors' and its command's `CanExecute` all allow it (Avalonia 12.2.1 `src/Avalonia.Base/Input/InputElement.cs:515`, `src/Avalonia.Controls/Button.cs:623`); a style setter on `IsEnabled` whose selector names an ancestor's class (`Border.session.full Button.hold`) applies while that class is on, which a bound class (`Classes.full="{Binding IsFull}"`) toggles. The plan writes each bound class's case with the class set (`BoundClasses`) and a command's button in its enabled and disabled looks (`EnabledStates`), and lent the enabled case a local `IsEnabled` that outranks the style, so the full session's button was planned enabled and the page left its plan. Found in the lab's Gather, whose sessions page was answered by the engine ("the class of a `<button>` differs", `Pages/Page.axaml(60,22)`).*
+
+- **Given** an items repeater of sessions, each a `Border` classed `session` with `Classes.full` bound to `IsFull` and a hold `Button` whose command, bound to the page's model with the session as its parameter, can hold any session not held yet, and a style `Border.session.full Button.hold` setting `IsEnabled` to `False`
+- **When** the page is planned with one full session, written from the plan for another model with two full sessions, and a post presses a full session's hold button through the plan
+- **Then** the plan is reusable and writes what Avalonia writes for both models, each full session's button `disabled` in its disabled look and the others enabled by their command; the press holds nothing.

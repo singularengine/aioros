@@ -229,6 +229,8 @@ internal static class ListWriters
 
         var presenter = ItemParts.Presenter(container, "PART_ContentPresenter");
         style.Append(ItemBox(list, item, presenter));
+        context.Sheet.Align(item.HorizontalContentAlignment is HorizontalAlignment.Center or HorizontalAlignment.Right ? presenter?.Child : null);
+
         if (presenter is null)
         {
             return context.Sheet.Class(null, style.Append(Clip(item)));

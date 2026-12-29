@@ -177,3 +177,12 @@ Search and sharing metadata (`src/Targets/Aioros.Targets.Ssr` and the adapter's 
 - **Then** the title is the template with `%s` replaced by the page's title; the layout's own title is not templated, since a template applies only to the segments below it; a deeper layout's template replaces an outer one; a page without a title gets the deepest title above it unchanged; and a page with `a:Page.AbsoluteTitle` gets that title as written, ignoring every template.
 
 *Precedent: Next.js `title.template`, `title.default` and `title.absolute` (nextjs.org/docs/app/api-reference/functions/generate-metadata#template).*
+
+### SEO-52: A layout's outlet under a container query is the page's main
+
+*Precedent: the outlet writer gave the page's first outlet its `main` once per page write, and a container query traces its container's subtree before the final write, so the trace took the `main` and the page written was left without it. Found by the container query comparison of the lab's Jury (`AIOROS108` at its outlet, LAYOUT-254), whose layout's outlet sits in a container named `shell`.*
+
+- **Given** a layout whose outlet sits in a width container with a `ContainerQuery`, and a page inside it
+- **When** the page is compiled under the layout
+- **Then** the outlet is written as the page's one `<main style="display:contents">` around the page's region, and the page has no warning.
+

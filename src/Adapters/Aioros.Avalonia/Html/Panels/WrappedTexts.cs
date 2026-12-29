@@ -13,12 +13,20 @@ namespace Aioros.Avalonia.Html.Panels;
 /// from the rest of its content (LAYOUT-235). A text whose width or whose boxes' widths up to a fixed width are given by
 /// their slots is left alone.
 /// </summary>
-internal static class WrappedTexts
+internal static partial class WrappedTexts
 {
     public const string Attribute = " data-aioros-shrink";
 
-    public static string Mark(TextBlock text) =>
-        text.TextWrapping != TextWrapping.NoWrap && ContentSized(text) ? Attribute : string.Empty;
+    /// <summary>The mark of a wrap panel's items, which the fit module narrows to their widest line.</summary>
+    public const string ItemsAttribute = Attribute + "=\"items\"";
+
+    /// <summary>
+    /// The mark of a wrapping text in a box sized by its content; also when a container query around it sizes its box by
+    /// its content in another state only, as the fit module lets a text stretch again to the room its box takes, so the
+    /// mark changes nothing where the box stretches.
+    /// </summary>
+    public static string Mark(HtmlContext context, TextBlock text) =>
+        text.TextWrapping != TextWrapping.NoWrap && (ContentSized(text) || Elsewhere(context, text, Attribute)) ? Attribute : string.Empty;
 
     /// <summary>
     /// A wrap panel, or the box of a list laid out by one, in a box sized by its content (<c>data-aioros-shrink="items"</c>):
@@ -27,10 +35,23 @@ internal static class WrappedTexts
     /// gives the wrapped box the room it wrapped in; the fit module narrows it to its widest line of items as it narrows
     /// a wrapped text (LAYOUT-244). A panel that stretches or justifies its items takes the whole width, as Avalonia's does.
     /// </summary>
-    public static string Items(Control box, Panel? panel) =>
-        panel is WrapPanel { Orientation: Orientation.Horizontal, ItemsAlignment: WrapPanelItemsAlignment.Start or WrapPanelItemsAlignment.Center or WrapPanelItemsAlignment.End } && double.IsNaN(panel.Width) && ContentSized(box)
-            ? " data-aioros-shrink=\"items\""
+    public static string Items(HtmlContext context, Control box, Panel? panel) =>
+        panel is WrapPanel { Orientation: Orientation.Horizontal, ItemsAlignment: WrapPanelItemsAlignment.Start or WrapPanelItemsAlignment.Center or WrapPanelItemsAlignment.End } && double.IsNaN(panel.Width) && (ContentSized(box) || Elsewhere(context, box, ItemsAttribute))
+            ? ItemsAttribute
             : string.Empty;
+
+    /// <summary>Whether a container query around the control gives it a mark in another state (<see cref="Unmarked"/>).</summary>
+    private static bool Elsewhere(HtmlContext context, Control control, string attribute) =>
+        context.Flags.Framed && context.Flags.Outputs.Elsewhere(control, text => Marks().Matches(text).Any(match => match.Value == attribute));
+
+    /// <summary>
+    /// The text a control writes without its marks: they are written in every state of the queries around it once one
+    /// state gives them, so the comparison of those states leaves them out.
+    /// </summary>
+    public static string Unmarked(string text) => Marks().Replace(text, string.Empty);
+
+    [System.Text.RegularExpressions.GeneratedRegex(" data-aioros-shrink(?:=\"items\")?(?=[ >])")]
+    private static partial System.Text.RegularExpressions.Regex Marks();
 
     private static bool ContentSized(Control text)
     {

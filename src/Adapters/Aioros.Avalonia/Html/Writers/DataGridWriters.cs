@@ -68,6 +68,7 @@ internal static class DataGridWriters
 
     private static void WriteRows(HtmlContext context, DataGrid grid, List<DataGridRow> rows, Cells cells, int count, int window)
     {
+        DataGridParts.Name(context, grid, rows);
         WriteBody(context, grid, rows, cells, count, window);
         DataGridParts.WriteEditors(context, grid, cells.Columns);
     }

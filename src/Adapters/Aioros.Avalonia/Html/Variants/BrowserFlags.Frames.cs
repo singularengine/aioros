@@ -16,6 +16,9 @@ internal sealed partial class BrowserFlags
     /// <summary>The combination of the panels' states being written now (<see cref="Key"/>).</summary>
     internal string CurrentKey => Key;
 
+    /// <summary>Whether a panel from the given depth in is tracing another state than its own.</summary>
+    internal bool TracingFrom(int depth) => _frames.Skip(depth).Any(static frame => frame.State != Current);
+
     /// <summary>Every combination of the states of the panels being written.</summary>
     internal IEnumerable<string> AllKeys() => Keys(0, string.Empty);
 

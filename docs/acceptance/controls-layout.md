@@ -588,6 +588,46 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the page is planned
 - **Then** its warnings hold `AIOROS108` with the content control's file, line and column, naming the query and saying that it changes the elements the `ContentControl` writes.
 
+### LAYOUT-257: A wrapper a container query gives a box keeps its element at every width
+
+*Precedent: a wrapper that adds nothing to its only child is written as the child alone (`ContainerWriter.PassThrough`), so a `Border` whose padding only a container query gives was an element in the query's state and nothing at the compile width, and the web, which writes the compile width's elements, lost the padding where the query holds. An empty box adds nothing to its child, as CSS lays out a block with no padding, border or margin around it, so the wrapper keeps its element in every state once any state gives it a box. Found by the container query comparison of the lab's Jury, whose page frame's padding comes from a query.*
+
+- **Given** a width container whose query below 700 px gives a `Border.frame` holding one text a padding of 40, which it has none of otherwise
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, the border is an element at both widths, and the text starts 40 px in at 500 px and at 0 at 900 px on both targets.
+
+### LAYOUT-258: A text a container query sizes by its content takes its widest line at that width
+
+*Precedent: the fit module narrows a wrapping text in a box sized by its content to its widest line, as Avalonia's `TextBlock` desires it (LAYOUT-235), by a mark the writer gives the text where its box is sized by its content. A container query that sizes the box by its content at one width only gave the mark in that state alone, an attribute CSS cannot vary under `@container`. The fit module lets a marked text stretch again to the room its box takes (LAYOUT-235), so the mark is written in every state once one state gives it. Found by the container query comparison of the lab's Bothy, whose booking form is sized by its text below 600 px only.*
+
+- **Given** a width container whose query below 700 px resets the width of a left-aligned bordered card, 300 px otherwise, to `NaN`, the card holding a text wrapping at 200 px and a right-aligned text "End" under it, and a second card the other way round, sized by its content above 700 px and 300 px wide below, ending in "Close"
+- **When** the page is planned and laid out with the fit module in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "End" and "Close" end where the desktop ends them at both widths, within 2 px.
+
+### LAYOUT-259: A field a container query sizes by its text takes its text's width at that width
+
+*Precedent: a text field without a width of its own is sized to its text by a class (`fs`, `field-sizing:content`), as Avalonia measures a text box by its text (TEXT-237), a width the field's class sets winning over it. A container query that resets a field's width at one width only gave the class in that state alone, which CSS cannot vary under `@container`; as a width of the field's own overrides the class, the class is written in every state once one state gives it. Found by the container query comparison of the lab's Claim, whose claimant field is 280 px wide above 600 px and sized by its text below.*
+
+- **Given** a width container whose query below 700 px resets a text box's width, 280 px otherwise, to `NaN`, the box holding "Ada" in a horizontal stack before a text "After"
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "After" starts where the desktop starts it at both widths, within 2 px.
+
+### LAYOUT-260: A stack a container query turns keeps its children at their size either way
+
+*Precedent: a stack panel's children keep their size along its orientation, as Avalonia's `StackPanel` measures each with an unbounded length, by a class of the stack's orientation (`hs` across, `ks` down) whose rule was kept under another name, so the comparison saw a class with no rule of its own change between the states. Named after its class, as the sheet's other rules are, the class is a rule the query varies like any other. Found by the container query comparison of the lab's Jack, whose choices turn from a row to a column below 600 px.*
+
+- **Given** a width container whose query below 700 px turns a horizontal stack of "One" and "Two" vertical
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "Two" is where the desktop places it at both widths, within 2 px: under "One" at 500 px, beside it at 900 px.
+
+### LAYOUT-261: A row a container query recycles is compared for its own item
+
+*Precedent: a data grid recycles its row containers for other items as it lays its rows out again (Avalonia's `DataGridRowsPresenter` reuses a row the viewport no longer shows), so a trace at another width can write a row container for another item than the final write gives it, and the two writes differ in their item, not in the query. A list's item containers are named by their index while a panel around is written, so a trace and the final write meet an item's controls under one name; the grid's rows are named by their index the same way. Found by the container query comparison of the lab's Piste and Cellar, whose rows were seen changing their text and their dot's colour between widths.*
+
+- **Given** a width container whose query below 900 px resets the width of the page holding a sortable data grid of six hires in a collection view grouped by the days until they are due, the first selected, with details under the selected row
+- **When** the page is planned
+- **Then** the plan is reusable without a warning.
+
 ## Aspect ratio
 
 ### LAYOUT-94: An aligned ratio takes its slot up to its max width

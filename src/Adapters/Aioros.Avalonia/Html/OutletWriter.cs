@@ -21,9 +21,9 @@ internal sealed class OutletWriter(HtmlContext context)
 
     public const string PageClose = PageRegion.Close;
 
-    private bool _mainWritten;
+    private readonly Dictionary<Outlet, string> _named = [];
 
-    private int _named;
+    private Outlet? _main;
 
     public void Write(Outlet outlet, ParentKind parent)
     {
@@ -33,8 +33,8 @@ internal sealed class OutletWriter(HtmlContext context)
         }
 
         var plan = context.Plan;
-        var main = !_mainWritten && !HasMain(outlet, content);
-        _mainWritten |= main;
+        var main = (_main is null || ReferenceEquals(_main, outlet)) && !HasMain(outlet, content);
+        _main = main ? outlet : _main;
         var page = !content.GetLogicalDescendants().OfType<Outlet>().Any();
         plan.Literal(main ? "<main style=\"display:contents\">" : string.Empty);
         var transition = outlet.PageTransition is { } asked ? Writers.PageWriters.Transition(asked, forward: true) : null;
@@ -62,10 +62,18 @@ internal sealed class OutletWriter(HtmlContext context)
         plan.Literal(main ? "</main>" : string.Empty);
     }
 
-    /// <summary>Opens the outlet's box, its name unique in the page, with the rule that leaves its animation to the navigation instead of the browser's default cross-fade.</summary>
+    /// <summary>
+    /// Opens the outlet's box, its name unique in the page, with the rule that leaves its animation to the navigation instead
+    /// of the browser's default cross-fade. The page's first outlet takes its <c>main</c> and each outlet its name once, so a
+    /// container query's trace of the layout writes the same as its final write.
+    /// </summary>
     private void Box(Outlet outlet, ParentKind parent, string transition)
     {
-        var name = "aioros-outlet-" + _named++.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!_named.TryGetValue(outlet, out var name))
+        {
+            _named[outlet] = name = "aioros-outlet-" + _named.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         var style = context.Box(outlet, parent).Append("view-transition-name:").Append(name).Append(';');
         context.Sheet.AddRule(name, $"::view-transition-old({name}),::view-transition-new({name}){{animation:none;mix-blend-mode:normal}}::view-transition-group({name}){{animation-duration:{Duration(transition)}ms}}\n");
         context.Plan.Literal($"<div class=\"{context.Classes(outlet, "c", style)}\" data-aioros-outlet=\"{transition}\">");

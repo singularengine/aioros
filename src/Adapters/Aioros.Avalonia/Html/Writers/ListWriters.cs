@@ -28,7 +28,7 @@ internal static class ListWriters
         var sized = SizedPanel(list.ItemsPanelRoot);
         style.Append(sized is null ? Flow(list.ItemsPanelRoot) : string.Empty);
         style.Append(Scrolls(list) ? "overflow-y:auto;" : string.Empty);
-        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)}{(sized is null ? ItemParts.Shrinks(list) : string.Empty)} class=\"{context.Classes(list, ListClass(context, list.ItemsPanelRoot, sized is not null), style)}\"{Panels.IntoView.AutoScroll(list)}>");
+        context.Plan.Literal($"<div role=\"{(multiple ? "group" : "radiogroup")}\"{ItemParts.PostsChange(list)}{(sized is null ? ItemParts.Shrinks(context, list) : string.Empty)} class=\"{context.Classes(list, ListClass(context, list.ItemsPanelRoot, sized is not null), style)}\"{Panels.IntoView.AutoScroll(list)}>");
         if (sized is not null)
         {
             context.Plan.Literal($"<div class=\"{context.Sheet.Class(list.ItemsPanelRoot is global::Avalonia.Controls.Primitives.UniformGrid ? null : "c", sized.Append(Flow(list.ItemsPanelRoot)))}\">");

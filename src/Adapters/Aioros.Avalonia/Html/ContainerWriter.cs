@@ -66,7 +66,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, control, tag)}");
         context.Attributes(control);
         Plan.Literal(SharedSizes.Attributes(control));
-        Plan.Literal(WrappedTexts.Items(control, control as Panel));
+        Plan.Literal(WrappedTexts.Items(context, control, control as Panel));
         Plan.Literal(Roving(control));
         RangeGroups.Attributes(context, control);
         DragWriters.Open(context, control, IsItemsPanel(control, out var owner) ? owner : null);
@@ -101,10 +101,12 @@ internal sealed class ContainerWriter(HtmlContext context)
     /// The only child of a wrapper that adds no box, no web hint, no bound style and no class of its owner's to it, written in
     /// its place; or nothing. A minimum height is a box of its own (<see cref="Write"/> writes it): an empty items control
     /// held to <c>MinHeight</c> keeps that room, as Avalonia's <c>Layoutable.MeasureCore</c> clamps its desired size to it.
+    /// A wrapper a container query gives a box in another state keeps its element in every state (LAYOUT-257).
     /// </summary>
     public Control? PassThrough(Control control, ParentKind parent)
     {
-        if (!PanelSurfaces.IsWrapper(control) || control.MinHeight > 0 || HasWebHints(control) || context.PartClasses.ContainsKey(control) || context.Adorned.ContainsKey(control))
+        if (!PanelSurfaces.IsWrapper(control) || control.MinHeight > 0 || HasWebHints(control) || context.PartClasses.ContainsKey(control) || context.Adorned.ContainsKey(control)
+            || (context.Flags.Framed && context.Flags.Outputs.BoxedElsewhere(control)))
         {
             return null;
         }

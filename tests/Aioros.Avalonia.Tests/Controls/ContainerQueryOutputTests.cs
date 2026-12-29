@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -101,6 +102,202 @@ public sealed partial class ContainerQueryOutputTests(EngineFixture fixture)
             """<ContentControl Classes="s" Content="x" />"""));
 
         Assert.Contains(page.Warnings, static warning => Regex.IsMatch(warning, @"^AIOROS108: .*\(11,6\): the container query 'max-width:500' of the container 'card' changes the elements it writes for this ContentControl"));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-257")]
+    public async Task AWrapperAContainerQueryGivesABoxKeepsItsElementAtEveryWidthAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <ContainerQuery Name="shell" Query="max-width:700">
+                  <Style Selector="Border.frame"><Setter Property="Padding" Value="40" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <Border Classes="frame"><TextBlock Text="Framed" /></Border>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var places = new List<string>();
+        foreach (var width in (int[])[500, 900])
+        {
+            var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", width, 300))).Texts.Single(static text => text.Text == "Framed");
+            var web = (await BrowserLayout.TextsAsync(page, width, 300)).Single(static text => text.Text == "Framed");
+            places.Add($"{width}: {Math.Round(desktop.X)} {Math.Round(web.X)}");
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+        Assert.Equal(["500: 40 40", "900: 0 0"], places);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-258")]
+    public async Task ATextAContainerQuerySizesByItsContentTakesItsWidestLineAtThatWidthAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="Border.card"><Setter Property="Width" Value="300" /></Style>
+                <Style Selector="Border.rest"><Setter Property="Width" Value="NaN" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:700">
+                  <Style Selector="Border.card"><Setter Property="Width" Value="NaN" /></Style>
+                  <Style Selector="Border.rest"><Setter Property="Width" Value="300" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel>
+                <Border Classes="card" BorderBrush="Gray" BorderThickness="1" Padding="10" HorizontalAlignment="Left">
+                  <StackPanel>
+                    <TextBlock Text="Internationalization Accommodations" TextWrapping="Wrap" MaxWidth="200" />
+                    <TextBlock Text="End" HorizontalAlignment="Right" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="rest" BorderBrush="Gray" BorderThickness="1" Padding="10" HorizontalAlignment="Left">
+                  <StackPanel>
+                    <TextBlock Text="Internationalization Accommodations" TextWrapping="Wrap" MaxWidth="200" />
+                    <TextBlock Text="Close" HorizontalAlignment="Right" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var ends = new List<string>();
+        foreach (var width in (int[])[500, 900])
+        {
+            var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", width, 300))).Texts;
+            var web = await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), width, 300, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]);
+            foreach (var end in (string[])["End", "Close"])
+            {
+                var (mine, theirs) = (desktop.Single(text => text.Text == end), web.Single(text => text.Text == end));
+                ends.Add(Math.Abs(mine.X + mine.Width - theirs.X - theirs.Width) <= 2 ? $"{width} {end}: same" : $"{width} {end}: desktop {mine.X + mine.Width:0}, web {theirs.X + theirs.Width:0}");
+            }
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+        Assert.Equal(["500 End: same", "500 Close: same", "900 End: same", "900 Close: same"], ends);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-259")]
+    public async Task AFieldAContainerQuerySizesByItsTextTakesItsTextsWidthAtThatWidthAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="TextBox.name"><Setter Property="Width" Value="280" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:700">
+                  <Style Selector="TextBox.name"><Setter Property="Width" Value="NaN" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBox Classes="name" Text="Ada" />
+                <TextBlock Text="After" />
+              </StackPanel>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var places = new List<string>();
+        foreach (var width in (int[])[500, 900])
+        {
+            var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", width, 300))).Texts.Single(static text => text.Text == "After");
+            var web = (await BrowserLayout.TextsAsync(page, width, 300)).Single(static text => text.Text == "After");
+            places.Add(Math.Abs(desktop.X - web.X) <= 2 ? $"{width}: same" : $"{width}: desktop {desktop.X:0}, web {web.X:0}");
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+        Assert.Equal(["500: same", "900: same"], places);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-260")]
+    public async Task AStackAContainerQueryTurnsKeepsItsChildrenAtTheirSizeEitherWayAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="StackPanel.turns"><Setter Property="Orientation" Value="Horizontal" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:700">
+                  <Style Selector="StackPanel.turns"><Setter Property="Orientation" Value="Vertical" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel Classes="turns" Spacing="10">
+                <TextBlock Text="One" />
+                <TextBlock Text="Two" />
+              </StackPanel>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var places = new List<string>();
+        foreach (var width in (int[])[500, 900])
+        {
+            var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", width, 300))).Texts.Single(static text => text.Text == "Two");
+            var web = (await BrowserLayout.TextsAsync(page, width, 300)).Single(static text => text.Text == "Two");
+            places.Add(Math.Abs(desktop.X - web.X) <= 2 && Math.Abs(desktop.Y - web.Y) <= 2 ? $"{width}: same" : $"{width}: desktop {desktop.X:0},{desktop.Y:0}, web {web.X:0},{web.Y:0}");
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+        Assert.Equal(["500: same", "900: same"], places);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-261")]
+    public async Task ARowAContainerQueryRecyclesIsComparedForItsOwnItemAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="shell" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <Style Selector="StackPanel.page"><Setter Property="Width" Value="860" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:900">
+                  <Style Selector="StackPanel.page"><Setter Property="Width" Value="NaN" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <Grid Height="110">
+                <StackPanel Classes="page" Spacing="16">
+                  <DataGrid ItemsSource="{Binding Shown}" SelectedItem="{Binding Selected}" IsReadOnly="True" AutoGenerateColumns="False" Height="110"
+                            CanUserSortColumns="True" RowDetailsVisibilityMode="VisibleWhenSelected" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Kit" SortMemberPath="Kit" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate x:DataType="m:LabRental">
+                            <TextBlock Text="{Binding Kit}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Size" Binding="{Binding Kit}" Width="80" x:DataType="m:LabRental" />
+                      <DataGridTextColumn Header="Customer" Binding="{Binding Kit}" Width="150" x:DataType="m:LabRental" />
+                      <DataGridTextColumn Header="Back" Binding="{Binding Due}" SortMemberPath="Due" Width="110" x:DataType="m:LabRental" />
+                      <DataGridTemplateColumn Header="State" SortMemberPath="Due" Width="110">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate x:DataType="m:LabRental">
+                            <Border Padding="4"><TextBlock Text="{Binding Due}" /></Border>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                    <DataGrid.RowDetailsTemplate>
+                      <DataTemplate x:DataType="m:LabRental">
+                        <Border Padding="8">
+                          <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding Due, StringFormat={}{0}-day hire}" />
+                            <TextBlock Text="{Binding Kit}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </DataGrid.RowDetailsTemplate>
+                  </DataGrid>
+                </StackPanel>
+              </Grid>
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new Aioros.Avalonia.Tests.Models.GroupedHires());
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
     }
 
     [GeneratedRegex("class=\"(?:[^\"]* )?(q[0-9a-f]{8})[ \"]")]

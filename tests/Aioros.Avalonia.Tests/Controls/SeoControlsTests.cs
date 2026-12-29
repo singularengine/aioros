@@ -331,4 +331,16 @@ public sealed class SeoControlsTests(EngineFixture fixture)
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(second, "aria-current=\"page\""));
         Assert.Matches("<a[^>]*aria-current=\"page\"[^>]*>(?:(?!</a>).)*Spending", second);
     }
+
+    [Fact]
+    [Trait("AC", "SEO-52")]
+    public async Task ALayoutsOutletUnderAContainerQueryIsThePagesMainAsync()
+    {
+        var page = await fixture.RenderAsync(EngineFixture.Page("Shell", "Pages/QueryShell/Layout.axaml"), "light", null, new Article("Inbox"));
+        var html = EngineFixture.Body(page, null, new Article("Inbox"));
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<main[ >]"));
+        Assert.Matches("<main style=\"display:contents\"><div data-aioros-page style=\"display:contents\"><!--p--><div[^>]*>Inbox</div><!--/p--></div></main>", html);
+        Assert.Empty(page.Warnings);
+    }
 }

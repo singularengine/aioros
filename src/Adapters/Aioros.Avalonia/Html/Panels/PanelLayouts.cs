@@ -132,14 +132,14 @@ internal static class PanelLayouts
     /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them down at their height, as a stack panel's own children are kept; the list's element is the stack's.</summary>
     public static string KeepsRows(StyleSheet sheet)
     {
-        sheet.AddRule("vstack", KeptRows);
+        sheet.AddRule("ks", KeptRows);
         return "c ks";
     }
 
     /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them across at their width, as a horizontal stack panel's own children are kept (Lanes' hours, ITEMS-374).</summary>
     public static string KeepsColumns(StyleSheet sheet)
     {
-        sheet.AddRule("hstack", KeptChildren);
+        sheet.AddRule("hs", KeptChildren);
         return "c hs";
     }
 
@@ -152,11 +152,11 @@ internal static class PanelLayouts
     {
         if (layout.Kind != ParentKind.Row)
         {
-            sheet.AddRule("vstack", KeptRows);
+            sheet.AddRule("ks", KeptRows);
             return (layout.Classes + " ks", layout.Kind);
         }
 
-        sheet.AddRule("hstack", KeptChildren);
+        sheet.AddRule("hs", KeptChildren);
         return (layout.Classes + " hs", layout.Kind);
     }
 

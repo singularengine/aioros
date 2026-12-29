@@ -18,10 +18,17 @@ namespace Aioros.Avalonia.Html.Variants;
 /// difference (an attribute, a text, an element written in one state only) cannot be varied by CSS and is reported at the
 /// control's place in the XAML with the query (<c>AIOROS108</c>), the web keeping what it writes at the compile width.
 /// </summary>
-internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
+internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags flags)
 {
     /// <summary>The code of the warning a difference CSS cannot vary is reported with.</summary>
     public const string Code = "AIOROS108";
+
+    /// <summary>
+    /// The classes whose rules change nothing where a state that does not give them stands, so a control is given them in
+    /// every state of the queries around it once one state gives them (<see cref="Elsewhere"/>), and the comparison leaves
+    /// them out: a text field's sizing to its text, which a width of its own overrides (TEXT-237, LAYOUT-259).
+    /// </summary>
+    public static readonly System.Collections.Frozen.FrozenSet<string> Additive = System.Collections.Frozen.FrozenSet.Create(StringComparer.Ordinal, Writers.TextInputWriters.SizedClass);
 
     private const char Child = '\u0002';
     private const char Noded = '\u0003';
@@ -71,16 +78,20 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
     /// <summary>Records text the write wrote, in the control being written.</summary>
     public void Write(string text)
     {
-        if (_open.TryPeek(out var entry))
+        if (Recording(out var entry))
         {
             entry.Text.Append(text);
+            if (entry.Mark is { } mark && context.Plan.Place().Depth == mark.Depth)
+            {
+                entry.Owned.AddRange(Enumerable.Repeat(true, Count(text)));
+            }
         }
     }
 
     /// <summary>Records a plan node the write added, by its kind, in the control being written.</summary>
     public void Node(string kind)
     {
-        if (_open.TryPeek(out var entry))
+        if (Recording(out var entry))
         {
             entry.Text.Append(Noded).Append(kind).Append(Noded);
         }
@@ -90,12 +101,16 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
     public void Rule(string name, string css)
     {
         var key = flags.CurrentKey;
-        if (!_rules.TryGetValue(key, out var rules))
+        for (var depth = key.Length; depth >= 0 && !flags.TracingFrom(depth); depth--)
         {
-            _rules[key] = rules = new(StringComparer.Ordinal);
+            if (!_rules.TryGetValue(key[..depth], out var rules))
+            {
+                _rules[key[..depth]] = rules = new(StringComparer.Ordinal);
+            }
+
+            rules.TryAdd(name, css);
         }
 
-        rules.TryAdd(name, css);
         (flags.Tracing ? _traced : _final).Add((name, css));
     }
 
@@ -106,15 +121,28 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
         _looks.UnionWith(written.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token => !kept.Contains(token)));
     }
 
+    /// <summary>
+    /// Whether the control being written was written as an element of its own in another state of the queries around it,
+    /// so a wrapper that adds nothing to its child in this state keeps its element in this one too, as an empty box adds
+    /// nothing to its child (<see cref="ContainerWriter.PassThrough"/>).
+    /// </summary>
+    public bool BoxedElsewhere(Control control) => Elsewhere(control, static text => text.Length > 0 && text[0] == '<');
+
+    /// <summary>Whether what the control being written wrote in another state of the queries around it is as asked.</summary>
+    public bool Elsewhere(Control control, Func<string, bool> written) =>
+        _open.TryPeek(out var entry) && ReferenceEquals(entry.Control, control) && entry.Mark is not null
+        && _written.TryGetValue(flags.IdOf(control), out var keyed)
+        && keyed.Values.Any(calls => entry.Call < calls.Count && calls[entry.Call] is { } other && written(other.Text.ToString()));
+
     /// <summary>Starts recording what a control writes, until <see cref="Leave"/>.</summary>
     public void Enter(Control control)
     {
-        if (_open.TryPeek(out var parent))
+        if (Recording(out var parent))
         {
             parent.Text.Append(Child).Append(control.GetType().Name).Append(Child);
         }
 
-        var entry = new Entry(control, flags.Tracing ? null : context.Plan.Place());
+        var entry = new Entry(control, flags.Tracing ? null : context.Plan.Place(), flags.CurrentKey.Length);
         if (flags.Tracing)
         {
             Calls(control).Add(entry);
@@ -132,10 +160,9 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
     /// <summary>Records a control the write leaves out where it is hidden, holding its place among its parent's elements and its own writes.</summary>
     public void Skipped(Control control)
     {
-        if (_open.TryPeek(out var parent))
+        if (Recording(out var parent))
         {
             parent.Text.Append(Child).Append(control.GetType().Name).Append(Child);
-            parent.Children.Add(0);
         }
 
         if (flags.Tracing)
@@ -158,9 +185,34 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
             Compare(entry, mark);
         }
 
-        if (_open.TryPeek(out var parent))
+        if (Recording(out var parent) && parent.Mark is { } at && entry.Mark is { } own && own.Depth == at.Depth)
         {
-            parent.Children.Add(entry.Classes);
+            parent.Owned.AddRange(Enumerable.Repeat(false, entry.Owned.Count));
+        }
+    }
+
+    /// <summary>
+    /// The control being written, while what is written is its own write: not while a panel inside it traces another
+    /// state, whose output is dropped, and whose rules count only under that state.
+    /// </summary>
+    private bool Recording(out Entry entry) => _open.TryPeek(out entry!) && !flags.TracingFrom(entry.Depth);
+
+    /// <summary>The class names of every class attribute in a written text.</summary>
+    public static IEnumerable<string> Classes(string text)
+    {
+        for (var start = text.IndexOf(Classed, StringComparison.Ordinal); start >= 0; start = text.IndexOf(Classed, start + Classed.Length, StringComparison.Ordinal))
+        {
+            var open = start + Classed.Length;
+            var close = text.IndexOf('"', open);
+            if (close < 0)
+            {
+                yield break;
+            }
+
+            foreach (var token in text[open..close].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                yield return token;
+            }
         }
     }
 
@@ -200,7 +252,7 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
             }
 
             var theirs = Normal(other.Text.ToString(), key);
-            if (!string.Equals(mine.Text, theirs.Text, StringComparison.Ordinal))
+            if (!string.Equals(mine.Text, theirs.Text, StringComparison.Ordinal) && !Unboxed(mine.Text, theirs.Text) && !Unboxed(theirs.Text, mine.Text))
             {
                 Report(entry.Control, frames, key, current, Difference(mine.Text, theirs.Text));
                 return;
@@ -256,12 +308,19 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
             context.Sheet.AddRule(name, Wrap(entry.Control, frames, current, 0, string.Empty, key => $".{name}{{{sizes.GetValueOrDefault(key, mine.Size)}}}\n"));
         }
 
-        var renaming = new QueryRenames(renamed, size, Owned(entry));
+        var renaming = new QueryRenames(renamed, size, entry.Owned);
         if (context.Plan.Rewrite(mark, renaming.Rename) < 0 || !renaming.Complete(mine.Rules.Count(renamed.ContainsKey)))
         {
             Report(entry.Control, frames, others.Keys.First(), current, "the classes of rules it writes where the plan cannot rename them");
         }
     }
+
+    /// <summary>Whether one state wrote a wrapper as an element whose only classes are its look's around the one child the other wrote alone.</summary>
+    private static bool Unboxed(string boxed, string passed) =>
+        Wrapper().Match(boxed) is { Success: true } match && string.Equals(match.Groups[1].Value, passed, StringComparison.Ordinal);
+
+    [System.Text.RegularExpressions.GeneratedRegex("^<div class=\"[^\"\u0004]*\">(\u0002[^\u0002]*\u0002)</div>$")]
+    private static partial System.Text.RegularExpressions.Regex Wrapper();
 
     /// <summary>
     /// Whether a control compares what it wrote in another combination of states: one that differs from the write's own in
@@ -360,7 +419,7 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
     /// </summary>
     private Normalized Normal(string text, string key)
     {
-        var (sized, size) = Sized(text);
+        var (sized, size) = Sized(Panels.WrappedTexts.Unmarked(text));
         text = sized;
         var rules = _rules.GetValueOrDefault(key);
         var names = new List<string>();
@@ -379,7 +438,7 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
             var kept = new List<string>();
             foreach (var token in text[open..close].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (_looks.Contains(token))
+                if (_looks.Contains(token) || Additive.Contains(token))
                 {
                     continue;
                 }
@@ -484,35 +543,23 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
         return control;
     }
 
-    /// <summary>
-    /// Which of the class attributes in what a control wrote, in their order, are its own: those of its own text, beside
-    /// as many of its children's as each of them wrote.
-    /// </summary>
-    private static List<bool> Owned(Entry entry)
+    private static int Count(string text)
     {
-        var text = entry.Text.ToString();
-        var owned = new List<bool>();
-        var child = 0;
-        var inside = false;
-        for (var at = 0; at < text.Length; at++)
+        var count = 0;
+        for (var at = text.IndexOf(Classed, StringComparison.Ordinal); at >= 0; at = text.IndexOf(Classed, at + Classed.Length, StringComparison.Ordinal))
         {
-            if (text[at] == Child)
-            {
-                inside = !inside;
-                owned.AddRange(Enumerable.Repeat(false, inside ? entry.Children[child++] : 0));
-            }
-            else if (!inside && string.CompareOrdinal(text, at, Classed, 0, Classed.Length) == 0)
-            {
-                owned.Add(true);
-            }
+            count++;
         }
 
-        return owned;
+        return count;
     }
 
-    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark)
+    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark, int depth)
     {
         public Control Control => control;
+
+        /// <summary>How many panels were being written around the control.</summary>
+        public int Depth => depth;
 
         public (int Depth, int Count, int Offset)? Mark => mark;
 
@@ -520,22 +567,11 @@ internal sealed class QueryOutputs(HtmlContext context, BrowserFlags flags)
 
         public int Call { get; set; }
 
-        /// <summary>How many class attributes each child wrote, in their order: none for one the write left out.</summary>
-        public List<int> Children { get; } = [];
-
-        /// <summary>How many class attributes the control and its children wrote.</summary>
-        public int Classes => ClassCount(Text.ToString()) + Children.Sum();
-
-        private static int ClassCount(string text)
-        {
-            var count = 0;
-            for (var at = text.IndexOf(Classed, StringComparison.Ordinal); at >= 0; at = text.IndexOf(Classed, at + Classed.Length, StringComparison.Ordinal))
-            {
-                count++;
-            }
-
-            return count;
-        }
+        /// <summary>
+        /// The class attributes of the plan's literal text the control and its children wrote in the plan's scope it was
+        /// written in, in their order, each marked when it is the control's own.
+        /// </summary>
+        public List<bool> Owned { get; } = [];
     }
 
     private sealed record Normalized(string Text, List<string> Rules, string Size);

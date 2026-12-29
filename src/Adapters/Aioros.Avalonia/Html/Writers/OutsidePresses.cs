@@ -18,7 +18,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class OutsidePresses
 {
-    public const string Closes = " data-aioros-outside=\"close\"";
+    /// <summary>The mark of a select whose list a press outside only closes; the browser keeps the pointer off the page while the list is open.</summary>
+    public const string ListCloses = " data-aioros-outside=\"close\"";
 
     public const string Passes = " data-aioros-outside=\"pass\"";
 
@@ -42,8 +43,20 @@ internal static class OutsidePresses
     public static string Id(HtmlContext context, Menu menu) =>
         Web.GetId(menu) is null && context.Ids.Of(menu) is { } id ? $" id=\"{id}\"" : string.Empty;
 
-    private static string Marks(HtmlContext context, bool passes, IInputElement? through) =>
-        (passes ? Passes : Closes) + (through is Control element && (Web.GetId(element) ?? context.Ids.Of(element)) is { } id ? $" data-aioros-through=\"{CssValues.Encode(id)}\"" : string.Empty);
+    /// <summary>The mark of an overlay a press outside only closes, which the page's sheet then keeps the pointer off what is under while it is open (<see cref="StyleSheet.Dismisses"/>).</summary>
+    public static string Closes(HtmlContext context) => Closes(context, null);
+
+    private static string Closes(HtmlContext context, string? through)
+    {
+        context.Sheet.Dismisses(through);
+        return ListCloses;
+    }
+
+    private static string Marks(HtmlContext context, bool passes, IInputElement? through)
+    {
+        var id = through is Control element ? Web.GetId(element) ?? context.Ids.Of(element) : null;
+        return (passes ? Passes : Closes(context, id)) + (id is null ? string.Empty : $" data-aioros-through=\"{CssValues.Encode(id)}\"");
+    }
 
     /// <summary>
     /// Gives, before the page is written, an id to each element an overlay of the page lets a press reach (its flyouts',

@@ -159,7 +159,7 @@ internal static partial class InputWriters
         context.Plan.Literal($"\"{ItemParts.PostsChange(combo)}");
         context.Invalid(combo);
         context.Root(combo, look, style);
-        context.Plan.Literal(OutsidePresses.Closes + (combo.IsEffectivelyEnabled ? ">" : " disabled>"));
+        context.Plan.Literal(OutsidePresses.ListCloses + (combo.IsEffectivelyEnabled ? ">" : " disabled>"));
         var options = Options(context, combo, items);
         context.Plan.Literal(SelectBodies.Selected(context, !options.Bodies.IsDefaultOrEmpty));
         context.Plan.Literal(SelectButtons.Element(combo, "Up"));

@@ -121,6 +121,72 @@ public sealed class BatchEightTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "OVERLAY-33")]
+    public async Task NothingUnderAnOpenLightDismissedOverlayShowsThePointerOverItButItsPassThroughElementAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Spacing="40" Margin="10" Background="White" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Menu><MenuItem Header="File"><MenuItem Header="Open" /></MenuItem><MenuItem Header="Edit"><MenuItem Header="Copy" /></MenuItem></Menu>
+              <Button Name="Hand" Content="Hand over">
+                <Button.Flyout><Flyout Placement="Right"><TextBlock Name="Card" Text="Card" /></Flyout></Button.Flyout>
+              </Button>
+              <Button Name="Other" Content="Other" />
+              <ComboBox Width="120" SelectedIndex="0"><ComboBoxItem Content="Day" /><ComboBoxItem Content="Night" /></ComboBox>
+              <Border Width="120" Height="30" Background="LightGray" HorizontalAlignment="Left">
+                <Border.ContextMenu><ContextMenu><MenuItem Header="Rename" /></ContextMenu></Border.ContextMenu>
+              </Border>
+            </StackPanel>
+            """);
+
+        var hovered = await BrowserLayout.ClockedAsync(page, 600, 400, [Aioros.Targets.Ssr.Documents.OverlayScript.Bytes], static async tab =>
+        {
+            async Task<(double X, double Y)> CenterAsync(string selector)
+            {
+                var box = (await tab.Locator(selector).First.BoundingBoxAsync())!;
+                return (box.X + box.Width / 2, box.Y + box.Height / 2);
+            }
+
+            async Task<bool> OverAsync(string selector)
+            {
+                var (x, y) = await CenterAsync(selector);
+                await tab.Mouse.MoveAsync((float)x, (float)y);
+                return await tab.Locator(selector).First.EvaluateAsync<bool>("e => e.matches(':hover')");
+            }
+
+            var hand = await CenterAsync("button:has-text('Hand over')");
+            await tab.Mouse.ClickAsync((float)hand.X, (float)hand.Y);
+            await tab.WaitForFunctionAsync("document.querySelector('[role=dialog]:popover-open') !== null");
+            await tab.Mouse.MoveAsync((float)hand.X + 1, (float)hand.Y);
+            var flyout = (
+                await tab.Locator("button:has-text('Hand over')").EvaluateAsync<bool>("e => e.matches(':hover')"),
+                await OverAsync("[role=dialog] :text('Card')"),
+                await OverAsync("button:has-text('Other')"));
+            await tab.Mouse.ClickAsync(580, 380);
+            var closed = await OverAsync("button:has-text('Other')");
+
+            var file = await CenterAsync("[role=menubar] >> text=File");
+            await tab.Mouse.ClickAsync((float)file.X, (float)file.Y);
+            await tab.WaitForFunctionAsync("document.querySelector('[role=menu]:popover-open') !== null");
+            var bar = (await OverAsync("[role=menubar] >> text=Edit"), await OverAsync("button:has-text('Other')"));
+            await tab.Keyboard.PressAsync("Escape");
+            await tab.Mouse.ClickAsync(580, 380);
+
+            var combo = await CenterAsync("select");
+            await tab.Mouse.ClickAsync((float)combo.X, (float)combo.Y);
+            await tab.WaitForFunctionAsync("document.querySelector('select').matches(':open')");
+            var list = (await OverAsync("option:has-text('Night')"), await OverAsync("button:has-text('Other')"));
+            await tab.Keyboard.PressAsync("Escape");
+
+            var border = await CenterAsync("[data-aioros-context]>div");
+            await tab.Mouse.ClickAsync((float)border.X, (float)border.Y, new() { Button = Microsoft.Playwright.MouseButton.Right });
+            await tab.WaitForFunctionAsync("document.querySelector('[data-aioros-outside=pass]:popover-open') !== null");
+            return (flyout, closed, bar, list, await OverAsync("button:has-text('Other')"));
+        });
+
+        Assert.Equal(((false, true, false), true, (true, false), (true, false), true), hovered);
+    }
+
+    [Fact]
     [Trait("AC", "NAVIGATION-155")]
     public async Task AToolTipPlacedAtThePointerOpensBesideThePointerAsync()
     {

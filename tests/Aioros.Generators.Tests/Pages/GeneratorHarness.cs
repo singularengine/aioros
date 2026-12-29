@@ -24,6 +24,17 @@ internal sealed class GeneratorHarness
     private readonly List<string> _server = [];
     private readonly List<string> _boundary = [];
     private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal) { ["build_property.MSBuildProjectDirectory"] = Directory };
+    private MetadataImportOptions _imports = MetadataImportOptions.Public;
+
+    /// <summary>
+    /// The app's compilation reads its libraries' internal members too, so a referenced project's compilation never
+    /// shares the library symbols the app's compilation binds, as the compiler server does not always share them.
+    /// </summary>
+    public GeneratorHarness ApartFromReferencedProjects()
+    {
+        _imports = MetadataImportOptions.Internal;
+        return this;
+    }
 
     public GeneratorHarness Property(string name, string value)
     {
@@ -150,7 +161,7 @@ internal sealed class GeneratorHarness
             "App",
             _sources.Select(source => CSharpSyntaxTree.ParseText(source.Code, path: source.Path, cancellationToken: TestContext.Current.CancellationToken)),
             References().Concat(_libraries.Select(image => MetadataReference.CreateFromImage(image))),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, metadataImportOptions: _imports));
         var projects = _projects.Select(project => (Path: $"/library/{project.Key}/obj/aioros.rsp", Project: $"/library/{project.Key}/{project.Key}.csproj", Text: string.Join("\n", project.Value
             .Concat(_names.Where(name => name != project.Key).Select(name => $"/reference:/refs/{name}.dll"))
             .Concat(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(path => "/reference:" + path))

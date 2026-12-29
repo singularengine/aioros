@@ -109,7 +109,7 @@ internal static class CommandBarWriters
         var id = context.NextPopover();
         var look = MenuWriters.PopoverLook(context, bar);
         context.Plan.Literal($"<li><button type=\"button\" class=\"cbb cbm\" popovertarget=\"{id}\" style=\"anchor-name:--{id};padding:0 12px;min-width:40px;align-self:stretch;background:none;border:0\" aria-label=\"More\">{More}</button>");
-        context.Plan.Literal($"<div popover id=\"{id}\"{OutsidePresses.Closes} class=\"menu {look}\" style=\"position-anchor:--{id};top:anchor(bottom);right:anchor(right);margin-top:4px;\">");
+        context.Plan.Literal($"<div popover id=\"{id}\"{OutsidePresses.Closes(context)} class=\"menu {look}\" style=\"position-anchor:--{id};top:anchor(bottom);right:anchor(right);margin-top:4px;\">");
         foreach (var command in secondary)
         {
             WriteOverflowItem(context, command);

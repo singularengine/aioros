@@ -13,6 +13,8 @@ internal sealed class StyleSheet
     private readonly SortedDictionary<string, (double Width, double Gap)> _stackGaps = new(StringComparer.Ordinal);
     private readonly SortedSet<double> _hideAbove = [];
     private readonly SortedSet<double> _hideBelow = [];
+    private readonly SortedSet<string> _passed = new(StringComparer.Ordinal);
+    private bool _dismisses;
 
     /// <summary>The translucent control whose state rules are being written, which carry the custom properties its spread opacity reads (<see cref="Opacities"/>).</summary>
     public Opacities? Spreading { get; set; }
@@ -162,6 +164,23 @@ internal sealed class StyleSheet
         return "nht";
     }
 
+    /// <summary>
+    /// Records a light-dismissed overlay of the page, with the id of the element a press passes through to, if any: while
+    /// one is open, Avalonia's <c>LightDismissOverlayLayer</c> covers the window under the popups and takes the pointer, so
+    /// nothing under it shows a pointer-over state (<c>LightDismissOverlayLayer.cs</c>, <c>VisualLayerManager.cs</c>), except
+    /// the pass-through element, which its hit test leaves out. The sheet gives every element of the page but the open
+    /// popovers and that element, with their descendants; an open select's list keeps the pointer to itself already, <c>pointer-events:none</c> while one is open.
+    /// </summary>
+    public void Dismisses(string? through)
+    {
+        Log?.Add(new WriteEntry(WriteEvent.Dismiss, Name: through));
+        _dismisses = true;
+        if (through is not null)
+        {
+            _passed.Add(through);
+        }
+    }
+
     public string HideAbove(double width)
     {
         Log?.Add(new WriteEntry(WriteEvent.HideAbove, Width: width));
@@ -182,6 +201,16 @@ internal sealed class StyleSheet
     /// holds, so the rows after it follow it instead of overlapping it; a stacked cell holding a scroll container of the
     /// window's shell takes the viewport's height, where its container scrolls what it holds.
     /// </summary>
+    private string Dismissing()
+    {
+        const string Open = ":root:has([data-aioros-outside=close]:popover-open)";
+        var passed = _passed.Select(static id => (Open: $":root:has([data-aioros-outside=close][data-aioros-through=\"{Quoted(id)}\"]:popover-open)", Id: $"[id=\"{Quoted(id)}\"]")).ToList();
+        return $"{Open} body *:not(:popover-open,:popover-open *{string.Concat(passed.Select(static p => $",{p.Open} :is({p.Id},{p.Id} *)"))}){{pointer-events:none!important}}"
+            + $":where({Open} :popover-open{string.Concat(passed.Select(static p => $",{p.Open} {p.Id}"))}){{pointer-events:auto}}\n";
+    }
+
+    private static string Quoted(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("<", "\\3c ", StringComparison.Ordinal);
+
     private static string Document(string name) =>
         $"form:has(.{name}),form:has(.{name})>*{{height:auto!important;overflow:visible!important}}:has(.{name}){{grid-template-rows:none!important}}"
         + $":is(.vf,.vs,.vsx):has(.{name}),.{name}.vf{{flex:none!important;height:auto!important;min-height:auto!important;overflow:visible!important;animation:none!important}}"
@@ -209,6 +238,11 @@ internal sealed class StyleSheet
         foreach (var width in _hideBelow)
         {
             css.Append(CultureInfo.InvariantCulture, $"@media (max-width:{CssValues.Num(width - 0.02)}px){{.hb{(int)width}{{display:none!important}}}}\n");
+        }
+
+        if (_dismisses)
+        {
+            css.Append(Dismissing());
         }
 
         css.Append(CultureInfo.InvariantCulture, $":root{{color-scheme:{colorScheme}}}\n");

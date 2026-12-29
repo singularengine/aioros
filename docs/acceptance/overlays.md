@@ -152,6 +152,19 @@ Overlay behaviors declared in the markup the control writers write (`data-aioros
 - **When** the page is rendered
 - **Then** the bar's `<menu>` has the id `aioros-through1` and its menu is marked `data-aioros-outside="close"` and `data-aioros-through="aioros-through1"`, and the text box's input has the id `aioros-through2`, which the flyout names in `data-aioros-through`.
 
+### OVERLAY-33: Nothing under an open light-dismissed overlay shows the pointer over it but its pass-through element
+
+*Precedent: an open light-dismissed popup registers with the window's `LightDismissOverlayLayer` (`Popup.cs:563-576`), a transparent layer over the whole window, under the popups, whose hit test takes the pointer everywhere but over the `OverlayInputPassThroughElement` (`LightDismissOverlayLayer.cs:63-74`, `VisualLayerManager.cs:13`), so the pointer-over state leaves what is under it, the flyout's own button included, and stays on the element it passes, Fluent's menu bar (`Menu.xaml:41`), Avalonia 12.2.1. A popup that passes the press (`OverlayDismissEventPassThrough`, a context menu's, `ContextMenu.cs:314-315`) raises it again on the element under the layer (`Popup.PassThroughEvent`); the browser hands a press only to the element under the pointer, so on the web such an overlay leaves the pointer to the page, its hover with it. An open select's list keeps the pointer to itself in the browser already, as a combo box's drop-down does.*
+
+- **Given** a page with a button whose flyout is light dismissed, a second button, a menu bar with two menus, a combo box, and a border with a context menu
+- **When** the visitor opens the flyout with the pointer on its button, moves the pointer over the flyout's text and then over the second button, presses outside, and moves over the second button again; then opens the bar's first menu and moves over the bar's second menu and the second button; then opens the combo box's list and moves over its second item and the second button; then opens the context menu and moves over the second button
+- **Then**
+  - With the flyout open, neither button matches `:hover` and the flyout's text does
+  - With the flyout closed, the second button matches `:hover` again
+  - With the bar's menu open, the bar's second menu matches `:hover` and the second button does not
+  - With the combo box's list open, its second item matches `:hover` and the second button does not
+  - With the context menu open, the second button matches `:hover`.
+
 ## Modal
 
 ### OVERLAY-10: Marked dialogs are written closed for the browser

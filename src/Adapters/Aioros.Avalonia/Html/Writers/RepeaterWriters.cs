@@ -7,6 +7,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -40,6 +41,7 @@ internal static class RepeaterWriters
 
         var style = context.Box(repeater, parent);
         var kind = Layout(repeater.Layout, style);
+        Room(repeater, style);
         if (kind == ParentKind.Arranged)
         {
             Arranged(context, repeater, style);
@@ -168,6 +170,46 @@ internal static class RepeaterWriters
             default:
                 return ParentKind.Arranged;
         }
+    }
+
+    /// <summary>
+    /// The width a uniform grid desires, which its CSS grid does not give a box sized by its content (LAYOUT-245):
+    /// Avalonia's <c>UniformGridLayout</c> extent is the room it is given, or as many columns as fit it, however few its
+    /// items, and every item in one row only when the room is infinite (<c>UniformGridLayout.cs:353-368</c>). A finite
+    /// room is a contribution as wide as the viewport held to the parent's width, both less the repeater's margins; an infinite one lays the items in a row.
+    /// </summary>
+    private static void Room(ItemsRepeater repeater, StringBuilder style)
+    {
+        if (repeater.Layout is not UniformGridLayout { Orientation: Orientation.Horizontal } grid || !double.IsNaN(repeater.Width) || !double.IsInfinity(repeater.MaxWidth))
+        {
+            return;
+        }
+
+        style.Append(Unbounded(repeater)
+            ? string.Create(CultureInfo.InvariantCulture, $"grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax({CssValues.Px(Math.Max(grid.MinItemWidth, 0))},1fr);")
+            : string.Create(CultureInfo.InvariantCulture, $"width:calc(100vw - {CssValues.Px(repeater.Margin.Left + repeater.Margin.Right)});max-width:calc(100% - {CssValues.Px(repeater.Margin.Left + repeater.Margin.Right)});"));
+    }
+
+    /// <summary>
+    /// Whether the repeater is measured with an infinite width: under a horizontal stack, a canvas or a scroll viewer that
+    /// scrolls across, through the parents that hand their width on (a border, a presenter, a vertical stack, a panel).
+    /// </summary>
+    private static bool Unbounded(Control control)
+    {
+        for (var parent = control.GetVisualParent(); parent is Control held && double.IsNaN(held.Width); parent = held.GetVisualParent())
+        {
+            switch (held)
+            {
+                case StackPanel { Orientation: Orientation.Horizontal } or Canvas or ScrollViewer { HorizontalScrollBarVisibility: not global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }:
+                    return true;
+                case Decorator or global::Avalonia.Controls.Presenters.ContentPresenter or StackPanel or ContentControl or Panel and not Grid and not DockPanel and not WrapPanel:
+                    continue;
+                default:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

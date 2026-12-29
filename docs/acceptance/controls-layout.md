@@ -1180,3 +1180,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a left-aligned stack holding a `ListBox` whose `WrapPanel` wraps five 70 px items, each with an 8 px right and bottom margin, on a 390 px window, and a right-aligned text under it
 - **When** the page is written and laid out with the fit module in Chromium beside Avalonia's render
 - **Then** the text ends where the desktop ends it, within 2 px: the stack is as wide as the list's widest line, not the window.
+
+## Lab layouts, control batch 9
+
+### LAYOUT-245: A uniform grid is as wide as the room it is given
+
+*Precedent: `UniformGridLayout`'s extent, which the repeater desires, is the available width when its items stretch to fill it, and otherwise as many columns as fit that width, never fewer because there are few items (Avalonia.Controls.ItemsRepeater `src/Avalonia.Controls.ItemsRepeater/Layout/UniformGridLayout.cs:353-368`); only an infinite width counts the items. A CSS grid that fills its columns (`repeat(auto-fill, …)`) adds one column to the width of a box sized by its content, so a left-aligned panel holding it shrank to its other children and the grid wrapped its cards into fewer columns. Found in the lab's Gather once its combo box showed its course's name rather than the record's text (ITEMS-388): its six session cards were four to a row on the desktop and two on the web.*
+
+- **Given** a left-aligned `StackPanel` with a `MaxWidth` of 900 holding a short text and an `ItemsRepeater` of six items in a `UniformGridLayout` with a `MinItemWidth` of 200, stretched to fill, a repeater with a `Margin` of 32,0 in the page's vertical `StackPanel`, with a `MinItemWidth` of 250 and a `MinColumnSpacing` of 14, and the first repeater again in a horizontal `StackPanel`, which gives it an infinite width
+- **When** the page is laid out at 1200 pixels in Chromium and on the desktop
+- **Then** the first repeater is 900 pixels wide with four items to a row on both, the second fills the width less its margins, 1136 pixels with four items to a row, and the third lays its six items out in one row on both.

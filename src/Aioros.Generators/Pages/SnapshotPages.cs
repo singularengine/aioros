@@ -24,6 +24,8 @@ internal sealed class SnapshotPages
     private readonly Dictionary<int, Location> _shown = [];
     private readonly Dictionary<int, Location> _closures = [];
     private readonly HashSet<int> _rebuilt = [];
+    private readonly Dictionary<string, INamedTypeSymbol> _subscribing = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _replayed = [];
     private ViewModelGraph _graph = null!;
 
     public SnapshotPages(GeneratorOutput output, Compilation compilation, ReferencedProjects? referenced, IReadOnlyDictionary<string, (string Path, string Text)> sources)
@@ -75,6 +77,7 @@ internal sealed class SnapshotPages
         forgotten.UnionWith(Drawn());
         Reach(roots, forgotten, slots);
         var replays = Replays(forgotten);
+        _replayed.UnionWith(replays);
         _rebuilt.UnionWith(replays.SelectMany(replay => Built(_graph.Types[replay >> 16], replay & 0xFFFF)));
         return "Page([" + string.Join(", ", roots.Select(static root => root is null ? "null" : SnapshotCode.Root(root))) + "], ["
             + string.Join(", ", forgotten.OrderBy(static key => key).Select(Number)) + "], [" + string.Join(", ", replays.Select(Number)) + "])";
@@ -125,6 +128,8 @@ internal sealed class SnapshotPages
             var field = _graph.Types[closure.Key >> 16].Fields![closure.Key & 0xFFFF];
             _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.UncarriedClosures, Declared(field.Symbol) ?? closure.Value, field.Declaring.Name + "." + field.Member, field.Type.ToDisplayString(), field.Member));
         }
+
+        ReportSubscriptions();
     }
 
     private (List<string> Forgotten, List<(string Path, Location At)> Kept) Lists(string source, (string Path, string Text) file, INamedTypeSymbol model)
@@ -209,9 +214,41 @@ internal sealed class SnapshotPages
         }
     }
 
+    /// <summary>Notes a type the page reaches, and the app's types it derives from, whose code may subscribe after an instance is built.</summary>
+    private void Subscribing(GraphType type)
+    {
+        for (var current = type.Symbol as INamedTypeSymbol; current is not null && _graph.Own(current); current = current.BaseType)
+        {
+            _subscribing[current.OriginalDefinition.ToDisplayString()] = current;
+        }
+    }
+
+    /// <summary>
+    /// Reports each subscription the graph's code makes after an instance is built (<c>AIOROS107</c>), and those of a
+    /// constructor with parameters of a type that code creates, once each; a replayed member's change hooks run again on
+    /// the web, so what they subscribe is subscribed again (GENERATOR-710).
+    /// </summary>
+    private void ReportSubscriptions()
+    {
+        var replayed = _replayed.Select(key => _graph.Types[key >> 16].Fields![key & 0xFFFF]).ToLookup(static field => field.Declaring.OriginalDefinition.ToDisplayString(), static field => field.Member, StringComparer.Ordinal);
+        var found = _subscribing.Select(type => LateSubscriptions.Of(_graph.Source(type.Value), _graph.Owning, new HashSet<string>(replayed[type.Key], StringComparer.Ordinal))).ToList();
+        var created = new HashSet<ISymbol>(found.SelectMany(static each => each.Created), SymbolEqualityComparer.Default);
+        var late = found.SelectMany(static each => each.Late)
+            .Concat(found.SelectMany(static each => each.Built).Where(built => created.Contains(built.Type.OriginalDefinition)).Select(static built => (built.At, built.Event, built.Member)));
+        foreach (var (at, subscribed, member) in late.GroupBy(static each => (each.At.GetLineSpan().Path, each.At.SourceSpan.Start)).Select(static group => group.First()).OrderBy(static each => each.At.GetLineSpan().Path, StringComparer.Ordinal).ThenBy(static each => each.At.SourceSpan.Start))
+        {
+            _output.ReportDiagnostic(Diagnostic.Create(Diagnostics.LateSubscription, at, subscribed, member));
+        }
+    }
+
     /// <summary>The shapes a type of the graph holds on the page, its unheld state noted.</summary>
     private IEnumerable<ValueShape> Held(GraphType type, HashSet<int> forgotten, Location at)
     {
+        if (type.IsObject)
+        {
+            Subscribing(type);
+        }
+
         if (type.Item is { } item)
         {
             yield return item;

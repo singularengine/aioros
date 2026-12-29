@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
@@ -30,6 +31,8 @@ internal static class ToggleLooks
         {
             return null;
         }
+
+        context.Sheet.Align(toggle.HorizontalContentAlignment != HorizontalAlignment.Stretch ? (part as ContentPresenter)?.Child : null);
 
         var look = StateLooks.Resolve(toggle, States(toggle), () => Padded(ThemeLooks.Snapshot(toggle, part), toggle));
         var rules = context.Sheet.Rules(look.Rules.Select(rule => (rule.Selector, string.Concat(rule.Rule.Select(entry => $"{entry.Key}:{entry.Value};")))));
@@ -89,7 +92,7 @@ internal static class ToggleLooks
             return $"display:inline-flex;align-items:{(down is "center" ? "center" : "flex-" + down)};{(across is "start" ? string.Empty : $"justify-content:{(across is "center" ? "center" : "flex-end")};")}";
         }
 
-        return $"display:inline-grid;justify-items:{across};align-items:{down};";
+        return $"display:inline-grid;{(across is "stretch" ? string.Empty : "grid-template-columns:minmax(0,1fr);")}justify-items:{across};align-items:{down};";
     }
 
     /// <summary>The browser's focus outline on the label while its input has the keyboard focus, unless the theme draws no focus adorner.</summary>

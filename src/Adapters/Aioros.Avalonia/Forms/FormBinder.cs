@@ -160,9 +160,19 @@ internal static class FormBinder
         return (status, fields);
     }
 
-    /// <summary>The list each data grid of the window shows before the post runs (<see cref="ReplacedLists"/>).</summary>
-    private static List<(DataGrid Grid, object? List)> Lists(Window window) =>
-        ReplacedLists.Current is null ? [] : [.. window.GetVisualDescendants().OfType<DataGrid>().Select(static grid => (grid, (object?)grid.ItemsSource))];
+    /// <summary>The list each data grid of the window shows before the post runs, its resets followed from here on as the post's code runs (<see cref="ReplacedLists"/>).</summary>
+    private static List<(DataGrid Grid, object? List)> Lists(Window window)
+    {
+        if (ReplacedLists.Current is not { } replaced)
+        {
+            return [];
+        }
+
+        List<(DataGrid Grid, object? List)> lists = [.. window.GetVisualDescendants().OfType<DataGrid>().Select(static grid => (grid, (object?)grid.ItemsSource))];
+        lists.ForEach(held => replaced.Follow(held.List));
+        replaced.Run();
+        return lists;
+    }
 
     /// <summary>Marks each grid that shows another list than it did before the post, as Avalonia's grid then drops its sort (ITEMS-380).</summary>
     private static void Replaced(List<(DataGrid Grid, object? List)> lists) =>

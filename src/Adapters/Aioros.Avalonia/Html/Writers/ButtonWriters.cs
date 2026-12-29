@@ -24,7 +24,7 @@ internal static class ButtonWriters
     private static readonly (string Pseudo, string Selector)[] OptionStates = [.. ThemeLooks.PressStates, (":selected", "is([aria-selected=true])")];
 
     /// <summary>The states of a button with a flyout: a button's, and its flyout open while its popover, written right after it, is open (Radix's <c>data-state=open</c>).</summary>
-    private static readonly (string Pseudo, string Selector)[] FlyoutStates = [.. ThemeLooks.PressStates, (":flyout-open", "has(+:popover-open)")];
+    internal static readonly (string Pseudo, string Selector)[] FlyoutStates = [.. ThemeLooks.PressStates, (":flyout-open", "has(+:popover-open)")];
 
     /// <summary>The state of a copying button that has just copied, written while the copy module marks it <c>data-copied</c>.</summary>
     private static readonly (string Pseudo, string Selector)[] CopiedStates = [(":copied", "[data-copied]")];
@@ -93,7 +93,7 @@ internal static class ButtonWriters
             return;
         }
 
-        style.Append(ContentAlignment(button, parts));
+        style.Append(ContentAlignment(context, button, parts));
         WritePosting(context, button, look, style, parts, option);
     }
 
@@ -328,7 +328,7 @@ internal static class ButtonWriters
         if (parts is not null)
         {
             Bare(style, parts);
-            style.Append(ContentAlignment(link, parts) is { Length: > 0 } placed ? placed : CenteredLink(style));
+            style.Append(ContentAlignment(context, link, parts) is { Length: > 0 } placed ? placed : CenteredLink(style));
             style.Append(look.Css.Contains("text-decoration:", StringComparison.Ordinal) ? string.Empty : "text-decoration:none;");
             OpenLink(context, link);
             context.Root(link, CssValues.Join("lk", context.Sheet.States(look)), style);
@@ -415,9 +415,9 @@ internal static class ButtonWriters
     /// </summary>
     private static void WriteToggleButton(HtmlContext context, Button button, Look look, StringBuilder style, Control? parts)
     {
-        var aligned = parts is null or Border { Name.Length: > 0 } ? ContentAlignment(button, parts) : string.Empty;
+        var aligned = parts is null or Border { Name.Length: > 0 } ? ContentAlignment(context, button, parts) : string.Empty;
         style.Append(aligned.Length > 0
-            ? aligned.Replace("display:grid;", "display:inline-grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr);column-gap:8px;", StringComparison.Ordinal)
+            ? aligned.Replace("grid-template-columns:minmax(0,1fr);", string.Empty, StringComparison.Ordinal).Replace("display:grid;", "display:inline-grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr);column-gap:8px;", StringComparison.Ordinal)
             : parts is null or Border { Name.Length: > 0 } ? "display:inline-flex;align-items:safe center;gap:8px;text-align:start;" : "display:inline-flex;align-items:stretch;gap:8px;text-align:start;");
         var target = Web.GetToggles(button) is { } toggles && (CssValues.Name(toggles) is not null || Plans.PopoverMarks.Is(toggles)) ? toggles : context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"{Hover(button)}{HotKeys.Attributes(button)}");
@@ -491,7 +491,7 @@ internal static class ButtonWriters
     private static string CenteredLink(StringBuilder style) =>
         (style.ToString().Contains("display:", StringComparison.Ordinal) ? string.Empty : "display:inline-flex;") + "align-items:center;justify-content:center;";
 
-    internal static string ContentAlignment(Button button, Control? parts)
+    internal static string ContentAlignment(HtmlContext context, Button button, Control? parts)
     {
         var presenter = parts switch
         {
@@ -506,7 +506,7 @@ internal static class ButtonWriters
 
         if (presenter.HorizontalContentAlignment == HorizontalAlignment.Center && presenter.VerticalContentAlignment == VerticalAlignment.Center)
         {
-            return presenter.Child is Panel or Decorator or ContentControl ? "display:grid;justify-items:center;align-items:center;" : string.Empty;
+            return presenter.Child is Panel or Decorator or ContentControl ? Bounded(context, presenter) + "display:grid;justify-items:center;align-items:center;" : string.Empty;
         }
 
         var across = presenter.HorizontalContentAlignment switch
@@ -523,6 +523,13 @@ internal static class ButtonWriters
             VerticalAlignment.Bottom => "end",
             _ => "stretch",
         };
-        return $"display:grid;justify-items:{across};align-items:{down};text-align:{(across is "stretch" ? "start" : across)};";
+        return (across is "stretch" ? string.Empty : Bounded(context, presenter)) + $"display:grid;justify-items:{across};align-items:{down};text-align:{(across is "stretch" ? "start" : across)};";
+    }
+
+    /// <summary>The one column of a button whose presenter aligns its content across it, which the content never overflows (BUTTONS-343).</summary>
+    private static string Bounded(HtmlContext context, ContentPresenter presenter)
+    {
+        context.Sheet.Align(presenter.Child);
+        return "grid-template-columns:minmax(0,1fr);";
     }
 }

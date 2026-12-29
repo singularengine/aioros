@@ -13,6 +13,9 @@ public sealed record RenderPlan(ImmutableArray<IPlanNode> Head, ImmutableArray<I
     /// <summary>Whether the body writes slot regions (<see cref="SlotRegions"/>), whose answers then carry their hashes.</summary>
     public bool HasSlotRegions { get; } = PlanScan.HasSlotRegions(Body);
 
+    /// <summary>Whether the body marks the lists a post replaced or reset (<see cref="ReplacedLists"/>), so a post renders it once before its code runs to note them.</summary>
+    public bool FollowsLists { get; } = PlanScan.FollowsLists(Body);
+
     /// <summary>
     /// Whether a slot of the plan may read an outer scope (a <c>^depth</c> path), so its renders keep the scopes around
     /// each nested body; true unless the plan is known to have none.

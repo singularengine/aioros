@@ -789,3 +789,21 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `Button` with a `Flyout` whose `IsEnabled` is bound to a model's `false`, and a `HyperlinkButton` with `IsEnabled="False"` and an address
 - **When** the page is written from its plan and the button is clicked in Chromium
 - **Then** the button is written `disabled` and its popover stays closed, and the link is written with `aria-disabled="true"` and no `href`.
+
+## Lab looks, control batch 9
+
+### BUTTONS-342: A split button draws its open look while its flyout is open
+
+*Precedent: Avalonia's `SplitButton` sets `:flyout-open` while its flyout is open (Avalonia 12.2.1 `src/Avalonia.Controls/SplitButton/SplitButton.cs:165-170`), and Fluent gives both of its template's buttons the `flyout-open` tag then, drawn with the pressed background, border and foreground, and the checked pressed ones for a checked toggle split button (`src/Avalonia.Themes.Fluent/Controls/SplitButton.xaml:81-85`, `:113-117`, `:194-204`); a button with a flyout already draws `:flyout-open` while its popover, written right after it, is open (`has(+:popover-open)`). Found in the lab's Tumbler, whose open "Fire" menu left the split button at rest on the web.*
+
+- **Given** a `SplitButton` with a `MenuFlyout`, a `ToggleSplitButton` with `IsChecked="True"` and a `MenuFlyout`, and a `DropDownButton` whose page style gives `DropDownButton:flyout-open` a red background
+- **When** each is written and laid out in Chromium and its chevron is clicked
+- **Then** with the flyout open, both parts of the split button have the theme's `SplitButtonBackgroundPressed`, `SplitButtonBorderBrushPressed` and `SplitButtonForegroundPressed`, both parts of the checked toggle split button the `CheckedPressed` ones, and the drop-down button is red; with it closed, the parts are back at rest and the drop-down button is not red.
+
+### BUTTONS-343: Content aligned in a button is never wider than the button
+
+*Precedent: a content presenter that does not stretch its content arranges it at the smaller of its own size and the content's desired size (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ContentPresenter.cs:714-724`), and a text block measured in that room trims (`TextTrimming`), so a 82 px button with `HorizontalContentAlignment="Left"` shows "Kids' club…"; a start-justified grid item and a flex item are as wide as their content's minimum, a line of text that does not wrap (CSS Grid 1, `fit-content` sizing of an item that is not stretched; CSS Flexbox 1, automatic minimum size), unless the track and the item are bounded. Found in the lab's Splice, whose left-aligned venue buttons never trimmed on the web.*
+
+- **Given** buttons 82 px wide with `HorizontalContentAlignment` `Left`, `Center` and `Right`, a `ToggleButton` 82 px wide with `HorizontalContentAlignment="Left"`, each holding a `StackPanel` with a trimmed `TextBlock` "Kids' club: Origami", and a left-aligned button holding a `Border` 120 px wide
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each text is cut with an ellipsis within its button, its box no wider than the button's content box, starting where the desktop draws it within 2 px for the left-aligned ones and within 6 px for the centred and right-aligned ones, where Avalonia aligns the trimmed text's own width, shorter than the box by the part of a character that did not fit, which CSS does not measure; the 120 px border keeps its width, as Avalonia keeps a content's own width.

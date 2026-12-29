@@ -20,7 +20,9 @@ namespace Aioros.Targets.Ssr.Documents;
 /// (the browser's implicit submission prevented) but answering only from a checked choice or a filled text field, as
 /// shadcn/ui's questionnaire answers its keys; and a tree as the WAI-ARIA tree view (FOCUS-55): one roving tab stop, Down and
 /// Up moving the focus and the selection over the shown items as Avalonia's tree does, Right expanding a collapsed item
-/// or moving on, Left collapsing an expanded one, Enter toggling it and Space selecting it, Home and End to the ends.
+/// or moving on, Left collapsing an expanded one, Enter toggling it and Space selecting it, Home and End to the ends; and
+/// a number box written as a spin button (<c>data-aioros-spin</c>, TEXT-236), whose Up and Down keys click its enabled
+/// increase and decrease buttons as Avalonia's <c>ButtonSpinner</c> spins on them.
 /// </summary>
 public static class KeyboardScript
 {
@@ -29,6 +31,8 @@ public static class KeyboardScript
     private static readonly ScriptModule Module = new(Prefix, ScriptSources.Read("keyboard"));
 
     public static string Path => Module.Path;
+
+    public static ReadOnlyMemory<byte> Bytes => Module.Bytes;
 
     public static Task ServeAsync(HttpContext http, string name) => Module.ServeAsync(http, name);
 }

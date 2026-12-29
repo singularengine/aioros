@@ -69,3 +69,4 @@ AIOROS092 | Aioros | Info | Diagnostics
 AIOROS093 | Aioros | Warning | Diagnostics
 AIOROS105 | Aioros | Warning | Diagnostics
 AIOROS106 | Aioros | Warning | Diagnostics
+AIOROS107 | Aioros | Warning | Diagnostics

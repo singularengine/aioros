@@ -5,6 +5,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -28,9 +29,25 @@ internal static class SelectBodies
     public static bool Drawn(ComboBox combo, string? shown) =>
         shown is null
         && combo.DisplayMemberBinding is null
-        && (combo.ItemTemplate is { } template
-            ? combo.Items.FirstOrDefault(static item => item is not (null or Control)) is { } first && !ItsText(template.Build(first))
-            : combo.Items.Any(static item => item is ComboBoxItem { Content: Control and not TextBlock }));
+        && (combo.Items.FirstOrDefault(static item => item is not (null or Control)) is { } first && Template(combo, first) is { } template
+            ? !ItsText(template.Build(first))
+            : combo.ItemTemplate is null && combo.Items.Any(static item => item is ComboBoxItem { Content: Control and not TextBlock }));
+
+    /// <summary>
+    /// The template an item of the combo is drawn with, as its container's content presenter finds it: the item template,
+    /// or else the first data template up the logical tree and in the application that matches the item
+    /// (<c>DataTemplateExtensions.FindDataTemplate</c>, ITEMS-388); nothing when the item shows its own text.
+    /// </summary>
+    public static IDataTemplate? Template(ComboBox combo, object item) => combo.ItemTemplate ?? combo.FindDataTemplate(item);
+
+    /// <summary>A plan's bound items find one data template, or the plan cannot tell which another model's items find.</summary>
+    public static void RequireOneTemplate(HtmlContext context, ComboBox combo, string? items)
+    {
+        if (items is not null && combo.ItemTemplate is null && Templating.TypedItems.Templates(combo).Count > 1)
+        {
+            context.Plan.Fail("a ComboBox whose items take one of several data templates by their type");
+        }
+    }
 
     private static bool ItsText(Control? built) =>
         built is TextBlock { Inlines: null or { Count: 0 } } text

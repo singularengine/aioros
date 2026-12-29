@@ -256,7 +256,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             BoxStyles.FocusLayer(style.Append(BoxStyles.Box(control, parent, animated, size)), Sheet);
         }
 
-        FontFaces.Append(style, control, Sheet);
+        FontFaces.Append(style.Append(Sheet.Aligned(control)), control, Sheet);
         if (Adorned.TryGetValue(control, out var adorned))
         {
             style.Append(CultureInfo.InvariantCulture, $"anchor-name:{adorned};");

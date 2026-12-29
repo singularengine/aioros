@@ -251,7 +251,7 @@ const retireStyles = styles => {
       earlyMenu = 0;
       t?.isConnected && t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy }));
     });
-    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar],[data-aioros-tree]", "/_aioros/keys.js", x => keysModule = x);
+    keysModule ? keysModule.i() : importWhenPresent("[data-aioros-tabs],[data-aioros-key],[data-aioros-keys],[data-aioros-calendar],[data-aioros-tree],[data-aioros-spin]", "/_aioros/keys.js", x => keysModule = x);
     splitModule ? splitModule.i() : importWhenPresent("[data-aioros-split]", "/_aioros/split.js", x => splitModule = x);
     carouselModule ? carouselModule.i() : importWhenPresent("[data-aioros-carousel]", "/_aioros/carousel.js", x => carouselModule = x);
     filterModule ? filterModule.i() : importWhenPresent("[data-aioros-filter]", "/_aioros/filter.js", x => filterModule = x);

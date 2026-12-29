@@ -47,6 +47,9 @@ internal static class Slots
     /// <summary>Whether the current post replaced the list the path gives (<see cref="Runtime.Rendering.ReplacedLists"/>).</summary>
     public static Slot Replaced(string path) => Of(new SlotSpec("replaced", path));
 
+    /// <summary>The mark of the list the path gives when the current post reset it (<see cref="Runtime.Rendering.ReplacedLists"/>).</summary>
+    public static Slot Reset(string path) => Of(new SlotSpec("reset", path));
+
     public static Slot LastPage(string index, string count) => Of(new SlotSpec("last-page", index, count));
 
     public static Slot Range(string count) => Of(new SlotSpec("range", count));

@@ -133,6 +133,17 @@ doc.addEventListener("keydown", e => {
   e.preventDefault();
   (!p || e.code != "Enter" || (ch ? t.checked : t.value.trim())) && b.click();
 });
+doc.addEventListener("keydown", e => {
+  const t = e.target,
+    k = {
+      ArrowUp: "increase",
+      ArrowDown: "decrease"
+    }[e.key];
+  if (!k || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !t.matches?.("input[data-aioros-spin]")) return;
+  e.preventDefault();
+  const b = t.parentElement.querySelector(':scope>button[value="' + k + '"]');
+  b && !b.disabled && b.click();
+});
 const treeItem = t => t.closest?.("[data-aioros-tree] [role=treeitem]"),
   treeRow = li => li.querySelector(":scope>div,:scope>details>summary"),
   treeOpened = li => {

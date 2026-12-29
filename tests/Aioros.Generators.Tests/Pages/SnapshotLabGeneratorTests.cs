@@ -119,7 +119,8 @@ public sealed class SnapshotLabGeneratorTests
         entries = Posted(page, (object)first, entries, () => first.Pick(2, 3));
         entries = Posted(page, (object)second, entries, () => { });
 
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["AIOROS107"], result.Diagnostics.Select(static diagnostic => diagnostic.Id));
+        Assert.Contains("'ObservableObject.PropertyChanged' is subscribed in 'LanesModel.Build'", result.Diagnostics[0].GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Null(Restored(page, entries, (object)third));
         Assert.Equal(20, (int)third.Day);
         Assert.Equal((string)expected.Taken, (string)third.Taken);

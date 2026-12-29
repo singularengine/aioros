@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:LabHires"
+             x:Class="Aioros.Avalonia.Tests.Pages.HiredPage">
+  <StackPanel>
+    <Button Content="Deselect" Command="{Binding DeselectCommand}" />
+    <Button Content="Refill" Command="{Binding RefillCommand}" />
+    <DataGrid ItemsSource="{Binding Shown}" SelectedItem="{Binding Selected}" IsReadOnly="True" AutoGenerateColumns="False" Width="300" Height="300" HorizontalAlignment="Left">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Kit" Binding="{Binding Kit}" Width="150" x:DataType="m:LabRental" />
+        <DataGridTextColumn Header="Back" Binding="{Binding Due}" Width="100" x:DataType="m:LabRental" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </StackPanel>
+</UserControl>

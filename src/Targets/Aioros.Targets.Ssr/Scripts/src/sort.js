@@ -69,6 +69,16 @@ function insertAt(list, r, by) {
   }
   return min;
 }
+function placeAt(list, r, by) {
+  const i = Math.min(r.o, list.length);
+  return (i > 0 && by(r, list[i - 1]) < 0) || (i < list.length - 1 && by(r, list[i]) > 0) ? insertAt(list, r, by) : i;
+}
+function refilled(rows, held, by) {
+  const source = [...rows].sort((x, y) => x.o - y.o),
+    list = source.slice(0, held).sort((x, y) => by(x, y) || x.o - y.o);
+  source.slice(held).forEach(r => list.splice(placeAt(list, r, by), 0, r));
+  return list;
+}
 function kept(rows, before, by) {
   const pool = new Map(),
     old = [],
@@ -79,15 +89,17 @@ function kept(rows, before, by) {
     q && q.length ? ((r.q = q.shift()), old.push(r)) : fresh.push(r);
   });
   old.sort((x, y) => by(x, y) || x.q - y.q);
-  fresh.forEach(r => old.splice(insertAt(old, r, by), 0, r));
+  fresh.forEach(r => old.splice(placeAt(old, r, by), 0, r));
   return old;
 }
 function order(b, s, kinds) {
   const all = [...b.rows],
     head = all.filter(r => r.hasAttribute(headAttribute)),
     rows = all.filter(r => !r.hasAttribute(headAttribute) && !r.hasAttribute(detailAttribute)),
-    changed = b.m && b.p && s.length;
-  if (b.m || !watched.has(b) || rows.some(r => r.o === void 0)) rows.forEach((r, i) => r.o = i);
+    changed = b.m && b.p && s.length,
+    held = b.z;
+  b.z = void 0;
+  if (rows.some(r => r.o === void 0) || !b.s && (b.m || !watched.has(b))) rows.forEach((r, i) => r.o = i);
   b.m = 0;
   watched.has(b) || (watched.add(b), observer.observe(b, { childList: true, subtree: true, characterData: true, attributes: true }));
   const by = (x, y) => {
@@ -97,16 +109,18 @@ function order(b, s, kinds) {
       }
       return 0;
     },
-    ordered = changed ? kept(rows, b.p, by) : [...rows].sort((x, y) => by(x, y) || x.o - y.o);
+    ordered = held !== void 0 && s.length ? refilled(rows, held, by) : changed ? kept(rows, b.p, by) : [...rows].sort((x, y) => by(x, y) || x.o - y.o);
   b.p = s.length ? ordered.map(r => r.textContent) : null;
   const placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
   if (placed.some((r, i) => r !== all[i])) placed.forEach(r => place(b, r));
+  b.s = s.length > 0;
 }
 function place(b, r) {
   b.moveBefore ? b.moveBefore(r, null) : b.appendChild(r);
 }
 function unsort() {
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(t => sorts.get(t)?.length && [...t.tBodies].forEach(b => {
+    b.s = 0;
     const all = [...b.rows],
       rows = all.filter(r => !r.hasAttribute(detailAttribute));
     if (rows.some(r => r.hasAttribute(headAttribute) || r.o === void 0)) return;
@@ -115,8 +129,17 @@ function unsort() {
     observer.takeRecords();
   }));
 }
+function viewed(t, n) {
+  t.dispatchEvent(new CustomEvent("aioros-view", { bubbles: true, detail: n }));
+}
 function init() {
-  doc.querySelectorAll(`table[data-aioros-unsort]`).forEach(t => (t.removeAttribute("data-aioros-unsort"), sorts.set(t, [])));
+  doc.querySelectorAll(`table[data-aioros-unsort]`).forEach(t => (t.removeAttribute("data-aioros-unsort"), sorts.set(t, []), viewed(t, -1)));
+  doc.querySelectorAll(`table[data-aioros-reset]`).forEach(t => {
+    const n = +t.getAttribute("data-aioros-reset");
+    t.removeAttribute("data-aioros-reset");
+    [...t.tBodies].forEach(b => (b.z = n));
+    viewed(t, n);
+  });
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(apply);
 }
 doc.addEventListener("click", e => {
@@ -134,6 +157,7 @@ doc.addEventListener("click", e => {
     j >= 0 ? s.splice(j, 1, next) : s.push(next);
   }
   apply(t);
+  t.dispatchEvent(new CustomEvent("aioros-sorted", { bubbles: true }));
 });
 init();
 export default { i: init, u: unsort };

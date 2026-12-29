@@ -19,6 +19,10 @@ public static class PlanScan
         _ => false,
     });
 
+    /// <summary>Whether the nodes mark a list a post replaced or reset (<see cref="ReplacedLists"/>), whose render must note the lists before the post's code runs.</summary>
+    public static bool FollowsLists(ImmutableArray<IPlanNode> nodes) =>
+        Any(nodes, static node => node is ConditionNode { Source.Kind: "replaced" } or ValueNode { Source.Kind: "reset" });
+
     /// <summary>Whether the nodes write a slot region (<see cref="SlotRegions"/>) anywhere, so its answers may carry one region alone.</summary>
     public static bool HasSlotRegions(ImmutableArray<IPlanNode> nodes) =>
         Any(nodes, static node => node is SlotRegionNode);

@@ -77,6 +77,8 @@ public sealed partial class LabSessions(params LabSession[] sessions) : Observab
 
     public static LabSessions OneFull() => new(new("10:00", 2), new("13:00", 0), new("16:00", 3));
 
+    public static LabSessions Six() => new(new("09:00", 4), new("10:30", 0), new("12:00", 2), new("14:00", 4), new("15:30", 1), new("17:00", 3));
+
     public static LabSessions TwoFull() => new(new("10:00", 0), new("13:00", 1), new("16:00", 0));
 
     private static bool CanHold(LabSession session) => !session.Held;

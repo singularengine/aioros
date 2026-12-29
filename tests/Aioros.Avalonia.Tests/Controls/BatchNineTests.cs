@@ -292,4 +292,49 @@ public sealed class BatchNineTests(EngineFixture fixture)
         Assert.Equal(PostStatus.Conflict, status);
         Assert.Null(held.Holding);
     }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-245")]
+    public async Task AUniformGridIsAsWideAsTheRoomItIsGivenAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                <TextBlock Text="Sessions" />
+                <ItemsRepeater ItemsSource="{Binding Sessions}">
+                  <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="200" MinColumnSpacing="12" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                  <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="m:LabSession"><Border Height="40" Background="#ddd"><TextBlock Text="{Binding Time}" /></Border></DataTemplate></ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                <ItemsRepeater ItemsSource="{Binding Sessions}">
+                  <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="100" MinColumnSpacing="12" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                  <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="m:LabSession"><Border Height="40" Background="#ddd"><TextBlock Text="{Binding Time}" /></Border></DataTemplate></ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+              </StackPanel>
+            </StackPanel>
+            """;
+        static string Desktop()
+        {
+            var root = new XamlSources(typeof(TestApp).Assembly).Parse(ControlHarness.Xaml(Body, nameof(LabSessions)));
+            root.DataContext = LabSessions.Six();
+            var window = new Window { Width = 1200, Height = 600, Content = root };
+            window.Show();
+            window.UpdateLayout();
+            var laid = string.Join(' ', root.GetVisualDescendants().OfType<ItemsRepeater>().Select(static repeater =>
+                $"{Math.Round(repeater.Bounds.Width)}:{repeater.GetVisualChildren().OfType<Control>().Count(child => Math.Abs(child.Bounds.Y) < 1)}"));
+            window.Close();
+            return laid;
+        }
+
+        var desktop = await fixture.Host.InvokeAsync(Desktop, TestContext.Current.CancellationToken);
+        var page = await fixture.CompileAsync(Body, LabSessions.Six());
+        var web = await BrowserLayout.EvaluateAsync(page, EngineFixture.Body(page, LabSessions.Six()), 1200, 600, """
+            () => [...document.querySelectorAll('[role=list]')].map(l => { const r = l.getBoundingClientRect(), items = [...l.children].map(c => c.getAttribute("role") === "listitem" ? c.firstElementChild : c).filter(Boolean);
+              return Math.round(r.width) + ':' + items.filter(i => Math.abs(i.getBoundingClientRect().top - items[0].getBoundingClientRect().top) < 1).length; }).join(' ')
+            """);
+
+        Assert.Equal("900:4 660:6", desktop);
+        Assert.Equal(desktop, web);
+    }
 }

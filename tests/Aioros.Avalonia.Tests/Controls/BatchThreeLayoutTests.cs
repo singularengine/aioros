@@ -302,18 +302,21 @@ public sealed class BatchThreeLayoutTests(EngineFixture fixture)
         await using var browser = await DataGridTests.LaunchAsync();
         var tab = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 600, Height = 500 } });
         await tab.GotoAsync(PageServer.Address(app) + "/shop");
+        var sorted = tab.WaitForResponseAsync(response => response.Request.Method == "POST");
         await tab.ClickAsync("thead th:nth-child(2)");
         await tab.WaitForFunctionAsync("() => document.querySelector('th[aria-sort=ascending]')");
+        await sorted.WaitAsync(TestContext.Current.CancellationToken);
+        await tab.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
 
         var posted = tab.WaitForResponseAsync(response => response.Request.Method == "POST");
-        await tab.Locator("tbody tr", new() { HasText = "J1" }).Locator("td:nth-child(2)").ClickAsync(new() { Button = global::Microsoft.Playwright.MouseButton.Right });
+        await tab.Locator("tbody tr", new() { HasText = "J4" }).Locator("td:nth-child(2)").ClickAsync(new() { Button = global::Microsoft.Playwright.MouseButton.Right });
         await posted.WaitAsync(TestContext.Current.CancellationToken);
         await tab.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')");
         var open = await tab.Locator("[popover]:popover-open").AllInnerTextsAsync();
         var order = await tab.EvaluateAsync<string>("() => [...document.querySelectorAll('tbody tr')].map(r => r.cells[2].textContent).join()");
 
-        Assert.Same(model.Jobs[0], model.Selected);
-        Assert.Equal("Hold J1", Assert.Single(open).Trim());
+        Assert.Same(model.Jobs[3], model.Selected);
+        Assert.Equal("Hold J4", Assert.Single(open).Trim());
         Assert.Equal("0.5,0.5,1,2", order);
     }
 

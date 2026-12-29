@@ -99,7 +99,7 @@ function order(b, s, kinds) {
     changed = b.m && b.p && s.length,
     held = b.z;
   b.z = void 0;
-  if (b.m || !watched.has(b) || rows.some(r => r.o === void 0)) rows.forEach((r, i) => r.o = i);
+  if (rows.some(r => r.o === void 0) || !b.s && (b.m || !watched.has(b))) rows.forEach((r, i) => r.o = i);
   b.m = 0;
   watched.has(b) || (watched.add(b), observer.observe(b, { childList: true, subtree: true, characterData: true, attributes: true }));
   const by = (x, y) => {
@@ -113,12 +113,14 @@ function order(b, s, kinds) {
   b.p = s.length ? ordered.map(r => r.textContent) : null;
   const placed = head.concat(ordered.flatMap(r => r.nextElementSibling && r.nextElementSibling.hasAttribute(detailAttribute) ? [r, r.nextElementSibling] : [r]));
   if (placed.some((r, i) => r !== all[i])) placed.forEach(r => place(b, r));
+  b.s = s.length > 0;
 }
 function place(b, r) {
   b.moveBefore ? b.moveBefore(r, null) : b.appendChild(r);
 }
 function unsort() {
   doc.querySelectorAll(`table:has(>thead>tr>th[${sortAttribute}])`).forEach(t => sorts.get(t)?.length && [...t.tBodies].forEach(b => {
+    b.s = 0;
     const all = [...b.rows],
       rows = all.filter(r => !r.hasAttribute(detailAttribute));
     if (rows.some(r => r.hasAttribute(headAttribute) || r.o === void 0)) return;

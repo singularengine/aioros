@@ -1230,3 +1230,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a combo box over three course records with no `ItemTemplate`, drawn by a `DataTemplate` for their type in the page's `DataTemplates` that shows one text bound to `Name`, and a second one whose implicit template shows the name and the price in two texts
 - **When** each is written from its plan for another model
 - **Then** the plan is reusable and writes what Avalonia writes: the first combo's options and closed box read the courses' names, never the record's text; the second's options hold the template's two texts, as ITEMS-385 writes an item template's.
+
+### ITEMS-389: Every item of a list that centres its content is bounded alike
+
+*Precedent: each `ListBoxItem`'s content presenter arranges its content at the smaller of its slot and the content's desired width (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ContentPresenter.cs:714-724`), whatever the item's place in the list, so the content of every item is bounded the same way (BUTTONS-343). The bound was given only to the items the list samples for its classes (the first, the second and the last), so the engine wrote the others unbounded while the plan's template, written once, bounded every item, and the plan's self-check failed on the third item. Found in the lab's Lanes and Strata, whose pages left their plans once BUTTONS-343 was written.*
+
+- **Given** a `ListBox` bound to six sessions, whose items have `HorizontalContentAlignment="Center"` and an item template of one text bound to `Time`
+- **When** the page is written from its plan for another model, and by the engine for it
+- **Then** the plan is reusable and writes what Avalonia writes, and each of the six texts has the same class.

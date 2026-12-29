@@ -306,6 +306,10 @@ public sealed class BatchNineTests(EngineFixture fixture)
                   <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="m:LabSession"><Border Height="40" Background="#ddd"><TextBlock Text="{Binding Time}" /></Border></DataTemplate></ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
               </StackPanel>
+              <ItemsRepeater ItemsSource="{Binding Sessions}" Margin="32,0">
+                <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="250" MinColumnSpacing="14" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="m:LabSession"><Border Height="40" Background="#ddd"><TextBlock Text="{Binding Time}" /></Border></DataTemplate></ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                 <ItemsRepeater ItemsSource="{Binding Sessions}">
                   <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="100" MinColumnSpacing="12" ItemsStretch="Fill" /></ItemsRepeater.Layout>
@@ -334,7 +338,34 @@ public sealed class BatchNineTests(EngineFixture fixture)
               return Math.round(r.width) + ':' + items.filter(i => Math.abs(i.getBoundingClientRect().top - items[0].getBoundingClientRect().top) < 1).length; }).join(' ')
             """);
 
-        Assert.Equal("900:4 660:6", desktop);
+        Assert.Equal("900:4 1136:4 660:6", desktop);
         Assert.Equal(desktop, web);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-389")]
+    public async Task EveryItemOfAListThatCentresItsContentIsBoundedAlikeAsync()
+    {
+        const string Body = """
+            <ListBox ItemsSource="{Binding Sessions}" Width="300">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="HorizontalContentAlignment" Value="Center" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:LabSession"><TextBlock Text="{Binding Time}" /></DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            """;
+        var page = await fixture.CompileAsync(Body, LabSessions.OneFull());
+        var planned = ControlHarness.OrdinalBody(page, LabSessions.Six());
+        var desktop = await fixture.OrdinalHtmlAsync(Body, LabSessions.Six());
+        var texts = Regex.Matches(desktop, "<div class=\"([^\"]+)\">\\d\\d:\\d\\d</div>").Select(static text => text.Groups[1].Value).ToList();
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal(desktop, planned);
+        Assert.Equal(6, texts.Count);
+        Assert.Single(texts.Distinct(StringComparer.Ordinal));
     }
 }

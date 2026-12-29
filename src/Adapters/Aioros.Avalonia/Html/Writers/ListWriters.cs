@@ -44,7 +44,9 @@ internal static class ListWriters
         {
             learned = ReferenceEquals(container, first) ? ItemParts.LearnDisabled(context, list, container) : learned;
             Named(context, container);
-            ItemStates.Write(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Column, looked: true));
+            var presenter = ItemParts.Presenter(container, "PART_ContentPresenter");
+            AlignContent(context, container, presenter);
+            ItemStates.Write(context, container, () => ItemParts.Content(context, presenter, ParentKind.Column, looked: true));
         }, [.. positions.Select(name => new ChoiceMarkup($"<label class=\"{name}\">", $"<label class=\"{name}\">", input, "</label>"))], windowed, () => learned);
         context.Plan.Literal(sized is null ? "</div>" : "</div></div>");
     }
@@ -217,6 +219,10 @@ internal static class ListWriters
         hosted.IsVisible = false;
     }
 
+    /// <summary>Bounds every item's content its presenter centres or right-aligns, as Avalonia arranges each (BUTTONS-343, ITEMS-389).</summary>
+    private static void AlignContent(HtmlContext context, Control container, ContentPresenter? presenter) =>
+        context.Sheet.Align(container is ContentControl { HorizontalContentAlignment: HorizontalAlignment.Center or HorizontalAlignment.Right } ? presenter?.Child : null);
+
     public static bool Looked(Control container) => ItemLooks.Part<Border>(container, "PART_LayoutRoot") is not null;
 
     private static string ItemClass(HtmlContext context, ListBox list, Control container)
@@ -229,8 +235,6 @@ internal static class ListWriters
 
         var presenter = ItemParts.Presenter(container, "PART_ContentPresenter");
         style.Append(ItemBox(list, item, presenter));
-        context.Sheet.Align(item.HorizontalContentAlignment is HorizontalAlignment.Center or HorizontalAlignment.Right ? presenter?.Child : null);
-
         if (presenter is null)
         {
             return context.Sheet.Class(null, style.Append(Clip(item)));

@@ -29,6 +29,22 @@ internal sealed class PlannedVisibility(HtmlContext context, Action<Control, Par
 
     private PlanRecorder Plan => context.Plan;
 
+    /// <summary>
+    /// The case the plan's expansions around the control write it for: each expanded property with the value it is
+    /// written with, so the writes of one control for one value are told from its writes for another (LAYOUT-263).
+    /// </summary>
+    public string Case() =>
+        string.Join('|', _expanding.Select(static entry => $"{entry.Item2.Name}={Valued(entry.Item1.GetValue(entry.Item2))}").Order(StringComparer.Ordinal));
+
+    private static string Valued(object? value) => value switch
+    {
+        null => string.Empty,
+        string text => text,
+        global::Avalonia.Media.ISolidColorBrush brush => brush.Color.ToString(),
+        IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
     /// <summary>Writes the control as the plan records it, or false when it is written as any control is.</summary>
     public bool Write(Control control, ParentKind parent)
     {

@@ -622,9 +622,17 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 ### LAYOUT-261: A row a container query recycles is compared for its own item
 
-*Precedent: a data grid recycles its row containers for other items as it lays its rows out again (Avalonia's `DataGridRowsPresenter` reuses a row the viewport no longer shows), so a trace at another width can write a row container for another item than the final write gives it, and the two writes differ in their item, not in the query. A list's item containers are named by their index while a panel around is written, so a trace and the final write meet an item's controls under one name; the grid's rows are named by their index the same way. Found by the container query comparison of the lab's Piste and Cellar, whose rows were seen changing their text and their dot's colour between widths.*
+*Precedent: a data grid recycles its row containers for other items as it lays its rows out again (Avalonia's `DataGridRowsPresenter` reuses a row the viewport no longer shows), and the writer lays a grid out tall enough for its rows on each write (`DataGridWriters.Realized`), so a trace at another width, whose rows wrap their details to other heights, can give an item another row container than the final write gives it, and the two writes of one container differ in their item, not in the query. A list's item containers are named by their index while a panel around is written, so a trace and the final write meet an item's controls under one name; the grid's rows are named by their index the same way. Found by the container query comparison of the lab's Piste, whose rows were seen swapping their text between widths.*
 
-- **Given** a width container whose query below 900 px resets the width of the page holding a sortable data grid of six hires in a collection view grouped by the days until they are due, the first selected, with details under the selected row
+- **Given** a width container whose query below 900 px resets the width of a data grid, 640 px otherwise, that lists thirty bottles without a binding, each row's details a text that wraps when the grid is narrow
+- **When** the page is planned
+- **Then** no AIOROS108 warning is reported, and the grid writes its thirtieth bottle.
+
+### LAYOUT-263: A value a plan writes a control for is compared for that value
+
+*Precedent: the plan writes a control once per value of a binding it learns (`LearnedValues`, a brush a converter gives a wine's style), the values gathered from the controls in the order the visual tree holds them, which a recycled grid orders otherwise in a trace at another width. Matched by the order of its writes, a control's write for one value met another value's, and the comparison saw a brush change that only the order of the values did. Each write is matched by the case the plan's expansions write it for, each expanded property with its value, as the plan picks a case by its value on each render. Found by the container query comparison of the lab's Cellar, whose wine dots and detail border, coloured by a style converter, were reported at 390 px where the web matched the desktop.*
+
+- **Given** a width container whose query below 900 px resets the width of a sortable data grid of thirty bottles in a collection view grouped by style, the first selected, with details under the selected row, each row's dot and a detail border above coloured through a converter of the bottle's style
 - **When** the page is planned
 - **Then** the plan is reusable without a warning.
 

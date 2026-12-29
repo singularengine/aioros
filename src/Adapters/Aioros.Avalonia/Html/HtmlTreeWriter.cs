@@ -161,7 +161,7 @@ internal sealed class HtmlTreeWriter
             _context.Flags.Skip(control);
             if (_context.Flags.Framed)
             {
-                _context.Flags.Outputs.Skipped(control);
+                _context.Flags.Outputs.Skipped(control, _planned.Case());
             }
 
             WriteKeptOpen(control);
@@ -190,7 +190,7 @@ internal sealed class HtmlTreeWriter
             return;
         }
 
-        _context.Flags.Outputs.Enter(control);
+        _context.Flags.Outputs.Enter(control, _planned.Case());
         try
         {
             WriteShown(control, parent);

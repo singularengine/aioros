@@ -251,53 +251,34 @@ public sealed partial class ContainerQueryOutputTests(EngineFixture fixture)
         const string Body = """
             <DockPanel Container.Name="shell" Container.Sizing="Width">
               <DockPanel.Styles>
-                <Style Selector="StackPanel.page"><Setter Property="Width" Value="860" /></Style>
+                <Style Selector="DataGrid.wines"><Setter Property="Width" Value="640" /></Style>
                 <ContainerQuery Name="shell" Query="max-width:900">
-                  <Style Selector="StackPanel.page"><Setter Property="Width" Value="NaN" /></Style>
+                  <Style Selector="DataGrid.wines"><Setter Property="Width" Value="NaN" /></Style>
                 </ContainerQuery>
               </DockPanel.Styles>
-              <Grid Height="110">
-                <StackPanel Classes="page" Spacing="16">
-                  <DataGrid ItemsSource="{Binding Shown}" SelectedItem="{Binding Selected}" IsReadOnly="True" AutoGenerateColumns="False" Height="110"
-                            CanUserSortColumns="True" RowDetailsVisibilityMode="VisibleWhenSelected" HeadersVisibility="Column">
-                    <DataGrid.Columns>
-                      <DataGridTemplateColumn Header="Kit" SortMemberPath="Kit" Width="*">
-                        <DataGridTemplateColumn.CellTemplate>
-                          <DataTemplate x:DataType="m:LabRental">
-                            <TextBlock Text="{Binding Kit}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                      </DataGridTemplateColumn>
-                      <DataGridTextColumn Header="Size" Binding="{Binding Kit}" Width="80" x:DataType="m:LabRental" />
-                      <DataGridTextColumn Header="Customer" Binding="{Binding Kit}" Width="150" x:DataType="m:LabRental" />
-                      <DataGridTextColumn Header="Back" Binding="{Binding Due}" SortMemberPath="Due" Width="110" x:DataType="m:LabRental" />
-                      <DataGridTemplateColumn Header="State" SortMemberPath="Due" Width="110">
-                        <DataGridTemplateColumn.CellTemplate>
-                          <DataTemplate x:DataType="m:LabRental">
-                            <Border Padding="4"><TextBlock Text="{Binding Due}" /></Border>
-                          </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                      </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                    <DataGrid.RowDetailsTemplate>
-                      <DataTemplate x:DataType="m:LabRental">
-                        <Border Padding="8">
-                          <StackPanel Spacing="4">
-                            <TextBlock Text="{Binding Due, StringFormat={}{0}-day hire}" />
-                            <TextBlock Text="{Binding Kit}" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                        </Border>
+              <DataGrid Classes="wines" ItemsSource="{x:Static m:GroupedRack.Listed}" IsReadOnly="True" AutoGenerateColumns="False"
+                        RowDetailsVisibilityMode="VisibleWhenSelected" HeadersVisibility="Column">
+                <DataGrid.RowDetailsTemplate>
+                  <DataTemplate x:DataType="m:Bottle">
+                    <TextBlock Text="{Binding Name, StringFormat={}{0} is a wine whose tasting notes run long enough to wrap onto a second line when the grid is narrow}" TextWrapping="Wrap" Margin="8" />
+                  </DataTemplate>
+                </DataGrid.RowDetailsTemplate>
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="Wine" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="m:Bottle">
+                        <TextBlock Text="{Binding Name}" />
                       </DataTemplate>
-                    </DataGrid.RowDetailsTemplate>
-                  </DataGrid>
-                </StackPanel>
-              </Grid>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
             </DockPanel>
             """;
-        var page = await fixture.CompileAsync(Body, new Aioros.Avalonia.Tests.Models.GroupedHires());
+        var page = await fixture.CompileAsync(Body);
 
-        Assert.True(page.Reusable, page.Failure);
-        Assert.Empty(page.Warnings);
+        Assert.DoesNotContain(page.Warnings, static warning => warning.StartsWith("AIOROS108", StringComparison.Ordinal));
+        Assert.Contains("Bottle 29", EngineFixture.Body(page), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -324,6 +305,48 @@ public sealed partial class ContainerQueryOutputTests(EngineFixture fixture)
         Assert.True(page.Reusable, page.Failure);
         Assert.Empty(page.Warnings);
         Assert.Contains($"role=\"tooltip\" id=\"{described}\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-263")]
+    public async Task ABrushLearnedPerValueIsComparedForItsOwnValueAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="shell" Container.Sizing="Width">
+              <DockPanel.Styles>
+                <Style Selector="DataGrid.wines"><Setter Property="Width" Value="640" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:900">
+                  <Style Selector="Border.detail"><Setter Property="Margin" Value="16" /></Style>
+                  <Style Selector="DataGrid.wines"><Setter Property="Width" Value="NaN" /></Style>
+                </ContainerQuery>
+              </DockPanel.Styles>
+              <Border Classes="detail" DockPanel.Dock="Top" Height="40" Background="{Binding Selected.Style, Converter={x:Static m:BottleLooks.Brush}}" />
+              <DataGrid Classes="wines" ItemsSource="{Binding Shown}" SelectedItem="{Binding Selected}" IsReadOnly="True" AutoGenerateColumns="False"
+                        CanUserSortColumns="True" RowDetailsVisibilityMode="VisibleWhenSelected" HeadersVisibility="Column">
+                <DataGrid.RowDetailsTemplate>
+                  <DataTemplate x:DataType="m:Bottle">
+                    <TextBlock Text="{Binding Name, StringFormat={}{0} is a wine whose tasting notes run long enough to wrap onto a second line when the grid is narrow}" TextWrapping="Wrap" Margin="8" />
+                  </DataTemplate>
+                </DataGrid.RowDetailsTemplate>
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="Wine" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="m:Bottle">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Ellipse Width="10" Height="10" Fill="{Binding Style, Converter={x:Static m:BottleLooks.Brush}}" />
+                          <TextBlock Text="{Binding Name}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new Aioros.Avalonia.Tests.Models.GroupedRack());
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
     }
 
     [GeneratedRegex("class=\"(?:[^\"]* )?(q[0-9a-f]{8})[ \"]")]

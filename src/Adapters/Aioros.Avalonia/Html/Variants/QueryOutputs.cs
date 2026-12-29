@@ -131,48 +131,51 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     /// <summary>Whether what the control being written wrote in another state of the queries around it is as asked.</summary>
     public bool Elsewhere(Control control, Func<string, bool> written) =>
         _open.TryPeek(out var entry) && ReferenceEquals(entry.Control, control) && entry.Mark is not null
-        && _written.TryGetValue(flags.IdOf(control), out var keyed)
+        && _written.TryGetValue(entry.Identity, out var keyed)
         && keyed.Values.Any(calls => entry.Call < calls.Count && calls[entry.Call] is { } other && written(other.Text.ToString()));
 
-    /// <summary>Starts recording what a control writes, until <see cref="Leave"/>.</summary>
-    public void Enter(Control control)
+    /// <summary>
+    /// Starts recording what a control writes, until <see cref="Leave"/>, in the case of the plan's expansions around it
+    /// (<paramref name="written"/>): the values a plan writes the control for, each state's writes for one value compared
+    /// with the final write's for that value (LAYOUT-263).
+    /// </summary>
+    public void Enter(Control control, string written)
     {
         if (Recording(out var parent))
         {
             parent.Text.Append(Child).Append(control.GetType().Name).Append(Child);
         }
 
-        var entry = new Entry(control, flags.Tracing ? null : context.Plan.Place(), flags.CurrentKey.Length);
+        var entry = new Entry(control, flags.Tracing ? null : context.Plan.Place(), flags.CurrentKey.Length, (flags.IdOf(control), written));
         if (flags.Tracing)
         {
-            Calls(control).Add(entry);
+            Calls(entry.Identity).Add(entry);
         }
         else
         {
-            var id = flags.IdOf(control);
-            entry.Call = _calls.GetValueOrDefault(id);
-            _calls[id] = entry.Call + 1;
+            entry.Call = _calls.GetValueOrDefault(entry.Identity);
+            _calls[entry.Identity] = entry.Call + 1;
         }
 
         _open.Push(entry);
     }
 
     /// <summary>Records a control the write leaves out where it is hidden, holding its place among its parent's elements and its own writes.</summary>
-    public void Skipped(Control control)
+    public void Skipped(Control control, string written)
     {
         if (Recording(out var parent))
         {
             parent.Text.Append(Child).Append(control.GetType().Name).Append(Child);
         }
 
+        var identity = (flags.IdOf(control), written);
         if (flags.Tracing)
         {
-            Calls(control).Add(null);
+            Calls(identity).Add(null);
         }
         else
         {
-            var id = flags.IdOf(control);
-            _calls[id] = _calls.GetValueOrDefault(id) + 1;
+            _calls[identity] = _calls.GetValueOrDefault(identity) + 1;
         }
     }
 
@@ -216,9 +219,8 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
         }
     }
 
-    private List<Entry?> Calls(Control control)
+    private List<Entry?> Calls(object id)
     {
-        var id = flags.IdOf(control);
         if (!_written.TryGetValue(id, out var keyed))
         {
             _written[id] = keyed = new(StringComparer.Ordinal);
@@ -237,7 +239,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     {
         var frames = flags.FrameViews;
         var current = flags.CurrentKey;
-        if (!_written.TryGetValue(flags.IdOf(entry.Control), out var keyed))
+        if (!_written.TryGetValue(entry.Identity, out var keyed))
         {
             return;
         }
@@ -562,9 +564,12 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
         return count;
     }
 
-    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark, int depth)
+    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark, int depth, (object Id, string Case) identity)
     {
         public Control Control => control;
+
+        /// <summary>What the control's writes are matched by between the states: the control and the case it is written for.</summary>
+        public object Identity { get; } = identity;
 
         /// <summary>How many panels were being written around the control.</summary>
         public int Depth => depth;

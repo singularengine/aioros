@@ -82,7 +82,8 @@ internal static class EnginePosts
             shown = prompts.Shown();
         }
 
-        if (planAnswers && shown.IsEmpty && !Html.Panels.IntoView.Requested(window) && !Forms.FlyoutPosts.KeptIn(window))
+        var kept = Forms.FlyoutPosts.KeptIn(window);
+        if (planAnswers && shown.IsEmpty && !Html.Panels.IntoView.Requested(window) && !kept)
         {
             return new PostOutcome(status, null);
         }
@@ -93,6 +94,6 @@ internal static class EnginePosts
             shown = prompts.Shown();
         }
 
-        return new PostOutcome(status, HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty || Html.Panels.IntoView.Requested(window) };
+        return new PostOutcome(status, HtmlCompiler.Compile(window, page.Root, page.Models, planning: false, overlays: shown)) { Shows = !shown.IsEmpty || Html.Panels.IntoView.Requested(window) || kept };
     }
 }

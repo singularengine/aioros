@@ -385,6 +385,10 @@ internal static class StateStyles
         values["border-style"] = thickness == default ? "none" : "solid";
         var shadow = Base(border, Border.BoxShadowProperty);
         values["box-shadow"] = shadow.Count == 0 ? "none" : BoxStyles.Shadow(shadow);
+        if (SeeThroughEdges.HalfInset(Base(border, Border.BackgroundProperty), Base(border, Border.BorderBrushProperty), thickness).Length > 0)
+        {
+            values["outline-color"] = CssValues.Brush(Base(border, Border.BackgroundProperty)) ?? "transparent";
+        }
     }
 
     private static T Base<T>(AvaloniaObject owner, StyledProperty<T> property) =>
@@ -394,7 +398,7 @@ internal static class StateStyles
     public static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)
     {
         var css = new StringBuilder();
-        foreach (var property in (string[])["background", "border", "border-width", "border-style", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter"])
+        foreach (var property in (string[])["background", "border", "border-width", "border-style", "border-color", "color", "font-weight", "opacity", "transform", "box-shadow", "filter", "outline-color"])
         {
             if (changed.TryGetValue(property, out var value) && normal.GetValueOrDefault(property) != value)
             {

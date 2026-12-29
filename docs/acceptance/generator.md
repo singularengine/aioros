@@ -936,6 +936,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** commands change them and the snapshot is restored into a model created anew
 - **Then** each holds its value through its field, no setter call is counted, and the item is created again.
 
+### GENERATOR-733: A referenced project's library collections keep their runtime types whatever symbols its compilation binds
+
+*Found in the repository's Dispatch app: after some solution builds through the compiler server, eight `DispatchStateTests` failed until a clean rebuild, its records' lists restored as nothing. It was no stale output: the generator's output changed between builds of the same inputs. The generator binds a referenced project in a compilation of its own over the app's references, and Roslyn shares the library symbols of two compilations only when its reference manager can reuse them, which it does not promise (two compilations over the same references with different import options share none, and `HasImplicitConversion` from the app's `List<string>` to the project's `IReadOnlyList<string>` is false, measured with Roslyn 4.14). An array still passed, as Roslyn converts it to the special collection interfaces by their special type. The graph now matches a library collection to a declared type by its fully qualified name and interfaces when the symbols are not the same.*
+
+- **Given** a page whose model is compiled in a referenced project whose sources the build reads, holding a record of an `IReadOnlyList<string>` set with a collection expression and an `IReadOnlyDictionary<string, string>` set with a `Dictionary`, an `IReadOnlyList<string>` set with a `List` and a `Queue<string>`, in an app whose compilation shares no library symbol with the project's
+- **When** a command sets them and the snapshot is restored into a model created anew
+- **Then** each holds the command's items, and no diagnostic is reported.
+
 ### GENERATOR-710: Lanes: a list a hook rebuilds keeps the subscriptions the hook made
 
 *Found in the lab's Lanes, whose `Lanes`, an `[ObservableProperty]` with a private setter holding records of `ObservableObject` slots with `required init` members, rebuilt and subscribed by `OnDayChanged`, made every second post stale ("the kept value of Lanes does not parse").*

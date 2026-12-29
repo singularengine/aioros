@@ -13,6 +13,7 @@ internal enum WriteEvent
     StackGap,
     HideAbove,
     HideBelow,
+    Dismiss,
 }
 
 /// <summary>
@@ -69,6 +70,9 @@ internal sealed class WriteLog
                     break;
                 case WriteEvent.HideBelow:
                     sheet.HideBelow(entry.Width);
+                    break;
+                case WriteEvent.Dismiss:
+                    sheet.Dismisses(entry.Name);
                     break;
             }
         }

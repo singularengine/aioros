@@ -1162,3 +1162,21 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a stack holding a text, an `ItemsControl` with no items and `MinHeight="36"` and another text
 - **When** the page is written and laid out in Chromium beside the desktop render
 - **Then** the second text starts where the desktop draws it, within 2 px: the items control keeps a box with `min-height:36px`.
+
+## Lab layouts, control batch 8
+
+### LAYOUT-243: A border whose brush draws nothing insets its background by half its thickness
+
+*Precedent: Avalonia's `Border` draws its background as its bounds deflated by half a uniform thickness (Avalonia 12.2.1 `src/Avalonia.Controls/Utils/BorderRenderHelper.cs:33-35` and `:138-146`, `BackgroundSizing.CenterBorder` being the default, `src/Avalonia.Controls/Border.cs:26-29`), whatever its brush, so a transparent or absent brush leaves the outer half of the border empty; CSS paints the background under a transparent border to the box's edge. Found while checking the lab's Jack (control batch 8) for the gap a transparent shape stroke had.*
+
+- **Given** a red 60 × 60 `Border` with `BorderThickness="4"` and a `Transparent` brush and a red 60 × 60 `Border` with `BorderThickness="6"` and no brush, on white
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each border's red area is the desktop's within 4%: 56 and 54 px squares, not 60.
+
+### LAYOUT-244: A wrap panel in a box sized by its content is as wide as its widest line
+
+*Precedent: Avalonia's `WrapPanel` desires the length of its longest line (Avalonia 12.2.1 `src/Avalonia.Controls/WrapPanel.cs:254-280`, `MeasureOverride` keeps the widest line's `U`), unless it stretches or justifies its items (`:236-237`, `:272-274`), so a left-aligned stack holding a list of wrapped chips is as wide as the chips' lines and the controls stretched beside them take that width. CSS gives a box of wrapped items the room it wrapped in, as it does a wrapped text, which the fit module narrows to its widest line (LAYOUT-235). Found in the lab's Claim, whose left-aligned stack of category chips was 276 px wide at 390 px on the desktop and 366 px on the web.*
+
+- **Given** a left-aligned stack holding a `ListBox` whose `WrapPanel` wraps five 70 px items, each with an 8 px right and bottom margin, on a 390 px window, and a right-aligned text under it
+- **When** the page is written and laid out with the fit module in Chromium beside Avalonia's render
+- **Then** the text ends where the desktop ends it, within 2 px: the stack is as wide as the list's widest line, not the window.

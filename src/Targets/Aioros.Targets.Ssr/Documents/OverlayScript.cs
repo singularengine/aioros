@@ -12,7 +12,8 @@ namespace Aioros.Targets.Ssr.Documents;
 /// NavigationMenu: after their open delay, at once while another of their row is open, closed after their close delay once
 /// the pointer leaves the button and its popover, not reopened by the pointer after a click closed it, and, marked
 /// <c>data-switch</c>, sliding in from the side of the one they replace while it slides out, Radix's <c>data-motion</c>), and tool tips
-/// hidden by Escape with the show delay skipped for a tip shown within the between delay of another, and the light
+/// hidden by Escape with the show delay skipped for a tip shown within the between delay of another, a tip placed at the
+/// pointer (<c>data-aioros-tip-at</c>) following it until it shows, and the light
 /// dismiss of Avalonia's overlays (<c>data-aioros-outside</c>): a press outside one closes it, of any button, and reaches
 /// nothing under it unless the overlay passes it, while a press on its pass-through element reaches the element and
 /// leaves it open. The popover API gives the rest: light dismiss, Escape, the top layer and the focus given back.
@@ -24,6 +25,9 @@ public static class OverlayScript
     private static readonly ScriptModule Module = new(Prefix, ScriptSources.Read("overlay"));
 
     public static string Path => Module.Path;
+
+    /// <summary>The module's source, as served.</summary>
+    public static ReadOnlyMemory<byte> Bytes => Module.Bytes;
 
     public static Task ServeAsync(HttpContext http, string name) => Module.ServeAsync(http, name);
 }

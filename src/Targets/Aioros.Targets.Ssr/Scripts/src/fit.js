@@ -82,7 +82,12 @@ function stretched(c, own) {
   const align = own.alignSelf === "auto" ? c.alignItems : own.alignSelf;
   return align === "stretch" || align === "normal";
 }
+function margined(c) {
+  const r = c.getBoundingClientRect(), s = getComputedStyle(c), left = r.left - parseFloat(s.marginLeft), right = r.right + parseFloat(s.marginRight);
+  return { left, right, top: r.top, width: r.width && right - left };
+}
 function lines(e) {
+  if (e.getAttribute(shrinkAttribute) === "items") return [...e.children].map(margined).filter(r => r.width > 0);
   const range = document.createRange();
   range.selectNodeContents(e);
   return [...range.getClientRects()].filter(r => r.width > 0);

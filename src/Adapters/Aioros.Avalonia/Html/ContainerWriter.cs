@@ -61,6 +61,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, control, tag)}");
         context.Attributes(control);
         Plan.Literal(SharedSizes.Attributes(control));
+        Plan.Literal(WrappedTexts.Items(control, control as Panel));
         Plan.Literal(Roving(control));
         RangeGroups.Attributes(context, control);
         DragWriters.Open(context, control, IsItemsPanel(control, out var owner) ? owner : null);

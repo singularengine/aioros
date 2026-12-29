@@ -262,6 +262,12 @@ public sealed record SelectNode(ValueGetter? Get, int Selected, ImmutableArray<s
 
     public SlotSpec? TextSource { get; init; }
 
+    /// <summary>
+    /// What each option shows when its item template draws more than a text (ITEMS-385): the planned item's body,
+    /// written in each bound item's scope, or one body per fixed item; none when the options show their labels.
+    /// </summary>
+    public ImmutableArray<ImmutableArray<IPlanNode>> Bodies { get; init; } = [];
+
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var current = Index is null ? Get?.Invoke(scope.Current) : Index(scope.Current);
@@ -283,9 +289,22 @@ public sealed record SelectNode(ValueGetter? Get, int Selected, ImmutableArray<s
             }
             else
             {
-                WriteOption(ref output, index, Label(index, items), Chosen(index, items, current), Kind(index, items) == Disabled);
+                WriteItem(ref output, scope, index, items, current);
             }
         }
+    }
+
+    private void WriteItem(ref HtmlOutput output, RenderScope scope, int index, List<object?>? items, object? current)
+    {
+        if (Bodies.IsDefaultOrEmpty)
+        {
+            WriteOption(ref output, index, Label(index, items), Chosen(index, items, current), Kind(index, items) == Disabled);
+            return;
+        }
+
+        OpenOption(ref output, index, Chosen(index, items, current), Kind(index, items) == Disabled);
+        PlanValues.WriteAll(ref output, (items is null ? Bodies[index] : Bodies[0]).AsSpan(), items is null ? scope : scope.With(items[index]));
+        output.WriteUtf8("</option>"u8);
     }
 
     /// <summary>Whether the option at the index is the selected one: the bound value matched by text or by item, or the index the control selects.</summary>
@@ -306,12 +325,17 @@ public sealed record SelectNode(ValueGetter? Get, int Selected, ImmutableArray<s
     /// <summary>An option keyed by its index among the items, which a post names to select it.</summary>
     private static void WriteOption(ref HtmlOutput output, int index, string text, bool selected, bool disabled)
     {
+        OpenOption(ref output, index, selected, disabled);
+        output.WriteText(text);
+        output.WriteUtf8("</option>"u8);
+    }
+
+    private static void OpenOption(ref HtmlOutput output, int index, bool selected, bool disabled)
+    {
         output.WriteUtf8("<option value=\""u8);
         output.WriteText(index.ToString(System.Globalization.CultureInfo.InvariantCulture));
         output.WriteUtf8(selected ? "\" selected"u8 : "\""u8);
         output.WriteUtf8(disabled ? " disabled>"u8 : ">"u8);
-        output.WriteText(text);
-        output.WriteUtf8("</option>"u8);
     }
 }
 
@@ -342,7 +366,7 @@ public sealed record IdNode : IPlanNode
     /// <summary>Whether a post may leave the field out with its control kept as it is (a submit button not pressed, no file chosen, a disabled input), so a post without it needs no description of it.</summary>
     public bool Optional { get; init; }
 
-    /// <summary>Whether the field is written inside a flyout's content, which a post that changes it keeps open (<see cref="OverlaidFields"/>).</summary>
+    /// <summary>Whether the field or button is written inside a flyout's content, which a post that changes or presses it keeps open (<see cref="OverlaidFields"/>).</summary>
     public bool Overlaid { get; init; }
 
     /// <summary>
@@ -362,7 +386,7 @@ public sealed record IdNode : IPlanNode
             return;
         }
 
-        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid);
+        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed, overlaid: Overlaid) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid);
         if (Key is not null)
         {
             output.Remember(Key, id);

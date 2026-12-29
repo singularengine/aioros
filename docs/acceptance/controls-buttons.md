@@ -779,3 +779,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a `DropDownButton` with the content "Afternoon"
 - **When** the page is written and laid out in Chromium beside the desktop render
 - **Then** its text starts where the desktop draws it, within 1 px across and 2 px down.
+
+## Lab interactions, control batch 8
+
+### BUTTONS-341: A disabled button that opens a flyout or a link does nothing
+
+*Precedent: a disabled control takes no press and no focus (Avalonia 12.2.1 `src/Avalonia.Base/Input/InputElement.cs:515`, `IsEffectivelyEnabled`, which hit testing and focus read), so `Button.OnClick` does nothing (`src/Avalonia.Controls/Button.cs:352-354`) and its flyout never opens (`OpenFlyout`, `:382`); a disabled `HyperlinkButton` is a button too and never navigates. Found in the lab's Claim, whose "Hand over…" button, disabled until a name and a date were filled, opened its flyout on the web: the button that opens a popover carried the disabled look but no `disabled` attribute.*
+
+- **Given** a `Button` with a `Flyout` whose `IsEnabled` is bound to a model's `false`, and a `HyperlinkButton` with `IsEnabled="False"` and an address
+- **When** the page is written from its plan and the button is clicked in Chromium
+- **Then** the button is written `disabled` and its popover stays closed, and the link is written with `aria-disabled="true"` and no `href`.

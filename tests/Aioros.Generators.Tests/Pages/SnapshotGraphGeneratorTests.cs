@@ -405,5 +405,37 @@ public sealed class SnapshotGraphGeneratorTests
         Assert.Equal(("June", 40, 1, 2, 12), ((string)fresh.Caption, (int)fresh.Total, (int)fresh.Entries, (int)fresh.Sets, (int)fresh.Lines[0].Amount));
     }
 
+    [Fact]
+    [Trait("AC", "GENERATOR-733")]
+    public void AReferencedProjectsLibraryCollectionsKeepTheirRuntimeTypesWhateverSymbolsItsCompilationBinds()
+    {
+        const string Model = """
+            namespace App.Models
+            {
+                public sealed record Shift(string Name, System.Collections.Generic.IReadOnlyList<string> Crew, System.Collections.Generic.IReadOnlyDictionary<string, string> Notes);
+                public sealed class RosterModel
+                {
+                    public Shift Current { get; private set; } = new("none", [], new System.Collections.Generic.Dictionary<string, string>());
+                    public System.Collections.Generic.IReadOnlyList<string> Tags { get; private set; } = [];
+                    public System.Collections.Generic.Queue<string> Waiting { get; private set; } = new();
+                    public void Plan() { Current = new("night", ["ana", "bo"], new System.Collections.Generic.Dictionary<string, string> { ["ana"] = "lead" }); Tags = new System.Collections.Generic.List<string> { "late" }; Waiting = new(["cy"]); }
+                }
+            }
+            """;
+        var result = new GeneratorHarness()
+            .Library("Shop.Modules", Model)
+            .ReferencedSource("RosterModel.cs", Model)
+            .ApartFromReferencedProjects()
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "RosterModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = AssemblyLoadContext.GetLoadContext(assembly)!.Assemblies.Select(static loaded => loaded.GetType("App.Models.RosterModel")).OfType<Type>().Single();
+        var (built, fresh) = ((dynamic)Activator.CreateInstance(model)!, (dynamic)Activator.CreateInstance(model)!);
+        Carry(page, (object)built, () => built.Plan(), (object)fresh);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(("night", "ana,bo", "lead", "late", "cy"), ((string)fresh.Current.Name, string.Join(",", (IEnumerable<string>)fresh.Current.Crew), (string)fresh.Current.Notes["ana"], string.Join(",", (IEnumerable<string>)fresh.Tags), string.Join(",", (IEnumerable<string>)fresh.Waiting)));
+    }
+
     private static dynamic At(object list, int index) => ((IEnumerable<object>)list).ElementAt(index);
 }

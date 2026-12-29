@@ -327,17 +327,20 @@ internal sealed class ViewModelGraph(Compilation compilation, ReferencedProjects
         }
 
         var candidate = map is { } pair ? open.Construct(pair.Key, pair.Value) : open.Construct(element!);
-        return SymbolEqualityComparer.Default.Equals(candidate, named.WithNullableAnnotation(NullableAnnotation.NotAnnotated)) || (named.TypeKind == TypeKind.Interface && compilation.HasImplicitConversion(candidate, named))
+        return GraphTypes.Name(candidate) == GraphTypes.Name(named) || (named.TypeKind == TypeKind.Interface && Converts(candidate, named))
             ? candidate
             : null;
     }
+
+    private bool Converts(ITypeSymbol from, INamedTypeSymbol to) =>
+        compilation.HasImplicitConversion(from, to) || from.AllInterfaces.Any(face => GraphTypes.Name(face) == GraphTypes.Name(to));
 
     private (GraphType, string)? Fallback(INamedTypeSymbol named, ITypeSymbol? element, (ITypeSymbol Key, ITypeSymbol Value)? map)
     {
         var target = map is { } pair
             ? compilation.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2")?.Construct(pair.Key, pair.Value)
             : compilation.GetTypeByMetadataName(Set(named) ? "System.Collections.Generic.HashSet`1" : "System.Collections.Generic.List`1")?.Construct(element!);
-        if (target is null || !compilation.HasImplicitConversion(target, named))
+        if (target is null || !Converts(target, named))
         {
             return null;
         }

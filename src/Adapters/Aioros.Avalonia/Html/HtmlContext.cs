@@ -205,7 +205,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     {
         var command = Forms.ButtonCommands.Mark(control);
         var fixedId = Fields.Add(control, button: true, command: command);
-        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true, command, fixedId);
+        Plan.Id(Forms.FieldSpecs.Of(Plan, control), key, button: true, command, fixedId, overlaid: Opener is not null);
     }
 
     /// <summary>Writes the id of a key binding's button, numbered with the buttons, its post running the binding's command (<see cref="Writers.KeyBindingWriters"/>).</summary>

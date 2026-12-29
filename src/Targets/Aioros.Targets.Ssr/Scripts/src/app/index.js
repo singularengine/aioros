@@ -11,6 +11,7 @@ let stream = null,
   pushes = 0,
   answeredPushes = 0;
 let morphDepth = 0;
+let heldPlaces = new Map();
 function holdingFocus(update) {
   if (morphDepth++) try {
     return update();
@@ -85,7 +86,7 @@ function morphNode(current, next) {
     if (current.tagName === "SELECT") current.kp = reloading && chosen(current) === chosen(next) && current.value !== chosen(current);
     const was = reloading && current.tagName === "INPUT" ? current.hasAttribute("checked") : null,
       prior = current.tagName === "TEXTAREA" ? current.defaultValue : current.getAttribute("value"),
-      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && (current.hasAttribute("data-aioros-sized") || chosenMenu && current.id === chosenMenu) || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name) || t.name === "name" && current.hasAttribute("data-aioros-head"),
+      k = t => (current.tagName === "DETAILS" || current.tagName === "DIALOG" && (current.hasAttribute("data-aioros-modal") || current.hasAttribute("data-aioros-sheet"))) && t.name === "open" || t.name === "data-chosen" || t.name === "data-aioros-revealed" || t.name === "data-aioros-morphing" || t.name === "data-aioros-sized" || t.name === "data-aioros-unsnapped" || t.name === "data-off" && current.classList.contains("tip") || t.name === "style" && current.css !== undefined && current.hasAttribute("data-aioros-tip-at") || t.name === "data-editing" && current.tagName === "TD" || t.name === "data-aioros-on" && current.hasAttribute("data-aioros-flag") || t.name === "aria-expanded" && current.hasAttribute("data-aioros-flips") || t.name === "style" && (current.hasAttribute("data-aioros-sized") || chosenMenu && current.id === chosenMenu) || t.name === "aria-busy" && current.tagName === "FORM" && formBusy() || t.name === "value" && (current.type === "radio" || current.type === "checkbox") && pendingFields.includes(current.name) || t.name === "name" && current.hasAttribute("data-aioros-head"),
       o = morphModule && morphModule.o(current, next);
     tr = transitionModule && current.hasAttribute("data-aioros-transition") ? transitionModule.b(current, next, retiredStyles) : null;
     for (const t of next.attributes) if (!k(t) && current.getAttribute(t.name) !== t.value) current.setAttribute(t.name, t.value);
@@ -214,6 +215,20 @@ const retireStyles = styles => {
   }), {
     rootMargin: "1200px"
   }),
+  stayPut = p => {
+    const a = p.style.positionAnchor,
+      at = heldPlaces.get(p.id),
+      s = p.style;
+    if (!a || !at || [...document.querySelectorAll("[style*=anchor-name]")].some(x => x.style.anchorName === a && x.checkVisibility())) {
+      p.pin !== undefined && (s.cssText = p.pin, p.pin = undefined);
+      return;
+    }
+    p.pin ??= s.cssText;
+    s.positionArea = "none";
+    s.position = "fixed";
+    s.left = at.left + "px";
+    s.top = at.top + "px";
+  },
   loadModules = () => {
     moreObserver && document.querySelectorAll("[data-aioros-more]").forEach(s => moreObserver.observe(s));
     document.querySelectorAll("details").forEach(d => d.so ??= d.open);
@@ -226,6 +241,7 @@ const retireStyles = styles => {
           v ? p.showPopover() : p.hidePopover();
         } catch {}
       }
+      v && stayPut(p);
     });
     pointerModule || importWhenPresent("[data-aioros-pointer]", "/_aioros/pointer.js", x => pointerModule = x);
     morphModule || importWhenPresent("[data-aioros-morph]", "/_aioros/morph.js", x => morphModule = x);
@@ -767,6 +783,7 @@ async function send(form, data) {
   prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
+  heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()]));
   posting = true;
   const e = epoch;
   form.setAttribute("aria-busy", "true");
@@ -1112,7 +1129,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   for (let p = e.target instanceof Element ? e.target : null; p; p = p.parentElement) {
     const l = p.firstElementChild,
-      c2 = l && l.matches("label[data-aioros-dismiss]") && l.querySelector(":scope>input[type=checkbox][hidden]");
+      c2 = l && l.matches("label[data-aioros-dismiss]") && getComputedStyle(l).display !== "none" && l.querySelector(":scope>input[type=checkbox][hidden]");
     if (c2 && c2.checked) {
       e.preventDefault();
       c2.checked = false;

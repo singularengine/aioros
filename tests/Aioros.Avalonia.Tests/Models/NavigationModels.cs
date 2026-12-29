@@ -286,3 +286,15 @@ public sealed partial class Crew : ObservableObject
 
     public global::Avalonia.Media.IBrush Tint { get; init; } = global::Avalonia.Media.Brushes.Red;
 }
+
+public sealed partial class HandOver : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool CanRelease { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsHeld { get; set; } = true;
+
+    [RelayCommand]
+    private void Release() => IsHeld = false;
+}

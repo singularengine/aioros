@@ -115,7 +115,7 @@ public sealed record PostOutcome(PostStatus Status, CompiledPage? Page)
 {
     /// <summary>
     /// Whether the answer shows what the post left for the user and only its own render holds: a prompt its command waits
-    /// on, a notice it showed, or an element its code brought into view (ENGINE-601). Such an answer is written as
+    /// on, a notice it showed, an element its code brought into view (ENGINE-601), or a flyout it kept open (NAVIGATION-98). Such an answer is written as
     /// rendered, never revalidated.
     /// </summary>
     public bool Shows { get; init; }

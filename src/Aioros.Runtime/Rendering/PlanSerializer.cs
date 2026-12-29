@@ -528,6 +528,21 @@ public static partial class PlanSerializer
             Strings(writer, "kd", select.Kinds);
         }
 
+        return select.Bodies.IsDefaultOrEmpty ? null : Bodies(writer, select.Bodies);
+    }
+
+    private static string? Bodies(Utf8JsonWriter writer, ImmutableArray<ImmutableArray<IPlanNode>> bodies)
+    {
+        writer.WriteStartArray("bs");
+        foreach (var body in bodies)
+        {
+            if (WriteNodes(writer, body) is { } failure)
+            {
+                return failure;
+            }
+        }
+
+        writer.WriteEndArray();
         return null;
     }
 

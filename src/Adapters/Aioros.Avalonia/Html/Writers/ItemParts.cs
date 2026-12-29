@@ -65,6 +65,9 @@ internal static class ItemParts
         && BindingOperations.GetBindingExpressionBase(container, ListBoxItem.IsSelectedProperty) is { } binding
         && BindingModes.WritesToSource(binding);
 
+    /// <summary>The mark of a list whose wrap panel the fit module narrows to its widest line (<see cref="Panels.WrappedTexts.Items"/>).</summary>
+    public static string Shrinks(ItemsControl list) => Panels.WrappedTexts.Items(list, list.ItemsPanelRoot);
+
     public static string Input(HtmlContext context, bool multiple)
     {
         context.Sheet.AddRule(

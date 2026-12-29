@@ -159,6 +159,21 @@ internal sealed class HtmlTreeWriter
         else
         {
             _context.Flags.Skip(control);
+            WriteKeptOpen(control);
+        }
+    }
+
+    /// <summary>
+    /// The flyouts a post kept open whose owner the command hid: Avalonia's popup stays open in its overlay layer when its
+    /// target is hidden, closed only when it is dismissed (<c>PopupFlyoutBase.Hide</c>) or its target leaves the visual
+    /// tree (<c>PopupFlyoutBase.PlacementTarget_DetachedFromVisualTree</c>), never on its hiding, so the answer writes
+    /// each one open, alone (NAVIGATION-98).
+    /// </summary>
+    private void WriteKeptOpen(Control hidden)
+    {
+        foreach (var (owner, flyout) in Forms.FlyoutPosts.KeptUnder(hidden))
+        {
+            SplitWriters.WriteFlyout(_context, _context.NextPopover(), flyout, owner);
         }
     }
 

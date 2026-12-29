@@ -1707,6 +1707,18 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the answer is applied
 - **Then** the visitor's popover is closed and the marked one open, as SSR-198 does for an answer in HTML.Cosmo's navigation menu, whose link closed its menu while the engine answered and stayed open once step A answered it from the plan.
 
+### SSR-975: A kept popover whose anchor the answer hid stays where it was
+
+- **Given** a page in Chromium whose open popover is anchored to a button (`position-anchor`, the button's `anchor-name`)
+- **When** a post's answer keeps the popover open (`data-aioros-open`) but no longer shows its anchor, as a flyout a command kept open while hiding its opener (NAVIGATION-98)
+- **Then** the popover stays open at the place it had before the post, as Avalonia's popup keeps its position while its target is hidden; an answer that still shows the anchor leaves the popover to the anchor.
+
+### SSR-976: A tool tip a press hid stays hidden through the post's answer
+
+- **Given** a page in Chromium with the overlay module whose submit button carries a tool tip (`.tip`, `data-aioros-overlay`), shown while the pointer rests on it
+- **When** the button is clicked, which hides the tip (OVERLAY-08), and the post's answer writes the same button and tip again while the pointer stays
+- **Then** the tip is still hidden, as Avalonia's `ToolTipService` reopens a tip only when the pointer comes to another control (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTipService.cs:96-102`, `Update` at `:114`); once the pointer leaves and comes back, it shows again.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

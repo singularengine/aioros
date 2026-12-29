@@ -603,3 +603,13 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** the page is planned and written for each boat
 - **Then** the plan is reusable and writes what Avalonia writes, `min="1" max="6"` for the first boat and `max="4"` for the second.
 
+
+## Lab layouts, control batch 8
+
+### TEXT-234: A wrapping text's maximum height keeps the whole lines that fit
+
+*Precedent: Avalonia measures a control within its limits (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:562-578`, `MeasureCore` constrains the available size by `MaxHeight`), the text block lays its text out in that height (`src/Avalonia.Controls/TextBlock.cs:719-727`) and the layout stops before the first line that would pass it, keeping one at least (`src/Avalonia.Base/Media/TextFormatting/TextLayout.cs:624-635`), so the box is as tall as the lines kept and the next one is not drawn. Found in the lab's Fringe, whose 13 px notes with `MaxHeight="36"` were 32 px tall on the desktop, two lines, and 36 px on the web, with the top of a third line showing.*
+
+- **Given** a 13 px `TextBlock` 200 px wide with `TextWrapping="Wrap"`, `MaxHeight="36"` and four lines of text, above another text
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:hidden`).

@@ -9,6 +9,7 @@ using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Layout;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -168,6 +169,7 @@ internal static class TextWriters
         style.Append(text.Padding == default || LocalBindings.IsBound(text, TextBlock.PaddingProperty) ? string.Empty : $"padding:{BoxStyles.Edges(text.Padding)};");
         style.Append(CssValues.Paint(text.Background, text.Bounds.Size) is { } background ? $"background:{background};" : string.Empty);
         style.Append(Clamp(text));
+        style.Append(WholeLines(text));
         style.Append(Aligned(text.TextAlignment));
         style.Append(LineHeight(text));
         style.Append(Unwritten(text));
@@ -246,6 +248,34 @@ internal static class TextWriters
         return trims
             ? string.Create(CultureInfo.InvariantCulture, $"display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:{text.MaxLines};overflow:hidden;")
             : string.Create(CultureInfo.InvariantCulture, $"max-height:{text.MaxLines}lh;overflow:hidden;");
+    }
+
+    /// <summary>
+    /// A wrapping text's <c>MaxHeight</c> as the whole lines that fit in it: Avalonia measures a control in its size limits
+    /// (<c>Layoutable.MeasureCore</c> constrains the available size by <c>MaxHeight</c>), the text block lays its text out
+    /// in that height (<c>TextBlock.CreateTextLayout</c>) and the layout stops before the first line that would pass it,
+    /// keeping one at least (<c>TextLayout</c>'s height limit), so the box is as tall as those lines and the next line is
+    /// not drawn; with trimming, the last line kept ends in an ellipsis. CSS rounds the room down to whole line heights
+    /// and clips the rest (TEXT-234). A bound limit is left to its slot.
+    /// </summary>
+    private static string WholeLines(TextBlock text)
+    {
+        if (text.TextWrapping == TextWrapping.NoWrap || !double.IsFinite(text.MaxHeight) || LocalBindings.IsBound(text, Layoutable.MaxHeightProperty))
+        {
+            return string.Empty;
+        }
+
+        var padding = text.Padding.Top + text.Padding.Bottom;
+        var room = Math.Max(0, text.MaxHeight - padding);
+        var lines = $"max(1lh,round(down,{CssValues.Px(room)},1lh))";
+        var height = $"max-height:calc({(text.MaxLines > 0 ? $"min({text.MaxLines}lh,{lines})" : lines)} + {CssValues.Px(padding)});overflow:hidden;";
+        if (text.TextTrimming == TextTrimming.None || (double.IsNaN(text.LineHeight) ? LineSpacing.Line(text, text.FontSize) : text.LineHeight) is not { } line || line <= 0)
+        {
+            return height;
+        }
+
+        var count = Math.Max(1, (int)Math.Floor(room / line));
+        return height + string.Create(CultureInfo.InvariantCulture, $"display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:{(text.MaxLines > 0 ? Math.Min(count, text.MaxLines) : count)};");
     }
 
     /// <summary>The text's letter spacing, added after each character as Avalonia adds it, and its italic or oblique face, an upright one Avalonia slants where the font has none.</summary>

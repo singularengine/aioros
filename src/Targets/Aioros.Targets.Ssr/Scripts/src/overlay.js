@@ -68,6 +68,54 @@ const placeAt = (p, x, y) => {
     clearTimeout(r.t);
     r.t = setTimeout(() => r.removeAttribute("data-aioros-tip-skip"), +w.dataset.between);
   };
+const tipAt = (t, e) => {
+  const [h, v] = attribute(t, "data-aioros-tip-at").split(" ").map(Number),
+    s = t.style,
+    x = t.px = e.clientX,
+    y = t.py = e.clientY;
+  t.css ??= s.cssText;
+  s.setProperty("position-area", "none");
+  s.setProperty("position-try-fallbacks", "none");
+  s.margin = "0";
+  s.left = s.top = "100px";
+  const g = t.getBoundingClientRect();
+  s.left = s.top = "0px";
+  const o = t.getBoundingClientRect(),
+    k = (g.left - o.left) / 100 || 1,
+    at = (l, u) => {
+      s.left = (l - o.left) / k + "px";
+      s.top = (u - o.top) / k + "px";
+      const q = t.getBoundingClientRect();
+      s.left = parseFloat(s.left) + (l - q.left) / k + "px";
+      s.top = parseFloat(s.top) + (u - q.top) / k + "px";
+    };
+  at(x + h, y + v);
+  const r = t.getBoundingClientRect();
+  at(r.right > innerWidth ? Math.max(0, x + 1 - h - r.width) : x + h, r.bottom > innerHeight ? Math.max(0, y + 1 - v - r.height) : y + v);
+};
+doc.addEventListener("pointerover", e => {
+  const w = closest(e.target, ".tip"),
+    t = w?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  if (!t || w.contains(e.relatedTarget)) return;
+  const d = getComputedStyle(t).getPropertyValue("--tip-delay").trim();
+  t.until = e.timeStamp + (d ? (parseFloat(d) || 0) * (d.endsWith("ms") ? 1 : 1000) : 400);
+  tipAt(t, e);
+}, { passive: true });
+doc.addEventListener("pointermove", e => {
+  const t = closest(e.target, ".tip")?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  t && e.timeStamp < t.until && tipAt(t, e);
+}, { passive: true });
+doc.addEventListener("pointerout", e => {
+  const w = closest(e.target, ".tip"),
+    t = w?.querySelector(":scope>.tt[data-aioros-tip-at]");
+  if (!t || t.css === undefined || w.contains(e.relatedTarget)) return;
+  t.style.cssText = t.css;
+  t.css = t.px = undefined;
+}, { passive: true });
+doc.addEventListener("transitionstart", e => {
+  const t = e.target;
+  e.propertyName == "visibility" && t.matches?.(".tt[data-aioros-tip-at]") && t.px !== undefined && tipAt(t, { clientX: t.px, clientY: t.py });
+}, true);
 doc.addEventListener("toggle", e => {
   const m = e.target;
   if (e.newState == "closed") {
@@ -201,6 +249,8 @@ doc.addEventListener("focusout", e => {
   v && !v.contains(e.relatedTarget) && delete v.dataset.off;
 });
 doc.addEventListener("pointerdown", e => {
+  const v = closest(e.target, ".tip");
+  v && e.pointerType == "mouse" && (v.dataset.off = "");
   const w = closest(e.target, "[data-aioros-click]");
   w && (w.o = byId(w.dataset.aiorosClick)?.matches(":popover-open"));
 }, true);

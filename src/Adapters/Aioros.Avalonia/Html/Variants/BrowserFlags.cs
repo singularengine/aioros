@@ -111,7 +111,7 @@ internal sealed partial class BrowserFlags(HtmlContext context)
             Hosting.Realization.LayOut(shown);
         }
 
-        _frames.Add(frame);
+        Push(frame);
         try
         {
             if (frame.Query is null)
@@ -213,8 +213,19 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         return true;
     }
 
+    private void Push(Frame frame)
+    {
+        if (_frames.Count == 0)
+        {
+            Outputs.Begin();
+        }
+
+        _frames.Add(frame);
+    }
+
     private void Reset()
     {
+        Outputs.End();
         for (var index = _kept.Count - 1; index >= 0; index--)
         {
             _kept[index].Dispose();
@@ -328,7 +339,9 @@ internal sealed partial class BrowserFlags(HtmlContext context)
                 looks.Add(css);
             }
 
-            return StyleSheet.Named(classes, style);
+            var named = StyleSheet.Named(classes, style);
+            Outputs.Looks(named, classes);
+            return named;
         }
 
         var id = Id(control);
@@ -337,12 +350,15 @@ internal sealed partial class BrowserFlags(HtmlContext context)
         var (table, mine) = Table(control, css, call);
         if (table.Values.All(look => look is null || look == mine))
         {
-            return context.Sheet.Class(classes, mine == css ? style : new StringBuilder(mine));
+            var same = context.Sheet.Class(classes, mine == css ? style : new StringBuilder(mine));
+            Outputs.Looks(same, classes);
+            return same;
         }
 
         var template = Emit(0, string.Empty, [], table);
         var marker = "f" + CssValues.Hash(template);
         context.Sheet.AddRule(marker, template.Replace(Placeholder, marker, StringComparison.Ordinal));
+        Outputs.Looks(marker, null);
         return CssValues.Join(classes, marker);
     }
 

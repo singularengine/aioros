@@ -10,11 +10,31 @@ namespace Aioros.Avalonia.Hosting;
 /// Compiles a page twice, as Avalonia renders it and as a plan, and keeps the plan only when it writes the same bytes
 /// the same style sheet and the same keyed styles for the models it was compiled with; otherwise Avalonia's render with the plan's failure.
 /// Both compiles write the entrances the page's transitions were in the middle of when it was shown (an overlay open from
-/// the start, entering), settled once before the first, so the second does not find them already landed.
+/// the start, entering), settled once before the first, so the second does not find them already landed. Both read the
+/// page's streams at the same instant: Avalonia's stream bindings are renewed before the check, so they show what each
+/// stream gives as it is subscribed now, as the plan reads it, and a check during which a stream gives a value is made
+/// again, up to <see cref="Attempts"/> times (<see cref="StreamBindings"/>).
 /// </summary>
 internal static class VerifiedPlans
 {
+    /// <summary>How many times a check is made while the page's streams give values during it.</summary>
+    private const int Attempts = 3;
+
     public static CompiledPage Compile(Window window, Control root, ImmutableArray<object?> models, Control? viewError)
+    {
+        var attempt = 1;
+        while (true)
+        {
+            using var streams = StreamBindings.Renew(window);
+            var page = Checked(window, root, models, viewError);
+            if (attempt++ == Attempts || !streams.Changed)
+            {
+                return page;
+            }
+        }
+    }
+
+    private static CompiledPage Checked(Window window, Control root, ImmutableArray<object?> models, Control? viewError)
     {
         var entrances = Html.Looks.Entrances.Settle(window);
         var hidden = !window.IsVisible;

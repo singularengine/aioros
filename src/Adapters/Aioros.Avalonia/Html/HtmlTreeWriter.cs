@@ -159,6 +159,11 @@ internal sealed class HtmlTreeWriter
         else
         {
             _context.Flags.Skip(control);
+            if (_context.Flags.Framed)
+            {
+                _context.Flags.Outputs.Skipped(control);
+            }
+
             WriteKeptOpen(control);
         }
     }
@@ -178,6 +183,25 @@ internal sealed class HtmlTreeWriter
     }
 
     private void WriteVisible(Control control, ParentKind parent)
+    {
+        if (!_context.Flags.Framed)
+        {
+            WriteShown(control, parent);
+            return;
+        }
+
+        _context.Flags.Outputs.Enter(control);
+        try
+        {
+            WriteShown(control, parent);
+        }
+        finally
+        {
+            _context.Flags.Outputs.Leave();
+        }
+    }
+
+    private void WriteShown(Control control, ParentKind parent)
     {
         if (_context.Plan.Planning && control.TemplatedParent is null)
         {

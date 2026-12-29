@@ -60,7 +60,22 @@ internal sealed class StyleSheet
     /// <summary>Where the rules the sheet is given are logged, in order, for a page the engine keeps (<see cref="WriteLog"/>).</summary>
     public WriteLog? Log { get; init; }
 
+    /// <summary>Where the rules go while a container query's states are compared, kept there until they are known (<see cref="Variants.QueryOutputs"/>).</summary>
+    public Variants.QueryOutputs? Held { get; set; }
+
     public bool AddRule(string name, string css)
+    {
+        if (Held is { } held)
+        {
+            held.Rule(name, css);
+            return true;
+        }
+
+        return Add(name, css);
+    }
+
+    /// <summary>Adds a rule to the sheet under its name, unless one of that name is there already.</summary>
+    public bool Add(string name, string css)
     {
         Log?.Add(new WriteEntry(WriteEvent.Rule, Name: name, Css: css));
         if (!_rules.Add(name))

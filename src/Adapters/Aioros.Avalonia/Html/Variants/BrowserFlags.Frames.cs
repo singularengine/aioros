@@ -10,6 +10,24 @@ namespace Aioros.Avalonia.Html.Variants;
 /// <summary>The panels a write is inside whose values it traces, one frame each.</summary>
 internal sealed partial class BrowserFlags
 {
+    /// <summary>What each control writes beyond its look in the states of the queries around it (<see cref="QueryOutputs"/>).</summary>
+    public QueryOutputs Outputs => field ??= new(context, this);
+
+    /// <summary>The combination of the panels' states being written now (<see cref="Key"/>).</summary>
+    internal string CurrentKey => Key;
+
+    /// <summary>Every combination of the states of the panels being written.</summary>
+    internal IEnumerable<string> AllKeys() => Keys(0, string.Empty);
+
+    /// <summary>What a control's writes are kept under (<see cref="Id"/>).</summary>
+    internal object IdOf(Control control) => Id(control);
+
+    /// <summary>The panels being written, from the outermost in: each one's control and, for a container, the width query traced.</summary>
+    internal IReadOnlyList<FrameView> FrameViews => [.. _frames.Select(static frame => new FrameView(frame.Panel, frame.Query))];
+
+    /// <summary>A panel being written as <see cref="QueryOutputs"/> sees it.</summary>
+    internal sealed record FrameView(Control Panel, ContainerQueries.Query? Query);
+
     private sealed class Frame(Control panel, AvaloniaProperty? property, bool on, double? breakpoint, ContainerQueries.Query? query)
     {
         public Control Panel => panel;

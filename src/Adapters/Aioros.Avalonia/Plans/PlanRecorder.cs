@@ -73,7 +73,16 @@ internal sealed class PlanRecorder
 
     public object? Scope => _scopes.Current;
 
+    /// <summary>Where the write echoes what it writes while a container query's states are compared (<see cref="Html.Variants.QueryOutputs"/>).</summary>
+    public Html.Variants.QueryOutputs? Echo { get; set; }
+
     public void Literal(string text)
+    {
+        Echo?.Write(text);
+        Written(text);
+    }
+
+    private void Written(string text)
     {
         if (Design)
         {
@@ -97,7 +106,7 @@ internal sealed class PlanRecorder
         _builder.Literal(text.AsSpan(0, mark));
         var key = text[(mark + 1)..end];
         _builder.Add(new PopoverNode(key, _popovers.Add(key)));
-        Literal(text[(end + 1)..]);
+        Written(text[(end + 1)..]);
     }
 
     /// <summary>The popovers whose ids are reserved so far, for a write whose output is dropped again (<see cref="ForgetPopovers"/>).</summary>
@@ -106,16 +115,29 @@ internal sealed class PlanRecorder
     /// <summary>Forgets the popovers reserved since <see cref="Popovers"/> gave these, so they are reserved again where they next appear.</summary>
     public void ForgetPopovers(string[] kept) => _popovers.IntersectWith(kept);
 
-    public void Text(string? text) => _builder.Literal(CssValues.Encode(text));
+    public void Text(string? text)
+    {
+        var encoded = CssValues.Encode(text);
+        Echo?.Write(encoded);
+        _builder.Literal(encoded);
+    }
 
-    public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0, int? fixedId = null, bool optional = false, bool reserved = false, bool overlaid = false) => _builder.Add(field is null && key is null && !button && fixedId is null && !optional && !reserved && !overlaid ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional, Reserved = reserved, Overlaid = overlaid });
+    public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0, int? fixedId = null, bool optional = false, bool reserved = false, bool overlaid = false)
+    {
+        Echo?.Node(nameof(IdNode));
+        _builder.Add(field is null && key is null && !button && fixedId is null && !optional && !reserved && !overlaid ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional, Reserved = reserved, Overlaid = overlaid });
+    }
 
-    public void Add(IPlanNode node) => _builder.Add(node switch
+    public void Add(IPlanNode node)
+    {
+        Echo?.Node(node.GetType().Name);
+        _builder.Add(node switch
     {
         LearnedNode { At: null } learned => learned with { At = SourcePositions.Of(null, _writing) },
         TypeSwitchNode { Exact: true, At: null } types => types with { At = SourcePositions.Of(null, _writing) },
         _ => node,
     });
+    }
 
     public void Value(AvaloniaObject target, AvaloniaProperty property, ValueFormat format = ValueFormat.Text, string? argument = null)
     {
@@ -435,6 +457,12 @@ internal sealed class PlanRecorder
 
     /// <inheritdoc cref="PlanBuilder.Cut"/>
     public int Cut() => _builder.Cut();
+
+    /// <inheritdoc cref="PlanBuilder.Mark"/>
+    public (int Depth, int Count, int Offset) Place() => _builder.Mark();
+
+    /// <inheritdoc cref="PlanBuilder.Rewrite"/>
+    public int Rewrite((int Depth, int Count, int Offset) mark, Func<string, string> rewrite) => _builder.Rewrite(mark, rewrite);
 
     /// <summary>Whether the write reserved no popover and noted no warning or failure.</summary>
     public bool Untouched => _popovers.Count == 0 && _warnings.Count == 0 && Failure is null;

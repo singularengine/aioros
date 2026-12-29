@@ -1,6 +1,10 @@
+using Aioros.Avalonia.Hosting;
 using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Models;
 using Aioros.Runtime.Rendering;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aioros.Avalonia.Tests.Hosting;
 
@@ -66,5 +70,46 @@ public sealed class StreamBindingTests(EngineFixture fixture)
         Assert.Contains(">counted<", EngineFixture.Body(planned, ExitPolls.Done), StringComparison.Ordinal);
         Assert.False(formatted.Reusable);
         Assert.Contains("'Pending^'", formatted.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-997")]
+    public async Task TheSelfCheckReadsAStreamAtTheSameInstantOnBothSidesAsync()
+    {
+        var time = new FakeTimeProvider();
+        var model = new TickingFeed(time);
+        var xaml = ControlHarness.Xaml("<TextBlock Text=\"{Binding Feed^, StringFormat='{}{0}%'}\" />", nameof(TickingFeed));
+        var shown = string.Empty;
+
+        var page = await fixture.Host.InvokeAsync(() => PageWindows.With(() => fixture.Sources.Parse(xaml), "light", (window, root) =>
+        {
+            root.DataContext = model;
+            time.Advance(TimeSpan.FromSeconds(1.7));
+            shown = root.GetVisualDescendants().OfType<TextBlock>().Single().Text ?? string.Empty;
+            return VerifiedPlans.Compile(window, root, [model], null);
+        }), TestContext.Current.CancellationToken);
+
+        Assert.Equal("1%", shown);
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Contains(">0%<", EngineFixture.Body(page, model), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "ENGINE-998")]
+    public async Task AStreamThatGivesAValueDuringTheSelfCheckHasItCheckedAgainAsync()
+    {
+        var time = new FakeTimeProvider();
+        using var model = new Turnout(time);
+        var xaml = ControlHarness.Xaml("<StackPanel><TextBlock Text=\"{Binding Label}\" /><TextBlock Text=\"{Binding Count^}\" /></StackPanel>", nameof(Turnout));
+
+        var page = await fixture.Host.InvokeAsync(() => PageWindows.With(() => fixture.Sources.Parse(xaml), "light", (window, root) =>
+        {
+            root.DataContext = model;
+            model.Arm();
+            return VerifiedPlans.Compile(window, root, [model], null);
+        }), TestContext.Current.CancellationToken);
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Contains(">1<", EngineFixture.Body(page, model), StringComparison.Ordinal);
     }
 }

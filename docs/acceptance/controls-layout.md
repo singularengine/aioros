@@ -552,6 +552,42 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the plan is compiled from a model whose list is empty and rendered for a model whose list holds two lines
 - **Then** the plan and the plans file write what Avalonia renders: each line's text carries the rule hiding it under `@container`, as the stand-in item the plan learned the template from is traced in each state of the query and written as the same control (found in [#42](https://github.com/singularengine/aioros/issues/42)).
 
+### LAYOUT-252: A rule a container query changes is written under the query's container rule
+
+*Precedent: CSS Containment Level 3 evaluates every `@container` rule against the container's current size (§ 6.1, "Container Queries"), and Avalonia's `ContainerQuery` applies its setters whenever the container's arranged width meets the query (Avalonia 12.2.1 `src/Avalonia.Base/Styling/ContainerQuery.cs`), so every output a setter changes must follow the width, not only the root's look. The traces recorded only the style text `Root` writes; a writer's rule (`AddRule`), keyed by a name of its own, stayed at the compile width, as a split view's pane length and display mode (NAVIGATION-147, NAVIGATION-154) did before they were moved into the look one by one. Every control's output is now recorded in each state of the queries around it and compared with its final write.*
+
+- **Given** a width container named `card` whose style gives a `SelectableTextBlock.s` a blue selection brush and whose `ContainerQuery Name="card" Query="max-width:500"` gives it a red one
+- **When** the page is planned and laid out in Chromium at 400 and at 800 px
+- **Then** the plan is reusable without a warning, the text's element carries a class of its own (`q…`) in place of the selection rule's, written under `@container a-card (max-width:500px)` with the red background and under `@container a-card not (max-width:500px)` with the blue one, and Chromium's `::selection` background of the text is red at 400 px and blue at 800 px.
+
+### LAYOUT-253: A drawing whose size alone a container query changes takes each size from a rule
+
+*Precedent: CSS sizes an `<svg>` by its `width` and `height` properties over its presentation attributes (SVG 2 § 8.2, "The width and height properties"), and a drawing stretched over its viewBox (`preserveAspectRatio="none"`) scales with them, as Avalonia's `Path` with `Stretch="Fill"` stretches its geometry over the size a setter gives it (`src/Avalonia.Controls/Shapes/Shape.cs`, `CalculateSizeAndTransform`). Found in the review of the lab's Burner, whose drawings kept their compile-width size on the web.*
+
+- **Given** a width container whose style gives a `Path.s` stretched to fill, 40 px high, a width of 120 px, and whose query below 500 px gives it 70 px
+- **When** the page is planned and laid out in Chromium at 400 and at 800 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, the drawing's `<svg>` carries a class written under the query's `@container` rules with each state's size, and its width is 70 px at 400 px and 120 px at 800 px on both targets.
+
+### LAYOUT-254: An attribute a container query changes is reported at its element
+
+*Precedent: CSS cannot change an element's attributes under `@container` (CSS Containment Level 3 § 6, which queries style rules only), so what a writer writes as an attribute in one state only cannot follow the container's width on the web; the build says so where the XAML can be changed, as Razor and the XAML compilers name the element they reject (ENGINE-996).*
+
+- **Given** a width container whose style gives a rounded `Rectangle.s` with a gradient stroke 120 by 130 and whose query below 500 px gives it 70 by 80, drawn as SVG with the geometry of its size
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the rectangle's file, line and column, naming the query (`max-width:500`), the container (`card`), the first attribute that differs (`viewBox`) and the `Rectangle`, and saying that the web keeps what it writes at the compile width.
+
+### LAYOUT-255: A text a container query changes is reported at its element
+
+- **Given** a width container whose style gives a `ToggleSwitch` the on content `Yes` and whose query below 500 px gives it `Y`
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the toggle switch's file, line and column, naming the query and saying that it changes the text the `ToggleSwitch` writes.
+
+### LAYOUT-256: Elements a container query changes are reported at their element
+
+- **Given** a width container whose style gives a `ContentControl.s` a content template of one text and whose query below 500 px gives it a template of a panel of two texts
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the content control's file, line and column, naming the query and saying that it changes the elements the `ContentControl` writes.
+
 ## Aspect ratio
 
 ### LAYOUT-94: An aligned ratio takes its slot up to its max width

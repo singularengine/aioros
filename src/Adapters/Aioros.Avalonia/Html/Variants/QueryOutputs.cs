@@ -319,6 +319,14 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     private static bool Unboxed(string boxed, string passed) =>
         Wrapper().Match(boxed) is { Success: true } match && string.Equals(match.Groups[1].Value, passed, StringComparison.Ordinal);
 
+    /// <summary>
+    /// A popover's name as a control refers to it, or its mark while the plan records (<see cref="HtmlContext.NextPopover"/>):
+    /// its place in the page, which
+    /// a popover hidden in one state before it changes, so the comparison leaves it out (LAYOUT-262).
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex("(?<=(?:=\"|--|#))m[0-9]+(?=[\";\\s)])|\u0002[0-9]+\u0003")]
+    private static partial System.Text.RegularExpressions.Regex Popover();
+
     [System.Text.RegularExpressions.GeneratedRegex("^<div class=\"[^\"\u0004]*\">(\u0002[^\u0002]*\u0002)</div>$")]
     private static partial System.Text.RegularExpressions.Regex Wrapper();
 
@@ -419,7 +427,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     /// </summary>
     private Normalized Normal(string text, string key)
     {
-        var (sized, size) = Sized(Panels.WrappedTexts.Unmarked(text));
+        var (sized, size) = Sized(Popover().Replace(Panels.WrappedTexts.Unmarked(text), "m"));
         text = sized;
         var rules = _rules.GetValueOrDefault(key);
         var names = new List<string>();

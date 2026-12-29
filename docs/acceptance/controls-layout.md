@@ -628,6 +628,14 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the page is planned
 - **Then** the plan is reusable without a warning.
 
+### LAYOUT-262: A popover after one a container query hides keeps its own name
+
+*Precedent: the plan names each popover, menu and tooltip by its place in the page (`m1`, `m2`), and a control that refers to its popover writes that name (`popovertarget`, `aria-describedby`, `anchor-name`). A popover a container query hides in one state is not written there, so the popovers after it are numbered from another place in that state, and the comparison saw the control's names change, which only the plan's numbering does. Each state's names are left out of the comparison, and the web keeps the final write's names, which its popovers carry. Found by the container query comparison of the lab's Rota, whose split button and "Pass it on" tooltip follow a list of people hidden below 760 px.*
+
+- **Given** a width container whose query below 700 px hides a border with a tooltip, followed by a button with a tooltip
+- **When** the page is planned
+- **Then** the plan is reusable without a warning, and the button names the tooltip written after it.
+
 ## Aspect ratio
 
 ### LAYOUT-94: An aligned ratio takes its slot up to its max width

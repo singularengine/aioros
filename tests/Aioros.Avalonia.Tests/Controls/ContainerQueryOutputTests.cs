@@ -300,6 +300,32 @@ public sealed partial class ContainerQueryOutputTests(EngineFixture fixture)
         Assert.Empty(page.Warnings);
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-262")]
+    public async Task APopoverAfterOneAContainerQueryHidesKeepsItsOwnNameAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <ContainerQuery Name="shell" Query="max-width:700">
+                  <Style Selector="Border.extra"><Setter Property="IsVisible" Value="False" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel>
+                <Border Classes="extra" ToolTip.Tip="Only when wide"><TextBlock Text="Extra" /></Border>
+                <Button Content="Pass it on" ToolTip.Tip="Give this chore to the next person" />
+              </StackPanel>
+            </Border>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var html = EngineFixture.Body(page);
+        var described = Regex.Match(html, "aria-describedby=\"([^\"]+)\"[^>]*>Pass it on").Groups[1].Value;
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+        Assert.Contains($"role=\"tooltip\" id=\"{described}\"", html, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("class=\"(?:[^\"]* )?(q[0-9a-f]{8})[ \"]")]
     private static partial Regex Owned();
 }

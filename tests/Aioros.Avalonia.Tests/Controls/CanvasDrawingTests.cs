@@ -183,7 +183,7 @@ public sealed class CanvasDrawingTests(EngineFixture fixture)
         Assert.Contains("fill=\"#000080\"", striped, StringComparison.Ordinal);
         Assert.Contains("<radialGradient", EngineFixture.Body(planned, Turntable.Other), StringComparison.Ordinal);
         Assert.False(angled.Reusable);
-        Assert.Equal("the compiled plan does not reproduce the Avalonia render: a shape's fill the model gives as a brush whose SVG paint depends on the shape's geometry: a gradient at an angle across the shape's box, a stroke's gradient in it, a transform, an image or a conic gradient", angled.Failure);
+        Assert.Equal("the compiled plan does not reproduce the Avalonia render: a shape's fill the model gives as a brush whose SVG paint depends on the shape's geometry: a gradient at an angle across a box the shape's drawing is stretched over, a stroke's gradient in it, a transform, an image or a conic gradient", angled.Failure);
     }
 
     private async Task<CompiledPage> FollowsAsync(string body, int width, int height)

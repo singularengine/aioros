@@ -13,13 +13,15 @@ namespace Aioros.Avalonia.Html.Vectors;
 /// geometry's bounds as SVG's <c>objectBoundingBox</c> does, exactly for a linear gradient along one axis and a radial
 /// one whose radii are the same fraction of each side, the box's scale keeping their lines where Skia draws them. Its
 /// definition is a <c>&lt;defs&gt;</c> beside the shape and its paint a reference to it, named by the definition's hash,
-/// so items whose models give the same gradient share it. Another gradient (at an angle in the box, a stroke's
-/// relative one, whose box the stroke widens, a transform), an image or a conic gradient depends on the geometry and has none.
+/// so items whose models give the same gradient share it. A box shape drawn at its own size places a linear gradient's
+/// relative points on its target rect in user space, at any angle and on its stroke as well (MEDIA-283). Another gradient
+/// (at an angle in a stretched box, a stroke's relative one elsewhere, a transform), an image or a conic gradient depends
+/// on the geometry and has none.
 /// </summary>
 internal static class BoxedGradients
 {
     /// <summary>The brushes these units do not write, as a failure names them.</summary>
-    public const string Unboxed = "a gradient at an angle across the shape's box, a stroke's gradient in it, a transform, an image or a conic gradient";
+    public const string Unboxed = "a gradient at an angle across a box the shape's drawing is stretched over, a stroke's gradient in it, a transform, an image or a conic gradient";
 
     /// <summary>
     /// The paint of the value a followed slot reads: none, a solid color, or such a gradient; any other brush is a plan
@@ -31,9 +33,28 @@ internal static class BoxedGradients
         _ => Paint(value, argument) ?? throw new Aioros.Runtime.Rendering.PlanMissException($"a shape's {(argument is ['s', ..] ? "stroke" : "fill")} the model gives as a brush whose SVG paint depends on the shape's geometry: {Unboxed}"),
     };
 
-    /// <summary>The argument of the shape's paint slots: whether the paint is its stroke, and whether the shape stretches its geometry.</summary>
+    /// <summary>
+    /// The argument of the shape's paint slots: whether the paint is its stroke, whether the shape stretches its geometry,
+    /// and, for a box shape drawn at its own size, the rect Avalonia places the paint's relative points on (MEDIA-283).
+    /// </summary>
     public static string Argument(Shape shape, AvaloniaProperty property) =>
-        (property == Shape.StrokeProperty ? "s" : "f") + (shape.Stretch == Stretch.None ? "0" : "1");
+        (property == Shape.StrokeProperty ? "s" : "f") + (shape.Stretch == Stretch.None ? "0" : "1") + Target(shape, property);
+
+    /// <summary>
+    /// The target rect of a box shape drawn at its own size, whose drawing is not stretched over another box: its geometry's
+    /// bounds for a fill, inflated by half the thickness for a stroke, as Skia places a brush (<c>DrawingContextImpl</c>
+    /// creates the paint on the geometry's bounds, the pen's on them widened by the stroke); nothing for another shape.
+    /// </summary>
+    private static string Target(Shape shape, AvaloniaProperty property)
+    {
+        if (shape is not (Rectangle or Ellipse) || Writers.ShapeWriters.Resized(shape) || shape.DefiningGeometry is not { Bounds: var bounds })
+        {
+            return string.Empty;
+        }
+
+        var target = property == Shape.StrokeProperty ? bounds.Inflate(shape.StrokeThickness / 2) : bounds;
+        return string.Create(CultureInfo.InvariantCulture, $"@{CssValues.Num(target.X)},{CssValues.Num(target.Y)},{CssValues.Num(target.Width)},{CssValues.Num(target.Height)}");
+    }
 
     /// <summary>Whether the shape's paint is a gradient these units write.</summary>
     public static bool Boxed(Shape shape, AvaloniaProperty property) => Definition(shape.GetValue(property) as IBrush, Argument(shape, property)) is not null;
@@ -50,10 +71,14 @@ internal static class BoxedGradients
 
     private static string? Definition(IBrush? brush, string? argument)
     {
-        var (stroke, stretched) = (argument is ['s', ..], argument is [_, '1']);
+        var (stroke, stretched) = (argument is ['s', ..], argument is [_, '1', ..]);
         return brush switch
         {
             { Transform: { } transform } when !transform.Value.IsIdentity => null,
+            ILinearGradientBrush { GradientStops.Count: > 0 } linear when Placed(argument) is { } target
+                && linear.StartPoint.Unit == RelativeUnit.Relative && linear.EndPoint.Unit == RelativeUnit.Relative
+                && (stroke || !(Same(linear.StartPoint.Point.X, linear.EndPoint.Point.X) || Same(linear.StartPoint.Point.Y, linear.EndPoint.Point.Y))) =>
+                $"<linearGradient id=\"\"{Absolute} x1=\"{CssValues.Num(target.X + (linear.StartPoint.Point.X * target.Width))}\" y1=\"{CssValues.Num(target.Y + (linear.StartPoint.Point.Y * target.Height))}\" x2=\"{CssValues.Num(target.X + (linear.EndPoint.Point.X * target.Width))}\" y2=\"{CssValues.Num(target.Y + (linear.EndPoint.Point.Y * target.Height))}\"{Spread(linear)}>{Stops(linear)}</linearGradient>",
             ILinearGradientBrush { GradientStops.Count: > 0 } linear when Units(stroke, stretched, linear.StartPoint.Unit, linear.EndPoint.Unit) is { } units
                 && (units == Absolute || Same(linear.StartPoint.Point.X, linear.EndPoint.Point.X) || Same(linear.StartPoint.Point.Y, linear.EndPoint.Point.Y)) =>
                 $"<linearGradient id=\"\"{units} x1=\"{CssValues.Num(linear.StartPoint.Point.X)}\" y1=\"{CssValues.Num(linear.StartPoint.Point.Y)}\" x2=\"{CssValues.Num(linear.EndPoint.Point.X)}\" y2=\"{CssValues.Num(linear.EndPoint.Point.Y)}\"{Spread(linear)}>{Stops(linear)}</linearGradient>",
@@ -63,6 +88,14 @@ internal static class BoxedGradients
             _ => null,
         };
     }
+
+    /// <summary>The target rect an argument carries (<see cref="Target"/>), in whose user space relative points are placed as Avalonia places them, at any angle.</summary>
+    private static Rect? Placed(string? argument) =>
+        argument?.IndexOf('@', StringComparison.Ordinal) is >= 0 and var at && argument[(at + 1)..].Split(',') is [var x, var y, var width, var height]
+            ? new Rect(Number(x), Number(y), Number(width), Number(height))
+            : null;
+
+    private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
 
     private static bool Same(double one, double other) => Math.Abs(one - other) < 1e-9;
 

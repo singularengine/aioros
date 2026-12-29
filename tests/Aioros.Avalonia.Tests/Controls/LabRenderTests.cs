@@ -19,7 +19,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
             """);
         var buttons = Regex.Matches(html, "<button [^>]*class=\"[^\"]* (k[0-9a-f]{8})\"").Select(match => Rule(html, match.Groups[1].Value)).ToArray();
 
-        Assert.Contains("display:grid;justify-items:center;align-items:center;", buttons[0], StringComparison.Ordinal);
+        Assert.Contains("display:grid;justify-items:safe center;align-items:safe center;", buttons[0], StringComparison.Ordinal);
         Assert.DoesNotContain("display:grid", buttons[1], StringComparison.Ordinal);
     }
 

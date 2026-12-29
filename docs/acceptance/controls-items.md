@@ -1238,3 +1238,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a `ListBox` bound to six sessions, whose items have `HorizontalContentAlignment="Center"` and an item template of one text bound to `Time`
 - **When** the page is written from its plan for another model, and by the engine for it
 - **Then** the plan is reusable and writes what Avalonia writes, and each of the six texts has the same class.
+
+## Lab plans, control batch 10
+
+### ITEMS-390: A repeater's items take a container query's looks in every state
+
+*Precedent: a container query holds at the container's width as Avalonia's layout gives it (Avalonia 12.2.1 `src/Avalonia.Base/Styling/Activators/ContainerQueryActivatorBase.cs:106-116`, re-evaluated when the query provider's width changes), and a window resized into a query's state reaches it at the query's edge. The plan traced the state at the smallest width that holds it, 1 px, where a `UniformGridLayout` of one 16 px column let items go outside its viewport and cleared them, so Avalonia's own render of those items carried no look for the state and the plan, which writes every item from the first, left the page. Probing at the width nearest the container's own, the query's edge, lays the items out as a window there does. Found in the lab's Rummage, whose cards 3 to 5 were written without their notes' narrow height (`Pages/Page.axaml(52,26)`).*
+
+- **Given** a container whose query below 760 px gives a note `Border` 52 px instead of 76, holding a tab control whose tab has an `ItemsRepeater` of eight cards in a `UniformGridLayout` with a `MinItemWidth` of 250 and a `MinItemHeight` of 200, each card holding a note
+- **When** the page is planned and written for its model
+- **Then** the plan is reusable and writes what Avalonia writes, every card's note in one class whose rule under the query is `height:52px`.

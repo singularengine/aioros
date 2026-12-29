@@ -47,6 +47,7 @@ internal static class BoxStyles
         style.Append(double.IsFinite(control.MaxHeight) && !LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? $"max-height:{CssValues.Px(control.MaxHeight)};" : string.Empty);
         Effects(style, control, animated);
         Placement(style, control, parent);
+        style.Append(EffectStyles.Lines(control));
         style.Append(Variants.ContainerQueries.Box(control));
         return style;
     }
@@ -322,7 +323,7 @@ internal static class BoxStyles
             style.Append(control.RenderTransformOrigin == RelativePoint.Center ? string.Empty : $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
         }
 
-        style.Append(Clips(control) ? "overflow:hidden;" + ShadowClip(control) : string.Empty);
+        style.Append(Clips(control) ? "overflow:hidden;" + ShadowClip(control) : TypeClips.Applies(control) ? "overflow:clip;" : string.Empty);
         style.Append(Layer(control));
     }
 
@@ -343,7 +344,7 @@ internal static class BoxStyles
     /// LAYOUT-105).
     /// </summary>
     private static bool Lifted(Control control) =>
-        control.GetVisualParent() is Panel panel and not Canvas && panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child) || Layered(child) || (Overlaps(panel) && Escapes(child))));
+        control.GetVisualParent() is Panel panel and not Canvas && (panel.Children.Any(child => child.ZIndex == 0 && (Moves(child) || Panels.CanvasPlacement.Raises(child) || Layered(child) || (Overlaps(panel) && Escapes(child)))) || Panels.SharedCells.Any(panel));
 
     /// <summary>
     /// Whether the panel's children may overlap, a grid's in their cells and a panel's in its one: what any of them holds

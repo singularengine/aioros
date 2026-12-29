@@ -49,7 +49,7 @@ function room(box, mode, axis, natural, down) {
 function fit(box) {
   const content = box && box.firstElementChild;
   if (!content) return;
-  content.style.transform = "none";
+  content.style.transform = "scale(0)";
   const [stretch, direction, across, unstacked, alignX, alignY, below, stacked] = box.getAttribute(fitAttribute).split(" "),
     down = below && matchMedia(`(max-width:${below - 0.02}px)`).matches ? stacked : unstacked;
   const own = sized.get(box);

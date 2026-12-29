@@ -78,6 +78,54 @@ public sealed class SplitScriptTests
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-249")]
+    public async Task ASeparatorBesideAFixedTrackResizesThatTrackInPixelsAsync()
+    {
+        await using var stage = await Stage.StartAsync("""
+            <style>.g{display:grid;width:806px;height:60px}.s{width:6px;touch-action:none}</style>
+            <div id="a" class="g" style="grid-template-columns:340px auto minmax(0,1fr)"><div>a</div>
+              <div id="sa" class="s" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" data-aioros-split="c 0 2" data-aioros-tracks="340px a s" data-aioros-step="10px"><input type="hidden" name="f1" value="340"></div><div>b</div></div>
+            <div id="b" class="g" style="grid-template-columns:minmax(0,1fr) auto 360px"><div>a</div>
+              <div id="sb" class="s" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" data-aioros-split="c 0 2" data-aioros-tracks="s a 360px" data-aioros-step="10px"></div><div>b</div></div>
+            """);
+        var page = stage.Page;
+        const string Widths = "id => getComputedStyle(document.getElementById(id)).gridTemplateColumns.split(' ').filter((_, i) => i % 2 == 0).map(t => Math.round(parseFloat(t))).join()";
+        await page.FocusAsync("#sa");
+        for (var press = 0; press < 4; press++)
+        {
+            await page.Keyboard.PressAsync("ArrowRight");
+        }
+
+        var keyed = await page.EvaluateAsync<string>(Widths, "a");
+        var field = await page.EvaluateAsync<string>("() => document.getElementsByName('f1')[0].value");
+        var box = (await page.Locator("#sa").BoundingBoxAsync())!;
+        var (x, y) = (box.X + (box.Width / 2), box.Y + (box.Height / 2));
+        await page.Mouse.MoveAsync(x, y);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(x + 50, y);
+        await page.Mouse.UpAsync();
+        var dragged = await page.EvaluateAsync<string>(Widths, "a");
+        await page.Keyboard.PressAsync("End");
+        var end = await page.EvaluateAsync<string>(Widths, "a");
+        await page.FocusAsync("#sb");
+        for (var press = 0; press < 4; press++)
+        {
+            await page.Keyboard.PressAsync("ArrowRight");
+        }
+
+        var second = await page.EvaluateAsync<string>(Widths, "b");
+        await page.Keyboard.PressAsync("Home");
+        var home = await page.EvaluateAsync<string>(Widths, "b");
+
+        Assert.Equal("380,420", keyed);
+        Assert.Equal("380", field);
+        Assert.Equal("430,370", dragged);
+        Assert.Equal("800,0", end);
+        Assert.Equal("480,320", second);
+        Assert.Equal("0,800", home);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-61")]
     public async Task MovedSeparatorsKeepTheirSizesAcrossAnAnswerAsync()
     {

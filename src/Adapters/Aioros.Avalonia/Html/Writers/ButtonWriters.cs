@@ -491,7 +491,7 @@ internal static class ButtonWriters
     private static string CenteredLink(StringBuilder style) =>
         (style.ToString().Contains("display:", StringComparison.Ordinal) ? string.Empty : "display:inline-flex;") + "align-items:center;justify-content:center;";
 
-    internal static string ContentAlignment(HtmlContext context, Button button, Control? parts)
+    internal static string ContentAlignment(HtmlContext context, ContentControl button, Control? parts)
     {
         var presenter = parts switch
         {
@@ -504,29 +504,34 @@ internal static class ButtonWriters
             return parts is null ? string.Empty : "display:grid;justify-items:stretch;align-items:stretch;text-align:start;";
         }
 
-        if (presenter.HorizontalContentAlignment == HorizontalAlignment.Center && presenter.VerticalContentAlignment == VerticalAlignment.Center)
+        if (presenter.HorizontalContentAlignment == HorizontalAlignment.Center && presenter.VerticalContentAlignment == VerticalAlignment.Center
+            && presenter.Child is not (Panel or Decorator or ContentControl) && !OneLineTexts.Writes(button))
         {
-            return presenter.Child is Panel or Decorator or ContentControl ? Bounded(context, presenter) + "display:grid;justify-items:center;align-items:center;" : string.Empty;
+            return string.Empty;
         }
 
         var across = presenter.HorizontalContentAlignment switch
         {
             HorizontalAlignment.Left => "start",
-            HorizontalAlignment.Center => "center",
-            HorizontalAlignment.Right => "end",
+            HorizontalAlignment.Center => "safe center",
+            HorizontalAlignment.Right => "safe end",
             _ => "stretch",
         };
         var down = presenter.VerticalContentAlignment switch
         {
             VerticalAlignment.Top => "start",
-            VerticalAlignment.Center => "center",
-            VerticalAlignment.Bottom => "end",
+            VerticalAlignment.Center => "safe center",
+            VerticalAlignment.Bottom => "safe end",
             _ => "stretch",
         };
-        return (across is "stretch" ? string.Empty : Bounded(context, presenter)) + $"display:grid;justify-items:{across};align-items:{down};text-align:{(across is "stretch" ? "start" : across)};";
+        return (across is "stretch" ? string.Empty : Bounded(context, presenter)) + $"display:grid;justify-items:{across};align-items:{down};text-align:{across switch { "stretch" => "start", "safe center" => "center", "safe end" => "end", _ => across }};";
     }
 
-    /// <summary>The one column of a button whose presenter aligns its content across it, which the content never overflows (BUTTONS-343).</summary>
+    /// <summary>
+    /// The one column of a button whose presenter aligns its content across it, which the content never overflows (BUTTONS-343);
+    /// a content wider than the column starts at its start, as <c>ContentPresenter.ArrangeOverride</c> arranges a content at
+    /// most as wide as its slot from the slot's start (<c>safe</c> alignment, BUTTONS-344).
+    /// </summary>
     private static string Bounded(HtmlContext context, ContentPresenter presenter)
     {
         context.Sheet.Align(presenter.Child);

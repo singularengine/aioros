@@ -85,14 +85,18 @@ internal static class ContainerQueries
             ? container.DesiredSize.Width - container.Margin.Left - container.Margin.Right
             : Unbounded;
 
-    /// <summary>A width at which each query holds or not as asked, within the container's own bounds, or none.</summary>
-    public static double? Probe(Control container, IReadOnlyList<(Query Query, bool Holds)> states)
+    /// <summary>
+    /// The width nearest the container's own at which each query holds or not as asked, within the container's bounds, or
+    /// none: the edge of the query a window resized into its state reaches first, so the container's layout is the one it
+    /// has just inside that state and not a degenerate one (ITEMS-390).
+    /// </summary>
+    public static double? Probe(Control container, IReadOnlyList<(Query Query, bool Holds)> states, double near)
     {
         var candidates = states.SelectMany(state => state.Query.Any.SelectMany(group => group))
             .SelectMany(part => (double[])[part.Value, part.Value - 1, part.Value + 1])
             .Append(Unbounded).Append(1)
             .Where(width => width >= Math.Max(1, container.MinWidth) && width <= container.MaxWidth)
-            .Distinct().Order();
+            .Distinct().OrderBy(width => Math.Abs(width - near)).ThenBy(static width => width);
         return candidates.Select(width => (double?)width).FirstOrDefault(width => states.All(state => state.Query.Holds(width!.Value) == state.Holds));
     }
 

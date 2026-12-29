@@ -711,3 +711,45 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a red 22 × 22 `Ellipse` and a red 40 × 40 `Rectangle`, each with a `Transparent` stroke 3 and 4 px thick, and a red 40 × 40 `Rectangle` with a half-transparent blue 8 px stroke, on white
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** each shape's red area is the desktop's within 4%: the fill is inset by half the stroke, the inner half of a translucent stroke drawn over it and its outer half over the page.
+
+## Lab drawings, control batch 10
+
+### MEDIA-280: A box shape drawn as SVG follows the size a style gives it
+
+*Precedent: an `Ellipse` or a `Rectangle` builds its geometry from its arranged size (Avalonia 12.2.1 `src/Avalonia.Controls/Shapes/Ellipse.cs:12` and `Rectangle.cs:46`, `CreateDefiningGeometry` from `Bounds`), so a style or a container query that changes its `Width` and `Height` redraws it at the new size, its gradient's relative points over the new bounds. The web wrote the shape as an `<svg>` of the compiled model's size, which a container query's size never reached. Found in the lab's Burner, whose gradient ellipse sized 120 by 130 by a style stayed so where its container query gives 70 by 80.*
+
+- **Given** a container whose query below 500 px gives the shapes classed `s` 70 by 80 instead of the style's 120 by 130: an ellipse with a radial gradient, a stroked rectangle with a diagonal gradient, an ellipse with a dashed stroke and a rectangle with a gradient stroke
+- **When** the page is planned and laid out in Chromium at 400 and at 600 px beside Avalonia's renders
+- **Then** the plan is reusable and the web's pixels are the desktop's within 2% at both widths.
+
+### MEDIA-281: An opacity mask on a box that draws nothing around a text fades over the text
+
+*Precedent: Avalonia pushes a visual's opacity mask over its subtree's bounds (Avalonia 12.2.1 `src/Avalonia.Base/Rendering/Composition/Server/ServerCompositionVisual/ServerCompositionVisual.Render.cs:164-165`, `_subTreeBounds`), the union of what the visual draws and its children's bounds (`ServerCompositionVisual.Update.cs:170-194`); a `Border` with no background, border or padding draws nothing, so a mask on it maps its relative points to its text's lines, not to its box. CSS's `mask` maps to the element's border box (MDN "mask-origin"). The mask moves to the text, sized to its lines; a box that draws nothing around anything else is reported. Found in the lab's Rummage, whose 76 px notes faded over their one or two lines on the desktop and over the empty box on the web.*
+
+- **Given** two 76 px tall `Border`s with no background, each masked by a vertical gradient from black at 55% to transparent and holding a wrapped text of two lines and of one line, a masked border with a background around a short text, and, on another page, the same mask on a border holding a red rectangle in a stack
+- **When** the first page is planned and laid out in Chromium beside Avalonia's render, and the second is planned
+- **Then** on both renders the two-line text's second line keeps less than 30% of its first line's ink and the one-line text's lower half less than 1.4 times its upper half's, the first page plans with no warning, and the second warns that its mask is mapped to its box rather than to what its children draw.
+
+### MEDIA-282: A viewbox is fitted to its room without the scrollbar its unscaled child would cause
+
+*Precedent: Avalonia's `Viewbox` measures its child at infinity and scales it into the room its parent gives it (Avalonia 12.2.1 `src/Avalonia.Controls/Viewbox.cs:128-160`, `MeasureOverride` and `ArrangeOverride`), a measure that never draws the child unscaled. The fit module set the child's transform to `none` to measure it, so a page that fits only once the child is scaled grew a scrollbar for that moment, and the room it read was the scrollbar's width narrower (15 px in Chromium); a transform of `scale(0)` keeps the child's layout size, which transforms never change (MDN "transform"), and adds no overflow. Found in the lab's Tether, whose wind trace was scaled by 0.698 at 390 px on the web and by 0.728 on the desktop.*
+
+- **Given** a 180 px tall border above a `DownOnly` `Viewbox` around a 460 by 130 canvas that shows a value of the model, on a page 390 by 300, with scrollbars shown
+- **When** the page is laid out with the fit module in Chromium beside Avalonia's render
+- **Then** the page has no scrollbar, the canvas is drawn 389 to 390 px wide, and it is as tall as on the desktop within 1 px.
+
+### MEDIA-283: A box shape filled by the model's diagonal gradient is planned as Avalonia draws it
+
+*Precedent: Skia places a brush's relative points on the geometry's bounds, widened by half the pen's thickness for a stroke (Avalonia 12.2.1 `src/Skia/Avalonia.Skia/DrawingContextImpl.cs:298-306` and `:555-562`, the fill's paint created on the bounds and the stroke's on them inflated by half its thickness), so a diagonal gradient's lines stay perpendicular to its axis; SVG's `objectBoundingBox` units skew them over a box that is not square, which is why the plan left a gradient at an angle to the engine. A rectangle or an ellipse drawn at its own size has its target rect in its SVG's user space, where a gradient in `userSpaceOnUse` units is placed as Skia places it. Found in the lab's Chisel, whose stone sample, a rectangle filled by a converter's diagonal gradient, took the page off its plan (`Pages/Page.axaml(60,18)`). Its canvas is in a `Viewbox`, which scales a child the plan cannot measure; a bound paint leaves the child's size as Avalonia measured it, as a bound color does.*
+
+- **Given** a 160 by 50 rectangle filled, and a 100 by 40 ellipse stroked 8 px wide, by a converter's diagonal gradient that differs for each model, on a canvas in a `Viewbox` that only shrinks
+- **When** the page is planned with one model and written from the plan for both, beside Avalonia's renders
+- **Then** the plan is reusable and writes what Avalonia writes for both models, and the web's pixels are the desktop's within 1% for each.
+
+### MEDIA-284: A rounded rectangle painted as SVG follows the size a style gives it
+
+*Precedent: a `Rectangle` builds its rounded geometry from its arranged size, its radii in pixels (Avalonia 12.2.1 `src/Avalonia.Controls/Shapes/Rectangle.cs:46`, `CreateDefiningGeometry`), so a container query's size redraws it with the same corners. MEDIA-280 drew a square box shape at a style's size by stretching a 100 by 100 drawing over its box, which would stretch a rounded rectangle's corners; the rounded one stayed an `<svg>` of the compiled size. Its corners are now the box's border radius, which clips the stretched fill, and its solid stroke the box's border, as a box shape draws them; a gradient or dashed stroke on such a rectangle has no stretched drawing, and is reported with its place. Found in the review of the lab's Burner and Chisel fixes.*
+
+- **Given** a container whose query below 500 px gives the rectangles classed `s` 70 by 80 instead of the style's 120 by 130: one with radii of 14, a vertical gradient fill and a 3 px black stroke, one with radii of 10 by 20 and a radial gradient fill; and, on another page, one with radii of 14 and a gradient stroke
+- **When** the pages are planned and the first laid out in Chromium at 400 and at 600 px beside Avalonia's renders
+- **Then** the first plan is reusable without a warning and the web's pixels are the desktop's within 2% at both widths; the second page warns, at the rectangle's file and line, that a rounded rectangle whose size a style gives is drawn at its compiled size.

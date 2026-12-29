@@ -1190,3 +1190,53 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a left-aligned `StackPanel` with a `MaxWidth` of 900 holding a short text and an `ItemsRepeater` of six items in a `UniformGridLayout` with a `MinItemWidth` of 200, stretched to fill, a repeater with a `Margin` of 32,0 in the page's vertical `StackPanel`, with a `MinItemWidth` of 250 and a `MinColumnSpacing` of 14, and the first repeater again in a horizontal `StackPanel`, which gives it an infinite width
 - **When** the page is laid out at 1200 pixels in Chromium and on the desktop
 - **Then** the first repeater is 900 pixels wide with four items to a row on both, the second fills the width less its margins, 1136 pixels with four items to a row, and the third lays its six items out in one row on both.
+
+## Lab layouts, control batch 10
+
+### LAYOUT-246: A relative panel with no size takes the room its parent gives it
+
+*Precedent: `RelativePanel.MeasureOverride` sizes itself to its children only on an axis it is aligned on and has no size (Avalonia 12.2.1 `src/Avalonia.Controls/RelativePanel.cs:57-60`, `calcWidth` and `calcHeight`), and otherwise desires the whole available length (`:512-527`, `GetBoundingSize`); a `DockPanel` measures a docked child with the room left to it (`src/Avalonia.Controls/DockPanel.cs:125-143`), so a stretched panel docked at the top takes the window's height and its bottom-aligned children sit at its bottom. CSS sizes a box of absolutely placed children by nothing, and the web drew the panel as tall as its children. Found in the lab's Thatch, whose top bar, a `RelativePanel` with no height, was 972 px tall on the desktop and 44 px on the web.*
+
+- **Given** a `RelativePanel` with no size in a `Border` docked at the top of a `DockPanel`, a text aligned with the panel's bottom right and a text under the bar; the same panel docked at the left; and a left-aligned panel in a `StackPanel`, its right-aligned text below a wide label, with a text under it
+- **When** each page is written and laid out in Chromium at 500 by 300 beside Avalonia's render
+- **Then** every text inside the window is where the desktop draws it, within 2 px: the top-docked panel fills the height, the left-docked one the width, and the left-aligned one is as wide as its widest child.
+
+### LAYOUT-247: A later child sharing a grid cell covers what an earlier one draws transformed
+
+*Precedent: Avalonia renders a panel's children in their order, each with everything it draws (Avalonia 12.2.1 `src/Avalonia.Base/Rendering/Composition/Server/ServerCompositionVisual/ServerCompositionVisual.Render.cs`, which draws each visual's subtree whole before its next sibling), so a later child of a grid cell covers an earlier one wholly. CSS paints a transformed or positioned box in a later layer than the boxes that are not (CSS 2.1 Appendix E, MDN "Stacking context"), so a tree's expanded chevron, rotated by a transform, painted over the box after the tree. Found in the lab's Quire, whose chevrons showed through the detail panel sharing their cell.*
+
+- **Given** a `Grid` of two star columns holding a white `Border` spanning both with an expanded `TreeView`, its rows' chevrons rotated, and a navy `Border` in the first column after it
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the web's pixels are the desktop's: no chevron shows over the navy border.
+
+### LAYOUT-248: A control whose type clips by default clips on the web
+
+*Precedent: `TemplatedControl`, `LayoutTransformControl` and `TextBlock` override the default of `ClipToBounds` to true (Avalonia 12.2.1 `src/Avalonia.Controls/Primitives/TemplatedControl.cs:133`, `src/Avalonia.Controls/LayoutTransformControl.cs:25`, `src/Avalonia.Controls/TextBlock.cs:179`), as `RelativePanel`, `Viewbox` and `ScrollContentPresenter` do; the web clipped only where a page set `ClipToBounds`, so a child's shadow or a content wider than the control showed past its edge. CSS's `overflow:clip` clips without making a scroll container (MDN "overflow"). Found in the lab's Chisel, whose shadowed card in a `LayoutTransformControl` showed its shadow only on the web.*
+
+- **Given** a sized `LayoutTransformControl` and a scaled one around shadowed gold borders, a sized `Viewbox` and a sized `ContentControl` around shadowed borders, a sized `UserControl` around a wider border, a 14 px tall wrapped `TextBlock` of several lines, and a `LayoutTransformControl` with `ClipToBounds="False"`
+- **When** the page is written and laid out in Chromium at 300 by 560 beside Avalonia's render
+- **Then** the web's pixels are the desktop's within 1%: each control clips its child at its edge, but the last, whose shadow shows.
+
+### LAYOUT-249: A separator beside a fixed track resizes that track in pixels
+
+*Precedent: a `GridSplitter` between two star definitions splits their stars, and between a fixed and a star one resizes the first fixed one alone, in pixels, within its minimum and maximum (Avalonia 12.2.1 `src/Avalonia.Controls/GridSplitter.cs:307-319`, `SplitBehavior.Resize1` and `Resize2`, and `SetLengths` at `:655-694`); the split module rewrote only star tracks and wrote the fixed one back as it was, so the separator did not move. Found in the lab's Chisel (`340,6,*`) and earlier in Kennel (`*,6,360`, control batch 2).*
+
+- **Given** a grid `340px auto 1fr` and a grid `1fr auto 360px`, each 806 px wide with a separator between its tracks
+- **When** the first separator is dragged 50 px right and pressed End, and the second is pressed Right four times and Home
+- **Then** the first fixed track is 380 then 430 px wide, the star track the rest, its separator's hidden field holding 380 after the keys (LAYOUT-250), and End takes the fixed track to 800 px; the second fixed track grows to 480 px as its separator moves left, and Home gives it the whole 800 px.
+
+### LAYOUT-250: A separator beside a fixed track posts that track's width
+
+*Precedent: Avalonia's `GridSplitter` ends a drag with the fixed definition's new pixel `Width` (Avalonia 12.2.1 `src/Avalonia.Controls/GridSplitter.cs:655-694`, `SetLengths`), which the page's later layout and commands read. The web's engine builds the page again for every post, so a width only the browser holds is lost to the server: a later answer the engine renders whole, a navigation back to the page or a command that reads the column gets the XAML's width. Between two star tracks the separator posts its share (LAYOUT-86); beside a fixed track it now posts that track's pixels.*
+
+- **Given** a 806 px wide grid `340,6,*` whose separator raises its drag's end into the model, and the same grid `*,6,360`
+- **When** each page is written, a post gives the first separator's field `420` and the second's `300`, and another post gives each the width the page shows
+- **Then** each separator holds a hidden field with its fixed track's width, `340` and `360`; the posts set the fixed definition to 420 and to 300 pixels, the star track keeping the rest, and raise the drag's end once each; the answers write the new widths in the grid's tracks; a post of the width already shown changes nothing and raises nothing.
+
+### LAYOUT-251: A layout transform that scales places its child as Avalonia arranges it in a larger slot
+
+*Precedent: `LayoutTransformControl.ArrangeOverride` arranges its child in the largest rectangle whose transform fits the slot and centers the transformed rectangle in it (Avalonia 12.2.1 `src/Avalonia.Controls/LayoutTransformControl.cs:62-91`, `ComputeLargestTransformedSize` and `finalRect`), and the child's render transform is about its own corner (`:201-202`); for a scale the rectangle is the slot over the scale, so a child of a fixed size sits at its alignment's offset in that room, unscaled, and is drawn scaled from there, and a child that stretches fills the slot. The web drew the scaled child at the box's top left at its own size. A rotation or a skew needs the largest rectangle the browser cannot compute, and is reported.*
+
+- **Given** three 400 by 160 grids each holding a stretched layout transform: one scaling a 100 by 50 border by 1.5, one the same with the border aligned right and bottom, one scaling a border with no size and a 10 px margin by 2 across and 0.5 down; and, on another page, one rotating a 120 by 40 border by 90 degrees
+- **When** the pages are written and the first laid out in Chromium beside Avalonia's render
+- **Then** the web's pixels are the desktop's within 1% and the first page has no warning: the first border sits 83 px from the left and 28 px from the top, the second 167 px and 57 px, the third fills its slot; the rotated page warns, with the control's place, that it rotates its child and stretches in its slot.

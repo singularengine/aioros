@@ -807,3 +807,13 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** buttons 82 px wide with `HorizontalContentAlignment` `Left`, `Center` and `Right`, a `ToggleButton` 82 px wide with `HorizontalContentAlignment="Left"`, each holding a `StackPanel` with a trimmed `TextBlock` "Kids' club: Origami", and a left-aligned button holding a `Border` 120 px wide
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** each text is cut with an ellipsis within its button, its box no wider than the button's content box, starting where the desktop draws it within 2 px for the left-aligned ones and within 6 px for the centred and right-aligned ones, where Avalonia aligns the trimmed text's own width, shorter than the box by the part of a character that did not fit, which CSS does not measure; the 120 px border keeps its width, as Avalonia keeps a content's own width.
+
+## Lab looks, control batch 10
+
+### BUTTONS-344: A one-line text wider than its control starts at its content box and is clipped there
+
+*Precedent: a `ContentPresenter` arranges its content at its desired size when it is wider than the slot only up to the slot (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ContentPresenter.cs:717-753`, `ArrangeOverrideImpl` takes the smaller of the desired size and the slot, then aligns it in what is left, which is never negative), so a centered text wider than the content area starts at its left, and the presenter's text, a `TextBlock`, clips at its bounds (`src/Avalonia.Controls/TextBlock.cs:179`); CSS centers an overflowing box both ways, into the paddings, unless the alignment is `safe` (MDN "align-items", overflow alignment). Found in the lab's Thatch and Grit, whose fixed-width buttons drew their long labels into their paddings on the web.*
+
+- **Given** buttons, a toggle button and a repeat button 110 px wide, centered, right-aligned or left, with a 12 px label of 17 characters, a content control, a list item and a label with the same text, and a button holding the text in its own `TextBlock`
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every text starts where the desktop draws it, within 1 px, and no button draws ink in its right padding, as on the desktop.

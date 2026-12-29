@@ -107,13 +107,40 @@ internal static class ControlStates
     /// <summary>
     /// Writes a property's value in its control's data context, with the state node a planned post restores it through
     /// when the property is bound two way to a model path: a page model behind a layout's outlet is a scope of its own,
-    /// which the inputs, written after the page's tree, enter as the outlet does.
+    /// which the inputs, written after the page's tree, enter as the outlet does, and a bound data context around the
+    /// control is entered as the tree enters it (ENGINE-995); a failure names the control's place in the XAML (ENGINE-996).
     /// </summary>
     private static void Value(HtmlContext context, Control control, AvaloniaProperty property, int index)
+    {
+        context.Plan.Writing(control);
+        Written(context, control, property, index);
+        context.Plan.DoneWriting();
+    }
+
+    private static void Written(HtmlContext context, Control control, AvaloniaProperty property, int index)
     {
         var plan = context.Plan;
         var model = control.DataContext;
         var slot = model is null || ReferenceEquals(model, plan.Scope) ? -1 : context.Models.IndexOf(model, ReferenceEqualityComparer.Instance);
+        if (plan.Planning && slot < 0 && !ReferenceEquals(model, plan.Scope) && Contexts(context, control) is ({ Count: > 0 } contexts, var outer))
+        {
+            void Write() => Entered(plan, contexts, 0, () =>
+            {
+                Sealed(plan, plan.Scope, control, property, index);
+                Record(plan, control, property, index);
+            });
+            if (outer < 0)
+            {
+                Write();
+                return;
+            }
+
+            plan.Begin(context.Models[outer]);
+            Write();
+            plan.Add(new ScopeNode(outer, plan.End()));
+            return;
+        }
+
         if (!plan.Planning || slot < 0)
         {
             Sealed(plan, plan.Scope, control, property, index);
@@ -125,6 +152,52 @@ internal static class ControlStates
         Sealed(plan, model, control, property, index);
         Record(plan, control, property, index);
         plan.Add(new ScopeNode(slot, plan.End()));
+    }
+
+    /// <summary>
+    /// The controls from the outermost to the innermost whose bound data context leads from a scope the state can enter
+    /// to the control's, so a state written after the page's tree enters them as the tree does (<see cref="Html.Variants.PlanExpansions"/>),
+    /// with that scope: the current one (<c>-1</c>) or the slot of the model a layout's outlet or a view gives; no controls
+    /// when no chain of them reaches such a scope.
+    /// </summary>
+    private static (List<Control> Contexts, int Outer) Contexts(HtmlContext context, Control control)
+    {
+        var contexts = new List<Control>();
+        for (var at = control; at is not null; at = at.Parent as Control)
+        {
+            if (!Plans.LocalBindings.HasBinding(at, StyledElement.DataContextProperty))
+            {
+                continue;
+            }
+
+            contexts.Insert(0, at);
+            if (at.Parent is Control { DataContext: var outer } && (ReferenceEquals(outer, context.Plan.Scope) || context.Models.IndexOf(outer, ReferenceEqualityComparer.Instance) >= 0))
+            {
+                return (contexts, ReferenceEquals(outer, context.Plan.Scope) ? -1 : context.Models.IndexOf(outer, ReferenceEqualityComparer.Instance));
+            }
+        }
+
+        return ([], -1);
+    }
+
+    /// <summary>Writes through each bound data context in turn, each a scope its value is read in, and the state inside the last.</summary>
+    private static void Entered(Plans.PlanRecorder plan, List<Control> contexts, int at, Action write)
+    {
+        if (at == contexts.Count)
+        {
+            write();
+            return;
+        }
+
+        if (plan.ContextPath(contexts[at]) is not { } path)
+        {
+            return;
+        }
+
+        plan.Begin(contexts[at].DataContext, plan.PathType(path));
+        Entered(plan, contexts, at + 1, write);
+        var source = new SlotSpec("one", path);
+        plan.Add(new RepeatNode(Plans.Slots.Getter(source), plan.End()) { Source = source });
     }
 
     /// <summary>Writes a property's value as a state value node, which a web answer seals (decision "Sealed control state").</summary>

@@ -57,6 +57,7 @@ internal static class HtmlCompiler
         writer.Context.Entrances = entrances ?? Entrances.Settle(window);
         writer.Context.Answering = overlays is not null;
         writer.Context.Modals.Prepare(window, root);
+        recorder.Writing(root);
         writer.NameLabelTargets(root);
         writer.Write(root, ParentKind.Single);
         Forms.ControlStates.Write(writer.Context, root);
@@ -69,6 +70,7 @@ internal static class HtmlCompiler
             recorder.FailOnUnfollowed(root);
         }
 
+        recorder.DoneWriting();
         var body = recorder.Build();
         var scheme = window.ActualThemeVariant == ThemeVariant.Dark ? "dark" : "light";
         var page = new CompiledPage(

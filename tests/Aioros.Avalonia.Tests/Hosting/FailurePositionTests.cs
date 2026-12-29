@@ -72,6 +72,25 @@ public sealed class FailurePositionTests(EngineFixture fixture)
         Assert.Equal($"{expected}: ", miss.Located);
     }
 
+    [Fact]
+    [Trait("AC", "ENGINE-996")]
+    public async Task ABindingThePlanCannotFollowNamesItsOwnElementAsync()
+    {
+        var run = await CompileAsync("run", """
+            <StackPanel>
+                <TextBlock>
+                  <Run Text="Hello " />
+                  <Run Text="{Binding Name[0]}" />
+                </TextBlock>
+              </StackPanel>
+            """, "<Run Text=\"{Binding");
+
+        Assert.False(run.Page.Reusable);
+        Assert.Contains("Run.Text", run.Page.Failure, StringComparison.Ordinal);
+        Assert.Equal(run.Expected, run.Page.FailureAt);
+        Assert.All(run.Page.Failures, static failure => Assert.NotNull(failure.At));
+    }
+
     private Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element) => CompileAsync(name, body, element, new Greeter());
 
     private async Task<(CompiledPage Page, SourcePosition Expected)> CompileAsync(string name, string body, string element, object model)

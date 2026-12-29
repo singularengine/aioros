@@ -84,7 +84,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
             $"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"(?<item>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Apple</label>" +
             $"<label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"1\" checked>Pear</label><label class=\"\\k<item>\">{Radio} name=\"f0\" value=\"2\">Plum</label></div>",
             html);
-        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:column;cursor:pointer;padding:9px 12px 12px 12px;overflow:hidden;\\}", page.Css);
+        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:column;cursor:pointer;padding:9px 12px 12px 12px;white-space:pre;overflow:clip;overflow-clip-margin:content-box;\\}", page.Css);
         Assert.Matches("\\.it[0-9a-f]+:has\\(>input:checked\\)\\{background:rgba\\(0,120,215,0\\.4\\);", page.Css);
         Assert.Equal("Plum", basket.Fruit);
     }
@@ -1000,7 +1000,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page);
         var item = Regex.Match(html, "<label class=\"([^\"]+)\"><input type=\"checkbox\"[^>]*><span class=\"vh\">Bold</span>").Groups[1].Value.Split(' ');
         var rules = string.Join('\n', page.Css.Split('\n').Where(rule => item.Any(name => rule.StartsWith($".{name}", StringComparison.Ordinal))));
-        Assert.Matches("height:36px;font-weight:500;justify-content:center;align-items:center;border-width:1px 1px 1px 1px;border-style:solid;border-radius:6px 6px 6px 6px;", rules);
+        Assert.Matches("height:36px;font-weight:500;justify-content:center;align-items:safe center;border-width:1px 1px 1px 1px;border-style:solid;border-radius:6px 6px 6px 6px;", rules);
         Assert.Matches(":has\\(>input:checked\\)\\{[^}]*border-color:#171717;", rules);
     }
 

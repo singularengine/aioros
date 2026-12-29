@@ -178,7 +178,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.Matches("<a href=\"/people/ada\"[^>]*>.*Profile.*?</a>", html);
         Assert.Matches("<button type=\"submit\" name=\"_btn\"[^>]*>.*Ping.*?</button>", html);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(html, "<button"));
-        Assert.Contains(rules, rule => rule.Contains("display:inline-flex;align-items:center;justify-content:center;", StringComparison.Ordinal));
+        Assert.Contains(rules, rule => rule.Contains("display:grid;justify-items:safe center;align-items:safe center;text-align:center;", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,0 +1,96 @@
+using System.Globalization;
+using System.Text;
+using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace Aioros.Avalonia.Html.Writers;
+
+/// <summary>
+/// A layout transform that scales its child, placed as <c>LayoutTransformControl.ArrangeOverride</c> places it in its
+/// slot (LAYOUT-251): the child is arranged in the slot divided by the scale, by its own alignment and margin, and its
+/// render transform scales it about its own corner, so the margin and the alignment's offset stay unscaled. The control's
+/// box is at least the scaled child; inside it, an absolute room of the slot's size over the scale lays out a holder of
+/// the child's unscaled size and margin, and the child's transformed box starts at the holder's corner.
+/// </summary>
+internal static class ScaledTransforms
+{
+    /// <summary>Whether a constant transform only scales, up on both axes or down, about the origin.</summary>
+    public static bool Scales(Matrix matrix) =>
+        matrix is { M12: 0, M21: 0, M31: 0, M32: 0, M11: > 0, M22: > 0 };
+
+    public static void WriteConstant(HtmlContext context, LayoutTransformControl control, Control child, StringBuilder style, Matrix matrix)
+    {
+        var (x, y) = (CssValues.Num(matrix.M11), CssValues.Num(matrix.M22));
+        var inner = child.DesiredSize;
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;min-width:{CssValues.Px(inner.Width * matrix.M11)};min-height:{CssValues.Px(inner.Height * matrix.M22)};");
+        var room = new StringBuilder(Room(child)).Append(CultureInfo.InvariantCulture, $"width:calc(100% / {x});height:calc(100% / {y});");
+        var scaled = new StringBuilder(Scaled(child)).Append(Offsets(child, x, y)).Append(CultureInfo.InvariantCulture, $"transform:scale({x},{y});");
+        context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, room)}\"><div class=\"{context.Sheet.Class(null, new StringBuilder(Holder(child)))}\"><div class=\"{context.Sheet.Class("c", scaled)}\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div></div></div>");
+    }
+
+    /// <summary>The same around a scale the model gives, each size, offset and the transform a slot of the scale.</summary>
+    public static void WriteBound(HtmlContext context, LayoutTransformControl control, Control child, ScaleTransform scale, StringBuilder style)
+    {
+        var inner = child.DesiredSize;
+        style.Append("position:relative;");
+        context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"min-width:calc({CssValues.Px(inner.Width)}*");
+        X(context, scale);
+        context.Plan.Literal($");min-height:calc({CssValues.Px(inner.Height)}*");
+        Y(context, scale);
+        context.Plan.Literal($")\"><div class=\"{context.Sheet.Class(null, new StringBuilder(Room(child)))}\" style=\"width:calc(100% / ");
+        X(context, scale);
+        context.Plan.Literal(");height:calc(100% / ");
+        Y(context, scale);
+        context.Plan.Literal($")\"><div class=\"{context.Sheet.Class(null, new StringBuilder(Holder(child)))}\"><div class=\"{context.Sheet.Class("c", new StringBuilder(Scaled(child)))}\" style=\"margin-left:calc({CssValues.Px(-child.Margin.Left)}*");
+        X(context, scale);
+        context.Plan.Literal($");margin-top:calc({CssValues.Px(-child.Margin.Top)}*");
+        Y(context, scale);
+        context.Plan.Literal(");transform:scale(");
+        X(context, scale);
+        context.Plan.Literal(",");
+        Y(context, scale);
+        context.Plan.Literal(")\">");
+        context.Write(child, ParentKind.Single);
+        context.Plan.Literal("</div></div></div></div>");
+    }
+
+    private static void X(HtmlContext context, ScaleTransform scale) => context.Plan.Value(scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber);
+
+    private static void Y(HtmlContext context, ScaleTransform scale) => context.Plan.Value(scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber);
+
+    private static string Room(Control child) =>
+        $"position:absolute;left:0;top:0;display:flex;justify-content:{Side(child.HorizontalAlignment switch { HorizontalAlignment.Left => -1, HorizontalAlignment.Right => 1, _ => 0 })};align-items:{Side(child.VerticalAlignment switch { VerticalAlignment.Top => -1, VerticalAlignment.Bottom => 1, _ => 0 })};";
+
+    private static string Side(int side) => side switch { < 0 => "flex-start", > 0 => "flex-end", _ => "center" };
+
+    /// <summary>The child's place in the room: its unscaled size, or the room's on an axis it stretches on, and its margin.</summary>
+    private static string Holder(Control child)
+    {
+        var margin = child.Margin;
+        var size = child.DesiredSize;
+        var across = Stretches(child, horizontal: true) ? "flex:1 1 0%;min-width:0;" : $"flex:none;width:{CssValues.Px(size.Width - margin.Left - margin.Right)};";
+        var down = Stretches(child, horizontal: false) ? "align-self:stretch;" : $"height:{CssValues.Px(size.Height - margin.Top - margin.Bottom)};";
+        return $"{across}{down}margin:{CssValues.Px(margin.Top)} {CssValues.Px(margin.Right)} {CssValues.Px(margin.Bottom)} {CssValues.Px(margin.Left)};";
+    }
+
+    /// <summary>The scaled box, the holder grown by the child's own margin, which the child writes inside it and the scale scales.</summary>
+    private static string Scaled(Control child)
+    {
+        var margin = child.Margin;
+        return string.Create(CultureInfo.InvariantCulture, $"width:calc(100% + {CssValues.Px(margin.Left + margin.Right)});height:calc(100% + {CssValues.Px(margin.Top + margin.Bottom)});transform-origin:0 0;");
+    }
+
+    private static string Offsets(Control child, string x, string y) =>
+        $"margin-left:calc({CssValues.Px(-child.Margin.Left)} * {x});margin-top:calc({CssValues.Px(-child.Margin.Top)} * {y});";
+
+    private static bool Stretches(Control child, bool horizontal) =>
+        horizontal
+            ? child.HorizontalAlignment == HorizontalAlignment.Stretch && double.IsNaN(child.Width)
+            : child.VerticalAlignment == VerticalAlignment.Stretch && double.IsNaN(child.Height);
+}

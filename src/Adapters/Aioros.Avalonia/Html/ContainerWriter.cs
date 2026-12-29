@@ -36,6 +36,11 @@ internal sealed class ContainerWriter(HtmlContext context)
         {
             Plan.Warn(reflows);
         }
+
+        if (Looks.EffectStyles.Unmapped(control) is { } unmapped)
+        {
+            Plan.Warn(SourcePositions.Of(control, []) is { } at ? $"{at}: {unmapped}" : unmapped);
+        }
     }
 
     public void Write(Control control, ParentKind parent)

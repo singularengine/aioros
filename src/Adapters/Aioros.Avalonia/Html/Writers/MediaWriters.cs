@@ -320,7 +320,7 @@ internal static class MediaWriters
         TemplatedControl.BorderBrushProperty, global::Avalonia.Controls.Shapes.Shape.FillProperty, global::Avalonia.Controls.Shapes.Shape.StrokeProperty, Visual.OpacityProperty,
     ];
 
-    /// <summary>Whether a node of a viewbox's child leaves the child's size as Avalonia measured it: text, ids, styles, and bound colors.</summary>
+    /// <summary>Whether a node of a viewbox's child leaves the child's size as Avalonia measured it: text, ids, styles, and bound colors and paints (MEDIA-283).</summary>
     private static bool Unsized(IPlanNode node) =>
-        node is LiteralNode or IdNode or SameIdNode or StateNode or PageStyleNode || (node is ValueNode { FormatSpec.Kind: "color" or "hex-color" or "shadow" });
+        node is LiteralNode or IdNode or SameIdNode or StateNode or PageStyleNode || (node is ValueNode { FormatSpec.Kind: "color" or "hex-color" or "shadow" or "svg-paint" or "svg-paint-defs" });
 }

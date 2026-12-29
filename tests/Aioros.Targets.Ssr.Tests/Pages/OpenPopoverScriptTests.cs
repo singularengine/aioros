@@ -126,6 +126,42 @@ public sealed class OpenPopoverScriptTests
         Assert.Equal([1, before[1] + 100, before[2]], places[1]);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-976")]
+    public async Task AToolTipAPressHidStaysHiddenThroughThePostsAnswerAsync()
+    {
+        static string Tipped(int step) =>
+            "<style>.tt{position:fixed;visibility:hidden}.tip:hover>.tt{visibility:visible}.tip[data-off]>.tt{visibility:hidden}</style>"
+            + $"<p id=\"step\">{step}</p><span class=\"tip\" data-aioros-overlay><button type=\"submit\" name=\"_btn\" value=\"0|\" id=\"go\" style=\"margin:40px\">Go</button><span role=\"tooltip\" id=\"t\" class=\"tt\">Tip</span></span>"
+            + "<button type=\"button\" id=\"away\" style=\"margin-top:200px\">Away</button>";
+        var site = new Site();
+        var posts = 0;
+        site.Engine.Plan = new RenderPlan([], [new LiteralNode(Tipped(0))], []);
+        site.Engine.Command = _ =>
+        {
+            site.Engine.Outcome = new PostOutcome(PostStatus.Rendered, FakeEngine.Page(reusable: false) with { Plan = new RenderPlan([], [new LiteralNode(Tipped(++posts))], []) });
+            return ValueTask.CompletedTask;
+        };
+        await using var app = await StartAsync(site);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+        var page = await browser.NewPageAsync();
+        var bound = TestContext.Current.CancellationToken;
+        const string Shown = "() => getComputedStyle(document.getElementById('t')).visibility === 'visible'";
+
+        await page.GotoAsync(Address(app) + "/open");
+        await page.HoverAsync("#go");
+        var rested = await page.EvaluateAsync<bool>(Shown);
+        await page.ClickAsync("#go");
+        await page.WaitForFunctionAsync("() => document.getElementById('step').textContent === '1'").WaitAsync(bound);
+        var answered = await page.EvaluateAsync<bool>(Shown);
+        await page.HoverAsync("#away");
+        await page.HoverAsync("#go");
+        var back = await page.EvaluateAsync<bool>(Shown);
+
+        Assert.Equal((true, false, true), (rested, answered, back));
+    }
+
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
     private static Task<WebApplication> StartAsync(Site site) => StartAsync(site, () => new Opened());
